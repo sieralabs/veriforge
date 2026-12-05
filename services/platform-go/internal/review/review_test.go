@@ -63,6 +63,10 @@ func TestBuildDiffArgsRejectsInjection(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected invalid revision error")
 	}
+	_, err = BuildDiffArgs(Config{Workspace: "/repo", BaseSHA: "base"})
+	if err == nil {
+		t.Fatal("expected partial revision range error")
+	}
 }
 
 func TestResolveConfigPayloadWinsAndParsesMCP(t *testing.T) {
@@ -228,6 +232,8 @@ func TestGetChangedFilesSkipsUnmergedEntriesButKeepsStageZero(t *testing.T) {
 	}
 	write("d.txt", "staged\n")
 	mustRunGit(t, repo, "add", "d.txt")
+	write("ita.txt", "intent\n")
+	mustRunGit(t, repo, "add", "-N", "ita.txt")
 
 	files, _, err := GetChangedFiles(Config{Workspace: repo})
 	if err != nil {

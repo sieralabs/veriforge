@@ -23,6 +23,9 @@ func BuildDiffArgs(cfg Config) ([]string, error) {
 }
 
 func appendRevisionRange(args []string, cfg Config) ([]string, error) {
+	if (cfg.BaseSHA == "") != (cfg.HeadSHA == "") {
+		return nil, fmt.Errorf("base_sha and head_sha must be provided together")
+	}
 	if cfg.BaseSHA != "" && cfg.HeadSHA != "" {
 		base, err := safeRevision(cfg.BaseSHA, "base_sha")
 		if err != nil {
@@ -218,6 +221,9 @@ type diffSnapshot struct {
 }
 
 func immutableDiffSnapshot(cfg Config) (diffSnapshot, error) {
+	if (cfg.BaseSHA == "") != (cfg.HeadSHA == "") {
+		return diffSnapshot{}, fmt.Errorf("base_sha and head_sha must be provided together")
+	}
 	if cfg.BaseSHA != "" && cfg.HeadSHA != "" {
 		base, err := safeRevision(cfg.BaseSHA, "base_sha")
 		if err != nil {
@@ -250,7 +256,18 @@ func immutableDiffSnapshot(cfg Config) (diffSnapshot, error) {
 	if err != nil {
 		return diffSnapshot{}, err
 	}
-	return diffSnapshot{rangeArgs: []string{"--cached"}, indexPath: indexPath, cleanup: func() { _ = os.Remove(indexPath) }}, nil
+	headCommit, unborn, err := resolveHeadCommit(cfg.Workspace)
+	if err != nil {
+		_ = os.Remove(indexPath)
+		return diffSnapshot{}, err
+	}
+	rangeArgs := []string{"--cached"}
+	if unborn {
+		rangeArgs = append(rangeArgs, "4b825dc642cb6eb9a060e54bf8d69288fbee4904")
+	} else {
+		rangeArgs = append(rangeArgs, headCommit)
+	}
+	return diffSnapshot{rangeArgs: rangeArgs, indexPath: indexPath, cleanup: func() { _ = os.Remove(indexPath) }}, nil
 }
 
 func resolveTreeRange(workspace, base, head string) ([]string, error) {
@@ -274,10 +291,25 @@ func resolveCommit(workspace, revision, label string) (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
+func resolveHeadCommit(workspace string) (string, bool, error) {
+	output, err := exec.Command("git", "-C", workspace, "rev-parse", "--verify", "HEAD^{commit}").Output()
+	if err == nil {
+		return strings.TrimSpace(string(output)), false, nil
+	}
+	if symbolic, symbolicErr := exec.Command("git", "-C", workspace, "symbolic-ref", "-q", "HEAD").Output(); symbolicErr == nil && strings.TrimSpace(string(symbolic)) != "" {
+		return "", true, nil
+	}
+	return "", false, fmt.Errorf("git HEAD commit: %w", err)
+}
+
 func stageZeroIndex(workspace string) (string, error) {
 	entries, err := exec.Command("git", "-C", workspace, "ls-files", "--stage", "-z").Output()
 	if err != nil {
 		return "", fmt.Errorf("git index entries: %w", err)
+	}
+	intentToAdd, err := intentToAddPaths(workspace)
+	if err != nil {
+		return "", err
 	}
 	stageZero := make([]byte, 0, len(entries))
 	for _, record := range bytes.Split(entries, []byte{0}) {
@@ -285,7 +317,7 @@ func stageZeroIndex(workspace string) (string, error) {
 			continue
 		}
 		metadata := bytes.SplitN(record, []byte{'\t'}, 2)
-		if len(metadata) == 2 && len(bytes.Fields(metadata[0])) == 3 && bytes.Equal(bytes.Fields(metadata[0])[2], []byte("0")) {
+		if len(metadata) == 2 && len(bytes.Fields(metadata[0])) == 3 && bytes.Equal(bytes.Fields(metadata[0])[2], []byte("0")) && !intentToAdd[string(metadata[1])] {
 			stageZero = append(stageZero, record...)
 			stageZero = append(stageZero, 0)
 		}
@@ -307,6 +339,36 @@ func stageZeroIndex(workspace string) (string, error) {
 		return "", fmt.Errorf("git stage-0 index: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	return indexPath, nil
+}
+
+func intentToAddPaths(workspace string) (map[string]bool, error) {
+	output, err := exec.Command("git", "-C", workspace, "ls-files", "--stage", "--debug").Output()
+	if err != nil {
+		return nil, fmt.Errorf("git index debug entries: %w", err)
+	}
+	const intentToAddFlag = uint64(0x20000000)
+	paths := make(map[string]bool)
+	lines := strings.Split(string(output), "\n")
+	for i := 0; i < len(lines); i++ {
+		entry := strings.SplitN(lines[i], "\t", 2)
+		fields := strings.Fields(entry[0])
+		if len(entry) != 2 || len(fields) != 3 {
+			continue
+		}
+		for i++; i < len(lines); i++ {
+			flagsMarker := "flags:"
+			flagsIndex := strings.Index(lines[i], flagsMarker)
+			if flagsIndex < 0 {
+				continue
+			}
+			flags, parseErr := strconv.ParseUint(strings.TrimSpace(lines[i][flagsIndex+len(flagsMarker):]), 16, 64)
+			if parseErr == nil && flags&intentToAddFlag != 0 {
+				paths[entry[1]] = true
+			}
+			break
+		}
+	}
+	return paths, nil
 }
 
 func gitOutput(args []string, indexPath string) ([]byte, error) {
