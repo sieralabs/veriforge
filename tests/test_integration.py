@@ -1,0 +1,148 @@
+"""Local cross-service smoke tests using only synthetic requests and local processes."""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import time
+import unittest
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVICES = {
+    "platform": ("http://127.0.0.1:8080", ["go", "run", "."], ROOT / "services/platform-go"),
+    "ai": ("http://127.0.0.1:8090", ["python3", "server.py"], ROOT / "services/ai-python"),
+    "security": (
+        "http://127.0.0.1:8091",
+        ["cargo", "run", "--locked"],
+        ROOT / "services/security-rust",
+    ),
+}
+
+VALID_JOB = {
+    "job_id": "integration-job",
+    "repository": "example/repository",
+    "commit_sha": "abcdef1234567",
+    "mode": "review",
+    "files": ["src/example.go"],
+}
+
+
+def request_json(url: str, method: str = "GET", payload: object | None = None) -> tuple[int, object]:
+    body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request = Request(url, data=body, method=method)
+    if body is not None:
+        request.add_header("Content-Type", "application/json")
+    try:
+        with urlopen(request, timeout=3) as response:
+            return response.status, json.loads(response.read())
+    except HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+class ServiceSmokeTests(unittest.TestCase):
+    processes: dict[str, subprocess.Popen[bytes]] = {}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.processes = {}
+        for name, (_, command, cwd) in SERVICES.items():
+            cls.processes[name] = subprocess.Popen(
+                command,
+                cwd=cwd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        deadline = time.monotonic() + 60
+        pending = set(SERVICES)
+        while pending and time.monotonic() < deadline:
+            for name in tuple(pending):
+                process = cls.processes[name]
+                if process.poll() is not None:
+                    cls.tearDownClass()
+                    raise RuntimeError(f"{name} service exited before becoming healthy: {process.returncode}")
+                base_url = SERVICES[name][0]
+                try:
+                    status, payload = request_json(f"{base_url}/healthz")
+                except (URLError, TimeoutError, OSError, json.JSONDecodeError):
+                    continue
+                if status == 200 and isinstance(payload, dict) and payload.get("status") == "ok":
+                    pending.remove(name)
+            if pending:
+                time.sleep(0.25)
+        if pending:
+            cls.tearDownClass()
+            raise RuntimeError(f"services did not become healthy: {sorted(pending)}")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        for process in cls.processes.values():
+            if process.poll() is None:
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+        for process in cls.processes.values():
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait(timeout=5)
+        cls.processes.clear()
+
+    def test_health_endpoints_report_service_status(self):
+        for name, (base_url, _, _) in SERVICES.items():
+            with self.subTest(service=name):
+                status, payload = request_json(f"{base_url}/healthz")
+                self.assertEqual(status, 200)
+                self.assertIsInstance(payload, dict)
+                self.assertEqual(payload["status"], "ok")
+
+    def test_platform_accepts_valid_job_and_returns_queued_result(self):
+        status, payload = request_json(
+            f"{SERVICES['platform'][0]}/v1/reviews", "POST", VALID_JOB
+        )
+        self.assertEqual(status, 202)
+        self.assertEqual(payload, {"job_id": "integration-job", "status": "queued", "findings": []})
+
+    def test_ai_accepts_valid_job_and_returns_completed_result(self):
+        status, payload = request_json(f"{SERVICES['ai'][0]}/v1/analyze", "POST", VALID_JOB)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, {"job_id": "integration-job", "status": "completed", "findings": []})
+
+    def test_malformed_json_is_rejected_by_http_boundaries(self):
+        for name in ("platform", "ai"):
+            request = Request(f"{SERVICES[name][0]}/v1/{'reviews' if name == 'platform' else 'analyze'}", data=b"not-json", method="POST")
+            request.add_header("Content-Type", "application/json")
+            with self.subTest(service=name):
+                try:
+                    with urlopen(request, timeout=3) as response:
+                        status = response.status
+                except HTTPError as error:
+                    status = error.code
+                self.assertEqual(status, 400)
+
+    def test_security_gateway_allows_safe_and_rejects_dangerous_command(self):
+        base_url = SERVICES["security"][0]
+        safe_status, safe_payload = request_json(
+            f"{base_url}/v1/validate", "POST", {"command": "git diff --check"}
+        )
+        blocked_status, blocked_payload = request_json(
+            f"{base_url}/v1/validate", "POST", {"command": "rm -rf /tmp/example"}
+        )
+        self.assertEqual(safe_status, 200)
+        self.assertEqual(blocked_status, 200)
+        self.assertEqual(safe_payload["allowed"], True)
+        self.assertEqual(blocked_payload["allowed"], False)
+
+
+if __name__ == "__main__":
+    unittest.main()
