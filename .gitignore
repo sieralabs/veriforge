@@ -8,6 +8,8 @@
 **/__pycache__/
 *.py[cod]
 .venv/
+**/build/
+*.egg-info/
 
 # Node/Vite
 **/node_modules/

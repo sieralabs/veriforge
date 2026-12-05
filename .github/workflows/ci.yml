@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: '1.27.4'
           cache-dependency-path: services/platform-go/go.mod
       - name: Format check
         working-directory: services/platform-go
@@ -105,3 +105,46 @@ jobs:
         run: |
           python -m json.tool contracts/review-job.schema.json >/dev/null
           python -m json.tool contracts/review-result.schema.json >/dev/null
+
+  security:
+    name: Dependency security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+      - name: Go vulnerability scan
+        working-directory: services/platform-go
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          govulncheck ./...
+
+      - uses: dtolnay/rust-toolchain@stable
+      - name: RustSec audit
+        working-directory: services/security-rust
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit --no-yanked
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+      - name: npm audit
+        working-directory: apps/dashboard
+        run: |
+          npm ci
+          npm audit --audit-level=moderate
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python dependency audit
+        working-directory: services/ai-python
+        run: |
+          python -m pip install --disable-pip-version-check pip-audit
+          pip-audit -r /dev/null
