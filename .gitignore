@@ -1,0 +1,20 @@
+# Go
+**/bin/
+
+# Rust
+**/target/
+
+# Python
+**/__pycache__/
+*.py[cod]
+.venv/
+
+# Node/Vite
+**/node_modules/
+**/dist/
+*.tsbuildinfo
+
+# Local environment
+.env
+.env.*
+!.env.example

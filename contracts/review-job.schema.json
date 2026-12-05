@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/review-job.schema.json",
+  "title": "Veriforge review job",
+  "type": "object",
+  "required": ["job_id", "repository", "commit_sha", "mode"],
+  "properties": {
+    "job_id": { "type": "string", "minLength": 1 },
+    "repository": { "type": "string", "minLength": 1 },
+    "pull_request": { "type": "integer", "minimum": 1 },
+    "commit_sha": { "type": "string", "minLength": 7 },
+    "mode": { "type": "string", "enum": ["review", "security", "qa"] },
+    "files": { "type": "array", "items": { "type": "string" }, "default": [] }
+  },
+  "additionalProperties": false
+}

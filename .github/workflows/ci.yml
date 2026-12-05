@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - name: Go test and vet
+        working-directory: services/platform-go
+        run: |
+          go test ./...
+          go vet ./...
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python syntax check
+        run: python -m py_compile services/ai-python/server.py
+
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust check
+        working-directory: services/security-rust
+        run: cargo check
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+      - name: Dashboard build
+        working-directory: apps/dashboard
+        run: |
+          npm ci
+          npm run build
+
+      - name: Validate JSON contracts
+        run: |
+          python -m json.tool contracts/review-job.schema.json >/dev/null
+          python -m json.tool contracts/review-result.schema.json >/dev/null

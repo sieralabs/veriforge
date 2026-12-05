@@ -1,0 +1,11 @@
+[package]
+name = "veriforge-security"
+version = "0.1.0"
+edition = "2021"
+description = "Veriforge security gateway boundary"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
