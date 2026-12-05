@@ -16,7 +16,7 @@ var (
 )
 
 func BuildDiffArgs(cfg Config) ([]string, error) {
-	args := []string{"-C", cfg.Workspace, "diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0"}
+	args := []string{"-C", cfg.Workspace, "diff", "--no-color", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0"}
 	return appendRevisionRange(args, cfg)
 }
 
@@ -48,10 +48,17 @@ func ParseDiff(rawDiff, workspace string) []ReviewFile {
 
 func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile {
 	var files []ReviewFile
-	var current *ReviewFile
+	currentIndex := -1
 	pathIndex := 0
+	var diffBuilder strings.Builder
+	flush := func() {
+		if currentIndex >= 0 {
+			files[currentIndex].Diff = diffBuilder.String()
+		}
+	}
 	for _, line := range strings.Split(rawDiff, "\n") {
 		if strings.HasPrefix(line, "diff --git ") {
+			flush()
 			fileName := ""
 			if pathIndex < len(paths) {
 				fileName = paths[pathIndex]
@@ -60,18 +67,20 @@ func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile 
 				fileName = headerDestination(match[1])
 			}
 			if fileName == "" {
-				current = nil
+				currentIndex = -1
 				continue
 			}
-			file := ReviewFile{FileName: filepath.Join(workspace, filepath.FromSlash(fileName)), Diff: line}
-			files = append(files, file)
-			current = &files[len(files)-1]
+			files = append(files, ReviewFile{FileName: filepath.Join(workspace, filepath.FromSlash(fileName))})
+			currentIndex = len(files) - 1
+			diffBuilder.Reset()
+			diffBuilder.WriteString(line)
 			continue
 		}
-		if current == nil {
+		if currentIndex < 0 {
 			continue
 		}
-		current.Diff += "\n" + line
+		diffBuilder.WriteByte('\n')
+		diffBuilder.WriteString(line)
 		match := hunkHeader.FindStringSubmatch(line)
 		if match == nil {
 			continue
@@ -80,11 +89,12 @@ func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile 
 		newStart := mustParse(match[3])
 		newCount := parseCount(match[4])
 		if newCount > 0 {
-			current.ChangedLines = append(current.ChangedLines, LineRange{Start: newStart, End: newStart + newCount - 1})
+			files[currentIndex].ChangedLines = append(files[currentIndex].ChangedLines, LineRange{Start: newStart, End: newStart + newCount - 1})
 		} else if oldCount > 0 {
-			current.ChangedLines = append(current.ChangedLines, LineRange{Start: newStart, End: newStart, IsPureDeletion: true})
+			files[currentIndex].ChangedLines = append(files[currentIndex].ChangedLines, LineRange{Start: newStart, End: newStart, IsPureDeletion: true})
 		}
 	}
+	flush()
 	return files
 }
 
@@ -92,6 +102,12 @@ func headerDestination(value string) string {
 	tokens := gitPathTokens(value)
 	if len(tokens) == 2 {
 		return strings.TrimPrefix(tokens[1], "b/")
+	}
+	if separator := strings.LastIndex(value, " b/"); separator >= 0 {
+		return value[separator+3:]
+	}
+	if separator := strings.LastIndexByte(value, ' '); separator >= 0 {
+		return value[separator+1:]
 	}
 	return ""
 }
@@ -171,23 +187,5 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 		return []ReviewFile{}, "", nil
 	}
 
-	nameArgs := []string{"-C", root, "diff", "--name-only", "-z", "--diff-filter=AMRT"}
-	nameArgs, err = appendRevisionRange(nameArgs, rootCfg)
-	if err != nil {
-		return nil, "", err
-	}
-	nameOutput, err := exec.Command("git", nameArgs...).Output()
-	if err != nil {
-		return nil, "", fmt.Errorf("git diff names: %w", err)
-	}
-	paths := splitNUL(string(nameOutput))
-	return parseDiffWithPaths(string(output), root, paths), string(output), nil
-}
-
-func splitNUL(value string) []string {
-	parts := strings.Split(value, "\x00")
-	if len(parts) > 0 && parts[len(parts)-1] == "" {
-		parts = parts[:len(parts)-1]
-	}
-	return parts
+	return parseDiffWithPaths(string(output), root, nil), string(output), nil
 }

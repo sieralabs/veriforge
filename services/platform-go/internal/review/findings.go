@@ -14,7 +14,7 @@ func DedupeFindings(input []Finding) []Finding {
 		}
 		key := strings.Join([]string{finding.File, strconv.Itoa(finding.Line), normalize(finding.Message)}, "\x00")
 		current, exists := best[key]
-		if !exists || finding.Severity > current.Severity || (!current.Validated && finding.Validated) {
+		if !exists || betterFinding(finding, current) {
 			best[key] = finding
 		}
 	}
@@ -29,9 +29,22 @@ func DedupeFindings(input []Finding) []Finding {
 		if result[i].File != result[j].File {
 			return result[i].File < result[j].File
 		}
-		return result[i].Line < result[j].Line
+		if result[i].Line != result[j].Line {
+			return result[i].Line < result[j].Line
+		}
+		return normalize(result[i].Message) < normalize(result[j].Message)
 	})
 	return result
+}
+
+func betterFinding(candidate, current Finding) bool {
+	if candidate.Severity != current.Severity {
+		return candidate.Severity > current.Severity
+	}
+	if candidate.Validated != current.Validated {
+		return candidate.Validated
+	}
+	return candidate.Suggestion < current.Suggestion
 }
 
 func normalize(value string) string { return strings.Join(strings.Fields(strings.ToLower(value)), " ") }

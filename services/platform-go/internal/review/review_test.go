@@ -33,6 +33,12 @@ func TestParseDiffSupportsQuotedAndPrefixlessHeaders(t *testing.T) {
 		t.Fatalf("quoted path was not decoded: %#v", files)
 	}
 
+	unquoted := "diff --git a/team main.go b/team main.go\n@@ -1 +1 @@\n-old\n+new\n"
+	files = ParseDiff(unquoted, "/repo")
+	if len(files) != 1 || files[0].FileName != filepath.Join("/repo", "team main.go") {
+		t.Fatalf("unquoted path was not retained: %#v", files)
+	}
+
 	prefixless := "diff --git src/a.go src/a.go\n@@ -1 +1 @@\n-old\n+new\n"
 	files = ParseDiff(prefixless, "/repo")
 	if len(files) != 1 || files[0].FileName != filepath.Join("/repo", "src/a.go") {
@@ -45,7 +51,7 @@ func TestBuildDiffArgsRejectsInjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(args, []string{"-C", "/repo", "diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "base...HEAD"}) {
+	if !reflect.DeepEqual(args, []string{"-C", "/repo", "diff", "--no-color", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "base...HEAD"}) {
 		t.Fatalf("unexpected args: %#v", args)
 	}
 	_, err = BuildDiffArgs(Config{Workspace: "/repo", BaseSHA: "$(touch x)", HeadSHA: "HEAD"})
@@ -75,6 +81,27 @@ func TestDedupeFindingsKeepsValidatedHighestSeverity(t *testing.T) {
 	})
 	if len(findings) != 1 || findings[0].Severity != 9 || !findings[0].Validated {
 		t.Fatalf("unexpected dedupe: %#v", findings)
+	}
+}
+
+func TestDedupeFindingsUsesStableRepresentativePriority(t *testing.T) {
+	higherSeverity := Finding{Severity: 10, File: "a.go", Line: 4, Message: "issue", Suggestion: "high", Validated: false}
+	lowerSeverity := Finding{Severity: 9, File: "a.go", Line: 4, Message: " issue ", Suggestion: "low", Validated: true}
+	for _, input := range [][]Finding{{higherSeverity, lowerSeverity}, {lowerSeverity, higherSeverity}} {
+		got := DedupeFindings(input)
+		if len(got) != 1 || got[0] != higherSeverity {
+			t.Fatalf("unexpected representative for %#v: %#v", input, got)
+		}
+	}
+}
+
+func TestDedupeFindingsSortsDifferentMessages(t *testing.T) {
+	got := DedupeFindings([]Finding{
+		{Severity: 5, File: "a.go", Line: 4, Message: "z message", Suggestion: "fix"},
+		{Severity: 5, File: "a.go", Line: 4, Message: "a message", Suggestion: "fix"},
+	})
+	if len(got) != 2 || normalize(got[0].Message) != "a message" || normalize(got[1].Message) != "z message" {
+		t.Fatalf("unexpected message order: %#v", got)
 	}
 }
 
