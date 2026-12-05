@@ -1,6 +1,7 @@
 use axum::{
     extract::{rejection::JsonRejection, DefaultBodyLimit, Json, State},
     http::{header, HeaderMap, StatusCode},
+    middleware,
     response::{IntoResponse, Response},
     routing::{get, post},
     Router,
@@ -53,6 +54,7 @@ struct ErrorBody {
 enum ApiError {
     Unauthorized,
     InvalidRequest,
+    PayloadTooLarge,
 }
 
 impl IntoResponse for ApiError {
@@ -67,6 +69,11 @@ impl IntoResponse for ApiError {
                 StatusCode::BAD_REQUEST,
                 "invalid_request",
                 "request is invalid",
+            ),
+            Self::PayloadTooLarge => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "payload_too_large",
+                "request body is too large",
             ),
         };
         (
@@ -104,15 +111,21 @@ fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
     let Some(value) = headers.get(header::AUTHORIZATION) else {
         return Err(ApiError::Unauthorized);
     };
-    let Ok(value) = value.to_str() else {
+    let value = value.as_bytes();
+    let Some(separator) = value.iter().position(|byte| *byte == b' ') else {
         return Err(ApiError::Unauthorized);
     };
-    let Some(provided) = value.strip_prefix("Bearer ") else {
+    if !value[..separator].eq_ignore_ascii_case(b"Bearer") {
         return Err(ApiError::Unauthorized);
-    };
+    }
+    let provided = value[separator..]
+        .iter()
+        .skip_while(|byte| **byte == b' ')
+        .copied()
+        .collect::<Vec<_>>();
     if provided.is_empty()
         || provided
-            .as_bytes()
+            .as_slice()
             .ct_eq(state.token.as_bytes())
             .unwrap_u8()
             != 1
@@ -161,14 +174,29 @@ fn app(state: AppState) -> Router {
             StatusCode::REQUEST_TIMEOUT,
             REQUEST_TIMEOUT,
         ))
+        .layer(middleware::map_response(normalize_limit_response))
         .with_state(state)
+}
+
+async fn normalize_limit_response(response: Response) -> Response {
+    if response.status() == StatusCode::PAYLOAD_TOO_LARGE {
+        return ApiError::PayloadTooLarge.into_response();
+    }
+    response
 }
 
 fn configured_state() -> Result<AppState, &'static str> {
     let token =
         env::var(AUTH_ENV).map_err(|_| "required authentication configuration is missing")?;
-    if token.is_empty() || token.len() > 512 || token.chars().any(char::is_control) {
-        return Err("authentication configuration is invalid");
+    state_from_token(token)
+}
+
+fn state_from_token(token: String) -> Result<AppState, &'static str> {
+    if token.is_empty()
+        || token.len() > 512
+        || token.bytes().any(|byte| !(0x21..=0x7e).contains(&byte))
+    {
+        return Err("authentication configuration must be visible ASCII without whitespace");
     }
     Ok(AppState {
         token: Arc::from(token),
@@ -181,7 +209,7 @@ async fn main() {
         eprintln!("security gateway configuration error: {error}");
         std::process::exit(1);
     });
-    let address = SocketAddr::from(([0, 0, 0, 0], 8091));
+    let address = SocketAddr::from(([127, 0, 0, 1], 8091));
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .unwrap_or_else(|error| {
@@ -229,6 +257,28 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[test]
+    fn token_configuration_matches_header_constraints() {
+        assert!(state_from_token("café".to_owned()).is_err());
+        assert!(state_from_token("token-with-trailing-space ".to_owned()).is_err());
+        assert!(state_from_token("usable-token".to_owned()).is_ok());
+    }
+
+    #[tokio::test]
+    async fn bearer_scheme_is_case_insensitive_and_allows_multiple_spaces() {
+        let response = app(test_state())
+            .oneshot(
+                axum::http::Request::post("/v1/validate")
+                    .header(header::AUTHORIZATION, "bEaReR   test-token")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"command":"git diff --check"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]
@@ -282,6 +332,7 @@ mod tests {
                 axum::http::Request::post("/v1/validate")
                     .header(header::AUTHORIZATION, "Bearer test-token")
                     .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::CONTENT_LENGTH, MAX_REQUEST_BODY_BYTES + 1)
                     .body(Body::from(format!(
                         r#"{{"command":"{}"}}"#,
                         "a".repeat(MAX_REQUEST_BODY_BYTES)
@@ -290,6 +341,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
     }
 }

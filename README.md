@@ -22,7 +22,13 @@ cd services/platform-go && go run .
 cd services/ai-python && python3 server.py
 
 # Rust security gateway
-cd services/security-rust && cargo run
+cd services/security-rust && VERIFORGE_SECURITY_TOKEN='set-a-local-visible-ASCII-token' cargo run
+
+# In a second terminal, validate a command
+curl -H 'Authorization: Bearer set-a-local-visible-ASCII-token' \
+  -H 'Content-Type: application/json' \
+  --data '{"command":"git diff --check"}' \
+  http://127.0.0.1:8091/v1/validate
 
 # Dashboard
 cd apps/dashboard && npm install && npm run dev
