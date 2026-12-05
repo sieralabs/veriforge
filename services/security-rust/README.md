@@ -9,15 +9,17 @@ Requests are limited to 16 KiB and five seconds. Validation JSON rejects unknown
 Start the server in one terminal:
 
 ```sh
-VERIFORGE_SECURITY_TOKEN='replace-with-a-secret-from-the-runtime-secret-store' cargo run
+export VERIFORGE_SECURITY_TOKEN="$(openssl rand -hex 32)" # use secret-store injection in production
+cargo run
 ```
 
-Then send a request from a second terminal:
+Then, from a second terminal with the same token injected, send a request:
 
 ```sh
-
-curl -H 'Authorization: Bearer replace-with-a-secret-from-the-runtime-secret-store' \
-  -H 'Content-Type: application/json' \
-  --data '{"command":"git diff --check"}' \
-  http://127.0.0.1:8091/v1/validate
+curl --config - <<CURL_CONFIG
+url = "http://127.0.0.1:8091/v1/validate"
+header = "Authorization: Bearer ${VERIFORGE_SECURITY_TOKEN}"
+header = "Content-Type: application/json"
+data = "{\"command\":\"git diff --check\"}"
+CURL_CONFIG
 ```
