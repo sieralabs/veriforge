@@ -16,10 +16,14 @@ cargo run
 Then, from a second terminal with the same token injected, send a request:
 
 ```sh
-curl --config - <<CURL_CONFIG
-url = "http://127.0.0.1:8091/v1/validate"
-header = "Authorization: Bearer ${VERIFORGE_SECURITY_TOKEN}"
-header = "Content-Type: application/json"
-data = "{\"command\":\"git diff --check\"}"
-CURL_CONFIG
+python3 - <<'PY' | curl --config -
+import os
+
+token = os.environ["VERIFORGE_SECURITY_TOKEN"]
+token = token.replace("\\", "\\\\").replace('"', '\\"')
+print('url = "http://127.0.0.1:8091/v1/validate"')
+print(f'header = "Authorization: Bearer {token}"')
+print('header = "Content-Type: application/json"')
+print('data = "{\\"command\\":\\"git diff --check\\"}"')
+PY
 ```
