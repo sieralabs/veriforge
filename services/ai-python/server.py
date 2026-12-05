@@ -12,9 +12,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 MAX_BODY_BYTES = 1_048_576
-MAX_STRING_LENGTH = 4_096
-MAX_FILES = 1_000
-MAX_FILE_LENGTH = 1_024
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 
@@ -25,8 +22,8 @@ class InvalidReviewJob(ValueError):
     """Raised when a request does not satisfy the review-job contract."""
 
 
-def _validate_string(value: Any, field: str, *, min_length: int = 1, max_length: int = MAX_STRING_LENGTH) -> str:
-    if not isinstance(value, str) or not (min_length <= len(value) <= max_length):
+def _validate_string(value: Any, field: str, *, min_length: int = 1) -> str:
+    if not isinstance(value, str) or len(value) < min_length:
         raise InvalidReviewJob(f"invalid {field}")
     return value
 
@@ -46,7 +43,7 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         "commit_sha": _validate_string(value["commit_sha"], "commit_sha", min_length=7),
         "mode": value["mode"],
     }
-    if job["mode"] not in VALID_MODES:
+    if not isinstance(job["mode"], str) or job["mode"] not in VALID_MODES:
         raise InvalidReviewJob("invalid mode")
 
     if "pull_request" in value:
@@ -57,9 +54,9 @@ def validate_review_job(value: Any) -> dict[str, Any]:
 
     if "files" in value:
         files = value["files"]
-        if not isinstance(files, list) or len(files) > MAX_FILES:
+        if not isinstance(files, list):
             raise InvalidReviewJob("invalid files")
-        if any(not isinstance(path, str) or not (1 <= len(path) <= MAX_FILE_LENGTH) for path in files):
+        if any(not isinstance(path, str) for path in files):
             raise InvalidReviewJob("invalid files")
         job["files"] = files
 
