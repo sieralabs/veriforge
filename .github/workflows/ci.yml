@@ -8,44 +8,100 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  validate:
+  go:
+    name: Go platform
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
-      - name: Go test and vet
+          cache-dependency-path: services/platform-go/go.mod
+      - name: Format check
         working-directory: services/platform-go
-        run: |
-          go test ./...
-          go vet ./...
+        run: test -z "$(gofmt -l .)"
+      - name: Test
+        working-directory: services/platform-go
+        run: go test ./...
+      - name: Vet
+        working-directory: services/platform-go
+        run: go vet ./...
+      - name: Build
+        working-directory: services/platform-go
+        run: go build -o /tmp/veriforge-platform ./...
 
+  python:
+    name: Python AI service
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Python syntax check
-        run: python -m py_compile services/ai-python/server.py
+      - name: Compile
+        run: |
+          python -m py_compile services/ai-python/server.py
 
+  rust:
+    name: Rust security gateway
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Rust check
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/security-rust
+      - name: Format check
         working-directory: services/security-rust
-        run: cargo check
+        run: cargo fmt -- --check
+      - name: Check
+        working-directory: services/security-rust
+        run: cargo check --locked
+      - name: Clippy
+        working-directory: services/security-rust
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - name: Test
+        working-directory: services/security-rust
+        run: cargo test --locked
 
+  dashboard:
+    name: TypeScript dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: apps/dashboard/package-lock.json
-      - name: Dashboard build
+      - name: Install dependencies
         working-directory: apps/dashboard
-        run: |
-          npm ci
-          npm run build
+        run: npm ci
+      - name: Build
+        working-directory: apps/dashboard
+        run: npm run build
 
-      - name: Validate JSON contracts
+  contracts:
+    name: Shared contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate JSON
         run: |
           python -m json.tool contracts/review-job.schema.json >/dev/null
           python -m json.tool contracts/review-result.schema.json >/dev/null
