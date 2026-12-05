@@ -1,5 +1,8 @@
 use axum::{
-    extract::{rejection::JsonRejection, DefaultBodyLimit, Json, State},
+    extract::{
+        rejection::{BytesRejection, FailedToBufferBody, JsonRejection},
+        DefaultBodyLimit, Json, State,
+    },
     http::{header, HeaderMap, StatusCode},
     middleware,
     response::{IntoResponse, Response},
@@ -105,16 +108,22 @@ async fn validate(
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
     authenticate(&headers, &state)?;
-    let Json(request) = json.map_err(|rejection| match rejection {
-        JsonRejection::BytesRejection(_) => ApiError::PayloadTooLarge,
-        JsonRejection::MissingJsonContentType(_) => ApiError::UnsupportedMediaType,
-        _ => ApiError::InvalidRequest,
-    })?;
+    let Json(request) = json.map_err(map_json_rejection)?;
     let reason = validate_command(&request.command);
     Ok(Json(ValidateResponse {
         allowed: reason.is_none(),
         reason: reason.unwrap_or("command passed security policy"),
     }))
+}
+
+fn map_json_rejection(rejection: JsonRejection) -> ApiError {
+    match rejection {
+        JsonRejection::BytesRejection(BytesRejection::FailedToBufferBody(
+            FailedToBufferBody::LengthLimitError(_),
+        )) => ApiError::PayloadTooLarge,
+        JsonRejection::MissingJsonContentType(_) => ApiError::UnsupportedMediaType,
+        _ => ApiError::InvalidRequest,
+    }
 }
 
 fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
