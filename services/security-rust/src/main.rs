@@ -55,6 +55,7 @@ enum ApiError {
     Unauthorized,
     InvalidRequest,
     PayloadTooLarge,
+    UnsupportedMediaType,
 }
 
 impl IntoResponse for ApiError {
@@ -74,6 +75,11 @@ impl IntoResponse for ApiError {
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "payload_too_large",
                 "request body is too large",
+            ),
+            Self::UnsupportedMediaType => (
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "unsupported_media_type",
+                "content type must be application/json",
             ),
         };
         (
@@ -99,7 +105,11 @@ async fn validate(
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
     authenticate(&headers, &state)?;
-    let Json(request) = json.map_err(|_| ApiError::InvalidRequest)?;
+    let Json(request) = json.map_err(|rejection| match rejection {
+        JsonRejection::BytesRejection(_) => ApiError::PayloadTooLarge,
+        JsonRejection::MissingJsonContentType(_) => ApiError::UnsupportedMediaType,
+        _ => ApiError::InvalidRequest,
+    })?;
     let reason = validate_command(&request.command);
     Ok(Json(ValidateResponse {
         allowed: reason.is_none(),
@@ -259,6 +269,21 @@ mod tests {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
+    #[tokio::test]
+    async fn validation_rejects_unsupported_content_types_without_leaking_details() {
+        let response = app(test_state())
+            .oneshot(
+                axum::http::Request::post("/v1/validate")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .header(header::CONTENT_TYPE, "text/plain")
+                    .body(Body::from(r#"{"command":"git diff --check"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    }
+
     #[test]
     fn token_configuration_matches_header_constraints() {
         assert!(state_from_token("café".to_owned()).is_err());
@@ -333,6 +358,22 @@ mod tests {
                     .header(header::AUTHORIZATION, "Bearer test-token")
                     .header(header::CONTENT_TYPE, "application/json")
                     .header(header::CONTENT_LENGTH, MAX_REQUEST_BODY_BYTES + 1)
+                    .body(Body::from(format!(
+                        r#"{{"command":"{}"}}"#,
+                        "a".repeat(MAX_REQUEST_BODY_BYTES)
+                    )))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+
+        let response = app(test_state())
+            .oneshot(
+                axum::http::Request::post("/v1/validate")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(format!(
                         r#"{{"command":"{}"}}"#,
                         "a".repeat(MAX_REQUEST_BODY_BYTES)
