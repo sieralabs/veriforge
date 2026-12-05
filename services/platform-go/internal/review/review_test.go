@@ -39,6 +39,11 @@ func TestParseDiffSupportsQuotedAndPrefixlessHeaders(t *testing.T) {
 		t.Fatalf("unquoted path was not retained: %#v", files)
 	}
 
+	ambiguous := "diff --git a/foo b/bar.go b/foo b/bar.go\n@@ -1 +1 @@\n-old\n+new\n"
+	if files = ParseDiff(ambiguous, "/repo"); len(files) != 0 {
+		t.Fatalf("ambiguous path should fail closed: %#v", files)
+	}
+
 	prefixless := "diff --git src/a.go src/a.go\n@@ -1 +1 @@\n-old\n+new\n"
 	files = ParseDiff(prefixless, "/repo")
 	if len(files) != 1 || files[0].FileName != filepath.Join("/repo", "src/a.go") {
@@ -51,7 +56,7 @@ func TestBuildDiffArgsRejectsInjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(args, []string{"-C", "/repo", "diff", "--no-color", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "base...HEAD"}) {
+	if !reflect.DeepEqual(args, []string{"-C", "/repo", "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "base...HEAD"}) {
 		t.Fatalf("unexpected args: %#v", args)
 	}
 	_, err = BuildDiffArgs(Config{Workspace: "/repo", BaseSHA: "$(touch x)", HeadSHA: "HEAD"})

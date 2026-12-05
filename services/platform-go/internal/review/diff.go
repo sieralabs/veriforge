@@ -16,7 +16,7 @@ var (
 )
 
 func BuildDiffArgs(cfg Config) ([]string, error) {
-	args := []string{"-C", cfg.Workspace, "diff", "--no-color", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0"}
+	args := []string{"-C", cfg.Workspace, "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0"}
 	return appendRevisionRange(args, cfg)
 }
 
@@ -103,11 +103,12 @@ func headerDestination(value string) string {
 	if len(tokens) == 2 {
 		return strings.TrimPrefix(tokens[1], "b/")
 	}
-	if separator := strings.LastIndex(value, " b/"); separator >= 0 {
+	if strings.Count(value, " b/") == 1 {
+		separator := strings.Index(value, " b/")
 		return value[separator+3:]
 	}
-	if separator := strings.LastIndexByte(value, ' '); separator >= 0 {
-		return value[separator+1:]
+	if !strings.Contains(value, " ") {
+		return value
 	}
 	return ""
 }
@@ -175,10 +176,11 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 	rootCfg := cfg
 	rootCfg.Workspace = root
 
-	args, err := BuildDiffArgs(rootCfg)
+	rangeArgs, err := immutableDiffRange(rootCfg)
 	if err != nil {
 		return nil, "", err
 	}
+	args := diffArgs(root, rangeArgs)
 	output, err := exec.Command("git", args...).Output()
 	if err != nil {
 		return nil, "", fmt.Errorf("git diff: %w", err)
@@ -187,11 +189,8 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 		return []ReviewFile{}, "", nil
 	}
 
-	nameArgs := []string{"-C", root, "diff", "--name-only", "-z", "--diff-filter=AMRT"}
-	nameArgs, err = appendRevisionRange(nameArgs, rootCfg)
-	if err != nil {
-		return nil, "", err
-	}
+	nameArgs := []string{"-C", root, "diff", "--no-textconv", "--name-only", "-z", "--diff-filter=AMRT"}
+	nameArgs = append(nameArgs, rangeArgs...)
 	nameOutput, err := exec.Command("git", nameArgs...).Output()
 	if err != nil {
 		return nil, "", fmt.Errorf("git diff names: %w", err)
@@ -202,6 +201,51 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 		return nil, "", fmt.Errorf("git diff metadata does not match patch: %d paths for %d headers", len(paths), headerCount)
 	}
 	return parseDiffWithPaths(string(output), root, paths), string(output), nil
+}
+
+func diffArgs(workspace string, rangeArgs []string) []string {
+	args := []string{"-C", workspace, "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0"}
+	return append(args, rangeArgs...)
+}
+
+func immutableDiffRange(cfg Config) ([]string, error) {
+	if cfg.BaseSHA != "" && cfg.HeadSHA != "" {
+		base, err := safeRevision(cfg.BaseSHA, "base_sha")
+		if err != nil {
+			return nil, err
+		}
+		head, err := safeRevision(cfg.HeadSHA, "head_sha")
+		if err != nil {
+			return nil, err
+		}
+		mergeBaseOutput, err := exec.Command("git", "-C", cfg.Workspace, "merge-base", base, head).Output()
+		if err != nil {
+			return nil, fmt.Errorf("git merge-base: %w", err)
+		}
+		mergeBase := strings.TrimSpace(string(mergeBaseOutput))
+		return resolveTreeRange(cfg.Workspace, mergeBase, head)
+	}
+	return resolveTreeRange(cfg.Workspace, "HEAD", "")
+}
+
+func resolveTreeRange(workspace, base, head string) ([]string, error) {
+	baseTreeOutput, err := exec.Command("git", "-C", workspace, "rev-parse", "--verify", base+"^{tree}").Output()
+	if err != nil {
+		return nil, fmt.Errorf("git base tree: %w", err)
+	}
+	baseTree := strings.TrimSpace(string(baseTreeOutput))
+	if head == "" {
+		indexTreeOutput, err := exec.Command("git", "-C", workspace, "write-tree").Output()
+		if err != nil {
+			return nil, fmt.Errorf("git index tree: %w", err)
+		}
+		return []string{baseTree, strings.TrimSpace(string(indexTreeOutput))}, nil
+	}
+	headTreeOutput, err := exec.Command("git", "-C", workspace, "rev-parse", "--verify", head+"^{tree}").Output()
+	if err != nil {
+		return nil, fmt.Errorf("git head tree: %w", err)
+	}
+	return []string{baseTree, strings.TrimSpace(string(headTreeOutput))}, nil
 }
 
 func countDiffHeaders(rawDiff string) int {
