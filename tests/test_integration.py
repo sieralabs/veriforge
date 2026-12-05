@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 import signal
+import socket
 import subprocess
 import time
 import unittest
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,12 +46,27 @@ def request_json(url: str, method: str = "GET", payload: object | None = None) -
         return error.code, json.loads(error.read())
 
 
+def assert_ports_available() -> None:
+    occupied = []
+    for name, (base_url, _, _) in SERVICES.items():
+        port = urlsplit(base_url).port
+        if port is None:
+            raise RuntimeError(f"service {name} has no configured port")
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(0.2)
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                occupied.append(f"{name}:{port}")
+    if occupied:
+        raise RuntimeError(f"service ports already occupied: {', '.join(occupied)}")
+
+
 class ServiceSmokeTests(unittest.TestCase):
     processes: dict[str, subprocess.Popen[bytes]] = {}
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.processes = {}
+        assert_ports_available()
         for name, (_, command, cwd) in SERVICES.items():
             cls.processes[name] = subprocess.Popen(
                 command,
@@ -58,6 +75,7 @@ class ServiceSmokeTests(unittest.TestCase):
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
+            cls.addClassCleanup(cls.tearDownClass)
         deadline = time.monotonic() + 60
         pending = set(SERVICES)
         while pending and time.monotonic() < deadline:
@@ -105,6 +123,10 @@ class ServiceSmokeTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertIsInstance(payload, dict)
                 self.assertEqual(payload["status"], "ok")
+
+    def test_harness_detects_occupied_service_ports(self):
+        with self.assertRaisesRegex(RuntimeError, "service ports already occupied"):
+            assert_ports_available()
 
     def test_platform_accepts_valid_job_and_returns_queued_result(self):
         status, payload = request_json(
