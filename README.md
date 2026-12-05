@@ -6,7 +6,7 @@ Veriforge is a multi-service foundation for evidence-based code review, secure v
 
 ## Initial architecture
 
-- `services/platform-go` — Go API/orchestrator; owns review jobs and service boundaries.
+- `services/platform-go` — Go API/orchestrator; owns review jobs and service boundaries. Its `internal/review` package ports the proven diff/config behavior from CodeMonster and adds validated finding deduplication.
 - `services/ai-python` — Python AI service; owns analysis and finding synthesis.
 - `services/security-rust` — Rust security gateway; owns validation policy and sandbox boundary.
 - `apps/dashboard` — TypeScript dashboard shell.
@@ -37,3 +37,7 @@ The default ports are `8080` (Go), `8090` (Python), `8091` (Rust), and `5173` (d
 3. Python may propose findings; the Rust gateway must validate repository commands.
 4. Repository code is untrusted input and must never receive platform secrets.
 5. Every service exposes `/healthz` and returns structured JSON errors.
+
+## Porting strategy
+
+The Go review core is being ported in small, benchmarkable slices from the working CodeMonster behavior. The first slice covers safe Git diff extraction, changed-line parsing, environment/payload configuration resolution, finding validation, and deterministic deduplication. Agent/model orchestration will be added only after these contracts are stable and covered by parity tests.
