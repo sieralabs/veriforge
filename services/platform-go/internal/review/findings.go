@@ -44,7 +44,10 @@ func betterFinding(candidate, current Finding) bool {
 	if candidate.Validated != current.Validated {
 		return candidate.Validated
 	}
-	return candidate.Suggestion < current.Suggestion
+	if candidate.Suggestion != current.Suggestion {
+		return candidate.Suggestion < current.Suggestion
+	}
+	return candidate.Message < current.Message
 }
 
 func normalize(value string) string { return strings.Join(strings.Fields(strings.ToLower(value)), " ") }

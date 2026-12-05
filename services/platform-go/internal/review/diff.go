@@ -187,5 +187,37 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 		return []ReviewFile{}, "", nil
 	}
 
-	return parseDiffWithPaths(string(output), root, nil), string(output), nil
+	nameArgs := []string{"-C", root, "diff", "--name-only", "-z", "--diff-filter=AMRT"}
+	nameArgs, err = appendRevisionRange(nameArgs, rootCfg)
+	if err != nil {
+		return nil, "", err
+	}
+	nameOutput, err := exec.Command("git", nameArgs...).Output()
+	if err != nil {
+		return nil, "", fmt.Errorf("git diff names: %w", err)
+	}
+	paths := splitNUL(string(nameOutput))
+	headerCount := countDiffHeaders(string(output))
+	if len(paths) != headerCount {
+		return nil, "", fmt.Errorf("git diff metadata does not match patch: %d paths for %d headers", len(paths), headerCount)
+	}
+	return parseDiffWithPaths(string(output), root, paths), string(output), nil
+}
+
+func countDiffHeaders(rawDiff string) int {
+	count := 0
+	for _, line := range strings.Split(rawDiff, "\n") {
+		if strings.HasPrefix(line, "diff --git ") {
+			count++
+		}
+	}
+	return count
+}
+
+func splitNUL(value string) []string {
+	parts := strings.Split(value, "\x00")
+	if len(parts) > 0 && parts[len(parts)-1] == "" {
+		parts = parts[:len(parts)-1]
+	}
+	return parts
 }

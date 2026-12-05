@@ -105,6 +105,17 @@ func TestDedupeFindingsSortsDifferentMessages(t *testing.T) {
 	}
 }
 
+func TestDedupeFindingsUsesOriginalMessageAsFinalTieBreaker(t *testing.T) {
+	first := Finding{Severity: 5, File: "a.go", Line: 4, Message: "issue", Suggestion: "fix", Validated: true}
+	second := Finding{Severity: 5, File: "a.go", Line: 4, Message: " ISSUE ", Suggestion: "fix", Validated: true}
+	for _, input := range [][]Finding{{first, second}, {second, first}} {
+		got := DedupeFindings(input)
+		if len(got) != 1 || got[0] != second {
+			t.Fatalf("unexpected message tie-break for %#v: %#v", input, got)
+		}
+	}
+}
+
 func TestGetChangedFilesUsesRepositoryRootForNestedWorkspace(t *testing.T) {
 	repo := t.TempDir()
 	mustWrite := func(name, content string) {
@@ -134,6 +145,35 @@ func TestGetChangedFilesUsesRepositoryRootForNestedWorkspace(t *testing.T) {
 	want := []string{filepath.Join(repo, "nested", "inside.go"), filepath.Join(repo, "outside café b.go")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("nested workspace paths: got %#v, want %#v", got, want)
+	}
+}
+
+func TestGetChangedFilesUsesAuthoritativeNamesForAmbiguousHeaders(t *testing.T) {
+	repo := t.TempDir()
+	mustWrite := func(name, content string) {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(repo, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustRunGit(t, repo, "init")
+	mustRunGit(t, repo, "config", "user.email", "test@example.com")
+	mustRunGit(t, repo, "config", "user.name", "Test")
+	mustRunGit(t, repo, "config", "core.quotePath", "false")
+	mustWrite(filepath.Join("foo b", "bar.go"), "before\n")
+	mustRunGit(t, repo, "add", ".")
+	mustRunGit(t, repo, "commit", "-m", "initial")
+	mustWrite(filepath.Join("foo b", "bar.go"), "after\n")
+	mustRunGit(t, repo, "add", ".")
+
+	files, _, err := GetChangedFiles(Config{Workspace: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].FileName != filepath.Join(repo, "foo b", "bar.go") {
+		t.Fatalf("authoritative path was not retained: %#v", files)
 	}
 }
 
