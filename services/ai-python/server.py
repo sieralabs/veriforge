@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import socket
 from http import HTTPStatus
@@ -48,7 +49,13 @@ def validate_review_job(value: Any) -> dict[str, Any]:
 
     if "pull_request" in value:
         pull_request = value["pull_request"]
-        if isinstance(pull_request, bool) or not isinstance(pull_request, int) or pull_request < 1:
+        if isinstance(pull_request, bool) or not isinstance(pull_request, (int, float)):
+            raise InvalidReviewJob("invalid pull_request")
+        if isinstance(pull_request, float):
+            if not math.isfinite(pull_request) or not pull_request.is_integer():
+                raise InvalidReviewJob("invalid pull_request")
+            pull_request = int(pull_request)
+        if pull_request < 1:
             raise InvalidReviewJob("invalid pull_request")
         job["pull_request"] = pull_request
 
@@ -72,7 +79,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "VeriforgeAI/0.1"
 
     def send_json(self, status: int | HTTPStatus, payload: dict[str, Any]) -> None:
-        body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

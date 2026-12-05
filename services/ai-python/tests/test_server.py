@@ -19,6 +19,7 @@ VALID_JOB = {
 class ValidationTests(unittest.TestCase):
     def test_valid_job_is_normalized_without_optional_fields(self):
         self.assertEqual(validate_review_job(VALID_JOB), VALID_JOB)
+        self.assertEqual(validate_review_job({**VALID_JOB, "pull_request": 1.0})["pull_request"], 1)
 
     def test_required_fields_and_contract_types_are_enforced(self):
         for field in ("job_id", "repository", "commit_sha", "mode"):
@@ -30,6 +31,9 @@ class ValidationTests(unittest.TestCase):
 
         for invalid in (
             {**VALID_JOB, "pull_request": True},
+            {**VALID_JOB, "pull_request": 1.5},
+            {**VALID_JOB, "pull_request": float("nan")},
+            {**VALID_JOB, "pull_request": float("inf")},
             {**VALID_JOB, "files": "server.py"},
             {**VALID_JOB, "mode": "unknown"},
             {**VALID_JOB, "mode": []},
@@ -81,6 +85,15 @@ class HTTPTests(unittest.TestCase):
         second = self.request("POST", "/v1/analyze", body, headers)
         self.assertEqual(first, second)
         self.assertEqual(first, (200, {"job_id": "job-123", "status": "completed", "findings": []}))
+
+    def test_surrogate_job_id_is_escaped_in_response(self):
+        job = {**VALID_JOB, "job_id": "job-\ud800"}
+        body = json.dumps(job).encode()
+        status, payload = self.request(
+            "POST", "/v1/analyze", body, {"Content-Length": str(len(body))}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["job_id"], "job-\ud800")
 
     def test_malformed_and_invalid_requests_are_rejected_without_details(self):
         cases = (b"not-json", b"[]", json.dumps({"job_id": "only"}).encode())
