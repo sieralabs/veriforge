@@ -1,7 +1,9 @@
 package review
 
 import (
+	"bytes"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -176,12 +178,13 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 	rootCfg := cfg
 	rootCfg.Workspace = root
 
-	rangeArgs, err := immutableDiffRange(rootCfg)
+	snapshot, err := immutableDiffSnapshot(rootCfg)
 	if err != nil {
 		return nil, "", err
 	}
-	args := diffArgs(root, rangeArgs)
-	output, err := exec.Command("git", args...).Output()
+	defer snapshot.cleanup()
+	args := diffArgs(root, snapshot.rangeArgs)
+	output, err := gitOutput(args, snapshot.indexPath)
 	if err != nil {
 		return nil, "", fmt.Errorf("git diff: %w", err)
 	}
@@ -190,8 +193,8 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 	}
 
 	nameArgs := []string{"-C", root, "diff", "--no-textconv", "--name-only", "-z", "--diff-filter=AMRT"}
-	nameArgs = append(nameArgs, rangeArgs...)
-	nameOutput, err := exec.Command("git", nameArgs...).Output()
+	nameArgs = append(nameArgs, snapshot.rangeArgs...)
+	nameOutput, err := gitOutput(nameArgs, snapshot.indexPath)
 	if err != nil {
 		return nil, "", fmt.Errorf("git diff names: %w", err)
 	}
@@ -208,24 +211,46 @@ func diffArgs(workspace string, rangeArgs []string) []string {
 	return append(args, rangeArgs...)
 }
 
-func immutableDiffRange(cfg Config) ([]string, error) {
+type diffSnapshot struct {
+	rangeArgs []string
+	indexPath string
+	cleanup   func()
+}
+
+func immutableDiffSnapshot(cfg Config) (diffSnapshot, error) {
 	if cfg.BaseSHA != "" && cfg.HeadSHA != "" {
 		base, err := safeRevision(cfg.BaseSHA, "base_sha")
 		if err != nil {
-			return nil, err
+			return diffSnapshot{}, err
 		}
 		head, err := safeRevision(cfg.HeadSHA, "head_sha")
 		if err != nil {
-			return nil, err
+			return diffSnapshot{}, err
 		}
-		mergeBaseOutput, err := exec.Command("git", "-C", cfg.Workspace, "merge-base", base, head).Output()
+		baseCommit, err := resolveCommit(cfg.Workspace, base, "base_sha")
 		if err != nil {
-			return nil, fmt.Errorf("git merge-base: %w", err)
+			return diffSnapshot{}, err
+		}
+		headCommit, err := resolveCommit(cfg.Workspace, head, "head_sha")
+		if err != nil {
+			return diffSnapshot{}, err
+		}
+		mergeBaseOutput, err := exec.Command("git", "-C", cfg.Workspace, "merge-base", baseCommit, headCommit).Output()
+		if err != nil {
+			return diffSnapshot{}, fmt.Errorf("git merge-base: %w", err)
 		}
 		mergeBase := strings.TrimSpace(string(mergeBaseOutput))
-		return resolveTreeRange(cfg.Workspace, mergeBase, head)
+		rangeArgs, err := resolveTreeRange(cfg.Workspace, mergeBase, headCommit)
+		if err != nil {
+			return diffSnapshot{}, err
+		}
+		return diffSnapshot{rangeArgs: rangeArgs, cleanup: func() {}}, nil
 	}
-	return resolveTreeRange(cfg.Workspace, "HEAD", "")
+	indexPath, err := stageZeroIndex(cfg.Workspace)
+	if err != nil {
+		return diffSnapshot{}, err
+	}
+	return diffSnapshot{rangeArgs: []string{"--cached"}, indexPath: indexPath, cleanup: func() { _ = os.Remove(indexPath) }}, nil
 }
 
 func resolveTreeRange(workspace, base, head string) ([]string, error) {
@@ -234,18 +259,62 @@ func resolveTreeRange(workspace, base, head string) ([]string, error) {
 		return nil, fmt.Errorf("git base tree: %w", err)
 	}
 	baseTree := strings.TrimSpace(string(baseTreeOutput))
-	if head == "" {
-		indexTreeOutput, err := exec.Command("git", "-C", workspace, "write-tree").Output()
-		if err != nil {
-			return nil, fmt.Errorf("git index tree: %w", err)
-		}
-		return []string{baseTree, strings.TrimSpace(string(indexTreeOutput))}, nil
-	}
 	headTreeOutput, err := exec.Command("git", "-C", workspace, "rev-parse", "--verify", head+"^{tree}").Output()
 	if err != nil {
 		return nil, fmt.Errorf("git head tree: %w", err)
 	}
 	return []string{baseTree, strings.TrimSpace(string(headTreeOutput))}, nil
+}
+
+func resolveCommit(workspace, revision, label string) (string, error) {
+	output, err := exec.Command("git", "-C", workspace, "rev-parse", "--verify", revision+"^{commit}").Output()
+	if err != nil {
+		return "", fmt.Errorf("git %s commit: %w", label, err)
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
+func stageZeroIndex(workspace string) (string, error) {
+	entries, err := exec.Command("git", "-C", workspace, "ls-files", "--stage", "-z").Output()
+	if err != nil {
+		return "", fmt.Errorf("git index entries: %w", err)
+	}
+	stageZero := make([]byte, 0, len(entries))
+	for _, record := range bytes.Split(entries, []byte{0}) {
+		if len(record) == 0 {
+			continue
+		}
+		metadata := bytes.SplitN(record, []byte{'\t'}, 2)
+		if len(metadata) == 2 && len(bytes.Fields(metadata[0])) == 3 && bytes.Equal(bytes.Fields(metadata[0])[2], []byte("0")) {
+			stageZero = append(stageZero, record...)
+			stageZero = append(stageZero, 0)
+		}
+	}
+	temporary, err := os.CreateTemp("", "veriforge-index-")
+	if err != nil {
+		return "", fmt.Errorf("create temporary index: %w", err)
+	}
+	indexPath := temporary.Name()
+	if err := temporary.Close(); err != nil {
+		os.Remove(indexPath)
+		return "", fmt.Errorf("close temporary index: %w", err)
+	}
+	os.Remove(indexPath)
+	command := exec.Command("git", "-C", workspace, "update-index", "--add", "-z", "--index-info")
+	command.Env = append(os.Environ(), "GIT_INDEX_FILE="+indexPath)
+	command.Stdin = bytes.NewReader(stageZero)
+	if output, err := command.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("git stage-0 index: %w: %s", err, strings.TrimSpace(string(output)))
+	}
+	return indexPath, nil
+}
+
+func gitOutput(args []string, indexPath string) ([]byte, error) {
+	command := exec.Command("git", args...)
+	if indexPath != "" {
+		command.Env = append(os.Environ(), "GIT_INDEX_FILE="+indexPath)
+	}
+	return command.Output()
 }
 
 func countDiffHeaders(rawDiff string) int {

@@ -182,6 +182,62 @@ func TestGetChangedFilesUsesAuthoritativeNamesForAmbiguousHeaders(t *testing.T) 
 	}
 }
 
+func TestGetChangedFilesUsesEmptyTreeForUnbornHead(t *testing.T) {
+	repo := t.TempDir()
+	mustRunGit(t, repo, "init")
+	mustRunGit(t, repo, "config", "user.email", "test@example.com")
+	mustRunGit(t, repo, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(repo, "d.txt"), []byte("staged\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustRunGit(t, repo, "add", "d.txt")
+
+	files, _, err := GetChangedFiles(Config{Workspace: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].FileName != filepath.Join(repo, "d.txt") {
+		t.Fatalf("unborn staged addition was not reported: %#v", files)
+	}
+}
+
+func TestGetChangedFilesSkipsUnmergedEntriesButKeepsStageZero(t *testing.T) {
+	repo := t.TempDir()
+	mustRunGit(t, repo, "init")
+	mustRunGit(t, repo, "config", "user.email", "test@example.com")
+	mustRunGit(t, repo, "config", "user.name", "Test")
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("conflict.txt", "base\n")
+	write("d.txt", "base\n")
+	mustRunGit(t, repo, "add", ".")
+	mustRunGit(t, repo, "commit", "-m", "initial")
+	mustRunGit(t, repo, "checkout", "-b", "mainline")
+	mustRunGit(t, repo, "checkout", "-b", "feature")
+	write("conflict.txt", "feature\n")
+	mustRunGit(t, repo, "commit", "-am", "feature change")
+	mustRunGit(t, repo, "checkout", "mainline")
+	write("conflict.txt", "mainline\n")
+	mustRunGit(t, repo, "commit", "-am", "mainline change")
+	merge := exec.Command("git", "-C", repo, "merge", "feature")
+	if err := merge.Run(); err == nil {
+		t.Fatal("expected merge conflict")
+	}
+	write("d.txt", "staged\n")
+	mustRunGit(t, repo, "add", "d.txt")
+
+	files, _, err := GetChangedFiles(Config{Workspace: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].FileName != filepath.Join(repo, "d.txt") {
+		t.Fatalf("unexpected files with unmerged index: %#v", files)
+	}
+}
+
 func mustRunGit(t *testing.T, repo string, args ...string) {
 	t.Helper()
 	command := exec.Command("git", append([]string{"-C", repo}, args...)...)
