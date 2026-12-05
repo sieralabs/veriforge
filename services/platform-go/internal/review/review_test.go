@@ -1,7 +1,11 @@
 package review
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -17,13 +21,34 @@ func TestParseDiff(t *testing.T) {
 	if !reflect.DeepEqual(files[1].ChangedLines, []LineRange{{Start: 9, End: 9, IsPureDeletion: true}}) {
 		t.Fatalf("unexpected deletion: %#v", files[1].ChangedLines)
 	}
-	if files[0].Diff == "" || contains(files[0].Diff, "src/b.go") {
+	if files[0].Diff == "" || strings.Contains(files[0].Diff, "src/b.go") {
 		t.Fatal("diff sections are not isolated")
 	}
 }
 
+func TestParseDiffSupportsQuotedAndPrefixlessHeaders(t *testing.T) {
+	raw := "diff --git \"a/café b.go\" \"b/café b.go\"\n@@ -1 +1 @@\n-old\n+new\n"
+	files := ParseDiff(raw, "/repo")
+	if len(files) != 1 || files[0].FileName != filepath.Join("/repo", "café b.go") {
+		t.Fatalf("quoted path was not decoded: %#v", files)
+	}
+
+	prefixless := "diff --git src/a.go src/a.go\n@@ -1 +1 @@\n-old\n+new\n"
+	files = ParseDiff(prefixless, "/repo")
+	if len(files) != 1 || files[0].FileName != filepath.Join("/repo", "src/a.go") {
+		t.Fatalf("prefixless path was not parsed: %#v", files)
+	}
+}
+
 func TestBuildDiffArgsRejectsInjection(t *testing.T) {
-	_, err := BuildDiffArgs(Config{Workspace: "/repo", BaseSHA: "$(touch x)", HeadSHA: "HEAD"})
+	args, err := BuildDiffArgs(Config{Workspace: "/repo", BaseSHA: "base", HeadSHA: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(args, []string{"-C", "/repo", "diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "base...HEAD"}) {
+		t.Fatalf("unexpected args: %#v", args)
+	}
+	_, err = BuildDiffArgs(Config{Workspace: "/repo", BaseSHA: "$(touch x)", HeadSHA: "HEAD"})
 	if err == nil {
 		t.Fatal("expected invalid revision error")
 	}
@@ -53,11 +78,42 @@ func TestDedupeFindingsKeepsValidatedHighestSeverity(t *testing.T) {
 	}
 }
 
-func contains(value, needle string) bool {
-	for i := 0; i+len(needle) <= len(value); i++ {
-		if value[i:i+len(needle)] == needle {
-			return true
+func TestGetChangedFilesUsesRepositoryRootForNestedWorkspace(t *testing.T) {
+	repo := t.TempDir()
+	mustWrite := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
-	return false
+	mustRunGit(t, repo, "init")
+	mustRunGit(t, repo, "config", "user.email", "test@example.com")
+	mustRunGit(t, repo, "config", "user.name", "Test")
+	mustWrite("outside café b.go", "before\n")
+	if err := os.Mkdir(filepath.Join(repo, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(filepath.Join("nested", "inside.go"), "before\n")
+	mustRunGit(t, repo, "add", ".")
+	mustRunGit(t, repo, "commit", "-m", "initial")
+	mustWrite("outside café b.go", "after\n")
+	mustWrite(filepath.Join("nested", "inside.go"), "after\n")
+	mustRunGit(t, repo, "add", ".")
+
+	files, _, err := GetChangedFiles(Config{Workspace: filepath.Join(repo, "nested")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{files[0].FileName, files[1].FileName}
+	want := []string{filepath.Join(repo, "nested", "inside.go"), filepath.Join(repo, "outside café b.go")}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("nested workspace paths: got %#v, want %#v", got, want)
+	}
+}
+
+func mustRunGit(t *testing.T, repo string, args ...string) {
+	t.Helper()
+	command := exec.Command("git", append([]string{"-C", repo}, args...)...)
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, output)
+	}
 }
