@@ -1,0 +1,115 @@
+import json
+import socket
+import threading
+import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+
+from server import Handler, MAX_BODY_BYTES, RequestTimeoutHTTPServer, validate_review_job
+
+
+VALID_JOB = {
+    "job_id": "job-123",
+    "repository": "org/repo",
+    "commit_sha": "abcdef1234567",
+    "mode": "review",
+}
+
+
+class ValidationTests(unittest.TestCase):
+    def test_valid_job_is_normalized_without_optional_fields(self):
+        self.assertEqual(validate_review_job(VALID_JOB), VALID_JOB)
+
+    def test_required_fields_and_contract_types_are_enforced(self):
+        for field in ("job_id", "repository", "commit_sha", "mode"):
+            with self.subTest(field=field):
+                job = VALID_JOB.copy()
+                del job[field]
+                with self.assertRaises(ValueError):
+                    validate_review_job(job)
+
+        for invalid in (
+            {**VALID_JOB, "pull_request": True},
+            {**VALID_JOB, "files": "server.py"},
+            {**VALID_JOB, "mode": "unknown"},
+            {**VALID_JOB, "unexpected": "value"},
+            {**VALID_JOB, "commit_sha": "short"},
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    validate_review_job(invalid)
+
+    def test_files_are_bounded_and_must_be_strings(self):
+        with self.assertRaises(ValueError):
+            validate_review_job({**VALID_JOB, "files": ["ok.py", 7]})
+        with self.assertRaises(ValueError):
+            validate_review_job({**VALID_JOB, "files": ["a"] * 1001})
+
+
+class HTTPTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = RequestTimeoutHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.port = cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def request(self, method, path, body=None, headers=None):
+        connection = HTTPConnection("127.0.0.1", self.port, timeout=2)
+        connection.request(method, path, body=body, headers=headers or {})
+        response = connection.getresponse()
+        payload = response.read()
+        connection.close()
+        return response.status, json.loads(payload)
+
+    def test_health_endpoint(self):
+        status, payload = self.request("GET", "/healthz")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, {"service": "ai-python", "status": "ok"})
+
+    def test_valid_analysis_is_deterministic_and_contract_compatible(self):
+        body = json.dumps(VALID_JOB).encode()
+        headers = {"Content-Type": "application/json", "Content-Length": str(len(body))}
+        first = self.request("POST", "/v1/analyze", body, headers)
+        second = self.request("POST", "/v1/analyze", body, headers)
+        self.assertEqual(first, second)
+        self.assertEqual(first, (200, {"job_id": "job-123", "status": "completed", "findings": []}))
+
+    def test_malformed_and_invalid_requests_are_rejected_without_details(self):
+        cases = (b"not-json", b"[]", json.dumps({"job_id": "only"}).encode())
+        for body in cases:
+            with self.subTest(body=body):
+                status, payload = self.request(
+                    "POST", "/v1/analyze", body, {"Content-Length": str(len(body))}
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(payload, {"error": "invalid review job"})
+
+    def test_oversized_request_is_rejected(self):
+        with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+            connection.sendall(
+                (
+                    "POST /v1/analyze HTTP/1.1\r\n"
+                    "Host: 127.0.0.1\r\n"
+                    f"Content-Length: {MAX_BODY_BYTES + 1}\r\n"
+                    "\r\n"
+                ).encode()
+            )
+            response = connection.recv(4096)
+        self.assertIn(b"HTTP/1.0 413 Request Entity Too Large", response)
+        self.assertIn(b'{"error":"request too large"}', response)
+
+    def test_unknown_route_is_not_found(self):
+        status, payload = self.request("POST", "/v1/unknown", b"{}", {"Content-Length": "2"})
+        self.assertEqual(status, 404)
+        self.assertEqual(payload, {"error": "not found"})
+
+
+if __name__ == "__main__":
+    unittest.main()
