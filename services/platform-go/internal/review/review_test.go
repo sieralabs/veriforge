@@ -157,6 +157,29 @@ func TestGetChangedFilesUsesRepositoryRootForNestedWorkspace(t *testing.T) {
 	}
 }
 
+func TestGetChangedFilesPreservesRepositoryRootWhitespace(t *testing.T) {
+	parent := t.TempDir()
+	repo := filepath.Join(parent, "repo ")
+	if err := os.Mkdir(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustRunGit(t, repo, "init")
+	mustRunGit(t, repo, "config", "user.email", "test@example.com")
+	mustRunGit(t, repo, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(repo, "changed.go"), []byte("changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustRunGit(t, repo, "add", "changed.go")
+
+	files, _, err := GetChangedFiles(Config{Workspace: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].FileName != filepath.Join(repo, "changed.go") {
+		t.Fatalf("repository root whitespace was not preserved: %#v", files)
+	}
+}
+
 func TestGetChangedFilesUsesAuthoritativeNamesForAmbiguousHeaders(t *testing.T) {
 	repo := t.TempDir()
 	mustWrite := func(name, content string) {

@@ -177,7 +177,7 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("git repository root: %w", err)
 	}
-	root := strings.TrimSpace(string(rootOutput))
+	root := strings.TrimRight(string(rootOutput), "\r\n")
 	rootCfg := cfg
 	rootCfg.Workspace = root
 
