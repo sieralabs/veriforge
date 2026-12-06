@@ -71,6 +71,15 @@ def process_group_exists(pgid: int) -> bool:
     return True
 
 
+def wait_for_process_group_exit(pgid: int, timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while process_group_exists(pgid):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def terminate_process_groups(
     processes: list[subprocess.Popen[bytes]], grace_seconds: float = 5
 ) -> list[int]:
@@ -98,6 +107,8 @@ def terminate_process_groups(
         try:
             process.wait(timeout=grace_seconds)
         except subprocess.TimeoutExpired:
+            pass
+        if not wait_for_process_group_exit(process.pid, grace_seconds):
             unresolved.append(process.pid)
     return unresolved
 
