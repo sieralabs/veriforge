@@ -71,7 +71,7 @@ func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile 
 			if match != nil {
 				headerName = headerDestination(match[1])
 			}
-			if len(paths) > 0 && currentIndex >= 0 && repeatedHeader {
+			if len(paths) > 0 && currentIndex >= 0 && repeatedHeader && strings.Contains(diffBuilder.String(), "deleted file mode ") {
 				fileName = paths[pathIndex-1]
 			} else if pathIndex > 0 && headerName != "" && headerName == paths[pathIndex-1] {
 				fileName = paths[pathIndex-1]
@@ -281,21 +281,21 @@ func immutableDiffSnapshot(cfg Config) (diffSnapshot, error) {
 	}
 	headCommit, unborn, err := resolveHeadCommit(cfg.Workspace)
 	if err != nil {
-		_ = os.Remove(indexPath)
+		_ = os.RemoveAll(filepath.Dir(indexPath))
 		return diffSnapshot{}, err
 	}
 	rangeArgs := []string{"--cached"}
 	if unborn {
 		emptyTree, err := emptyTreeID(cfg.Workspace)
 		if err != nil {
-			_ = os.Remove(indexPath)
+			_ = os.RemoveAll(filepath.Dir(indexPath))
 			return diffSnapshot{}, err
 		}
 		rangeArgs = append(rangeArgs, emptyTree)
 	} else {
 		rangeArgs = append(rangeArgs, headCommit)
 	}
-	return diffSnapshot{rangeArgs: rangeArgs, indexPath: indexPath, cleanup: func() { _ = os.Remove(indexPath) }}, nil
+	return diffSnapshot{rangeArgs: rangeArgs, indexPath: indexPath, cleanup: func() { _ = os.RemoveAll(filepath.Dir(indexPath)) }}, nil
 }
 
 func resolveTreeRange(workspace, base, head string) ([]string, error) {
@@ -357,20 +357,16 @@ func snapshotIndex(workspace string) (string, error) {
 			}
 		}
 	}
-	temporary, err := os.CreateTemp("", "veriforge-index-")
+	temporaryDir, err := os.MkdirTemp("", "veriforge-index-")
 	if err != nil {
 		return "", fmt.Errorf("create temporary index: %w", err)
 	}
-	indexPath := temporary.Name()
-	if err := temporary.Close(); err != nil {
-		os.Remove(indexPath)
-		return "", fmt.Errorf("close temporary index: %w", err)
-	}
-	os.Remove(indexPath)
+	indexPath := filepath.Join(temporaryDir, "index")
 	command := exec.Command("git", "-C", workspace, "update-index", "--add", "-z", "--index-info")
 	command.Env = append(os.Environ(), "GIT_INDEX_FILE="+indexPath)
 	command.Stdin = bytes.NewReader(filteredEntries)
 	if output, err := command.CombinedOutput(); err != nil {
+		_ = os.RemoveAll(temporaryDir)
 		return "", fmt.Errorf("git snapshot index: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	return indexPath, nil

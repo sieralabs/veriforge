@@ -186,7 +186,7 @@ func TestGetChangedFilesMergesFileTypeChangeSections(t *testing.T) {
 	mustRunGit(t, repo, "config", "user.email", "test@example.com")
 	mustRunGit(t, repo, "config", "user.name", "Test")
 	mustRunGit(t, repo, "config", "core.quotePath", "false")
-	item := filepath.Join(repo, "src a", "c.go")
+	item := filepath.Join(repo, "src", "a b", "c.go")
 	if err := os.MkdirAll(filepath.Dir(item), 0o755); err != nil {
 		t.Fatal(err)
 	}
