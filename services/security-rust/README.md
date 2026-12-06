@@ -22,7 +22,34 @@ token_file="$token_dir/security-token"
 original_umask=$(umask)
 umask 077
 mkdir -p "$state_root"
-exec 9>"$state_root/veriforge.start.lock"
+lock_path="$state_root/veriforge.start.lock"
+if ! command -v flock >/dev/null 2>&1; then
+  printf '%s\n' 'flock is required for serialized gateway startup and token rotation' >&2
+  exit 1
+fi
+if [ -L "$lock_path" ]; then
+  printf '%s\n' 'refusing a symlinked startup lock' >&2
+  exit 1
+fi
+if [ ! -e "$lock_path" ]; then
+  (umask 077; set -o noclobber; : >"$lock_path") 2>/dev/null || true
+fi
+if [ -L "$lock_path" ] || ! exec 9<>"$lock_path"; then
+  printf '%s\n' 'cannot open the startup lock safely' >&2
+  exit 1
+fi
+if ! python3 - <<'PY'
+import os
+import stat
+
+lock_stat = os.fstat(9)
+if (not stat.S_ISREG(lock_stat.st_mode) or lock_stat.st_uid != os.getuid() or
+        stat.S_IMODE(lock_stat.st_mode) != 0o600):
+    raise SystemExit('refusing an unsafe startup lock')
+PY
+then
+  exit 1
+fi
 if ! flock -n 9; then
   printf '%s\n' 'another gateway startup or token rotation is already in progress' >&2
   exit 1
@@ -146,6 +173,8 @@ finally:
 PY
 }
 
+# Stop the gateway before deleting or rotating the token: removing the file
+# cannot revoke a token already loaded by a running or starting process.
 if [ -e "$token_file" ] || [ -L "$token_file" ]; then
   if ! token="$(load_token "$token_dir" security-token)"; then
     printf '%s\n' 'refusing an unsafe or invalid existing token; remove it only for intentional rotation' >&2
