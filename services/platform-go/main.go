@@ -120,9 +120,11 @@ func reviewsHandler(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var maxBytesError *http.MaxBytesError
 		if errors.As(err, &maxBytesError) {
+			r.Body = http.NoBody
 			writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "review job body exceeds the maximum size")
 			return
 		}
+		r.Body = http.NoBody
 		writeError(w, http.StatusBadRequest, "invalid_review_job", "review job request is invalid")
 		return
 	}
