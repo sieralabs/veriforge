@@ -2,24 +2,47 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"log"
 	"net/http"
 	"time"
+	"unicode/utf8"
 )
+
+const maxReviewBodyBytes int64 = 1 << 20
 
 type ReviewJob struct {
 	JobID       string   `json:"job_id"`
 	Repository  string   `json:"repository"`
-	PullRequest int      `json:"pull_request,omitempty"`
+	PullRequest *int     `json:"pull_request,omitempty"`
 	CommitSHA   string   `json:"commit_sha"`
 	Mode        string   `json:"mode"`
 	Files       []string `json:"files,omitempty"`
 }
 
+type ReviewFinding struct {
+	Severity  string `json:"severity"`
+	File      string `json:"file,omitempty"`
+	Line      int    `json:"line,omitempty"`
+	Title     string `json:"title"`
+	Evidence  string `json:"evidence,omitempty"`
+	Validated bool   `json:"validated"`
+}
+
 type ReviewResult struct {
-	JobID    string        `json:"job_id"`
-	Status   string        `json:"status"`
-	Findings []interface{} `json:"findings"`
+	JobID    string          `json:"job_id"`
+	Status   string          `json:"status"`
+	Findings []ReviewFinding `json:"findings"`
+}
+
+type ErrorDetail struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+type ErrorResponse struct {
+	Error ErrorDetail `json:"error"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -28,21 +51,68 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
-func main() {
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, ErrorResponse{Error: ErrorDetail{Code: code, Message: message}})
+}
+
+func validateReviewJob(job ReviewJob) error {
+	if job.JobID == "" || job.Repository == "" || job.CommitSHA == "" || job.Mode == "" {
+		return errors.New("missing required review job field")
+	}
+	if utf8.RuneCountInString(job.CommitSHA) < 7 {
+		return errors.New("commit_sha must be at least 7 characters")
+	}
+	if job.Mode != "review" && job.Mode != "security" && job.Mode != "qa" {
+		return errors.New("mode must be one of review, security, or qa")
+	}
+	if job.PullRequest != nil && *job.PullRequest < 1 {
+		return errors.New("pull_request must be at least 1")
+	}
+	return nil
+}
+
+func decodeReviewJob(w http.ResponseWriter, r *http.Request) (ReviewJob, error) {
+	var job ReviewJob
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxReviewBodyBytes))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&job); err != nil {
+		return job, err
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return job, errors.New("request body must contain exactly one JSON value")
+		}
+		return job, err
+	}
+	return job, validateReviewJob(job)
+}
+
+func reviewsHandler(w http.ResponseWriter, r *http.Request) {
+	job, err := decodeReviewJob(w, r)
+	if err != nil {
+		var maxBytesError *http.MaxBytesError
+		if errors.As(err, &maxBytesError) {
+			writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "review job body exceeds the maximum size")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "invalid_review_job", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusAccepted, ReviewResult{JobID: job.JobID, Status: "queued", Findings: []ReviewFinding{}})
+}
+
+func newHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
 	})
-	mux.HandleFunc("POST /v1/reviews", func(w http.ResponseWriter, r *http.Request) {
-		var job ReviewJob
-		if err := json.NewDecoder(r.Body).Decode(&job); err != nil || job.JobID == "" || job.Repository == "" || job.CommitSHA == "" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid review job"})
-			return
-		}
-		writeJSON(w, http.StatusAccepted, ReviewResult{JobID: job.JobID, Status: "queued", Findings: []interface{}{}})
-	})
+	mux.HandleFunc("POST /v1/reviews", reviewsHandler)
+	return mux
+}
 
-	server := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+func main() {
+	server := &http.Server{Addr: ":8080", Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }

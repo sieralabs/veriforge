@@ -1,0 +1,114 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestReviewRouteAcceptsValidJobsAndReturnsTypedResult(t *testing.T) {
+	for _, mode := range []string{"review", "security", "qa"} {
+		t.Run(mode, func(t *testing.T) {
+			body := fmt.Sprintf(`{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":%q,"pull_request":1,"files":["main.go"]}`, mode)
+			req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+			rec := httptest.NewRecorder()
+			newHandler().ServeHTTP(rec, req)
+			if rec.Code != http.StatusAccepted {
+				t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+			}
+			var result ReviewResult
+			if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.JobID != "job-1" || result.Status != "queued" || result.Findings == nil || len(result.Findings) != 0 {
+				t.Fatalf("unexpected typed result: %#v", result)
+			}
+		})
+	}
+}
+
+func TestReviewRouteRejectsInvalidJobs(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"missing job_id", `{"repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`},
+		{"missing repository", `{"job_id":"job-1","commit_sha":"abcdef1","mode":"review"}`},
+		{"short commit", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef","mode":"review"}`},
+		{"invalid mode", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"deploy"}`},
+		{"zero pull request", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","pull_request":0}`},
+		{"negative pull request", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","pull_request":-1}`},
+		{"wrong pull request type", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","pull_request":"1"}`},
+		{"wrong files type", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","files":"main.go"}`},
+		{"wrong file item type", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","files":[1]}`},
+		{"unknown field", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","extra":true}`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(tc.body))
+			rec := httptest.NewRecorder()
+			newHandler().ServeHTTP(rec, req)
+			assertErrorResponse(t, rec, http.StatusBadRequest)
+		})
+	}
+}
+
+func TestReviewRouteRejectsMalformedAndTrailingJSON(t *testing.T) {
+	for _, body := range []string{
+		`{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"`,
+		`{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"} {"extra":true}`,
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		newHandler().ServeHTTP(rec, req)
+		assertErrorResponse(t, rec, http.StatusBadRequest)
+	}
+}
+
+func TestReviewRouteRejectsOversizedBody(t *testing.T) {
+	body := `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","files":["` + strings.Repeat("x", int(maxReviewBodyBytes)) + `"]}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusRequestEntityTooLarge)
+}
+
+func TestRoutesAreExact(t *testing.T) {
+	tests := []struct {
+		method string
+		path   string
+		status int
+	}{
+		{http.MethodGet, "/healthz", http.StatusOK},
+		{http.MethodPost, "/healthz", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/v1/reviews", http.StatusBadRequest},
+		{http.MethodGet, "/v1/reviews", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/v1/reviews/", http.StatusNotFound},
+		{http.MethodPost, "/v1/review", http.StatusNotFound},
+	}
+	for _, tc := range tests {
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{}`))
+		rec := httptest.NewRecorder()
+		newHandler().ServeHTTP(rec, req)
+		if rec.Code != tc.status {
+			t.Errorf("%s %s: status = %d, want %d", tc.method, tc.path, rec.Code, tc.status)
+		}
+	}
+}
+
+func assertErrorResponse(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int) {
+	t.Helper()
+	if rec.Code != wantStatus {
+		t.Fatalf("status = %d, body = %s; want %d", rec.Code, rec.Body.String(), wantStatus)
+	}
+	var envelope ErrorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Error.Code == "" || envelope.Error.Message == "" {
+		t.Fatalf("untyped or empty error envelope: %#v", envelope)
+	}
+}
