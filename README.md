@@ -22,6 +22,7 @@ cd services/platform-go && go run .
 cd services/ai-python && python3 server.py
 
 # Rust security gateway
+(
 cd services/security-rust
 case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
 token_dir="$cache_root/veriforge"
@@ -69,6 +70,7 @@ rm -f "$tmp_file"
 trap - EXIT # use a secret-store injection in production
 export VERIFORGE_SECURITY_TOKEN="$(cat "$token_file")"
 cargo run
+)
 
 # In a second terminal, load the same local token file and validate a command
 case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac

@@ -9,6 +9,8 @@ Requests are limited to 16 KiB and five seconds. Validation JSON rejects unknown
 Start the server in one terminal:
 
 ```sh
+(
+cd services/security-rust
 case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
 token_dir="$cache_root/veriforge"
 token_file="$token_dir/security-token"
@@ -55,6 +57,7 @@ rm -f "$tmp_file"
 trap - EXIT # use secret-store injection in production
 export VERIFORGE_SECURITY_TOKEN="$(cat "$token_file")"
 cargo run
+)
 ```
 
 Then, from a second terminal, load the same local token file and send a request:
