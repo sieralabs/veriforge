@@ -188,10 +188,11 @@ async fn reload(
     let candidate = validate_token(&token).map_err(|_| ApiError::InvalidRequest)?;
     admin_authenticate_with_failure_limit(&headers, &state)?;
     check_rate_limit(&state.admin_rate_limit)?;
-    if state.token.read().expect("token lock poisoned").is_empty() {
+    let mut current_token = state.token.write().expect("token lock poisoned");
+    if current_token.is_empty() {
         return Err(ApiError::InvalidRequest);
     }
-    replace_token(&state, candidate)?;
+    *current_token = Arc::from(candidate);
     record_audit(&state, "token_reloaded", &headers);
     Ok(Json(AdminResponse { status: "reloaded" }))
 }
