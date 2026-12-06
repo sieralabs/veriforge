@@ -31,6 +31,7 @@ if curl --noproxy 127.0.0.1 -fsS http://127.0.0.1:8091/healthz >/dev/null 2>&1; 
   printf '%s\n' 'gateway is already running; stop it before initializing or rotating its token' >&2
   exit 1
 fi
+original_umask=$(umask)
 umask 077
 if [ -L "$token_dir" ]; then
   printf '%s\n' 'refusing a symlinked token directory' >&2
@@ -163,6 +164,7 @@ else
   fi
 fi
 export VERIFORGE_SECURITY_TOKEN="$token" # use a secret-store injection in production
+umask "$original_umask"
 cargo run
 )
 
