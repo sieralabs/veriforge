@@ -34,7 +34,7 @@ jobs:
         run: go vet ./...
       - name: Build
         working-directory: services/platform-go
-        run: go build -o /tmp/veriforge-platform ./...
+        run: go build -o /tmp/veriforge-platform .
 
   python:
     name: Python AI service
