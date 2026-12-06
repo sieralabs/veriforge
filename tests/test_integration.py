@@ -287,8 +287,7 @@ class ProcessCleanupTests(unittest.TestCase):
             terminate_process_groups([launcher])
             self.assert_process_exits(child_pid)
         finally:
-            if launcher.poll() is None:
-                terminate_process_groups([launcher])
+            terminate_process_groups([launcher], grace_seconds=0.2)
             if launcher.stdout is not None:
                 launcher.stdout.close()
 
@@ -314,8 +313,7 @@ class ProcessCleanupTests(unittest.TestCase):
             self.assert_process_exits(child_pid)
             self.assertIsNotNone(launcher.poll())
         finally:
-            if launcher.poll() is None:
-                terminate_process_groups([launcher], grace_seconds=0.2)
+            terminate_process_groups([launcher], grace_seconds=0.2)
             if launcher.stdout is not None:
                 launcher.stdout.close()
 
