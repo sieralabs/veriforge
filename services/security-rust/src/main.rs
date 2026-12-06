@@ -188,6 +188,9 @@ async fn reload(
     let candidate = validate_token(&token).map_err(|_| ApiError::InvalidRequest)?;
     admin_authenticate_with_failure_limit(&headers, &state)?;
     check_rate_limit(&state.admin_rate_limit)?;
+    if state.token.read().expect("token lock poisoned").is_empty() {
+        return Err(ApiError::InvalidRequest);
+    }
     replace_token(&state, candidate)?;
     record_audit(&state, "token_reloaded", &headers);
     Ok(Json(AdminResponse { status: "reloaded" }))
@@ -261,17 +264,11 @@ fn bearer_token(headers: &HeaderMap) -> Option<String> {
 }
 
 fn record_audit(state: &AppState, event: &'static str, headers: &HeaderMap) {
-    let request_id = headers
-        .get("x-request-id")
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| !value.is_empty() && value.len() <= 128)
-        .map(ToOwned::to_owned)
-        .unwrap_or_else(|| {
-            let sequence = state
-                .request_sequence
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            format!("audit-{sequence}")
-        });
+    let _ = headers;
+    let sequence = state
+        .request_sequence
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let request_id = format!("audit-{sequence}");
     let audit_event = AuditEvent { event, request_id };
     eprintln!(
         "security audit event={} request_id={}",
@@ -560,11 +557,18 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert!(state.token.read().unwrap().is_empty());
-        let audit = state.audit.lock().unwrap();
-        assert_eq!(audit[0].event, "token_revoked");
-        assert!(audit
-            .iter()
-            .all(|event| !event.request_id.contains("test-token")));
+        {
+            let audit = state.audit.lock().unwrap();
+            assert_eq!(audit[0].event, "token_revoked");
+            assert!(audit
+                .iter()
+                .all(|event| !event.request_id.contains("test-token")));
+        }
+        let response = app(state)
+            .oneshot(request("/v1/admin/token/reload", Some("test-admin-token")))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]
@@ -579,7 +583,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn audit_uses_supplied_request_id() {
+    async fn audit_uses_server_generated_request_id_and_preserves_response_correlation() {
         let state = test_state();
         let mut request = request("/v1/admin/token/rotate", Some("test-admin-token"));
         request
@@ -587,7 +591,14 @@ mod tests {
             .insert("x-request-id", "operator-42".parse().unwrap());
         let response = app(state.clone()).oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(state.audit.lock().unwrap()[0].request_id, "operator-42");
+        assert_eq!(
+            response.headers().get("x-request-id").unwrap(),
+            "operator-42"
+        );
+        assert_ne!(state.audit.lock().unwrap()[0].request_id, "operator-42");
+        assert!(state.audit.lock().unwrap()[0]
+            .request_id
+            .starts_with("audit-"));
     }
 
     #[tokio::test]
