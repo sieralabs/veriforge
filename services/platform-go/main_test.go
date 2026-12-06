@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -66,6 +67,30 @@ func TestReviewRouteRejectsMalformedAndTrailingJSON(t *testing.T) {
 		newHandler().ServeHTTP(rec, req)
 		assertErrorResponse(t, rec, http.StatusBadRequest)
 	}
+}
+
+func TestReviewRouteValidatesBeforeReadingTrailingBody(t *testing.T) {
+	reader := &readOnceThenError{data: []byte(`{"repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`)}
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", reader)
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+	if reader.reads != 1 {
+		t.Fatalf("body was read %d times; want validation before trailing-body read", reader.reads)
+	}
+}
+
+type readOnceThenError struct {
+	data  []byte
+	reads int
+}
+
+func (r *readOnceThenError) Read(p []byte) (int, error) {
+	r.reads++
+	if r.reads > 1 {
+		return 0, io.ErrUnexpectedEOF
+	}
+	return copy(p, r.data), nil
 }
 
 func TestReviewRouteRejectsOversizedBody(t *testing.T) {

@@ -78,6 +78,9 @@ func decodeReviewJob(w http.ResponseWriter, r *http.Request) (ReviewJob, error) 
 	if err := decoder.Decode(&job); err != nil {
 		return job, err
 	}
+	if err := validateReviewJob(job); err != nil {
+		return job, err
+	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		if err == nil {
@@ -85,7 +88,7 @@ func decodeReviewJob(w http.ResponseWriter, r *http.Request) (ReviewJob, error) 
 		}
 		return job, err
 	}
-	return job, validateReviewJob(job)
+	return job, nil
 }
 
 func reviewsHandler(w http.ResponseWriter, r *http.Request) {
