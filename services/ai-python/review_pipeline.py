@@ -1,22 +1,16 @@
-"""Isolated review-job execution pipeline for the Python AI service.
-
-The pipeline deliberately knows nothing about HTTP, provider SDKs, or secrets. A
-provider is supplied through the small ``ReviewModelAdapter`` protocol; the
-built-in fallback is deterministic and side-effect free.
-"""
+"""Isolated review-job execution pipeline for the Python AI service."""
 
 from __future__ import annotations
 
-import concurrent.futures
 import dataclasses
+import queue
 import re
+import threading
 from collections.abc import Mapping
 from typing import Any, Protocol
 
 
 class ReviewModelAdapter(Protocol):
-    """Boundary implemented by a model/provider adapter."""
-
     def review(self, job: Mapping[str, Any]) -> list[dict[str, Any]]:
         """Return contract-compatible findings for a validated job."""
 
@@ -31,8 +25,6 @@ class ModelAdapterError(RuntimeError):
 
 
 class DeterministicFallbackAdapter:
-    """Safe local fallback used when no provider is configured or available."""
-
     def review(self, job: Mapping[str, Any]) -> list[dict[str, Any]]:
         del job
         return []
@@ -55,9 +47,11 @@ _SENSITIVE_KEY = re.compile(
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
 _SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?i)(\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
-    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_TOKEN|[a-z0-9_]+_SECRET)\b\s*[:=]\s*)([^\s,;]+)"
+    r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
+    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_TOKEN|[a-z0-9_]+_SECRET)\b[\"']?\s*[:=]\s*)"
+    r"(\"[^\"]*\"|'[^']*'|[^\s,;}]+)"
 )
+_AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
 _BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
 
 
@@ -73,14 +67,42 @@ def redact_sensitive(value: Any) -> Any:
     if isinstance(value, tuple):
         return tuple(redact_sensitive(item) for item in value)
     if isinstance(value, str):
-        result = _BEARER.sub(r"\1[REDACTED]", value)
+        result = _AUTHORIZATION.sub(r"\1[REDACTED]", value)
+        result = _BEARER.sub(r"\1[REDACTED]", result)
         return _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
     return value
 
 
-class ReviewPipeline:
-    """Execute an adapter with bounded attempts and a deterministic last resort."""
+_ALLOWED_FINDING_FIELDS = {"severity", "file", "line", "title", "evidence", "validated"}
+_VALID_SEVERITIES = {"critical", "high", "medium", "low", "info"}
 
+
+def _validate_findings(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        raise ValueError("findings must be a list")
+    validated: list[dict[str, Any]] = []
+    for finding in value:
+        if not isinstance(finding, dict) or set(finding) - _ALLOWED_FINDING_FIELDS:
+            raise ValueError("invalid finding")
+        if not {"severity", "title", "validated"}.issubset(finding):
+            raise ValueError("invalid finding")
+        if finding["severity"] not in _VALID_SEVERITIES:
+            raise ValueError("invalid finding")
+        if not isinstance(finding["title"], str) or not isinstance(finding["validated"], bool):
+            raise ValueError("invalid finding")
+        if "file" in finding and not isinstance(finding["file"], str):
+            raise ValueError("invalid finding")
+        if "line" in finding and (
+            isinstance(finding["line"], bool) or not isinstance(finding["line"], int) or finding["line"] < 1
+        ):
+            raise ValueError("invalid finding")
+        if "evidence" in finding and not isinstance(finding["evidence"], str):
+            raise ValueError("invalid finding")
+        validated.append(redact_sensitive(finding))
+    return validated
+
+
+class ReviewPipeline:
     def __init__(
         self,
         adapter: ReviewModelAdapter | None = None,
@@ -92,59 +114,55 @@ class ReviewPipeline:
         self.fallback = fallback or DeterministicFallbackAdapter()
         self.config = config or PipelineConfig()
 
-    def _call_with_timeout(self, job: Mapping[str, Any]) -> list[dict[str, Any]]:
-        executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(self.adapter.review, dict(job))
+    def _call_with_timeout(self, adapter: ReviewModelAdapter, job: Mapping[str, Any]) -> list[dict[str, Any]]:
+        result_queue: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
+
+        def invoke() -> None:
+            try:
+                result_queue.put((True, adapter.review(dict(job))))
+            except BaseException as exc:
+                result_queue.put((False, exc))
+
+        # A daemon worker prevents an uncooperative provider from blocking process exit.
+        worker = threading.Thread(target=invoke, name="veriforge-adapter", daemon=True)
+        worker.start()
         try:
-            result = future.result(timeout=self.config.timeout_seconds)
-        except concurrent.futures.TimeoutError as exc:
-            future.cancel()
-            executor.shutdown(wait=False, cancel_futures=True)
+            ok, result = result_queue.get(timeout=self.config.timeout_seconds)
+        except queue.Empty as exc:
             raise ModelAdapterError("adapter_timeout", "model adapter timed out") from exc
-        except BaseException:
-            executor.shutdown(wait=False, cancel_futures=True)
-            raise
-        else:
-            executor.shutdown(wait=True)
-        if not isinstance(result, list) or any(not isinstance(item, dict) for item in result):
-            raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False)
-        for finding in result:
-            if not {"severity", "title", "validated"}.issubset(finding):
-                raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False)
-            if finding["severity"] not in {"critical", "high", "medium", "low", "info"}:
-                raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False)
-            if not isinstance(finding["title"], str) or not isinstance(finding["validated"], bool):
-                raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False)
-        return result
+        if not ok:
+            raise result
+        try:
+            return _validate_findings(result)
+        except ValueError as exc:
+            raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False) from exc
 
     def run(self, job: Mapping[str, Any]) -> dict[str, Any]:
         attempts = self.config.max_retries + 1
         last_error: ModelAdapterError | None = None
         for attempt in range(attempts):
             try:
-                findings = self._call_with_timeout(job)
+                findings = self._call_with_timeout(self.adapter, job)
                 return {"job_id": job["job_id"], "status": "completed", "findings": findings}
             except ModelAdapterError as exc:
                 last_error = exc
                 if not exc.retryable or attempt + 1 >= attempts:
                     break
-            except Exception as exc:  # provider failures must not cross the boundary
+            except Exception:
                 last_error = ModelAdapterError("adapter_error", "model adapter failed")
                 if attempt + 1 >= attempts:
                     break
 
         try:
-            findings = self.fallback.review(dict(job))
+            findings = self._call_with_timeout(self.fallback, job)
             return {"job_id": job["job_id"], "status": "completed", "findings": findings}
         except Exception:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")
+            code = str(error.code).strip() or "pipeline_error"
+            message = str(redact_sensitive(str(error))).strip() or "review pipeline failed"
             return {
                 "job_id": job["job_id"],
                 "status": "failed",
                 "findings": [],
-                "error": {
-                    "code": error.code,
-                    "message": redact_sensitive(str(error)),
-                    "retryable": error.retryable,
-                },
+                "error": {"code": code, "message": message, "retryable": bool(error.retryable)},
             }
