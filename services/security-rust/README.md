@@ -19,7 +19,7 @@ fi
 case "${XDG_STATE_HOME:-}" in /*) state_root="$XDG_STATE_HOME";; *) state_root="$HOME/.local/state";; esac
 token_dir="$state_root/veriforge"
 token_file="$token_dir/security-token"
-if curl --noproxy 127.0.0.1 -fsS http://127.0.0.1:8091/healthz >/dev/null 2>&1; then
+if curl -q --noproxy 127.0.0.1 --connect-timeout 1 --max-time 2 -fsS http://127.0.0.1:8091/healthz >/dev/null 2>&1; then
   printf '%s\n' 'gateway is already running; stop it before initializing or rotating its token' >&2
   exit 1
 fi
