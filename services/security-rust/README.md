@@ -2,6 +2,8 @@
 
 The gateway listens on `127.0.0.1:8091` by default. `/healthz` is intentionally unauthenticated for liveness checks. `POST /v1/validate` requires an `Authorization: Bearer <token>` header and accepts only the exact command strings defined in `src/main.rs`.
 
+Protected administration endpoints use the currently loaded bearer token and never return or log token material: `POST /v1/admin/token/rotate` replaces it with an OS-random 256-bit token, `POST /v1/admin/token/revoke` disables it, and `POST /v1/admin/token/reload` reloads and validates `VERIFORGE_SECURITY_TOKEN`. Rotation intentionally returns only `{"status":"rotated"}`; inject the replacement through the configured secret-management workflow before using it. Every response includes an `X-Request-Id` (or preserves a valid supplied one), and requests are limited to 30 per second per process. Administrative audit events retain only the event name and request ID.
+
 The process fails closed at startup unless `VERIFORGE_SECURITY_TOKEN` is set to a non-empty visible-ASCII value without whitespace, no longer than 512 bytes. The token is compared in constant time and is never logged or returned in errors. Remote deployments must put the service behind TLS and restrict direct access to the listener; do not send bearer credentials over an unprotected network path.
 
 Requests are limited to 16 KiB and five seconds. Validation JSON rejects unknown fields, malformed JSON, control characters, empty or oversized commands, and commands outside the explicit allowlist. The gateway validates command intent only; it does not execute commands or invoke a shell.
