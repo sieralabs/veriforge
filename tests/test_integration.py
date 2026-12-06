@@ -1,0 +1,356 @@
+"""Local cross-service smoke tests using only synthetic requests and local processes."""
+
+from __future__ import annotations
+
+import json
+import errno
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVICES = {
+    "platform": ("http://127.0.0.1:8080", ["go", "run", "."], ROOT / "services/platform-go"),
+    "ai": ("http://127.0.0.1:8090", ["python3", "server.py"], ROOT / "services/ai-python"),
+    "security": (
+        "http://127.0.0.1:8091",
+        ["cargo", "run", "--locked"],
+        ROOT / "services/security-rust",
+    ),
+}
+
+VALID_JOB = {
+    "job_id": "integration-job",
+    "repository": "example/repository",
+    "commit_sha": "abcdef1234567",
+    "mode": "review",
+    "files": ["src/example.go"],
+}
+
+
+def request_json(url: str, method: str = "GET", payload: object | None = None) -> tuple[int, object]:
+    body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request = Request(url, data=body, method=method)
+    if body is not None:
+        request.add_header("Content-Type", "application/json")
+    try:
+        with urlopen(request, timeout=3) as response:
+            return response.status, json.loads(response.read())
+    except HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+def assert_ports_available() -> None:
+    occupied = []
+    for name, (base_url, _, _) in SERVICES.items():
+        port = urlsplit(base_url).port
+        if port is None:
+            raise RuntimeError(f"service {name} has no configured port")
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(0.2)
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                occupied.append(f"{name}:{port}")
+    if occupied:
+        raise RuntimeError(f"service ports already occupied: {', '.join(occupied)}")
+
+
+def process_group_exists(pgid: int) -> bool:
+    proc_root = Path("/proc")
+    if proc_root.is_dir():
+        for _ in range(2):
+            for entry in proc_root.iterdir():
+                if not entry.name.isdigit():
+                    continue
+                try:
+                    fields = (entry / "stat").read_bytes().rsplit(b") ", 1)[1].split()
+                except OSError as error:
+                    if error.errno in (errno.ENOENT, errno.ESRCH):
+                        continue
+                    try:
+                        os.killpg(pgid, 0)
+                    except ProcessLookupError:
+                        continue
+                    except PermissionError:
+                        return True
+                    return True
+                except IndexError:
+                    try:
+                        os.killpg(pgid, 0)
+                    except ProcessLookupError:
+                        continue
+                    except PermissionError:
+                        return True
+                    return True
+                if len(fields) > 2 and fields[0] != b"Z" and fields[2] == str(pgid).encode():
+                    return True
+        return False
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def wait_for_process_group_exit(pgid: int, timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while process_group_exists(pgid):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def terminate_process_groups(
+    processes: list[subprocess.Popen[bytes]], grace_seconds: float = 5
+) -> list[int]:
+    """Stop every launched process group without letting one timeout abort cleanup."""
+    unresolved: list[int] = []
+    for process in processes:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+    for process in processes:
+        try:
+            process.wait(timeout=grace_seconds)
+        except subprocess.TimeoutExpired:
+            should_escalate = True
+        else:
+            should_escalate = process_group_exists(process.pid)
+        if not should_escalate:
+            continue
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=grace_seconds)
+        except subprocess.TimeoutExpired:
+            pass
+        if not wait_for_process_group_exit(process.pid, grace_seconds):
+            unresolved.append(process.pid)
+    return unresolved
+
+
+@contextmanager
+def sigint_blocked():
+    previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+
+
+class ServiceSmokeTests(unittest.TestCase):
+    processes: dict[str, subprocess.Popen[bytes]] = {}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.processes = {}
+        assert_ports_available()
+        cls.addClassCleanup(cls.tearDownClass)
+        try:
+            for name, (_, command, cwd) in SERVICES.items():
+                cls.processes[name] = subprocess.Popen(
+                    command,
+                    cwd=cwd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            deadline = time.monotonic() + 60
+            pending = set(SERVICES)
+            while pending and time.monotonic() < deadline:
+                for name, process in cls.processes.items():
+                    if process.poll() is not None:
+                        raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
+                for name in tuple(pending):
+                    base_url = SERVICES[name][0]
+                    try:
+                        status, payload = request_json(f"{base_url}/healthz")
+                    except (URLError, TimeoutError, OSError, json.JSONDecodeError):
+                        continue
+                    if status == 200 and isinstance(payload, dict) and payload.get("status") == "ok":
+                        pending.remove(name)
+                if pending:
+                    time.sleep(0.25)
+            for name, process in cls.processes.items():
+                if process.poll() is not None:
+                    raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
+            if pending:
+                raise RuntimeError(f"services did not become healthy: {sorted(pending)}")
+        except BaseException:
+            with sigint_blocked():
+                unresolved = terminate_process_groups(list(cls.processes.values()))
+                if unresolved:
+                    cls.processes = {
+                        name: process
+                        for name, process in cls.processes.items()
+                        if process.pid in unresolved
+                    }
+                    raise RuntimeError(f"process groups survived startup cleanup: {unresolved}")
+                cls.processes.clear()
+            raise
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        with sigint_blocked():
+            unresolved = terminate_process_groups(list(cls.processes.values()))
+            if unresolved:
+                cls.processes = {
+                    name: process
+                    for name, process in cls.processes.items()
+                    if process.pid in unresolved
+                }
+                raise RuntimeError(f"process groups survived cleanup: {unresolved}")
+            cls.processes.clear()
+
+    def test_health_endpoints_report_service_status(self):
+        for name, (base_url, _, _) in SERVICES.items():
+            with self.subTest(service=name):
+                status, payload = request_json(f"{base_url}/healthz")
+                self.assertEqual(status, 200)
+                self.assertIsInstance(payload, dict)
+                self.assertEqual(payload["status"], "ok")
+
+    def test_harness_detects_occupied_service_ports(self):
+        with self.assertRaisesRegex(RuntimeError, "service ports already occupied"):
+            assert_ports_available()
+
+    def test_platform_accepts_valid_job_and_returns_queued_result(self):
+        status, payload = request_json(
+            f"{SERVICES['platform'][0]}/v1/reviews", "POST", VALID_JOB
+        )
+        self.assertEqual(status, 202)
+        self.assertEqual(payload, {"job_id": "integration-job", "status": "queued", "findings": []})
+
+    def test_ai_accepts_valid_job_and_returns_completed_result(self):
+        status, payload = request_json(f"{SERVICES['ai'][0]}/v1/analyze", "POST", VALID_JOB)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, {"job_id": "integration-job", "status": "completed", "findings": []})
+
+    def test_malformed_json_is_rejected_by_http_boundaries(self):
+        for name in ("platform", "ai"):
+            request = Request(f"{SERVICES[name][0]}/v1/{'reviews' if name == 'platform' else 'analyze'}", data=b"not-json", method="POST")
+            request.add_header("Content-Type", "application/json")
+            with self.subTest(service=name):
+                try:
+                    with urlopen(request, timeout=3) as response:
+                        status = response.status
+                except HTTPError as error:
+                    status = error.code
+                self.assertEqual(status, 400)
+
+    def test_security_gateway_allows_safe_and_rejects_dangerous_command(self):
+        base_url = SERVICES["security"][0]
+        safe_status, safe_payload = request_json(
+            f"{base_url}/v1/validate", "POST", {"command": "git diff --check"}
+        )
+        blocked_status, blocked_payload = request_json(
+            f"{base_url}/v1/validate", "POST", {"command": "rm -rf /tmp/example"}
+        )
+        self.assertEqual(safe_status, 200)
+        self.assertEqual(blocked_status, 200)
+        self.assertEqual(safe_payload["allowed"], True)
+        self.assertEqual(blocked_payload["allowed"], False)
+
+
+class ProcessCleanupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not Path("/proc/self/stat").is_file():
+            raise unittest.SkipTest("process cleanup regression tests require procfs")
+
+    @staticmethod
+    def process_is_live(pid: int) -> bool:
+        try:
+            with open(f"/proc/{pid}/stat", encoding="ascii") as stat_file:
+                state = stat_file.read().rsplit(") ", 1)[1].split(" ", 1)[0]
+        except (FileNotFoundError, ProcessLookupError):
+            return False
+        if state == "Z":
+            return False
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def assert_process_exits(self, pid: int) -> None:
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if not self.process_is_live(pid):
+                return
+            time.sleep(0.05)
+        self.fail(f"cleanup left process {pid} running")
+
+    def test_cleanup_terminates_descendant_after_launcher_exit(self):
+        launcher = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess, sys, time; "
+                    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+                    "print(child.pid, flush=True); time.sleep(0.1)"
+                ),
+            ],
+            stdout=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        cleanup_complete = False
+        try:
+            child_pid = int(launcher.stdout.readline().strip())
+            launcher.wait(timeout=2)
+            cleanup_complete = not terminate_process_groups([launcher])
+            self.assert_process_exits(child_pid)
+        finally:
+            if not cleanup_complete:
+                terminate_process_groups([launcher], grace_seconds=0.2)
+            if launcher.stdout is not None:
+                launcher.stdout.close()
+
+    def test_cleanup_escalates_to_sigkill_for_stuck_launcher(self):
+        launcher = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import signal, subprocess, sys, time; "
+                    "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+                    "print(child.pid, flush=True); time.sleep(30)"
+                ),
+            ],
+            stdout=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        cleanup_complete = False
+        try:
+            child_pid = int(launcher.stdout.readline().strip())
+            cleanup_complete = not terminate_process_groups([launcher], grace_seconds=0.2)
+            self.assert_process_exits(child_pid)
+            self.assertIsNotNone(launcher.poll())
+        finally:
+            if not cleanup_complete:
+                terminate_process_groups([launcher], grace_seconds=0.2)
+            if launcher.stdout is not None:
+                launcher.stdout.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
