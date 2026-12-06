@@ -328,7 +328,7 @@ func snapshotIndex(workspace string) (string, error) {
 		if len(record) > 0 {
 			metadata := bytes.SplitN(record, []byte{'\t'}, 2)
 			fields := bytes.Fields(metadata[0])
-			if len(metadata) == 2 && len(fields) == 3 && !intentToAdd[indexRecordKey(fields)] {
+			if len(metadata) == 2 && len(fields) == 3 && !intentToAdd[indexRecordKey(fields, metadata[1])] {
 				filteredEntries = append(filteredEntries, record...)
 				filteredEntries = append(filteredEntries, 0)
 			}
@@ -385,7 +385,7 @@ func parseIndexDebug(output []byte) ([]byte, map[string]bool) {
 		if len(metadata) == 2 && len(fields) == 3 {
 			entries = append(entries, entry...)
 			entries = append(entries, 0)
-			pending = indexRecordKey(fields)
+			pending = indexRecordKey(fields, metadata[1])
 		}
 	}
 	return entries, intentToAdd
@@ -413,11 +413,11 @@ func indexEntryStart(record []byte) int {
 	return -1
 }
 
-func indexRecordKey(fields [][]byte) string {
+func indexRecordKey(fields [][]byte, path []byte) string {
 	if len(fields) != 3 {
 		return ""
 	}
-	return string(fields[1]) + "\x00" + string(fields[2])
+	return string(fields[1]) + "\x00" + string(fields[2]) + "\x00" + string(path)
 }
 
 func gitOutput(args []string, indexPath string) ([]byte, error) {

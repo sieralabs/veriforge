@@ -235,6 +235,8 @@ func TestGetChangedFilesSkipsUnmergedEntriesButKeepsStageZero(t *testing.T) {
 	mustRunGit(t, repo, "add", "-N", intentPath)
 	write("d.txt", "staged\n")
 	mustRunGit(t, repo, "add", "d.txt")
+	write("empty.txt", "")
+	mustRunGit(t, repo, "add", "empty.txt")
 
 	indexPath, err := snapshotIndex(repo)
 	if err != nil {
@@ -251,7 +253,7 @@ func TestGetChangedFilesSkipsUnmergedEntriesButKeepsStageZero(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || files[0].FileName != filepath.Join(repo, "d.txt") {
+	if len(files) != 2 || files[0].FileName != filepath.Join(repo, "d.txt") || files[1].FileName != filepath.Join(repo, "empty.txt") {
 		t.Fatalf("unexpected files with unmerged index: %#v", files)
 	}
 }
