@@ -14,6 +14,8 @@ Veriforge is a multi-service foundation for evidence-based code review, secure v
 
 ## Local development
 
+The Rust quickstart stores a reusable bearer token under the user-owned state directory and sends it to `127.0.0.1:8091`. Use this workflow only on a machine where untrusted local processes cannot bind or intercept that port; the client does not authenticate the loopback listener before sending the token. Stop the gateway before deleting or rotating the token, because removing the file does not revoke a token already loaded by a running process.
+
 ```bash
 # Go API
 cd services/platform-go && go run .

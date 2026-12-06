@@ -6,6 +6,8 @@ The process fails closed at startup unless `VERIFORGE_SECURITY_TOKEN` is set to 
 
 Requests are limited to 16 KiB and five seconds. Validation JSON rejects unknown fields, malformed JSON, control characters, empty or oversized commands, and commands outside the explicit allowlist. The gateway validates command intent only; it does not execute commands or invoke a shell.
 
+The local quickstart below stores a reusable bearer token and sends it to whichever process is listening on `127.0.0.1:8091`; the client does not authenticate the loopback listener. Use it only on a trusted machine where untrusted local processes cannot bind or intercept that port, and stop the gateway before deleting or rotating the token because removing the file does not revoke a token already loaded by a running process.
+
 Start the server in one terminal:
 
 ```sh
