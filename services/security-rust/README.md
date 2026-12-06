@@ -73,6 +73,7 @@ PY
 create_token() {
   TOKEN_DIR="$1" TOKEN_VALUE="$2" python3 - <<'PY'
 import os
+import secrets
 import stat
 
 directory = os.environ["TOKEN_DIR"]
@@ -80,22 +81,37 @@ token = os.environ["TOKEN_VALUE"].encode("ascii")
 if not 1 <= len(token) <= 512 or any(not 33 <= byte <= 126 for byte in token):
     raise SystemExit("generated token is invalid")
 dir_fd = file_fd = None
-created = False
+temporary_name = None
 try:
     dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     directory_stat = os.fstat(dir_fd)
     if directory_stat.st_uid != os.getuid() or stat.S_IMODE(directory_stat.st_mode) != 0o700:
         raise SystemExit("refusing an unsafe token directory")
-    file_fd = os.open("security-token", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
-    created = True
+    for _ in range(10):
+        candidate = ".security-token." + secrets.token_hex(8)
+        try:
+            file_fd = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
+            temporary_name = candidate
+            break
+        except FileExistsError:
+            continue
+    if file_fd is None:
+        raise SystemExit("cannot create a unique temporary token file")
     remaining = memoryview(token)
     while remaining:
         remaining = remaining[os.write(file_fd, remaining):]
     os.fsync(file_fd)
+    os.close(file_fd)
+    file_fd = None
+    os.link(temporary_name, "security-token", src_dir_fd=dir_fd, dst_dir_fd=dir_fd, follow_symlinks=False)
+    os.fsync(dir_fd)
+    os.unlink(temporary_name, dir_fd=dir_fd)
+    temporary_name = None
+    os.fsync(dir_fd)
 except Exception as exc:
-    if created:
+    if temporary_name is not None:
         try:
-            os.unlink("security-token", dir_fd=dir_fd)
+            os.unlink(temporary_name, dir_fd=dir_fd)
         except OSError:
             pass
     raise SystemExit(f"cannot create token safely: {exc}")
