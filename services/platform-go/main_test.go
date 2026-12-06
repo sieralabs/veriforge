@@ -69,6 +69,25 @@ func TestReviewRouteRejectsMalformedAndTrailingJSON(t *testing.T) {
 	}
 }
 
+func TestReviewRouteRejectsTrailingByteBeforeCompleteValue(t *testing.T) {
+	body := `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"} {`
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+}
+
+func TestReviewRouteUsesBoundedErrorMessage(t *testing.T) {
+	body := `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","` + strings.Repeat("x", 10000) + `":true}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+	if strings.Contains(rec.Body.String(), strings.Repeat("x", 100)) {
+		t.Fatal("error response exposed caller-controlled decoder text")
+	}
+}
+
 func TestReviewRouteValidatesBeforeReadingTrailingBody(t *testing.T) {
 	reader := &readOnceThenError{data: []byte(`{"repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`)}
 	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", reader)

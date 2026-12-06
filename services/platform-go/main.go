@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"io"
@@ -73,7 +74,8 @@ func validateReviewJob(job ReviewJob) error {
 
 func decodeReviewJob(w http.ResponseWriter, r *http.Request) (ReviewJob, error) {
 	var job ReviewJob
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxReviewBodyBytes))
+	body := bufio.NewReader(http.MaxBytesReader(w, r.Body, maxReviewBodyBytes))
+	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&job); err != nil {
 		return job, err
@@ -81,14 +83,29 @@ func decodeReviewJob(w http.ResponseWriter, r *http.Request) (ReviewJob, error) 
 	if err := validateReviewJob(job); err != nil {
 		return job, err
 	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		if err == nil {
-			return job, errors.New("request body must contain exactly one JSON value")
-		}
+	if err := rejectTrailingJSON(decoder.Buffered(), body); err != nil {
 		return job, err
 	}
 	return job, nil
+}
+
+func rejectTrailingJSON(buffered io.Reader, body io.Reader) error {
+	for _, source := range []io.Reader{buffered, body} {
+		var one [1]byte
+		for {
+			n, err := source.Read(one[:])
+			if n == 1 && one[0] > ' ' {
+				return errors.New("request body must contain exactly one JSON value")
+			}
+			if err != nil {
+				if err == io.EOF {
+					break
+				}
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func reviewsHandler(w http.ResponseWriter, r *http.Request) {
@@ -99,7 +116,7 @@ func reviewsHandler(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "review job body exceeds the maximum size")
 			return
 		}
-		writeError(w, http.StatusBadRequest, "invalid_review_job", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_review_job", "review job request is invalid")
 		return
 	}
 	writeJSON(w, http.StatusAccepted, ReviewResult{JobID: job.JobID, Status: "queued", Findings: []ReviewFinding{}})
