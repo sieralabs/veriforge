@@ -73,8 +73,20 @@ def process_group_exists(pgid: int) -> bool:
             except OSError as error:
                 if error.errno in (errno.ENOENT, errno.ESRCH):
                     continue
+                try:
+                    os.killpg(pgid, 0)
+                except ProcessLookupError:
+                    continue
+                except PermissionError:
+                    return True
                 return True
             except IndexError:
+                try:
+                    os.killpg(pgid, 0)
+                except ProcessLookupError:
+                    continue
+                except PermissionError:
+                    return True
                 return True
             if len(fields) > 2 and fields[0] != b"Z" and fields[2] == str(pgid).encode():
                 return True
@@ -171,9 +183,9 @@ class ServiceSmokeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         unresolved = terminate_process_groups(list(cls.processes.values()))
-        cls.processes.clear()
         if unresolved:
             raise RuntimeError(f"process groups survived cleanup: {unresolved}")
+        cls.processes.clear()
 
     def test_health_endpoints_report_service_status(self):
         for name, (base_url, _, _) in SERVICES.items():
