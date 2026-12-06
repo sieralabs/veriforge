@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import errno
 import os
 import signal
 import socket
@@ -69,8 +70,12 @@ def process_group_exists(pgid: int) -> bool:
                 continue
             try:
                 fields = (entry / "stat").read_bytes().rsplit(b") ", 1)[1].split()
-            except (OSError, IndexError):
-                continue
+            except OSError as error:
+                if error.errno in (errno.ENOENT, errno.ESRCH):
+                    continue
+                return True
+            except IndexError:
+                return True
             if len(fields) > 2 and fields[0] != b"Z" and fields[2] == str(pgid).encode():
                 return True
         return False
