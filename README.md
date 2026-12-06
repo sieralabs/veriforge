@@ -24,8 +24,8 @@ cd services/ai-python && python3 server.py
 # Rust security gateway
 (
 cd services/security-rust
-case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
-token_dir="$cache_root/veriforge"
+case "${XDG_STATE_HOME:-}" in /*) state_root="$XDG_STATE_HOME";; *) state_root="$HOME/.local/state";; esac
+token_dir="$state_root/veriforge"
 token_file="$token_dir/security-token"
 if curl --noproxy 127.0.0.1 -fsS http://127.0.0.1:8091/healthz >/dev/null 2>&1; then
   printf '%s\n' 'gateway is already running; stop it before initializing or rotating its token' >&2
@@ -170,10 +170,10 @@ cargo run
 
 # In a second terminal, load the same local token file and validate a command
 (
-# Use the same HOME and XDG_CACHE_HOME values as the server terminal.
-# If XDG_CACHE_HOME was unset there, leave it unset here too.
-case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
-token_dir="$cache_root/veriforge"
+# Use the same HOME and XDG_STATE_HOME values as the server terminal.
+# If XDG_STATE_HOME was unset there, leave it unset here too.
+case "${XDG_STATE_HOME:-}" in /*) state_root="$XDG_STATE_HOME";; *) state_root="$HOME/.local/state";; esac
+token_dir="$state_root/veriforge"
 token_file="$token_dir/security-token"
 load_token() {
   TOKEN_DIR="$1" TOKEN_NAME="$2" python3 - <<'PY'
