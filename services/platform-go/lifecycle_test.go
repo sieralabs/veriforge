@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"sync"
 	"testing"
 )
@@ -67,6 +68,9 @@ func TestRetryPolicyIsBounded(t *testing.T) {
 	if err := o.Retry("job-1"); err == nil {
 		t.Fatal("retry exceeded max attempts")
 	}
+	if err := o.Transition("job-1", StateQueued); err == nil {
+		t.Fatal("transition retry exceeded max attempts")
+	}
 }
 
 func TestCancellation(t *testing.T) {
@@ -88,11 +92,39 @@ func TestCancellation(t *testing.T) {
 func TestConcurrentIdempotentSubmitIsSafe(t *testing.T) {
 	o := NewOrchestrator(RetryPolicy{})
 	var wg sync.WaitGroup
+	type outcome struct {
+		result    ReviewResult
+		duplicate bool
+		err       error
+	}
+	outcomes := make(chan outcome, 32)
 	for i := 0; i < 32; i++ {
 		wg.Add(1)
-		go func() { defer wg.Done(); _, _, _ = o.Submit(testJob(), "same-key") }()
+		go func() {
+			defer wg.Done()
+			result, duplicate, err := o.Submit(testJob(), "same-key")
+			outcomes <- outcome{result: result, duplicate: duplicate, err: err}
+		}()
 	}
 	wg.Wait()
+	close(outcomes)
+	originals, duplicates := 0, 0
+	for got := range outcomes {
+		if got.err != nil {
+			t.Fatalf("concurrent submit failed: %v", got.err)
+		}
+		if got.duplicate {
+			duplicates++
+		} else {
+			originals++
+		}
+		if !reflect.DeepEqual(got.result, ReviewResult{JobID: "job-1", Status: StateQueued, Findings: []ReviewFinding{}}) {
+			t.Fatalf("unexpected concurrent result: %#v", got.result)
+		}
+	}
+	if originals != 1 || duplicates != 31 {
+		t.Fatalf("outcomes = %d original, %d duplicates; want 1 original and 31 duplicates", originals, duplicates)
+	}
 	if got, ok := o.Get("job-1"); !ok || got.Status != StateQueued {
 		t.Fatalf("missing canonical job: %#v %v", got, ok)
 	}

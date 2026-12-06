@@ -110,6 +110,9 @@ func (o *Orchestrator) transition(jobID string, to JobState) error {
 	if !validTransition(r.state, to) {
 		return errors.New("invalid job state transition")
 	}
+	if r.state == StateFailed && to == StateQueued && !o.retry.CanRetry(r.attempts) {
+		return errors.New("retry is not allowed")
+	}
 	if to == StateRunning {
 		r.attempts++
 	}
