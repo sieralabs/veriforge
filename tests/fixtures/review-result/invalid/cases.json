@@ -1,0 +1,9 @@
+[
+  {"job_id":"job-001","status":"completed"},
+  {"job_id":"job-001","status":"cancelled","findings":[]},
+  {"job_id":"job-001","status":"completed","findings":[{"severity":"urgent","title":"bad","validated":true}]},
+  {"job_id":"job-001","status":"completed","findings":[{"severity":"low","title":"missing validated"}]},
+  {"job_id":"job-001","status":"completed","findings":[{"severity":"low","title":"extra","validated":true,"confidence":0.9}]},
+  {"job_id":"job-001","status":"completed","findings":[{"severity":"low","title":"bad line","line":0,"validated":true}]},
+  {"job_id":"job-001","status":"completed","findings":[{"severity":"low","title":"bad validated","validated":"yes"}]}
+]
