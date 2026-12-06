@@ -27,12 +27,18 @@ cd services/security-rust
 case "${XDG_STATE_HOME:-}" in /*) state_root="$XDG_STATE_HOME";; *) state_root="$HOME/.local/state";; esac
 token_dir="$state_root/veriforge"
 token_file="$token_dir/security-token"
+original_umask=$(umask)
+umask 077
+mkdir -p "$state_root"
+exec 9>"$state_root/veriforge.start.lock"
+if ! flock -n 9; then
+  printf '%s\n' 'another gateway startup or token rotation is already in progress' >&2
+  exit 1
+fi
 if curl -q --noproxy 127.0.0.1 --connect-timeout 1 --max-time 2 -fsS http://127.0.0.1:8091/healthz >/dev/null 2>&1; then
   printf '%s\n' 'gateway is already running; stop it before initializing or rotating its token' >&2
   exit 1
 fi
-original_umask=$(umask)
-umask 077
 if [ -L "$token_dir" ]; then
   printf '%s\n' 'refusing a symlinked token directory' >&2
   exit 1
