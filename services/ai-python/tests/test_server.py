@@ -105,6 +105,16 @@ class HTTPTests(unittest.TestCase):
                 self.assertEqual(status, 400)
                 self.assertEqual(payload, {"error": "invalid review job"})
 
+    def test_non_string_mode_returns_json_error(self):
+        for mode in ([], {}):
+            with self.subTest(mode=mode):
+                body = json.dumps({**VALID_JOB, "mode": mode}).encode()
+                status, payload = self.request(
+                    "POST", "/v1/analyze", body, {"Content-Length": str(len(body))}
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(payload, {"error": "invalid review job"})
+
     def test_oversized_request_is_rejected(self):
         with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
             connection.sendall(
