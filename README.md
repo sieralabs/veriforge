@@ -27,13 +27,17 @@ case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="
 token_dir="$cache_root/veriforge"
 token_file="$token_dir/security-token"
 umask 077
+if [ -L "$token_dir" ]; then
+  printf '%s\n' 'refusing a symlinked token directory' >&2
+  exit 1
+fi
 mkdir -p "$token_dir"
-if ! chmod 700 "$token_dir" || [ "$(stat -c '%u' "$token_dir")" != "$(id -u)" ]; then
+if ! chmod 700 "$token_dir" || [ ! -O "$token_dir" ]; then
   printf '%s\n' 'refusing an unowned or inaccessible token directory' >&2
   exit 1
 fi
 if [ ! -e "$token_file" ]; then (set -C; : > "$token_file") 2>/dev/null || true; fi
-if [ -L "$token_file" ] || [ ! -f "$token_file" ] || [ "$(stat -c '%u' "$token_file")" != "$(id -u)" ]; then
+if [ -L "$token_file" ] || [ ! -f "$token_file" ] || [ ! -O "$token_file" ]; then
   printf '%s\n' 'refusing an unsafe token file' >&2
   exit 1
 fi
@@ -53,7 +57,7 @@ cargo run
 # In a second terminal, load the same local token file and validate a command
 case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
 token_file="$cache_root/veriforge/security-token"
-if [ -L "$token_file" ] || [ ! -f "$token_file" ] || [ "$(stat -c '%u' "$token_file")" != "$(id -u)" ]; then
+if [ -L "$token_file" ] || [ ! -f "$token_file" ] || [ ! -O "$token_file" ]; then
   printf '%s\n' 'refusing an unsafe or missing token file' >&2
   exit 1
 fi
