@@ -21,8 +21,10 @@ cd services/platform-go && go run .
 # Python AI service
 cd services/ai-python && python3 server.py
 
-# Rust security gateway
-cd services/security-rust && cargo run
+# Rust security gateway (use a disposable local token; see its README for the request example)
+cd services/security-rust
+export VERIFORGE_SECURITY_TOKEN="$(openssl rand -hex 32)"
+cargo run
 
 # Dashboard
 cd apps/dashboard && npm install && npm run dev
