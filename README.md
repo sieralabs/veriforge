@@ -2,15 +2,64 @@
 
 Autonomous engineering intelligence: **verify, fix, ship**.
 
-Veriforge is a multi-service foundation for evidence-based code review, secure validation, and automated remediation.
+Veriforge is an independent, multi-service platform for evidence-based code review, secure validation, and automated remediation. It is designed to move beyond AI-generated comments: every finding should be tied to a commit, supported by evidence, validated against the repository, and reproducible by another engineer or agent.
+
+## Vision
+
+Veriforge is being built as an autonomous engineering control plane. Its long-term loop is:
+
+```text
+Pull request
+    ↓
+Repository reconnaissance
+    ↓
+Parallel review, build, test, and security analysis
+    ↓
+Finding normalization and evidence collection
+    ↓
+Fix proposal and patch validation
+    ↓
+Regression testing and reviewer verification
+    ↓
+Provenance report and merge decision
+```
+
+The goal is not merely to find issues, but to explain **what** was found, **where** it was found, **why** it matters, **which commit** was analyzed, and **what test** proves that a fix is valid.
 
 ## Initial architecture
 
-- `services/platform-go` — Go API/orchestrator; owns review jobs and service boundaries. Its `internal/review` package ports the proven diff/config behavior from CodeMonster and adds validated finding deduplication.
-- `services/ai-python` — Python AI service; owns analysis and finding synthesis.
-- `services/security-rust` — Rust security gateway; owns validation policy and sandbox boundary.
-- `apps/dashboard` — TypeScript dashboard shell.
+- `services/platform-go` — Go API and orchestrator; owns review jobs, lifecycle, idempotency, service boundaries, and final finding publication.
+- `services/security-rust` — Rust security gateway; owns request validation, token lifecycle, audit events, rate limiting, and the security boundary for repository operations.
+- `services/ai-python` — Python analysis and review pipeline; owns provider adapters, retry/fallback behavior, structured errors, redaction, and finding synthesis.
+- `apps/dashboard` — TypeScript operator interface for lifecycle, findings, provenance, and review status.
 - `contracts` — versioned JSON contracts shared by every service.
+
+Each language has a focused role rather than forcing the whole platform into one runtime:
+
+| Layer | Responsibility | Why it fits |
+| --- | --- | --- |
+| Go | Platform orchestration and job lifecycle | Efficient concurrency and clear service boundaries |
+| Rust | Security gateway and validation | Memory safety and strong control over sensitive operations |
+| Python | AI/review pipeline | Fast iteration across models, providers, and analysis strategies |
+| TypeScript | Dashboard and operator experience | Strong typing for interactive workflows and provenance views |
+
+Veriforge is built independently from scratch. External reviewers may be used to improve quality, but no external code-review engine is imported, embedded, wrapped, invoked, or used as a runtime dependency.
+
+## Reproducible execution
+
+Builds and tests can run in dedicated Veriforge sandboxes with the required Go, Rust, Python, Node/npm, and security-audit toolchains. Agents use separate sandboxes so parallel work does not contend for dependencies, ports, processes, or working trees.
+
+The intended agent workflow is:
+
+1. Create an isolated branch/worktree and a dedicated sandbox.
+2. Implement only the assigned scope.
+3. Run formatting, tests, builds, race checks, and security audits in the Veriforge sandbox.
+4. Record the exact commit, sandbox, commands, and results.
+5. Open a pull request and wait for independent review.
+6. Verify every reviewer finding against the current code; fix valid bugs and record stale, duplicate, invalid, or accepted-risk findings.
+7. Re-run validation on the final head before merge.
+
+This keeps “works on my machine” from becoming the definition of correctness and makes results easier to reproduce.
 
 ## Local development
 
@@ -305,6 +354,9 @@ The default ports are `8080` (Go), `8090` (Python), `8091` (Rust), and `5173` (d
 3. Python may propose findings; the Rust gateway must validate repository commands.
 4. Repository code is untrusted input and must never receive platform secrets.
 5. Every service exposes `/healthz` and returns structured JSON errors.
+6. Findings, file paths, and reviewer text are untrusted data and must be verified against the actual repository.
+7. Every automated decision should retain enough provenance to explain its input, evidence, and validation result.
+8. Resource usage must be bounded with explicit timeouts, quotas, concurrency limits, and cleanup behavior.
 
 ### Review job lifecycle API
 
@@ -321,3 +373,9 @@ ownership contract. Consequently, authorization for these endpoints must be
 provided by the deployment boundary, and operators must treat job identifiers
 as non-secret handles. Persistence, retention/quota, and cross-instance state
 handoff remain explicit follow-up work rather than hidden behavior.
+
+## Development principles
+
+Veriforge is delivered through focused pull requests. A green CI result is necessary but not sufficient: changes also require relevant evidence, regression coverage, and review provenance. CodeRabbit, Devin, and other reviewers provide independent signals; their findings are never applied blindly and do not replace verification against the code and tests.
+
+The project prioritizes a reliable foundation before more autonomous behavior: stable contracts, deterministic finding handling, secure boundaries, bounded resources, observable workflows, and reproducible integration tests.
