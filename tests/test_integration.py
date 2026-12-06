@@ -298,13 +298,15 @@ class ProcessCleanupTests(unittest.TestCase):
             text=True,
             start_new_session=True,
         )
+        cleanup_complete = False
         try:
             child_pid = int(launcher.stdout.readline().strip())
             launcher.wait(timeout=2)
-            terminate_process_groups([launcher])
+            cleanup_complete = not terminate_process_groups([launcher])
             self.assert_process_exits(child_pid)
         finally:
-            terminate_process_groups([launcher], grace_seconds=0.2)
+            if not cleanup_complete:
+                terminate_process_groups([launcher], grace_seconds=0.2)
             if launcher.stdout is not None:
                 launcher.stdout.close()
 
@@ -324,13 +326,15 @@ class ProcessCleanupTests(unittest.TestCase):
             text=True,
             start_new_session=True,
         )
+        cleanup_complete = False
         try:
             child_pid = int(launcher.stdout.readline().strip())
-            terminate_process_groups([launcher], grace_seconds=0.2)
+            cleanup_complete = not terminate_process_groups([launcher], grace_seconds=0.2)
             self.assert_process_exits(child_pid)
             self.assertIsNotNone(launcher.poll())
         finally:
-            terminate_process_groups([launcher], grace_seconds=0.2)
+            if not cleanup_complete:
+                terminate_process_groups([launcher], grace_seconds=0.2)
             if launcher.stdout is not None:
                 launcher.stdout.close()
 
