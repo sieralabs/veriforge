@@ -193,6 +193,7 @@ async fn reload(
         return Err(ApiError::InvalidRequest);
     }
     *current_token = Arc::from(candidate);
+    drop(current_token);
     record_audit(&state, "token_reloaded", &headers);
     Ok(Json(AdminResponse { status: "reloaded" }))
 }
