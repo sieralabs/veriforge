@@ -67,6 +67,7 @@ class ServiceSmokeTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.processes = {}
         assert_ports_available()
+        cls.addClassCleanup(cls.tearDownClass)
         for name, (_, command, cwd) in SERVICES.items():
             cls.processes[name] = subprocess.Popen(
                 command,
@@ -75,15 +76,13 @@ class ServiceSmokeTests(unittest.TestCase):
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
-            cls.addClassCleanup(cls.tearDownClass)
         deadline = time.monotonic() + 60
         pending = set(SERVICES)
         while pending and time.monotonic() < deadline:
-            for name in tuple(pending):
-                process = cls.processes[name]
+            for name, process in cls.processes.items():
                 if process.poll() is not None:
-                    cls.tearDownClass()
-                    raise RuntimeError(f"{name} service exited before becoming healthy: {process.returncode}")
+                    raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
+            for name in tuple(pending):
                 base_url = SERVICES[name][0]
                 try:
                     status, payload = request_json(f"{base_url}/healthz")
@@ -93,8 +92,10 @@ class ServiceSmokeTests(unittest.TestCase):
                     pending.remove(name)
             if pending:
                 time.sleep(0.25)
+        for name, process in cls.processes.items():
+            if process.poll() is not None:
+                raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
         if pending:
-            cls.tearDownClass()
             raise RuntimeError(f"services did not become healthy: {sorted(pending)}")
 
     @classmethod
