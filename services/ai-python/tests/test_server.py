@@ -140,6 +140,27 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertEqual(payload, {"error": "not found"})
 
+    def test_absolute_form_target_is_not_routed_to_analysis(self):
+        body = json.dumps(VALID_JOB).encode()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+            connection.sendall(
+                (
+                    f"POST http://127.0.0.1:{self.port}/v1/analyze HTTP/1.1\r\n"
+                    "Host: 127.0.0.1\r\n"
+                    f"Content-Length: {len(body)}\r\n"
+                    "\r\n"
+                ).encode()
+                + body
+            )
+            response = b""
+            while True:
+                chunk = connection.recv(4096)
+                if not chunk:
+                    break
+                response += chunk
+        self.assertIn(b"HTTP/1.0 404 Not Found", response)
+        self.assertIn(b'{"error":"not found"}', response)
+
 
 if __name__ == "__main__":
     unittest.main()

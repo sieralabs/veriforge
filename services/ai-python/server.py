@@ -10,7 +10,6 @@ import socket
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import urlsplit
 
 MAX_BODY_BYTES = 1_048_576
 VALID_MODES = frozenset({"review", "security", "qa"})
@@ -91,13 +90,13 @@ class Handler(BaseHTTPRequestHandler):
             LOGGER.debug("client disconnected before response was written")
 
     def do_GET(self) -> None:  # noqa: N802
-        if urlsplit(self.path).path == "/healthz":
+        if self.path == "/healthz":
             self.send_json(HTTPStatus.OK, {"service": "ai-python", "status": "ok"})
             return
         self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
-        if urlsplit(self.path).path != "/v1/analyze":
+        if self.path != "/v1/analyze":
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
 
