@@ -27,6 +27,9 @@ SERVICES = {
         ROOT / "services/security-rust",
     ),
 }
+SERVICE_ENV = {
+    "security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"},
+}
 
 VALID_JOB = {
     "job_id": "integration-job",
@@ -37,11 +40,18 @@ VALID_JOB = {
 }
 
 
-def request_json(url: str, method: str = "GET", payload: object | None = None) -> tuple[int, object]:
+def request_json(
+    url: str,
+    method: str = "GET",
+    payload: object | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, object]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request = Request(url, data=body, method=method)
     if body is not None:
         request.add_header("Content-Type", "application/json")
+    for name, value in (headers or {}).items():
+        request.add_header(name, value)
     try:
         with urlopen(request, timeout=3) as response:
             return response.status, json.loads(response.read())
@@ -166,6 +176,7 @@ class ServiceSmokeTests(unittest.TestCase):
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
+                    env={**os.environ, **SERVICE_ENV.get(name, {})},
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     start_new_session=True,
@@ -256,10 +267,16 @@ class ServiceSmokeTests(unittest.TestCase):
     def test_security_gateway_allows_safe_and_rejects_dangerous_command(self):
         base_url = SERVICES["security"][0]
         safe_status, safe_payload = request_json(
-            f"{base_url}/v1/validate", "POST", {"command": "git diff --check"}
+            f"{base_url}/v1/validate",
+            "POST",
+            {"command": "git diff --check"},
+            {"Authorization": "Bearer integration-test-token"},
         )
         blocked_status, blocked_payload = request_json(
-            f"{base_url}/v1/validate", "POST", {"command": "rm -rf /tmp/example"}
+            f"{base_url}/v1/validate",
+            "POST",
+            {"command": "rm -rf /tmp/example"},
+            {"Authorization": "Bearer integration-test-token"},
         )
         self.assertEqual(safe_status, 200)
         self.assertEqual(blocked_status, 200)
