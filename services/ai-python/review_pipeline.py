@@ -36,7 +36,7 @@ class PipelineConfig:
     max_retries: int = 1
 
     def __post_init__(self) -> None:
-        if self.timeout_seconds <= 0:
+        if not self.timeout_seconds > 0:
             raise ValueError("timeout_seconds must be positive")
         if self.max_retries < 0 or self.max_retries > 3:
             raise ValueError("max_retries must be between 0 and 3")
@@ -49,7 +49,7 @@ _SENSITIVE_KEY = re.compile(
 _SENSITIVE_ASSIGNMENT = re.compile(
     r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
     r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
-    r"(\"[^\"]*\"|'[^']*'|[^\s,;}]+)"
+    r"(\"[^\"]*\"|'[^']*'|[^\s,;]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
 _BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
@@ -86,7 +86,7 @@ def _validate_findings(value: Any) -> list[dict[str, Any]]:
             raise ValueError("invalid finding")
         if not {"severity", "title", "validated"}.issubset(finding):
             raise ValueError("invalid finding")
-        if finding["severity"] not in _VALID_SEVERITIES:
+        if not isinstance(finding["severity"], str) or finding["severity"] not in _VALID_SEVERITIES:
             raise ValueError("invalid finding")
         if not isinstance(finding["title"], str) or not isinstance(finding["validated"], bool):
             raise ValueError("invalid finding")
@@ -131,7 +131,9 @@ class ReviewPipeline:
         except queue.Empty as exc:
             raise ModelAdapterError("adapter_timeout", "model adapter timed out") from exc
         if not ok:
-            raise result
+            if isinstance(result, Exception):
+                raise result
+            raise ModelAdapterError("adapter_error", "model adapter failed") from result
         try:
             return _validate_findings(result)
         except ValueError as exc:

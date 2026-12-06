@@ -116,5 +116,36 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertEqual(result["findings"], [])
 
 
+    def test_assignment_redaction_handles_values_starting_with_closing_brace(self):
+        redacted = redact_sensitive("password=}S3cr3t-Value")
+        self.assertEqual(redacted, "password=[REDACTED]")
+
+    def test_non_string_severity_is_non_retryable_invalid_output(self):
+        class Invalid:
+            def review(self, job):
+                return [{"severity": ["high"], "title": "bad", "validated": True}]
+
+        class BrokenFallback:
+            def review(self, job):
+                raise RuntimeError("fallback unavailable")
+
+        result = ReviewPipeline(Invalid(), fallback=BrokenFallback(), config=PipelineConfig(max_retries=0)).run(JOB)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error"]["code"], "adapter_invalid_output")
+
+    def test_nan_timeout_is_rejected(self):
+        with self.assertRaises(ValueError):
+            PipelineConfig(timeout_seconds=float("nan"))
+
+    def test_worker_base_exception_stays_inside_adapter_boundary(self):
+        class Exiting:
+            def review(self, job):
+                raise SystemExit("provider stopped")
+
+        result = ReviewPipeline(Exiting(), config=PipelineConfig(max_retries=0)).run(JOB)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["findings"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
