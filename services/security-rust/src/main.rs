@@ -229,7 +229,7 @@ async fn main() {
         std::process::exit(1);
     });
     let port = match env::var("VERIFORGE_SECURITY_PORT") {
-        Ok(value) => value.parse::<u16>().unwrap_or_else(|_| {
+        Ok(value) => value.parse::<u16>().ok().filter(|port| *port != 0).unwrap_or_else(|| {
             eprintln!("security gateway configuration error: VERIFORGE_SECURITY_PORT must be an integer between 1 and 65535");
             std::process::exit(1);
         }),

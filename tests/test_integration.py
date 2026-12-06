@@ -33,12 +33,17 @@ SERVICES: dict[str, tuple[str, list[str], Path]] = {}
 SERVICE_ENV = {"security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"}}
 
 
-def allocate_ports(count: int) -> list[int]:
+def allocate_ports(count: int, excluded: set[int] | None = None) -> list[int]:
+    excluded = excluded or set()
     reservations = []
     try:
-        for _ in range(count):
+        while len(reservations) < count:
             reservation = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
+            if port in excluded or any(port == existing.getsockname()[1] for existing in reservations):
+                reservation.close()
+                continue
             reservations.append(reservation)
         return [int(reservation.getsockname()[1]) for reservation in reservations]
     finally:
@@ -47,10 +52,23 @@ def allocate_ports(count: int) -> list[int]:
 
 
 def configure_services() -> dict[str, dict[str, str]]:
-    allocated = iter(allocate_ports(len(SERVICE_DEFINITIONS)))
+    explicit: dict[str, int] = {}
+    for name, (_, _, env_name) in SERVICE_DEFINITIONS.items():
+        value = os.getenv(env_name)
+        if value:
+            try:
+                port = int(value)
+            except ValueError as error:
+                raise RuntimeError(f"{env_name} must be an integer between 1 and 65535") from error
+            if not 1 <= port <= 65535:
+                raise RuntimeError(f"{env_name} must be an integer between 1 and 65535")
+            if port in explicit.values():
+                raise RuntimeError(f"duplicate explicit service port: {port}")
+            explicit[name] = port
+    allocated = iter(allocate_ports(len(SERVICE_DEFINITIONS) - len(explicit), set(explicit.values())))
     ports = {
-        name: int(os.getenv(env_name, str(next(allocated))))
-        for name, (_, _, env_name) in SERVICE_DEFINITIONS.items()
+        name: explicit[name] if name in explicit else next(allocated)
+        for name in SERVICE_DEFINITIONS
     }
     configured = {}
     SERVICES.clear()
@@ -73,6 +91,7 @@ def request_json(
     method: str = "GET",
     payload: object | None = None,
     headers: dict[str, str] | None = None,
+    timeout: float = 3,
 ) -> tuple[int, object]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request = Request(url, data=body, method=method)
@@ -81,7 +100,7 @@ def request_json(
     for name, value in (headers or {}).items():
         request.add_header(name, value)
     try:
-        with urlopen(request, timeout=3) as response:
+        with urlopen(request, timeout=timeout) as response:
             return response.status, json.loads(response.read())
     except HTTPError as error:
         return error.code, json.loads(error.read())
@@ -116,14 +135,23 @@ def wait_for_readiness(
             if returncode is not None:
                 raise RuntimeError(f"{name} service exited before readiness completed: {returncode}")
         for name in tuple(pending):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"services did not become healthy before global timeout: {sorted(pending)}")
             try:
-                status, payload = request_func(f"{SERVICES[name][0]}/healthz")
+                status, payload = request_func(f"{SERVICES[name][0]}/healthz", timeout=remaining)
             except (URLError, TimeoutError, OSError, json.JSONDecodeError):
                 continue
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"services did not become healthy before global timeout: {sorted(pending)}")
             if status == 200 and isinstance(payload, dict) and payload.get("status") == "ok":
                 pending.remove(name)
         if pending:
             time.sleep(min(0.25, max(0, deadline - time.monotonic())))
+    for name, process in processes.items():
+        returncode = process.poll()
+        if returncode is not None:
+            raise RuntimeError(f"{name} service exited before readiness completed: {returncode}")
 
 
 def process_group_exists(pgid: int) -> bool:
@@ -278,7 +306,7 @@ class ServiceSmokeTests(unittest.TestCase):
         exited = subprocess.Popen([sys.executable, "-c", "raise SystemExit(17)"], start_new_session=True)
         try:
             with self.assertRaisesRegex(RuntimeError, "platform service exited before readiness completed: 17"):
-                wait_for_readiness({"platform": exited}, 1, lambda _url: (503, {}))
+                wait_for_readiness({"platform": exited}, 1, lambda _url, timeout: (503, {}))
         finally:
             terminate_process_groups([exited], grace_seconds=0.2)
 
