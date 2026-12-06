@@ -17,11 +17,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-try:
+if __package__:
     from tests.contract_validator import validate_instance
-except ModuleNotFoundError as error:
-    if error.name != "tests":
-        raise
+else:
     from contract_validator import validate_instance
 
 ROOT = Path(__file__).resolve().parents[1]
