@@ -68,10 +68,10 @@ def process_group_exists(pgid: int) -> bool:
             if not entry.name.isdigit():
                 continue
             try:
-                fields = (entry / "stat").read_text(encoding="ascii").rsplit(") ", 1)[1].split()
-            except (FileNotFoundError, ProcessLookupError, IndexError):
+                fields = (entry / "stat").read_bytes().rsplit(b") ", 1)[1].split()
+            except (OSError, IndexError):
                 continue
-            if len(fields) > 2 and fields[0] != "Z" and fields[2] == str(pgid):
+            if len(fields) > 2 and fields[0] != b"Z" and fields[2] == str(pgid).encode():
                 return True
         return False
     try:
