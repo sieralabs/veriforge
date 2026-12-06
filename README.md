@@ -36,39 +36,46 @@ if [ -L "$token_dir" ]; then
   exit 1
 fi
 mkdir -p "$token_dir"
-if ! chmod 700 "$token_dir" || [ ! -O "$token_dir" ]; then
+if [ ! -d "$token_dir" ] || [ ! -O "$token_dir" ]; then
   printf '%s\n' 'refusing an unowned or inaccessible token directory' >&2
+  exit 1
+fi
+if ! chmod 700 "$token_dir"; then
+  printf '%s\n' 'cannot protect the token directory' >&2
   exit 1
 fi
 if [ -e "$token_file" ] || [ -L "$token_file" ]; then
   printf '%s\n' 'token file already exists; stop the gateway, remove it, and restart to rotate safely' >&2
   exit 1
 fi
-if ! (set -C; : > "$token_file") 2>/dev/null; then
-  printf '%s\n' 'cannot create the token file safely' >&2
+tmp_file="$(mktemp "$token_dir/.security-token.XXXXXX")" || {
+  printf '%s\n' 'cannot create a temporary token file safely' >&2
+  exit 1
+}
+trap 'rm -f "$tmp_file"' EXIT
+if ! chmod 600 "$tmp_file" || ! openssl rand -hex 32 > "$tmp_file"; then
+  printf '%s\n' 'cannot generate or protect the token' >&2
   exit 1
 fi
-if [ -L "$token_file" ] || [ ! -f "$token_file" ] || [ ! -O "$token_file" ]; then
-  printf '%s\n' 'refusing an unsafe token file' >&2
+if [ ! -f "$tmp_file" ] || [ ! -O "$tmp_file" ]; then
+  printf '%s\n' 'refusing an unsafe temporary token file' >&2
   exit 1
 fi
-if ! chmod 600 "$token_file"; then
-  printf '%s\n' 'cannot protect the token file' >&2
+if ! ln "$tmp_file" "$token_file"; then
+  printf '%s\n' 'token file was created concurrently; refusing to replace it' >&2
   exit 1
 fi
-if [ ! -s "$token_file" ]; then
-  if ! openssl rand -hex 32 > "$token_file"; then
-    printf '%s\n' 'cannot generate the token' >&2
-    exit 1
-  fi
-fi # use a secret-store injection in production
+rm -f "$tmp_file"
+trap - EXIT # use a secret-store injection in production
 export VERIFORGE_SECURITY_TOKEN="$(cat "$token_file")"
 cargo run
 
 # In a second terminal, load the same local token file and validate a command
 case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
-token_file="$cache_root/veriforge/security-token"
-if [ -L "$token_file" ] || [ ! -f "$token_file" ] || [ ! -O "$token_file" ]; then
+token_dir="$cache_root/veriforge"
+token_file="$token_dir/security-token"
+if [ -L "$token_dir" ] || [ ! -d "$token_dir" ] || [ ! -O "$token_dir" ] ||
+   [ -L "$token_file" ] || [ ! -f "$token_file" ] || [ ! -O "$token_file" ]; then
   printf '%s\n' 'refusing an unsafe or missing token file' >&2
   exit 1
 fi
