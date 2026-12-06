@@ -9,6 +9,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -320,7 +322,15 @@ func newHandler() http.Handler {
 	return mux
 }
 func main() {
-	server := &http.Server{Addr: ":8080", Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
+	port := 8080
+	if configuredPort := os.Getenv("VERIFORGE_PLATFORM_PORT"); configuredPort != "" {
+		parsedPort, err := strconv.Atoi(configuredPort)
+		if err != nil || parsedPort < 1 || parsedPort > 65535 {
+			log.Fatalf("VERIFORGE_PLATFORM_PORT must be an integer between 1 and 65535")
+		}
+		port = parsedPort
+	}
+	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }
