@@ -198,6 +198,11 @@ class ServiceSmokeTests(unittest.TestCase):
 
 
 class ProcessCleanupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not Path("/proc/self/stat").is_file():
+            raise unittest.SkipTest("process cleanup regression tests require procfs")
+
     @staticmethod
     def process_is_live(pid: int) -> bool:
         try:
