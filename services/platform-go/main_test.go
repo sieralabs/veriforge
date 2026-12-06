@@ -77,6 +77,14 @@ func TestReviewRouteRejectsTrailingByteBeforeCompleteValue(t *testing.T) {
 	assertErrorResponse(t, rec, http.StatusBadRequest)
 }
 
+func TestReviewRouteRejectsNonJSONWhitespaceSuffix(t *testing.T) {
+	body := "{\"job_id\":\"job-1\",\"repository\":\"org/repo\",\"commit_sha\":\"abcdef1\",\"mode\":\"review\"}\v"
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+}
+
 func TestReviewRouteUsesBoundedErrorMessage(t *testing.T) {
 	body := `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","` + strings.Repeat("x", 10000) + `":true}`
 	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))

@@ -94,7 +94,7 @@ func rejectTrailingJSON(buffered io.Reader, body io.Reader) error {
 		var one [1]byte
 		for {
 			n, err := source.Read(one[:])
-			if n == 1 && one[0] > ' ' {
+			if n == 1 && !isJSONWhitespace(one[0]) {
 				return errors.New("request body must contain exactly one JSON value")
 			}
 			if err != nil {
@@ -106,6 +106,10 @@ func rejectTrailingJSON(buffered io.Reader, body io.Reader) error {
 		}
 	}
 	return nil
+}
+
+func isJSONWhitespace(value byte) bool {
+	return value == ' ' || value == '\t' || value == '\n' || value == '\r'
 }
 
 func reviewsHandler(w http.ResponseWriter, r *http.Request) {
