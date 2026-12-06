@@ -61,8 +61,21 @@ def assert_ports_available() -> None:
         raise RuntimeError(f"service ports already occupied: {', '.join(occupied)}")
 
 
-def terminate_process_groups(processes: list[subprocess.Popen[bytes]]) -> None:
+def process_group_exists(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def terminate_process_groups(
+    processes: list[subprocess.Popen[bytes]], grace_seconds: float = 5
+) -> list[int]:
     """Stop every launched process group without letting one timeout abort cleanup."""
+    unresolved: list[int] = []
     for process in processes:
         try:
             os.killpg(process.pid, signal.SIGTERM)
@@ -71,18 +84,22 @@ def terminate_process_groups(processes: list[subprocess.Popen[bytes]]) -> None:
 
     for process in processes:
         try:
-            process.wait(timeout=5)
-            continue
+            process.wait(timeout=grace_seconds)
         except subprocess.TimeoutExpired:
-            pass
+            should_escalate = True
+        else:
+            should_escalate = process_group_exists(process.pid)
+        if not should_escalate:
+            continue
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
         try:
-            process.wait(timeout=5)
+            process.wait(timeout=grace_seconds)
         except subprocess.TimeoutExpired:
-            continue
+            unresolved.append(process.pid)
+    return unresolved
 
 
 class ServiceSmokeTests(unittest.TestCase):
@@ -125,8 +142,10 @@ class ServiceSmokeTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        terminate_process_groups(list(cls.processes.values()))
+        unresolved = terminate_process_groups(list(cls.processes.values()))
         cls.processes.clear()
+        if unresolved:
+            raise RuntimeError(f"process groups survived cleanup: {unresolved}")
 
     def test_health_endpoints_report_service_status(self):
         for name, (base_url, _, _) in SERVICES.items():
@@ -179,6 +198,29 @@ class ServiceSmokeTests(unittest.TestCase):
 
 
 class ProcessCleanupTests(unittest.TestCase):
+    @staticmethod
+    def process_is_live(pid: int) -> bool:
+        try:
+            with open(f"/proc/{pid}/stat", encoding="ascii") as stat_file:
+                state = stat_file.read().rsplit(") ", 1)[1].split(" ", 1)[0]
+        except (FileNotFoundError, ProcessLookupError):
+            return False
+        if state == "Z":
+            return False
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def assert_process_exits(self, pid: int) -> None:
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if not self.process_is_live(pid):
+                return
+            time.sleep(0.05)
+        self.fail(f"cleanup left process {pid} running")
+
     def test_cleanup_terminates_descendant_after_launcher_exit(self):
         launcher = subprocess.Popen(
             [
@@ -198,18 +240,37 @@ class ProcessCleanupTests(unittest.TestCase):
             child_pid = int(launcher.stdout.readline().strip())
             launcher.wait(timeout=2)
             terminate_process_groups([launcher])
-            deadline = time.monotonic() + 3
-            while time.monotonic() < deadline:
-                try:
-                    os.kill(child_pid, 0)
-                except ProcessLookupError:
-                    break
-                time.sleep(0.05)
-            else:
-                self.fail("cleanup left the descendant process running")
+            self.assert_process_exits(child_pid)
         finally:
             if launcher.poll() is None:
                 terminate_process_groups([launcher])
+            if launcher.stdout is not None:
+                launcher.stdout.close()
+
+    def test_cleanup_escalates_to_sigkill_for_stuck_launcher(self):
+        launcher = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import signal, subprocess, sys, time; "
+                    "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+                    "print(child.pid, flush=True); time.sleep(30)"
+                ),
+            ],
+            stdout=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        try:
+            child_pid = int(launcher.stdout.readline().strip())
+            terminate_process_groups([launcher], grace_seconds=0.2)
+            self.assert_process_exits(child_pid)
+            self.assertIsNotNone(launcher.poll())
+        finally:
+            if launcher.poll() is None:
+                terminate_process_groups([launcher], grace_seconds=0.2)
             if launcher.stdout is not None:
                 launcher.stdout.close()
 
