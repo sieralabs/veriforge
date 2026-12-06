@@ -195,15 +195,19 @@ class ServiceSmokeTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        unresolved = terminate_process_groups(list(cls.processes.values()))
-        if unresolved:
-            cls.processes = {
-                name: process
-                for name, process in cls.processes.items()
-                if process.pid in unresolved
-            }
-            raise RuntimeError(f"process groups survived cleanup: {unresolved}")
-        cls.processes.clear()
+        previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+        try:
+            unresolved = terminate_process_groups(list(cls.processes.values()))
+            if unresolved:
+                cls.processes = {
+                    name: process
+                    for name, process in cls.processes.items()
+                    if process.pid in unresolved
+                }
+                raise RuntimeError(f"process groups survived cleanup: {unresolved}")
+            cls.processes.clear()
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
 
     def test_health_endpoints_report_service_status(self):
         for name, (base_url, _, _) in SERVICES.items():
