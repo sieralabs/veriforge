@@ -10,7 +10,12 @@ use axum::{
     Router,
 };
 use serde::{Deserialize, Serialize};
-use std::{env, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    env,
+    net::SocketAddr,
+    sync::{Arc, RwLock},
+    time::Duration,
+};
 use subtle::ConstantTimeEq;
 use tower_http::{limit::RequestBodyLimitLayer, timeout::TimeoutLayer};
 
@@ -18,10 +23,87 @@ const MAX_REQUEST_BODY_BYTES: usize = 16 * 1024;
 const MAX_COMMAND_BYTES: usize = 4 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const AUTH_ENV: &str = "VERIFORGE_SECURITY_TOKEN";
+const ADMIN_AUTH_ENV: &str = "VERIFORGE_SECURITY_ADMIN_TOKEN";
 
 #[derive(Clone)]
 struct AppState {
-    token: Arc<str>,
+    tokens: Arc<TokenStore>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Token(String);
+
+impl Token {
+    fn from_config(value: String) -> Result<Self, &'static str> {
+        if value.is_empty()
+            || value.len() > 512
+            || value.bytes().any(|byte| !(0x21..=0x7e).contains(&byte))
+        {
+            return Err("authentication configuration must be visible ASCII without whitespace");
+        }
+        Ok(Self(value))
+    }
+}
+
+trait TokenSource: Send + Sync {
+    fn load(&self) -> Result<Token, &'static str>;
+}
+
+struct EnvironmentTokenSource;
+
+impl TokenSource for EnvironmentTokenSource {
+    fn load(&self) -> Result<Token, &'static str> {
+        env::var(AUTH_ENV)
+            .map_err(|_| "required authentication configuration is missing")
+            .and_then(Token::from_config)
+    }
+}
+
+#[allow(dead_code)]
+struct TokenStore {
+    state: RwLock<Option<Token>>,
+    admin_token: Option<Token>,
+}
+
+#[allow(dead_code)]
+impl TokenStore {
+    fn new(token: Option<Token>, admin_token: Option<Token>) -> Self {
+        Self {
+            state: RwLock::new(token),
+            admin_token,
+        }
+    }
+
+    fn authenticate(&self, provided: &[u8]) -> bool {
+        let state = self.state.read().expect("token state lock poisoned");
+        state
+            .as_ref()
+            .is_some_and(|expected| provided.ct_eq(expected.0.as_bytes()).unwrap_u8() == 1)
+    }
+
+    fn reload<S: TokenSource>(&self, admin: &[u8], source: &S) -> Result<(), &'static str> {
+        let Some(expected_admin) = self.admin_token.as_ref() else {
+            return Err("unauthorized");
+        };
+        if admin.ct_eq(expected_admin.0.as_bytes()).unwrap_u8() != 1 {
+            return Err("unauthorized");
+        }
+        // Load before taking the write lock: a failed source cannot disturb old state.
+        let replacement = source.load()?;
+        *self.state.write().expect("token state lock poisoned") = Some(replacement);
+        Ok(())
+    }
+
+    fn revoke(&self, admin: &[u8]) -> Result<(), &'static str> {
+        let Some(expected_admin) = self.admin_token.as_ref() else {
+            return Err("unauthorized");
+        };
+        if admin.ct_eq(expected_admin.0.as_bytes()).unwrap_u8() != 1 {
+            return Err("unauthorized");
+        }
+        *self.state.write().expect("token state lock poisoned") = None;
+        Ok(())
+    }
 }
 
 #[derive(Serialize)]
@@ -142,13 +224,7 @@ fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
         .skip_while(|byte| **byte == b' ')
         .copied()
         .collect::<Vec<_>>();
-    if provided.is_empty()
-        || provided
-            .as_slice()
-            .ct_eq(state.token.as_bytes())
-            .unwrap_u8()
-            != 1
-    {
+    if provided.is_empty() || !state.tokens.authenticate(&provided) {
         return Err(ApiError::Unauthorized);
     }
     Ok(())
@@ -205,20 +281,22 @@ async fn normalize_limit_response(response: Response) -> Response {
 }
 
 fn configured_state() -> Result<AppState, &'static str> {
-    let token =
-        env::var(AUTH_ENV).map_err(|_| "required authentication configuration is missing")?;
-    state_from_token(token)
+    let token = EnvironmentTokenSource.load()?;
+    let admin = env::var(ADMIN_AUTH_ENV)
+        .ok()
+        .map(Token::from_config)
+        .transpose()?;
+    Ok(AppState {
+        tokens: Arc::new(TokenStore::new(Some(token), admin)),
+    })
 }
 
+#[cfg(test)]
 fn state_from_token(token: String) -> Result<AppState, &'static str> {
-    if token.is_empty()
-        || token.len() > 512
-        || token.bytes().any(|byte| !(0x21..=0x7e).contains(&byte))
-    {
-        return Err("authentication configuration must be visible ASCII without whitespace");
-    }
+    let token = Token::from_config(token)?;
+    let admin = Some(Token::from_config("test-admin".to_owned())?);
     Ok(AppState {
-        token: Arc::from(token),
+        tokens: Arc::new(TokenStore::new(Some(token), admin)),
     })
 }
 
@@ -250,9 +328,7 @@ mod tests {
     use tower::ServiceExt;
 
     fn test_state() -> AppState {
-        AppState {
-            token: Arc::from("test-token"),
-        }
+        state_from_token("test-token".to_owned()).unwrap()
     }
 
     #[test]
@@ -347,6 +423,88 @@ mod tests {
             body.as_ref(),
             br#"{"allowed":true,"reason":"command passed security policy"}"#
         );
+    }
+
+    struct FixedSource {
+        value: Option<&'static str>,
+    }
+
+    impl TokenSource for FixedSource {
+        fn load(&self) -> Result<Token, &'static str> {
+            self.value
+                .map(str::to_owned)
+                .ok_or("source unavailable")
+                .and_then(Token::from_config)
+        }
+    }
+
+    #[test]
+    fn reload_and_revoke_are_admin_controlled_and_old_tokens_fail() {
+        let store = TokenStore::new(
+            Some(Token::from_config("old-token".to_owned()).unwrap()),
+            Some(Token::from_config("admin-token".to_owned()).unwrap()),
+        );
+        assert!(store
+            .reload(
+                b"wrong-admin",
+                &FixedSource {
+                    value: Some("new-token")
+                }
+            )
+            .is_err());
+        assert!(store
+            .reload(
+                b"admin-token",
+                &FixedSource {
+                    value: Some("new-token")
+                }
+            )
+            .is_ok());
+        assert!(!store.authenticate(b"old-token"));
+        assert!(store.authenticate(b"new-token"));
+        assert!(store.revoke(b"admin-token").is_ok());
+        assert!(!store.authenticate(b"new-token"));
+    }
+
+    #[test]
+    fn failed_reload_preserves_old_state_and_does_not_log_secret() {
+        let store = TokenStore::new(
+            Some(Token::from_config("old-token".to_owned()).unwrap()),
+            Some(Token::from_config("admin-token".to_owned()).unwrap()),
+        );
+        assert!(store
+            .reload(b"admin-token", &FixedSource { value: None })
+            .is_err());
+        assert!(store.authenticate(b"old-token"));
+        assert!(!store.authenticate(b"old-token\n"));
+    }
+
+    #[test]
+    fn concurrent_authentication_sees_old_or_new_complete_state() {
+        let store = Arc::new(TokenStore::new(
+            Some(Token::from_config("old-token".to_owned()).unwrap()),
+            Some(Token::from_config("admin-token".to_owned()).unwrap()),
+        ));
+        let mut workers = Vec::new();
+        for _ in 0..8 {
+            let store = Arc::clone(&store);
+            workers.push(std::thread::spawn(move || {
+                for _ in 0..500 {
+                    assert!(store.authenticate(b"old-token") || store.authenticate(b"new-token"));
+                }
+            }));
+        }
+        assert!(store
+            .reload(
+                b"admin-token",
+                &FixedSource {
+                    value: Some("new-token")
+                }
+            )
+            .is_ok());
+        for worker in workers {
+            worker.join().unwrap();
+        }
     }
 
     #[tokio::test]
