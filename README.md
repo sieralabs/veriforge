@@ -64,7 +64,8 @@ if ! flock -n 9; then
   printf '%s\n' 'another gateway startup or token rotation is already in progress' >&2
   exit 1
 fi
-if curl -q --noproxy 127.0.0.1 --connect-timeout 1 --max-time 2 -fsS http://127.0.0.1:8091/healthz >/dev/null 2>&1; then
+health_status=$(curl -q --noproxy 127.0.0.1 --connect-timeout 1 --max-time 2 -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8091/healthz || true)
+if [ "$health_status" = 200 ] || [ "$health_status" = 429 ]; then
   printf '%s\n' 'gateway is already running; stop it before initializing or rotating its token' >&2
   exit 1
 fi

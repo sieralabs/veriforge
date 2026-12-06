@@ -2,9 +2,9 @@
 
 The gateway listens on `127.0.0.1:8091` by default. `/healthz` is intentionally unauthenticated for liveness checks. `POST /v1/validate` requires an `Authorization: Bearer <token>` header and accepts only the exact command strings defined in `src/main.rs`.
 
-Protected administration endpoints use the currently loaded bearer token and never return or log token material: `POST /v1/admin/token/rotate` replaces it with an OS-random 256-bit token, `POST /v1/admin/token/revoke` disables it, and `POST /v1/admin/token/reload` reloads and validates `VERIFORGE_SECURITY_TOKEN`. Rotation intentionally returns only `{"status":"rotated"}`; inject the replacement through the configured secret-management workflow before using it. Every response includes an `X-Request-Id` (or preserves a valid supplied one), and requests are limited to 30 per second per process. Administrative audit events retain only the event name and request ID.
+Protected administration endpoints require the separate `VERIFORGE_SECURITY_ADMIN_TOKEN` credential and never return or log token material: `POST /v1/admin/token/rotate` replaces the validation token with an OS-random 256-bit token, `POST /v1/admin/token/revoke` disables it, and `POST /v1/admin/token/reload` reloads and validates `VERIFORGE_SECURITY_TOKEN`. If the admin credential is not configured, validation remains backward-compatible but administration is unavailable. Rotation intentionally returns only `{"status":"rotated"}`; inject the replacement through the configured secret-management workflow before using it. Every response includes an `X-Request-Id` (or preserves a valid supplied one), and validation, administration, failed authentication, and health use separate 30-per-second budgets. Administrative audit events retain only the event name and correlated request ID.
 
-The process fails closed at startup unless `VERIFORGE_SECURITY_TOKEN` is set to a non-empty visible-ASCII value without whitespace, no longer than 512 bytes. The token is compared in constant time and is never logged or returned in errors. Remote deployments must put the service behind TLS and restrict direct access to the listener; do not send bearer credentials over an unprotected network path.
+The process fails closed at startup unless `VERIFORGE_SECURITY_TOKEN` is set to a non-empty visible-ASCII value without whitespace, no longer than 512 bytes. When set, `VERIFORGE_SECURITY_ADMIN_TOKEN` must satisfy the same constraints. Tokens are compared in constant time and are never logged or returned in errors. Revocation is process-local; durable revocation across restart requires a deployment-level persistent credential/revocation store, which is an accepted risk until that contract is provisioned. Remote deployments must put the service behind TLS and restrict direct access to the listener; do not send bearer credentials over an unprotected network path.
 
 Requests are limited to 16 KiB and five seconds. Validation JSON rejects unknown fields, malformed JSON, control characters, empty or oversized commands, and commands outside the explicit allowlist. The gateway validates command intent only; it does not execute commands or invoke a shell.
 
@@ -58,7 +58,8 @@ if ! flock -n 9; then
   printf '%s\n' 'another gateway startup or token rotation is already in progress' >&2
   exit 1
 fi
-if curl -q --noproxy 127.0.0.1 --connect-timeout 1 --max-time 2 -fsS http://127.0.0.1:8091/healthz >/dev/null 2>&1; then
+health_status=$(curl -q --noproxy 127.0.0.1 --connect-timeout 1 --max-time 2 -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8091/healthz || true)
+if [ "$health_status" = 200 ] || [ "$health_status" = 429 ]; then
   printf '%s\n' 'gateway is already running; stop it before initializing or rotating its token' >&2
   exit 1
 fi

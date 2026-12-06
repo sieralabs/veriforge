@@ -27,11 +27,15 @@ const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(1);
 const RATE_LIMIT_REQUESTS: u64 = 30;
 const MAX_AUDIT_EVENTS: usize = 1024;
 const AUTH_ENV: &str = "VERIFORGE_SECURITY_TOKEN";
+const ADMIN_AUTH_ENV: &str = "VERIFORGE_SECURITY_ADMIN_TOKEN";
 
 #[derive(Clone)]
 struct AppState {
     token: Arc<RwLock<Arc<str>>>,
-    rate_limit: Arc<Mutex<RateLimitState>>,
+    admin_token: Arc<RwLock<Option<Arc<str>>>>,
+    validation_rate_limit: Arc<Mutex<RateLimitState>>,
+    admin_rate_limit: Arc<Mutex<RateLimitState>>,
+    auth_failure_rate_limit: Arc<Mutex<RateLimitState>>,
     public_rate_limit: Arc<Mutex<RateLimitState>>,
     audit: Arc<Mutex<Vec<AuditEvent>>>,
     request_sequence: Arc<std::sync::atomic::AtomicU64>,
@@ -143,8 +147,8 @@ async fn validate(
     headers: HeaderMap,
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
-    authenticate(&headers, &state)?;
-    check_rate_limit(&state.rate_limit)?;
+    authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.validation_rate_limit)?;
     let Json(request) = json.map_err(map_json_rejection)?;
     let reason = validate_command(&request.command);
     Ok(Json(ValidateResponse {
@@ -158,9 +162,9 @@ async fn rotate(
     headers: HeaderMap,
 ) -> Result<Json<AdminResponse>, ApiError> {
     let token = generate_token();
-    authenticate(&headers, &state)?;
-    check_rate_limit(&state.rate_limit)?;
-    replace_token_if_authenticated(&state, &headers, token)?;
+    admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.admin_rate_limit)?;
+    replace_token(&state, token)?;
     record_audit(&state, "token_rotated", &headers);
     Ok(Json(AdminResponse { status: "rotated" }))
 }
@@ -169,9 +173,9 @@ async fn revoke(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<AdminResponse>, ApiError> {
-    authenticate(&headers, &state)?;
-    check_rate_limit(&state.rate_limit)?;
-    replace_token_if_authenticated(&state, &headers, String::new())?;
+    admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.admin_rate_limit)?;
+    replace_token(&state, String::new())?;
     record_audit(&state, "token_revoked", &headers);
     Ok(Json(AdminResponse { status: "revoked" }))
 }
@@ -182,9 +186,9 @@ async fn reload(
 ) -> Result<Json<AdminResponse>, ApiError> {
     let token = env::var(AUTH_ENV).map_err(|_| ApiError::InvalidRequest)?;
     let candidate = validate_token(&token).map_err(|_| ApiError::InvalidRequest)?;
-    authenticate(&headers, &state)?;
-    check_rate_limit(&state.rate_limit)?;
-    replace_token_if_authenticated(&state, &headers, candidate)?;
+    admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.admin_rate_limit)?;
+    replace_token(&state, candidate)?;
     record_audit(&state, "token_reloaded", &headers);
     Ok(Json(AdminResponse { status: "reloaded" }))
 }
@@ -200,25 +204,45 @@ fn map_json_rejection(rejection: JsonRejection) -> ApiError {
 }
 
 fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
-    let provided = bearer_token(headers).ok_or(ApiError::Unauthorized)?;
     let expected = state.token.read().expect("token lock poisoned");
+    authenticate_against(headers, expected.as_ref())
+}
+
+fn admin_authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
+    let expected = state.admin_token.read().expect("admin token lock poisoned");
+    let expected = expected.as_ref().ok_or(ApiError::Unauthorized)?;
+    authenticate_against(headers, expected.as_ref())
+}
+
+fn authenticate_against(headers: &HeaderMap, expected: &str) -> Result<(), ApiError> {
+    let provided = bearer_token(headers).ok_or(ApiError::Unauthorized)?;
     if provided.is_empty() || provided.as_bytes().ct_eq(expected.as_bytes()).unwrap_u8() != 1 {
         return Err(ApiError::Unauthorized);
     }
     Ok(())
 }
 
-fn replace_token_if_authenticated(
-    state: &AppState,
-    headers: &HeaderMap,
-    replacement: String,
-) -> Result<(), ApiError> {
-    let provided = bearer_token(headers).ok_or(ApiError::Unauthorized)?;
-    let mut active = state.token.write().expect("token lock poisoned");
-    if provided.is_empty() || provided.as_bytes().ct_eq(active.as_bytes()).unwrap_u8() != 1 {
-        return Err(ApiError::Unauthorized);
+fn authenticate_with_failure_limit(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
+    if let Err(error) = authenticate(headers, state) {
+        check_rate_limit(&state.auth_failure_rate_limit).map_err(|_| ApiError::RateLimited)?;
+        return Err(error);
     }
-    *active = Arc::from(replacement);
+    Ok(())
+}
+
+fn admin_authenticate_with_failure_limit(
+    headers: &HeaderMap,
+    state: &AppState,
+) -> Result<(), ApiError> {
+    if let Err(error) = admin_authenticate(headers, state) {
+        check_rate_limit(&state.auth_failure_rate_limit).map_err(|_| ApiError::RateLimited)?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn replace_token(state: &AppState, replacement: String) -> Result<(), ApiError> {
+    *state.token.write().expect("token lock poisoned") = Arc::from(replacement);
     Ok(())
 }
 
@@ -236,14 +260,19 @@ fn bearer_token(headers: &HeaderMap) -> Option<String> {
     String::from_utf8(provided).ok()
 }
 
-fn record_audit(state: &AppState, event: &'static str, _headers: &HeaderMap) {
-    let sequence = state
-        .request_sequence
-        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let audit_event = AuditEvent {
-        event,
-        request_id: format!("audit-{sequence}"),
-    };
+fn record_audit(state: &AppState, event: &'static str, headers: &HeaderMap) {
+    let request_id = headers
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.is_empty() && value.len() <= 128)
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| {
+            let sequence = state
+                .request_sequence
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            format!("audit-{sequence}")
+        });
+    let audit_event = AuditEvent { event, request_id };
     eprintln!(
         "security audit event={} request_id={}",
         audit_event.event, audit_event.request_id
@@ -358,7 +387,12 @@ fn configured_state() -> Result<AppState, &'static str> {
     let token =
         env::var(AUTH_ENV).map_err(|_| "required authentication configuration is missing")?;
     let token = validate_token(&token)?;
-    Ok(new_state(token))
+    let admin_token = match env::var(ADMIN_AUTH_ENV) {
+        Ok(value) => Some(validate_token(&value)?),
+        Err(env::VarError::NotPresent) => None,
+        Err(_) => return Err("admin authentication configuration is invalid"),
+    };
+    Ok(new_state_with_admin(token, admin_token))
 }
 
 fn validate_token(token: &str) -> Result<String, &'static str> {
@@ -371,10 +405,24 @@ fn validate_token(token: &str) -> Result<String, &'static str> {
     Ok(token.to_owned())
 }
 
+#[cfg(test)]
 fn new_state(token: String) -> AppState {
+    new_state_with_admin(token, Some("test-admin-token".to_owned()))
+}
+
+fn new_state_with_admin(token: String, admin_token: Option<String>) -> AppState {
     AppState {
         token: Arc::new(RwLock::new(Arc::from(token))),
-        rate_limit: Arc::new(Mutex::new(RateLimitState {
+        admin_token: Arc::new(RwLock::new(admin_token.map(Arc::from))),
+        validation_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        })),
+        admin_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        })),
+        auth_failure_rate_limit: Arc::new(Mutex::new(RateLimitState {
             window_started: Instant::now(),
             requests: 0,
         })),
@@ -492,7 +540,7 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         let response = app(state.clone())
-            .oneshot(request("/v1/admin/token/rotate", Some("test-token")))
+            .oneshot(request("/v1/admin/token/rotate", Some("test-admin-token")))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
@@ -507,7 +555,7 @@ mod tests {
     async fn admin_revoke_and_reload_are_protected_and_do_not_log_plaintext() {
         let state = test_state();
         let response = app(state.clone())
-            .oneshot(request("/v1/admin/token/revoke", Some("test-token")))
+            .oneshot(request("/v1/admin/token/revoke", Some("test-admin-token")))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
@@ -517,6 +565,29 @@ mod tests {
         assert!(audit
             .iter()
             .all(|event| !event.request_id.contains("test-token")));
+    }
+
+    #[tokio::test]
+    async fn validation_token_cannot_authorize_admin_mutation() {
+        let state = test_state();
+        let response = app(state.clone())
+            .oneshot(request("/v1/admin/token/revoke", Some("test-token")))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(state.token.read().unwrap().as_ref(), "test-token");
+    }
+
+    #[tokio::test]
+    async fn audit_uses_supplied_request_id() {
+        let state = test_state();
+        let mut request = request("/v1/admin/token/rotate", Some("test-admin-token"));
+        request
+            .headers_mut()
+            .insert("x-request-id", "operator-42".parse().unwrap());
+        let response = app(state.clone()).oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(state.audit.lock().unwrap()[0].request_id, "operator-42");
     }
 
     #[tokio::test]
