@@ -51,12 +51,12 @@ try:
     directory_stat = os.fstat(dir_fd)
     if directory_stat.st_uid != os.getuid() or stat.S_IMODE(directory_stat.st_mode) != 0o700:
         raise SystemExit("refusing an unsafe token directory")
-    file_fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+    file_fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=dir_fd)
     file_stat = os.fstat(file_fd)
     if (not stat.S_ISREG(file_stat.st_mode) or file_stat.st_uid != os.getuid() or
             stat.S_IMODE(file_stat.st_mode) != 0o600):
         raise SystemExit("refusing an unsafe token file")
-    token = os.read(file_fd, 513)
+    token = os.read(file_fd, 514)
     if token.endswith(b"\n"):
         token = token[:-1]
 finally:
@@ -70,35 +70,57 @@ sys.stdout.buffer.write(token)
 PY
 }
 
+create_token() {
+  TOKEN_DIR="$1" TOKEN_VALUE="$2" python3 - <<'PY'
+import os
+import stat
+
+directory = os.environ["TOKEN_DIR"]
+token = os.environ["TOKEN_VALUE"].encode("ascii")
+if not 1 <= len(token) <= 512 or any(not 33 <= byte <= 126 for byte in token):
+    raise SystemExit("generated token is invalid")
+dir_fd = file_fd = None
+created = False
+try:
+    dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    directory_stat = os.fstat(dir_fd)
+    if directory_stat.st_uid != os.getuid() or stat.S_IMODE(directory_stat.st_mode) != 0o700:
+        raise SystemExit("refusing an unsafe token directory")
+    file_fd = os.open("security-token", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
+    created = True
+    remaining = memoryview(token)
+    while remaining:
+        remaining = remaining[os.write(file_fd, remaining):]
+    os.fsync(file_fd)
+except Exception as exc:
+    if created:
+        try:
+            os.unlink("security-token", dir_fd=dir_fd)
+        except OSError:
+            pass
+    raise SystemExit(f"cannot create token safely: {exc}")
+finally:
+    if file_fd is not None:
+        os.close(file_fd)
+    if dir_fd is not None:
+        os.close(dir_fd)
+PY
+}
+
 if [ -e "$token_file" ] || [ -L "$token_file" ]; then
-  token="$(load_token "$token_dir" security-token)" || {
+  if ! token="$(load_token "$token_dir" security-token)"; then
     printf '%s\n' 'refusing an unsafe or invalid existing token; remove it only for intentional rotation' >&2
     exit 1
-  }
+  fi
 else
-  tmp_file="$(mktemp "$token_dir/.security-token.XXXXXX")" || {
-    printf '%s\n' 'cannot create a temporary token file safely' >&2
-    exit 1
-  }
-  trap 'rm -f "$tmp_file"' EXIT
   token="$(openssl rand -hex 32)" || {
     printf '%s\n' 'cannot generate a token' >&2
     exit 1
   }
-  if ! chmod 600 "$tmp_file" || ! printf '%s' "$token" > "$tmp_file"; then
-    printf '%s\n' 'cannot generate or protect the token' >&2
+  if ! create_token "$token_dir" "$token"; then
+    printf '%s\n' 'cannot create or protect the token' >&2
     exit 1
   fi
-  if [ ! -f "$tmp_file" ] || [ ! -O "$tmp_file" ]; then
-    printf '%s\n' 'refusing an unsafe temporary token file' >&2
-    exit 1
-  fi
-  if ! ln "$tmp_file" "$token_file"; then
-    printf '%s\n' 'token file was created concurrently; refusing to replace it' >&2
-    exit 1
-  fi
-  rm -f "$tmp_file"
-  trap - EXIT
 fi
 export VERIFORGE_SECURITY_TOKEN="$token" # use secret-store injection in production
 cargo run
@@ -108,6 +130,7 @@ cargo run
 Then, from a second terminal, load the same local token file and send a request:
 
 ```sh
+(
 case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
 token_dir="$cache_root/veriforge"
 token_file="$token_dir/security-token"
@@ -125,12 +148,12 @@ try:
     directory_stat = os.fstat(dir_fd)
     if directory_stat.st_uid != os.getuid() or stat.S_IMODE(directory_stat.st_mode) != 0o700:
         raise SystemExit("refusing an unsafe token directory")
-    file_fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+    file_fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=dir_fd)
     file_stat = os.fstat(file_fd)
     if (not stat.S_ISREG(file_stat.st_mode) or file_stat.st_uid != os.getuid() or
             stat.S_IMODE(file_stat.st_mode) != 0o600):
         raise SystemExit("refusing an unsafe token file")
-    token = os.read(file_fd, 513)
+    token = os.read(file_fd, 514)
     if token.endswith(b"\n"):
         token = token[:-1]
 finally:
@@ -143,10 +166,11 @@ if not 1 <= len(token) <= 512 or any(not 33 <= byte <= 126 for byte in token):
 sys.stdout.buffer.write(token)
 PY
 }
-export VERIFORGE_SECURITY_TOKEN="$(load_token "$token_dir" security-token)" || {
+if ! token="$(load_token "$token_dir" security-token)"; then
   printf '%s\n' 'refusing an unsafe or missing token file' >&2
   exit 1
-}
+fi
+export VERIFORGE_SECURITY_TOKEN="$token"
 python3 - <<'PY' | curl --config -
 import os
 
@@ -159,4 +183,5 @@ print(f'header = "Authorization: Bearer {token}"')
 print('header = "Content-Type: application/json"')
 print('data = "{\\"command\\":\\"git diff --check\\"}"')
 PY
+)
 ```
