@@ -17,7 +17,12 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from tests.contract_validator import validate_instance
+try:
+    from tests.contract_validator import validate_instance
+except ModuleNotFoundError as error:
+    if error.name != "tests":
+        raise
+    from contract_validator import validate_instance
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = {
