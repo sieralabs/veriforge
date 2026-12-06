@@ -70,10 +70,21 @@ if [ -L "$token_dir" ]; then
   printf '%s\n' 'refusing a symlinked token directory' >&2
   exit 1
 fi
-mkdir -p "$token_dir"
-if [ ! -d "$token_dir" ] || [ ! -O "$token_dir" ]; then
-  printf '%s\n' 'refusing an unowned or inaccessible token directory' >&2
+token_dir_created=0
+if [ -L "$token_dir" ]; then
+  printf '%s\n' 'refusing a symlinked token directory' >&2
   exit 1
+elif [ -e "$token_dir" ]; then
+  if [ ! -d "$token_dir" ] || [ ! -O "$token_dir" ]; then
+    printf '%s\n' 'refusing an unowned or inaccessible token directory' >&2
+    exit 1
+  fi
+else
+  if ! mkdir "$token_dir"; then
+    printf '%s\n' 'cannot create the token directory' >&2
+    exit 1
+  fi
+  token_dir_created=1
 fi
 protect_token_dir() {
   TOKEN_DIR="$1" python3 - <<'PY'
@@ -91,9 +102,25 @@ finally:
     os.close(dir_fd)
 PY
 }
-if ! protect_token_dir "$token_dir"; then
-  printf '%s\n' 'cannot protect the token directory' >&2
-  exit 1
+if [ "$token_dir_created" -eq 1 ]; then
+  if ! protect_token_dir "$token_dir"; then
+    printf '%s\n' 'cannot protect the token directory' >&2
+    exit 1
+  fi
+else
+  if ! TOKEN_DIR="$token_dir" python3 - <<'PY'
+import os
+import stat
+
+directory = os.environ["TOKEN_DIR"]
+directory_stat = os.stat(directory, follow_symlinks=False)
+if (not stat.S_ISDIR(directory_stat.st_mode) or directory_stat.st_uid != os.getuid() or
+        stat.S_IMODE(directory_stat.st_mode) != 0o700):
+    raise SystemExit("refusing an unsafe existing token directory")
+PY
+  then
+    exit 1
+  fi
 fi
 load_token() {
   TOKEN_DIR="$1" TOKEN_NAME="$2" python3 - <<'PY'
