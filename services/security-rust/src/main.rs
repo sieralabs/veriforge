@@ -228,7 +228,18 @@ async fn main() {
         eprintln!("security gateway configuration error: {error}");
         std::process::exit(1);
     });
-    let address = SocketAddr::from(([127, 0, 0, 1], 8091));
+    let port = match env::var("VERIFORGE_SECURITY_PORT") {
+        Ok(value) => value.parse::<u16>().unwrap_or_else(|_| {
+            eprintln!("security gateway configuration error: VERIFORGE_SECURITY_PORT must be an integer between 1 and 65535");
+            std::process::exit(1);
+        }),
+        Err(env::VarError::NotPresent) => 8091,
+        Err(env::VarError::NotUnicode(_)) => {
+            eprintln!("security gateway configuration error: VERIFORGE_SECURITY_PORT must be valid text");
+            std::process::exit(1);
+        }
+    };
+    let address = SocketAddr::from(([127, 0, 0, 1], port));
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .unwrap_or_else(|error| {

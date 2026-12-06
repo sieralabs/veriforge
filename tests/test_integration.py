@@ -23,18 +23,41 @@ else:
     from contract_validator import validate_instance
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVICES = {
-    "platform": ("http://127.0.0.1:8080", ["go", "run", "."], ROOT / "services/platform-go"),
-    "ai": ("http://127.0.0.1:8090", ["python3", "server.py"], ROOT / "services/ai-python"),
-    "security": (
-        "http://127.0.0.1:8091",
-        ["cargo", "run", "--locked"],
-        ROOT / "services/security-rust",
-    ),
+HARNESS_TIMEOUT_SECONDS = float(os.getenv("VERIFORGE_INTEGRATION_TIMEOUT", "90"))
+SERVICE_DEFINITIONS = {
+    "platform": (["go", "run", "."], ROOT / "services/platform-go", "VERIFORGE_PLATFORM_PORT"),
+    "ai": (["python3", "server.py"], ROOT / "services/ai-python", "VERIFORGE_AI_PORT"),
+    "security": (["cargo", "run", "--locked"], ROOT / "services/security-rust", "VERIFORGE_SECURITY_PORT"),
 }
-SERVICE_ENV = {
-    "security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"},
-}
+SERVICES: dict[str, tuple[str, list[str], Path]] = {}
+SERVICE_ENV = {"security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"}}
+
+
+def allocate_ports(count: int) -> list[int]:
+    reservations = []
+    try:
+        for _ in range(count):
+            reservation = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            reservation.bind(("127.0.0.1", 0))
+            reservations.append(reservation)
+        return [int(reservation.getsockname()[1]) for reservation in reservations]
+    finally:
+        for reservation in reservations:
+            reservation.close()
+
+
+def configure_services() -> dict[str, dict[str, str]]:
+    allocated = iter(allocate_ports(len(SERVICE_DEFINITIONS)))
+    ports = {
+        name: int(os.getenv(env_name, str(next(allocated))))
+        for name, (_, _, env_name) in SERVICE_DEFINITIONS.items()
+    }
+    configured = {}
+    SERVICES.clear()
+    for name, (command, cwd, env_name) in SERVICE_DEFINITIONS.items():
+        SERVICES[name] = (f"http://127.0.0.1:{ports[name]}", command, cwd)
+        configured[name] = {env_name: str(ports[name])}
+    return configured
 
 VALID_JOB = {
     "job_id": "integration-job",
@@ -76,6 +99,31 @@ def assert_ports_available() -> None:
                 occupied.append(f"{name}:{port}")
     if occupied:
         raise RuntimeError(f"service ports already occupied: {', '.join(occupied)}")
+
+
+def wait_for_readiness(
+    processes: dict[str, subprocess.Popen[bytes]],
+    timeout_seconds: float,
+    request_func=request_json,
+) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    pending = set(SERVICES)
+    while pending:
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"services did not become healthy before global timeout: {sorted(pending)}")
+        for name, process in processes.items():
+            returncode = process.poll()
+            if returncode is not None:
+                raise RuntimeError(f"{name} service exited before readiness completed: {returncode}")
+        for name in tuple(pending):
+            try:
+                status, payload = request_func(f"{SERVICES[name][0]}/healthz")
+            except (URLError, TimeoutError, OSError, json.JSONDecodeError):
+                continue
+            if status == 200 and isinstance(payload, dict) and payload.get("status") == "ok":
+                pending.remove(name)
+        if pending:
+            time.sleep(min(0.25, max(0, deadline - time.monotonic())))
 
 
 def process_group_exists(pgid: int) -> bool:
@@ -174,6 +222,7 @@ class ServiceSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.processes = {}
+        service_ports = configure_services()
         assert_ports_available()
         cls.addClassCleanup(cls.tearDownClass)
         try:
@@ -181,32 +230,12 @@ class ServiceSmokeTests(unittest.TestCase):
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
-                    env={**os.environ, **SERVICE_ENV.get(name, {})},
+                    env={**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name]},
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     start_new_session=True,
                 )
-            deadline = time.monotonic() + 60
-            pending = set(SERVICES)
-            while pending and time.monotonic() < deadline:
-                for name, process in cls.processes.items():
-                    if process.poll() is not None:
-                        raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
-                for name in tuple(pending):
-                    base_url = SERVICES[name][0]
-                    try:
-                        status, payload = request_json(f"{base_url}/healthz")
-                    except (URLError, TimeoutError, OSError, json.JSONDecodeError):
-                        continue
-                    if status == 200 and isinstance(payload, dict) and payload.get("status") == "ok":
-                        pending.remove(name)
-                if pending:
-                    time.sleep(0.25)
-            for name, process in cls.processes.items():
-                if process.poll() is not None:
-                    raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
-            if pending:
-                raise RuntimeError(f"services did not become healthy: {sorted(pending)}")
+            wait_for_readiness(cls.processes, HARNESS_TIMEOUT_SECONDS)
         except BaseException:
             with sigint_blocked():
                 unresolved = terminate_process_groups(list(cls.processes.values()))
@@ -244,6 +273,14 @@ class ServiceSmokeTests(unittest.TestCase):
     def test_harness_detects_occupied_service_ports(self):
         with self.assertRaisesRegex(RuntimeError, "service ports already occupied"):
             assert_ports_available()
+
+    def test_readiness_reports_dependency_failure(self):
+        exited = subprocess.Popen([sys.executable, "-c", "raise SystemExit(17)"], start_new_session=True)
+        try:
+            with self.assertRaisesRegex(RuntimeError, "platform service exited before readiness completed: 17"):
+                wait_for_readiness({"platform": exited}, 1, lambda _url: (503, {}))
+        finally:
+            terminate_process_groups([exited], grace_seconds=0.2)
 
     def test_platform_accepts_valid_job_and_returns_queued_result(self):
         status, payload = request_json(
