@@ -26,6 +26,10 @@ cd services/security-rust
 case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
 token_dir="$cache_root/veriforge"
 token_file="$token_dir/security-token"
+if curl -fsS http://127.0.0.1:8091/healthz >/dev/null 2>&1; then
+  printf '%s\n' 'gateway is already running; stop it before initializing or rotating its token' >&2
+  exit 1
+fi
 umask 077
 if [ -L "$token_dir" ]; then
   printf '%s\n' 'refusing a symlinked token directory' >&2
@@ -36,7 +40,14 @@ if ! chmod 700 "$token_dir" || [ ! -O "$token_dir" ]; then
   printf '%s\n' 'refusing an unowned or inaccessible token directory' >&2
   exit 1
 fi
-if [ ! -e "$token_file" ]; then (set -C; : > "$token_file") 2>/dev/null || true; fi
+if [ -e "$token_file" ] || [ -L "$token_file" ]; then
+  printf '%s\n' 'token file already exists; stop the gateway, remove it, and restart to rotate safely' >&2
+  exit 1
+fi
+if ! (set -C; : > "$token_file") 2>/dev/null; then
+  printf '%s\n' 'cannot create the token file safely' >&2
+  exit 1
+fi
 if [ -L "$token_file" ] || [ ! -f "$token_file" ] || [ ! -O "$token_file" ]; then
   printf '%s\n' 'refusing an unsafe token file' >&2
   exit 1
