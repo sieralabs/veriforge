@@ -6,7 +6,7 @@
   "required": ["job_id", "status", "findings"],
   "properties": {
     "job_id": { "type": "string" },
-    "status": { "type": "string", "enum": ["queued", "running", "completed", "failed"] },
+    "status": { "type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled"] },
     "findings": {
       "type": "array",
       "items": {
