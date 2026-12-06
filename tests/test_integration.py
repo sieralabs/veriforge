@@ -143,6 +143,16 @@ def terminate_process_groups(
     return unresolved
 
 
+def terminate_process_groups_interrupt_safe(
+    processes: list[subprocess.Popen[bytes]], grace_seconds: float = 5
+) -> list[int]:
+    previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        return terminate_process_groups(processes, grace_seconds)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+
+
 class ServiceSmokeTests(unittest.TestCase):
     processes: dict[str, subprocess.Popen[bytes]] = {}
 
@@ -182,7 +192,7 @@ class ServiceSmokeTests(unittest.TestCase):
             if pending:
                 raise RuntimeError(f"services did not become healthy: {sorted(pending)}")
         except BaseException:
-            unresolved = terminate_process_groups(list(cls.processes.values()))
+            unresolved = terminate_process_groups_interrupt_safe(list(cls.processes.values()))
             if unresolved:
                 cls.processes = {
                     name: process
@@ -195,19 +205,15 @@ class ServiceSmokeTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
-        try:
-            unresolved = terminate_process_groups(list(cls.processes.values()))
-            if unresolved:
-                cls.processes = {
-                    name: process
-                    for name, process in cls.processes.items()
-                    if process.pid in unresolved
-                }
-                raise RuntimeError(f"process groups survived cleanup: {unresolved}")
-            cls.processes.clear()
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+        unresolved = terminate_process_groups_interrupt_safe(list(cls.processes.values()))
+        if unresolved:
+            cls.processes = {
+                name: process
+                for name, process in cls.processes.items()
+                if process.pid in unresolved
+            }
+            raise RuntimeError(f"process groups survived cleanup: {unresolved}")
+        cls.processes.clear()
 
     def test_health_endpoints_report_service_status(self):
         for name, (base_url, _, _) in SERVICES.items():
