@@ -101,11 +101,10 @@ class ServiceSmokeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         for process in cls.processes.values():
-            if process.poll() is None:
-                try:
-                    os.killpg(process.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
         for process in cls.processes.values():
             try:
                 process.wait(timeout=5)
