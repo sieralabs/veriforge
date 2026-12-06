@@ -207,7 +207,7 @@ if ! token="$(load_token "$token_dir" security-token)"; then
   exit 1
 fi
 export VERIFORGE_SECURITY_TOKEN="$token"
-python3 - <<'PY' | curl --config -
+python3 - <<'PY' | curl -q --config -
 import os
 
 token = os.environ["VERIFORGE_SECURITY_TOKEN"]
