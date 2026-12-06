@@ -1,4 +1,4 @@
-"""HTTP boundary for the deterministic Veriforge AI analysis service."""
+"""HTTP boundary for the Veriforge AI review pipeline."""
 
 from __future__ import annotations
 
@@ -11,11 +11,13 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from review_pipeline import ReviewPipeline
+
 MAX_BODY_BYTES = 1_048_576
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
-
 LOGGER = logging.getLogger("veriforge.ai")
+PIPELINE = ReviewPipeline()
 
 
 class InvalidReviewJob(ValueError):
@@ -36,7 +38,6 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         raise InvalidReviewJob("unsupported review job field")
     if not REQUIRED_JOB_FIELDS.issubset(value):
         raise InvalidReviewJob("missing required review job field")
-
     job = {
         "job_id": _validate_string(value["job_id"], "job_id"),
         "repository": _validate_string(value["repository"], "repository"),
@@ -45,7 +46,6 @@ def validate_review_job(value: Any) -> dict[str, Any]:
     }
     if not isinstance(job["mode"], str) or job["mode"] not in VALID_MODES:
         raise InvalidReviewJob("invalid mode")
-
     if "pull_request" in value:
         pull_request = value["pull_request"]
         if isinstance(pull_request, bool) or not isinstance(pull_request, (int, float)):
@@ -57,28 +57,23 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         if pull_request < 1:
             raise InvalidReviewJob("invalid pull_request")
         job["pull_request"] = pull_request
-
     if "files" in value:
         files = value["files"]
-        if not isinstance(files, list):
-            raise InvalidReviewJob("invalid files")
-        if any(not isinstance(path, str) for path in files):
+        if not isinstance(files, list) or any(not isinstance(path, str) for path in files):
             raise InvalidReviewJob("invalid files")
         job["files"] = files
-
     return job
 
 
 def result_for(job: dict[str, Any]) -> dict[str, Any]:
-    """Produce the deterministic result until a provider-backed analyzer is introduced."""
-    return {"job_id": job["job_id"], "status": "completed", "findings": []}
+    return PIPELINE.run(job)
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "VeriforgeAI/0.1"
 
     def send_json(self, status: int | HTTPStatus, payload: dict[str, Any]) -> None:
-        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        body = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -99,7 +94,6 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/v1/analyze":
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
-
         try:
             length_header = self.headers.get("Content-Length")
             if length_header is None:
@@ -113,22 +107,17 @@ class Handler(BaseHTTPRequestHandler):
             raw_body = self.rfile.read(length)
             if len(raw_body) != length:
                 raise InvalidReviewJob("incomplete request body")
-            value = json.loads(raw_body.decode("utf-8"))
-            job = validate_review_job(value)
+            job = validate_review_job(json.loads(raw_body.decode("utf-8")))
         except (UnicodeDecodeError, json.JSONDecodeError, InvalidReviewJob, ValueError):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid review job"})
             return
-
         self.send_json(HTTPStatus.OK, result_for(job))
 
     def log_message(self, format: str, *args: object) -> None:
-        # Keep request logs metadata-only; request bodies and response contents are never logged.
         LOGGER.info("%s - %s", self.address_string(), format % args)
 
 
 class RequestTimeoutHTTPServer(ThreadingHTTPServer):
-    """Threaded server with a bounded socket read timeout."""
-
     request_timeout = 10.0
 
     def get_request(self) -> tuple[socket.socket, Any]:
@@ -146,7 +135,6 @@ def main() -> None:
         raise SystemExit("VERIFORGE_AI_PORT must be an integer") from exc
     if not 1 <= port <= 65535:
         raise SystemExit("VERIFORGE_AI_PORT must be between 1 and 65535")
-
     server = RequestTimeoutHTTPServer((host, port), Handler)
     LOGGER.info("veriforge AI service listening on port %d", port)
     try:
