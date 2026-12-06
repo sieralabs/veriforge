@@ -23,7 +23,7 @@ cd services/ai-python && python3 server.py
 
 # Rust security gateway
 cd services/security-rust
-token_dir="$HOME/.cache/veriforge"
+token_dir="${XDG_CACHE_HOME:-$HOME/.cache}/veriforge"
 token_file="$token_dir/security-token"
 umask 077
 mkdir -p "$token_dir"
@@ -39,7 +39,7 @@ export VERIFORGE_SECURITY_TOKEN="$(cat "$token_file")"
 cargo run
 
 # In a second terminal, load the same local token file and validate a command
-token_file="$HOME/.cache/veriforge/security-token"
+token_file="${XDG_CACHE_HOME:-$HOME/.cache}/veriforge/security-token"
 if [ -L "$token_file" ] || [ ! -f "$token_file" ]; then
   printf '%s\n' 'refusing an unsafe or missing token file' >&2
   exit 1
