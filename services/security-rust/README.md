@@ -9,7 +9,8 @@ Requests are limited to 16 KiB and five seconds. Validation JSON rejects unknown
 Start the server in one terminal:
 
 ```sh
-token_dir="${XDG_CACHE_HOME:-$HOME/.cache}/veriforge"
+case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
+token_dir="$cache_root/veriforge"
 token_file="$token_dir/security-token"
 umask 077
 mkdir -p "$token_dir"
@@ -28,7 +29,8 @@ cargo run
 Then, from a second terminal, load the same local token file and send a request:
 
 ```sh
-token_file="${XDG_CACHE_HOME:-$HOME/.cache}/veriforge/security-token"
+case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
+token_file="$cache_root/veriforge/security-token"
 if [ -L "$token_file" ] || [ ! -f "$token_file" ]; then
   printf '%s\n' 'refusing an unsafe or missing token file' >&2
   exit 1
