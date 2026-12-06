@@ -9,12 +9,18 @@ Requests are limited to 16 KiB and five seconds. Validation JSON rejects unknown
 Start the server in one terminal:
 
 ```sh
-token_file="${XDG_CACHE_HOME:-$HOME/.cache}/veriforge-security-token"
+token_dir="$HOME/.cache/veriforge"
+token_file="$token_dir/security-token"
 umask 077
-mkdir -p "$(dirname "$token_file")"
-touch "$token_file"
+mkdir -p "$token_dir"
+chmod 700 "$token_dir"
+if [ ! -e "$token_file" ]; then (set -C; : > "$token_file") 2>/dev/null || true; fi
+if [ -L "$token_file" ] || [ ! -f "$token_file" ]; then
+  printf '%s\n' 'refusing an unsafe token file' >&2
+  exit 1
+fi
 chmod 600 "$token_file"
-openssl rand -hex 32 > "$token_file" # use secret-store injection in production
+if [ ! -s "$token_file" ]; then openssl rand -hex 32 > "$token_file"; fi # use secret-store injection in production
 export VERIFORGE_SECURITY_TOKEN="$(cat "$token_file")"
 cargo run
 ```
@@ -22,7 +28,11 @@ cargo run
 Then, from a second terminal, load the same local token file and send a request:
 
 ```sh
-token_file="${XDG_CACHE_HOME:-$HOME/.cache}/veriforge-security-token"
+token_file="$HOME/.cache/veriforge/security-token"
+if [ -L "$token_file" ] || [ ! -f "$token_file" ]; then
+  printf '%s\n' 'refusing an unsafe or missing token file' >&2
+  exit 1
+fi
 export VERIFORGE_SECURITY_TOKEN="$(cat "$token_file")"
 python3 - <<'PY' | curl --config -
 import os
