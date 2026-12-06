@@ -15,7 +15,7 @@ use std::{
     env,
     net::SocketAddr,
     sync::{Arc, Mutex, RwLock},
-    time::{Duration, SystemTime},
+    time::{Duration, Instant},
 };
 use subtle::ConstantTimeEq;
 use tower_http::{limit::RequestBodyLimitLayer, timeout::TimeoutLayer};
@@ -25,18 +25,20 @@ const MAX_COMMAND_BYTES: usize = 4 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(1);
 const RATE_LIMIT_REQUESTS: u64 = 30;
+const MAX_AUDIT_EVENTS: usize = 1024;
 const AUTH_ENV: &str = "VERIFORGE_SECURITY_TOKEN";
 
 #[derive(Clone)]
 struct AppState {
     token: Arc<RwLock<Arc<str>>>,
     rate_limit: Arc<Mutex<RateLimitState>>,
+    public_rate_limit: Arc<Mutex<RateLimitState>>,
     audit: Arc<Mutex<Vec<AuditEvent>>>,
     request_sequence: Arc<std::sync::atomic::AtomicU64>,
 }
 
 struct RateLimitState {
-    window_started: SystemTime,
+    window_started: Instant,
     requests: u64,
 }
 
@@ -129,7 +131,7 @@ impl IntoResponse for ApiError {
 }
 
 async fn health(State(state): State<AppState>) -> Result<Json<Health>, ApiError> {
-    check_rate_limit(&state)?;
+    check_rate_limit(&state.public_rate_limit)?;
     Ok(Json(Health {
         service: "security-rust",
         status: "ok",
@@ -141,8 +143,8 @@ async fn validate(
     headers: HeaderMap,
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
-    check_rate_limit(&state)?;
     authenticate(&headers, &state)?;
+    check_rate_limit(&state.rate_limit)?;
     let Json(request) = json.map_err(map_json_rejection)?;
     let reason = validate_command(&request.command);
     Ok(Json(ValidateResponse {
@@ -155,10 +157,10 @@ async fn rotate(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<AdminResponse>, ApiError> {
-    check_rate_limit(&state)?;
-    admin_authenticate(&headers, &state)?;
     let token = generate_token();
-    *state.token.write().expect("token lock poisoned") = Arc::from(token);
+    authenticate(&headers, &state)?;
+    check_rate_limit(&state.rate_limit)?;
+    replace_token_if_authenticated(&state, &headers, token)?;
     record_audit(&state, "token_rotated", &headers);
     Ok(Json(AdminResponse { status: "rotated" }))
 }
@@ -167,9 +169,9 @@ async fn revoke(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<AdminResponse>, ApiError> {
-    check_rate_limit(&state)?;
-    admin_authenticate(&headers, &state)?;
-    *state.token.write().expect("token lock poisoned") = Arc::from("");
+    authenticate(&headers, &state)?;
+    check_rate_limit(&state.rate_limit)?;
+    replace_token_if_authenticated(&state, &headers, String::new())?;
     record_audit(&state, "token_revoked", &headers);
     Ok(Json(AdminResponse { status: "revoked" }))
 }
@@ -178,11 +180,11 @@ async fn reload(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<AdminResponse>, ApiError> {
-    check_rate_limit(&state)?;
-    admin_authenticate(&headers, &state)?;
     let token = env::var(AUTH_ENV).map_err(|_| ApiError::InvalidRequest)?;
     let candidate = validate_token(&token).map_err(|_| ApiError::InvalidRequest)?;
-    *state.token.write().expect("token lock poisoned") = Arc::from(candidate);
+    authenticate(&headers, &state)?;
+    check_rate_limit(&state.rate_limit)?;
+    replace_token_if_authenticated(&state, &headers, candidate)?;
     record_audit(&state, "token_reloaded", &headers);
     Ok(Json(AdminResponse { status: "reloaded" }))
 }
@@ -206,8 +208,18 @@ fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn admin_authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
-    authenticate(headers, state)
+fn replace_token_if_authenticated(
+    state: &AppState,
+    headers: &HeaderMap,
+    replacement: String,
+) -> Result<(), ApiError> {
+    let provided = bearer_token(headers).ok_or(ApiError::Unauthorized)?;
+    let mut active = state.token.write().expect("token lock poisoned");
+    if provided.is_empty() || provided.as_bytes().ct_eq(active.as_bytes()).unwrap_u8() != 1 {
+        return Err(ApiError::Unauthorized);
+    }
+    *active = Arc::from(replacement);
+    Ok(())
 }
 
 fn bearer_token(headers: &HeaderMap) -> Option<String> {
@@ -224,22 +236,23 @@ fn bearer_token(headers: &HeaderMap) -> Option<String> {
     String::from_utf8(provided).ok()
 }
 
-fn record_audit(state: &AppState, event: &'static str, headers: &HeaderMap) {
-    let request_id = headers
-        .get("x-request-id")
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("unknown")
-        .to_owned();
-    let audit_event = AuditEvent { event, request_id };
+fn record_audit(state: &AppState, event: &'static str, _headers: &HeaderMap) {
+    let sequence = state
+        .request_sequence
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let audit_event = AuditEvent {
+        event,
+        request_id: format!("audit-{sequence}"),
+    };
     eprintln!(
         "security audit event={} request_id={}",
         audit_event.event, audit_event.request_id
     );
-    state
-        .audit
-        .lock()
-        .expect("audit lock poisoned")
-        .push(audit_event);
+    let mut audit = state.audit.lock().expect("audit lock poisoned");
+    if audit.len() == MAX_AUDIT_EVENTS {
+        audit.remove(0);
+    }
+    audit.push(audit_event);
 }
 
 fn generate_token() -> String {
@@ -300,15 +313,10 @@ async fn request_id_middleware(
     response
 }
 
-fn check_rate_limit(state: &AppState) -> Result<(), ApiError> {
-    let now = SystemTime::now();
-    let mut limiter = state.rate_limit.lock().expect("rate limit lock poisoned");
-    if now
-        .duration_since(limiter.window_started)
-        .unwrap_or_default()
-        >= RATE_LIMIT_WINDOW
-    {
-        limiter.window_started = now;
+fn check_rate_limit(limiter: &Mutex<RateLimitState>) -> Result<(), ApiError> {
+    let mut limiter = limiter.lock().expect("rate limit lock poisoned");
+    if limiter.window_started.elapsed() >= RATE_LIMIT_WINDOW {
+        limiter.window_started = Instant::now();
         limiter.requests = 0;
     }
     limiter.requests += 1;
@@ -331,11 +339,11 @@ fn app(state: AppState) -> Router {
             StatusCode::REQUEST_TIMEOUT,
             REQUEST_TIMEOUT,
         ))
+        .layer(middleware::map_response(normalize_limit_response))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             request_id_middleware,
         ))
-        .layer(middleware::map_response(normalize_limit_response))
         .with_state(state)
 }
 
@@ -367,7 +375,11 @@ fn new_state(token: String) -> AppState {
     AppState {
         token: Arc::new(RwLock::new(Arc::from(token))),
         rate_limit: Arc::new(Mutex::new(RateLimitState {
-            window_started: SystemTime::now(),
+            window_started: Instant::now(),
+            requests: 0,
+        })),
+        public_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
             requests: 0,
         })),
         audit: Arc::new(Mutex::new(Vec::new())),
