@@ -1,0 +1,9 @@
+[
+  {"job_id":"missing-repository","commit_sha":"abcdef1","mode":"review"},
+  {"job_id":"bad-mode","repository":"org/repo","commit_sha":"abcdef1","mode":"deploy"},
+  {"job_id":"unknown-field","repository":"org/repo","commit_sha":"abcdef1","mode":"review","owner":"untrusted"},
+  {"job_id":"bad-pull-request","repository":"org/repo","pull_request":0,"commit_sha":"abcdef1","mode":"review"},
+  {"job_id":"bad-files","repository":"org/repo","commit_sha":"abcdef1","mode":"review","files":["ok.go",7]},
+  {"job_id":"short-sha","repository":"org/repo","commit_sha":"abcdef","mode":"review"},
+  {"job_id":"","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}
+]

@@ -17,6 +17,11 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+if __package__:
+    from tests.contract_validator import validate_instance
+else:
+    from contract_validator import validate_instance
+
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = {
     "platform": ("http://127.0.0.1:8080", ["go", "run", "."], ROOT / "services/platform-go"),
@@ -245,11 +250,13 @@ class ServiceSmokeTests(unittest.TestCase):
             f"{SERVICES['platform'][0]}/v1/reviews", "POST", VALID_JOB
         )
         self.assertEqual(status, 202)
+        validate_instance("review-result.schema.json", payload)
         self.assertEqual(payload, {"job_id": "integration-job", "status": "queued", "findings": []})
 
     def test_ai_accepts_valid_job_and_returns_completed_result(self):
         status, payload = request_json(f"{SERVICES['ai'][0]}/v1/analyze", "POST", VALID_JOB)
         self.assertEqual(status, 200)
+        validate_instance("review-result.schema.json", payload)
         self.assertEqual(payload, {"job_id": "integration-job", "status": "completed", "findings": []})
 
     def test_malformed_json_is_rejected_by_http_boundaries(self):

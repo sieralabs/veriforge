@@ -101,10 +101,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: Install contract validator
+        run: python -m pip install --disable-pip-version-check 'jsonschema>=4.23,<5'
       - name: Validate JSON
         run: |
           python -m json.tool contracts/review-job.schema.json >/dev/null
           python -m json.tool contracts/review-result.schema.json >/dev/null
+      - name: Run contract fixtures
+        run: python -m unittest tests.test_contracts tests.test_contract_fixtures -v
 
   integration:
     name: Integration and QA
@@ -119,6 +123,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install contract validator
+        run: python -m pip install --disable-pip-version-check 'jsonschema>=4.23,<5'
       - uses: dtolnay/rust-toolchain@stable
       - name: Run contract and service-boundary tests
-        run: python -m unittest tests.test_contracts tests.test_integration -v
+        run: python -m unittest tests.test_contracts tests.test_contract_fixtures tests.test_integration -v
