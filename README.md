@@ -305,3 +305,19 @@ The default ports are `8080` (Go), `8090` (Python), `8091` (Rust), and `5173` (d
 3. Python may propose findings; the Rust gateway must validate repository commands.
 4. Repository code is untrusted input and must never receive platform secrets.
 5. Every service exposes `/healthz` and returns structured JSON errors.
+
+### Review job lifecycle API
+
+`POST /v1/reviews` accepts a review job and returns `202 Accepted` with the
+queued `review-result` representation. A request with an `Idempotency-Key` can
+be replayed safely: the same key and payload return the existing result, while
+a different payload returns `409 Conflict`. A request without a key is still
+stored, so if its `202` response is lost, callers can reconcile it with
+`GET /v1/reviews/{job_id}`. The lookup returns the current `review-result` or a
+structured `404` when the job is unknown; it does not mutate or enqueue work.
+
+The initial lifecycle store is process-local and has no identity, tenant, or
+ownership contract. Consequently, authorization for these endpoints must be
+provided by the deployment boundary, and operators must treat job identifiers
+as non-secret handles. Persistence, retention/quota, and cross-instance state
+handoff remain explicit follow-up work rather than hidden behavior.
