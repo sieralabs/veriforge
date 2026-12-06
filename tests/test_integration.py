@@ -65,31 +65,32 @@ def assert_ports_available() -> None:
 def process_group_exists(pgid: int) -> bool:
     proc_root = Path("/proc")
     if proc_root.is_dir():
-        for entry in proc_root.iterdir():
-            if not entry.name.isdigit():
-                continue
-            try:
-                fields = (entry / "stat").read_bytes().rsplit(b") ", 1)[1].split()
-            except OSError as error:
-                if error.errno in (errno.ENOENT, errno.ESRCH):
+        for _ in range(2):
+            for entry in proc_root.iterdir():
+                if not entry.name.isdigit():
                     continue
                 try:
-                    os.killpg(pgid, 0)
-                except ProcessLookupError:
-                    continue
-                except PermissionError:
+                    fields = (entry / "stat").read_bytes().rsplit(b") ", 1)[1].split()
+                except OSError as error:
+                    if error.errno in (errno.ENOENT, errno.ESRCH):
+                        continue
+                    try:
+                        os.killpg(pgid, 0)
+                    except ProcessLookupError:
+                        continue
+                    except PermissionError:
+                        return True
                     return True
-                return True
-            except IndexError:
-                try:
-                    os.killpg(pgid, 0)
-                except ProcessLookupError:
-                    continue
-                except PermissionError:
+                except IndexError:
+                    try:
+                        os.killpg(pgid, 0)
+                    except ProcessLookupError:
+                        continue
+                    except PermissionError:
+                        return True
                     return True
-                return True
-            if len(fields) > 2 and fields[0] != b"Z" and fields[2] == str(pgid).encode():
-                return True
+                if len(fields) > 2 and fields[0] != b"Z" and fields[2] == str(pgid).encode():
+                    return True
         return False
     try:
         os.killpg(pgid, 0)
