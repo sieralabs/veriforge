@@ -235,6 +235,17 @@ func TestGetChangedFilesSkipsUnmergedEntriesButKeepsStageZero(t *testing.T) {
 	write("ita.txt", "intent\n")
 	mustRunGit(t, repo, "add", "-N", "ita.txt")
 
+	indexPath, err := snapshotIndex(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(indexPath)
+	command := exec.Command("git", "-C", repo, "ls-files", "--unmerged")
+	command.Env = append(os.Environ(), "GIT_INDEX_FILE="+indexPath)
+	if output, err := command.Output(); err != nil || !strings.Contains(string(output), "conflict.txt") {
+		t.Fatalf("temporary index did not retain unmerged entry: %q, %v", output, err)
+	}
+
 	files, _, err := GetChangedFiles(Config{Workspace: repo})
 	if err != nil {
 		t.Fatal(err)

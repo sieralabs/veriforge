@@ -252,7 +252,7 @@ func immutableDiffSnapshot(cfg Config) (diffSnapshot, error) {
 		}
 		return diffSnapshot{rangeArgs: rangeArgs, cleanup: func() {}}, nil
 	}
-	indexPath, err := stageZeroIndex(cfg.Workspace)
+	indexPath, err := snapshotIndex(cfg.Workspace)
 	if err != nil {
 		return diffSnapshot{}, err
 	}
@@ -302,7 +302,7 @@ func resolveHeadCommit(workspace string) (string, bool, error) {
 	return "", false, fmt.Errorf("git HEAD commit: %w", err)
 }
 
-func stageZeroIndex(workspace string) (string, error) {
+func snapshotIndex(workspace string) (string, error) {
 	entries, err := exec.Command("git", "-C", workspace, "ls-files", "--stage", "-z").Output()
 	if err != nil {
 		return "", fmt.Errorf("git index entries: %w", err)
@@ -311,15 +311,15 @@ func stageZeroIndex(workspace string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	stageZero := make([]byte, 0, len(entries))
+	snapshotEntries := make([]byte, 0, len(entries))
 	for _, record := range bytes.Split(entries, []byte{0}) {
 		if len(record) == 0 {
 			continue
 		}
 		metadata := bytes.SplitN(record, []byte{'\t'}, 2)
-		if len(metadata) == 2 && len(bytes.Fields(metadata[0])) == 3 && bytes.Equal(bytes.Fields(metadata[0])[2], []byte("0")) && !intentToAdd[string(metadata[1])] {
-			stageZero = append(stageZero, record...)
-			stageZero = append(stageZero, 0)
+		if len(metadata) == 2 && !intentToAdd[string(metadata[1])] {
+			snapshotEntries = append(snapshotEntries, record...)
+			snapshotEntries = append(snapshotEntries, 0)
 		}
 	}
 	temporary, err := os.CreateTemp("", "veriforge-index-")
@@ -334,9 +334,9 @@ func stageZeroIndex(workspace string) (string, error) {
 	os.Remove(indexPath)
 	command := exec.Command("git", "-C", workspace, "update-index", "--add", "-z", "--index-info")
 	command.Env = append(os.Environ(), "GIT_INDEX_FILE="+indexPath)
-	command.Stdin = bytes.NewReader(stageZero)
+	command.Stdin = bytes.NewReader(snapshotEntries)
 	if output, err := command.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("git stage-0 index: %w: %s", err, strings.TrimSpace(string(output)))
+		return "", fmt.Errorf("git snapshot index: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	return indexPath, nil
 }
