@@ -180,6 +180,36 @@ func TestGetChangedFilesPreservesRepositoryRootWhitespace(t *testing.T) {
 	}
 }
 
+func TestGetChangedFilesMergesFileTypeChangeSections(t *testing.T) {
+	repo := t.TempDir()
+	mustRunGit(t, repo, "init")
+	mustRunGit(t, repo, "config", "user.email", "test@example.com")
+	mustRunGit(t, repo, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(repo, "item"), []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustRunGit(t, repo, "add", "item")
+	mustRunGit(t, repo, "commit", "-m", "initial")
+	if err := os.Remove(filepath.Join(repo, "item")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("target", filepath.Join(repo, "item")); err != nil {
+		t.Fatal(err)
+	}
+	mustRunGit(t, repo, "add", "-A")
+
+	files, _, err := GetChangedFiles(Config{Workspace: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].FileName != filepath.Join(repo, "item") {
+		t.Fatalf("file-type change was not merged: %#v", files)
+	}
+	if strings.Count(files[0].Diff, "diff --git ") != 2 {
+		t.Fatalf("expected both file-type diff sections, got %q", files[0].Diff)
+	}
+}
+
 func TestGetChangedFilesUsesAuthoritativeNamesForAmbiguousHeaders(t *testing.T) {
 	repo := t.TempDir()
 	mustWrite := func(name, content string) {

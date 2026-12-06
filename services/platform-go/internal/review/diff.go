@@ -63,21 +63,34 @@ func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile 
 	}
 	for _, line := range strings.Split(rawDiff, "\n") {
 		if strings.HasPrefix(line, "diff --git ") {
-			flush()
 			fileName := ""
-			if pathIndex < len(paths) {
+			match := diffHeader.FindStringSubmatch(line)
+			headerName := ""
+			if match != nil {
+				headerName = headerDestination(match[1])
+			}
+			if pathIndex > 0 && headerName != "" && headerName == paths[pathIndex-1] {
+				fileName = paths[pathIndex-1]
+			} else if pathIndex < len(paths) {
 				fileName = paths[pathIndex]
 				pathIndex++
-			} else if match := diffHeader.FindStringSubmatch(line); match != nil {
-				fileName = headerDestination(match[1])
+			} else {
+				fileName = headerName
 			}
 			if fileName == "" {
+				flush()
 				currentIndex = -1
 				continue
 			}
-			files = append(files, ReviewFile{FileName: filepath.Join(workspace, filepath.FromSlash(fileName))})
-			currentIndex = len(files) - 1
-			diffBuilder.Reset()
+			fullPath := filepath.Join(workspace, filepath.FromSlash(fileName))
+			if currentIndex < 0 || files[currentIndex].FileName != fullPath {
+				flush()
+				files = append(files, ReviewFile{FileName: fullPath})
+				currentIndex = len(files) - 1
+				diffBuilder.Reset()
+			} else {
+				diffBuilder.WriteByte('\n')
+			}
 			diffBuilder.WriteString(line)
 			continue
 		}
@@ -203,10 +216,14 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 	}
 	paths := splitNUL(string(nameOutput))
 	headerCount := countDiffHeaders(string(output))
-	if len(paths) != headerCount {
+	if len(paths) > headerCount {
 		return nil, "", fmt.Errorf("git diff metadata does not match patch: %d paths for %d headers", len(paths), headerCount)
 	}
-	return parseDiffWithPaths(string(output), root, paths), string(output), nil
+	files := parseDiffWithPaths(string(output), root, paths)
+	if len(files) != len(paths) {
+		return nil, "", fmt.Errorf("git diff metadata does not match patch: %d paths for %d files", len(paths), len(files))
+	}
+	return files, string(output), nil
 }
 
 func diffArgs(workspace string, rangeArgs []string) []string {
