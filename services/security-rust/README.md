@@ -33,7 +33,23 @@ if [ ! -d "$token_dir" ] || [ ! -O "$token_dir" ]; then
   printf '%s\n' 'refusing an unowned or inaccessible token directory' >&2
   exit 1
 fi
-if ! chmod 700 "$token_dir"; then
+protect_token_dir() {
+  TOKEN_DIR="$1" python3 - <<'PY'
+import os
+import stat
+
+directory = os.environ["TOKEN_DIR"]
+dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+try:
+    directory_stat = os.fstat(dir_fd)
+    if directory_stat.st_uid != os.getuid():
+        raise SystemExit("refusing an unowned token directory")
+    os.fchmod(dir_fd, 0o700)
+finally:
+    os.close(dir_fd)
+PY
+}
+if ! protect_token_dir "$token_dir"; then
   printf '%s\n' 'cannot protect the token directory' >&2
   exit 1
 fi
@@ -195,6 +211,7 @@ if not (1 <= len(token) <= 512) or any(not 33 <= ord(char) <= 126 for char in to
     raise SystemExit("token file contains invalid token characters")
 token = token.replace("\\", "\\\\").replace('"', '\\"')
 print('url = "http://127.0.0.1:8091/v1/validate"')
+print('noproxy = "127.0.0.1"')
 print(f'header = "Authorization: Bearer {token}"')
 print('header = "Content-Type: application/json"')
 print('data = "{\\"command\\":\\"git diff --check\\"}"')
