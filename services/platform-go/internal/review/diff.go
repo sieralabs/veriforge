@@ -55,6 +55,7 @@ func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile 
 	var files []ReviewFile
 	currentIndex := -1
 	pathIndex := 0
+	previousHeader := ""
 	var diffBuilder strings.Builder
 	flush := func() {
 		if currentIndex >= 0 {
@@ -64,12 +65,15 @@ func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile 
 	for _, line := range strings.Split(rawDiff, "\n") {
 		if strings.HasPrefix(line, "diff --git ") {
 			fileName := ""
+			repeatedHeader := line == previousHeader
 			match := diffHeader.FindStringSubmatch(line)
 			headerName := ""
 			if match != nil {
 				headerName = headerDestination(match[1])
 			}
-			if pathIndex > 0 && headerName != "" && headerName == paths[pathIndex-1] {
+			if len(paths) > 0 && currentIndex >= 0 && repeatedHeader {
+				fileName = paths[pathIndex-1]
+			} else if pathIndex > 0 && headerName != "" && headerName == paths[pathIndex-1] {
 				fileName = paths[pathIndex-1]
 			} else if pathIndex < len(paths) {
 				fileName = paths[pathIndex]
@@ -80,6 +84,7 @@ func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile 
 			if fileName == "" {
 				flush()
 				currentIndex = -1
+				previousHeader = line
 				continue
 			}
 			fullPath := filepath.Join(workspace, filepath.FromSlash(fileName))
@@ -92,6 +97,7 @@ func parseDiffWithPaths(rawDiff, workspace string, paths []string) []ReviewFile 
 				diffBuilder.WriteByte('\n')
 			}
 			diffBuilder.WriteString(line)
+			previousHeader = line
 			continue
 		}
 		if currentIndex < 0 {

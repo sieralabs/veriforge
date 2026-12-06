@@ -185,15 +185,26 @@ func TestGetChangedFilesMergesFileTypeChangeSections(t *testing.T) {
 	mustRunGit(t, repo, "init")
 	mustRunGit(t, repo, "config", "user.email", "test@example.com")
 	mustRunGit(t, repo, "config", "user.name", "Test")
-	if err := os.WriteFile(filepath.Join(repo, "item"), []byte("old\n"), 0o644); err != nil {
+	mustRunGit(t, repo, "config", "core.quotePath", "false")
+	item := filepath.Join(repo, "src a", "c.go")
+	if err := os.MkdirAll(filepath.Dir(item), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	mustRunGit(t, repo, "add", "item")
+	if err := os.WriteFile(item, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "z.go"), []byte("before\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustRunGit(t, repo, "add", ".")
 	mustRunGit(t, repo, "commit", "-m", "initial")
-	if err := os.Remove(filepath.Join(repo, "item")); err != nil {
+	if err := os.Remove(item); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("target", filepath.Join(repo, "item")); err != nil {
+	if err := os.Symlink("target", item); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "z.go"), []byte("after\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	mustRunGit(t, repo, "add", "-A")
@@ -202,7 +213,7 @@ func TestGetChangedFilesMergesFileTypeChangeSections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || files[0].FileName != filepath.Join(repo, "item") {
+	if len(files) != 2 || files[0].FileName != item || files[1].FileName != filepath.Join(repo, "z.go") {
 		t.Fatalf("file-type change was not merged: %#v", files)
 	}
 	if strings.Count(files[0].Diff, "diff --git ") != 2 {
