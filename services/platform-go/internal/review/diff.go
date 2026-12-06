@@ -18,7 +18,7 @@ var (
 )
 
 func BuildDiffArgs(cfg Config) ([]string, error) {
-	args := []string{"-C", cfg.Workspace, "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0"}
+	args := []string{"-C", cfg.Workspace, "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "-O/dev/null"}
 	return appendRevisionRange(args, cfg)
 }
 
@@ -177,7 +177,7 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("git repository root: %w", err)
 	}
-	root := strings.TrimRight(string(rootOutput), "\r\n")
+	root := strings.TrimSuffix(string(rootOutput), "\n")
 	rootCfg := cfg
 	rootCfg.Workspace = root
 
@@ -195,7 +195,7 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 		return []ReviewFile{}, "", nil
 	}
 
-	nameArgs := []string{"-C", root, "diff", "--no-textconv", "--name-only", "-z", "--diff-filter=AMRT"}
+	nameArgs := []string{"-C", root, "diff", "--no-textconv", "--name-only", "-z", "--diff-filter=AMRT", "-O/dev/null"}
 	nameArgs = append(nameArgs, snapshot.rangeArgs...)
 	nameOutput, err := gitOutput(nameArgs, snapshot.indexPath)
 	if err != nil {
@@ -210,7 +210,7 @@ func GetChangedFiles(cfg Config) ([]ReviewFile, string, error) {
 }
 
 func diffArgs(workspace string, rangeArgs []string) []string {
-	args := []string{"-C", workspace, "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0"}
+	args := []string{"-C", workspace, "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "-O/dev/null"}
 	return append(args, rangeArgs...)
 }
 

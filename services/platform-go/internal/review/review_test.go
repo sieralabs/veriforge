@@ -56,7 +56,7 @@ func TestBuildDiffArgsRejectsInjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(args, []string{"-C", "/repo", "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "base...HEAD"}) {
+	if !reflect.DeepEqual(args, []string{"-C", "/repo", "diff", "--no-color", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMRT", "-U0", "-O/dev/null", "base...HEAD"}) {
 		t.Fatalf("unexpected args: %#v", args)
 	}
 	_, err = BuildDiffArgs(Config{Workspace: "/repo", BaseSHA: "$(touch x)", HeadSHA: "HEAD"})
