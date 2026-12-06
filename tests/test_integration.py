@@ -7,6 +7,7 @@ import os
 import signal
 import socket
 import subprocess
+import sys
 import time
 import unittest
 from pathlib import Path
@@ -60,6 +61,30 @@ def assert_ports_available() -> None:
         raise RuntimeError(f"service ports already occupied: {', '.join(occupied)}")
 
 
+def terminate_process_groups(processes: list[subprocess.Popen[bytes]]) -> None:
+    """Stop every launched process group without letting one timeout abort cleanup."""
+    for process in processes:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+    for process in processes:
+        try:
+            process.wait(timeout=5)
+            continue
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            continue
+
+
 class ServiceSmokeTests(unittest.TestCase):
     processes: dict[str, subprocess.Popen[bytes]] = {}
 
@@ -100,20 +125,7 @@ class ServiceSmokeTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        for process in cls.processes.values():
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-        for process in cls.processes.values():
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait(timeout=5)
+        terminate_process_groups(list(cls.processes.values()))
         cls.processes.clear()
 
     def test_health_endpoints_report_service_status(self):
@@ -164,6 +176,42 @@ class ServiceSmokeTests(unittest.TestCase):
         self.assertEqual(blocked_status, 200)
         self.assertEqual(safe_payload["allowed"], True)
         self.assertEqual(blocked_payload["allowed"], False)
+
+
+class ProcessCleanupTests(unittest.TestCase):
+    def test_cleanup_terminates_descendant_after_launcher_exit(self):
+        launcher = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess, sys, time; "
+                    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+                    "print(child.pid, flush=True); time.sleep(0.1)"
+                ),
+            ],
+            stdout=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        try:
+            child_pid = int(launcher.stdout.readline().strip())
+            launcher.wait(timeout=2)
+            terminate_process_groups([launcher])
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                try:
+                    os.kill(child_pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.05)
+            else:
+                self.fail("cleanup left the descendant process running")
+        finally:
+            if launcher.poll() is None:
+                terminate_process_groups([launcher])
+            if launcher.stdout is not None:
+                launcher.stdout.close()
 
 
 if __name__ == "__main__":
