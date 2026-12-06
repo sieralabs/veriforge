@@ -23,10 +23,18 @@ cd services/ai-python && python3 server.py
 
 # Rust security gateway
 cd services/security-rust
-export VERIFORGE_SECURITY_TOKEN="$(openssl rand -hex 32)" # use a secret-store injection in production
+token_file="${XDG_CACHE_HOME:-$HOME/.cache}/veriforge-security-token"
+umask 077
+mkdir -p "$(dirname "$token_file")"
+touch "$token_file"
+chmod 600 "$token_file"
+openssl rand -hex 32 > "$token_file" # use a secret-store injection in production
+export VERIFORGE_SECURITY_TOKEN="$(cat "$token_file")"
 cargo run
 
-# In a second terminal with the same token injected, validate a command
+# In a second terminal, load the same local token file and validate a command
+token_file="${XDG_CACHE_HOME:-$HOME/.cache}/veriforge-security-token"
+export VERIFORGE_SECURITY_TOKEN="$(cat "$token_file")"
 python3 - <<'PY' | curl --config -
 import os
 
