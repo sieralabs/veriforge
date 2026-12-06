@@ -128,6 +128,14 @@ func TestReviewRouteRejectsOversizedBody(t *testing.T) {
 	assertErrorResponse(t, rec, http.StatusRequestEntityTooLarge)
 }
 
+func TestReviewRouteRejectsOversizedDeclaredBody(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(`{}`))
+	req.ContentLength = maxReviewBodyBytes + 1
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusRequestEntityTooLarge)
+}
+
 func TestRoutesAreExact(t *testing.T) {
 	tests := []struct {
 		method string

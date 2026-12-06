@@ -74,6 +74,9 @@ func validateReviewJob(job ReviewJob) error {
 
 func decodeReviewJob(w http.ResponseWriter, r *http.Request) (ReviewJob, error) {
 	var job ReviewJob
+	if r.ContentLength > maxReviewBodyBytes {
+		return job, &http.MaxBytesError{Limit: maxReviewBodyBytes}
+	}
 	body := bufio.NewReader(http.MaxBytesReader(w, r.Body, maxReviewBodyBytes))
 	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
