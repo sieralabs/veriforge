@@ -182,9 +182,9 @@ class ServiceSmokeTests(unittest.TestCase):
                 raise RuntimeError(f"services did not become healthy: {sorted(pending)}")
         except BaseException:
             unresolved = terminate_process_groups(list(cls.processes.values()))
-            cls.processes.clear()
             if unresolved:
                 raise RuntimeError(f"process groups survived startup cleanup: {unresolved}")
+            cls.processes.clear()
             raise
 
     @classmethod
