@@ -183,6 +183,11 @@ class ServiceSmokeTests(unittest.TestCase):
         except BaseException:
             unresolved = terminate_process_groups(list(cls.processes.values()))
             if unresolved:
+                cls.processes = {
+                    name: process
+                    for name, process in cls.processes.items()
+                    if process.pid in unresolved
+                }
                 raise RuntimeError(f"process groups survived startup cleanup: {unresolved}")
             cls.processes.clear()
             raise
@@ -191,6 +196,11 @@ class ServiceSmokeTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         unresolved = terminate_process_groups(list(cls.processes.values()))
         if unresolved:
+            cls.processes = {
+                name: process
+                for name, process in cls.processes.items()
+                if process.pid in unresolved
+            }
             raise RuntimeError(f"process groups survived cleanup: {unresolved}")
         cls.processes.clear()
 
