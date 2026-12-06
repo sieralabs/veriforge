@@ -150,35 +150,42 @@ class ServiceSmokeTests(unittest.TestCase):
         cls.processes = {}
         assert_ports_available()
         cls.addClassCleanup(cls.tearDownClass)
-        for name, (_, command, cwd) in SERVICES.items():
-            cls.processes[name] = subprocess.Popen(
-                command,
-                cwd=cwd,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-        deadline = time.monotonic() + 60
-        pending = set(SERVICES)
-        while pending and time.monotonic() < deadline:
+        try:
+            for name, (_, command, cwd) in SERVICES.items():
+                cls.processes[name] = subprocess.Popen(
+                    command,
+                    cwd=cwd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            deadline = time.monotonic() + 60
+            pending = set(SERVICES)
+            while pending and time.monotonic() < deadline:
+                for name, process in cls.processes.items():
+                    if process.poll() is not None:
+                        raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
+                for name in tuple(pending):
+                    base_url = SERVICES[name][0]
+                    try:
+                        status, payload = request_json(f"{base_url}/healthz")
+                    except (URLError, TimeoutError, OSError, json.JSONDecodeError):
+                        continue
+                    if status == 200 and isinstance(payload, dict) and payload.get("status") == "ok":
+                        pending.remove(name)
+                if pending:
+                    time.sleep(0.25)
             for name, process in cls.processes.items():
                 if process.poll() is not None:
                     raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
-            for name in tuple(pending):
-                base_url = SERVICES[name][0]
-                try:
-                    status, payload = request_json(f"{base_url}/healthz")
-                except (URLError, TimeoutError, OSError, json.JSONDecodeError):
-                    continue
-                if status == 200 and isinstance(payload, dict) and payload.get("status") == "ok":
-                    pending.remove(name)
             if pending:
-                time.sleep(0.25)
-        for name, process in cls.processes.items():
-            if process.poll() is not None:
-                raise RuntimeError(f"{name} service exited before readiness completed: {process.returncode}")
-        if pending:
-            raise RuntimeError(f"services did not become healthy: {sorted(pending)}")
+                raise RuntimeError(f"services did not become healthy: {sorted(pending)}")
+        except BaseException:
+            unresolved = terminate_process_groups(list(cls.processes.values()))
+            cls.processes.clear()
+            if unresolved:
+                raise RuntimeError(f"process groups survived startup cleanup: {unresolved}")
+            raise
 
     @classmethod
     def tearDownClass(cls) -> None:
