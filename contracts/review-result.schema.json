@@ -6,7 +6,7 @@
   "required": ["job_id", "status", "findings"],
   "properties": {
     "job_id": { "type": "string" },
-    "status": { "type": "string", "enum": ["queued", "running", "completed", "failed"] },
+    "status": { "type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled"] },
     "findings": {
       "type": "array",
       "items": {
@@ -22,6 +22,16 @@
         },
         "additionalProperties": false
       }
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "retryable": { "type": "boolean" }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

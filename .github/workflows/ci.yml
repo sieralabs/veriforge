@@ -48,6 +48,9 @@ jobs:
       - name: Compile
         run: |
           python -m py_compile services/ai-python/server.py
+      - name: Test
+        working-directory: services/ai-python
+        run: python -m unittest discover -s tests -v
 
   rust:
     name: Rust security gateway

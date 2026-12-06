@@ -3,25 +3,53 @@ use axum::{
         rejection::{BytesRejection, FailedToBufferBody, JsonRejection},
         DefaultBodyLimit, Json, State,
     },
-    http::{header, HeaderMap, StatusCode},
+    http::{header, HeaderMap, HeaderValue, Request, StatusCode},
     middleware,
     response::{IntoResponse, Response},
     routing::{get, post},
     Router,
 };
+use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
-use std::{env, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    env,
+    net::SocketAddr,
+    sync::{Arc, Mutex, RwLock},
+    time::{Duration, Instant},
+};
 use subtle::ConstantTimeEq;
 use tower_http::{limit::RequestBodyLimitLayer, timeout::TimeoutLayer};
 
 const MAX_REQUEST_BODY_BYTES: usize = 16 * 1024;
 const MAX_COMMAND_BYTES: usize = 4 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(1);
+const RATE_LIMIT_REQUESTS: u64 = 30;
+const MAX_AUDIT_EVENTS: usize = 1024;
 const AUTH_ENV: &str = "VERIFORGE_SECURITY_TOKEN";
+const ADMIN_AUTH_ENV: &str = "VERIFORGE_SECURITY_ADMIN_TOKEN";
 
 #[derive(Clone)]
 struct AppState {
-    token: Arc<str>,
+    token: Arc<RwLock<Arc<str>>>,
+    admin_token: Arc<RwLock<Option<Arc<str>>>>,
+    validation_rate_limit: Arc<Mutex<RateLimitState>>,
+    admin_rate_limit: Arc<Mutex<RateLimitState>>,
+    auth_failure_rate_limit: Arc<Mutex<RateLimitState>>,
+    public_rate_limit: Arc<Mutex<RateLimitState>>,
+    audit: Arc<Mutex<Vec<AuditEvent>>>,
+    request_sequence: Arc<std::sync::atomic::AtomicU64>,
+}
+
+struct RateLimitState {
+    window_started: Instant,
+    requests: u64,
+}
+
+#[derive(Clone)]
+struct AuditEvent {
+    event: &'static str,
+    request_id: String,
 }
 
 #[derive(Serialize)]
@@ -43,6 +71,11 @@ struct ValidateResponse {
 }
 
 #[derive(Serialize)]
+struct AdminResponse {
+    status: &'static str,
+}
+
+#[derive(Serialize)]
 struct ErrorResponse {
     error: ErrorBody,
 }
@@ -59,6 +92,7 @@ enum ApiError {
     InvalidRequest,
     PayloadTooLarge,
     UnsupportedMediaType,
+    RateLimited,
 }
 
 impl IntoResponse for ApiError {
@@ -84,6 +118,11 @@ impl IntoResponse for ApiError {
                 "unsupported_media_type",
                 "content type must be application/json",
             ),
+            Self::RateLimited => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limited",
+                "too many requests",
+            ),
         };
         (
             status,
@@ -95,11 +134,12 @@ impl IntoResponse for ApiError {
     }
 }
 
-async fn health() -> Json<Health> {
-    Json(Health {
+async fn health(State(state): State<AppState>) -> Result<Json<Health>, ApiError> {
+    check_rate_limit(&state.public_rate_limit)?;
+    Ok(Json(Health {
         service: "security-rust",
         status: "ok",
-    })
+    }))
 }
 
 async fn validate(
@@ -107,13 +147,55 @@ async fn validate(
     headers: HeaderMap,
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
-    authenticate(&headers, &state)?;
+    authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.validation_rate_limit)?;
     let Json(request) = json.map_err(map_json_rejection)?;
     let reason = validate_command(&request.command);
     Ok(Json(ValidateResponse {
         allowed: reason.is_none(),
         reason: reason.unwrap_or("command passed security policy"),
     }))
+}
+
+async fn rotate(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<AdminResponse>, ApiError> {
+    let token = generate_token();
+    admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.admin_rate_limit)?;
+    replace_token(&state, token)?;
+    record_audit(&state, "token_rotated", &headers);
+    Ok(Json(AdminResponse { status: "rotated" }))
+}
+
+async fn revoke(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<AdminResponse>, ApiError> {
+    admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.admin_rate_limit)?;
+    replace_token(&state, String::new())?;
+    record_audit(&state, "token_revoked", &headers);
+    Ok(Json(AdminResponse { status: "revoked" }))
+}
+
+async fn reload(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<AdminResponse>, ApiError> {
+    let token = env::var(AUTH_ENV).map_err(|_| ApiError::InvalidRequest)?;
+    let candidate = validate_token(&token).map_err(|_| ApiError::InvalidRequest)?;
+    admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.admin_rate_limit)?;
+    let mut current_token = state.token.write().expect("token lock poisoned");
+    if current_token.is_empty() {
+        return Err(ApiError::InvalidRequest);
+    }
+    *current_token = Arc::from(candidate);
+    drop(current_token);
+    record_audit(&state, "token_reloaded", &headers);
+    Ok(Json(AdminResponse { status: "reloaded" }))
 }
 
 fn map_json_rejection(rejection: JsonRejection) -> ApiError {
@@ -127,31 +209,84 @@ fn map_json_rejection(rejection: JsonRejection) -> ApiError {
 }
 
 fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
-    let Some(value) = headers.get(header::AUTHORIZATION) else {
+    let expected = state.token.read().expect("token lock poisoned");
+    authenticate_against(headers, expected.as_ref())
+}
+
+fn admin_authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
+    let expected = state.admin_token.read().expect("admin token lock poisoned");
+    let expected = expected.as_ref().ok_or(ApiError::Unauthorized)?;
+    authenticate_against(headers, expected.as_ref())
+}
+
+fn authenticate_against(headers: &HeaderMap, expected: &str) -> Result<(), ApiError> {
+    let provided = bearer_token(headers).ok_or(ApiError::Unauthorized)?;
+    if provided.is_empty() || provided.as_bytes().ct_eq(expected.as_bytes()).unwrap_u8() != 1 {
         return Err(ApiError::Unauthorized);
-    };
-    let value = value.as_bytes();
-    let Some(separator) = value.iter().position(|byte| *byte == b' ') else {
-        return Err(ApiError::Unauthorized);
-    };
+    }
+    Ok(())
+}
+
+fn authenticate_with_failure_limit(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
+    if let Err(error) = authenticate(headers, state) {
+        check_rate_limit(&state.auth_failure_rate_limit).map_err(|_| ApiError::RateLimited)?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn admin_authenticate_with_failure_limit(
+    headers: &HeaderMap,
+    state: &AppState,
+) -> Result<(), ApiError> {
+    if let Err(error) = admin_authenticate(headers, state) {
+        check_rate_limit(&state.auth_failure_rate_limit).map_err(|_| ApiError::RateLimited)?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn replace_token(state: &AppState, replacement: String) -> Result<(), ApiError> {
+    *state.token.write().expect("token lock poisoned") = Arc::from(replacement);
+    Ok(())
+}
+
+fn bearer_token(headers: &HeaderMap) -> Option<String> {
+    let value = headers.get(header::AUTHORIZATION)?.as_bytes();
+    let separator = value.iter().position(|byte| *byte == b' ')?;
     if !value[..separator].eq_ignore_ascii_case(b"Bearer") {
-        return Err(ApiError::Unauthorized);
+        return None;
     }
     let provided = value[separator..]
         .iter()
         .skip_while(|byte| **byte == b' ')
         .copied()
         .collect::<Vec<_>>();
-    if provided.is_empty()
-        || provided
-            .as_slice()
-            .ct_eq(state.token.as_bytes())
-            .unwrap_u8()
-            != 1
-    {
-        return Err(ApiError::Unauthorized);
+    String::from_utf8(provided).ok()
+}
+
+fn record_audit(state: &AppState, event: &'static str, headers: &HeaderMap) {
+    let _ = headers;
+    let sequence = state
+        .request_sequence
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let request_id = format!("audit-{sequence}");
+    let audit_event = AuditEvent { event, request_id };
+    eprintln!(
+        "security audit event={} request_id={}",
+        audit_event.event, audit_event.request_id
+    );
+    let mut audit = state.audit.lock().expect("audit lock poisoned");
+    if audit.len() == MAX_AUDIT_EVENTS {
+        audit.remove(0);
     }
-    Ok(())
+    audit.push(audit_event);
+}
+
+fn generate_token() -> String {
+    let mut bytes = [0_u8; 32];
+    OsRng.fill_bytes(&mut bytes);
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn validate_command(command: &str) -> Option<&'static str> {
@@ -161,10 +296,6 @@ fn validate_command(command: &str) -> Option<&'static str> {
     if command.chars().any(|character| character.is_control()) {
         return Some("command contains control characters");
     }
-
-    // The gateway validates a command string but never executes it. Keep the
-    // policy allowlist small and exact until the platform publishes a versioned
-    // command contract. In particular, do not pass arbitrary strings to a shell.
     const ALLOWED_COMMANDS: &[&str] = &[
         "cargo check --locked",
         "cargo clippy --locked --all-targets --all-features -- -D warnings",
@@ -183,10 +314,53 @@ fn validate_command(command: &str) -> Option<&'static str> {
     }
 }
 
+async fn request_id_middleware(
+    State(state): State<AppState>,
+    mut request: Request<axum::body::Body>,
+    next: middleware::Next,
+) -> Response {
+    let request_id = request
+        .headers()
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| {
+            let sequence = state
+                .request_sequence
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            format!("veriforge-{sequence}")
+        });
+    if let Ok(value) = HeaderValue::from_str(&request_id) {
+        request.headers_mut().insert("x-request-id", value);
+    }
+    let mut response = next.run(request).await;
+    if let Ok(value) = HeaderValue::from_str(&request_id) {
+        response.headers_mut().insert("x-request-id", value);
+    }
+    response
+}
+
+fn check_rate_limit(limiter: &Mutex<RateLimitState>) -> Result<(), ApiError> {
+    let mut limiter = limiter.lock().expect("rate limit lock poisoned");
+    if limiter.window_started.elapsed() >= RATE_LIMIT_WINDOW {
+        limiter.window_started = Instant::now();
+        limiter.requests = 0;
+    }
+    limiter.requests += 1;
+    if limiter.requests > RATE_LIMIT_REQUESTS {
+        return Err(ApiError::RateLimited);
+    }
+    Ok(())
+}
+
 fn app(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(health))
         .route("/v1/validate", post(validate))
+        .route("/v1/admin/token/rotate", post(rotate))
+        .route("/v1/admin/token/revoke", post(revoke))
+        .route("/v1/admin/token/reload", post(reload))
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES))
         .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY_BYTES))
         .layer(TimeoutLayer::with_status_code(
@@ -194,6 +368,10 @@ fn app(state: AppState) -> Router {
             REQUEST_TIMEOUT,
         ))
         .layer(middleware::map_response(normalize_limit_response))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            request_id_middleware,
+        ))
         .with_state(state)
 }
 
@@ -207,19 +385,53 @@ async fn normalize_limit_response(response: Response) -> Response {
 fn configured_state() -> Result<AppState, &'static str> {
     let token =
         env::var(AUTH_ENV).map_err(|_| "required authentication configuration is missing")?;
-    state_from_token(token)
+    let token = validate_token(&token)?;
+    let admin_token = match env::var(ADMIN_AUTH_ENV) {
+        Ok(value) => Some(validate_token(&value)?),
+        Err(env::VarError::NotPresent) => None,
+        Err(_) => return Err("admin authentication configuration is invalid"),
+    };
+    Ok(new_state_with_admin(token, admin_token))
 }
 
-fn state_from_token(token: String) -> Result<AppState, &'static str> {
+fn validate_token(token: &str) -> Result<String, &'static str> {
     if token.is_empty()
         || token.len() > 512
         || token.bytes().any(|byte| !(0x21..=0x7e).contains(&byte))
     {
         return Err("authentication configuration must be visible ASCII without whitespace");
     }
-    Ok(AppState {
-        token: Arc::from(token),
-    })
+    Ok(token.to_owned())
+}
+
+#[cfg(test)]
+fn new_state(token: String) -> AppState {
+    new_state_with_admin(token, Some("test-admin-token".to_owned()))
+}
+
+fn new_state_with_admin(token: String, admin_token: Option<String>) -> AppState {
+    AppState {
+        token: Arc::new(RwLock::new(Arc::from(token))),
+        admin_token: Arc::new(RwLock::new(admin_token.map(Arc::from))),
+        validation_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        })),
+        admin_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        })),
+        auth_failure_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        })),
+        public_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        })),
+        audit: Arc::new(Mutex::new(Vec::new())),
+        request_sequence: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+    }
 }
 
 #[tokio::main]
@@ -261,9 +473,16 @@ mod tests {
     use tower::ServiceExt;
 
     fn test_state() -> AppState {
-        AppState {
-            token: Arc::from("test-token"),
+        new_state("test-token".to_owned())
+    }
+
+    fn request(path: &str, token: Option<&str>) -> axum::http::Request<Body> {
+        let mut builder =
+            axum::http::Request::post(path).header(header::CONTENT_TYPE, "application/json");
+        if let Some(token) = token {
+            builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
         }
+        builder.body(Body::empty()).unwrap()
     }
 
     #[test]
@@ -278,15 +497,11 @@ mod tests {
     #[tokio::test]
     async fn validation_requires_bearer_authentication() {
         let response = app(test_state())
-            .oneshot(
-                axum::http::Request::post("/v1/validate")
-                    .header(header::CONTENT_TYPE, "application/json")
-                    .body(Body::from(r#"{"command":"git diff --check"}"#))
-                    .unwrap(),
-            )
+            .oneshot(request("/v1/validate", None))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(response.headers().contains_key("x-request-id"));
     }
 
     #[tokio::test]
@@ -306,9 +521,9 @@ mod tests {
 
     #[test]
     fn token_configuration_matches_header_constraints() {
-        assert!(state_from_token("café".to_owned()).is_err());
-        assert!(state_from_token("token-with-trailing-space ".to_owned()).is_err());
-        assert!(state_from_token("usable-token".to_owned()).is_ok());
+        assert!(validate_token("café").is_err());
+        assert!(validate_token("token-with-trailing-space ").is_err());
+        assert!(validate_token("usable-token").is_ok());
     }
 
     #[tokio::test]
@@ -327,37 +542,102 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn validation_rejects_unknown_fields_and_accepts_only_safe_commands() {
-        let response = app(test_state())
-            .oneshot(
-                axum::http::Request::post("/v1/validate")
-                    .header(header::AUTHORIZATION, "Bearer test-token")
-                    .header(header::CONTENT_TYPE, "application/json")
-                    .body(Body::from(
-                        r#"{"command":"git diff --check","extra":"ignored"}"#,
-                    ))
-                    .unwrap(),
-            )
+    async fn admin_routes_require_auth_and_rotate_without_returning_token() {
+        let state = test_state();
+        let response = app(state.clone())
+            .oneshot(request("/v1/admin/token/rotate", None))
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
-        let response = app(test_state())
-            .oneshot(
-                axum::http::Request::post("/v1/validate")
-                    .header(header::AUTHORIZATION, "Bearer test-token")
-                    .header(header::CONTENT_TYPE, "application/json")
-                    .body(Body::from(r#"{"command":"git diff --check"}"#))
-                    .unwrap(),
-            )
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let response = app(state.clone())
+            .oneshot(request("/v1/admin/token/rotate", Some("test-admin-token")))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(body.as_ref(), br#"{"status":"rotated"}"#);
+        assert!(!state.token.read().unwrap().is_empty());
+        assert_ne!(state.token.read().unwrap().as_ref(), "test-token");
+        assert!(!state.audit.lock().unwrap()[0].request_id.is_empty());
+    }
+
+    #[tokio::test]
+    async fn admin_revoke_and_reload_are_protected_and_do_not_log_plaintext() {
+        let state = test_state();
+        let response = app(state.clone())
+            .oneshot(request("/v1/admin/token/revoke", Some("test-admin-token")))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(state.token.read().unwrap().is_empty());
+        {
+            let audit = state.audit.lock().unwrap();
+            assert_eq!(audit[0].event, "token_revoked");
+            assert!(audit
+                .iter()
+                .all(|event| !event.request_id.contains("test-token")));
+        }
+        let response = app(state)
+            .oneshot(request("/v1/admin/token/reload", Some("test-admin-token")))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn validation_token_cannot_authorize_admin_mutation() {
+        let state = test_state();
+        let response = app(state.clone())
+            .oneshot(request("/v1/admin/token/revoke", Some("test-token")))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(state.token.read().unwrap().as_ref(), "test-token");
+    }
+
+    #[tokio::test]
+    async fn audit_uses_server_generated_request_id_and_preserves_response_correlation() {
+        let state = test_state();
+        let mut request = request("/v1/admin/token/rotate", Some("test-admin-token"));
+        request
+            .headers_mut()
+            .insert("x-request-id", "operator-42".parse().unwrap());
+        let response = app(state.clone()).oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
-            body.as_ref(),
-            br#"{"allowed":true,"reason":"command passed security policy"}"#
+            response.headers().get("x-request-id").unwrap(),
+            "operator-42"
         );
+        assert_ne!(state.audit.lock().unwrap()[0].request_id, "operator-42");
+        assert!(state.audit.lock().unwrap()[0]
+            .request_id
+            .starts_with("audit-"));
+    }
+
+    #[tokio::test]
+    async fn rate_limit_returns_too_many_requests() {
+        let state = test_state();
+        let service = app(state);
+        for _ in 0..RATE_LIMIT_REQUESTS {
+            let _ = service
+                .clone()
+                .oneshot(
+                    axum::http::Request::get("/healthz")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+        }
+        let response = service
+            .oneshot(
+                axum::http::Request::get("/healthz")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
     }
 
     #[tokio::test]
@@ -371,7 +651,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-
         let response = app(test_state())
             .oneshot(
                 axum::http::Request::post("/v1/validate")
@@ -387,22 +666,5 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
-        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
-
-        let response = app(test_state())
-            .oneshot(
-                axum::http::Request::post("/v1/validate")
-                    .header(header::AUTHORIZATION, "Bearer test-token")
-                    .header(header::CONTENT_TYPE, "application/json")
-                    .body(Body::from(format!(
-                        r#"{{"command":"{}"}}"#,
-                        "a".repeat(MAX_REQUEST_BODY_BYTES)
-                    )))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
-        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
     }
 }

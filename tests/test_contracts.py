@@ -31,7 +31,7 @@ class ContractTests(unittest.TestCase):
         self.assertFalse(schema["additionalProperties"])
         self.assertEqual(
             schema["properties"]["status"]["enum"],
-            ["queued", "running", "completed", "failed"],
+            ["queued", "running", "completed", "failed", "cancelled"],
         )
         finding = schema["properties"]["findings"]["items"]
         self.assertFalse(finding["additionalProperties"])
