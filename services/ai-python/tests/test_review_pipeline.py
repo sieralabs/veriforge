@@ -57,7 +57,7 @@ class ReviewPipelineTests(unittest.TestCase):
     def test_fallback_failure_is_structured_and_secret_free(self):
         class Broken:
             def review(self, job):
-                raise ModelAdapterError("provider_failed", "token=super-secret")
+                raise ModelAdapterError("token=super-secret", "token=super-secret")
 
         class BrokenFallback:
             def review(self, job):
@@ -68,18 +68,42 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertEqual(set(result["error"]), {"code", "message", "retryable"})
         self.assertNotIn("super-secret", str(result))
         self.assertNotIn("other-secret", str(result))
+        self.assertEqual(result["error"]["code"], "token=[REDACTED]")
+
+    def test_normal_adapter_error_code_is_preserved(self):
+        class Broken:
+            def review(self, job):
+                raise ModelAdapterError("adapter_timeout", "provider timed out")
+
+        class BrokenFallback:
+            def review(self, job):
+                raise RuntimeError("fallback unavailable")
+
+        result = ReviewPipeline(Broken(), fallback=BrokenFallback(), config=PipelineConfig(max_retries=0)).run(JOB)
+        self.assertEqual(result["error"]["code"], "adapter_timeout")
 
     def test_redaction_masks_sensitive_keys_bearers_and_assignments(self):
         value = {
             "api_token": "secret-value",
-            "nested": "Authorization: Bearer abc.def token=xyz credential=cred",
+            "evidence": (
+                "Authorization: Bearer abc.def token=xyz credential=cred "
+                "password=plain DB_PASSWORD=db-secret DB__PASSWD=passwd-secret DB_TOKEN=token-secret"
+            ),
             "safe": "visible",
         }
         redacted = redact_sensitive(value)
         self.assertEqual(redacted["api_token"], "[REDACTED]")
-        self.assertNotIn("abc.def", redacted["nested"])
-        self.assertNotIn("xyz", redacted["nested"])
-        self.assertNotIn("credential=cred", redacted["nested"])
+        self.assertNotIn("abc.def", redacted["evidence"])
+        self.assertNotIn("xyz", redacted["evidence"])
+        self.assertNotIn("credential=cred", redacted["evidence"])
+        self.assertNotIn("plain", redacted["evidence"])
+        self.assertNotIn("db-secret", redacted["evidence"])
+        self.assertNotIn("passwd-secret", redacted["evidence"])
+        self.assertNotIn("token-secret", redacted["evidence"])
+        self.assertIn("password=[REDACTED]", redacted["evidence"])
+        self.assertIn("DB_PASSWORD=[REDACTED]", redacted["evidence"])
+        self.assertIn("DB__PASSWD=[REDACTED]", redacted["evidence"])
+        self.assertIn("DB_TOKEN=[REDACTED]", redacted["evidence"])
         self.assertEqual(redacted["safe"], "visible")
 
     def test_invalid_adapter_output_does_not_leak_or_cross_boundary(self):

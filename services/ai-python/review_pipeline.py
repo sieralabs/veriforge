@@ -48,7 +48,7 @@ _SENSITIVE_KEY = re.compile(
 )
 _SENSITIVE_ASSIGNMENT = re.compile(
     r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
-    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_TOKEN|[a-z0-9_]+_SECRET)\b[\"']?\s*[:=]\s*)"
+    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
     r"(\"[^\"]*\"|'[^']*'|[^\s,;}]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
@@ -158,7 +158,7 @@ class ReviewPipeline:
             return {"job_id": job["job_id"], "status": "completed", "findings": findings}
         except Exception:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")
-            code = str(error.code).strip() or "pipeline_error"
+            code = str(redact_sensitive(str(error.code))).strip() or "pipeline_error"
             message = str(redact_sensitive(str(error))).strip() or "review pipeline failed"
             return {
                 "job_id": job["job_id"],
