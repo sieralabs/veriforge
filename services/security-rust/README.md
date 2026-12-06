@@ -10,7 +10,12 @@ Start the server in one terminal:
 
 ```sh
 (
-cd services/security-rust
+if [ ! -f Cargo.toml ] || [ ! -f src/main.rs ]; then
+  cd services/security-rust || {
+    printf '%s\n' 'run this example from the repository root or services/security-rust' >&2
+    exit 1
+  }
+fi
 case "${XDG_CACHE_HOME:-}" in /*) cache_root="$XDG_CACHE_HOME";; *) cache_root="$HOME/.cache";; esac
 token_dir="$cache_root/veriforge"
 token_file="$token_dir/security-token"
