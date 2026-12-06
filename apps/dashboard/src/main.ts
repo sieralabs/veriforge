@@ -78,6 +78,14 @@ function safe(value: string | undefined, fallback = 'Redacted'): string { return
 function shortSha(value: string): string { return value.length > 12 ? `${value.slice(0, 7)}…${value.slice(-4)}` : value }
 function formatTime(value: string): string { return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) }
 function counts(findings: readonly Finding[]): Record<Severity, number> { return severityOrder.reduce((result, severity) => ({ ...result, [severity]: findings.filter((finding) => finding.severity === severity).length }), {} as Record<Severity, number>) }
+function emptyMessage(status: JobStatus): string {
+  switch (status) {
+    case 'queued': return 'This review is queued and has not started analysis yet.'
+    case 'running': return 'Analysis is still in progress. Findings will appear when the adapter returns them.'
+    case 'completed': return 'This review returned no findings.'
+    case 'failed': return 'This review failed before producing findings.'
+  }
+}
 
 function badge(text: string, className: string): HTMLSpanElement { const node = el('span', text); node.className = `badge ${className}`; return node }
 function statusBadge(status: JobStatus): HTMLSpanElement { return badge(statusLabels[status], `status-${status}`) }
@@ -88,7 +96,7 @@ function sectionHeading(eyebrow: string, title: string, copy: string): HTMLEleme
 }
 
 function jobCard(job: ReviewJob, onSelect: (job: ReviewJob) => void): HTMLElement {
-  const button = el('button'); button.className = 'job-card'; button.type = 'button'; button.addEventListener('click', () => onSelect(job))
+  const button = el('button'); button.className = 'job-card'; button.type = 'button'; button.dataset.jobId = job.job_id; button.addEventListener('click', () => onSelect(job))
   const top = el('div'); top.className = 'job-card-top'; top.append(statusBadge(job.status), badge(job.mode.toUpperCase(), 'mode'))
   const title = el('h3', `Review ${job.job_id}`)
   const meta = el('p', `${safe(job.repository)} · ${job.pull_request ? `PR #${job.pull_request}` : 'commit review'}`); meta.className = 'muted'
@@ -109,7 +117,7 @@ function findingRow(finding: Finding): HTMLElement {
 }
 
 function provenanceTable(job: ReviewJob): HTMLElement {
-  const section = el('section'); section.className = 'panel provenance-panel'
+  const section = el('section'); section.className = 'panel provenance-panel'; section.tabIndex = 0; section.setAttribute('aria-label', 'Provenance')
   section.append(sectionHeading('Evidence trail', 'Provenance', 'Every signal is tied to a commit, tool, reviewer, and validation result.'))
   const table = el('table'); const head = el('thead'); const row = el('tr')
   ;['Commit', 'Tool', 'Reviewer', 'Timestamp', 'Validation'].forEach((label) => row.append(el('th', label)))
@@ -124,31 +132,32 @@ function renderDetail(root: HTMLElement, job: ReviewJob, onBack: () => void): vo
   const back = el('button', '← All jobs'); back.className = 'back-button'; back.addEventListener('click', onBack)
   const header = el('header'); header.className = 'detail-header'
   const eyebrow = el('p', 'REVIEW JOB'); eyebrow.className = 'eyebrow'
-  const title = el('h1', `Review ${job.job_id}`); const summary = el('p', `${safe(job.repository)} · ${job.pull_request ? `pull request #${job.pull_request}` : 'commit review'} · ${shortSha(job.commit_sha)}`); summary.className = 'lede'
+  const title = el('h1', `Review ${job.job_id}`); title.tabIndex = -1; const summary = el('p', `${safe(job.repository)} · ${job.pull_request ? `pull request #${job.pull_request}` : 'commit review'} · ${shortSha(job.commit_sha)}`); summary.className = 'lede'
   header.append(eyebrow, title, summary, statusBadge(job.status))
   const summaryPanel = el('section'); summaryPanel.className = 'panel job-summary'
   const metricData = [['Mode', job.mode.toUpperCase()], ['Started', formatTime(job.started_at)], ['Updated', formatTime(job.updated_at)], ['Findings', String(job.findings.length)]]
   metricData.forEach(([label, value]) => { const metric = el('div'); metric.className = 'metric'; metric.append(el('span', label), el('strong', value)); summaryPanel.append(metric) })
   const findingPanel = el('section'); findingPanel.className = 'panel'
   findingPanel.append(sectionHeading('Analysis output', 'Findings', job.findings.length ? 'Severity and confidence are shown separately so uncertainty stays visible.' : 'No findings have been returned for this job yet.'))
-  if (job.findings.length) { const list = el('div'); list.className = 'finding-list'; [...job.findings].sort((a, b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity)).forEach((finding) => list.append(findingRow(finding))); findingPanel.append(list) } else { const empty = el('div', job.status === 'running' ? 'Analysis is still in progress. Findings will appear when the adapter returns them.' : 'This review returned no findings.'); empty.className = 'empty-state'; findingPanel.append(empty) }
-  main.append(back, header, summaryPanel, findingPanel, provenanceTable(job)); root.append(main)
+  if (job.findings.length) { const list = el('div'); list.className = 'finding-list'; [...job.findings].sort((a, b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity)).forEach((finding) => list.append(findingRow(finding))); findingPanel.append(list) } else { const empty = el('div', emptyMessage(job.status)); empty.className = 'empty-state'; findingPanel.append(empty) }
+  main.append(back, header, summaryPanel, findingPanel, provenanceTable(job)); root.append(main); title.focus()
 }
 
 function renderError(root: HTMLElement, retry: () => void): void { root.replaceChildren(); const main = el('main'); main.className = 'shell centered-state'; const panel = el('section'); panel.className = 'state-card'; const label = el('span', 'SYNC ERROR'); label.className = 'eyebrow'; panel.append(label, el('h1', 'Jobs could not be loaded'), el('p', 'The dashboard adapter did not return a response. No review data was fabricated.'), (() => { const button = el('button', 'Try again'); button.className = 'primary-button'; button.addEventListener('click', retry); return button })()); main.append(panel); root.append(main) }
 function renderEmpty(root: HTMLElement): void { root.replaceChildren(); const main = el('main'); main.className = 'shell centered-state'; const panel = el('section'); panel.className = 'state-card'; const label = el('span', 'NO REVIEWS'); label.className = 'eyebrow'; panel.append(label, el('h1', 'Your review queue is clear'), el('p', 'When a review job is submitted through the platform adapter, its lifecycle and evidence will appear here.')); main.append(panel); root.append(main) }
 function renderLoading(root: HTMLElement): void { root.replaceChildren(); const main = el('main'); main.className = 'shell'; const loading = el('div', 'Loading review jobs…'); loading.className = 'loading'; main.append(loading); root.append(main) }
 
-function renderList(root: HTMLElement, jobs: readonly ReviewJob[], onSelect: (job: ReviewJob) => void): void {
+function renderList(root: HTMLElement, jobs: readonly ReviewJob[], onSelect: (job: ReviewJob) => void, focusJobId?: string): void {
   root.replaceChildren(); const main = el('main'); main.className = 'shell'
   const header = el('header'); header.className = 'page-header'; const eyebrow = el('p', 'VERIFORGE / REVIEW OPS'); eyebrow.className = 'eyebrow'; header.append(eyebrow, el('h1', 'Evidence, in motion.'), el('p', 'Track every review from queue to validation, without losing the context behind a finding.'))
   const stats = el('div'); stats.className = 'stats'; const totalFindings = jobs.reduce((total, job) => total + job.findings.length, 0); [['Active jobs', String(jobs.filter((job) => job.status === 'running' || job.status === 'queued').length)], ['Total findings', String(totalFindings)], ['Validated', String(jobs.flatMap((job) => job.findings).filter((finding) => finding.validated).length)]].forEach(([label, value]) => { const stat = el('div'); stat.className = 'stat'; stat.append(el('strong', value), el('span', label)); stats.append(stat) })
   const section = el('section'); section.append(sectionHeading('Job lifecycle', 'Review queue', 'Select a job to inspect findings and the full provenance trail.')); const grid = el('div'); grid.className = 'job-grid'; jobs.forEach((job) => grid.append(jobCard(job, onSelect))); section.append(grid)
   const note = el('p', 'Demo adapter active · sensitive values are redacted by default. Connect a platform adapter to load live jobs.'); note.className = 'footnote'; main.append(header, stats, section, note); root.append(main)
+  if (focusJobId) { const selectedCard = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-job-id]')).find((card) => card.dataset.jobId === focusJobId); selectedCard?.focus() }
 }
 
 const rootElement = document.querySelector<HTMLDivElement>('#app'); if (!rootElement) throw new Error('Dashboard root is missing'); const root: HTMLDivElement = rootElement
-async function load(): Promise<void> { renderLoading(root); try { const jobs = await adapter.listJobs(); if (!jobs.length) { renderEmpty(root); return } renderList(root, jobs, (job) => renderDetail(root, job, () => renderList(root, jobs, (selected) => renderDetail(root, selected, () => load())))) } catch { renderError(root, load) } }
+async function load(): Promise<void> { renderLoading(root); try { const jobs = await adapter.listJobs(); if (!jobs.length) { renderEmpty(root); return } const showDetail = (job: ReviewJob): void => renderDetail(root, job, () => renderList(root, jobs, showDetail, job.job_id)); renderList(root, jobs, showDetail) } catch { renderError(root, load) } }
 load()
 
 const style = document.createElement('style'); style.textContent = `
