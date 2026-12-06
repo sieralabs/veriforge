@@ -1,4 +1,5 @@
 [
   {"job_id":"job-001","status":"queued","findings":[]},
+  {"job_id":"job-001","status":"cancelled","findings":[]},
   {"job_id":"レビュー-日本語","status":"completed","findings":[{"severity":"high","file":"src/naïve café.go","line":1,"title":"危険な入力","evidence":"évidence","validated":true}]}
 ]
