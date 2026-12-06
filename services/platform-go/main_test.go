@@ -136,6 +136,37 @@ func TestReviewRouteRejectsOversizedDeclaredBody(t *testing.T) {
 	assertErrorResponse(t, rec, http.StatusRequestEntityTooLarge)
 }
 
+func TestReviewStatusRouteReconcilesAcceptedSubmission(t *testing.T) {
+	handler := newHandler()
+	submit := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(`{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`))
+	submitRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(submitRecorder, submit)
+	if submitRecorder.Code != http.StatusAccepted {
+		t.Fatalf("submit status = %d, body = %s", submitRecorder.Code, submitRecorder.Body.String())
+	}
+
+	status := httptest.NewRequest(http.MethodGet, "/v1/reviews/job-1", nil)
+	statusRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(statusRecorder, status)
+	if statusRecorder.Code != http.StatusOK {
+		t.Fatalf("status lookup = %d, body = %s", statusRecorder.Code, statusRecorder.Body.String())
+	}
+	var result ReviewResult
+	if err := json.Unmarshal(statusRecorder.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.JobID != "job-1" || result.Status != StateQueued || len(result.Findings) != 0 {
+		t.Fatalf("unexpected status result: %#v", result)
+	}
+}
+
+func TestReviewStatusRouteReturnsNotFoundForUnknownJob(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/v1/reviews/missing", nil)
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusNotFound)
+}
+
 func TestRoutesAreExact(t *testing.T) {
 	tests := []struct {
 		method string
@@ -146,6 +177,7 @@ func TestRoutesAreExact(t *testing.T) {
 		{http.MethodPost, "/healthz", http.StatusMethodNotAllowed},
 		{http.MethodPost, "/v1/reviews", http.StatusBadRequest},
 		{http.MethodGet, "/v1/reviews", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/v1/reviews/job-1", http.StatusMethodNotAllowed},
 		{http.MethodPost, "/v1/reviews/", http.StatusNotFound},
 		{http.MethodPost, "/v1/review", http.StatusNotFound},
 	}

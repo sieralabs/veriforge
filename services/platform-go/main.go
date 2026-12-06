@@ -293,6 +293,21 @@ func cancelHandler(o *Orchestrator) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, result)
 	}
 }
+func reviewStatusHandler(o *Orchestrator) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("job_id")
+		if id == "" {
+			writeError(w, http.StatusBadRequest, "invalid_job_id", "job id is required")
+			return
+		}
+		result, ok := o.Get(id)
+		if !ok {
+			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	}
+}
 func newHandler() http.Handler {
 	mux := http.NewServeMux()
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
@@ -300,6 +315,7 @@ func newHandler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
 	})
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o))
+	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o))
 	return mux
 }
