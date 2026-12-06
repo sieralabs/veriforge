@@ -263,7 +263,12 @@ func immutableDiffSnapshot(cfg Config) (diffSnapshot, error) {
 	}
 	rangeArgs := []string{"--cached"}
 	if unborn {
-		rangeArgs = append(rangeArgs, "4b825dc642cb6eb9a060e54bf8d69288fbee4904")
+		emptyTree, err := emptyTreeID(cfg.Workspace)
+		if err != nil {
+			_ = os.Remove(indexPath)
+			return diffSnapshot{}, err
+		}
+		rangeArgs = append(rangeArgs, emptyTree)
 	} else {
 		rangeArgs = append(rangeArgs, headCommit)
 	}
@@ -302,24 +307,31 @@ func resolveHeadCommit(workspace string) (string, bool, error) {
 	return "", false, fmt.Errorf("git HEAD commit: %w", err)
 }
 
+func emptyTreeID(workspace string) (string, error) {
+	command := exec.Command("git", "-C", workspace, "hash-object", "-t", "tree", "--stdin")
+	command.Stdin = strings.NewReader("")
+	output, err := command.Output()
+	if err != nil {
+		return "", fmt.Errorf("git empty tree: %w", err)
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
 func snapshotIndex(workspace string) (string, error) {
-	entries, err := exec.Command("git", "-C", workspace, "ls-files", "--stage", "-z").Output()
+	output, err := exec.Command("git", "-C", workspace, "ls-files", "--stage", "--debug", "-z").Output()
 	if err != nil {
-		return "", fmt.Errorf("git index entries: %w", err)
+		return "", fmt.Errorf("git index debug entries: %w", err)
 	}
-	intentToAdd, err := intentToAddPaths(workspace)
-	if err != nil {
-		return "", err
-	}
-	snapshotEntries := make([]byte, 0, len(entries))
-	for _, record := range bytes.Split(entries, []byte{0}) {
-		if len(record) == 0 {
-			continue
-		}
-		metadata := bytes.SplitN(record, []byte{'\t'}, 2)
-		if len(metadata) == 2 && !intentToAdd[string(metadata[1])] {
-			snapshotEntries = append(snapshotEntries, record...)
-			snapshotEntries = append(snapshotEntries, 0)
+	snapshotEntries, intentToAdd := parseIndexDebug(output)
+	filteredEntries := make([]byte, 0, len(snapshotEntries))
+	for _, record := range bytes.Split(snapshotEntries, []byte{0}) {
+		if len(record) > 0 {
+			metadata := bytes.SplitN(record, []byte{'\t'}, 2)
+			fields := bytes.Fields(metadata[0])
+			if len(metadata) == 2 && len(fields) == 3 && !intentToAdd[indexRecordKey(fields)] {
+				filteredEntries = append(filteredEntries, record...)
+				filteredEntries = append(filteredEntries, 0)
+			}
 		}
 	}
 	temporary, err := os.CreateTemp("", "veriforge-index-")
@@ -334,41 +346,78 @@ func snapshotIndex(workspace string) (string, error) {
 	os.Remove(indexPath)
 	command := exec.Command("git", "-C", workspace, "update-index", "--add", "-z", "--index-info")
 	command.Env = append(os.Environ(), "GIT_INDEX_FILE="+indexPath)
-	command.Stdin = bytes.NewReader(snapshotEntries)
+	command.Stdin = bytes.NewReader(filteredEntries)
 	if output, err := command.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("git snapshot index: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	return indexPath, nil
 }
 
-func intentToAddPaths(workspace string) (map[string]bool, error) {
-	output, err := exec.Command("git", "-C", workspace, "ls-files", "--stage", "--debug").Output()
-	if err != nil {
-		return nil, fmt.Errorf("git index debug entries: %w", err)
-	}
+func parseIndexDebug(output []byte) ([]byte, map[string]bool) {
 	const intentToAddFlag = uint64(0x20000000)
-	paths := make(map[string]bool)
-	lines := strings.Split(string(output), "\n")
-	for i := 0; i < len(lines); i++ {
-		entry := strings.SplitN(lines[i], "\t", 2)
-		fields := strings.Fields(entry[0])
-		if len(entry) != 2 || len(fields) != 3 {
+	intentToAdd := make(map[string]bool)
+	entries := make([]byte, 0, len(output))
+	records := bytes.Split(output, []byte{0})
+	pending := ""
+	for _, record := range records {
+		if pending != "" {
+			flagsMarker := []byte("flags:")
+			flagsIndex := bytes.Index(record, flagsMarker)
+			if flagsIndex >= 0 {
+				flagsValue := record[flagsIndex+len(flagsMarker):]
+				if lineEnd := bytes.IndexByte(flagsValue, '\n'); lineEnd >= 0 {
+					flagsValue = flagsValue[:lineEnd]
+				}
+				flags, parseErr := strconv.ParseUint(strings.TrimSpace(string(flagsValue)), 16, 64)
+				if parseErr == nil && flags&intentToAddFlag != 0 {
+					intentToAdd[pending] = true
+				}
+			}
+			pending = ""
+		}
+		start := indexEntryStart(record)
+		if start < 0 {
 			continue
 		}
-		for i++; i < len(lines); i++ {
-			flagsMarker := "flags:"
-			flagsIndex := strings.Index(lines[i], flagsMarker)
-			if flagsIndex < 0 {
-				continue
-			}
-			flags, parseErr := strconv.ParseUint(strings.TrimSpace(lines[i][flagsIndex+len(flagsMarker):]), 16, 64)
-			if parseErr == nil && flags&intentToAddFlag != 0 {
-				paths[entry[1]] = true
-			}
-			break
+		entry := record[start:]
+		metadata := bytes.SplitN(entry, []byte{'\t'}, 2)
+		fields := bytes.Fields(metadata[0])
+		if len(metadata) == 2 && len(fields) == 3 {
+			entries = append(entries, entry...)
+			entries = append(entries, 0)
+			pending = indexRecordKey(fields)
 		}
 	}
-	return paths, nil
+	return entries, intentToAdd
+}
+
+func indexEntryStart(record []byte) int {
+	for i := 0; i+7 <= len(record); i++ {
+		if i > 0 && record[i-1] != '\n' {
+			continue
+		}
+		if record[i+6] != ' ' {
+			continue
+		}
+		validMode := true
+		for _, value := range record[i : i+6] {
+			if value < '0' || value > '9' {
+				validMode = false
+				break
+			}
+		}
+		if validMode {
+			return i
+		}
+	}
+	return -1
+}
+
+func indexRecordKey(fields [][]byte) string {
+	if len(fields) != 3 {
+		return ""
+	}
+	return string(fields[1]) + "\x00" + string(fields[2])
 }
 
 func gitOutput(args []string, indexPath string) ([]byte, error) {

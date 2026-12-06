@@ -188,7 +188,7 @@ func TestGetChangedFilesUsesAuthoritativeNamesForAmbiguousHeaders(t *testing.T) 
 
 func TestGetChangedFilesUsesEmptyTreeForUnbornHead(t *testing.T) {
 	repo := t.TempDir()
-	mustRunGit(t, repo, "init")
+	mustRunGit(t, repo, "init", "--object-format=sha256")
 	mustRunGit(t, repo, "config", "user.email", "test@example.com")
 	mustRunGit(t, repo, "config", "user.name", "Test")
 	if err := os.WriteFile(filepath.Join(repo, "d.txt"), []byte("staged\n"), 0o644); err != nil {
@@ -230,10 +230,11 @@ func TestGetChangedFilesSkipsUnmergedEntriesButKeepsStageZero(t *testing.T) {
 	if err := merge.Run(); err == nil {
 		t.Fatal("expected merge conflict")
 	}
+	intentPath := "intent café.txt"
+	write(intentPath, "intent\n")
+	mustRunGit(t, repo, "add", "-N", intentPath)
 	write("d.txt", "staged\n")
 	mustRunGit(t, repo, "add", "d.txt")
-	write("ita.txt", "intent\n")
-	mustRunGit(t, repo, "add", "-N", "ita.txt")
 
 	indexPath, err := snapshotIndex(repo)
 	if err != nil {
