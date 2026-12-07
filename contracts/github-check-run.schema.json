@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/github-check-run.schema.json",
+  "title": "Veriforge GitHub check-run status",
+  "type": "object",
+  "required": ["name", "head_sha", "status"],
+  "properties": {
+    "name": { "const": "veriforge/review" },
+    "head_sha": { "type": "string", "minLength": 7 },
+    "status": { "type": "string", "enum": ["queued", "in_progress", "completed"] },
+    "conclusion": { "type": "string", "enum": ["success", "failure", "cancelled"] },
+    "details_url": { "type": "string", "format": "uri" }
+  },
+  "allOf": [
+    { "if": { "properties": { "status": { "const": "completed" } } }, "then": { "required": ["conclusion"] } },
+    { "if": { "properties": { "status": { "enum": ["queued", "in_progress"] } } }, "then": { "not": { "required": ["conclusion"] } } }
+  ],
+  "additionalProperties": false
+}

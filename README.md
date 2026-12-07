@@ -374,6 +374,23 @@ provided by the deployment boundary, and operators must treat job identifiers
 as non-secret handles. Persistence, retention/quota, and cross-instance state
 handoff remain explicit follow-up work rather than hidden behavior.
 
+### GitHub webhook integration
+
+`POST /v1/webhooks/github` accepts GitHub pull-request webhook deliveries for `opened`, `reopened`, and
+`synchronize`. Set `VERIFORGE_GITHUB_WEBHOOK_SECRET` to the GitHub webhook secret. The endpoint verifies the
+raw body with `X-Hub-Signature-256` using constant-time HMAC-SHA256 comparison, requires `X-GitHub-Delivery`,
+and bounds the body at 1 MiB. A delivery ID is retained for 24 hours; a signed retry returns the original result
+with `X-Veriforge-Replay: true`, while reuse with a different body is rejected with `409`. Invalid signatures,
+missing IDs, malformed payloads, and oversized bodies are rejected without consuming replay state. Unsupported
+actions are acknowledged as ignored and do not create a review job.
+
+Accepted pull-request deliveries map to a deterministic review job (`github-<delivery-id>`) and use the existing
+orchestrator idempotency key `github:<delivery-id>`. The versioned `contracts/github-check-run.schema.json`
+defines the status mapping: queued/running map to GitHub `queued`/`in_progress`; completed, failed, and cancelled
+map to completed check runs with success, failure, and cancelled conclusions. `RetryDelivery` provides bounded,
+exponentially backed-off delivery attempts for a future authenticated GitHub API publisher without silently
+retrying unboundedly.
+
 ## Development principles
 
 Veriforge is delivered through focused pull requests. A green CI result is necessary but not sufficient: changes also require relevant evidence, regression coverage, and review provenance. CodeRabbit, Devin, and other reviewers provide independent signals; their findings are never applied blindly and do not replace verification against the code and tests.

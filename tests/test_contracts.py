@@ -39,6 +39,17 @@ class ContractTests(unittest.TestCase):
             set(finding["required"]), {"severity", "title", "validated"}
         )
 
+    def test_github_check_run_contract_is_closed_and_versioned(self):
+        schema = self.load("github-check-run.schema.json")
+        self.assertEqual(schema["type"], "object")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(set(schema["required"]), {"name", "head_sha", "status"})
+        self.assertEqual(schema["properties"]["name"]["const"], "veriforge/review")
+        self.assertEqual(
+            schema["properties"]["status"]["enum"],
+            ["queued", "in_progress", "completed"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

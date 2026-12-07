@@ -313,10 +313,12 @@ func reviewStatusHandler(o *Orchestrator) http.HandlerFunc {
 func newHandler() http.Handler {
 	mux := http.NewServeMux()
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	githubWebhook := NewGitHubWebhook(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_SECRET"), o)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
 	})
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o))
+	mux.Handle(githubWebhookPath, githubWebhook)
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o))
 	return mux
