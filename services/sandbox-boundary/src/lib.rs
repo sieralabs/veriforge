@@ -199,6 +199,21 @@ impl ArtifactDir {
                             return Err(error);
                         }
                     };
+                    match same_directory_at(parent_fd, &name_c, dir_fd) {
+                        Ok(true) => {}
+                        Ok(false) => {
+                            close_fd(dir_fd);
+                            close_fd(parent_fd);
+                            return Err(BoundaryError::InvalidArtifactPath(
+                                "artifact directory was replaced during allocation",
+                            ));
+                        }
+                        Err(error) => {
+                            close_fd(dir_fd);
+                            close_fd(parent_fd);
+                            return Err(error);
+                        }
+                    }
                     return Ok(Self {
                         path: Some(parent.join(&name)),
                         parent_fd,
@@ -238,7 +253,11 @@ impl ArtifactDir {
         #[cfg(unix)]
         {
             self.remove_contents()?;
-            remove_dir_at(self.parent_fd, &path.file_name().unwrap().to_string_lossy())?;
+            remove_owned_dir_at(
+                self.parent_fd,
+                &path.file_name().unwrap().to_string_lossy(),
+                self.dir_fd,
+            )?;
             close_fd(self.dir_fd);
             close_fd(self.parent_fd);
         }
@@ -354,13 +373,42 @@ fn same_directory(path: &Path, fd: RawFd) -> Result<bool, BoundaryError> {
     Ok(metadata.dev() == stat.st_dev as u64 && metadata.ino() == stat.st_ino as u64)
 }
 
+#[cfg(unix)]
+fn same_directory_at(
+    parent_fd: RawFd,
+    name: &std::ffi::CStr,
+    dir_fd: RawFd,
+) -> Result<bool, BoundaryError> {
+    let mut path_stat = unsafe { std::mem::zeroed::<libc::stat>() };
+    if unsafe {
+        libc::fstatat(
+            parent_fd,
+            name.as_ptr(),
+            &mut path_stat,
+            libc::AT_SYMLINK_NOFOLLOW,
+        )
+    } != 0
+    {
+        return Err(io::Error::last_os_error().into());
+    }
+    let mut fd_stat = unsafe { std::mem::zeroed::<libc::stat>() };
+    if unsafe { libc::fstat(dir_fd, &mut fd_stat) } != 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    Ok(path_stat.st_dev == fd_stat.st_dev && path_stat.st_ino == fd_stat.st_ino)
+}
+
 impl Drop for ArtifactDir {
     fn drop(&mut self) {
         if let Some(path) = self.path.as_ref().cloned() {
             #[cfg(unix)]
             {
                 let _ = self.remove_contents();
-                let _ = remove_dir_at(self.parent_fd, &path.file_name().unwrap().to_string_lossy());
+                let _ = remove_owned_dir_at(
+                    self.parent_fd,
+                    &path.file_name().unwrap().to_string_lossy(),
+                    self.dir_fd,
+                );
                 close_fd(self.dir_fd);
                 close_fd(self.parent_fd);
             }
@@ -414,6 +462,18 @@ fn remove_dir_at(parent_fd: RawFd, name: &str) -> Result<(), BoundaryError> {
     } else {
         Err(io::Error::last_os_error().into())
     }
+}
+
+#[cfg(unix)]
+fn remove_owned_dir_at(parent_fd: RawFd, name: &str, dir_fd: RawFd) -> Result<(), BoundaryError> {
+    let name_c =
+        std::ffi::CString::new(name).map_err(|_| io::Error::other("invalid artifact name"))?;
+    if !same_directory_at(parent_fd, &name_c, dir_fd)? {
+        return Err(BoundaryError::InvalidArtifactPath(
+            "artifact directory path no longer identifies the owned directory",
+        ));
+    }
+    remove_dir_at(parent_fd, name)
 }
 
 #[cfg(unix)]
@@ -635,15 +695,27 @@ pub fn execute(
         }
         if exceeded.load(Ordering::Acquire) && !tree_terminated {
             let cleanup_deadline = Instant::now() + CLEANUP_GRACE;
-            if let Some(exit_status) = terminate_tree(&mut child, cleanup_deadline, false)? {
-                status = Some(exit_status);
+            match terminate_tree(&mut child, cleanup_deadline, false) {
+                Ok(Some(exit_status)) => status = Some(exit_status),
+                Ok(None) => {}
+                Err(BoundaryError::TimedOut) => {
+                    spawn_reaper(child);
+                    return Err(BoundaryError::TimedOut);
+                }
+                Err(error) => return Err(error),
             }
             tree_terminated = true;
         }
         if started.elapsed() >= policy.limits.wall && !tree_terminated {
             let cleanup_deadline = Instant::now() + CLEANUP_GRACE;
-            if let Some(exit_status) = terminate_tree(&mut child, cleanup_deadline, false)? {
-                status = Some(exit_status);
+            match terminate_tree(&mut child, cleanup_deadline, false) {
+                Ok(Some(exit_status)) => status = Some(exit_status),
+                Ok(None) => {}
+                Err(BoundaryError::TimedOut) => {
+                    spawn_reaper(child);
+                    return Err(BoundaryError::TimedOut);
+                }
+                Err(error) => return Err(error),
             }
             timed_out = true;
             tree_terminated = true;
@@ -787,6 +859,17 @@ fn terminate_tree(
         }
         thread::sleep(Duration::from_millis(1));
     }
+}
+
+fn spawn_reaper(mut child: Child) {
+    let _ = thread::Builder::new()
+        .name("sandbox-child-reaper".to_owned())
+        .spawn(move || loop {
+            match child.try_wait() {
+                Ok(Some(_)) | Err(_) => break,
+                Ok(None) => thread::sleep(Duration::from_millis(10)),
+            }
+        });
 }
 
 fn spawn(
@@ -1063,6 +1146,30 @@ mod tests {
             Err(BoundaryError::InvalidArtifactPath(_))
         ));
         assert!(!moved_parent.join("run-0").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cleanup_does_not_remove_replacement_at_owned_name() {
+        let root =
+            std::env::temp_dir().join(format!("vf-artifact-name-replace-{}", std::process::id()));
+        let parent = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&parent).unwrap();
+
+        let artifact = ArtifactDir::new(&parent).unwrap();
+        let path = artifact.path().to_path_buf();
+        let replacement = path.with_file_name("replacement");
+        fs::rename(&path, &replacement).unwrap();
+        fs::create_dir(&path).unwrap();
+        fs::write(path.join("must-stay.txt"), b"replacement").unwrap();
+        drop(artifact);
+
+        assert_eq!(
+            fs::read(path.join("must-stay.txt")).unwrap(),
+            b"replacement"
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
