@@ -208,7 +208,9 @@ impl ArtifactDir {
                     attempt = attempt.saturating_add(1);
                     continue;
                 } else {
-                    return Err(io::Error::last_os_error().into());
+                    let error = io::Error::last_os_error();
+                    close_fd(parent_fd);
+                    return Err(error.into());
                 }
             }
             #[cfg(not(unix))]
@@ -247,14 +249,28 @@ impl ArtifactDir {
         self.path.take();
         Ok(())
     }
-    fn preserve(mut self) -> PathBuf {
+    fn preserve(mut self) -> Result<PathBuf, BoundaryError> {
         let path = self.path.take().expect("artifact directory is active");
+        #[cfg(unix)]
+        if !same_directory(&path, self.dir_fd)? {
+            self.path = Some(path);
+            return Err(BoundaryError::InvalidArtifactPath(
+                "artifact directory path no longer identifies the owned directory",
+            ));
+        }
+        #[cfg(not(unix))]
+        if !path.is_dir() {
+            self.path = Some(path);
+            return Err(BoundaryError::InvalidArtifactPath(
+                "artifact directory path no longer identifies the owned directory",
+            ));
+        }
         #[cfg(unix)]
         {
             close_fd(self.dir_fd);
             close_fd(self.parent_fd);
         }
-        path
+        Ok(path)
     }
     pub fn write_log(&self, name: &str, data: &[u8]) -> Result<(), BoundaryError> {
         if name.contains('/') || name.contains('\\') {
@@ -286,18 +302,58 @@ impl ArtifactDir {
 
     #[cfg(unix)]
     fn remove_contents(&self) -> Result<(), BoundaryError> {
-        let directory_handle = PathBuf::from(format!("/proc/self/fd/{}", self.dir_fd));
-        for entry in fs::read_dir(directory_handle)? {
-            let entry = entry?;
-            let name = std::ffi::CString::new(entry.file_name().as_encoded_bytes())
-                .map_err(|_| io::Error::other("invalid artifact entry"))?;
+        let duplicate = unsafe { libc::dup(self.dir_fd) };
+        if duplicate < 0 {
+            return Err(io::Error::last_os_error().into());
+        }
+        let directory = unsafe { libc::fdopendir(duplicate) };
+        if directory.is_null() {
+            let error = io::Error::last_os_error();
+            close_fd(duplicate);
+            return Err(error.into());
+        }
+        loop {
+            unsafe { *libc::__errno_location() = 0 };
+            let entry = unsafe { libc::readdir(directory) };
+            if entry.is_null() {
+                let error = io::Error::last_os_error();
+                unsafe { libc::closedir(directory) };
+                return if error.raw_os_error() == Some(0) {
+                    Ok(())
+                } else {
+                    Err(error.into())
+                };
+            }
+            let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
+            if name.to_bytes() == b"." || name.to_bytes() == b".." {
+                continue;
+            }
             let result = unsafe { libc::unlinkat(self.dir_fd, name.as_ptr(), 0) };
             if result != 0 && io::Error::last_os_error().kind() != io::ErrorKind::NotFound {
-                return Err(io::Error::last_os_error().into());
+                let error = io::Error::last_os_error();
+                unsafe { libc::closedir(directory) };
+                return Err(error.into());
             }
         }
-        Ok(())
     }
+}
+
+#[cfg(unix)]
+fn same_directory(path: &Path, fd: RawFd) -> Result<bool, BoundaryError> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error.into()),
+    };
+    if !metadata.is_dir() {
+        return Ok(false);
+    }
+    let mut stat = unsafe { std::mem::zeroed::<libc::stat>() };
+    if unsafe { libc::fstat(fd, &mut stat) } != 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    use std::os::unix::fs::MetadataExt;
+    Ok(metadata.dev() == stat.st_dev as u64 && metadata.ino() == stat.st_ino as u64)
 }
 
 impl Drop for ArtifactDir {
@@ -547,7 +603,7 @@ pub fn execute(
     if !timed_out && !status.success() {
         return Err(BoundaryError::NonZeroExit(status.code().unwrap_or(-1)));
     }
-    let artifact_path = artifacts.preserve();
+    let artifact_path = artifacts.preserve()?;
     Ok(ExecutionResult {
         status: status.code(),
         timed_out,
@@ -878,6 +934,27 @@ mod tests {
         artifact.cleanup().unwrap();
         assert!(!moved_parent.join("run-0").exists());
         assert!(parent.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preserve_rejects_path_after_parent_replacement() {
+        let root =
+            std::env::temp_dir().join(format!("vf-artifact-preserve-{}", std::process::id()));
+        let parent = root.join("artifacts");
+        let moved_parent = root.join("moved-artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&parent).unwrap();
+
+        let artifact = ArtifactDir::new(&parent).unwrap();
+        fs::rename(&parent, &moved_parent).unwrap();
+        fs::create_dir(&parent).unwrap();
+        assert!(matches!(
+            artifact.preserve(),
+            Err(BoundaryError::InvalidArtifactPath(_))
+        ));
+        assert!(!moved_parent.join("run-0").exists());
         fs::remove_dir_all(root).unwrap();
     }
 
