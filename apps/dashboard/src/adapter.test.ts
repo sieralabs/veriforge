@@ -43,6 +43,12 @@ describe('dashboard adapter contract', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
+  it('rejects relative service base URLs before network access', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+    expect(() => createHttpAdapter({ baseUrl: '/api', listPath: '/reviews', fetchImpl })).toThrowError(AdapterError)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
   it('passes the list abort signal to the fetch implementation', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([job]), { status: 200 }))
     const adapter = createHttpAdapter({ baseUrl: 'https://api.example.test', listPath: '/reviews', fetchImpl })

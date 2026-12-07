@@ -2,7 +2,7 @@
 
 The dashboard consumes the local `ReviewJobAdapter` contract from `apps/dashboard/src/adapter.ts`. The contract is versioned as `dashboard-adapter/v1`; every job must carry that `contract_version`, and the normalizer rejects unknown versions or malformed nested data rather than displaying partial or fabricated evidence. The adapter models `retrying` and `recovering` lifecycle states plus recovery metadata, finding evidence, logs, reproduction, provenance, cancellation state, and safe job errors.
 
-The UI does not call a backend directly and does not persist credentials. Demo mode remains the default. Set `VITE_VERIFORGE_DASHBOARD_ADAPTER=live` and provide `VITE_VERIFORGE_API_BASE_URL` plus the published `VITE_VERIFORGE_REVIEWS_PATH` list path to enable live listing. No list path is invented when configuration omits it: `listJobs()` returns a visible `contract_unwired` error instead.
+The UI does not call a backend directly and does not persist credentials. Demo mode remains the default. Set `VITE_VERIFORGE_DASHBOARD_ADAPTER=live` and provide an absolute `http://` or `https://` `VITE_VERIFORGE_API_BASE_URL` plus the published `VITE_VERIFORGE_REVIEWS_PATH` list path to enable live listing. Relative bases such as `/api` are not supported because the adapter must bind every request to the configured service origin; they fail closed as configuration errors before network access. No list path is invented when configuration omits it: `listJobs()` returns a visible `contract_unwired` error instead.
 
 ## Optional capabilities
 
