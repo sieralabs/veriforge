@@ -126,9 +126,30 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._concurrency_slots = threading.BoundedSemaphore(self.max_workers)
+        self._admitted_requests: set[int] = set()
+        self._admitted_requests_lock = threading.Lock()
         super().__init__(*args, **kwargs)
 
+    @staticmethod
+    def _is_healthz_request(request: socket.socket) -> bool:
+        """Identify the liveness route without consuming the request bytes.
+
+        Admission happens before ``BaseHTTPRequestHandler`` parses a request.
+        Peek only at the request line so liveness remains available even when
+        all worker slots are occupied; the handler still performs authoritative
+        request parsing and exact-target routing.
+        """
+        try:
+            request_line = request.recv(4096, socket.MSG_PEEK).split(b"\\r\\n", 1)[0]
+            method, target, _version = request_line.split(b" ", 2)
+        except (OSError, ValueError):
+            return False
+        return method == b"GET" and target == b"/healthz"
+
     def process_request(self, request: socket.socket, client_address: Any) -> None:
+        if self._is_healthz_request(request):
+            super().process_request(request, client_address)
+            return
         if not self._concurrency_slots.acquire(timeout=self.concurrency_acquire_timeout):
             response = (
                 b"HTTP/1.0 503 Service Unavailable\r\n"
@@ -147,16 +168,25 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
                 request.close()
             return
         try:
+            with self._admitted_requests_lock:
+                self._admitted_requests.add(id(request))
             super().process_request(request, client_address)
         except BaseException:
+            with self._admitted_requests_lock:
+                self._admitted_requests.discard(id(request))
             self._concurrency_slots.release()
             raise
 
     def process_request_thread(self, request: socket.socket, client_address: Any) -> None:
+        with self._admitted_requests_lock:
+            admitted = id(request) in self._admitted_requests
         try:
             super().process_request_thread(request, client_address)
         finally:
-            self._concurrency_slots.release()
+            if admitted:
+                with self._admitted_requests_lock:
+                    self._admitted_requests.discard(id(request))
+                self._concurrency_slots.release()
 
     def get_request(self) -> tuple[socket.socket, Any]:
         request, client_address = super().get_request()

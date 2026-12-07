@@ -196,6 +196,30 @@ class HTTPTests(unittest.TestCase):
                     if not chunk:
                         break
                     response += chunk
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            for slot in acquired:
+                if slot:
+                    self.server._concurrency_slots.release()
+
+    def test_non_liveness_requests_are_rejected_when_all_slots_are_exhausted(self):
+        self.wait_for_idle_slots()
+        acquired = []
+        try:
+            acquired = [
+                self.server._concurrency_slots.acquire(blocking=False)
+                for _ in range(self.server.max_workers)
+            ]
+            self.assertTrue(all(acquired))
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = b""
+                while True:
+                    chunk = connection.recv(4096)
+                    if not chunk:
+                        break
+                    response += chunk
             self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
             self.assertIn(b'{"error":"server busy"}', response)
         finally:
@@ -209,14 +233,29 @@ class HTTPTests(unittest.TestCase):
         serving_thread.start()
         acquired = []
         shutdown_thread = None
+        admission_started = threading.Event()
+
+        class AdmissionProbe:
+            def __init__(self, semaphore):
+                self.semaphore = semaphore
+
+            def acquire(self, *args, **kwargs):
+                admission_started.set()
+                return self.semaphore.acquire(*args, **kwargs)
+
+            def release(self):
+                self.semaphore.release()
+
         try:
             acquired = [
                 server._concurrency_slots.acquire(blocking=False)
                 for _ in range(server.max_workers)
             ]
             self.assertTrue(all(acquired))
+            server._concurrency_slots = AdmissionProbe(server._concurrency_slots)
             with socket.create_connection(server.server_address, timeout=2) as connection:
-                connection.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                self.assertTrue(admission_started.wait(timeout=1))
                 shutdown_thread = threading.Thread(target=server.shutdown)
                 shutdown_thread.start()
                 shutdown_thread.join(timeout=1)
