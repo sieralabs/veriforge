@@ -451,7 +451,11 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    let address = SocketAddr::from(([127, 0, 0, 1], port));
+    let host = env::var("VERIFORGE_SECURITY_HOST").unwrap_or_else(|_| "127.0.0.1".to_owned());
+    let address = format!("{host}:{port}").parse::<SocketAddr>().unwrap_or_else(|_| {
+        eprintln!("security gateway configuration error: VERIFORGE_SECURITY_HOST must be a valid IP address");
+        std::process::exit(1);
+    });
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .unwrap_or_else(|error| {

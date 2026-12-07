@@ -61,6 +61,21 @@ The intended agent workflow is:
 
 This keeps “works on my machine” from becoming the definition of correctness and makes results easier to reproduce.
 
+## Staging Docker deployment
+
+The repository includes a staging-oriented Compose bundle. It builds all four services, keeps the Go, Python, and Rust listeners on the internal Compose network, and publishes only the dashboard on loopback (`127.0.0.1:8088` by default). The Rust gateway keeps its local loopback default outside Docker; Compose sets `VERIFORGE_SECURITY_HOST=0.0.0.0` so its healthcheck and internal callers can reach it without publishing the port.
+
+```bash
+cp .env.example .env
+${EDITOR:-vi} .env                         # set VERIFORGE_SECURITY_TOKEN out-of-band
+docker compose --env-file .env -f docker-compose.staging.yml config
+docker compose --env-file .env -f docker-compose.staging.yml up -d --build
+curl http://127.0.0.1:${DASHBOARD_PORT:-8088}/healthz
+docker compose --env-file .env -f docker-compose.staging.yml ps
+```
+
+`VERIFORGE_SECURITY_TOKEN` is intentionally required by Compose and has no committed default. Do not commit `.env`, put credentials in image layers, or expose backend ports through a host mapping. Put TLS/authentication and any external reverse proxy in front of the dashboard before making staging reachable beyond the local host. Stop the stack with `docker compose --env-file .env -f docker-compose.staging.yml down`.
+
 ## Local development
 
 The Rust quickstart stores a reusable bearer token under the user-owned state directory and sends it to `127.0.0.1:8091`. Use this workflow only on a machine where untrusted local processes cannot bind or intercept that port; the client does not authenticate the loopback listener before sending the token. Stop the gateway before deleting or rotating the token, because removing the file does not revoke a token already loaded by a running process.
