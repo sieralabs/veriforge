@@ -17,7 +17,7 @@ This manifest records regressions that can be reproduced from a clean checkout. 
   from http import HTTPStatus
   print(HTTPStatus(413).phrase)
   PY
-  python3 -m unittest tests.test_server.HTTPTests.test_oversized_request -v
+  python3 -m unittest tests.test_server.HTTPTests.test_oversized_request_is_rejected -v
   ```
 
   On Python 3.13, the status-phrase probe prints `Content Too Large`; the final test assertion fails if the test still requires `Request Entity Too Large`. The failure is a compatibility signal, not evidence that the request-size guard is absent.
