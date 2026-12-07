@@ -87,7 +87,7 @@ func (s *webhookDeliveryStore) claim(key string, now time.Time, retention time.D
 	return true
 }
 
-func verifyGitHubSignature(secret, body []byte, header string) bool {
+func verifyGitHubSignature(secret, body []byte, timestamp, delivery, event, header string) bool {
 	if len(secret) == 0 || !strings.HasPrefix(header, "sha256=") {
 		return false
 	}
@@ -97,6 +97,12 @@ func verifyGitHubSignature(secret, body []byte, header string) bool {
 	}
 	mac := hmac.New(sha256.New, secret)
 	_, _ = mac.Write(body)
+	_, _ = mac.Write([]byte("\n"))
+	_, _ = mac.Write([]byte(timestamp))
+	_, _ = mac.Write([]byte("\n"))
+	_, _ = mac.Write([]byte(delivery))
+	_, _ = mac.Write([]byte("\n"))
+	_, _ = mac.Write([]byte(event))
 	return hmac.Equal(provided, mac.Sum(nil))
 }
 
@@ -186,14 +192,19 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 			writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "webhook body exceeds the maximum size")
 			return
 		}
-		if !verifyGitHubSignature(config.Secret, body, r.Header.Get("X-Hub-Signature-256")) {
-			writeError(w, http.StatusUnauthorized, "invalid_signature", "webhook signature is invalid")
-			return
-		}
+		timestamp := strings.TrimSpace(r.Header.Get("X-Veriforge-Timestamp"))
 		delivery := strings.TrimSpace(r.Header.Get("X-GitHub-Delivery"))
 		event := strings.TrimSpace(r.Header.Get("X-GitHub-Event"))
-		if delivery == "" || event == "" {
-			writeError(w, http.StatusBadRequest, "missing_webhook_headers", "GitHub delivery and event headers are required")
+		if timestamp == "" || delivery == "" || event == "" {
+			writeError(w, http.StatusBadRequest, "missing_webhook_headers", "GitHub delivery, event, and Veriforge timestamp headers are required")
+			return
+		}
+		if err := parseWebhookTimestamp(timestamp, config.Clock(), config.MaxSkew); err != nil {
+			writeError(w, http.StatusUnauthorized, "invalid_timestamp", err.Error())
+			return
+		}
+		if !verifyGitHubSignature(config.Secret, body, timestamp, delivery, event, r.Header.Get("X-Hub-Signature-256")) {
+			writeError(w, http.StatusUnauthorized, "invalid_signature", "webhook signature is invalid")
 			return
 		}
 		job, err := mapGitHubWebhook(event, delivery, body)

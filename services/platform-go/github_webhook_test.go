@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,13 +23,19 @@ func (f webhookSubmitterFunc) SubmitOwned(job ReviewJob, key, _ string) (ReviewR
 
 func signedWebhookRequest(t *testing.T, event, delivery string, at time.Time, body string) *http.Request {
 	t.Helper()
-	mac := hmac.New(sha256.New, []byte(webhookSecret))
-	_, _ = mac.Write([]byte(body))
 	req := httptest.NewRequest(http.MethodPost, "/v1/webhooks/github", strings.NewReader(body))
-	req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	timestamp := strconvFormatInt(at.Unix())
+	req.Header.Set("X-Veriforge-Timestamp", timestamp)
 	req.Header.Set("X-GitHub-Delivery", delivery)
 	req.Header.Set("X-GitHub-Event", event)
+	mac := hmac.New(sha256.New, []byte(webhookSecret))
+	_, _ = mac.Write([]byte(body + "\n" + timestamp + "\n" + delivery + "\n" + event))
+	req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	return req
+}
+
+func strconvFormatInt(value int64) string {
+	return strconv.FormatInt(value, 10)
 }
 
 func testWebhookHandler(now time.Time) http.Handler {
@@ -57,19 +64,6 @@ func TestGitHubWebhookMapsPullRequestAndIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestGitHubWebhookAcceptsNativeDeliveryWithoutRelayTimestamp(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	req := signedWebhookRequest(t, "pull_request", "delivery-native", now, pullRequestPayload)
-	if req.Header.Get("X-Veriforge-Timestamp") != "" {
-		t.Fatal("test request unexpectedly uses a relay-only timestamp header")
-	}
-	rec := httptest.NewRecorder()
-	testWebhookHandler(now).ServeHTTP(rec, req)
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("native GitHub delivery status = %d, body = %s", rec.Code, rec.Body.String())
-	}
-}
-
 func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	tests := []struct {
@@ -78,6 +72,8 @@ func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) 
 		want   int
 	}{
 		{"bad signature", func(req *http.Request) { req.Header.Set("X-Hub-Signature-256", "sha256=00") }, http.StatusUnauthorized},
+		{"missing timestamp", func(req *http.Request) { req.Header.Del("X-Veriforge-Timestamp") }, http.StatusBadRequest},
+		{"metadata tampering", func(req *http.Request) { req.Header.Set("X-GitHub-Delivery", "delivery-tampered") }, http.StatusUnauthorized},
 		{"missing delivery", func(req *http.Request) { req.Header.Del("X-GitHub-Delivery") }, http.StatusBadRequest},
 		{"forbidden repository", func(req *http.Request) {}, http.StatusAccepted},
 	}
