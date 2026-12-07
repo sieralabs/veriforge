@@ -114,6 +114,9 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertEqual(redacted, "prefix Bearer [REDACTED] trailing prose")
         self.assertNotIn("abc$%^:opaque/value,", redacted)
 
+    def test_bearer_redaction_matches_bearer_like_labels(self):
+        self.assertEqual(redact_sensitive("api_bearer $secret"), "api_bearer [REDACTED]")
+
     def test_invalid_adapter_output_does_not_leak_or_cross_boundary(self):
         class Invalid:
             def review(self, job):
@@ -131,6 +134,10 @@ class ReviewPipelineTests(unittest.TestCase):
     def test_assignment_redaction_masks_decoded_escaped_quoted_value(self):
         redacted = redact_sensitive(r'password="a\"decoded-secret"')
         self.assertEqual(redacted, "password=[REDACTED]")
+
+    def test_assignment_redaction_allows_escaped_newlines_and_keeps_following_assignment(self):
+        value = "password=\"first\\\nsecond\" token=\"next-secret\""
+        self.assertEqual(redact_sensitive(value), "password=[REDACTED] token=[REDACTED]")
 
     def test_non_string_severity_is_non_retryable_invalid_output(self):
         class Invalid:

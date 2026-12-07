@@ -23,7 +23,10 @@ class ObservabilityTests(unittest.TestCase):
         self.assertEqual(redact("password=secret"), "password=[REDACTED]")
 
     def test_bearer_redaction_masks_non_token_alphabet_values(self):
-        self.assertEqual(redact("Authorization: Bearer abc$%^:opaque/value"), "Authorization: [REDACTED]")
+        self.assertEqual(redact("Bearer abc$%^:opaque/value"), "Bearer [REDACTED]")
+
+    def test_bearer_redaction_is_independent_of_authorization_header_masking(self):
+        self.assertEqual(redact("diagnostic Bearer abc$%^:opaque/value"), "diagnostic Bearer [REDACTED]")
 
     def test_metrics_snapshot_is_local_and_deterministic(self):
         metrics = Metrics()

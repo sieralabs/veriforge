@@ -78,6 +78,16 @@ class ProvenanceTests(unittest.TestCase):
         self.assertNotIn("abc$%^:opaque/value", decoded["command"])
         self.assertNotIn("decoded-secret", decoded["validation"]["details"])
 
+    def test_redaction_masks_escaped_newlines_without_consuming_following_assignment(self):
+        details = "password=\"first\\\nsecond\" token=\"next-secret\""
+        record = ProvenanceRecord.create(
+            commit_sha="0123456789abcdef0123456789abcdef01234567", tool="tool", tool_version="1",
+            command="run", environment={}, output={}, reproducer="run",
+            validation=ValidationResult("not_applicable", "not_run", details=details), artifact=b"x",
+            validator_decision="inconclusive",
+        )
+        self.assertEqual(record.validation.details, "password=[REDACTED] token=[REDACTED]")
+
     def test_redaction_preserves_evidence_reference_identity_in_structured_output(self):
         evidence_ref = "Bearer ev$%^/id"
         output = {"evidence_refs": [evidence_ref]}

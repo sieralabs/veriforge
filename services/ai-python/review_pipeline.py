@@ -49,13 +49,13 @@ _SENSITIVE_KEY = re.compile(
 _SENSITIVE_ASSIGNMENT = re.compile(
     r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
     r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
-    r"(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^\s,;]+)"
+    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
-# A standalone bearer credential is one contiguous non-whitespace value. Keep
-# the word boundary so ordinary prose such as ``notbearer token`` is untouched,
-# while consuming punctuation that may be part of an opaque credential.
-_BEARER = re.compile(r'''(?i)(\bbearer\s+)\S+''')
+# A bearer-like credential is one contiguous non-whitespace value. It may be
+# embedded in a diagnostic label (for example, ``api_bearer``), so no leading
+# word boundary is required; punctuation remains part of the opaque value.
+_BEARER = re.compile(r'''(?i)(bearer\s+)\S+''')
 
 
 def redact_sensitive(value: Any) -> Any:
