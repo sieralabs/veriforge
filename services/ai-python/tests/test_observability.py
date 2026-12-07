@@ -28,6 +28,14 @@ class ObservabilityTests(unittest.TestCase):
     def test_bearer_redaction_is_independent_of_authorization_header_masking(self):
         self.assertEqual(redact("diagnostic Bearer abc$%^:opaque/value"), "diagnostic Bearer [REDACTED]")
 
+    def test_bearer_redaction_preserves_whitespace_and_following_prose(self):
+        value = "before Bearer $secret, after prose\nnext=visible"
+        self.assertEqual(redact(value), "before Bearer [REDACTED] after prose\nnext=visible")
+
+    def test_assignment_redaction_decodes_escaped_quote_and_newline_boundaries(self):
+        value = r'password="a\"decoded-secret\nline" token=keep ordinary prose'
+        self.assertEqual(redact(value), "password=[REDACTED] token=[REDACTED] ordinary prose")
+
     def test_metrics_snapshot_is_local_and_deterministic(self):
         metrics = Metrics()
         metrics.inc("queue_depth", 2)
