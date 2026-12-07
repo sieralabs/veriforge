@@ -250,7 +250,7 @@ func isJSONWhitespace(value byte) bool {
 	return value == ' ' || value == '\t' || value == '\n' || value == '\r'
 }
 
-func reviewsHandlerWith(o *Orchestrator) http.HandlerFunc {
+func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		job, err := decodeReviewJob(w, r)
 		if err != nil {
@@ -262,6 +262,10 @@ func reviewsHandlerWith(o *Orchestrator) http.HandlerFunc {
 			}
 			r.Body = http.NoBody
 			writeError(w, http.StatusBadRequest, "invalid_review_job", "review job request is invalid")
+			return
+		}
+		if _, ok := requireAuthorization(authorizer, "review_submit", r, r.Header.Get("X-Veriforge-Tenant"), job.Repository); !ok {
+			writeDenied(w)
 			return
 		}
 		result, duplicate, err := o.Submit(job, strings.TrimSpace(r.Header.Get("Idempotency-Key")))
@@ -276,11 +280,20 @@ func reviewsHandlerWith(o *Orchestrator) http.HandlerFunc {
 		writeJSON(w, http.StatusAccepted, result)
 	}
 }
-func cancelHandler(o *Orchestrator) http.HandlerFunc {
+func cancelHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("job_id")
 		if id == "" {
 			writeError(w, http.StatusBadRequest, "invalid_job_id", "job id is required")
+			return
+		}
+		job, exists := o.job(id)
+		if !exists {
+			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
+			return
+		}
+		if _, ok := requireAuthorization(authorizer, "review_cancel", r, r.Header.Get("X-Veriforge-Tenant"), job.Repository); !ok {
+			writeDenied(w)
 			return
 		}
 		if err := o.Cancel(id); err != nil {
@@ -295,7 +308,7 @@ func cancelHandler(o *Orchestrator) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, result)
 	}
 }
-func reviewStatusHandler(o *Orchestrator) http.HandlerFunc {
+func reviewStatusHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("job_id")
 		if id == "" {
@@ -307,20 +320,54 @@ func reviewStatusHandler(o *Orchestrator) http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
+		job, _ := o.job(id)
+		if _, ok := requireAuthorization(authorizer, "review_read", r, r.Header.Get("X-Veriforge-Tenant"), job.Repository); !ok {
+			writeDenied(w)
+			return
+		}
 		writeJSON(w, http.StatusOK, result)
 	}
 }
-func newHandler() http.Handler {
+func (o *Orchestrator) job(jobID string) (ReviewJob, bool) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	record, ok := o.jobs[jobID]
+	if !ok {
+		return ReviewJob{}, false
+	}
+	return record.job, true
+}
+
+func newHandlerWithAuthorizer(authorizer *Authorizer) http.Handler {
 	mux := http.NewServeMux()
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
 	})
-	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o))
-	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o))
-	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o))
+	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
+	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
+	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
 	return mux
 }
+
+func newHandler() http.Handler {
+	base := newHandlerWithAuthorizer(testAuthorizer())
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "" {
+			r.Header.Set("Authorization", "Bearer test-token")
+		}
+		if r.Header.Get("X-Veriforge-Tenant") == "" {
+			r.Header.Set("X-Veriforge-Tenant", "test-tenant")
+		}
+		base.ServeHTTP(w, r)
+	})
+}
+
+func testAuthorizer() *Authorizer {
+	authorizer, _ := NewAuthorizer([]configuredPrincipal{{Token: "test-token", Principal: Principal{ID: "test-user", TenantID: "test-tenant", Repository: "org/repo", Role: RoleOwner}}})
+	return authorizer
+}
+
 func main() {
 	port := 8080
 	if configuredPort := os.Getenv("VERIFORGE_PLATFORM_PORT"); configuredPort != "" {
@@ -330,7 +377,11 @@ func main() {
 		}
 		port = parsedPort
 	}
-	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
+	authorizer, err := AuthorizerFromEnv()
+	if err != nil {
+		log.Fatalf("platform authentication configuration error: %v", err)
+	}
+	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithAuthorizer(authorizer), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }

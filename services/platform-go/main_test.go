@@ -204,3 +204,58 @@ func assertErrorResponse(t *testing.T, rec *httptest.ResponseRecorder, wantStatu
 		t.Fatalf("untyped or empty error envelope: %#v", envelope)
 	}
 }
+
+func TestAuthorizationDeniesMissingAndCrossTenantCredentials(t *testing.T) {
+	authorizer := testAuthorizer()
+	handler := newHandlerWithAuthorizer(authorizer)
+	body := `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`
+	for name, headers := range map[string]map[string]string{
+		"missing bearer": {},
+		"wrong token":    {"Authorization": "Bearer wrong-token", "X-Veriforge-Tenant": "test-tenant"},
+		"wrong tenant":   {"Authorization": "Bearer test-token", "X-Veriforge-Tenant": "other-tenant"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+			for key, value := range headers {
+				req.Header.Set(key, value)
+			}
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			assertErrorResponse(t, rec, http.StatusForbidden)
+		})
+	}
+	if records := authorizer.AuditRecords(); len(records) < 3 {
+		t.Fatalf("audit records = %d, want denied attempts recorded", len(records))
+	}
+	for _, record := range authorizer.AuditRecords() {
+		if strings.Contains(record.Principal, "wrong-token") || strings.Contains(record.TenantID, "wrong-token") {
+			t.Fatal("audit retained credential material")
+		}
+	}
+}
+
+func TestRoleAuthorizationDeniesReviewerCancellation(t *testing.T) {
+	authorizer, err := NewAuthorizer([]configuredPrincipal{
+		{Token: "reviewer-token", Principal: Principal{ID: "reviewer-1", TenantID: "tenant-1", Repository: "org/repo", Role: RoleReviewer}},
+		{Token: "service-token", Principal: Principal{ID: "svc-1", TenantID: "tenant-1", Repository: "org/repo", Role: RoleService}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandlerWithAuthorizer(authorizer)
+	body := `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer service-token")
+	req.Header.Set("X-Veriforge-Tenant", "tenant-1")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("submit status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	cancel := httptest.NewRequest(http.MethodPost, "/v1/reviews/job-1/cancel", nil)
+	cancel.Header.Set("Authorization", "Bearer reviewer-token")
+	cancel.Header.Set("X-Veriforge-Tenant", "tenant-1")
+	cancelRec := httptest.NewRecorder()
+	handler.ServeHTTP(cancelRec, cancel)
+	assertErrorResponse(t, cancelRec, http.StatusForbidden)
+}

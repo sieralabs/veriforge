@@ -30,7 +30,17 @@ SERVICE_DEFINITIONS = {
     "security": (["cargo", "run", "--locked"], ROOT / "services/security-rust", "VERIFORGE_SECURITY_PORT"),
 }
 SERVICES: dict[str, tuple[str, list[str], Path]] = {}
-SERVICE_ENV = {"security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"}}
+SERVICE_ENV = {
+    "platform": {
+        "GOTOOLCHAIN": "auto",
+        "VERIFORGE_PLATFORM_AUTH_IDENTITIES": (
+            '[{"token":"integration-platform-token","id":"integration-service",'
+            '"tenant_id":"integration-tenant","repository":"example/repository",'
+            '"role":"service"}]'
+        )
+    },
+    "security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"},
+}
 
 
 def allocate_ports(count: int, excluded: set[int] | None = None) -> list[int]:
@@ -312,11 +322,30 @@ class ServiceSmokeTests(unittest.TestCase):
 
     def test_platform_accepts_valid_job_and_returns_queued_result(self):
         status, payload = request_json(
-            f"{SERVICES['platform'][0]}/v1/reviews", "POST", VALID_JOB
+            f"{SERVICES['platform'][0]}/v1/reviews",
+            "POST",
+            VALID_JOB,
+            {
+                "Authorization": "Bearer integration-platform-token",
+                "X-Veriforge-Tenant": "integration-tenant",
+            },
         )
         self.assertEqual(status, 202)
         validate_instance("review-result.schema.json", payload)
         self.assertEqual(payload, {"job_id": "integration-job", "status": "queued", "findings": []})
+
+    def test_platform_denies_cross_tenant_service_request(self):
+        status, payload = request_json(
+            f"{SERVICES['platform'][0]}/v1/reviews",
+            "POST",
+            VALID_JOB,
+            {
+                "Authorization": "Bearer integration-platform-token",
+                "X-Veriforge-Tenant": "other-tenant",
+            },
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(payload["error"]["code"], "forbidden")
 
     def test_ai_accepts_valid_job_and_returns_completed_result(self):
         status, payload = request_json(f"{SERVICES['ai'][0]}/v1/analyze", "POST", VALID_JOB)
@@ -328,6 +357,9 @@ class ServiceSmokeTests(unittest.TestCase):
         for name in ("platform", "ai"):
             request = Request(f"{SERVICES[name][0]}/v1/{'reviews' if name == 'platform' else 'analyze'}", data=b"not-json", method="POST")
             request.add_header("Content-Type", "application/json")
+            if name == "platform":
+                request.add_header("Authorization", "Bearer integration-platform-token")
+                request.add_header("X-Veriforge-Tenant", "integration-tenant")
             with self.subTest(service=name):
                 try:
                     with urlopen(request, timeout=3) as response:
