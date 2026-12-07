@@ -21,7 +21,7 @@ use std::{
 };
 
 #[cfg(unix)]
-use std::os::fd::{FromRawFd, RawFd};
+use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 
 #[cfg(not(unix))]
 use std::fs::OpenOptions;
@@ -31,6 +31,7 @@ pub const DEFAULT_MAX_WALL: Duration = Duration::from_secs(60);
 pub const DEFAULT_MAX_MEMORY_BYTES: u64 = 256 * 1024 * 1024;
 pub const DEFAULT_MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 const CLEANUP_GRACE: Duration = Duration::from_millis(100);
+static NEXT_ARTIFACT_ID: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandSpec {
@@ -172,8 +173,17 @@ impl ArtifactDir {
         validate_artifact_parent(parent)?;
         #[cfg(unix)]
         let parent_fd = open_directory(parent)?;
-        for attempt in 0..100u32 {
-            let name = format!("run-{attempt}");
+        let mut attempt = 0u32;
+        loop {
+            let name = if attempt < 100 {
+                format!("run-{attempt}")
+            } else {
+                format!(
+                    "run-{}-{}",
+                    std::process::id(),
+                    NEXT_ARTIFACT_ID.fetch_add(1, Ordering::Relaxed)
+                )
+            };
             #[cfg(unix)]
             {
                 let name_c = std::ffi::CString::new(name.as_str()).expect("run name has no NUL");
@@ -195,6 +205,7 @@ impl ArtifactDir {
                         dir_fd,
                     });
                 } else if io::Error::last_os_error().kind() == io::ErrorKind::AlreadyExists {
+                    attempt = attempt.saturating_add(1);
                     continue;
                 } else {
                     return Err(io::Error::last_os_error().into());
@@ -208,17 +219,14 @@ impl ArtifactDir {
                             path: Some(parent.join(&name)),
                         })
                     }
-                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                        attempt = attempt.saturating_add(1);
+                        continue;
+                    }
                     Err(e) => return Err(e.into()),
                 }
             }
         }
-        #[cfg(unix)]
-        close_fd(parent_fd);
-        Err(BoundaryError::Io(io::Error::new(
-            io::ErrorKind::AlreadyExists,
-            "could not allocate artifact directory",
-        )))
     }
     pub fn path(&self) -> &Path {
         self.path.as_deref().expect("artifact directory is active")
@@ -361,6 +369,18 @@ fn close_fd(fd: RawFd) {
     }
 }
 
+#[cfg(unix)]
+fn set_nonblocking(fd: RawFd) -> Result<(), BoundaryError> {
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    if unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    Ok(())
+}
+
 fn validate_artifact_parent(parent: &Path) -> Result<(), BoundaryError> {
     if !parent.is_absolute() {
         return Err(BoundaryError::InvalidArtifactPath(
@@ -446,6 +466,8 @@ pub fn execute(
     policy.validate(command)?;
     let artifacts = ArtifactDir::new(artifacts_parent)?;
     let mut child = spawn(command, &checkout, policy.limits, env)?;
+    let started = Instant::now();
+    let deadline = started + policy.limits.wall;
     let stdout = child
         .stdout
         .take()
@@ -456,20 +478,24 @@ pub fn execute(
         .ok_or_else(|| io::Error::other("stderr pipe missing"))?;
     let total = Arc::new(AtomicUsize::new(0));
     let exceeded = Arc::new(AtomicBool::new(false));
+    #[cfg(unix)]
+    set_nonblocking(stdout.as_raw_fd())?;
+    #[cfg(unix)]
+    set_nonblocking(stderr.as_raw_fd())?;
     let stdout_reader = start_reader(
         stdout,
         policy.limits.output_bytes,
         Arc::clone(&total),
         Arc::clone(&exceeded),
+        deadline,
     );
     let stderr_reader = start_reader(
         stderr,
         policy.limits.output_bytes,
         Arc::clone(&total),
         Arc::clone(&exceeded),
+        deadline,
     );
-    let started = Instant::now();
-    let deadline = started + policy.limits.wall;
     let mut timed_out = false;
     let mut status = None;
     let mut tree_terminated = false;
@@ -512,7 +538,7 @@ pub fn execute(
         thread::sleep(Duration::from_millis(5));
     }
     let status = status.ok_or(BoundaryError::TimedOut)?;
-    let (stdout, stderr) = join_readers(stdout_reader, stderr_reader, deadline + CLEANUP_GRACE)?;
+    let (stdout, stderr) = join_readers(stdout_reader, stderr_reader, deadline)?;
     if exceeded.load(Ordering::Acquire) {
         return Err(BoundaryError::OutputLimitExceeded);
     }
@@ -541,6 +567,7 @@ fn start_reader<R: Read + Send + 'static>(
     max: usize,
     total: Arc<AtomicUsize>,
     exceeded: Arc<AtomicBool>,
+    deadline: Instant,
 ) -> thread::JoinHandle<ReaderResult> {
     thread::spawn(move || {
         let mut data = Vec::new();
@@ -557,6 +584,12 @@ fn start_reader<R: Read + Send + 'static>(
                     data.extend_from_slice(&buffer[..count]);
                 }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    if Instant::now() >= deadline {
+                        return ReaderResult { data, error: None };
+                    }
+                    thread::sleep(Duration::from_millis(1));
+                }
                 Err(error) => {
                     return ReaderResult {
                         data,
@@ -919,6 +952,50 @@ mod tests {
         .unwrap();
         assert_eq!(success_result.artifacts.file_name().unwrap(), "run-0");
         fs::remove_dir_all(success_result.artifacts).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn descendant_held_pipes_do_not_extend_wall_deadline() {
+        let root = std::env::temp_dir().join(format!("vf-reader-deadline-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv("sh", ["-c", "sleep 2 & exit 0"]);
+        let mut p = policy(command.clone());
+        p.network = NetworkPolicy::Allow;
+        p.limits.wall = Duration::from_millis(40);
+        let started = Instant::now();
+        let result = execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()).unwrap();
+        assert_eq!(result.status, Some(0));
+        assert!(started.elapsed() < Duration::from_millis(300));
+        fs::remove_dir_all(result.artifacts).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn artifact_allocator_falls_back_after_legacy_slots_are_occupied() {
+        let root = std::env::temp_dir().join(format!("vf-artifact-slots-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        for attempt in 0..100 {
+            fs::create_dir_all(artifacts.join(format!("run-{attempt}"))).unwrap();
+        }
+        let command = CommandSpec::argv("printf", ["ok"]);
+        let result = execute(
+            &checkout,
+            &command,
+            &policy(command.clone()),
+            &artifacts,
+            &BTreeMap::new(),
+        )
+        .unwrap();
+        assert_ne!(result.artifacts.file_name().unwrap(), "run-0");
+        assert!(result.artifacts.join("stdout.log").exists());
         fs::remove_dir_all(root).unwrap();
     }
 
