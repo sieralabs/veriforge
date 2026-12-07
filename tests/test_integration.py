@@ -148,7 +148,15 @@ def wait_for_readiness(
         for name, process in processes.items():
             returncode = process.poll()
             if returncode is not None:
-                raise RuntimeError(f"{name} service exited before readiness completed: {returncode}")
+                stderr = getattr(process, "stderr", None)
+                detail = ""
+                if stderr is not None:
+                    raw = stderr.read()
+                    if raw:
+                        if isinstance(raw, bytes):
+                            raw = raw.decode("utf-8", errors="replace")
+                        detail = f"; stderr: {raw.strip()}"
+                raise RuntimeError(f"{name} service exited before readiness completed: {returncode}{detail}")
         for name in tuple(pending):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -166,7 +174,15 @@ def wait_for_readiness(
     for name, process in processes.items():
         returncode = process.poll()
         if returncode is not None:
-            raise RuntimeError(f"{name} service exited before readiness completed: {returncode}")
+            stderr = getattr(process, "stderr", None)
+            detail = ""
+            if stderr is not None:
+                raw = stderr.read()
+                if raw:
+                    if isinstance(raw, bytes):
+                        raw = raw.decode("utf-8", errors="replace")
+                    detail = f"; stderr: {raw.strip()}"
+            raise RuntimeError(f"{name} service exited before readiness completed: {returncode}{detail}")
 
 
 def process_group_exists(pgid: int) -> bool:
@@ -236,6 +252,8 @@ def terminate_process_groups(
         else:
             should_escalate = process_group_exists(process.pid)
         if not should_escalate:
+            if process.stderr is not None:
+                process.stderr.close()
             continue
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -247,6 +265,8 @@ def terminate_process_groups(
             pass
         if not wait_for_process_group_exit(process.pid, grace_seconds):
             unresolved.append(process.pid)
+        if process.stderr is not None:
+            process.stderr.close()
     return unresolved
 
 
@@ -273,9 +293,9 @@ class ServiceSmokeTests(unittest.TestCase):
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
-                    env={**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name]},
+                    env={"GOTOOLCHAIN": "auto", **os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name]},
                     stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
                     start_new_session=True,
                 )
             wait_for_readiness(cls.processes, HARNESS_TIMEOUT_SECONDS)

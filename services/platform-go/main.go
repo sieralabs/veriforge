@@ -504,8 +504,11 @@ func (o *Orchestrator) delete(jobID string) {
 }
 
 func newHandlerWithAuthorizer(authorizer *Authorizer) http.Handler {
+	return newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 3}), authorizer)
+}
+
+func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Handler {
 	mux := http.NewServeMux()
-	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
 	})
@@ -518,6 +521,33 @@ func newHandlerWithAuthorizer(authorizer *Authorizer) http.Handler {
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWith(o, githubWebhookConfigFromEnv()))
 	return observeMiddleware(platformMetrics, mux)
+}
+
+func orchestratorFromEnv() (*Orchestrator, error) {
+	path := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_STATE_PATH"))
+	if path == "" {
+		return NewOrchestrator(RetryPolicy{MaxAttempts: 3}), nil
+	}
+	maxJobs := 1000
+	if value := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_MAX_JOBS")); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 {
+			return nil, errors.New("VERIFORGE_PLATFORM_MAX_JOBS must be a positive integer")
+		}
+		maxJobs = parsed
+	}
+	retention := time.Duration(0)
+	if value := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_RETENTION")); value != "" {
+		parsed, err := time.ParseDuration(value)
+		if err != nil || parsed < 0 {
+			return nil, errors.New("VERIFORGE_PLATFORM_RETENTION must be a non-negative duration")
+		}
+		retention = parsed
+	}
+	return NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{
+		MaxJobs:   maxJobs,
+		Retention: retention,
+	})
 }
 func newHandler() http.Handler {
 	a, _ := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{Token: "test-token", Principal: Principal{ID: "test-user", TenantID: "test-tenant", Repository: "org/repo", Role: RoleOwner}}}, defaultTenantQuota)
@@ -545,7 +575,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("platform authentication configuration error: %v", err)
 	}
-	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithAuthorizer(authorizer), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
+	orchestrator, err := orchestratorFromEnv()
+	if err != nil {
+		log.Fatalf("platform lifecycle configuration error: %v", err)
+	}
+	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestrator(orchestrator, authorizer), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }

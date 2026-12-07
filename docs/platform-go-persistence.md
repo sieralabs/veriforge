@@ -39,7 +39,7 @@ Schema changes must be additive where possible. On a breaking change, add a migr
 
 ## Integration points
 
-- Wire `NewPersistentOrchestrator` from the platform service bootstrap only when a configured state path is present; retain `NewOrchestrator` for current dogfood.
+- Production bootstrap wires `NewPersistentOrchestrator` when `VERIFORGE_PLATFORM_STATE_PATH` is set; `VERIFORGE_PLATFORM_MAX_JOBS` (default `1000`) and `VERIFORGE_PLATFORM_RETENTION` (a Go duration, default `0`) tune the file-backed queue. Without the explicit state path, startup retains the process-local orchestrator for dogfood compatibility.
 - Worker code should use `Claim`, pass the returned token to `Complete`/`Fail`, and treat stale-token errors as non-publishable work.
 - Expose queue-full and stale-token errors through the existing structured error envelope when HTTP worker/admin routes are added.
 - This change intentionally does not alter shared JSON contracts or introduce tenant/authorization semantics; those remain deployment-boundary responsibilities.

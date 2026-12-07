@@ -6,9 +6,32 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestOrchestratorFromEnvUsesDurableStoreOnlyWhenConfigured(t *testing.T) {
+	t.Setenv("VERIFORGE_PLATFORM_STATE_PATH", "")
+	processLocal, err := orchestratorFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if processLocal.store != nil {
+		t.Fatal("empty state path must retain process-local orchestration")
+	}
+
+	statePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	t.Setenv("VERIFORGE_PLATFORM_STATE_PATH", statePath)
+	t.Setenv("VERIFORGE_PLATFORM_MAX_JOBS", "7")
+	durable, err := orchestratorFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if durable.store == nil || durable.store.path != statePath || durable.store.options.MaxJobs != 7 {
+		t.Fatalf("unexpected durable bootstrap: %#v", durable.store)
+	}
+}
 
 func TestReviewRouteAcceptsValidJobsAndReturnsTypedResult(t *testing.T) {
 	for _, mode := range []string{"review", "security", "qa"} {
