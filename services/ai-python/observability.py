@@ -23,7 +23,7 @@ _DIGEST_AUTHORIZATION = re.compile(
     r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
 )
 _AUTHORIZATION = re.compile(
-    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;}]+(?:\s+[^\s,;}]+)?)'''
+    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?:(?:bearer|basic|token|negotiate|oauth)\s+)?[^\s,;}]+)'''
 )
 _BEARER = re.compile(r"(?i)(bearer\s+)\S+")
 MAX_LATENCY_OBSERVATIONS = 256

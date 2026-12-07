@@ -51,8 +51,13 @@ _SENSITIVE_ASSIGNMENT = re.compile(
     r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
     r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
 )
+_DIGEST_AUTHORIZATION = re.compile(
+    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
+    r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
+    r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
+)
 _AUTHORIZATION = re.compile(
-    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;}]+(?:\s+[^\s,;}]+)?)'''
+    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?:(?:bearer|basic|token|negotiate|oauth)\s+)?[^\s,;}]+)'''
 )
 # A bearer-like credential is one contiguous non-whitespace value. It may be
 # embedded in a diagnostic label (for example, ``api_bearer``), so no leading
@@ -78,7 +83,8 @@ def redact_sensitive(value: Any) -> Any:
                 return f"{prefix}{credential[:1]}[REDACTED]{credential[:1]}"
             return f"{prefix}[REDACTED]"
 
-        result = _AUTHORIZATION.sub(mask_authorization, value)
+        result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
+        result = _AUTHORIZATION.sub(mask_authorization, result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
         return _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
     return value

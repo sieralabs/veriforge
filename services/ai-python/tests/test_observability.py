@@ -56,6 +56,24 @@ class ObservabilityTests(unittest.TestCase):
         )
         self.assertEqual(redact(value), "Authorization: [REDACTED]; ordinary text")
 
+    def test_authorization_does_not_consume_following_sensitive_assignments(self):
+        cases = (
+            (
+                "Authorization=Bearer bearer-secret, authToken=token-secret ordinary suffix",
+                "Authorization=[REDACTED], authToken=[REDACTED] ordinary suffix",
+            ),
+            (
+                "Authorization=Basic basic-secret authToken=token-secret ordinary suffix",
+                "Authorization=[REDACTED] authToken=[REDACTED] ordinary suffix",
+            ),
+        )
+        for value, expected in cases:
+            redacted = redact(value)
+            self.assertEqual(redacted, expected)
+            self.assertNotIn("bearer-secret", redacted)
+            self.assertNotIn("basic-secret", redacted)
+            self.assertNotIn("token-secret", redacted)
+
     def test_quoted_auth_token_assignment_is_redacted_without_hiding_ordinary_text(self):
         self.assertEqual(
             redact('diagnostic {"authToken": "quoted-secret", "ordinary": "visible"}'),

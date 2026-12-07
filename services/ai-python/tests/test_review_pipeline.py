@@ -113,6 +113,28 @@ class ReviewPipelineTests(unittest.TestCase):
             '"Authorization": "[REDACTED]" Authorization=[REDACTED] ordinary authorizationist: visible',
         )
 
+    def test_redaction_does_not_consume_following_sensitive_assignments(self):
+        cases = (
+            (
+                "Authorization=Bearer bearer-secret, authToken=token-secret ordinary suffix",
+                "Authorization=[REDACTED], authToken=[REDACTED] ordinary suffix",
+            ),
+            (
+                "Authorization=Basic basic-secret authToken=token-secret ordinary suffix",
+                "Authorization=[REDACTED] authToken=[REDACTED] ordinary suffix",
+            ),
+        )
+        for value, expected in cases:
+            redacted = redact_sensitive(value)
+            self.assertEqual(redacted, expected)
+            self.assertNotIn("bearer-secret", redacted)
+            self.assertNotIn("basic-secret", redacted)
+            self.assertNotIn("token-secret", redacted)
+
+    def test_redaction_masks_complete_digest_authorization_values(self):
+        value = 'Authorization: Digest username="Mufasa", realm="test", nonce="abc", response="deadbeef"; ordinary text'
+        self.assertEqual(redact_sensitive(value), "Authorization: [REDACTED]; ordinary text")
+
     def test_redaction_masks_quoted_auth_token_diagnostic_assignments(self):
         self.assertEqual(
             redact_sensitive('diagnostic {"authToken": "quoted-secret", "ordinary": "visible"}'),
