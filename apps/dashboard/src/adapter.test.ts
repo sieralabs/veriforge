@@ -57,6 +57,13 @@ describe('dashboard adapter contract', () => {
     expect((fetchImpl.mock.calls[0][1] as RequestInit).signal).toBe(controller.signal)
   })
 
+  it('blocks redirects instead of following a different service origin', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([job]), { status: 200 }))
+    const adapter = createHttpAdapter({ baseUrl: 'https://api.example.test', listPath: '/reviews', fetchImpl })
+    await adapter.listJobs()
+    expect((fetchImpl.mock.calls[0][1] as RequestInit).redirect).toBe('error')
+  })
+
   it('maps auth failures to a safe adapter error', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('unauthorized', { status: 401 }))
     await expect(createHttpAdapter({ baseUrl: 'https://api.example.test', listPath: '/reviews', fetchImpl }).listJobs()).rejects.toMatchObject({ code: 'auth_required', message: 'Sign-in is required to view review jobs.' })
@@ -73,6 +80,12 @@ describe('dashboard adapter contract', () => {
   it('does not invent a list endpoint when live config omits one', async () => {
     const adapter = createConfiguredAdapter({ VITE_VERIFORGE_DASHBOARD_ADAPTER: 'live', VITE_VERIFORGE_API_BASE_URL: 'https://api.example.test' })
     await expect(adapter.listJobs()).rejects.toMatchObject({ code: 'contract_unwired' })
+  })
+
+  it('defers an absent live base URL to the visible adapter error path', async () => {
+    const adapter = createConfiguredAdapter({ VITE_VERIFORGE_DASHBOARD_ADAPTER: 'live' })
+    expect(adapter.source).toBe('http')
+    await expect(adapter.listJobs()).rejects.toMatchObject({ code: 'contract_unwired', message: 'Live dashboard service configuration is not available until its backend contract is published.' })
   })
 
   it('keeps demo mode opt-in to live configuration', async () => {
