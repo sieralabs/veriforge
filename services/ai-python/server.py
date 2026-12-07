@@ -7,6 +7,7 @@ import logging
 import math
 import os
 import socket
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -95,12 +96,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
         try:
-            length_header = self.headers.get("Content-Length")
-            if length_header is None:
+            length_headers = self.headers.get_all("Content-Length", [])
+            if len(length_headers) != 1:
                 raise InvalidReviewJob("missing content length")
-            length = int(length_header)
-            if length < 0:
+            length_header = length_headers[0]
+            if not length_header or any(char < "0" or char > "9" for char in length_header):
                 raise InvalidReviewJob("invalid content length")
+            length = int(length_header)
             if length > MAX_BODY_BYTES:
                 self.send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "request too large"})
                 return
@@ -119,6 +121,25 @@ class Handler(BaseHTTPRequestHandler):
 
 class RequestTimeoutHTTPServer(ThreadingHTTPServer):
     request_timeout = 10.0
+    max_workers = 32
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self._concurrency_slots = threading.BoundedSemaphore(self.max_workers)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request: socket.socket, client_address: Any) -> None:
+        self._concurrency_slots.acquire()
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._concurrency_slots.release()
+            raise
+
+    def process_request_thread(self, request: socket.socket, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._concurrency_slots.release()
 
     def get_request(self) -> tuple[socket.socket, Any]:
         request, client_address = super().get_request()

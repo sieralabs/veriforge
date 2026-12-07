@@ -132,8 +132,37 @@ class HTTPTests(unittest.TestCase):
                 if not chunk:
                     break
                 response += chunk
-        self.assertIn(b"HTTP/1.0 413 Request Entity Too Large", response)
-        self.assertIn(b'{"error":"request too large"}', response)
+        status_line, _, response_body = response.partition(b"\r\n\r\n")
+        self.assertEqual(int(status_line.split()[1]), 413)
+        self.assertIn(b'{"error":"request too large"}', response_body)
+
+    def test_duplicate_content_length_headers_are_rejected_even_when_identical(self):
+        body = json.dumps(VALID_JOB).encode()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+            connection.sendall(
+                (
+                    "POST /v1/analyze HTTP/1.1\r\n"
+                    "Host: 127.0.0.1\r\n"
+                    f"Content-Length: {len(body)}\r\n"
+                    f"Content-Length: {len(body)}\r\n"
+                    "\r\n"
+                ).encode()
+                + body
+            )
+            response = connection.recv(4096)
+        self.assertEqual(int(response.split(b" ", 2)[1]), 400)
+        self.assertIn(b'{"error":"invalid review job"}', response)
+
+    def test_content_length_must_use_ascii_digits(self):
+        status, payload = self.request(
+            "POST", "/v1/analyze", b"{}", {"Content-Length": "２"}
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload, {"error": "invalid review job"})
+
+    def test_server_has_bounded_concurrency_slots(self):
+        self.assertEqual(self.server.max_workers, 32)
+        self.assertEqual(self.server._concurrency_slots._value, 32)
 
     def test_unknown_route_is_not_found(self):
         status, payload = self.request("POST", "/v1/unknown", b"{}", {"Content-Length": "2"})
