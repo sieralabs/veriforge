@@ -166,3 +166,46 @@ func TestWebhookOwnedJobUsesTenantForStatusAndCancel(t *testing.T) {
 		t.Fatalf("owner = %q, present %v", owner, ok)
 	}
 }
+
+func TestStatusAuthenticatesBeforeLookup(t *testing.T) {
+	a, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{{
+		Token: "owner-secret", Principal: Principal{ID: "owner", TenantID: "tenant-a", Repository: "org/repo", Role: RoleOwner},
+	}}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHandlerWithAuthorizer(a)
+	cases := []struct {
+		name, token, tenant string
+	}{
+		{name: "missing credentials"},
+		{name: "wrong tenant", token: "owner-secret", tenant: "tenant-b"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/v1/reviews/secret-job", nil)
+			if tc.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tc.token)
+				req.Header.Set("X-Veriforge-Tenant", tc.tenant)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), "job_not_found") {
+				t.Fatalf("status = %d body = %s; existence leaked", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestCallerSuppliedJobIDCannotBlockAnotherTenant(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{})
+	job := testJob()
+	if _, _, err := o.SubmitOwned(job, "tenant-a-key", "tenant-a"); err != nil {
+		t.Fatal(err)
+	}
+	other := job
+	other.CommitSHA = "fedcba9876543"
+	if _, duplicate, err := o.SubmitOwned(other, "tenant-b-key", "tenant-b"); !errors.Is(err, errTenantOwnership) || duplicate {
+		t.Fatalf("cross-tenant caller ID = duplicate %v err %v", duplicate, err)
+	}
+}

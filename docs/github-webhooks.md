@@ -1,12 +1,12 @@
 # GitHub webhook integration
 
-`POST /v1/webhooks/github` accepts native GitHub deliveries directly. It reads at most 1 MiB and verifies `X-Hub-Signature-256` with constant-time HMAC-SHA256 over the exact raw request body, as GitHub documents. `X-GitHub-Delivery` and `X-GitHub-Event` are required routing/deduplication metadata, but are not treated as signed freshness or authenticity claims. Replay protection uses the authenticated body digest as the idempotency key, with tenant ownership and bounded terminal retention supplied by the orchestrator.
+`POST /v1/webhooks/github` accepts native GitHub deliveries directly. It reads at most 1 MiB and verifies `X-Hub-Signature-256` with constant-time HMAC-SHA256 over the exact raw request body, as GitHub documents. `X-GitHub-Delivery` and `X-GitHub-Event` are required routing and deduplication metadata, but are not treated as signed freshness or authenticity claims. Idempotency is scoped to the authenticated delivery ID and event: retrying one delivery returns its existing job, while a distinct delivery with identical body is admitted as a distinct job because the job fingerprint includes the delivery-derived job ID. Production admission uses the same configured tenant quota reservation as authenticated submissions; it does not create an unbounded webhook queue.
 
 An optional trusted-relay mode may be enabled in code with `TrustedRelayFreshness`. Only that explicitly configured mode accepts `X-Veriforge-Timestamp` and verifies the private relay envelope over body, timestamp, delivery, and event. The public/native GitHub path does not require or invent this header. No relay is assumed by the default environment configuration.
 
 Repository authorization is an explicit allowlist configured by `VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`; an empty allowlist denies all webhook events. `VERIFORGE_GITHUB_WEBHOOK_TENANT` is required and binds every webhook-created job to one tenant. Authentication failures return `401`, authorization failures return `403`, unsupported events return `400`, and body-limit failures return `413`.
 
-Only `pull_request` actions `opened`, `reopened`, and `synchronize`, plus `check_run` actions `requested` and `rerequested`, are accepted. A first accepted delivery returns `202` with status `queued`; the same authenticated body returns `200`. `202` means durable/in-memory admission to the queue contract, not execution or completed review.
+Only `pull_request` actions `opened`, `reopened`, and `synchronize`, plus `check_run` actions `requested` and `rerequested`, are accepted. A first accepted delivery returns `202` with status `queued`; a retry with the same event and delivery ID returns `200`; a distinct delivery with the same body also returns `202` when tenant quota permits. `202` means durable/in-memory admission to the queue contract, not execution or completed review.
 
 ## Queue contract and worker limitation
 

@@ -293,7 +293,7 @@ class ServiceSmokeTests(unittest.TestCase):
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
-                    env={"GOTOOLCHAIN": "auto", **os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name]},
+                    env={**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name], "GOTOOLCHAIN": "auto"},
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.PIPE,
                     start_new_session=True,

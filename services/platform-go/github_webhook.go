@@ -12,7 +12,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -36,6 +35,7 @@ type GitHubWebhookConfig struct {
 // be tested without coupling adapter tests to Orchestrator internals.
 type githubWebhookSubmitter interface {
 	SubmitOwned(ReviewJob, string, string) (ReviewResult, bool, error)
+	SubmitOwnedWithReservation(ReviewJob, string, string, func() bool) (ReviewResult, bool, error)
 }
 
 type githubWebhookEvent struct {
@@ -60,32 +60,6 @@ type githubWebhookEvent struct {
 			Number int `json:"number"`
 		} `json:"pull_requests"`
 	} `json:"check_run"`
-}
-
-type webhookDeliveryStore struct {
-	mu   sync.Mutex
-	seen map[string]time.Time
-}
-
-func newWebhookDeliveryStore() *webhookDeliveryStore {
-	return &webhookDeliveryStore{seen: make(map[string]time.Time)}
-}
-
-// claim returns false for a currently retained delivery. A key is only claimed
-// after the downstream submission succeeds, so 5xx responses are retryable.
-func (s *webhookDeliveryStore) claim(key string, now time.Time, retention time.Duration) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for existing, at := range s.seen {
-		if now.Sub(at) >= retention {
-			delete(s.seen, existing)
-		}
-	}
-	if _, exists := s.seen[key]; exists {
-		return false
-	}
-	s.seen[key] = now
-	return true
 }
 
 func verifyNativeGitHubSignature(secret, body []byte, header string) bool {
@@ -194,8 +168,17 @@ func mapGitHubWebhook(event, delivery string, body []byte) (ReviewJob, error) {
 }
 
 func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConfig) http.HandlerFunc {
+	return githubWebhookHandlerWithAdmission(o, config, nil, nil)
+}
+
+func githubWebhookHandlerWithAuthorizer(o githubWebhookSubmitter, authorizer *Authorizer, config GitHubWebhookConfig) http.HandlerFunc {
+	return githubWebhookHandlerWithAdmission(o, config, func(tenant, repository string) bool {
+		return authorizer.ReserveWebhook(tenant, repository)
+	}, authorizer.Release)
+}
+
+func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWebhookConfig, reserve func(string, string) bool, release func(string)) http.HandlerFunc {
 	config = config.normalize()
-	store := newWebhookDeliveryStore()
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "webhook requires POST")
@@ -242,10 +225,27 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 			writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant ownership is not configured")
 			return
 		}
-		digest := sha256.Sum256(body)
-		idempotencyKey := "github:body:" + hex.EncodeToString(digest[:])
-		result, duplicate, err := o.SubmitOwned(job, idempotencyKey, config.TenantID)
+		// Delivery IDs identify GitHub deliveries. The body may legitimately be
+		// identical across distinct deliveries, so dedupe by delivery rather than
+		// by body digest; this keeps the delivery-derived job fingerprint coherent.
+		idempotencyKey := "github:delivery:" + event + ":" + delivery
+		reserved := false
+		result, duplicate, err := o.SubmitOwnedWithReservation(job, idempotencyKey, config.TenantID, func() bool {
+			if reserve == nil {
+				reserved = true // direct adapter tests use an intentionally unconfigured queue
+				return true
+			}
+			reserved = reserve(config.TenantID, job.Repository)
+			return reserved
+		})
+		if err != nil && reserved && release != nil {
+			release(config.TenantID)
+		}
 		if err != nil {
+			if errors.Is(err, errTenantQuotaExceeded) || errors.Is(err, errTenantOwnership) {
+				writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant admission is not authorized")
+				return
+			}
 			// A conflicting delivery key is permanent; downstream failures are retryable.
 			if strings.Contains(err.Error(), "idempotency key") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
@@ -254,7 +254,7 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 			writeError(w, http.StatusServiceUnavailable, "webhook_retryable", "webhook could not be queued; retry with the same delivery id")
 			return
 		}
-		if duplicate || !store.claim(delivery+":"+event, config.Clock(), 24*time.Hour) {
+		if duplicate {
 			writeJSON(w, http.StatusOK, result)
 			return
 		}

@@ -21,6 +21,10 @@ func (f webhookSubmitterFunc) SubmitOwned(job ReviewJob, key, _ string) (ReviewR
 	return f(job, key)
 }
 
+func (f webhookSubmitterFunc) SubmitOwnedWithReservation(job ReviewJob, key, tenant string, _ func() bool) (ReviewResult, bool, error) {
+	return f.SubmitOwned(job, key, tenant)
+}
+
 func signedWebhookRequest(t *testing.T, event, delivery string, at time.Time, body string) *http.Request {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/v1/webhooks/github", strings.NewReader(body))
@@ -162,7 +166,55 @@ func TestGitHubWebhookReturns503WhenQueueSubmissionFails(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("queue failure status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	if submitted.Repository != "org/repo" || submittedKey != "github:body:"+webhookBodyDigest(pullRequestPayload) {
+	if submitted.Repository != "org/repo" || submittedKey != "github:delivery:pull_request:delivery-queue-failure" {
 		t.Fatalf("submission = %#v, key = %q", submitted, submittedKey)
+	}
+}
+
+func TestGitHubWebhookSameBodyDifferentDeliveriesAreDistinctJobs(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	h := githubWebhookHandlerWith(NewOrchestrator(RetryPolicy{}), GitHubWebhookConfig{
+		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github", TrustedRelayFreshness: true,
+	})
+	first := httptest.NewRecorder()
+	h.ServeHTTP(first, signedWebhookRequest(t, "pull_request", "delivery-a", now, pullRequestPayload))
+	second := httptest.NewRecorder()
+	h.ServeHTTP(second, signedWebhookRequest(t, "pull_request", "delivery-b", now, pullRequestPayload))
+	if first.Code != http.StatusAccepted || second.Code != http.StatusAccepted {
+		t.Fatalf("same-body deliveries = %d and %d; want two admissions", first.Code, second.Code)
+	}
+	if strings.Contains(second.Body.String(), "idempotency_conflict") {
+		t.Fatal("distinct delivery was treated as an idempotency conflict")
+	}
+}
+
+func TestNativeGitHubWebhookUsesTenantQuota(t *testing.T) {
+	a, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{{
+		Token: "webhook-identity", Principal: Principal{ID: "github", TenantID: "tenant-github", Repository: "org/repo", Role: RoleService},
+	}}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1_700_000_000, 0)
+	h := githubWebhookHandlerWithAuthorizer(NewOrchestrator(RetryPolicy{}), a, GitHubWebhookConfig{
+		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github",
+	})
+	native := func(delivery string) *http.Request {
+		req := httptest.NewRequest(http.MethodPost, "/v1/webhooks/github", strings.NewReader(pullRequestPayload))
+		req.Header.Set("X-GitHub-Delivery", delivery)
+		req.Header.Set("X-GitHub-Event", "pull_request")
+		mac := hmac.New(sha256.New, []byte(webhookSecret))
+		_, _ = mac.Write([]byte(pullRequestPayload))
+		req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		return req
+	}
+	first := httptest.NewRecorder()
+	h.ServeHTTP(first, native("native-quota-a"))
+	second := httptest.NewRecorder()
+	h.ServeHTTP(second, native("native-quota-b"))
+	if first.Code != http.StatusAccepted || second.Code != http.StatusForbidden {
+		t.Fatalf("native quota statuses = %d and %d; want 202 then 403", first.Code, second.Code)
 	}
 }

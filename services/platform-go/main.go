@@ -431,18 +431,24 @@ func reviewStatusHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFu
 			writeError(w, http.StatusBadRequest, "invalid_job_id", "job id is required")
 			return
 		}
+		principal, authenticated := authorizer.Authenticate(r)
+		requestedTenant := r.Header.Get("X-Veriforge-Tenant")
+		if !authenticated || principal.TenantID != requestedTenant {
+			writeDenied(w)
+			return
+		}
 		result, ok := o.Get(id)
 		if !ok {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
-		ownerTenant, _ := o.owner(id)
-		if ownerTenant != r.Header.Get("X-Veriforge-Tenant") {
+		ownerTenant, owned := o.owner(id)
+		if !owned || ownerTenant != requestedTenant {
 			writeDenied(w)
 			return
 		}
 		job, _ := o.job(id)
-		if _, ok := requireAuthorization(authorizer, "review_read", r, r.Header.Get("X-Veriforge-Tenant"), job.Repository); !ok {
+		if !authorizer.Authorize(principal, "review_read", requestedTenant, job.Repository) {
 			writeDenied(w)
 			return
 		}
@@ -519,7 +525,7 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
-	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWith(o, githubWebhookConfigFromEnv()))
+	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, githubWebhookConfigFromEnv()))
 	return observeMiddleware(platformMetrics, mux)
 }
 
