@@ -328,11 +328,9 @@ impl ArtifactDir {
             if name.to_bytes() == b"." || name.to_bytes() == b".." {
                 continue;
             }
-            let result = unsafe { libc::unlinkat(self.dir_fd, name.as_ptr(), 0) };
-            if result != 0 && io::Error::last_os_error().kind() != io::ErrorKind::NotFound {
-                let error = io::Error::last_os_error();
+            if let Err(error) = remove_entry_at(self.dir_fd, name) {
                 unsafe { libc::closedir(directory) };
-                return Err(error.into());
+                return Err(error);
             }
         }
     }
@@ -415,6 +413,63 @@ fn remove_dir_at(parent_fd: RawFd, name: &str) -> Result<(), BoundaryError> {
         Ok(())
     } else {
         Err(io::Error::last_os_error().into())
+    }
+}
+
+#[cfg(unix)]
+fn remove_entry_at(dir_fd: RawFd, name: &std::ffi::CStr) -> Result<(), BoundaryError> {
+    let result = unsafe { libc::unlinkat(dir_fd, name.as_ptr(), 0) };
+    if result == 0 || io::Error::last_os_error().kind() == io::ErrorKind::NotFound {
+        return Ok(());
+    }
+    let error = io::Error::last_os_error();
+    if !matches!(error.raw_os_error(), Some(libc::EISDIR | libc::EPERM)) {
+        return Err(error.into());
+    }
+
+    let child_fd = open_directory_at(dir_fd, name)?;
+    let result = remove_contents_at(child_fd);
+    close_fd(child_fd);
+    result?;
+    let result = unsafe { libc::unlinkat(dir_fd, name.as_ptr(), libc::AT_REMOVEDIR) };
+    if result == 0 || io::Error::last_os_error().kind() == io::ErrorKind::NotFound {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error().into())
+    }
+}
+
+#[cfg(unix)]
+fn remove_contents_at(dir_fd: RawFd) -> Result<(), BoundaryError> {
+    let duplicate = unsafe { libc::dup(dir_fd) };
+    if duplicate < 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    let directory = unsafe { libc::fdopendir(duplicate) };
+    if directory.is_null() {
+        let error = io::Error::last_os_error();
+        close_fd(duplicate);
+        return Err(error.into());
+    }
+    loop {
+        unsafe { *libc::__errno_location() = 0 };
+        let entry = unsafe { libc::readdir(directory) };
+        if entry.is_null() {
+            let error = io::Error::last_os_error();
+            unsafe { libc::closedir(directory) };
+            return if error.raw_os_error() == Some(0) {
+                Ok(())
+            } else {
+                Err(error.into())
+            };
+        }
+        let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
+        if name.to_bytes() != b"." && name.to_bytes() != b".." {
+            if let Err(error) = remove_entry_at(dir_fd, name) {
+                unsafe { libc::closedir(directory) };
+                return Err(error);
+            }
+        }
     }
 }
 
@@ -524,20 +579,32 @@ pub fn execute(
     let mut child = spawn(command, &checkout, policy.limits, env)?;
     let started = Instant::now();
     let deadline = started + policy.limits.wall;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| io::Error::other("stdout pipe missing"))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| io::Error::other("stderr pipe missing"))?;
+    let stdout = match child.stdout.take() {
+        Some(stdout) => stdout,
+        None => {
+            let _ = terminate_tree(&mut child, Instant::now() + CLEANUP_GRACE, false);
+            return Err(io::Error::other("stdout pipe missing").into());
+        }
+    };
+    let stderr = match child.stderr.take() {
+        Some(stderr) => stderr,
+        None => {
+            let _ = terminate_tree(&mut child, Instant::now() + CLEANUP_GRACE, false);
+            return Err(io::Error::other("stderr pipe missing").into());
+        }
+    };
     let total = Arc::new(AtomicUsize::new(0));
     let exceeded = Arc::new(AtomicBool::new(false));
     #[cfg(unix)]
-    set_nonblocking(stdout.as_raw_fd())?;
+    if let Err(error) = set_nonblocking(stdout.as_raw_fd()) {
+        let _ = terminate_tree(&mut child, Instant::now() + CLEANUP_GRACE, false);
+        return Err(error);
+    }
     #[cfg(unix)]
-    set_nonblocking(stderr.as_raw_fd())?;
+    if let Err(error) = set_nonblocking(stderr.as_raw_fd()) {
+        let _ = terminate_tree(&mut child, Instant::now() + CLEANUP_GRACE, false);
+        return Err(error);
+    }
     let stdout_reader = start_reader(
         stdout,
         policy.limits.output_bytes,
@@ -934,6 +1001,47 @@ mod tests {
         artifact.cleanup().unwrap();
         assert!(!moved_parent.join("run-0").exists());
         assert!(parent.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn partial_log_write_failure_releases_artifact_slot() {
+        let root =
+            std::env::temp_dir().join(format!("vf-artifact-log-failure-{}", std::process::id()));
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&artifacts).unwrap();
+
+        let artifact = ArtifactDir::new(&artifacts).unwrap();
+        artifact.write_log("stdout.log", b"partial").unwrap();
+        assert!(artifact.write_log("stdout.log", b"duplicate").is_err());
+        let run_path = artifact.path().to_path_buf();
+        drop(artifact);
+        assert!(!run_path.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cleanup_removes_unexpected_nested_entries_without_following_them() {
+        let root = std::env::temp_dir().join(format!("vf-artifact-nested-{}", std::process::id()));
+        let artifacts = root.join("artifacts");
+        let outside = root.join("outside");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&artifacts).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("keep.txt"), b"keep").unwrap();
+
+        let artifact = ArtifactDir::new(&artifacts).unwrap();
+        let nested = artifact.path().join("nested");
+        fs::create_dir(&nested).unwrap();
+        fs::write(nested.join("stray.txt"), b"stray").unwrap();
+        std::os::unix::fs::symlink(&outside, nested.join("outside-link")).unwrap();
+        let run_path = artifact.path().to_path_buf();
+        drop(artifact);
+
+        assert!(!run_path.exists());
+        assert_eq!(fs::read(outside.join("keep.txt")).unwrap(), b"keep");
         fs::remove_dir_all(root).unwrap();
     }
 
