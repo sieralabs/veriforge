@@ -95,6 +95,37 @@ func TestPersistentQueueBoundAndRetryGeneration(t *testing.T) {
 	}
 }
 
+func TestPersistentRetryReplayRequiresDirectoryDurabilityConfirmation(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 2, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := testJob()
+	if _, _, err := o.Submit(job, "retry-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(job.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Fail(job.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+	if err := o.Retry(job.JobID); err == nil {
+		t.Fatal("uncertain retry unexpectedly succeeded")
+	}
+	if result, duplicate, err := o.Submit(job, "retry-key"); err == nil || duplicate || result.JobID != "" {
+		t.Fatalf("uncertain retry replay was acknowledged: result=%#v duplicate=%v err=%v", result, duplicate, err)
+	}
+	o.store.syncDirectory = syncDirectory
+	if result, duplicate, err := o.Submit(job, "retry-key"); err != nil || !duplicate || result.Status != StateQueued {
+		t.Fatalf("confirmed retry replay = %#v duplicate=%v err=%v", result, duplicate, err)
+	}
+}
+
 func TestPersistentRetentionIsDeterministicAndRemovesIdempotency(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	o := newTestPersistent(t, &now, 2, time.Hour)

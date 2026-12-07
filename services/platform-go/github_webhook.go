@@ -30,6 +30,11 @@ type GitHubWebhookConfig struct {
 	TrustedRelayFreshness bool
 }
 
+const (
+	defaultWebhookMaxSkew = 5 * time.Minute
+	maxWebhookMaxSkew     = 24 * time.Hour
+)
+
 // githubWebhookSubmitter is the narrow queue boundary used by the webhook
 // adapter. Keeping the handler dependent on this interface lets queue errors
 // be tested without coupling adapter tests to Orchestrator internals.
@@ -99,7 +104,9 @@ func (c GitHubWebhookConfig) normalize() GitHubWebhookConfig {
 		c.Clock = time.Now
 	}
 	if c.MaxSkew <= 0 {
-		c.MaxSkew = 5 * time.Minute
+		c.MaxSkew = defaultWebhookMaxSkew
+	} else if c.MaxSkew > maxWebhookMaxSkew {
+		c.MaxSkew = maxWebhookMaxSkew
 	}
 	if c.MaxBodyBytes <= 0 {
 		c.MaxBodyBytes = 1 << 20
@@ -274,5 +281,22 @@ func githubWebhookConfigFromEnv() GitHubWebhookConfig {
 			allowed[repository] = true
 		}
 	}
-	return GitHubWebhookConfig{Secret: []byte(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_SECRET")), AllowedRepos: allowed, TenantID: strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_TENANT"))}
+	maxSkew := defaultWebhookMaxSkew
+	if value := strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_MAX_SKEW")); value != "" {
+		if parsed, err := time.ParseDuration(value); err == nil && parsed > 0 && parsed <= maxWebhookMaxSkew {
+			maxSkew = parsed
+		}
+	}
+	trustedRelay := false
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS"))) {
+	case "1", "true", "yes":
+		trustedRelay = true
+	}
+	return GitHubWebhookConfig{
+		Secret:                []byte(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_SECRET")),
+		AllowedRepos:          allowed,
+		TenantID:              strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_TENANT")),
+		MaxSkew:               maxSkew,
+		TrustedRelayFreshness: trustedRelay,
+	}
 }

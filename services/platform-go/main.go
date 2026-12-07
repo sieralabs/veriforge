@@ -162,7 +162,9 @@ func (o *Orchestrator) transition(jobID string, to JobState) error {
 	}
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
-		if !isUncertainPersistence(err) {
+		if isUncertainPersistence(err) {
+			r.durabilityPending = true
+		} else {
 			o.restoreState(previous)
 		}
 		return err
@@ -308,6 +310,7 @@ func (o *Orchestrator) Retry(jobID string) error {
 	}
 	if err := o.persistLocked(); err != nil {
 		if isUncertainPersistence(err) {
+			r.durabilityPending = true
 			committed = true
 		}
 		return err
