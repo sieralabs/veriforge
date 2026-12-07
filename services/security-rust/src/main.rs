@@ -12,7 +12,9 @@ use axum::{
 use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     env,
+    hash::{Hash, Hasher},
     net::SocketAddr,
     sync::{Arc, Mutex, RwLock},
     time::{Duration, Instant},
@@ -26,6 +28,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(1);
 const RATE_LIMIT_REQUESTS: u64 = 30;
 const MAX_AUDIT_EVENTS: usize = 1024;
+const MAX_RATE_LIMIT_BUCKETS: usize = 1024;
 const AUTH_ENV: &str = "VERIFORGE_SECURITY_TOKEN";
 const ADMIN_AUTH_ENV: &str = "VERIFORGE_SECURITY_ADMIN_TOKEN";
 
@@ -33,9 +36,9 @@ const ADMIN_AUTH_ENV: &str = "VERIFORGE_SECURITY_ADMIN_TOKEN";
 struct AppState {
     token: Arc<RwLock<Arc<str>>>,
     admin_token: Arc<RwLock<Option<Arc<str>>>>,
-    validation_rate_limit: Arc<Mutex<RateLimitState>>,
-    admin_rate_limit: Arc<Mutex<RateLimitState>>,
-    auth_failure_rate_limit: Arc<Mutex<RateLimitState>>,
+    validation_rate_limit: Arc<Mutex<RateLimitBuckets>>,
+    admin_rate_limit: Arc<Mutex<RateLimitBuckets>>,
+    auth_failure_rate_limit: Arc<Mutex<RateLimitBuckets>>,
     public_rate_limit: Arc<Mutex<RateLimitState>>,
     audit: Arc<Mutex<Vec<AuditEvent>>>,
     request_sequence: Arc<std::sync::atomic::AtomicU64>,
@@ -45,6 +48,8 @@ struct RateLimitState {
     window_started: Instant,
     requests: u64,
 }
+
+type RateLimitBuckets = HashMap<u64, RateLimitState>;
 
 #[derive(Clone)]
 struct AuditEvent {
@@ -148,7 +153,7 @@ async fn validate(
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
     authenticate_with_failure_limit(&headers, &state)?;
-    check_rate_limit(&state.validation_rate_limit)?;
+    check_keyed_rate_limit(&state.validation_rate_limit, authorization_hash(&headers))?;
     let Json(request) = json.map_err(map_json_rejection)?;
     let reason = validate_command(&request.command);
     Ok(Json(ValidateResponse {
@@ -163,7 +168,7 @@ async fn rotate(
 ) -> Result<Json<AdminResponse>, ApiError> {
     let token = generate_token();
     admin_authenticate_with_failure_limit(&headers, &state)?;
-    check_rate_limit(&state.admin_rate_limit)?;
+    check_keyed_rate_limit(&state.admin_rate_limit, authorization_hash(&headers))?;
     replace_token(&state, token)?;
     record_audit(&state, "token_rotated", &headers);
     Ok(Json(AdminResponse { status: "rotated" }))
@@ -174,7 +179,7 @@ async fn revoke(
     headers: HeaderMap,
 ) -> Result<Json<AdminResponse>, ApiError> {
     admin_authenticate_with_failure_limit(&headers, &state)?;
-    check_rate_limit(&state.admin_rate_limit)?;
+    check_keyed_rate_limit(&state.admin_rate_limit, authorization_hash(&headers))?;
     replace_token(&state, String::new())?;
     record_audit(&state, "token_revoked", &headers);
     Ok(Json(AdminResponse { status: "revoked" }))
@@ -187,7 +192,7 @@ async fn reload(
     let token = env::var(AUTH_ENV).map_err(|_| ApiError::InvalidRequest)?;
     let candidate = validate_token(&token).map_err(|_| ApiError::InvalidRequest)?;
     admin_authenticate_with_failure_limit(&headers, &state)?;
-    check_rate_limit(&state.admin_rate_limit)?;
+    check_keyed_rate_limit(&state.admin_rate_limit, authorization_hash(&headers))?;
     let mut current_token = state.token.write().expect("token lock poisoned");
     if current_token.is_empty() {
         return Err(ApiError::InvalidRequest);
@@ -229,7 +234,8 @@ fn authenticate_against(headers: &HeaderMap, expected: &str) -> Result<(), ApiEr
 
 fn authenticate_with_failure_limit(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
     if let Err(error) = authenticate(headers, state) {
-        check_rate_limit(&state.auth_failure_rate_limit).map_err(|_| ApiError::RateLimited)?;
+        check_keyed_rate_limit(&state.auth_failure_rate_limit, authorization_hash(headers))
+            .map_err(|_| ApiError::RateLimited)?;
         return Err(error);
     }
     Ok(())
@@ -240,7 +246,8 @@ fn admin_authenticate_with_failure_limit(
     state: &AppState,
 ) -> Result<(), ApiError> {
     if let Err(error) = admin_authenticate(headers, state) {
-        check_rate_limit(&state.auth_failure_rate_limit).map_err(|_| ApiError::RateLimited)?;
+        check_keyed_rate_limit(&state.auth_failure_rate_limit, authorization_hash(headers))
+            .map_err(|_| ApiError::RateLimited)?;
         return Err(error);
     }
     Ok(())
@@ -343,15 +350,50 @@ async fn request_id_middleware(
 
 fn check_rate_limit(limiter: &Mutex<RateLimitState>) -> Result<(), ApiError> {
     let mut limiter = limiter.lock().expect("rate limit lock poisoned");
-    if limiter.window_started.elapsed() >= RATE_LIMIT_WINDOW {
-        limiter.window_started = Instant::now();
-        limiter.requests = 0;
-    }
+    advance_bucket(&mut limiter);
     limiter.requests += 1;
     if limiter.requests > RATE_LIMIT_REQUESTS {
         return Err(ApiError::RateLimited);
     }
     Ok(())
+}
+
+fn check_keyed_rate_limit(limiter: &Mutex<RateLimitBuckets>, key: u64) -> Result<(), ApiError> {
+    let mut buckets = limiter.lock().expect("rate limit lock poisoned");
+    let now = Instant::now();
+    buckets.retain(|_, bucket| now.duration_since(bucket.window_started) < RATE_LIMIT_WINDOW);
+    if !buckets.contains_key(&key) && buckets.len() >= MAX_RATE_LIMIT_BUCKETS {
+        if let Some((oldest_key, _)) = buckets.iter().min_by_key(|(_, b)| b.window_started) {
+            let oldest_key = *oldest_key;
+            buckets.remove(&oldest_key);
+        }
+    }
+    let bucket = buckets.entry(key).or_insert(RateLimitState {
+        window_started: now,
+        requests: 0,
+    });
+    advance_bucket(bucket);
+    bucket.requests += 1;
+    if bucket.requests > RATE_LIMIT_REQUESTS {
+        return Err(ApiError::RateLimited);
+    }
+    Ok(())
+}
+
+fn advance_bucket(bucket: &mut RateLimitState) {
+    if bucket.window_started.elapsed() >= RATE_LIMIT_WINDOW {
+        bucket.window_started = Instant::now();
+        bucket.requests = 0;
+    }
+}
+
+fn authorization_hash(headers: &HeaderMap) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    headers
+        .get(header::AUTHORIZATION)
+        .map(|v| v.as_bytes())
+        .hash(&mut hasher);
+    hasher.finish()
 }
 
 fn app(state: AppState) -> Router {
@@ -413,18 +455,9 @@ fn new_state_with_admin(token: String, admin_token: Option<String>) -> AppState 
     AppState {
         token: Arc::new(RwLock::new(Arc::from(token))),
         admin_token: Arc::new(RwLock::new(admin_token.map(Arc::from))),
-        validation_rate_limit: Arc::new(Mutex::new(RateLimitState {
-            window_started: Instant::now(),
-            requests: 0,
-        })),
-        admin_rate_limit: Arc::new(Mutex::new(RateLimitState {
-            window_started: Instant::now(),
-            requests: 0,
-        })),
-        auth_failure_rate_limit: Arc::new(Mutex::new(RateLimitState {
-            window_started: Instant::now(),
-            requests: 0,
-        })),
+        validation_rate_limit: Arc::new(Mutex::new(HashMap::new())),
+        admin_rate_limit: Arc::new(Mutex::new(HashMap::new())),
+        auth_failure_rate_limit: Arc::new(Mutex::new(HashMap::new())),
         public_rate_limit: Arc::new(Mutex::new(RateLimitState {
             window_started: Instant::now(),
             requests: 0,
@@ -638,6 +671,85 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[test]
+    fn keyed_rate_limits_isolate_authorization_identities() {
+        let limiter = Mutex::new(HashMap::new());
+        let first = authorization_hash(&HeaderMap::from_iter([(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer first"),
+        )]));
+        let second = authorization_hash(&HeaderMap::from_iter([(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer second"),
+        )]));
+        for _ in 0..RATE_LIMIT_REQUESTS {
+            check_keyed_rate_limit(&limiter, first).unwrap();
+        }
+        assert!(matches!(
+            check_keyed_rate_limit(&limiter, first),
+            Err(ApiError::RateLimited)
+        ));
+        assert!(check_keyed_rate_limit(&limiter, second).is_ok());
+    }
+
+    #[test]
+    fn keyed_rate_limit_expires_and_cleans_up_buckets() {
+        let limiter = Mutex::new(HashMap::from([(
+            7,
+            RateLimitState {
+                window_started: Instant::now() - RATE_LIMIT_WINDOW,
+                requests: RATE_LIMIT_REQUESTS,
+            },
+        )]));
+        assert!(check_keyed_rate_limit(&limiter, 8).is_ok());
+        assert_eq!(limiter.lock().unwrap().len(), 1);
+        assert!(check_keyed_rate_limit(&limiter, 7).is_ok());
+    }
+
+    #[test]
+    fn keyed_rate_limit_evicts_oldest_bucket_at_bound() {
+        let now = Instant::now();
+        let mut buckets = HashMap::new();
+        for key in 0..MAX_RATE_LIMIT_BUCKETS as u64 {
+            buckets.insert(
+                key,
+                RateLimitState {
+                    window_started: now - Duration::from_nanos(key + 1),
+                    requests: 1,
+                },
+            );
+        }
+        let limiter = Mutex::new(buckets);
+        check_keyed_rate_limit(&limiter, MAX_RATE_LIMIT_BUCKETS as u64).unwrap();
+        let buckets = limiter.lock().unwrap();
+        assert_eq!(buckets.len(), MAX_RATE_LIMIT_BUCKETS);
+        assert!(buckets.contains_key(&(MAX_RATE_LIMIT_BUCKETS as u64)));
+        assert!(!buckets.contains_key(&(MAX_RATE_LIMIT_BUCKETS as u64 - 1)));
+    }
+
+    #[tokio::test]
+    async fn keyed_rate_limit_updates_are_atomic_under_concurrency() {
+        let limiter = Arc::new(Mutex::new(HashMap::new()));
+        let mut tasks = Vec::new();
+        for _ in 0..(RATE_LIMIT_REQUESTS as usize + 10) {
+            let limiter = Arc::clone(&limiter);
+            tasks.push(tokio::spawn(async move {
+                check_keyed_rate_limit(&limiter, 42).is_ok()
+            }));
+        }
+        let mut accepted = 0;
+        for task in tasks {
+            if task.await.unwrap() {
+                accepted += 1;
+            }
+        }
+        assert_eq!(accepted, RATE_LIMIT_REQUESTS as usize);
+        assert_eq!(
+            limiter.lock().unwrap().get(&42).unwrap().requests,
+            RATE_LIMIT_REQUESTS + 10
+        );
     }
 
     #[tokio::test]
