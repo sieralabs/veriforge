@@ -79,16 +79,62 @@ type reviewRecord struct {
 	state       JobState
 	attempts    int
 	fingerprint string
+	createdAt   time.Time
+	updatedAt   time.Time
 }
 type Orchestrator struct {
 	mu          sync.RWMutex
 	jobs        map[string]*reviewRecord
 	idempotency map[string]string
 	retry       RetryPolicy
+	store       *jobStore
 }
 
 func NewOrchestrator(policy RetryPolicy) *Orchestrator {
 	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), retry: policy.normalize()}
+}
+
+// NewDurableOrchestrator opens the versioned store and recovers running jobs to queued.
+func NewDurableOrchestrator(policy RetryPolicy, path string) (*Orchestrator, error) {
+	store, err := newJobStore(path)
+	if err != nil {
+		return nil, err
+	}
+	state, err := store.load()
+	if err != nil {
+		return nil, err
+	}
+	o := &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: state.Idempotency, retry: policy.normalize(), store: store}
+	dirty := false
+	for id, saved := range state.Jobs {
+		if saved.State == StateRunning {
+			saved.State = StateQueued
+			saved.UpdatedAt = time.Now().UTC()
+			state.Jobs[id] = saved
+			dirty = true
+		}
+		o.jobs[id] = fromPersisted(saved)
+	}
+	if dirty {
+		if err := store.save(state); err != nil {
+			return nil, err
+		}
+	}
+	return o, nil
+}
+
+func fromPersisted(saved persistedJob) *reviewRecord {
+	return &reviewRecord{job: saved.Job, state: saved.State, attempts: saved.Attempts, fingerprint: saved.Fingerprint, createdAt: saved.CreatedAt, updatedAt: saved.UpdatedAt}
+}
+func (o *Orchestrator) persistLocked() error {
+	if o.store == nil {
+		return nil
+	}
+	state := jobStoreFile{SchemaVersion: jobStoreSchemaVersion, Jobs: make(map[string]persistedJob, len(o.jobs)), Idempotency: o.idempotency}
+	for id, r := range o.jobs {
+		state.Jobs[id] = persistedJob{Job: r.job, State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, CreatedAt: r.createdAt, UpdatedAt: r.updatedAt}
+	}
+	return o.store.save(state)
 }
 func validTransition(from, to JobState) bool {
 	switch from {
@@ -119,6 +165,10 @@ func (o *Orchestrator) transition(jobID string, to JobState) error {
 		r.attempts++
 	}
 	r.state = to
+	r.updatedAt = time.Now().UTC()
+	if err := o.persistLocked(); err != nil {
+		return err
+	}
 	return nil
 }
 func (o *Orchestrator) Submit(job ReviewJob, key string) (ReviewResult, bool, error) {
@@ -137,10 +187,18 @@ func (o *Orchestrator) Submit(job ReviewJob, key string) (ReviewResult, bool, er
 	if _, exists := o.jobs[job.JobID]; exists {
 		return ReviewResult{}, false, errors.New("job_id already exists")
 	}
-	r := &reviewRecord{job: job, state: StateQueued, fingerprint: fingerprint}
+	now := time.Now().UTC()
+	r := &reviewRecord{job: job, state: StateQueued, fingerprint: fingerprint, createdAt: now, updatedAt: now}
 	o.jobs[job.JobID] = r
 	if key != "" {
 		o.idempotency[key] = job.JobID
+	}
+	if err := o.persistLocked(); err != nil {
+		delete(o.jobs, job.JobID)
+		if key != "" {
+			delete(o.idempotency, key)
+		}
+		return ReviewResult{}, false, err
 	}
 	return resultFor(r), false, nil
 }
@@ -166,8 +224,55 @@ func (o *Orchestrator) Retry(jobID string) error {
 		return errors.New("retry is not allowed")
 	}
 	r.state = StateQueued
-	return nil
+	r.updatedAt = time.Now().UTC()
+	return o.persistLocked()
 }
+
+// ClaimNext atomically takes the oldest queued job for a worker.
+func (o *Orchestrator) ClaimNext() (ReviewJob, bool, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var selected *reviewRecord
+	for _, r := range o.jobs {
+		if r.state == StateQueued && (selected == nil || r.createdAt.Before(selected.createdAt)) {
+			selected = r
+		}
+	}
+	if selected == nil {
+		return ReviewJob{}, false, nil
+	}
+	selected.state = StateRunning
+	selected.attempts++
+	selected.updatedAt = time.Now().UTC()
+	if err := o.persistLocked(); err != nil {
+		return ReviewJob{}, false, err
+	}
+	return selected.job, true, nil
+}
+
+// Retain removes terminal records older than maxAge and returns the count.
+func (o *Orchestrator) Retain(now time.Time, maxAge time.Duration) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	cutoff := now.Add(-maxAge)
+	removed := 0
+	for id, r := range o.jobs {
+		if (r.state == StateCompleted || r.state == StateCancelled || r.state == StateFailed) && r.updatedAt.Before(cutoff) {
+			delete(o.jobs, id)
+			removed++
+		}
+	}
+	for key, id := range o.idempotency {
+		if _, ok := o.jobs[id]; !ok {
+			delete(o.idempotency, key)
+		}
+	}
+	if removed > 0 {
+		return removed, o.persistLocked()
+	}
+	return 0, nil
+}
+
 func (o *Orchestrator) Attempts(jobID string) (int, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
@@ -312,7 +417,16 @@ func reviewStatusHandler(o *Orchestrator) http.HandlerFunc {
 }
 func newHandler() http.Handler {
 	mux := http.NewServeMux()
-	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	var o *Orchestrator
+	if path := os.Getenv("VERIFORGE_JOB_STORE"); path != "" {
+		var err error
+		o, err = NewDurableOrchestrator(RetryPolicy{MaxAttempts: 3}, path)
+		if err != nil {
+			log.Fatalf("open durable job store: %v", err)
+		}
+	} else {
+		o = NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
 	})
