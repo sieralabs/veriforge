@@ -74,6 +74,13 @@ class HTTPTests(unittest.TestCase):
         connection.close()
         return response.status, json.loads(payload)
 
+    def wait_for_idle_slots(self):
+        deadline = time.monotonic() + 2
+        while self.server._concurrency_slots._value != self.server.max_workers:
+            if time.monotonic() >= deadline:
+                self.fail("server did not release all concurrency slots")
+            time.sleep(0.01)
+
     def test_health_endpoint(self):
         status, payload = self.request("GET", "/healthz")
         self.assertEqual(status, 200)
@@ -169,18 +176,18 @@ class HTTPTests(unittest.TestCase):
 
     def test_server_has_bounded_concurrency_slots(self):
         self.assertEqual(self.server.max_workers, 32)
-        deadline = time.monotonic() + 2
-        while time.monotonic() < deadline and self.server._concurrency_slots._value != 32:
-            time.sleep(0.01)
+        self.wait_for_idle_slots()
         self.assertEqual(self.server._concurrency_slots._value, 32)
 
     def test_server_rejects_requests_when_all_concurrency_slots_are_exhausted(self):
-        acquired = [
-            self.server._concurrency_slots.acquire(blocking=False)
-            for _ in range(self.server.max_workers)
-        ]
-        self.assertTrue(all(acquired))
+        self.wait_for_idle_slots()
+        acquired = []
         try:
+            acquired = [
+                self.server._concurrency_slots.acquire(blocking=False)
+                for _ in range(self.server.max_workers)
+            ]
+            self.assertTrue(all(acquired))
             with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
                 connection.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
                 response = b""
@@ -195,6 +202,37 @@ class HTTPTests(unittest.TestCase):
             for slot in acquired:
                 if slot:
                     self.server._concurrency_slots.release()
+
+    def test_shutdown_completes_when_admission_is_full(self):
+        server = RequestTimeoutHTTPServer(("127.0.0.1", 0), Handler)
+        serving_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        serving_thread.start()
+        acquired = []
+        shutdown_thread = None
+        try:
+            acquired = [
+                server._concurrency_slots.acquire(blocking=False)
+                for _ in range(server.max_workers)
+            ]
+            self.assertTrue(all(acquired))
+            with socket.create_connection(server.server_address, timeout=2) as connection:
+                connection.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                shutdown_thread = threading.Thread(target=server.shutdown)
+                shutdown_thread.start()
+                shutdown_thread.join(timeout=1)
+                self.assertFalse(shutdown_thread.is_alive())
+                response = connection.recv(4096)
+            self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
+            self.assertIn(b'{"error":"server busy"}', response)
+        finally:
+            if shutdown_thread is not None and shutdown_thread.is_alive():
+                server.shutdown()
+            for slot in acquired:
+                if slot:
+                    server._concurrency_slots.release()
+            server.server_close()
+            serving_thread.join(timeout=2)
+            self.assertFalse(serving_thread.is_alive())
 
     def test_unknown_route_is_not_found(self):
         status, payload = self.request("POST", "/v1/unknown", b"{}", {"Content-Length": "2"})
