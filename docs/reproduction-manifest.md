@@ -5,6 +5,7 @@ This manifest records regressions that can be reproduced from a clean checkout. 
 ## RM-001 — Python 3.13 HTTP 413 reason phrase compatibility
 
 - **Status:** documented; implementation/test adjustment is intentionally out of scope for this documentation-only integration PR.
+- **Owner:** Python implementation PR / AI service maintainers.
 - **Component:** `services/ai-python/server.py` and `services/ai-python/tests/test_server.py`
 - **Observed behavior:** the oversized-request test asserts the complete status line `HTTP/1.0 413 Request Entity Too Large`. Python's `http.server.BaseHTTPRequestHandler.send_response()` obtains the reason phrase from `http.HTTPStatus`. On Python 3.13, status 413 uses the RFC 9110 phrase `Content Too Large`; therefore the same handler can emit `HTTP/1.0 413 Content Too Large`, while older Python versions emit `HTTP/1.0 413 Request Entity Too Large`.
 - **Why it matters:** the service behavior (rejecting a body over `MAX_BODY_BYTES` with status 413 and the stable JSON error body) is correct, but a test that treats the legacy reason phrase as a wire-level invariant is version-sensitive.
@@ -17,7 +18,7 @@ This manifest records regressions that can be reproduced from a clean checkout. 
   from http import HTTPStatus
   print(HTTPStatus(413).phrase)
   PY
-  python3 -m unittest tests.test_server.HTTPTests.test_oversized_request_is_rejected -v
+  python3 -m unittest discover -s tests -p 'test_server.py' -k test_oversized_request_is_rejected -v
   ```
 
   On Python 3.13, the status-phrase probe prints `Content Too Large`; the final test assertion fails if the test still requires `Request Entity Too Large`. The failure is a compatibility signal, not evidence that the request-size guard is absent.
