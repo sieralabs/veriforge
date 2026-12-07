@@ -57,6 +57,14 @@ func TestAuthzDeniesMissingWrongTenantAndReviewerCancel(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("reviewer cancel = %d", rec.Code)
 	}
+	ownerCancel := httptest.NewRequest(http.MethodPost, "/v1/reviews/job-auth/cancel", nil)
+	ownerCancel.Header.Set("Authorization", "Bearer owner-secret")
+	ownerCancel.Header.Set("X-Veriforge-Tenant", "tenant-a")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, ownerCancel)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner cancel = %d: %s", rec.Code, rec.Body)
+	}
 }
 
 func TestQuotaIsTenantOwnedAndIdempotentReplayDoesNotConsumeQuota(t *testing.T) {

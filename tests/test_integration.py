@@ -291,10 +291,12 @@ def sigint_blocked():
 
 class ServiceSmokeTests(unittest.TestCase):
     processes: dict[str, subprocess.Popen[bytes]] = {}
+    stderr_streams: dict[str, object] = {}
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.processes = {}
+        cls.stderr_streams = {}
         service_ports = configure_services()
         assert_ports_available()
         cls.addClassCleanup(cls.tearDownClass)
@@ -309,7 +311,7 @@ class ServiceSmokeTests(unittest.TestCase):
                     stderr=stderr,
                     start_new_session=True,
                 )
-                stderr.close()
+                cls.stderr_streams[name] = stderr
             wait_for_readiness(cls.processes, HARNESS_TIMEOUT_SECONDS)
         except BaseException:
             with sigint_blocked():
@@ -322,6 +324,9 @@ class ServiceSmokeTests(unittest.TestCase):
                     }
                     raise RuntimeError(f"process groups survived startup cleanup: {unresolved}")
                 cls.processes.clear()
+                for stream in cls.stderr_streams.values():
+                    stream.close()
+                cls.stderr_streams.clear()
             raise
 
     @classmethod
@@ -336,6 +341,9 @@ class ServiceSmokeTests(unittest.TestCase):
                 }
                 raise RuntimeError(f"process groups survived cleanup: {unresolved}")
             cls.processes.clear()
+            for stream in cls.stderr_streams.values():
+                stream.close()
+            cls.stderr_streams.clear()
 
     def test_health_endpoints_report_service_status(self):
         for name, (base_url, _, _) in SERVICES.items():

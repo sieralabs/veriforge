@@ -104,10 +104,21 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err != nil {
 		return fmt.Errorf("encode lifecycle snapshot: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+	dirPath := filepath.Dir(s.path)
+	dirExisted := true
+	if _, err := os.Stat(dirPath); errors.Is(err, os.ErrNotExist) {
+		dirExisted = false
+	} else if err != nil {
+		return fmt.Errorf("inspect lifecycle directory: %w", err)
+	}
+	if err := os.MkdirAll(dirPath, 0o700); err != nil {
 		return fmt.Errorf("create lifecycle directory: %w", err)
 	}
-	dirPath := filepath.Dir(s.path)
+	if !dirExisted {
+		if err := syncDirectory(filepath.Dir(dirPath)); err != nil {
+			return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle parent directory: %w", err)}
+		}
+	}
 	tmp, err := os.CreateTemp(dirPath, ".lifecycle-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create lifecycle temporary file: %w", err)
@@ -167,10 +178,27 @@ func (o *Orchestrator) pruneLocked() {
 // present that token to Complete or Fail; stale workers are rejected after
 // restart, cancellation, or a later retry.
 func (o *Orchestrator) Claim(jobID string) (ReviewJob, uint64, error) {
+	return o.claimOwned(jobID, "")
+}
+
+// ClaimOwned addresses the storage-scoped key used by tenant-owned submissions.
+func (o *Orchestrator) ClaimOwned(jobID, tenant string) (ReviewJob, uint64, error) {
+	return o.claimOwned(jobID, tenant)
+}
+
+func (o *Orchestrator) claimOwned(jobID, tenant string) (ReviewJob, uint64, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	state := o.captureState()
-	r, ok := o.jobs[jobID]
+	committed := false
+	defer func() {
+		if !committed {
+			o.restoreState(state)
+		}
+	}()
+	o.pruneLocked()
+	storageID := scopedJobID(jobID, tenant)
+	r, ok := o.jobs[storageID]
 	if !ok {
 		return ReviewJob{}, 0, errors.New("job not found")
 	}
@@ -185,22 +213,25 @@ func (o *Orchestrator) Claim(jobID string) (ReviewJob, uint64, error) {
 	} else {
 		r.updatedAt = time.Now().UTC()
 	}
-	if o.store != nil {
-		if err := o.persistLocked(); err != nil {
-			if !isUncertainPersistence(err) {
-				o.restoreState(state)
-			}
-			return ReviewJob{}, 0, err
+	if err := o.persistLocked(); err != nil {
+		if isUncertainPersistence(err) {
+			committed = true
 		}
+		return ReviewJob{}, 0, err
 	}
+	committed = true
 	return r.job, r.generation, nil
 }
 
 func (o *Orchestrator) finishWithGeneration(jobID string, generation uint64, state JobState) error {
+	return o.finishWithGenerationOwned(jobID, "", generation, state)
+}
+
+func (o *Orchestrator) finishWithGenerationOwned(jobID, tenant string, generation uint64, state JobState) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	previous := o.captureState()
-	r, ok := o.jobs[jobID]
+	r, ok := o.jobs[scopedJobID(jobID, tenant)]
 	if !ok {
 		return errors.New("job not found")
 	}
@@ -229,6 +260,14 @@ func (o *Orchestrator) Complete(jobID string, generation uint64) error {
 
 func (o *Orchestrator) Fail(jobID string, generation uint64) error {
 	return o.finishWithGeneration(jobID, generation, StateFailed)
+}
+
+func (o *Orchestrator) CompleteOwned(jobID, tenant string, generation uint64) error {
+	return o.finishWithGenerationOwned(jobID, tenant, generation, StateCompleted)
+}
+
+func (o *Orchestrator) FailOwned(jobID, tenant string, generation uint64) error {
+	return o.finishWithGenerationOwned(jobID, tenant, generation, StateFailed)
 }
 
 func (o *Orchestrator) SnapshotIDs() []string {

@@ -67,7 +67,10 @@ The Rust quickstart stores a reusable bearer token under the user-owned state di
 
 ```bash
 # Go API
-cd services/platform-go && go run .
+cd services/platform-go
+export VERIFORGE_PLATFORM_AUTH_MODE=enforced
+export VERIFORGE_PLATFORM_AUTH_IDENTITIES='[{"token":"replace-with-a-secret","id":"local-user","tenant_id":"local-tenant","repository":"org/repo","role":"owner"}]'
+go run .
 
 # Python AI service
 cd services/ai-python && python3 server.py
@@ -345,7 +348,7 @@ PY
 cd apps/dashboard && npm install && npm run dev
 ```
 
-The default ports are `8080` (Go), `8090` (Python), `8091` (Rust), and `5173` (dashboard).
+Authenticated review requests must include `Authorization: Bearer replace-with-a-secret` and `X-Veriforge-Tenant: local-tenant`; the platform intentionally refuses to start without explicit identity configuration. The default ports are `8080` (Go), `8090` (Python), `8091` (Rust), and `5173` (dashboard).
 
 ## Design rules
 

@@ -97,6 +97,7 @@ type Orchestrator struct {
 
 var errTenantQuotaExceeded = errors.New("tenant quota exceeded")
 var errTenantOwnership = errors.New("job belongs to a different tenant")
+var errIdempotencyConflict = errors.New("idempotency key was used with a different request")
 
 func NewOrchestrator(policy RetryPolicy) *Orchestrator {
 	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, retry: policy.normalize(), store: nil}
@@ -191,24 +192,29 @@ func scopedIdempotencyKey(key, tenant string) string {
 
 func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error) (ReviewResult, bool, error) {
 	state := o.captureState()
+	committed := false
+	defer func() {
+		if !committed {
+			o.restoreState(state)
+		}
+	}()
 	o.pruneLocked()
 	storageKey := scopedIdempotencyKey(key, tenant)
 	if key != "" {
 		if existingID, ok := o.idempotency[storageKey]; ok {
 			r := o.jobs[existingID]
 			if r == nil {
-				delete(o.idempotency, key)
+				delete(o.idempotency, storageKey)
 			} else {
 				if tenant != "" {
 					if owner, owned := o.owners[existingID]; !owned || owner != tenant {
-						o.restoreState(state)
 						return ReviewResult{}, false, errTenantOwnership
 					}
 				}
 				if r.fingerprint != fingerprint {
-					o.restoreState(state)
-					return ReviewResult{}, false, errors.New("idempotency key was used with a different request")
+					return ReviewResult{}, false, errIdempotencyConflict
 				}
+				committed = true
 				return resultFor(r), true, nil
 			}
 		}
@@ -217,7 +223,6 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	if tenant != "" {
 		for existingID, existing := range o.jobs {
 			if existing.job.JobID == job.JobID && existingID != storageID {
-				o.restoreState(state)
 				return ReviewResult{}, false, errTenantOwnership
 			}
 		}
@@ -227,7 +232,6 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 			return ReviewResult{}, false, errTenantOwnership
 		}
 		_ = existing
-		o.restoreState(state)
 		return ReviewResult{}, false, errors.New("job_id already exists")
 	}
 	if o.store != nil && len(o.jobs) >= o.store.options.MaxJobs {
@@ -251,9 +255,9 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		o.idempotency[storageKey] = storageID
 	}
 	if err := o.persistLocked(); err != nil {
-		o.restoreState(state)
 		return ReviewResult{}, false, err
 	}
+	committed = true
 	return resultFor(r), false, nil
 }
 func (o *Orchestrator) Get(jobID string) (ReviewResult, bool) {
@@ -271,6 +275,13 @@ func (o *Orchestrator) Retry(jobID string) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	previous := o.captureState()
+	committed := false
+	defer func() {
+		if !committed {
+			o.restoreState(previous)
+		}
+	}()
+	o.pruneLocked()
 	r, ok := o.jobs[jobID]
 	if !ok {
 		return errors.New("job not found")
@@ -284,11 +295,12 @@ func (o *Orchestrator) Retry(jobID string) error {
 		r.updatedAt = o.store.now()
 	}
 	if err := o.persistLocked(); err != nil {
-		if !isUncertainPersistence(err) {
-			o.restoreState(previous)
+		if isUncertainPersistence(err) {
+			committed = true
 		}
 		return err
 	}
+	committed = true
 	return nil
 }
 func (o *Orchestrator) Attempts(jobID string) (int, bool) {
@@ -405,7 +417,11 @@ func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFun
 			return
 		}
 		if err != nil {
-			writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
+			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
+				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
+			} else {
+				writeError(w, http.StatusServiceUnavailable, "review_unavailable", "review could not be durably queued")
+			}
 			return
 		}
 		if duplicate {
@@ -419,8 +435,8 @@ func cancelHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("job_id")
 		tenant := r.Header.Get("X-Veriforge-Tenant")
-		principal, ok := requireAuthorization(authorizer, "review_cancel", r, tenant, "")
-		if !ok {
+		principal, authenticated := authorizer.Authenticate(r)
+		if !authenticated || principal.TenantID != tenant {
 			writeDenied(w)
 			return
 		}

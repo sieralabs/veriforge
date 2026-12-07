@@ -172,7 +172,7 @@ func (a *Authorizer) Reserve(principal Principal, operation, tenantID, repositor
 // boundary supplies the identity binding from configuration.
 func (a *Authorizer) ReserveWebhook(tenantID, repository string) bool {
 	for _, identity := range a.principals {
-		if identity.TenantID == tenantID && identity.Repository == repository {
+		if identity.TenantID == tenantID && identity.Repository == repository && (identity.Role == RoleOwner || identity.Role == RoleOperator || identity.Role == RoleService) {
 			return a.Reserve(identity.Principal, "review_submit", tenantID, repository)
 		}
 	}

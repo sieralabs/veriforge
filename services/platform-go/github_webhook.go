@@ -231,10 +231,9 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 		}
 		// Delivery IDs identify GitHub deliveries. The body may legitimately be
 		// identical across distinct deliveries, so dedupe by delivery rather than
-		// by body digest; this keeps the delivery-derived job fingerprint coherent.
-		digest := sha256.Sum256(body)
-		idempotencyKey := "github:native:" + event + ":" + hex.EncodeToString(digest[:])
-		job.JobID = "github:" + event + ":" + hex.EncodeToString(digest[:])
+		// by body digest; native HMAC still authenticates the exact raw body.
+		idempotencyKey := "github:delivery:" + event + ":" + delivery
+		job.JobID = "github:" + event + ":" + delivery
 		reserved := false
 		result, duplicate, err := o.SubmitOwnedWithReservation(job, idempotencyKey, config.TenantID, func() bool {
 			if reserve == nil {
@@ -253,7 +252,7 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 				return
 			}
 			// A conflicting delivery key is permanent; downstream failures are retryable.
-			if strings.Contains(err.Error(), "idempotency key") {
+			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
 				return
 			}
