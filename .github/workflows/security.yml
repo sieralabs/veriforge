@@ -8,8 +8,9 @@ on:
     paths:
       - 'services/platform-go/go.mod'
       - 'services/platform-go/go.sum'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'services/security-rust/Cargo.toml'
-      - 'services/security-rust/Cargo.lock'
       - 'apps/dashboard/package.json'
       - 'apps/dashboard/package-lock.json'
       - 'services/ai-python/pyproject.toml'
@@ -42,7 +43,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@cargo-audit
       - name: RustSec audit
-        working-directory: services/security-rust
         run: cargo audit --no-yanked
 
       - uses: actions/setup-node@v7

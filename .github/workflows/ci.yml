@@ -63,7 +63,7 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: services/security-rust
+          workspaces: .
       - name: Format check
         working-directory: services/security-rust
         run: cargo fmt -- --check
