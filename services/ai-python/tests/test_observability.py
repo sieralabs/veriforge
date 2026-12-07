@@ -42,6 +42,13 @@ class ObservabilityTests(unittest.TestCase):
             {"access_key": "[REDACTED]", "access-key": "[REDACTED]", "message": 'Authorization: "[REDACTED]"'},
         )
 
+    def test_authorization_assignments_mask_quoted_keys_and_basic_values(self):
+        value = '"Authorization": "Basic dXNlcjpwYXNz" Authorization=Basic Zm9vOmJhcg== ordinary authorizationist: visible'
+        self.assertEqual(
+            redact(value),
+            '"Authorization": "[REDACTED]" Authorization=[REDACTED] ordinary authorizationist: visible',
+        )
+
     def test_metrics_snapshot_is_local_and_deterministic(self):
         metrics = Metrics()
         metrics.inc("queue_depth", 2)

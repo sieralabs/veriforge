@@ -32,7 +32,7 @@ _SENSITIVE_OPTION = re.compile(
     r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
 )
 _AUTHORIZATION = re.compile(
-    r"(?i)(\bauthorization\s*[:=]\s*)(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;}]+(?:\s+[^\s;}]+)?)"
+    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;}]+(?:\s+[^\s,;}]+)?)'''
 )
 # A bearer-like credential is one contiguous non-whitespace value. It may be
 # embedded in a diagnostic label (for example, ``api_bearer``), so no leading

@@ -106,6 +106,13 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertIn("DB_TOKEN=[REDACTED]", redacted["evidence"])
         self.assertEqual(redacted["safe"], "visible")
 
+    def test_redaction_masks_quoted_authorization_assignments_and_basic_values(self):
+        value = '"Authorization": "Basic dXNlcjpwYXNz" Authorization=Basic Zm9vOmJhcg== ordinary authorizationist: visible'
+        self.assertEqual(
+            redact_sensitive(value),
+            '"Authorization": "[REDACTED]" Authorization=[REDACTED] ordinary authorizationist: visible',
+        )
+
     def test_standalone_bearer_redaction_masks_opaque_punctuation_value_only(self):
         value = "prefix Bearer abc$%^:opaque/value, trailing prose"
 

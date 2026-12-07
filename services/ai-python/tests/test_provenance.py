@@ -101,6 +101,18 @@ class ProvenanceTests(unittest.TestCase):
         self.assertEqual(decoded["environment"]["access_key"], "[REDACTED]")
         self.assertEqual(decoded["environment"]["access-key"], "[REDACTED]")
 
+    def test_redaction_masks_quoted_authorization_assignments_without_overmatching(self):
+        record = ProvenanceRecord.create(
+            commit_sha="0123456789abcdef0123456789abcdef01234567", tool="tool", tool_version="1",
+            command='"Authorization": "Basic dXNlcjpwYXNz" Authorization=Basic Zm9vOmJhcg== ordinary authorizationist: visible',
+            environment={}, output={}, reproducer="run", validation=ValidationResult("not_applicable", "not_run"),
+            artifact=b"x", validator_decision="inconclusive",
+        )
+        self.assertEqual(
+            record.command,
+            '"Authorization": "[REDACTED]" Authorization=[REDACTED] ordinary authorizationist: visible',
+        )
+
     def test_redaction_preserves_evidence_reference_identity_in_structured_output(self):
         evidence_ref = "Bearer ev$%^/id"
         output = {"evidence_refs": [evidence_ref]}
