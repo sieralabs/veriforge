@@ -335,7 +335,10 @@ pub fn execute(
             timed_out = true;
             tree_terminated = true;
         }
-        if stdout_reader.is_finished() && stderr_reader.is_finished() {
+        // Closing both pipes does not prove that the process group has exited:
+        // a command may close its descriptors and continue running. Keep the
+        // deadline active until the direct child has also been reaped.
+        if status.is_some() && stdout_reader.is_finished() && stderr_reader.is_finished() {
             break;
         }
         thread::sleep(Duration::from_millis(5));
@@ -642,6 +645,26 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn closed_output_pipes_do_not_bypass_wall_deadline() {
+        let root = std::env::temp_dir().join(format!("vf-closed-pipes-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv("sh", ["-c", "exec 1>&- 2>&-; sleep 2"]);
+        let mut p = policy(command.clone());
+        p.network = NetworkPolicy::Allow;
+        p.limits.wall = Duration::from_millis(20);
+        let started = Instant::now();
+        let result = execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()).unwrap();
+        assert!(result.timed_out);
+        assert!(started.elapsed() < Duration::from_secs(1));
+        fs::remove_dir_all(result.artifacts).unwrap();
+        let _ = fs::remove_dir_all(root);
+    }
+
     #[test]
     fn nonzero_exit_is_reported() {
         let root = std::env::temp_dir().join(format!("vf-exit-{}", std::process::id()));
@@ -681,8 +704,31 @@ mod tests {
             .trim()
             .parse()
             .unwrap();
-        assert_ne!(unsafe { libc::kill(child_pid, 0) }, 0);
+        // A descendant killed with the process group can briefly be a zombie
+        // until the sandbox host reaps it. Treat that state as terminated;
+        // requiring kill(2) to fail would make this regression test flaky.
+        assert!(!process_is_live(child_pid));
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn process_is_live(pid: libc::pid_t) -> bool {
+        if unsafe { libc::kill(pid, 0) } != 0 {
+            return false;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let stat = match fs::read_to_string(format!("/proc/{pid}/stat")) {
+                Ok(stat) => stat,
+                Err(_) => return false,
+            };
+            // /proc/<pid>/stat field 3 is the single-character process state.
+            stat.split_whitespace().nth(2) != Some("Z")
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            true
+        }
     }
 
     #[cfg(unix)]
