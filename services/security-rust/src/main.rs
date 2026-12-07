@@ -36,6 +36,7 @@ const ADMIN_AUTH_ENV: &str = "VERIFORGE_SECURITY_ADMIN_TOKEN";
 struct AppState {
     token: Arc<RwLock<Arc<str>>>,
     admin_token: Arc<RwLock<Option<Arc<str>>>>,
+    validation_aggregate_rate_limit: Arc<Mutex<RateLimitState>>,
     validation_rate_limit: Arc<Mutex<RateLimitBuckets>>,
     admin_rate_limit: Arc<Mutex<RateLimitBuckets>>,
     auth_failure_rate_limit: Arc<Mutex<RateLimitState>>,
@@ -153,6 +154,7 @@ async fn validate(
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
     let authorization_id = authenticate_with_failure_limit(&headers, &state)?;
+    check_rate_limit(&state.validation_aggregate_rate_limit)?;
     check_keyed_rate_limit(&state.validation_rate_limit, authorization_id)?;
     let Json(request) = json.map_err(map_json_rejection)?;
     let reason = validate_command(&request.command);
@@ -464,6 +466,10 @@ fn new_state_with_admin(token: String, admin_token: Option<String>) -> AppState 
         token: Arc::new(RwLock::new(Arc::from(token))),
         admin_token: Arc::new(RwLock::new(admin_token.map(Arc::from))),
         validation_rate_limit: Arc::new(Mutex::new(HashMap::new())),
+        validation_aggregate_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        })),
         admin_rate_limit: Arc::new(Mutex::new(HashMap::new())),
         auth_failure_rate_limit: Arc::new(Mutex::new(RateLimitState {
             window_started: Instant::now(),
@@ -710,6 +716,66 @@ mod tests {
             check_rate_limit(&limiter),
             Err(ApiError::RateLimited)
         ));
+    }
+
+    #[test]
+    fn failed_credentials_are_limited_across_both_authentication_wrappers() {
+        let state = test_state();
+        for index in 0..RATE_LIMIT_REQUESTS {
+            let headers = HeaderMap::from_iter([(
+                header::AUTHORIZATION,
+                HeaderValue::from_str(&format!("Bearer invalid-{index}"))
+                    .expect("test header is valid"),
+            )]);
+            let result = if index % 2 == 0 {
+                authenticate_with_failure_limit(&headers, &state)
+            } else {
+                admin_authenticate_with_failure_limit(&headers, &state)
+            };
+            assert!(matches!(result, Err(ApiError::Unauthorized)));
+        }
+        let headers = HeaderMap::from_iter([(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer invalid-final"),
+        )]);
+        assert!(matches!(
+            authenticate_with_failure_limit(&headers, &state),
+            Err(ApiError::RateLimited)
+        ));
+        assert!(matches!(
+            admin_authenticate_with_failure_limit(&headers, &state),
+            Err(ApiError::RateLimited)
+        ));
+        let validation_headers = HeaderMap::from_iter([(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer test-token"),
+        )]);
+        let admin_headers = HeaderMap::from_iter([(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer test-admin-token"),
+        )]);
+        assert!(authenticate_with_failure_limit(&validation_headers, &state).is_ok());
+        assert!(admin_authenticate_with_failure_limit(&admin_headers, &state).is_ok());
+    }
+
+    #[tokio::test]
+    async fn validation_budget_remains_aggregate_across_credential_cutover() {
+        let state = test_state();
+        let service = app(state.clone());
+        for _ in 0..RATE_LIMIT_REQUESTS {
+            let response = service
+                .clone()
+                .oneshot(request("/v1/validate", Some("test-token")))
+                .await
+                .unwrap();
+            assert_ne!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        }
+        replace_token(&state, "replacement-token".to_owned()).unwrap();
+        let response = service
+            .oneshot(request("/v1/validate", Some("replacement-token")))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
     }
 
     #[test]
