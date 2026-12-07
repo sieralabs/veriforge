@@ -389,10 +389,7 @@ fn advance_bucket(bucket: &mut RateLimitState) {
 
 fn authorization_hash(headers: &HeaderMap) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    headers
-        .get(header::AUTHORIZATION)
-        .map(|v| v.as_bytes())
-        .hash(&mut hasher);
+    bearer_token(headers).as_deref().hash(&mut hasher);
     hasher.finish()
 }
 
@@ -671,6 +668,19 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[test]
+    fn equivalent_authorization_headers_share_a_bucket() {
+        let first = HeaderMap::from_iter([(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer same-token"),
+        )]);
+        let equivalent = HeaderMap::from_iter([(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("bEaReR   same-token"),
+        )]);
+        assert_eq!(authorization_hash(&first), authorization_hash(&equivalent));
     }
 
     #[test]
