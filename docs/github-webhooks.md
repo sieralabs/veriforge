@@ -1,10 +1,10 @@
 # GitHub webhook integration (non-PR scope)
 
-The platform exposes `POST /v1/webhooks/github` as a bounded, synchronous intake boundary. It is an adapter only: accepted events are mapped to the existing `ReviewJob` in memory and submitted through `Orchestrator.Submit`; no shared JSON contract was changed.
+The platform exposes `POST /v1/webhooks/github` as a bounded, synchronous intake boundary. It is an adapter only: accepted events are mapped to the existing `ReviewJob` in memory and submitted through the tenant-aware `Orchestrator.SubmitOwned`; no shared JSON contract was changed.
 
 ## Verification and permissions
 
-The handler reads at most 1 MiB, verifies `X-Hub-Signature-256` over the exact raw body with constant-time HMAC-SHA256 comparison, and requires `X-Veriforge-Timestamp` within a five-minute clock-skew window. `X-GitHub-Delivery` and `X-GitHub-Event` are mandatory. Repository authorization is an explicit allowlist configured by `VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`; an empty allowlist denies all webhook events. This keeps installation/repository permission policy outside the parser and prevents an unconfigured endpoint from accepting events.
+The handler reads at most 1 MiB, verifies `X-Hub-Signature-256` over the exact raw body with constant-time HMAC-SHA256 comparison, and requires native GitHub `X-GitHub-Delivery` and `X-GitHub-Event` headers. It does not require a relay-only timestamp header that direct GitHub deliveries do not send. Replay handling uses the authenticated delivery's idempotency key (`github:<delivery>`) and a bounded in-process delivery-retention set; the delivery ID is treated only as a deduplication label, never as an authenticity or freshness claim. Deployments needing cross-restart freshness must put the endpoint behind a documented trusted relay that signs delivery metadata, rather than inventing an unsigned timestamp contract. Repository authorization is an explicit allowlist configured by `VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`; an empty allowlist denies all webhook events. `VERIFORGE_GITHUB_WEBHOOK_TENANT` is required and binds every webhook-created job to one tenant, so status, cancellation, and idempotency replay checks use the same ownership boundary. This keeps installation/repository permission policy outside the parser and prevents an unconfigured endpoint from accepting events.
 
 ## Supported mapping
 

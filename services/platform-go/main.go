@@ -95,6 +95,7 @@ type Orchestrator struct {
 }
 
 var errTenantQuotaExceeded = errors.New("tenant quota exceeded")
+var errTenantOwnership = errors.New("job belongs to a different tenant")
 
 func NewOrchestrator(policy RetryPolicy) *Orchestrator {
 	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), retry: policy.normalize(), store: nil}
@@ -164,16 +165,21 @@ func (o *Orchestrator) Submit(job ReviewJob, key string) (ReviewResult, bool, er
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.pruneLocked()
-	return o.submitLocked(job, key, fingerprint, nil)
+	return o.submitLocked(job, key, fingerprint, "", nil)
 }
 
-func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint string, reserve func() error) (ReviewResult, bool, error) {
+func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error) (ReviewResult, bool, error) {
 	if key != "" {
 		if existingID, ok := o.idempotency[key]; ok {
 			r := o.jobs[existingID]
 			if r == nil {
 				delete(o.idempotency, key)
 			} else {
+				if tenant != "" {
+					if owner, owned := o.owners[existingID]; !owned || owner != tenant {
+						return ReviewResult{}, false, errTenantOwnership
+					}
+				}
 				if r.fingerprint != fingerprint {
 					return ReviewResult{}, false, errors.New("idempotency key was used with a different request")
 				}
@@ -197,11 +203,15 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint string, rese
 		r.updatedAt = o.store.now()
 	}
 	o.jobs[job.JobID] = r
+	if tenant != "" {
+		o.owners[job.JobID] = tenant
+	}
 	if key != "" {
 		o.idempotency[key] = job.JobID
 	}
 	if err := o.persistLocked(); err != nil {
 		delete(o.jobs, job.JobID)
+		delete(o.owners, job.JobID)
 		if key != "" {
 			delete(o.idempotency, key)
 		}
@@ -341,7 +351,7 @@ func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFun
 		result, duplicate, err := o.SubmitOwnedWithReservation(job, strings.TrimSpace(r.Header.Get("Idempotency-Key")), r.Header.Get("X-Veriforge-Tenant"), func() bool {
 			return authorizer.Reserve(principal, "review_submit", r.Header.Get("X-Veriforge-Tenant"), job.Repository)
 		})
-		if errors.Is(err, errTenantQuotaExceeded) {
+		if errors.Is(err, errTenantQuotaExceeded) || errors.Is(err, errTenantOwnership) {
 			writeDenied(w)
 			return
 		}
@@ -424,12 +434,11 @@ func (o *Orchestrator) job(jobID string) (ReviewJob, bool) {
 	return r.job, true
 }
 func (o *Orchestrator) SubmitOwned(job ReviewJob, key, tenant string) (ReviewResult, bool, error) {
-	result, duplicate, err := o.Submit(job, key)
-	if err == nil && !duplicate {
-		o.mu.Lock()
-		o.owners[job.JobID] = tenant
-		o.mu.Unlock()
-	}
+	fingerprint := jobFingerprint(job)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.pruneLocked()
+	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil)
 	return result, duplicate, err
 }
 
@@ -437,15 +446,12 @@ func (o *Orchestrator) SubmitOwnedWithReservation(job ReviewJob, key, tenant str
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	result, duplicate, err := o.submitLocked(job, key, fingerprint, func() error {
+	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, func() error {
 		if reserve == nil || reserve() {
 			return nil
 		}
 		return errTenantQuotaExceeded
 	})
-	if err == nil && !duplicate {
-		o.owners[job.JobID] = tenant
-	}
 	return result, duplicate, err
 }
 func (o *Orchestrator) owner(jobID string) (string, bool) {
