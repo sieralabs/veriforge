@@ -152,7 +152,7 @@ pub struct ExecutionResult {
 }
 
 pub struct ArtifactDir {
-    path: PathBuf,
+    path: Option<PathBuf>,
 }
 impl ArtifactDir {
     pub fn new(parent: &Path) -> Result<Self, BoundaryError> {
@@ -162,7 +162,7 @@ impl ArtifactDir {
         for attempt in 0..100u32 {
             let path = parent.join(format!("run-{attempt}"));
             match fs::create_dir(&path) {
-                Ok(()) => return Ok(Self { path }),
+                Ok(()) => return Ok(Self { path: Some(path) }),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Err(e.into()),
             }
@@ -173,11 +173,15 @@ impl ArtifactDir {
         )))
     }
     pub fn path(&self) -> &Path {
-        &self.path
+        self.path.as_deref().expect("artifact directory is active")
     }
-    pub fn cleanup(self) -> Result<(), BoundaryError> {
-        fs::remove_dir_all(self.path)?;
+    pub fn cleanup(mut self) -> Result<(), BoundaryError> {
+        let path = self.path.take().expect("artifact directory is active");
+        fs::remove_dir_all(path)?;
         Ok(())
+    }
+    fn preserve(mut self) -> PathBuf {
+        self.path.take().expect("artifact directory is active")
     }
     pub fn write_log(&self, name: &str, data: &[u8]) -> Result<(), BoundaryError> {
         if name.contains('/') || name.contains('\\') {
@@ -186,9 +190,17 @@ impl ArtifactDir {
         let mut file = OpenOptions::new()
             .create_new(true)
             .write(true)
-            .open(self.path.join(name))?;
+            .open(self.path().join(name))?;
         file.write_all(data)?;
         Ok(())
+    }
+}
+
+impl Drop for ArtifactDir {
+    fn drop(&mut self) {
+        if let Some(path) = self.path.take() {
+            let _ = fs::remove_dir_all(path);
+        }
     }
 }
 
@@ -302,23 +314,36 @@ pub fn execute(
     let started = Instant::now();
     let mut timed_out = false;
     let mut status = None;
+    let mut tree_terminated = false;
     loop {
-        if let Some(exit_status) = child.try_wait()? {
-            status = Some(exit_status);
-            break;
+        if status.is_none() {
+            if let Some(exit_status) = child.try_wait()? {
+                status = Some(exit_status);
+                timed_out |= started.elapsed() >= policy.limits.wall;
+                // A direct child can exit while descendants retain either pipe.
+                // End the whole run group before allowing monitoring to finish.
+                terminate_tree(&mut child)?;
+                tree_terminated = true;
+            }
         }
-        if exceeded.load(Ordering::Acquire) {
+        if exceeded.load(Ordering::Acquire) && !tree_terminated {
             terminate_tree(&mut child)?;
-            break;
+            tree_terminated = true;
         }
-        if started.elapsed() >= policy.limits.wall {
+        if started.elapsed() >= policy.limits.wall && !tree_terminated {
             terminate_tree(&mut child)?;
             timed_out = true;
+            tree_terminated = true;
+        }
+        if stdout_reader.is_finished() && stderr_reader.is_finished() {
             break;
         }
         thread::sleep(Duration::from_millis(5));
     }
-    let status = status.unwrap_or(child.wait()?);
+    let status = match status {
+        Some(status) => status,
+        None => child.wait()?,
+    };
     let stdout = join_reader(stdout_reader)?;
     let stderr = join_reader(stderr_reader)?;
     if exceeded.load(Ordering::Acquire) {
@@ -329,12 +354,13 @@ pub fn execute(
     if !timed_out && !status.success() {
         return Err(BoundaryError::NonZeroExit(status.code().unwrap_or(-1)));
     }
+    let artifact_path = artifacts.preserve();
     Ok(ExecutionResult {
         status: status.code(),
         timed_out,
         stdout,
         stderr,
-        artifacts: artifacts.path().to_path_buf(),
+        artifacts: artifact_path,
     })
 }
 
@@ -499,7 +525,7 @@ mod tests {
     }
 
     #[test]
-    fn execution_captures_logs_and_cleanup_is_deterministic() {
+    fn execution_captures_logs_and_preserves_success_artifacts() {
         let root = std::env::temp_dir().join(format!("vf-run-{}", std::process::id()));
         let checkout = root.join("checkout");
         let artifacts = root.join("artifacts");
@@ -514,6 +540,44 @@ mod tests {
         assert!(artifact_path.exists());
         fs::remove_dir_all(&artifact_path).unwrap();
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn spawn_failure_removes_allocated_artifacts() {
+        let root = std::env::temp_dir().join(format!("vf-spawn-failure-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv(
+            "veriforge-command-does-not-exist",
+            std::iter::empty::<&str>(),
+        );
+        let p = policy(command.clone());
+        assert!(matches!(
+            execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()),
+            Err(BoundaryError::Io(_))
+        ));
+        assert!(!artifacts.join("run-0").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn nonzero_exit_removes_partial_artifacts() {
+        let root = std::env::temp_dir().join(format!("vf-failed-run-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv("sh", ["-c", "printf output; exit 7"]);
+        let mut p = policy(command.clone());
+        p.network = NetworkPolicy::Allow;
+        assert!(matches!(
+            execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()),
+            Err(BoundaryError::NonZeroExit(7))
+        ));
+        assert!(!artifacts.join("run-0").exists());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
@@ -593,6 +657,32 @@ mod tests {
             Err(BoundaryError::NonZeroExit(7))
         ));
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn direct_exit_does_not_leave_a_descendant_holding_output_pipes() {
+        let root = std::env::temp_dir().join(format!("vf-direct-exit-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let pid_file = checkout.join("child.pid");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv(
+            "sh",
+            ["-c", "sleep 2 & child=$!; echo $child > child.pid; exit 0"],
+        );
+        let mut p = policy(command.clone());
+        p.network = NetworkPolicy::Allow;
+        let result = execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()).unwrap();
+        assert_eq!(result.status, Some(0));
+        let child_pid: libc::pid_t = fs::read_to_string(pid_file)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        assert_ne!(unsafe { libc::kill(child_pid, 0) }, 0);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[cfg(unix)]
