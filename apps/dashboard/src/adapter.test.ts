@@ -16,6 +16,8 @@ describe('dashboard adapter contract', () => {
     expect(() => normalizeJob({ ...job, contract_version: 'dashboard-adapter/v0' })).toThrowError(AdapterError)
     expect(() => normalizeJob({ ...job, findings: [{ severity: 'unknown', title: 'drop me', validated: false }] })).toThrowError(AdapterError)
     expect(() => normalizeJob({ ...job, logs: [{ level: 'info', message: 'missing timestamp' }] })).toThrowError(AdapterError)
+    expect(() => normalizeJob({ ...job, recovery: { attempt: 1, max_attempts: '3' } })).toThrowError(AdapterError)
+    expect(() => normalizeJob({ ...job, recovery: { attempt: 1, max_attempts: 1.5 } })).toThrowError(AdapterError)
   })
 
   it('sends an injected token without exposing it in errors', async () => {
@@ -25,6 +27,13 @@ describe('dashboard adapter contract', () => {
     const request = fetchImpl.mock.calls[0][1] as RequestInit
     expect(new Headers(request.headers).get('Authorization')).toBe('Bearer secret-token')
     expect(JSON.stringify(fetchImpl.mock.calls)).not.toContain('AdapterError')
+  })
+
+  it('rejects bearer authentication over plaintext HTTP before network access', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+    const adapter = createHttpAdapter({ baseUrl: 'http://api.example.test', listPath: '/reviews', fetchImpl, getAccessToken: () => 'secret-token' })
+    await expect(adapter.listJobs()).rejects.toMatchObject({ code: 'invalid_response' })
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 
   it('maps auth failures to a safe adapter error', async () => {

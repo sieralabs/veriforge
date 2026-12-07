@@ -14,10 +14,10 @@ The UI does not call a backend directly and does not persist credentials. Demo m
 - `VITE_VERIFORGE_REPRODUCTION_PATH`
 - `VITE_VERIFORGE_PROVENANCE_PATH`
 
-`VITE_VERIFORGE_API_BASE_URL` and all paths are integration configuration, not claims that those backend routes currently exist. Until they are wired, controls are absent and the local contract tests cover the boundary using mocked fetch responses.
+`VITE_VERIFORGE_API_BASE_URL` and all paths are integration configuration, not claims that those backend routes currently exist. Until they are wired, controls are absent and the local contract tests cover the boundary using mocked fetch responses. The current list contract carries evidence inline; the dashboard does not call or claim a separate evidence endpoint unless a separately published optional capability is explicitly configured.
 
 ## Authentication and errors
 
-An embedding application may provide `getAccessToken` to `createHttpAdapter`; the dashboard does not read tokens from local storage, print authorization headers, or include credentials in error messages. HTTP 401 and 403 responses become safe user-facing states. Network and server failures are retryable; invalid JSON, unsupported versions, malformed jobs, and malformed evidence fail closed as `invalid_response`.
+An embedding application may provide `getAccessToken` to `createHttpAdapter`; the dashboard does not read tokens from local storage, print authorization headers, or include credentials in error messages. Bearer authentication is rejected unless the service URL uses HTTPS. HTTP 401 and 403 responses become safe user-facing states. Network and server failures are retryable; invalid JSON, unsupported versions, malformed jobs, and malformed evidence fail closed as `invalid_response`.
 
 Live adapters poll every five seconds. This remains a polling interface until a streaming/event contract exists. A future adapter can implement the same versioned local interfaces without changing the dashboard.
