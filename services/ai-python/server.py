@@ -6,8 +6,11 @@ import json
 import logging
 import math
 import os
+import queue
+import select
 import socket
 import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -120,66 +123,129 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class RequestTimeoutHTTPServer(ThreadingHTTPServer):
+    block_on_close = False
     request_timeout = 10.0
-    max_workers = 32
     concurrency_acquire_timeout = 0.1
+    max_workers = 32
+    classifier_workers = 4
+    classifier_queue_size = 128
+    health_workers = 8
+    health_probe_timeout = 0.1
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._concurrency_slots = threading.BoundedSemaphore(self.max_workers)
+        self._health_slots = threading.BoundedSemaphore(self.health_workers)
         self._admitted_requests: set[int] = set()
+        self._health_request_ids: set[int] = set()
         self._admitted_requests_lock = threading.Lock()
+        self._classification_queue: queue.Queue[tuple[socket.socket, Any] | None] = queue.Queue(
+            maxsize=self.classifier_queue_size
+        )
+        self._closing = threading.Event()
         super().__init__(*args, **kwargs)
+        self.daemon_threads = True
+        self._classifier_threads = [
+            threading.Thread(target=self._classify_requests, name="ai-http-classifier", daemon=True)
+            for _ in range(self.classifier_workers)
+        ]
+        for worker in self._classifier_threads:
+            worker.start()
 
     @staticmethod
-    def _is_healthz_request(request: socket.socket) -> bool:
-        """Identify the liveness route without consuming the request bytes.
+    def _is_healthz_request(request: socket.socket, timeout: float) -> bool:
+        """Classify a complete request-line without blocking the accept loop.
 
-        Admission happens before ``BaseHTTPRequestHandler`` parses a request.
-        Peek only at the request line so liveness remains available even when
-        all worker slots are occupied; the handler still performs authoritative
-        request parsing and exact-target routing.
+        The read is performed only by a fixed classifier worker and uses readiness
+        plus a socket timeout.  Bytes remain available to BaseHTTPRequestHandler.
         """
         try:
-            request_line = request.recv(4096, socket.MSG_PEEK).split(b"\\r\\n", 1)[0]
-            method, target, _version = request_line.split(b" ", 2)
+            deadline = time.monotonic() + timeout
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                ready, _, _ = select.select((request,), (), (), remaining)
+                if not ready:
+                    return False
+                peeked = request.recv(4096, socket.MSG_PEEK | socket.MSG_DONTWAIT)
+                if b"\r\n" not in peeked:
+                    continue
+                request_line = peeked.split(b"\r\n", 1)[0]
+                method, target, _version = request_line.split(b" ", 2)
+                break
         except (OSError, ValueError):
             return False
         return method == b"GET" and target == b"/healthz"
 
-    def process_request(self, request: socket.socket, client_address: Any) -> None:
-        if self._is_healthz_request(request):
-            super().process_request(request, client_address)
-            return
-        if not self._concurrency_slots.acquire(timeout=self.concurrency_acquire_timeout):
-            response = (
-                b"HTTP/1.0 503 Service Unavailable\r\n"
-                b"Content-Type: application/json\r\n"
-                b"Content-Length: 23\r\n"
-                b"Connection: close\r\n"
-                b"\r\n"
-                b'{"error":"server busy"}'
-            )
+    @staticmethod
+    def _busy_response() -> bytes:
+        return (
+            b"HTTP/1.0 503 Service Unavailable\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: 23\r\n"
+            b"Connection: close\r\n\r\n"
+            b'{"error":"server busy"}'
+        )
+
+    def _reject_busy(self, request: socket.socket) -> None:
+        try:
+            request.sendall(self._busy_response())
+            request.shutdown(socket.SHUT_WR)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            LOGGER.debug("client disconnected before busy response was written")
+        finally:
+            request.close()
+
+    def _classify_requests(self) -> None:
+        while True:
+            item = self._classification_queue.get()
             try:
-                request.sendall(response)
-                request.shutdown(socket.SHUT_WR)
-            except (BrokenPipeError, ConnectionResetError, OSError):
-                LOGGER.debug("client disconnected before busy response was written")
+                if item is None:
+                    return
+                request, client_address = item
+                if self._is_healthz_request(request, self.health_probe_timeout):
+                    if not self._health_slots.acquire(blocking=False):
+                        self._reject_busy(request)
+                        continue
+                    with self._admitted_requests_lock:
+                        self._health_request_ids.add(id(request))
+                    try:
+                        super().process_request(request, client_address)
+                    except BaseException:
+                        with self._admitted_requests_lock:
+                            self._health_request_ids.discard(id(request))
+                        self._health_slots.release()
+                        raise
+                    continue
+                if not self._concurrency_slots.acquire(timeout=self.concurrency_acquire_timeout):
+                    self._reject_busy(request)
+                    continue
+                with self._admitted_requests_lock:
+                    self._admitted_requests.add(id(request))
+                try:
+                    super().process_request(request, client_address)
+                except BaseException:
+                    with self._admitted_requests_lock:
+                        self._admitted_requests.discard(id(request))
+                    self._concurrency_slots.release()
+                    raise
             finally:
-                request.close()
+                self._classification_queue.task_done()
+
+    def process_request(self, request: socket.socket, client_address: Any) -> None:
+        """Enqueue immediately; never synchronously inspect client bytes here."""
+        if self._closing.is_set():
+            self._reject_busy(request)
             return
         try:
-            with self._admitted_requests_lock:
-                self._admitted_requests.add(id(request))
-            super().process_request(request, client_address)
-        except BaseException:
-            with self._admitted_requests_lock:
-                self._admitted_requests.discard(id(request))
-            self._concurrency_slots.release()
-            raise
+            self._classification_queue.put_nowait((request, client_address))
+        except queue.Full:
+            self._reject_busy(request)
 
     def process_request_thread(self, request: socket.socket, client_address: Any) -> None:
         with self._admitted_requests_lock:
             admitted = id(request) in self._admitted_requests
+            health = id(request) in self._health_request_ids
         try:
             super().process_request_thread(request, client_address)
         finally:
@@ -187,13 +253,35 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
                 with self._admitted_requests_lock:
                     self._admitted_requests.discard(id(request))
                 self._concurrency_slots.release()
+            if health:
+                with self._admitted_requests_lock:
+                    self._health_request_ids.discard(id(request))
+                self._health_slots.release()
 
     def get_request(self) -> tuple[socket.socket, Any]:
         request, client_address = super().get_request()
         request.settimeout(self.request_timeout)
         return request, client_address
 
-
+    def server_close(self) -> None:
+        self._closing.set()
+        for _ in self._classifier_threads:
+            try:
+                self._classification_queue.put_nowait(None)
+            except queue.Full:
+                break
+        while True:
+            try:
+                item = self._classification_queue.get_nowait()
+            except queue.Empty:
+                break
+            if item is not None:
+                self._reject_busy(item[0])
+            self._classification_queue.task_done()
+        join_deadline = time.monotonic() + self.health_probe_timeout + self.concurrency_acquire_timeout + 0.1
+        for worker in self._classifier_threads:
+            worker.join(timeout=max(0.0, join_deadline - time.monotonic()))
+        super().server_close()
 def main() -> None:
     logging.basicConfig(level=os.getenv("VERIFORGE_LOG_LEVEL", "INFO"))
     host = os.getenv("VERIFORGE_AI_HOST", "")

@@ -227,6 +227,34 @@ class HTTPTests(unittest.TestCase):
                 if slot:
                     self.server._concurrency_slots.release()
 
+    def test_idle_partial_connection_does_not_block_accept_loop_progress(self):
+        idle = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        try:
+            idle.sendall(b"GET /healthz HTTP/1.1")
+            started = time.monotonic()
+            status, payload = self.request("GET", "/healthz")
+            elapsed = time.monotonic() - started
+            self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
+            self.assertLess(elapsed, 0.5)
+        finally:
+            idle.close()
+
+    def test_partial_health_request_is_classified_with_bounded_read(self):
+        connection = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        try:
+            connection.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost")
+            connection.sendall(b"\r\n\r\n")
+            response = b""
+            while True:
+                chunk = connection.recv(4096)
+                if not chunk:
+                    break
+                response += chunk
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            connection.close()
+
     def test_shutdown_completes_when_admission_is_full(self):
         server = RequestTimeoutHTTPServer(("127.0.0.1", 0), Handler)
         serving_thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -272,6 +300,22 @@ class HTTPTests(unittest.TestCase):
             server.server_close()
             serving_thread.join(timeout=2)
             self.assertFalse(serving_thread.is_alive())
+
+    def test_shutdown_is_bounded_with_idle_partial_connection(self):
+        server = RequestTimeoutHTTPServer(("127.0.0.1", 0), Handler)
+        serving_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        serving_thread.start()
+        connection = socket.create_connection(server.server_address, timeout=2)
+        try:
+            connection.sendall(b"GET /healthz")
+            started = time.monotonic()
+            server.shutdown()
+            server.server_close()
+            self.assertLess(time.monotonic() - started, 1.0)
+            serving_thread.join(timeout=1)
+            self.assertFalse(serving_thread.is_alive())
+        finally:
+            connection.close()
 
     def test_unknown_route_is_not_found(self):
         status, payload = self.request("POST", "/v1/unknown", b"{}", {"Content-Length": "2"})
