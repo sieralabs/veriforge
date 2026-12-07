@@ -121,11 +121,11 @@ jobs:
       VERIFORGE_INTEGRATION_TIMEOUT: 120
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.27.4'
           cache-dependency-path: services/platform-go/go.mod
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install contract validator
