@@ -1,0 +1,10 @@
+{
+  "commit": "8b5055a0000000000000000000000000000000000",
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout": "ok\n",
+  "stderr": "",
+  "artifacts": [
+    {"path": "reports/result.json", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "size_bytes": 3}
+  ]
+}

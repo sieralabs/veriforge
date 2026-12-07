@@ -39,6 +39,20 @@ class ContractTests(unittest.TestCase):
             set(finding["required"]), {"severity", "title", "validated"}
         )
 
+    def test_sandbox_result_contract_is_closed_and_bounded(self):
+        schema = self.load("sandbox-result.schema.json")
+        self.assertEqual(schema["type"], "object")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(
+            set(schema["required"]),
+            {"commit", "exit_code", "timed_out", "stdout", "stderr", "artifacts"},
+        )
+        self.assertEqual(schema["properties"]["artifacts"]["maxItems"], 16)
+        self.assertEqual(
+            schema["properties"]["artifacts"]["items"]["properties"]["size_bytes"]["maximum"],
+            4194304,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

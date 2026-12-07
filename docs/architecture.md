@@ -24,4 +24,4 @@ final review result -> GitHub / dashboard
 | `apps/dashboard` | TypeScript | operator UI |
 | `contracts` | shared | backward-compatible request/response schemas |
 
-The first slice intentionally uses deterministic stubs. Model providers, queues, persistence, GitHub webhooks, and a real sandbox are follow-up milestones rather than hidden coupling in the foundation.
+The first slice intentionally uses deterministic stubs for model providers, queues, persistence, and GitHub webhooks. Real repository execution is isolated behind the Rust gateway's `sandbox::SandboxExecutor`: it requires bubblewrap and prlimit, verifies an exact commit, mounts source read-only, denies network egress, applies CPU/memory/wall-clock/output limits, captures only explicit artifacts, and cleans up its temporary root. It is a boundary primitive for an authorized orchestrator, not a replacement for job authorization or provenance.

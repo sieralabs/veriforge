@@ -1,0 +1,10 @@
+{
+  "commit": "8b5055a0000000000000000000000000000000000",
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [
+    {"path": "../outside", "sha256": "not-a-digest", "size_bytes": 4194305}
+  ]
+}
