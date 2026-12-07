@@ -11,7 +11,7 @@ The intended staging topology is:
 - Public ingress: TLS reverse proxy only, normally `80/443` (prefer only `443` after certificate validation).
 - Internal application listeners: bind to `127.0.0.1` or a private Docker network; do not publish `8080`, `8090`, `8091`, or `5173` to the Internet.
 - The Rust security gateway is the only component that may receive the platform's security-validation traffic. Repository code and review jobs must not receive platform secrets.
-- Secrets are injected at runtime from an approved secret store or a root-readable, mode `0600` environment file outside the repository. Never commit `.env`, print it, or put token values in shell history.
+- Secrets are injected at runtime from an approved secret store or a root-owned, root-readable, mode `0600` environment file outside the repository. Never commit `.env`, print it, or put token values in shell history.
 
 ## Owner confirmation gate
 
@@ -63,10 +63,13 @@ sudo chmod 0600 /home/veriforge-deploy/.ssh/authorized_keys
 
 Owner confirmation and a second verified session required. First open a new SSH session using the new key; only then change policy. Preserve the existing root/console recovery path until the new session and rollback have been tested.
 
-Create a drop-in, preserving the current port unless the owner approved a port change:
+Create a drop-in, preserving the current port unless the owner approved a port change. Before replacing a same-named drop-in, preserve its exact contents and metadata in an operator-approved recovery location; do not overwrite that recovery copy on a retry:
 
 ```sh
 sudo install -d -m 0755 /etc/ssh/sshd_config.d
+if sudo test -e /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf && ! sudo test -e /var/backups/60-veriforge-staging-hardening.conf.previous; then
+  sudo cp -a /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf /var/backups/60-veriforge-staging-hardening.conf.previous
+fi
 sudo tee /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf >/dev/null <<'EOF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
@@ -82,13 +85,17 @@ sudo systemctl reload ssh
 `PermitRootLogin no` must not be applied until a tested non-root administrative path exists. Validate from a separate terminal:
 
 ```sh
-ssh -o PreferredAuthentications=publickey -o PasswordAuthentication=no veriforge-deploy@STAGING_HOST 'id -u; hostname'
+ssh -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o StrictHostKeyChecking=yes veriforge-deploy@STAGING_HOST 'test "$(id -u)" -ne 0 && id -u && hostname'
 ```
 
 Rollback, only from console or a still-open verified privileged session:
 
 ```sh
-sudo rm -f /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf
+if sudo test -e /var/backups/60-veriforge-staging-hardening.conf.previous; then
+  sudo cp -a /var/backups/60-veriforge-staging-hardening.conf.previous /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf
+else
+  sudo rm -f /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf
+fi
 sudo sshd -t && sudo systemctl reload ssh
 ```
 
@@ -97,6 +104,8 @@ sudo sshd -t && sudo systemctl reload ssh
 Owner confirmation required for exact source CIDRs. Never run this as an unreviewed paste. Confirm the SSH allow rule before enabling UFW; otherwise the operator can lock out the host.
 
 ```sh
+# First capture `ufw status numbered` and the default policies. Reconcile only
+# the owner-approved desired rules; do not reset UFW or delete unknown rules.
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
 sudo ufw allow from ADMIN_CIDR to any port SSH_PORT proto tcp comment 'staging-admin-ssh'
@@ -109,12 +118,16 @@ sudo ufw status numbered
 
 Do not allow `8080`, `8090`, `8091`, `5173`, database ports, Docker API (`2375/2376`), or unrestricted SSH. If an internal monitoring system needs health checks, allow its fixed private CIDR only and document the source.
 
-Rollback is owner-approved and should be narrow, not a blanket allow-all:
+Rollback must restore the captured defaults and remove only rules this session
+added, identified by their exact comment/rule. Never use `ufw reset` or a
+blanket allow-all; preserve pre-existing rules and disabled/enabled state:
 
 ```sh
 sudo ufw status numbered
+sudo ufw delete allow from ADMIN_CIDR to any port SSH_PORT proto tcp
 sudo ufw delete allow 443/tcp
-# Re-add only the previously approved ingress rule if required during incident response.
+# Restore the captured defaults/state and re-add only previously existing rules
+# if required during incident response.
 ```
 
 ### 4. Internal ports and reverse proxy
@@ -125,16 +138,16 @@ A deployment must fail closed if required secret variables are absent. Use an ex
 
 ```sh
 sudo install -d -m 0750 -o root -g veriforge-deploy /etc/veriforge
-sudo install -m 0640 -o root -g veriforge-deploy /securely-provisioned/veriforge-staging.env /etc/veriforge/staging.env
-sudo sh -c 'grep -q "^VERIFORGE_SECURITY_TOKEN=" /etc/veriforge/staging.env'
-sudo chmod 0640 /etc/veriforge/staging.env
+sudo install -m 0600 -o root -g root /securely-provisioned/veriforge-staging.env /etc/veriforge/staging.env
+test "$(sudo stat -c '%a %U %G' /etc/veriforge/staging.env)" = '600 root root'
+sudo grep -Eq '^VERIFORGE_SECURITY_TOKEN=[^[:space:]]+$' /etc/veriforge/staging.env
 ```
 
 The provisioning mechanism must write the token without echoing it. Do not use `set -x`; do not pass secrets as command-line arguments.
 
 ### 5. Docker log rotation and restart policy (only if Docker is the approved runtime)
 
-Owner confirmation required because no Docker deployment is currently tracked in this repository. Prefer an explicit Compose/service definition reviewed in version control. Use bounded JSON-file logs if the daemon is the chosen runtime:
+Owner confirmation required because no Docker deployment is currently tracked in this repository. Prefer an explicit Compose/service definition reviewed in version control. Use bounded JSON-file logs per container/service if the daemon is the chosen runtime; a daemon default alone does not reconcile existing containers:
 
 ```json
 {
@@ -143,7 +156,22 @@ Owner confirmation required because no Docker deployment is currently tracked in
 }
 ```
 
-Install by writing `/etc/docker/daemon.json` only after merging with any existing settings (do not overwrite unrelated daemon configuration), then validate and restart Docker during a maintenance window:
+For each approved container, capture its current logging driver/options, then
+set the reviewed per-container values (or use the equivalent Compose `logging`
+block) and recreate the container if required. Do not silently change unrelated
+containers. A daemon default applies only to newly created containers.
+
+```yaml
+services:
+  APPROVED_SERVICE:
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+```
+
+Install a merged daemon configuration only when separately approved, then validate and restart Docker during a maintenance window:
 
 ```sh
 sudo cp -a /etc/docker/daemon.json /etc/docker/daemon.json.bak.$(date -u +%Y%m%dT%H%M%SZ) 2>/dev/null || true
@@ -152,13 +180,15 @@ sudo systemctl restart docker
 sudo docker info --format '{{.LoggingDriver}}'
 ```
 
-Set restart policy per service, not blindly for one-shot jobs:
+Set restart policy per service, not blindly for one-shot jobs. Capture the
+current policy before changing it, including maximum retries:
 
 ```sh
+docker inspect --format '{{.HostConfig.RestartPolicy.Name}} {{.HostConfig.RestartPolicy.MaximumRetryCount}}' SERVICE_NAME
 docker update --restart unless-stopped SERVICE_NAME
 ```
 
-For Compose, the reviewed service definition should use `restart: unless-stopped`, `init: true`, health checks, no host-published internal ports, and read-only filesystem/capabilities where compatible. Capture the current service/image/config before changing it; rollback is `docker update --restart no SERVICE_NAME` followed by restoring the previously approved compose/image version. A Docker daemon restart can interrupt all containers, so confirm blast radius first.
+For Compose, the reviewed service definition should use `restart: unless-stopped`, `init: true`, health checks, no host-published internal ports, and read-only filesystem/capabilities where compatible. Capture the current service/image/config before changing it; rollback must restore the captured restart policy (including its retry count), not blindly use `--restart no`, followed by restoring the previously approved compose/image version. A Docker daemon restart can interrupt all containers, so confirm blast radius first.
 
 ### 6. Backup, encryption, retention, and restore
 
@@ -173,15 +203,27 @@ Owner confirmation required for data classification, destination, encryption key
 Example operator-run skeleton; replace placeholders only in a private change record, not in repository files:
 
 ```sh
+set -Eeuo pipefail
 umask 077
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 DEST='approved-encrypted-offhost:/veriforge/staging/'
 SRC='/approved/persistent-data/'
 ARCHIVE="/var/lib/veriforge-backup/veriforge-staging-${STAMP}.tar.zst"
+BACKUP_COMPLETE=0
+if [[ -e "$ARCHIVE" || -e "${ARCHIVE}.sha256" ]]; then
+  echo "refusing to overwrite an existing backup path" >&2
+  exit 1
+fi
+ARCHIVE_CREATED_BY_SESSION=1
+cleanup() { if (( ARCHIVE_CREATED_BY_SESSION && ! BACKUP_COMPLETE )); then rm -f -- "$ARCHIVE" "${ARCHIVE}.sha256"; fi; }
+trap cleanup EXIT
 tar --exclude='*.log' --exclude='cache' -C "$SRC" -cf - . | zstd -T0 -19 -o "$ARCHIVE"
 sha256sum "$ARCHIVE" > "${ARCHIVE}.sha256"
 # Upload with the approved encrypted backup client; never put credentials in this command.
-# Apply the owner-approved retention policy only after a successful upload and verification.
+# Set BACKUP_COMPLETE=1 only after the upload, remote checksum verification, and
+# any restore-point registration succeed. Apply retention only after that point.
+# Cleanup removes only this session's newly-created archive; it never removes a
+# pre-existing path, and removes a partial/failed local result on error.
 ```
 
 Rollback of a bad deployment is not “restore blindly”: stop the affected service, preserve incident evidence, restore into an isolated location first, verify checksum and schema compatibility, then promote with owner approval.

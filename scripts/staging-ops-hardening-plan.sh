@@ -23,13 +23,25 @@ while (($#)); do
   esac
 done
 
+if [[ "$host" != 'STAGING_HOST' && ! "$host" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+  echo 'invalid --host: use STAGING_HOST or a hostname/IP without whitespace' >&2
+  exit 2
+fi
+if [[ "$ssh_port" != 'SSH_PORT' && ! "$ssh_port" =~ ^[0-9]+$ ]] || {
+  [[ "$ssh_port" != 'SSH_PORT' && "$ssh_port" -lt 1 ]] ||
+  [[ "$ssh_port" != 'SSH_PORT' && "$ssh_port" -gt 65535 ]]
+}; then
+  echo 'invalid --ssh-port: use SSH_PORT or an integer from 1 to 65535' >&2
+  exit 2
+fi
+
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 require_file() { [[ -f "$repo_root/$1" ]] || { echo "missing repository file: $1" >&2; exit 1; }; }
 require_file README.md
 require_file .env.example
 require_file docs/ops-staging-hardening.md
 
-printf '%s\n' 'Veriforge staging hardening plan (READ-ONLY; no remote connection)' 
+printf '%s\n' 'Veriforge staging hardening plan (READ-ONLY; no remote connection)'
 printf 'Repository: %s\n' "$repo_root"
 printf 'Target host placeholder: %s\n' "$host"
 printf 'SSH port placeholder: %s\n\n' "$ssh_port"
