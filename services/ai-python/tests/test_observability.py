@@ -49,6 +49,19 @@ class ObservabilityTests(unittest.TestCase):
             '"Authorization": "[REDACTED]" Authorization=[REDACTED] ordinary authorizationist: visible',
         )
 
+    def test_digest_authorization_masks_all_comma_separated_fields_and_preserves_boundary(self):
+        value = (
+            'Authorization: Digest username="Mufasa", realm="test", nonce="abc", '
+            'uri="/dir", response="deadbeef", token="follow-secret"; ordinary text'
+        )
+        self.assertEqual(redact(value), "Authorization: [REDACTED]; ordinary text")
+
+    def test_quoted_auth_token_assignment_is_redacted_without_hiding_ordinary_text(self):
+        self.assertEqual(
+            redact('diagnostic {"authToken": "quoted-secret", "ordinary": "visible"}'),
+            'diagnostic {"authToken": [REDACTED], "ordinary": "visible"}',
+        )
+
     def test_metrics_snapshot_is_local_and_deterministic(self):
         metrics = Metrics()
         metrics.inc("queue_depth", 2)

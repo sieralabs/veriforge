@@ -13,9 +13,14 @@ from typing import Any
 
 _SECRET = re.compile(r"(?:authorization|token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|access[_-]?key)", re.I)
 _SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|"
+    r"(?i)([\"']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|"
     r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
     r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
+)
+_DIGEST_AUTHORIZATION = re.compile(
+    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
+    r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
+    r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
 )
 _AUTHORIZATION = re.compile(
     r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;}]+(?:\s+[^\s,;}]+)?)'''
@@ -32,7 +37,8 @@ def _redact_text(value: str) -> str:
             return f"{prefix}{credential[:1]}[REDACTED]{credential[:1]}"
         return f"{prefix}[REDACTED]"
 
-    result = _AUTHORIZATION.sub(mask_authorization, value)
+    result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
+    result = _AUTHORIZATION.sub(mask_authorization, result)
     result = _BEARER.sub(r"\1[REDACTED]", result)
     return _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
 

@@ -113,6 +113,12 @@ class ReviewPipelineTests(unittest.TestCase):
             '"Authorization": "[REDACTED]" Authorization=[REDACTED] ordinary authorizationist: visible',
         )
 
+    def test_redaction_masks_quoted_auth_token_diagnostic_assignments(self):
+        self.assertEqual(
+            redact_sensitive('diagnostic {"authToken": "quoted-secret", "ordinary": "visible"}'),
+            'diagnostic {"authToken": [REDACTED], "ordinary": "visible"}',
+        )
+
     def test_standalone_bearer_redaction_masks_opaque_punctuation_value_only(self):
         value = "prefix Bearer abc$%^:opaque/value, trailing prose"
 

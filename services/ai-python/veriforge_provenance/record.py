@@ -27,6 +27,11 @@ _SENSITIVE_ASSIGNMENT = re.compile(
     rf"(?i)([\"']?\b{_SENSITIVE_NAME}\b[\"']?\s*[:=]\s*)"
     r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
 )
+_DIGEST_AUTHORIZATION = re.compile(
+    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
+    r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
+    r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
+)
 _SENSITIVE_OPTION = re.compile(
     r"(?i)(--(?:secret|token|credential|password|passwd|api[-_]?key|authorization|private[-_]?key|access[-_]?key))(=|\s+)"
     r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
@@ -201,7 +206,8 @@ def redact(value: Any) -> Any:
                 return f"{prefix}{credential[:1]}[REDACTED]{credential[:1]}"
             return f"{prefix}[REDACTED]"
 
-        result = _AUTHORIZATION.sub(mask_authorization, value)
+        result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
+        result = _AUTHORIZATION.sub(mask_authorization, result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
         result = _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
         return _SENSITIVE_OPTION.sub(r"\1\2[REDACTED]", result)
