@@ -739,7 +739,7 @@ mod tests {
         assert!(!buckets.contains_key(&(MAX_RATE_LIMIT_BUCKETS as u64 - 1)));
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn keyed_rate_limit_updates_are_atomic_under_concurrency() {
         let limiter = Arc::new(Mutex::new(HashMap::new()));
         let mut tasks = Vec::new();
