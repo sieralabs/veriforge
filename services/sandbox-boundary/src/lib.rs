@@ -469,10 +469,10 @@ pub fn execute(
         Arc::clone(&exceeded),
     );
     let started = Instant::now();
+    let deadline = started + policy.limits.wall;
     let mut timed_out = false;
     let mut status = None;
     let mut tree_terminated = false;
-    let mut cleanup_deadline = None;
     loop {
         if status.is_none() {
             if let Some(exit_status) = child.try_wait()? {
@@ -480,21 +480,24 @@ pub fn execute(
                 timed_out |= started.elapsed() >= policy.limits.wall;
                 // A direct child can exit while descendants retain either pipe.
                 // End the whole run group before allowing monitoring to finish.
-                let deadline = Instant::now() + CLEANUP_GRACE;
-                tree_terminated = terminate_tree(&mut child, deadline)?;
-                cleanup_deadline = Some(deadline);
+                terminate_tree(&mut child, deadline + CLEANUP_GRACE, true)?;
+                tree_terminated = true;
             }
         }
         if exceeded.load(Ordering::Acquire) && !tree_terminated {
-            let deadline = Instant::now() + CLEANUP_GRACE;
-            tree_terminated = terminate_tree(&mut child, deadline)?;
-            cleanup_deadline = Some(deadline);
+            let cleanup_deadline = Instant::now() + CLEANUP_GRACE;
+            if let Some(exit_status) = terminate_tree(&mut child, cleanup_deadline, false)? {
+                status = Some(exit_status);
+            }
+            tree_terminated = true;
         }
         if started.elapsed() >= policy.limits.wall && !tree_terminated {
-            let deadline = Instant::now() + CLEANUP_GRACE;
-            tree_terminated = terminate_tree(&mut child, deadline)?;
-            cleanup_deadline = Some(deadline);
+            let cleanup_deadline = Instant::now() + CLEANUP_GRACE;
+            if let Some(exit_status) = terminate_tree(&mut child, cleanup_deadline, false)? {
+                status = Some(exit_status);
+            }
             timed_out = true;
+            tree_terminated = true;
         }
         // Closing both pipes does not prove that the process group has exited:
         // a command may close its descriptors and continue running. Keep the
@@ -502,19 +505,14 @@ pub fn execute(
         if status.is_some() && stdout_reader.is_finished() && stderr_reader.is_finished() {
             break;
         }
-        if cleanup_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
-            // Dropping the handles detaches readers that are still blocked on a hostile
-            // descendant; waiting for them here would defeat the wall-clock bound.
-            return Err(BoundaryError::TimedOut);
+        if Instant::now() >= deadline + CLEANUP_GRACE {
+            timed_out = true;
+            break;
         }
         thread::sleep(Duration::from_millis(5));
     }
-    let status = match status {
-        Some(status) => status,
-        None => child.wait()?,
-    };
-    let stdout = join_reader(stdout_reader)?;
-    let stderr = join_reader(stderr_reader)?;
+    let status = status.ok_or(BoundaryError::TimedOut)?;
+    let (stdout, stderr) = join_readers(stdout_reader, stderr_reader, deadline + CLEANUP_GRACE)?;
     if exceeded.load(Ordering::Acquire) {
         return Err(BoundaryError::OutputLimitExceeded);
     }
@@ -570,17 +568,41 @@ fn start_reader<R: Read + Send + 'static>(
     })
 }
 
-fn join_reader(handle: thread::JoinHandle<ReaderResult>) -> Result<Vec<u8>, BoundaryError> {
-    let result = handle
-        .join()
-        .map_err(|_| io::Error::other("output reader panicked"))?;
-    result
-        .error
-        .map_or(Ok(result.data), |error| Err(error.into()))
+fn join_readers(
+    stdout: thread::JoinHandle<ReaderResult>,
+    stderr: thread::JoinHandle<ReaderResult>,
+    deadline: Instant,
+) -> Result<(Vec<u8>, Vec<u8>), BoundaryError> {
+    let handles = [stdout, stderr];
+    while !handles.iter().all(thread::JoinHandle::is_finished) {
+        if Instant::now() >= deadline {
+            return Err(BoundaryError::TimedOut);
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    let mut results = handles.into_iter().map(|handle| {
+        handle
+            .join()
+            .map_err(|_| io::Error::other("output reader panicked"))
+    });
+    let stdout = results.next().expect("stdout reader exists")?;
+    let stderr = results.next().expect("stderr reader exists")?;
+    let stdout = match stdout.error {
+        Some(error) => return Err(error.into()),
+        None => stdout.data,
+    };
+    let stderr = match stderr.error {
+        Some(error) => return Err(error.into()),
+        None => stderr.data,
+    };
+    Ok((stdout, stderr))
 }
 
-fn terminate_tree(child: &mut Child, deadline: Instant) -> Result<bool, BoundaryError> {
-    let already_reaped = child.try_wait()?.is_some();
+fn terminate_tree(
+    child: &mut Child,
+    deadline: Instant,
+    already_reaped: bool,
+) -> Result<Option<std::process::ExitStatus>, BoundaryError> {
     #[cfg(unix)]
     {
         let pid = -(child.id() as libc::pid_t);
@@ -594,18 +616,20 @@ fn terminate_tree(child: &mut Child, deadline: Instant) -> Result<bool, Boundary
         }
     }
     #[cfg(not(unix))]
-    child.kill()?;
+    if !already_reaped {
+        child.kill()?;
+    }
     if already_reaped {
-        return Ok(true);
+        return Ok(None);
     }
     loop {
-        if child.try_wait()?.is_some() {
-            return Ok(true);
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
         }
         if Instant::now() >= deadline {
-            return Ok(false);
+            return Err(BoundaryError::TimedOut);
         }
-        thread::sleep(Duration::from_millis(2));
+        thread::sleep(Duration::from_millis(1));
     }
 }
 
@@ -1008,12 +1032,12 @@ mod tests {
             .parse()
             .unwrap();
         for _ in 0..20 {
-            if unsafe { libc::kill(child_pid, 0) } != 0 {
+            if !process_is_live(child_pid) {
                 break;
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert_ne!(unsafe { libc::kill(child_pid, 0) }, 0);
+        assert!(!process_is_live(child_pid));
         fs::remove_dir_all(result.artifacts).unwrap();
         let _ = fs::remove_dir_all(root);
     }
