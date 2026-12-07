@@ -11,20 +11,28 @@ from collections.abc import Mapping
 from threading import Lock
 from typing import Any
 
-_SECRET = re.compile(r"(?:authorization|token|secret|password|passwd|credential|api[_-]?key|private[_-]?key)", re.I)
+_SECRET = re.compile(r"(?:authorization|token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|access[_-]?key)", re.I)
 _SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
+    r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|"
     r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
-    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;]+)"
+    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
 )
-_AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
+_AUTHORIZATION = re.compile(
+    r"(?i)(\bauthorization\s*[:=]\s*)(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;}]+(?:\s+[^\s;}]+)?)"
+)
 _BEARER = re.compile(r"(?i)(bearer\s+)\S+")
 MAX_LATENCY_OBSERVATIONS = 256
 
 
 def _redact_text(value: str) -> str:
     """Redact credentials in diagnostic text before it reaches the logger."""
-    result = _AUTHORIZATION.sub(r"\1[REDACTED]", value)
+    def mask_authorization(match: re.Match[str]) -> str:
+        prefix, credential = match.groups()
+        if credential[:1] in {"\"", "'"} and credential[-1:] == credential[:1]:
+            return f"{prefix}{credential[:1]}[REDACTED]{credential[:1]}"
+        return f"{prefix}[REDACTED]"
+
+    result = _AUTHORIZATION.sub(mask_authorization, value)
     result = _BEARER.sub(r"\1[REDACTED]", result)
     return _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
 

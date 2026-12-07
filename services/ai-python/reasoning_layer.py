@@ -123,9 +123,11 @@ _REPRODUCTION = {"reproduced", "not_reproduced", "unknown"}
 
 
 def _strict_result(raw: Mapping[str, Any], valid_refs: set[str], max_bytes: int) -> tuple[list[dict[str, Any]], float]:
+    if not isinstance(raw, Mapping):
+        raise ReasoningError("invalid_output", "provider output envelope is invalid")
     try:
-        encoded = json.dumps(raw, separators=(",", ":"), ensure_ascii=True).encode()
-    except (TypeError, ValueError) as exc:
+        encoded = json.dumps(raw, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()
+    except (TypeError, ValueError, OverflowError, RecursionError) as exc:
         raise ReasoningError("invalid_output", "provider output is not JSON") from exc
     if len(encoded) > max_bytes:
         raise ReasoningError("output_limit", "provider output exceeded limit")
@@ -191,7 +193,11 @@ class ReasoningEngine:
             finally:
                 self._provider_slot.release()
 
-        threading.Thread(target=invoke_and_release, name="veriforge-reasoning", daemon=True).start()
+        try:
+            threading.Thread(target=invoke_and_release, name="veriforge-reasoning", daemon=True).start()
+        except BaseException as exc:
+            self._provider_slot.release()
+            raise ReasoningError("provider_error", "reasoning provider failed to start") from exc
         try:
             remaining = deadline - time.monotonic()
             if remaining <= 0:

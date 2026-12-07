@@ -36,6 +36,12 @@ class ObservabilityTests(unittest.TestCase):
         value = r'password="a\"decoded-secret\nline" token=keep ordinary prose'
         self.assertEqual(redact(value), "password=[REDACTED] token=[REDACTED] ordinary prose")
 
+    def test_structured_access_keys_and_quoted_authorization_are_redacted(self):
+        self.assertEqual(
+            redact({"access_key": "secret", "access-key": "secret-2", "message": 'Authorization: "Bearer secret"'}),
+            {"access_key": "[REDACTED]", "access-key": "[REDACTED]", "message": 'Authorization: "[REDACTED]"'},
+        )
+
     def test_metrics_snapshot_is_local_and_deterministic(self):
         metrics = Metrics()
         metrics.inc("queue_depth", 2)

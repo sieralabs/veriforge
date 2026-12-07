@@ -22,16 +22,18 @@ _SENSITIVE_KEY = re.compile(
     r"(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|"
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
-_SENSITIVE_NAME = r"(?:[a-z0-9_]*(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|access[_-]?key)[a-z0-9_]*)"
+_SENSITIVE_NAME = r"(?:[a-z0-9_]*(?:secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key)[a-z0-9_]*)"
 _SENSITIVE_ASSIGNMENT = re.compile(
     rf"(?i)([\"']?\b{_SENSITIVE_NAME}\b[\"']?\s*[:=]\s*)"
-    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;}]+)"
+    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
 )
 _SENSITIVE_OPTION = re.compile(
     r"(?i)(--(?:secret|token|credential|password|passwd|api[-_]?key|authorization|private[-_]?key|access[-_]?key))(=|\s+)"
-    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;}]+)"
+    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
 )
-_AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
+_AUTHORIZATION = re.compile(
+    r"(?i)(\bauthorization\s*[:=]\s*)(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;}]+(?:\s+[^\s;}]+)?)"
+)
 # A bearer-like credential is one contiguous non-whitespace value. It may be
 # embedded in a diagnostic label (for example, ``api_bearer``), so no leading
 # word boundary is required; punctuation remains part of the opaque value.
@@ -193,7 +195,13 @@ def redact(value: Any) -> Any:
     if isinstance(value, tuple):
         return [redact(item) for item in value]
     if isinstance(value, str):
-        result = _AUTHORIZATION.sub(r"\1[REDACTED]", value)
+        def mask_authorization(match: re.Match[str]) -> str:
+            prefix, credential = match.groups()
+            if credential[:1] in {"\"", "'"} and credential[-1:] == credential[:1]:
+                return f"{prefix}{credential[:1]}[REDACTED]{credential[:1]}"
+            return f"{prefix}[REDACTED]"
+
+        result = _AUTHORIZATION.sub(mask_authorization, value)
         result = _BEARER.sub(r"\1[REDACTED]", result)
         result = _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
         return _SENSITIVE_OPTION.sub(r"\1\2[REDACTED]", result)

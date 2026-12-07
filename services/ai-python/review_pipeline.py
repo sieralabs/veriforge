@@ -47,9 +47,9 @@ _SENSITIVE_KEY = re.compile(
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
 _SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
+    r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|"
     r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
-    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;]+)"
+    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
 # A bearer-like credential is one contiguous non-whitespace value. It may be

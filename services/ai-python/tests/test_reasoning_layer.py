@@ -1,6 +1,7 @@
 import threading
 import time
 import unittest
+from unittest import mock
 
 from reasoning_layer import (
     Evidence,
@@ -89,6 +90,28 @@ class ReasoningLayerTests(unittest.TestCase):
             output["proposals"][0][field] = []
             with self.assertRaisesRegex(ReasoningError, "proposal enum"):
                 ReasoningEngine(FakeProvider(output)).run(REQUEST)
+
+    def test_non_object_or_non_finite_output_is_invalid_output(self):
+        for output in ([], {"proposals": [], "usage": {"cost_usd": float("nan")}}):
+            with self.subTest(output=output):
+                with self.assertRaisesRegex(ReasoningError, "invalid|not JSON"):
+                    ReasoningEngine(FakeProvider(output)).run(REQUEST)
+
+    def test_deeply_nested_output_maps_recursion_to_invalid_output(self):
+        nested = []
+        nested.append(nested)
+        output = {"proposals": nested, "usage": {"cost_usd": 0.0}}
+        with self.assertRaisesRegex(ReasoningError, "not JSON"):
+            ReasoningEngine(FakeProvider(output)).run(REQUEST)
+
+    def test_worker_start_failure_releases_provider_slot_and_is_typed(self):
+        engine = ReasoningEngine(FakeProvider(self.valid_output()))
+        with mock.patch.object(threading.Thread, "start", side_effect=RuntimeError("start failed")):
+            with self.assertRaisesRegex(ReasoningError, "failed to start") as raised:
+                engine.run(REQUEST)
+        self.assertEqual(raised.exception.code, "provider_error")
+        self.assertTrue(engine._provider_slot.acquire(timeout=0))
+        engine._provider_slot.release()
 
     def test_redaction_preserves_evidence_reference_identity(self):
         evidence = (Evidence("password=top-secret", "README.md", "text"),)

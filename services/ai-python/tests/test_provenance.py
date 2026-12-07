@@ -88,6 +88,19 @@ class ProvenanceTests(unittest.TestCase):
         )
         self.assertEqual(record.validation.details, "password=[REDACTED] token=[REDACTED]")
 
+    def test_redaction_masks_comma_containing_command_credentials_and_preserves_auth_quotes(self):
+        record = ProvenanceRecord.create(
+            commit_sha="0123456789abcdef0123456789abcdef01234567", tool="tool", tool_version="1",
+            command='run --token=,secret,with,commas Authorization: "Bearer quoted-secret" next=visible',
+            environment={"access_key": "structured-secret", "access-key": "another-secret"}, output={},
+            reproducer="run", validation=ValidationResult("not_applicable", "not_run"), artifact=b"x",
+            validator_decision="inconclusive",
+        )
+        decoded = json.loads(record.to_json())
+        self.assertEqual(decoded["command"], 'run --token=[REDACTED] Authorization: "[REDACTED]" next=visible')
+        self.assertEqual(decoded["environment"]["access_key"], "[REDACTED]")
+        self.assertEqual(decoded["environment"]["access-key"], "[REDACTED]")
+
     def test_redaction_preserves_evidence_reference_identity_in_structured_output(self):
         evidence_ref = "Bearer ev$%^/id"
         output = {"evidence_refs": [evidence_ref]}
