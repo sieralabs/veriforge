@@ -6,6 +6,8 @@ COPY src ./src
 RUN touch src/main.rs && cargo build --release --locked
 
 FROM debian:bookworm-slim
+ARG VCS_REF=unknown
+LABEL org.opencontainers.image.revision=$VCS_REF
 RUN apt-get update \
     && apt-get install --no-install-recommends --yes wget \
     && rm -rf /var/lib/apt/lists/* \

@@ -68,13 +68,14 @@ The repository includes a staging-oriented Compose bundle. It builds all four se
 ```bash
 cp .env.example .env
 ${EDITOR:-vi} .env                         # set VERIFORGE_SECURITY_TOKEN out-of-band
-docker compose --env-file .env -f docker-compose.staging.yml config
-docker compose --env-file .env -f docker-compose.staging.yml up -d --build
-curl http://127.0.0.1:${DASHBOARD_PORT:-8088}/healthz
+ # Safe topology check: do not render populated secret values.
+ docker compose --env-file .env -f docker-compose.staging.yml config --no-interpolate
+ docker compose --env-file .env -f docker-compose.staging.yml up -d --build
+ curl "http://127.0.0.1:${DASHBOARD_PORT:-8088}/healthz"
 docker compose --env-file .env -f docker-compose.staging.yml ps
 ```
 
-`VERIFORGE_SECURITY_TOKEN` is intentionally required by Compose and has no committed default. Do not commit `.env`, put credentials in image layers, or expose backend ports through a host mapping. Put TLS/authentication and any external reverse proxy in front of the dashboard before making staging reachable beyond the local host. Stop the stack with `docker compose --env-file .env -f docker-compose.staging.yml down`.
+`VERIFORGE_SECURITY_TOKEN` is intentionally required by Compose and has no committed default. `VERIFORGE_SECURITY_ADMIN_TOKEN` is optional; unset or empty disables administrative endpoints. Plain `docker compose config` renders resolved secrets, so use `config --no-interpolate` for a safe topology check. Do not commit `.env`, put credentials in image layers, or expose backend ports through a host mapping. Put TLS/authentication and any external reverse proxy in front of the dashboard before making staging reachable beyond the local host. Stop the stack with `docker compose --env-file .env -f docker-compose.staging.yml down`.
 
 ## Local development
 
