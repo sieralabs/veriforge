@@ -64,6 +64,30 @@ class ProvenanceTests(unittest.TestCase):
             self.assertNotIn(secret, rendered)
         self.assertIn("--token [REDACTED]", rendered)
 
+    def test_redaction_masks_bearers_outside_token_alphabet_and_decoded_escaped_values(self):
+        record = ProvenanceRecord.create(
+            commit_sha="0123456789abcdef0123456789abcdef01234567", tool="tool", tool_version="1",
+            command=r'Bearer abc$%^:opaque/value password="a\"decoded-secret"',
+            environment={}, output={}, reproducer="run",
+            validation=ValidationResult("not_applicable", "not_run"), artifact=b"x",
+            validator_decision="inconclusive",
+        )
+        rendered = record.to_json()
+        self.assertNotIn("abc$%^:opaque/value", rendered)
+        self.assertNotIn("decoded-secret", rendered)
+
+    def test_redaction_preserves_evidence_reference_identity_in_structured_output(self):
+        evidence_ref = "Bearer ev$%^/id"
+        output = {"evidence_refs": [evidence_ref]}
+        record = ProvenanceRecord.create(
+            commit_sha="0123456789abcdef0123456789abcdef01234567", tool="tool", tool_version="1",
+            command="run", environment={}, output=output, reproducer="run",
+            validation=ValidationResult("not_applicable", "not_run"), artifact=b"x",
+            validator_decision="inconclusive",
+        )
+        self.assertEqual(record.output_digest, sha256_digest(output))
+        self.assertTrue(verify(record))
+
     def test_deeply_nested_records_fail_closed(self):
         record = self.make_record().as_dict()
         nested = value = {}

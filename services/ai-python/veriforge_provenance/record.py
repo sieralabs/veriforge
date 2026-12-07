@@ -32,7 +32,7 @@ _SENSITIVE_OPTION = re.compile(
     r"(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^\s,;}]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
-_BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
+_BEARER = re.compile(r'''(?i)(bearer\s+)[^\s,;}"']+''')
 
 
 class ProvenanceError(ValueError):

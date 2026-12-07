@@ -49,7 +49,7 @@ _SENSITIVE_KEY = re.compile(
 _SENSITIVE_ASSIGNMENT = re.compile(
     r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
     r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
-    r"(\"[^\"]*\"|'[^']*'|[^\s,;]+)"
+    r"(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^\s,;]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
 _BEARER = re.compile(r'''(?i)(\bbearer\s+)[^\s,;}"']+''')

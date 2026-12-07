@@ -120,6 +120,10 @@ class ReviewPipelineTests(unittest.TestCase):
         redacted = redact_sensitive("password=}S3cr3t-Value")
         self.assertEqual(redacted, "password=[REDACTED]")
 
+    def test_assignment_redaction_masks_decoded_escaped_quoted_value(self):
+        redacted = redact_sensitive(r'password="a\"decoded-secret"')
+        self.assertEqual(redacted, "password=[REDACTED]")
+
     def test_non_string_severity_is_non_retryable_invalid_output(self):
         class Invalid:
             def review(self, job):
