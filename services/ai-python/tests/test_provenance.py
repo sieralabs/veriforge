@@ -69,12 +69,14 @@ class ProvenanceTests(unittest.TestCase):
             commit_sha="0123456789abcdef0123456789abcdef01234567", tool="tool", tool_version="1",
             command=r'Bearer abc$%^:opaque/value password="a\"decoded-secret"',
             environment={}, output={}, reproducer="run",
-            validation=ValidationResult("not_applicable", "not_run"), artifact=b"x",
+            validation=ValidationResult("not_applicable", "not_run", details=r'password="a\"decoded-secret"'), artifact=b"x",
             validator_decision="inconclusive",
         )
-        rendered = record.to_json()
-        self.assertNotIn("abc$%^:opaque/value", rendered)
-        self.assertNotIn("decoded-secret", rendered)
+        decoded = json.loads(record.to_json())
+        self.assertEqual(decoded["command"], "Bearer [REDACTED] password=[REDACTED]")
+        self.assertEqual(decoded["validation"]["details"], "password=[REDACTED]")
+        self.assertNotIn("abc$%^:opaque/value", decoded["command"])
+        self.assertNotIn("decoded-secret", decoded["validation"]["details"])
 
     def test_redaction_preserves_evidence_reference_identity_in_structured_output(self):
         evidence_ref = "Bearer ev$%^/id"

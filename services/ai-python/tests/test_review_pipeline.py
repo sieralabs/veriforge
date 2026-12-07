@@ -106,6 +106,14 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertIn("DB_TOKEN=[REDACTED]", redacted["evidence"])
         self.assertEqual(redacted["safe"], "visible")
 
+    def test_standalone_bearer_redaction_masks_opaque_punctuation_value_only(self):
+        value = "prefix Bearer abc$%^:opaque/value, trailing prose"
+
+        redacted = redact_sensitive(value)
+
+        self.assertEqual(redacted, "prefix Bearer [REDACTED] trailing prose")
+        self.assertNotIn("abc$%^:opaque/value,", redacted)
+
     def test_invalid_adapter_output_does_not_leak_or_cross_boundary(self):
         class Invalid:
             def review(self, job):

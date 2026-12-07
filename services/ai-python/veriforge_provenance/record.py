@@ -32,7 +32,10 @@ _SENSITIVE_OPTION = re.compile(
     r"(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^\s,;}]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
-_BEARER = re.compile(r'''(?i)(bearer\s+)[^\s,;}"']+''')
+# A standalone bearer credential is one contiguous non-whitespace value. Keep
+# the word boundary so ordinary prose such as ``notbearer token`` is untouched,
+# while consuming punctuation that may be part of an opaque credential.
+_BEARER = re.compile(r'''(?i)(\bbearer\s+)\S+''')
 
 
 class ProvenanceError(ValueError):
