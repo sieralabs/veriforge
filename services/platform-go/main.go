@@ -78,12 +78,13 @@ type ErrorResponse struct {
 }
 
 type reviewRecord struct {
-	job         ReviewJob
-	state       JobState
-	attempts    int
-	fingerprint string
-	generation  uint64
-	updatedAt   time.Time
+	job               ReviewJob
+	state             JobState
+	attempts          int
+	fingerprint       string
+	generation        uint64
+	updatedAt         time.Time
+	durabilityPending bool
 }
 type Orchestrator struct {
 	mu             sync.RWMutex
@@ -214,6 +215,13 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 				if r.fingerprint != fingerprint {
 					return ReviewResult{}, false, errIdempotencyConflict
 				}
+				if r.durabilityPending {
+					if err := o.store.confirmDirectorySync(); err != nil {
+						committed = true
+						return ReviewResult{}, false, err
+					}
+					r.durabilityPending = false
+				}
 				committed = true
 				return resultFor(r), true, nil
 			}
@@ -256,6 +264,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	}
 	if err := o.persistLocked(); err != nil {
 		if isUncertainPersistence(err) {
+			r.durabilityPending = true
 			committed = true
 		}
 		return ReviewResult{}, false, err

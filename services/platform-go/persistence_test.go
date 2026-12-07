@@ -158,8 +158,12 @@ func TestPersistentSubmitPreservesAdmissionAfterUncertainSnapshotReplacement(t *
 	if result, ok := o.Get("uncertain-job"); !ok || result.Status != StateQueued {
 		t.Fatalf("admission was rolled back after uncertain replacement: %#v ok=%v", result, ok)
 	}
+	if _, duplicate, err := o.Submit(job, "uncertain-key"); err == nil || duplicate {
+		t.Fatalf("uncertain replay was reported definitive: duplicate=%v err=%v", duplicate, err)
+	}
+	o.store.syncDirectory = syncDirectory
 	if _, duplicate, err := o.Submit(job, "uncertain-key"); err != nil || !duplicate {
-		t.Fatalf("uncertain admission lost idempotency: duplicate=%v err=%v", duplicate, err)
+		t.Fatalf("confirmed admission replay = duplicate %v err %v", duplicate, err)
 	}
 
 	recovered, err := NewPersistentOrchestrator(RetryPolicy{}, o.store.path, PersistenceOptions{MaxJobs: 2, Now: func() time.Time { return now }})
@@ -168,6 +172,18 @@ func TestPersistentSubmitPreservesAdmissionAfterUncertainSnapshotReplacement(t *
 	}
 	if result, ok := recovered.Get("uncertain-job"); !ok || result.Status != StateQueued {
 		t.Fatalf("durable uncertain admission missing after restart: %#v ok=%v", result, ok)
+	}
+}
+
+func TestPersistentSubmitRollsBackOnPreReplacementDirectorySyncFailure(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 1, 0)
+	o.store.syncDirectory = func(string) error { return errors.New("parent directory sync failed") }
+	if _, duplicate, err := o.Submit(testJob(), "pre-replacement-key"); err == nil || duplicate {
+		t.Fatalf("pre-replacement failure = duplicate %v err %v", duplicate, err)
+	}
+	if _, ok := o.Get("job-1"); ok {
+		t.Fatal("pre-replacement failure retained in-memory admission")
 	}
 }
 

@@ -121,7 +121,7 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	}
 	if !dirExisted {
 		if err := syncDir(filepath.Dir(dirPath)); err != nil {
-			return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle parent directory: %w", err)}
+			return fmt.Errorf("sync lifecycle parent directory: %w", err)
 		}
 	}
 	tmp, err := os.CreateTemp(dirPath, ".lifecycle-*.tmp")
@@ -150,6 +150,17 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	}
 	if err := syncDir(filepath.Dir(s.path)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
+	}
+	return nil
+}
+
+func (s *fileLifecycleStore) confirmDirectorySync() error {
+	syncDir := s.syncDirectory
+	if syncDir == nil {
+		syncDir = syncDirectory
+	}
+	if err := syncDir(filepath.Dir(s.path)); err != nil {
+		return &uncertainPersistenceError{err: fmt.Errorf("confirm lifecycle directory sync: %w", err)}
 	}
 	return nil
 }
