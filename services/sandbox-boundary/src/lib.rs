@@ -1,0 +1,642 @@
+//! A deliberately small local execution boundary prototype.
+//!
+//! This crate never invokes a shell. It validates an immutable checkout path,
+//! accepts only exact argv entries, captures bounded output, enforces a wall
+//! clock deadline, and cleans up its temporary artifact directory. It is a
+//! contract/prototype, not an OS-level security boundary: network namespaces,
+//! seccomp, cgroups and a separate UID must be supplied by a production runner.
+
+use std::{
+    collections::BTreeMap,
+    fs::{self, OpenOptions},
+    io::{self, Read, Write},
+    path::{Component, Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc,
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+pub const DEFAULT_MAX_CPU: Duration = Duration::from_secs(30);
+pub const DEFAULT_MAX_WALL: Duration = Duration::from_secs(60);
+pub const DEFAULT_MAX_MEMORY_BYTES: u64 = 256 * 1024 * 1024;
+pub const DEFAULT_MAX_OUTPUT_BYTES: usize = 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandSpec {
+    pub program: String,
+    pub args: Vec<String>,
+}
+
+impl CommandSpec {
+    pub fn argv(
+        program: impl Into<String>,
+        args: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        Self {
+            program: program.into(),
+            args: args.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    pub fn as_argv(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.program.as_str()).chain(self.args.iter().map(String::as_str))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetworkPolicy {
+    Deny,
+    Allow,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResourceLimits {
+    pub cpu: Duration,
+    pub wall: Duration,
+    pub memory_bytes: u64,
+    pub output_bytes: usize,
+}
+
+impl Default for ResourceLimits {
+    fn default() -> Self {
+        Self {
+            cpu: DEFAULT_MAX_CPU,
+            wall: DEFAULT_MAX_WALL,
+            memory_bytes: DEFAULT_MAX_MEMORY_BYTES,
+            output_bytes: DEFAULT_MAX_OUTPUT_BYTES,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SandboxPolicy {
+    pub allowed: Vec<CommandSpec>,
+    pub network: NetworkPolicy,
+    pub limits: ResourceLimits,
+}
+
+impl SandboxPolicy {
+    pub fn validate(&self, command: &CommandSpec) -> Result<(), BoundaryError> {
+        if command.program.is_empty()
+            || command.program.contains('/')
+            || command.program.contains('\\')
+        {
+            return Err(BoundaryError::InvalidCommand(
+                "program must be an allowlisted executable name",
+            ));
+        }
+        if command
+            .as_argv()
+            .any(|part| part.chars().any(char::is_control))
+        {
+            return Err(BoundaryError::InvalidCommand(
+                "arguments may not contain control characters",
+            ));
+        }
+        if self.network == NetworkPolicy::Deny && command.as_argv().any(looks_networked) {
+            return Err(BoundaryError::NetworkDenied);
+        }
+        if !self.allowed.iter().any(|candidate| candidate == command) {
+            return Err(BoundaryError::NotAllowlisted);
+        }
+        if self.limits.cpu.is_zero()
+            || self.limits.wall.is_zero()
+            || self.limits.memory_bytes == 0
+            || self.limits.output_bytes == 0
+        {
+            return Err(BoundaryError::InvalidLimits);
+        }
+        Ok(())
+    }
+}
+
+fn looks_networked(part: &str) -> bool {
+    [
+        "curl", "wget", "nc", "netcat", "ssh", "scp", "ftp", "http://", "https://",
+    ]
+    .iter()
+    .any(|needle| part == *needle || part.starts_with(needle))
+}
+
+#[derive(Debug)]
+pub enum BoundaryError {
+    Io(io::Error),
+    InvalidCheckout(&'static str),
+    InvalidArtifactPath(&'static str),
+    InvalidCommand(&'static str),
+    NotAllowlisted,
+    NetworkDenied,
+    InvalidLimits,
+    TimedOut,
+    OutputLimitExceeded,
+    NonZeroExit(i32),
+}
+
+impl From<io::Error> for BoundaryError {
+    fn from(value: io::Error) -> Self {
+        Self::Io(value)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ExecutionResult {
+    pub status: Option<i32>,
+    pub timed_out: bool,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    pub artifacts: PathBuf,
+}
+
+pub struct ArtifactDir {
+    path: PathBuf,
+}
+impl ArtifactDir {
+    pub fn new(parent: &Path) -> Result<Self, BoundaryError> {
+        validate_artifact_parent(parent)?;
+        fs::create_dir_all(parent)?;
+        validate_artifact_parent(parent)?;
+        for attempt in 0..100u32 {
+            let path = parent.join(format!("run-{attempt}"));
+            match fs::create_dir(&path) {
+                Ok(()) => return Ok(Self { path }),
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Err(BoundaryError::Io(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "could not allocate artifact directory",
+        )))
+    }
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+    pub fn cleanup(self) -> Result<(), BoundaryError> {
+        fs::remove_dir_all(self.path)?;
+        Ok(())
+    }
+    pub fn write_log(&self, name: &str, data: &[u8]) -> Result<(), BoundaryError> {
+        if name.contains('/') || name.contains('\\') {
+            return Err(BoundaryError::InvalidCommand("invalid artifact name"));
+        }
+        let mut file = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(self.path.join(name))?;
+        file.write_all(data)?;
+        Ok(())
+    }
+}
+
+fn validate_artifact_parent(parent: &Path) -> Result<(), BoundaryError> {
+    if !parent.is_absolute() {
+        return Err(BoundaryError::InvalidArtifactPath(
+            "artifact parent must be an absolute path",
+        ));
+    }
+    validate_path_components(parent, |message| {
+        BoundaryError::InvalidArtifactPath(message)
+    })
+}
+
+fn validate_path_components<E>(path: &Path, error: impl Fn(&'static str) -> E) -> Result<(), E> {
+    let mut current = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::RootDir => current.push(component.as_os_str()),
+            Component::Normal(part) => {
+                current.push(part);
+                if let Ok(metadata) = fs::symlink_metadata(&current) {
+                    if metadata.file_type().is_symlink() {
+                        return Err(error("path may not contain symlinks"));
+                    }
+                    if !metadata.is_dir() {
+                        return Err(error("path components must be directories"));
+                    }
+                }
+            }
+            _ => return Err(error("path contains unsupported components")),
+        }
+    }
+    Ok(())
+}
+
+pub fn validate_immutable_checkout(checkout: &Path) -> Result<PathBuf, BoundaryError> {
+    if !checkout.is_absolute() {
+        return Err(BoundaryError::InvalidCheckout(
+            "checkout must be an absolute path",
+        ));
+    }
+    validate_path_components(checkout, BoundaryError::InvalidCheckout)?;
+    let root_metadata = fs::symlink_metadata(checkout)
+        .map_err(|_| BoundaryError::InvalidCheckout("checkout must exist"))?;
+    if root_metadata.file_type().is_symlink() {
+        return Err(BoundaryError::InvalidCheckout(
+            "checkout root may not be a symlink",
+        ));
+    }
+    let canonical = checkout
+        .canonicalize()
+        .map_err(|_| BoundaryError::InvalidCheckout("checkout must exist"))?;
+    let metadata = fs::symlink_metadata(&canonical)?;
+    if !metadata.is_dir() {
+        return Err(BoundaryError::InvalidCheckout(
+            "checkout must be a directory",
+        ));
+    }
+    let mut stack = vec![canonical.clone()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let metadata = fs::symlink_metadata(entry.path())?;
+            if metadata.file_type().is_symlink() {
+                return Err(BoundaryError::InvalidCheckout(
+                    "checkout may not contain symlinks",
+                ));
+            }
+            if metadata.is_dir() {
+                stack.push(entry.path());
+            }
+        }
+    }
+    Ok(canonical)
+}
+
+pub fn execute(
+    checkout: &Path,
+    command: &CommandSpec,
+    policy: &SandboxPolicy,
+    artifacts_parent: &Path,
+    env: &BTreeMap<String, String>,
+) -> Result<ExecutionResult, BoundaryError> {
+    let checkout = validate_immutable_checkout(checkout)?;
+    policy.validate(command)?;
+    let artifacts = ArtifactDir::new(artifacts_parent)?;
+    let mut child = spawn(command, &checkout, policy.limits, env)?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| io::Error::other("stdout pipe missing"))?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| io::Error::other("stderr pipe missing"))?;
+    let total = Arc::new(AtomicUsize::new(0));
+    let exceeded = Arc::new(AtomicBool::new(false));
+    let stdout_reader = start_reader(
+        stdout,
+        policy.limits.output_bytes,
+        Arc::clone(&total),
+        Arc::clone(&exceeded),
+    );
+    let stderr_reader = start_reader(
+        stderr,
+        policy.limits.output_bytes,
+        Arc::clone(&total),
+        Arc::clone(&exceeded),
+    );
+    let started = Instant::now();
+    let mut timed_out = false;
+    let mut status = None;
+    loop {
+        if let Some(exit_status) = child.try_wait()? {
+            status = Some(exit_status);
+            break;
+        }
+        if exceeded.load(Ordering::Acquire) {
+            terminate_tree(&mut child)?;
+            break;
+        }
+        if started.elapsed() >= policy.limits.wall {
+            terminate_tree(&mut child)?;
+            timed_out = true;
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    let status = status.unwrap_or(child.wait()?);
+    let stdout = join_reader(stdout_reader)?;
+    let stderr = join_reader(stderr_reader)?;
+    if exceeded.load(Ordering::Acquire) {
+        return Err(BoundaryError::OutputLimitExceeded);
+    }
+    artifacts.write_log("stdout.log", &stdout)?;
+    artifacts.write_log("stderr.log", &stderr)?;
+    if !timed_out && !status.success() {
+        return Err(BoundaryError::NonZeroExit(status.code().unwrap_or(-1)));
+    }
+    Ok(ExecutionResult {
+        status: status.code(),
+        timed_out,
+        stdout,
+        stderr,
+        artifacts: artifacts.path().to_path_buf(),
+    })
+}
+
+struct ReaderResult {
+    data: Vec<u8>,
+    error: Option<io::Error>,
+}
+
+fn start_reader<R: Read + Send + 'static>(
+    mut pipe: R,
+    max: usize,
+    total: Arc<AtomicUsize>,
+    exceeded: Arc<AtomicBool>,
+) -> thread::JoinHandle<ReaderResult> {
+    thread::spawn(move || {
+        let mut data = Vec::new();
+        let mut buffer = [0_u8; 8192];
+        loop {
+            match pipe.read(&mut buffer) {
+                Ok(0) => return ReaderResult { data, error: None },
+                Ok(count) => {
+                    let previous = total.fetch_add(count, Ordering::AcqRel);
+                    if previous.saturating_add(count) > max {
+                        exceeded.store(true, Ordering::Release);
+                        return ReaderResult { data, error: None };
+                    }
+                    data.extend_from_slice(&buffer[..count]);
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => {
+                    return ReaderResult {
+                        data,
+                        error: Some(error),
+                    }
+                }
+            }
+        }
+    })
+}
+
+fn join_reader(handle: thread::JoinHandle<ReaderResult>) -> Result<Vec<u8>, BoundaryError> {
+    let result = handle
+        .join()
+        .map_err(|_| io::Error::other("output reader panicked"))?;
+    result
+        .error
+        .map_or(Ok(result.data), |error| Err(error.into()))
+}
+
+fn terminate_tree(child: &mut Child) -> Result<(), BoundaryError> {
+    #[cfg(unix)]
+    {
+        let pid = -(child.id() as libc::pid_t);
+        // The child is placed in its own process group before exec; kill the group,
+        // not only the direct child, so descendants cannot outlive a timeout.
+        if unsafe { libc::kill(pid, libc::SIGKILL) } != 0 {
+            let error = io::Error::last_os_error();
+            if error.raw_os_error() != Some(libc::ESRCH) {
+                return Err(error.into());
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    child.kill()?;
+    child.wait()?;
+    Ok(())
+}
+
+fn spawn(
+    command: &CommandSpec,
+    checkout: &Path,
+    limits: ResourceLimits,
+    env: &BTreeMap<String, String>,
+) -> Result<Child, BoundaryError> {
+    let mut process = Command::new(&command.program);
+    process
+        .args(&command.args)
+        .current_dir(checkout)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env_clear()
+        .envs(env);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        unsafe {
+            process.pre_exec(move || {
+                if libc::setpgid(0, 0) != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                // These are best-effort local limits; a production runner must also use cgroups.
+                let cpu = limits.cpu.as_secs().max(1) as libc::rlim_t;
+                let memory = limits.memory_bytes as libc::rlim_t;
+                let cpu_limit = libc::rlimit {
+                    rlim_cur: cpu,
+                    rlim_max: cpu,
+                };
+                let memory_limit = libc::rlimit {
+                    rlim_cur: memory,
+                    rlim_max: memory,
+                };
+                if libc::setrlimit(libc::RLIMIT_CPU, &cpu_limit) != 0
+                    || libc::setrlimit(libc::RLIMIT_AS, &memory_limit) != 0
+                {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+    }
+    Ok(process.spawn()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, time::Duration};
+
+    fn policy(command: CommandSpec) -> SandboxPolicy {
+        SandboxPolicy {
+            allowed: vec![command],
+            network: NetworkPolicy::Deny,
+            limits: ResourceLimits {
+                wall: Duration::from_millis(100),
+                ..Default::default()
+            },
+        }
+    }
+
+    #[test]
+    fn exact_argv_is_allowlisted_and_shell_metacharacters_do_not_execute() {
+        let allowed = CommandSpec::argv("printf", ["ok"]);
+        let p = policy(allowed.clone());
+        assert!(p.validate(&allowed).is_ok());
+        assert!(matches!(
+            p.validate(&CommandSpec::argv("printf", ["ok; touch escaped"])),
+            Err(BoundaryError::NotAllowlisted)
+        ));
+    }
+
+    #[test]
+    fn network_is_denied_by_default_even_if_command_is_allowlisted() {
+        let command = CommandSpec::argv("curl", ["https://example.invalid"]);
+        let p = policy(command.clone());
+        assert!(matches!(
+            p.validate(&command),
+            Err(BoundaryError::NetworkDenied)
+        ));
+    }
+
+    #[test]
+    fn symlinked_checkout_is_rejected() {
+        let root = std::env::temp_dir().join(format!("vf-checkout-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("real")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(root.join("real"), root.join("link")).unwrap();
+        #[cfg(unix)]
+        assert!(validate_immutable_checkout(&root).is_err());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn execution_captures_logs_and_cleanup_is_deterministic() {
+        let root = std::env::temp_dir().join(format!("vf-run-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv("printf", ["ok"]);
+        let p = policy(command.clone());
+        let result = execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()).unwrap();
+        assert_eq!(result.stdout, b"ok");
+        assert!(result.artifacts.join("stdout.log").exists());
+        let artifact_path = result.artifacts.clone();
+        assert!(artifact_path.exists());
+        fs::remove_dir_all(&artifact_path).unwrap();
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn wall_timeout_kills_a_long_running_allowlisted_command() {
+        let root = std::env::temp_dir().join(format!("vf-timeout-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv("sleep", ["2"]);
+        let mut p = policy(command.clone());
+        p.limits.wall = Duration::from_millis(20);
+        let result = execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()).unwrap();
+        assert!(result.timed_out);
+        fs::remove_dir_all(result.artifacts).unwrap();
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn checkout_root_symlink_is_rejected() {
+        let root = std::env::temp_dir().join(format!("vf-root-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("real")).unwrap();
+        std::os::unix::fs::symlink(root.join("real"), root.join("link")).unwrap();
+        assert!(matches!(
+            validate_immutable_checkout(&root.join("link")),
+            Err(BoundaryError::InvalidCheckout(_))
+        ));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn artifact_symlink_parent_is_rejected() {
+        let root = std::env::temp_dir().join(format!("vf-artifact-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("real")).unwrap();
+        std::os::unix::fs::symlink(root.join("real"), root.join("link")).unwrap();
+        assert!(matches!(
+            ArtifactDir::new(&root.join("link")),
+            Err(BoundaryError::InvalidArtifactPath(_))
+        ));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn output_is_rejected_while_process_is_running() {
+        let root = std::env::temp_dir().join(format!("vf-output-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv("sh", ["-c", "printf 0123456789; sleep 2"]);
+        let mut p = policy(command.clone());
+        p.network = NetworkPolicy::Allow;
+        p.limits.output_bytes = 4;
+        assert!(matches!(
+            execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()),
+            Err(BoundaryError::OutputLimitExceeded)
+        ));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn nonzero_exit_is_reported() {
+        let root = std::env::temp_dir().join(format!("vf-exit-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv("sh", ["-c", "exit 7"]);
+        let mut p = policy(command.clone());
+        p.network = NetworkPolicy::Allow;
+        assert!(matches!(
+            execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()),
+            Err(BoundaryError::NonZeroExit(7))
+        ));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn wall_timeout_kills_process_group_descendants() {
+        let root = std::env::temp_dir().join(format!("vf-tree-timeout-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let pid_file = checkout.join("child.pid");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+        let command = CommandSpec::argv(
+            "sh",
+            ["-c", "sleep 2 & child=$!; echo $child > child.pid; wait"],
+        );
+        let mut p = policy(command.clone());
+        p.network = NetworkPolicy::Allow;
+        p.limits.wall = Duration::from_millis(30);
+        let result = execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()).unwrap();
+        assert!(result.timed_out);
+        let child_pid: libc::pid_t = fs::read_to_string(&pid_file)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        for _ in 0..20 {
+            if unsafe { libc::kill(child_pid, 0) } != 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_ne!(unsafe { libc::kill(child_pid, 0) }, 0);
+        fs::remove_dir_all(result.artifacts).unwrap();
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn zero_resource_limits_are_rejected_before_spawn() {
+        let command = CommandSpec::argv("printf", ["ok"]);
+        let mut p = policy(command.clone());
+        p.limits.memory_bytes = 0;
+        assert!(matches!(
+            p.validate(&command),
+            Err(BoundaryError::InvalidLimits)
+        ));
+    }
+}

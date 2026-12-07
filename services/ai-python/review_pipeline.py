@@ -6,8 +6,11 @@ import dataclasses
 import queue
 import re
 import threading
+import time
 from collections.abc import Mapping
 from typing import Any, Protocol
+
+from observability import METRICS, emit
 
 
 class ReviewModelAdapter(Protocol):
@@ -140,14 +143,21 @@ class ReviewPipeline:
             raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False) from exc
 
     def run(self, job: Mapping[str, Any]) -> dict[str, Any]:
+        started = time.perf_counter()
+        request_id = str(job.get("job_id", "unknown"))
+        emit("review_started", request_id=request_id, job_id=request_id)
         attempts = self.config.max_retries + 1
         last_error: ModelAdapterError | None = None
         for attempt in range(attempts):
             try:
                 findings = self._call_with_timeout(self.adapter, job)
+                METRICS.observe_latency(time.perf_counter() - started)
+                emit("review_completed", request_id=request_id, job_id=request_id, attempts=attempt + 1)
                 return {"job_id": job["job_id"], "status": "completed", "findings": findings}
             except ModelAdapterError as exc:
                 last_error = exc
+                METRICS.inc("failure_count")
+                emit("review_attempt_failed", request_id=request_id, code=exc.code, attempt=attempt + 1, error=str(exc))
                 if not exc.retryable or attempt + 1 >= attempts:
                     break
             except Exception:
@@ -162,6 +172,9 @@ class ReviewPipeline:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")
             code = str(redact_sensitive(str(error.code))).strip() or "pipeline_error"
             message = str(redact_sensitive(str(error))).strip() or "review pipeline failed"
+            METRICS.inc("failure_count")
+            METRICS.observe_latency(time.perf_counter() - started)
+            emit("review_failed", request_id=request_id, code=code, error=message)
             return {
                 "job_id": job["job_id"],
                 "status": "failed",

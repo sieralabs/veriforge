@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from review_pipeline import ReviewPipeline
+from observability import METRICS, correlation_id, emit, timed
 
 MAX_BODY_BYTES = 1_048_576
 VALID_MODES = frozenset({"review", "security", "qa"})
@@ -75,6 +76,7 @@ class Handler(BaseHTTPRequestHandler):
     def send_json(self, status: int | HTTPStatus, payload: dict[str, Any]) -> None:
         body = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
         self.send_response(status)
+        self.send_header("X-Request-Id", self.request_id)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -85,12 +87,23 @@ class Handler(BaseHTTPRequestHandler):
             LOGGER.debug("client disconnected before response was written")
 
     def do_GET(self) -> None:  # noqa: N802
+        self.request_id = correlation_id(self.headers.get("X-Request-Id"))
         if self.path == "/healthz":
             self.send_json(HTTPStatus.OK, {"service": "ai-python", "status": "ok"})
+            return
+        if self.path == "/readyz":
+            self.send_json(HTTPStatus.OK, {"service": "ai-python", "status": "ready"})
+            return
+        if self.path == "/metrics":
+            self.send_json(HTTPStatus.OK, METRICS.snapshot())
             return
         self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        self.request_id = correlation_id(self.headers.get("X-Request-Id"))
+        started = timed()
+        METRICS.inc("request_count")
+        emit("request_started", request_id=self.request_id, method="POST", path=self.path)
         if self.path != "/v1/analyze":
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
@@ -110,8 +123,18 @@ class Handler(BaseHTTPRequestHandler):
             job = validate_review_job(json.loads(raw_body.decode("utf-8")))
         except (UnicodeDecodeError, json.JSONDecodeError, InvalidReviewJob, ValueError):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid review job"})
+            METRICS.inc("failure_count")
             return
-        self.send_json(HTTPStatus.OK, result_for(job))
+        METRICS.inc("queue_depth", 1)
+        try:
+            result = result_for(job)
+        finally:
+            METRICS.inc("queue_depth", -1)
+            METRICS.observe_latency(timed() - started)
+        if result.get("status") == "failed":
+            METRICS.inc("failure_count")
+        emit("request_finished", request_id=self.request_id, method="POST", path=self.path, status=result.get("status"))
+        self.send_json(HTTPStatus.OK, result)
 
     def log_message(self, format: str, *args: object) -> None:
         LOGGER.info("%s - %s", self.address_string(), format % args)
