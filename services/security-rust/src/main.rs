@@ -38,7 +38,7 @@ struct AppState {
     admin_token: Arc<RwLock<Option<Arc<str>>>>,
     validation_rate_limit: Arc<Mutex<RateLimitBuckets>>,
     admin_rate_limit: Arc<Mutex<RateLimitBuckets>>,
-    auth_failure_rate_limit: Arc<Mutex<RateLimitBuckets>>,
+    auth_failure_rate_limit: Arc<Mutex<RateLimitState>>,
     public_rate_limit: Arc<Mutex<RateLimitState>>,
     audit: Arc<Mutex<Vec<AuditEvent>>>,
     request_sequence: Arc<std::sync::atomic::AtomicU64>,
@@ -152,8 +152,8 @@ async fn validate(
     headers: HeaderMap,
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
-    authenticate_with_failure_limit(&headers, &state)?;
-    check_keyed_rate_limit(&state.validation_rate_limit, authorization_hash(&headers))?;
+    let authorization_id = authenticate_with_failure_limit(&headers, &state)?;
+    check_keyed_rate_limit(&state.validation_rate_limit, authorization_id)?;
     let Json(request) = json.map_err(map_json_rejection)?;
     let reason = validate_command(&request.command);
     Ok(Json(ValidateResponse {
@@ -167,8 +167,8 @@ async fn rotate(
     headers: HeaderMap,
 ) -> Result<Json<AdminResponse>, ApiError> {
     let token = generate_token();
-    admin_authenticate_with_failure_limit(&headers, &state)?;
-    check_keyed_rate_limit(&state.admin_rate_limit, authorization_hash(&headers))?;
+    let authorization_id = admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_keyed_rate_limit(&state.admin_rate_limit, authorization_id)?;
     replace_token(&state, token)?;
     record_audit(&state, "token_rotated", &headers);
     Ok(Json(AdminResponse { status: "rotated" }))
@@ -178,8 +178,8 @@ async fn revoke(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<AdminResponse>, ApiError> {
-    admin_authenticate_with_failure_limit(&headers, &state)?;
-    check_keyed_rate_limit(&state.admin_rate_limit, authorization_hash(&headers))?;
+    let authorization_id = admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_keyed_rate_limit(&state.admin_rate_limit, authorization_id)?;
     replace_token(&state, String::new())?;
     record_audit(&state, "token_revoked", &headers);
     Ok(Json(AdminResponse { status: "revoked" }))
@@ -191,8 +191,8 @@ async fn reload(
 ) -> Result<Json<AdminResponse>, ApiError> {
     let token = env::var(AUTH_ENV).map_err(|_| ApiError::InvalidRequest)?;
     let candidate = validate_token(&token).map_err(|_| ApiError::InvalidRequest)?;
-    admin_authenticate_with_failure_limit(&headers, &state)?;
-    check_keyed_rate_limit(&state.admin_rate_limit, authorization_hash(&headers))?;
+    let authorization_id = admin_authenticate_with_failure_limit(&headers, &state)?;
+    check_keyed_rate_limit(&state.admin_rate_limit, authorization_id)?;
     let mut current_token = state.token.write().expect("token lock poisoned");
     if current_token.is_empty() {
         return Err(ApiError::InvalidRequest);
@@ -213,44 +213,47 @@ fn map_json_rejection(rejection: JsonRejection) -> ApiError {
     }
 }
 
-fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
+fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<u64, ApiError> {
     let expected = state.token.read().expect("token lock poisoned");
     authenticate_against(headers, expected.as_ref())
 }
 
-fn admin_authenticate(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
+fn admin_authenticate(headers: &HeaderMap, state: &AppState) -> Result<u64, ApiError> {
     let expected = state.admin_token.read().expect("admin token lock poisoned");
     let expected = expected.as_ref().ok_or(ApiError::Unauthorized)?;
     authenticate_against(headers, expected.as_ref())
 }
 
-fn authenticate_against(headers: &HeaderMap, expected: &str) -> Result<(), ApiError> {
+fn authenticate_against(headers: &HeaderMap, expected: &str) -> Result<u64, ApiError> {
     let provided = bearer_token(headers).ok_or(ApiError::Unauthorized)?;
+    let identity = authorization_hash_from_token(&provided);
     if provided.is_empty() || provided.as_bytes().ct_eq(expected.as_bytes()).unwrap_u8() != 1 {
         return Err(ApiError::Unauthorized);
     }
-    Ok(())
+    Ok(identity)
 }
 
-fn authenticate_with_failure_limit(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
-    if let Err(error) = authenticate(headers, state) {
-        check_keyed_rate_limit(&state.auth_failure_rate_limit, authorization_hash(headers))
-            .map_err(|_| ApiError::RateLimited)?;
-        return Err(error);
+fn authenticate_with_failure_limit(headers: &HeaderMap, state: &AppState) -> Result<u64, ApiError> {
+    match authenticate(headers, state) {
+        Ok(identity) => Ok(identity),
+        Err(error) => {
+            check_rate_limit(&state.auth_failure_rate_limit).map_err(|_| ApiError::RateLimited)?;
+            Err(error)
+        }
     }
-    Ok(())
 }
 
 fn admin_authenticate_with_failure_limit(
     headers: &HeaderMap,
     state: &AppState,
-) -> Result<(), ApiError> {
-    if let Err(error) = admin_authenticate(headers, state) {
-        check_keyed_rate_limit(&state.auth_failure_rate_limit, authorization_hash(headers))
-            .map_err(|_| ApiError::RateLimited)?;
-        return Err(error);
+) -> Result<u64, ApiError> {
+    match admin_authenticate(headers, state) {
+        Ok(identity) => Ok(identity),
+        Err(error) => {
+            check_rate_limit(&state.auth_failure_rate_limit).map_err(|_| ApiError::RateLimited)?;
+            Err(error)
+        }
     }
-    Ok(())
 }
 
 fn replace_token(state: &AppState, replacement: String) -> Result<(), ApiError> {
@@ -387,9 +390,17 @@ fn advance_bucket(bucket: &mut RateLimitState) {
     }
 }
 
+#[cfg(test)]
 fn authorization_hash(headers: &HeaderMap) -> u64 {
+    bearer_token(headers)
+        .as_deref()
+        .map(authorization_hash_from_token)
+        .unwrap_or_else(|| authorization_hash_from_token(""))
+}
+
+fn authorization_hash_from_token(token: &str) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    bearer_token(headers).as_deref().hash(&mut hasher);
+    token.hash(&mut hasher);
     hasher.finish()
 }
 
@@ -454,7 +465,10 @@ fn new_state_with_admin(token: String, admin_token: Option<String>) -> AppState 
         admin_token: Arc::new(RwLock::new(admin_token.map(Arc::from))),
         validation_rate_limit: Arc::new(Mutex::new(HashMap::new())),
         admin_rate_limit: Arc::new(Mutex::new(HashMap::new())),
-        auth_failure_rate_limit: Arc::new(Mutex::new(HashMap::new())),
+        auth_failure_rate_limit: Arc::new(Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        })),
         public_rate_limit: Arc::new(Mutex::new(RateLimitState {
             window_started: Instant::now(),
             requests: 0,
@@ -681,6 +695,21 @@ mod tests {
             HeaderValue::from_static("bEaReR   same-token"),
         )]);
         assert_eq!(authorization_hash(&first), authorization_hash(&equivalent));
+    }
+
+    #[test]
+    fn failed_credentials_share_the_aggregate_bucket() {
+        let limiter = Mutex::new(RateLimitState {
+            window_started: Instant::now(),
+            requests: 0,
+        });
+        for _ in 0..RATE_LIMIT_REQUESTS {
+            check_rate_limit(&limiter).unwrap();
+        }
+        assert!(matches!(
+            check_rate_limit(&limiter),
+            Err(ApiError::RateLimited)
+        ));
     }
 
     #[test]
