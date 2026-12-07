@@ -1,0 +1,92 @@
+import copy
+import unittest
+
+from veriforge_provenance import (
+    ProvenanceError,
+    ProvenanceRecord,
+    ValidationResult,
+    from_dict,
+    sha256_digest,
+    verify,
+)
+
+
+class ProvenanceTests(unittest.TestCase):
+    def make_record(self):
+        return ProvenanceRecord.create(
+            commit_sha="0123456789abcdef0123456789abcdef01234567",
+            tool="veriforge-review",
+            tool_version="0.1.0",
+            command="veriforge review --repo org/repo --token=super-secret",
+            environment={
+                "runner": "sandbox",
+                "CI_TOKEN": "environment-secret",
+                "nested": {"safe": "value", "password": "hidden"},
+            },
+            output={"findings": [], "message": "clean"},
+            reproducer="git checkout 0123456 && veriforge review --api-key=secret",
+            validation=ValidationResult(patch="not_applicable", tests="passed", details="unit tests passed"),
+            artifact=b"review-artifact",
+            validator_decision="accepted",
+        )
+
+    def test_record_is_versioned_canonical_and_self_verifying(self):
+        record = self.make_record()
+        self.assertEqual(record.version, "veriforge.provenance/v1")
+        self.assertTrue(verify(record))
+        self.assertTrue(verify(record.as_dict()))
+        self.assertEqual(record.as_dict(), from_dict(record.as_dict()).as_dict())
+        self.assertEqual(record.to_json(), record.to_json())
+
+    def test_creation_redacts_commands_environment_and_nested_values(self):
+        record = self.make_record()
+        rendered = record.to_json()
+        self.assertNotIn("super-secret", rendered)
+        self.assertNotIn("environment-secret", rendered)
+        self.assertNotIn("hidden", rendered)
+        self.assertNotIn("--api-key=secret", rendered)
+        self.assertIn("[REDACTED]", rendered)
+        self.assertIn("sandbox", rendered)
+
+    def test_any_field_tampering_is_rejected(self):
+        original = self.make_record().as_dict()
+        for field, replacement in (
+            ("commit_sha", "fedcba987654321fedcba987654321fedcba98"),
+            ("command", "different command"),
+            ("validator_decision", "rejected"),
+            ("output_digest", {"algorithm": "sha256", "digest": "0" * 64}),
+            ("artifact_checksum", {"algorithm": "sha256", "digest": "f" * 64}),
+        ):
+            tampered = copy.deepcopy(original)
+            tampered[field] = replacement
+            self.assertFalse(verify(tampered), field)
+
+    def test_unknown_or_missing_fields_fail_closed(self):
+        original = self.make_record().as_dict()
+        unknown = copy.deepcopy(original)
+        unknown["extra"] = "not covered by v1"
+        self.assertFalse(verify(unknown))
+        missing = copy.deepcopy(original)
+        del missing["reproducer"]
+        self.assertFalse(verify(missing))
+        with self.assertRaises(ProvenanceError):
+            from_dict(unknown)
+
+    def test_invalid_digest_and_decision_cannot_construct_record(self):
+        with self.assertRaises(ProvenanceError):
+            ProvenanceRecord(
+                commit_sha="0123456", tool="tool", tool_version="1", command="run", environment={},
+                output_digest="not-a-digest", reproducer="reproduce", validation=ValidationResult("not_applicable", "not_run"),
+                artifact_checksum="0" * 64, validator_decision="accepted", record_digest="0" * 64,
+            )
+        with self.assertRaises(ProvenanceError):
+            ValidationResult("applied", "passed", details=123)
+
+    def test_artifact_and_output_digests_are_bound_to_bytes_and_canonical_json(self):
+        record = self.make_record()
+        self.assertEqual(record.artifact_checksum, sha256_digest(b"review-artifact"))
+        self.assertEqual(record.output_digest, sha256_digest({"message": "clean", "findings": []}))
+
+
+if __name__ == "__main__":
+    unittest.main()
