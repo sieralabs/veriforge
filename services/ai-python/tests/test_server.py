@@ -1,6 +1,7 @@
 import json
 import socket
 import threading
+import time
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
@@ -159,15 +160,41 @@ class HTTPTests(unittest.TestCase):
         self.assertIn(b'{"error":"invalid review job"}', response)
 
     def test_content_length_must_use_ascii_digits(self):
+        body = json.dumps(VALID_JOB).encode()
         status, payload = self.request(
-            "POST", "/v1/analyze", b"{}", {"Content-Length": "+2"}
+            "POST", "/v1/analyze", body, {"Content-Length": f"+{len(body)}"}
         )
         self.assertEqual(status, 400)
         self.assertEqual(payload, {"error": "invalid review job"})
 
     def test_server_has_bounded_concurrency_slots(self):
         self.assertEqual(self.server.max_workers, 32)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and self.server._concurrency_slots._value != 32:
+            time.sleep(0.01)
         self.assertEqual(self.server._concurrency_slots._value, 32)
+
+    def test_server_rejects_requests_when_all_concurrency_slots_are_exhausted(self):
+        acquired = [
+            self.server._concurrency_slots.acquire(blocking=False)
+            for _ in range(self.server.max_workers)
+        ]
+        self.assertTrue(all(acquired))
+        try:
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = b""
+                while True:
+                    chunk = connection.recv(4096)
+                    if not chunk:
+                        break
+                    response += chunk
+            self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
+            self.assertIn(b'{"error":"server busy"}', response)
+        finally:
+            for slot in acquired:
+                if slot:
+                    self.server._concurrency_slots.release()
 
     def test_unknown_route_is_not_found(self):
         status, payload = self.request("POST", "/v1/unknown", b"{}", {"Content-Length": "2"})

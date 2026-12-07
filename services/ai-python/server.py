@@ -122,13 +122,30 @@ class Handler(BaseHTTPRequestHandler):
 class RequestTimeoutHTTPServer(ThreadingHTTPServer):
     request_timeout = 10.0
     max_workers = 32
+    concurrency_acquire_timeout = 0.1
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._concurrency_slots = threading.BoundedSemaphore(self.max_workers)
         super().__init__(*args, **kwargs)
 
     def process_request(self, request: socket.socket, client_address: Any) -> None:
-        self._concurrency_slots.acquire()
+        if not self._concurrency_slots.acquire(timeout=self.concurrency_acquire_timeout):
+            response = (
+                b"HTTP/1.0 503 Service Unavailable\r\n"
+                b"Content-Type: application/json\r\n"
+                b"Content-Length: 23\r\n"
+                b"Connection: close\r\n"
+                b"\r\n"
+                b'{"error":"server busy"}'
+            )
+            try:
+                request.sendall(response)
+                request.shutdown(socket.SHUT_WR)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                LOGGER.debug("client disconnected before busy response was written")
+            finally:
+                request.close()
+            return
         try:
             super().process_request(request, client_address)
         except BaseException:
