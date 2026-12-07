@@ -22,6 +22,9 @@ class ObservabilityTests(unittest.TestCase):
         self.assertEqual(redact('message={"token":"secret"}'), 'message={"token":[REDACTED]}')
         self.assertEqual(redact("password=secret"), "password=[REDACTED]")
 
+    def test_bearer_redaction_masks_non_token_alphabet_values(self):
+        self.assertEqual(redact("Authorization: Bearer abc$%^:opaque/value"), "Authorization: [REDACTED]")
+
     def test_metrics_snapshot_is_local_and_deterministic(self):
         metrics = Metrics()
         metrics.inc("queue_depth", 2)

@@ -52,7 +52,7 @@ _SENSITIVE_ASSIGNMENT = re.compile(
     r"(\"[^\"]*\"|'[^']*'|[^\s,;]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
-_BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
+_BEARER = re.compile(r'''(?i)(\bbearer\s+)[^\s,;}"']+''')
 
 
 def redact_sensitive(value: Any) -> Any:

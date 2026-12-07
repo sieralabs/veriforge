@@ -1,4 +1,5 @@
 import copy
+import json
 import unittest
 
 from veriforge_provenance import (
@@ -40,13 +41,15 @@ class ProvenanceTests(unittest.TestCase):
 
     def test_creation_redacts_commands_environment_and_nested_values(self):
         record = self.make_record()
-        rendered = record.to_json()
-        self.assertNotIn("super-secret", rendered)
-        self.assertNotIn("environment-secret", rendered)
-        self.assertNotIn("hidden", rendered)
-        self.assertNotIn("--api-key=secret", rendered)
-        self.assertIn("[REDACTED]", rendered)
-        self.assertIn("sandbox", rendered)
+        decoded = json.loads(record.to_json())
+        self.assertEqual(decoded, record.as_dict())
+        self.assertEqual(decoded["command"], "veriforge review --repo org/repo --token=[REDACTED]")
+        self.assertEqual(decoded["environment"], {
+            "runner": "sandbox",
+            "CI_TOKEN": "[REDACTED]",
+            "nested": {"safe": "value", "password": "[REDACTED]"},
+        })
+        self.assertEqual(decoded["reproducer"], "git checkout 0123456 && veriforge review --api-key=[REDACTED]")
 
     def test_creation_redacts_credential_options_and_escaped_quoted_values(self):
         record = ProvenanceRecord.create(

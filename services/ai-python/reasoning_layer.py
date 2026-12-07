@@ -12,6 +12,7 @@ import json
 import math
 import queue
 import threading
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
@@ -179,7 +180,9 @@ class ReasoningEngine:
             except BaseException as exc:
                 result_queue.put((False, exc))
 
-        if not self._provider_slot.acquire(timeout=self.limits.timeout_seconds):
+        deadline = time.monotonic() + self.limits.timeout_seconds
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not self._provider_slot.acquire(timeout=remaining):
             raise ReasoningError("timeout", "reasoning provider timed out")
 
         def invoke_and_release() -> None:
@@ -190,7 +193,10 @@ class ReasoningEngine:
 
         threading.Thread(target=invoke_and_release, name="veriforge-reasoning", daemon=True).start()
         try:
-            ok, raw = result_queue.get(timeout=self.limits.timeout_seconds)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise queue.Empty
+            ok, raw = result_queue.get(timeout=remaining)
         except queue.Empty as exc:
             raise ReasoningError("timeout", "reasoning provider timed out") from exc
         if not ok:

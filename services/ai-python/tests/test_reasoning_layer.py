@@ -1,3 +1,4 @@
+import threading
 import time
 import unittest
 
@@ -124,6 +125,28 @@ class ReasoningLayerTests(unittest.TestCase):
             engine.run(REQUEST)
         with self.assertRaisesRegex(ReasoningError, "timed out"):
             engine.run(REQUEST)
+
+    def test_slot_acquisition_and_provider_execution_share_one_timeout_budget(self):
+        class DelayedProvider:
+            name = "delayed"
+
+            def propose(self, payload):
+                time.sleep(0.03)
+                return {"proposals": [], "usage": {"cost_usd": 0.0}}
+
+        engine = ReasoningEngine(DelayedProvider(), limits=ReasoningLimits(timeout_seconds=0.05))
+        self.assertTrue(engine._provider_slot.acquire())
+        releaser = threading.Thread(target=lambda: (time.sleep(0.04), engine._provider_slot.release()))
+        releaser.start()
+        started = time.monotonic()
+        try:
+            with self.assertRaisesRegex(ReasoningError, "timed out"):
+                engine.run(REQUEST)
+        finally:
+            releaser.join(timeout=1)
+            if releaser.is_alive():
+                engine._provider_slot.release()
+        self.assertLess(time.monotonic() - started, 0.09)
 
     def test_sensitive_values_are_redacted_from_proposals(self):
         output = self.valid_output()
