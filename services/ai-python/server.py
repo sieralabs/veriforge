@@ -130,6 +130,7 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
     classifier_workers = 4
     classifier_queue_size = 128
     health_workers = 8
+    health_classification_queue_size = 16
     health_probe_timeout = 0.1
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -140,6 +141,9 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
         self._admitted_requests_lock = threading.Lock()
         self._classification_queue: queue.Queue[tuple[socket.socket, Any] | None] = queue.Queue(
             maxsize=self.classifier_queue_size
+        )
+        self._health_classification_queue: queue.Queue[tuple[socket.socket, Any]] = queue.Queue(
+            maxsize=self.health_classification_queue_size
         )
         self._closing = threading.Event()
         super().__init__(*args, **kwargs)
@@ -169,6 +173,10 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
                     return False
                 peeked = request.recv(4096, socket.MSG_PEEK | socket.MSG_DONTWAIT)
                 if b"\r\n" not in peeked:
+                    # A partial request remains readable while it is being peeked.
+                    # Yield before polling again instead of busy-spinning until the
+                    # probe deadline while waiting for the rest of the request line.
+                    time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
                     continue
                 request_line = peeked.split(b"\r\n", 1)[0]
                 method, target, _version = request_line.split(b" ", 2)
@@ -198,12 +206,22 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
 
     def _classify_requests(self) -> None:
         while True:
-            item = self._classification_queue.get()
+            try:
+                item = self._health_classification_queue.get_nowait()
+                item_queue = self._health_classification_queue
+            except queue.Empty:
+                try:
+                    item = self._classification_queue.get(timeout=0.01)
+                    item_queue = self._classification_queue
+                except queue.Empty:
+                    continue
             try:
                 if item is None:
                     return
                 request, client_address = item
-                if self._is_healthz_request(request, self.health_probe_timeout):
+                if item_queue is self._health_classification_queue or self._is_healthz_request(
+                    request, self.health_probe_timeout
+                ):
                     if not self._health_slots.acquire(blocking=False):
                         self._reject_busy(request)
                         continue
@@ -211,31 +229,49 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
                         self._health_request_ids.add(id(request))
                     try:
                         super().process_request(request, client_address)
-                    except BaseException:
+                    except Exception:
                         with self._admitted_requests_lock:
                             self._health_request_ids.discard(id(request))
                         self._health_slots.release()
-                        raise
-                    continue
-                if not self._concurrency_slots.acquire(timeout=self.concurrency_acquire_timeout):
-                    self._reject_busy(request)
-                    continue
-                with self._admitted_requests_lock:
-                    self._admitted_requests.add(id(request))
-                try:
-                    super().process_request(request, client_address)
-                except BaseException:
+                        LOGGER.exception("failed to dispatch health request")
+                        self._reject_busy(request)
+                else:
+                    if not self._concurrency_slots.acquire(timeout=self.concurrency_acquire_timeout):
+                        self._reject_busy(request)
+                        continue
                     with self._admitted_requests_lock:
-                        self._admitted_requests.discard(id(request))
-                    self._concurrency_slots.release()
-                    raise
+                        self._admitted_requests.add(id(request))
+                    try:
+                        super().process_request(request, client_address)
+                    except Exception:
+                        with self._admitted_requests_lock:
+                            self._admitted_requests.discard(id(request))
+                        self._concurrency_slots.release()
+                        LOGGER.exception("failed to dispatch request")
+                        self._reject_busy(request)
             finally:
-                self._classification_queue.task_done()
+                item_queue.task_done()
 
     def process_request(self, request: socket.socket, client_address: Any) -> None:
-        """Enqueue immediately; never synchronously inspect client bytes here."""
+        """Enqueue immediately, using only a nonblocking request-line peek."""
         if self._closing.is_set():
             self._reject_busy(request)
+            return
+        # Complete request lines can be routed to a reserved health queue without
+        # waiting for or consuming client bytes. Partial requests stay on the
+        # general queue and are bounded by the classifier probe timeout.
+        try:
+            peeked = request.recv(4096, socket.MSG_PEEK | socket.MSG_DONTWAIT)
+            request_line = peeked.split(b"\r\n", 1)[0] if b"\r\n" in peeked else b""
+            parts = request_line.split(b" ", 2)
+            is_health = len(parts) == 3 and parts[0] == b"GET" and parts[1] == b"/healthz"
+        except (OSError, ValueError):
+            is_health = False
+        if is_health:
+            try:
+                self._health_classification_queue.put_nowait((request, client_address))
+            except queue.Full:
+                self._reject_busy(request)
             return
         try:
             self._classification_queue.put_nowait((request, client_address))
@@ -265,19 +301,19 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
 
     def server_close(self) -> None:
         self._closing.set()
+        # Reject all queued sockets before adding sentinels. Putting sentinels
+        # first can fill the bounded queue and leave workers alive indefinitely.
+        for pending_queue in (self._health_classification_queue, self._classification_queue):
+            while True:
+                try:
+                    item = pending_queue.get_nowait()
+                except queue.Empty:
+                    break
+                if item is not None:
+                    self._reject_busy(item[0])
+                pending_queue.task_done()
         for _ in self._classifier_threads:
-            try:
-                self._classification_queue.put_nowait(None)
-            except queue.Full:
-                break
-        while True:
-            try:
-                item = self._classification_queue.get_nowait()
-            except queue.Empty:
-                break
-            if item is not None:
-                self._reject_busy(item[0])
-            self._classification_queue.task_done()
+            self._classification_queue.put(None)
         join_deadline = time.monotonic() + self.health_probe_timeout + self.concurrency_acquire_timeout + 0.1
         for worker in self._classifier_threads:
             worker.join(timeout=max(0.0, join_deadline - time.monotonic()))

@@ -5,6 +5,7 @@ import time
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
+from unittest import mock
 
 from server import Handler, MAX_BODY_BYTES, RequestTimeoutHTTPServer, validate_review_job
 
@@ -226,6 +227,36 @@ class HTTPTests(unittest.TestCase):
             for slot in acquired:
                 if slot:
                     self.server._concurrency_slots.release()
+
+    def test_health_bypasses_saturated_general_classifier_queue(self):
+        queued_peer, queued_server = socket.socketpair()
+        try:
+            self.server._classification_queue.put_nowait((queued_server, ("queued", 0)))
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = b""
+                while True:
+                    chunk = connection.recv(4096)
+                    if not chunk:
+                        break
+                    response += chunk
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            queued_peer.close()
+            queued_server.close()
+
+    def test_classifier_survives_dispatch_failure_and_releases_slot(self):
+        with mock.patch.object(
+            ThreadingHTTPServer, "process_request", side_effect=RuntimeError("dispatch failed")
+        ):
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = connection.recv(4096)
+            self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
+        status, payload = self.request("GET", "/healthz")
+        self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
+        self.wait_for_idle_slots()
 
     def test_idle_partial_connection_does_not_block_accept_loop_progress(self):
         idle = socket.create_connection(("127.0.0.1", self.port), timeout=2)
