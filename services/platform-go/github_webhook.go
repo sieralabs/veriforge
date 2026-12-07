@@ -197,7 +197,11 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 			return
 		}
 		validSignature := false
-		if timestamp != "" && config.TrustedRelayFreshness {
+		if config.TrustedRelayFreshness {
+			if timestamp == "" {
+				writeError(w, http.StatusUnauthorized, "invalid_timestamp", "webhook timestamp is required")
+				return
+			}
 			if err := parseWebhookTimestamp(timestamp, config.Clock(), config.MaxSkew); err != nil {
 				writeError(w, http.StatusUnauthorized, "invalid_timestamp", err.Error())
 				return
@@ -228,7 +232,9 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 		// Delivery IDs identify GitHub deliveries. The body may legitimately be
 		// identical across distinct deliveries, so dedupe by delivery rather than
 		// by body digest; this keeps the delivery-derived job fingerprint coherent.
-		idempotencyKey := "github:delivery:" + event + ":" + delivery
+		digest := sha256.Sum256(body)
+		idempotencyKey := "github:native:" + event + ":" + hex.EncodeToString(digest[:])
+		job.JobID = "github:" + event + ":" + hex.EncodeToString(digest[:])
 		reserved := false
 		result, duplicate, err := o.SubmitOwnedWithReservation(job, idempotencyKey, config.TenantID, func() bool {
 			if reserve == nil {

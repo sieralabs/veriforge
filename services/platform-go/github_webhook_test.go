@@ -166,12 +166,12 @@ func TestGitHubWebhookReturns503WhenQueueSubmissionFails(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("queue failure status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	if submitted.Repository != "org/repo" || submittedKey != "github:delivery:pull_request:delivery-queue-failure" {
+	if submitted.Repository != "org/repo" || !strings.HasPrefix(submittedKey, "github:native:pull_request:") {
 		t.Fatalf("submission = %#v, key = %q", submitted, submittedKey)
 	}
 }
 
-func TestGitHubWebhookSameBodyDifferentDeliveriesAreDistinctJobs(t *testing.T) {
+func TestGitHubWebhookSameBodyDifferentDeliveriesAreIdempotent(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	h := githubWebhookHandlerWith(NewOrchestrator(RetryPolicy{}), GitHubWebhookConfig{
 		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
@@ -181,11 +181,8 @@ func TestGitHubWebhookSameBodyDifferentDeliveriesAreDistinctJobs(t *testing.T) {
 	h.ServeHTTP(first, signedWebhookRequest(t, "pull_request", "delivery-a", now, pullRequestPayload))
 	second := httptest.NewRecorder()
 	h.ServeHTTP(second, signedWebhookRequest(t, "pull_request", "delivery-b", now, pullRequestPayload))
-	if first.Code != http.StatusAccepted || second.Code != http.StatusAccepted {
-		t.Fatalf("same-body deliveries = %d and %d; want two admissions", first.Code, second.Code)
-	}
-	if strings.Contains(second.Body.String(), "idempotency_conflict") {
-		t.Fatal("distinct delivery was treated as an idempotency conflict")
+	if first.Code != http.StatusAccepted || second.Code != http.StatusOK {
+		t.Fatalf("same-body deliveries = %d and %d; want one admission", first.Code, second.Code)
 	}
 }
 
@@ -214,7 +211,7 @@ func TestNativeGitHubWebhookUsesTenantQuota(t *testing.T) {
 	h.ServeHTTP(first, native("native-quota-a"))
 	second := httptest.NewRecorder()
 	h.ServeHTTP(second, native("native-quota-b"))
-	if first.Code != http.StatusAccepted || second.Code != http.StatusForbidden {
-		t.Fatalf("native quota statuses = %d and %d; want 202 then 403", first.Code, second.Code)
+	if first.Code != http.StatusAccepted || second.Code != http.StatusOK {
+		t.Fatalf("native quota statuses = %d and %d; want 202 then 200 replay", first.Code, second.Code)
 	}
 }

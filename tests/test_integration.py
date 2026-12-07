@@ -8,6 +8,7 @@ import os
 import signal
 import socket
 import subprocess
+import tempfile
 import sys
 import time
 import unittest
@@ -32,6 +33,7 @@ SERVICE_DEFINITIONS = {
 SERVICES: dict[str, tuple[str, list[str], Path]] = {}
 SERVICE_ENV = {
     "platform": {
+        "VERIFORGE_PLATFORM_STATE_PATH": "",
         "VERIFORGE_PLATFORM_AUTH_MODE": "enforced",
         "VERIFORGE_PLATFORM_AUTH_IDENTITIES": json.dumps([{
             "token": "integration-platform-token",
@@ -121,6 +123,12 @@ def request_json(
         return error.code, json.loads(error.read())
 
 
+def stderr_file(name: str):
+    fd, path = tempfile.mkstemp(prefix=f"veriforge-{name}-", suffix=".stderr")
+    os.close(fd)
+    return open(path, "w+b")
+
+
 def assert_ports_available() -> None:
     occupied = []
     for name, (base_url, _, _) in SERVICES.items():
@@ -151,7 +159,8 @@ def wait_for_readiness(
                 stderr = getattr(process, "stderr", None)
                 detail = ""
                 if stderr is not None:
-                    raw = stderr.read()
+                    stderr.seek(0)
+                    raw = stderr.read(8192)
                     if raw:
                         if isinstance(raw, bytes):
                             raw = raw.decode("utf-8", errors="replace")
@@ -177,7 +186,8 @@ def wait_for_readiness(
             stderr = getattr(process, "stderr", None)
             detail = ""
             if stderr is not None:
-                raw = stderr.read()
+                stderr.seek(0)
+                raw = stderr.read(8192)
                 if raw:
                     if isinstance(raw, bytes):
                         raw = raw.decode("utf-8", errors="replace")
@@ -290,14 +300,16 @@ class ServiceSmokeTests(unittest.TestCase):
         cls.addClassCleanup(cls.tearDownClass)
         try:
             for name, (_, command, cwd) in SERVICES.items():
+                stderr = stderr_file(name)
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
                     env={**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name], "GOTOOLCHAIN": "auto"},
                     stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
+                    stderr=stderr,
                     start_new_session=True,
                 )
+                stderr.close()
             wait_for_readiness(cls.processes, HARNESS_TIMEOUT_SECONDS)
         except BaseException:
             with sigint_blocked():
