@@ -36,6 +36,21 @@ describe('dashboard adapter contract', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
+  it('rejects a request URL that escapes the configured service origin', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+    const adapter = createHttpAdapter({ baseUrl: 'https://api.example.test', listPath: '@evil.example.test/reviews', fetchImpl })
+    await expect(adapter.listJobs()).rejects.toMatchObject({ code: 'invalid_response' })
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('passes the list abort signal to the fetch implementation', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([job]), { status: 200 }))
+    const adapter = createHttpAdapter({ baseUrl: 'https://api.example.test', listPath: '/reviews', fetchImpl })
+    const controller = new AbortController()
+    await adapter.listJobs(controller.signal)
+    expect((fetchImpl.mock.calls[0][1] as RequestInit).signal).toBe(controller.signal)
+  })
+
   it('maps auth failures to a safe adapter error', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('unauthorized', { status: 401 }))
     await expect(createHttpAdapter({ baseUrl: 'https://api.example.test', listPath: '/reviews', fetchImpl }).listJobs()).rejects.toMatchObject({ code: 'auth_required', message: 'Sign-in is required to view review jobs.' })
