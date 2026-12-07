@@ -19,8 +19,6 @@ import (
 
 const maxReviewBodyBytes int64 = 1 << 20
 
-var platformMetrics = NewMetrics()
-
 type JobState string
 
 const (
@@ -318,16 +316,10 @@ func newHandler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
 	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ready"})
-	})
-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, platformMetrics.Snapshot())
-	})
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o))
-	return observeMiddleware(platformMetrics, mux)
+	return mux
 }
 func main() {
 	port := 8080
