@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from threading import Lock
 from typing import Any
 
+from review_pipeline import redact_sensitive
+
 _SECRET = re.compile(r"(?:authorization|token|secret|password|passwd|credential|api[_-]?key|private[_-]?key)", re.I)
 MAX_LATENCY_OBSERVATIONS = 256
 
@@ -23,8 +25,7 @@ def redact(value: Any) -> Any:
     if isinstance(value, tuple):
         return [redact(v) for v in value]
     if isinstance(value, str):
-        value = re.sub(r"(?i)(bearer\s+)[^\s]+", r"\1[REDACTED]", value)
-        return re.sub(r"(?i)(authorization\s*:\s*)[^\s]+(?:\s+[^\s]+)?", r"\1[REDACTED]", value)
+        return redact_sensitive(value)
     return value
 
 

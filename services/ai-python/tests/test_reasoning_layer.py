@@ -82,6 +82,20 @@ class ReasoningLayerTests(unittest.TestCase):
         with self.assertRaises(ReasoningError):
             ReasoningEngine(FakeProvider(output)).run(REQUEST)
 
+    def test_unhashable_enum_values_are_rejected_as_invalid_output(self):
+        for field in ("severity", "reproduction_status"):
+            output = self.valid_output()
+            output["proposals"][0][field] = []
+            with self.assertRaisesRegex(ReasoningError, "proposal enum"):
+                ReasoningEngine(FakeProvider(output)).run(REQUEST)
+
+    def test_redaction_preserves_evidence_reference_identity(self):
+        evidence = (Evidence("password=top-secret", "README.md", "text"),)
+        output = self.valid_output()
+        output["proposals"][0]["evidence_refs"] = ["password=top-secret"]
+        result = ReasoningEngine(FakeProvider(output)).run(ReasoningRequest("j", "inspect", evidence))
+        self.assertEqual(result["proposals"][0]["evidence_refs"], ["password=top-secret"])
+
     def test_timeout_and_cost_limit_are_bounded(self):
         class Slow:
             name = "slow"
@@ -96,6 +110,20 @@ class ReasoningLayerTests(unittest.TestCase):
         output["usage"]["cost_usd"] = 0.01
         with self.assertRaisesRegex(ReasoningError, "exceeded limit"):
             ReasoningEngine(FakeProvider(output), limits=ReasoningLimits(max_cost_usd=0.0)).run(REQUEST)
+
+    def test_timed_out_provider_occupies_single_worker_slot(self):
+        class Hung:
+            name = "hung"
+
+            def propose(self, payload):
+                time.sleep(0.15)
+                return {"proposals": [], "usage": {"cost_usd": 0.0}}
+
+        engine = ReasoningEngine(Hung(), limits=ReasoningLimits(timeout_seconds=0.01))
+        with self.assertRaisesRegex(ReasoningError, "timed out"):
+            engine.run(REQUEST)
+        with self.assertRaisesRegex(ReasoningError, "timed out"):
+            engine.run(REQUEST)
 
     def test_sensitive_values_are_redacted_from_proposals(self):
         output = self.valid_output()

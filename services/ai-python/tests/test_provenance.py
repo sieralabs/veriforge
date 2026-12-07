@@ -48,6 +48,28 @@ class ProvenanceTests(unittest.TestCase):
         self.assertIn("[REDACTED]", rendered)
         self.assertIn("sandbox", rendered)
 
+    def test_creation_redacts_credential_options_and_escaped_quoted_values(self):
+        record = ProvenanceRecord.create(
+            commit_sha="0123456789abcdef0123456789abcdef01234567", tool="tool", tool_version="1",
+            command='review --token super-secret OPENAI_API_KEY=api-secret AWS_SECRET_ACCESS_KEY=aws-secret',
+            environment={}, output={}, reproducer='review --password="a\\"secret"suffix',
+            validation=ValidationResult("not_applicable", "not_run", details='password="a\\"secret"suffix'),
+            artifact=b"x", validator_decision="inconclusive",
+        )
+        rendered = record.to_json()
+        for secret in ("super-secret", "api-secret", "aws-secret", 'secret"suffix'):
+            self.assertNotIn(secret, rendered)
+        self.assertIn("--token [REDACTED]", rendered)
+
+    def test_deeply_nested_records_fail_closed(self):
+        record = self.make_record().as_dict()
+        nested = value = {}
+        for _ in range(1100):
+            value["nested"] = {}
+            value = value["nested"]
+        record["environment"] = nested
+        self.assertFalse(verify(record))
+
     def test_any_field_tampering_is_rejected(self):
         original = self.make_record().as_dict()
         for field, replacement in (

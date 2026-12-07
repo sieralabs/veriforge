@@ -18,6 +18,10 @@ class ObservabilityTests(unittest.TestCase):
         self.assertEqual(redacted["nested"][0]["password"], "[REDACTED]")
         self.assertEqual(redacted["message"], "Bearer [REDACTED]")
 
+    def test_diagnostic_assignment_redaction_masks_quoted_credentials(self):
+        self.assertEqual(redact('message={"token":"secret"}'), 'message={"token":[REDACTED]}')
+        self.assertEqual(redact("password=secret"), "password=[REDACTED]")
+
     def test_metrics_snapshot_is_local_and_deterministic(self):
         metrics = Metrics()
         metrics.inc("queue_depth", 2)

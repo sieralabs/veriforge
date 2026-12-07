@@ -142,7 +142,12 @@ def _strict_result(raw: Mapping[str, Any], valid_refs: set[str], max_bytes: int)
             raise ReasoningError("invalid_output", "proposal fields are invalid")
         if not all(isinstance(item[key], str) and item[key] for key in ("proposal_id", "title")):
             raise ReasoningError("invalid_output", "proposal identity is invalid")
-        if item["severity"] not in _SEVERITIES or item["reproduction_status"] not in _REPRODUCTION:
+        if (
+            not isinstance(item["severity"], str)
+            or not isinstance(item["reproduction_status"], str)
+            or item["severity"] not in _SEVERITIES
+            or item["reproduction_status"] not in _REPRODUCTION
+        ):
             raise ReasoningError("invalid_output", "proposal enum is invalid")
         refs = item["evidence_refs"]
         if not isinstance(refs, list) or not refs or any(not isinstance(ref, str) or ref not in valid_refs for ref in refs):
@@ -152,7 +157,9 @@ def _strict_result(raw: Mapping[str, Any], valid_refs: set[str], max_bytes: int)
             raise ReasoningError("invalid_output", "proposal confidence is invalid")
         if item["validated"] is not False:
             raise ReasoningError("validator_required", "provider cannot validate proposals")
-        validated.append(redact_sensitive(item))
+        safe_item = redact_sensitive(item)
+        safe_item["evidence_refs"] = list(item["evidence_refs"])
+        validated.append(safe_item)
     return validated, float(cost)
 
 
@@ -160,6 +167,7 @@ class ReasoningEngine:
     def __init__(self, provider: ReasoningProvider | None = None, *, limits: ReasoningLimits | None = None) -> None:
         self.provider = provider or NoneProvider()
         self.limits = limits or ReasoningLimits()
+        self._provider_slot = threading.BoundedSemaphore(1)
 
     def run(self, request: ReasoningRequest) -> dict[str, Any]:
         payload = request.provider_payload()
@@ -171,7 +179,16 @@ class ReasoningEngine:
             except BaseException as exc:
                 result_queue.put((False, exc))
 
-        threading.Thread(target=invoke, name="veriforge-reasoning", daemon=True).start()
+        if not self._provider_slot.acquire(timeout=self.limits.timeout_seconds):
+            raise ReasoningError("timeout", "reasoning provider timed out")
+
+        def invoke_and_release() -> None:
+            try:
+                invoke()
+            finally:
+                self._provider_slot.release()
+
+        threading.Thread(target=invoke_and_release, name="veriforge-reasoning", daemon=True).start()
         try:
             ok, raw = result_queue.get(timeout=self.limits.timeout_seconds)
         except queue.Empty as exc:

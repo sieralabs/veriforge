@@ -22,10 +22,14 @@ _SENSITIVE_KEY = re.compile(
     r"(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|"
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
+_SENSITIVE_NAME = r"(?:[a-z0-9_]*(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|access[_-]?key)[a-z0-9_]*)"
 _SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?i)([\"']?\b(?:secret|token|credential|password|passwd|api[_-]?key|authorization|"
-    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
-    r"(\"[^\"]*\"|'[^']*'|[^\s,;}]+)"
+    rf"(?i)([\"']?\b{_SENSITIVE_NAME}\b[\"']?\s*[:=]\s*)"
+    r"(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^\s,;}]+)"
+)
+_SENSITIVE_OPTION = re.compile(
+    r"(?i)(--(?:secret|token|credential|password|passwd|api[-_]?key|authorization|private[-_]?key|access[-_]?key))(=|\s+)"
+    r"(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^\s,;}]+)"
 )
 _AUTHORIZATION = re.compile(r"(?i)(\bauthorization\s*:\s*)[^\s,;}]+(?:\s+[^\s,;}]+)?")
 _BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
@@ -188,7 +192,8 @@ def redact(value: Any) -> Any:
     if isinstance(value, str):
         result = _AUTHORIZATION.sub(r"\1[REDACTED]", value)
         result = _BEARER.sub(r"\1[REDACTED]", result)
-        return _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
+        result = _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
+        return _SENSITIVE_OPTION.sub(r"\1\2[REDACTED]", result)
     return value
 
 
@@ -201,7 +206,7 @@ def verify(record: ProvenanceRecord | Mapping[str, Any]) -> bool:
             candidate = from_dict(record)
         expected = hashlib.sha256(canonical_json(candidate._unsigned()).encode("utf-8")).hexdigest()
         return expected == candidate.record_digest
-    except (ProvenanceError, TypeError, ValueError, json.JSONDecodeError):
+    except (ProvenanceError, TypeError, ValueError, RecursionError, json.JSONDecodeError):
         return False
 
 
