@@ -642,7 +642,63 @@ mod tests {
             execute(&checkout, &command, &p, &artifacts, &BTreeMap::new()),
             Err(BoundaryError::OutputLimitExceeded)
         ));
+        assert!(!artifacts.join("run-0").exists());
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn repeated_failed_runs_release_artifact_slots() {
+        let root = std::env::temp_dir().join(format!("vf-failed-slots-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+
+        let nonzero = CommandSpec::argv("sh", ["-c", "exit 7"]);
+        let mut nonzero_policy = policy(nonzero.clone());
+        nonzero_policy.network = NetworkPolicy::Allow;
+        for _ in 0..105 {
+            assert!(matches!(
+                execute(
+                    &checkout,
+                    &nonzero,
+                    &nonzero_policy,
+                    &artifacts,
+                    &BTreeMap::new()
+                ),
+                Err(BoundaryError::NonZeroExit(7))
+            ));
+        }
+
+        let output = CommandSpec::argv("sh", ["-c", "printf 0123456789"]);
+        let mut output_policy = policy(output.clone());
+        output_policy.network = NetworkPolicy::Allow;
+        output_policy.limits.output_bytes = 4;
+        for _ in 0..105 {
+            assert!(matches!(
+                execute(
+                    &checkout,
+                    &output,
+                    &output_policy,
+                    &artifacts,
+                    &BTreeMap::new()
+                ),
+                Err(BoundaryError::OutputLimitExceeded)
+            ));
+        }
+
+        let success = CommandSpec::argv("printf", ["ok"]);
+        let success_result = execute(
+            &checkout,
+            &success,
+            &policy(success.clone()),
+            &artifacts,
+            &BTreeMap::new(),
+        )
+        .unwrap();
+        assert_eq!(success_result.artifacts.file_name().unwrap(), "run-0");
+        fs::remove_dir_all(success_result.artifacts).unwrap();
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[cfg(unix)]
