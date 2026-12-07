@@ -8,7 +8,7 @@
 
 use std::{
     collections::BTreeMap,
-    fs::{self, OpenOptions},
+    fs,
     io::{self, Read, Write},
     path::{Component, Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -20,10 +20,17 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(unix)]
+use std::os::fd::{FromRawFd, RawFd};
+
+#[cfg(not(unix))]
+use std::fs::OpenOptions;
+
 pub const DEFAULT_MAX_CPU: Duration = Duration::from_secs(30);
 pub const DEFAULT_MAX_WALL: Duration = Duration::from_secs(60);
 pub const DEFAULT_MAX_MEMORY_BYTES: u64 = 256 * 1024 * 1024;
 pub const DEFAULT_MAX_OUTPUT_BYTES: usize = 1024 * 1024;
+const CLEANUP_GRACE: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandSpec {
@@ -153,20 +160,61 @@ pub struct ExecutionResult {
 
 pub struct ArtifactDir {
     path: Option<PathBuf>,
+    #[cfg(unix)]
+    parent_fd: RawFd,
+    #[cfg(unix)]
+    dir_fd: RawFd,
 }
 impl ArtifactDir {
     pub fn new(parent: &Path) -> Result<Self, BoundaryError> {
         validate_artifact_parent(parent)?;
         fs::create_dir_all(parent)?;
         validate_artifact_parent(parent)?;
+        #[cfg(unix)]
+        let parent_fd = open_directory(parent)?;
         for attempt in 0..100u32 {
-            let path = parent.join(format!("run-{attempt}"));
-            match fs::create_dir(&path) {
-                Ok(()) => return Ok(Self { path: Some(path) }),
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e.into()),
+            let name = format!("run-{attempt}");
+            #[cfg(unix)]
+            {
+                let name_c = std::ffi::CString::new(name.as_str()).expect("run name has no NUL");
+                let result = unsafe { libc::mkdirat(parent_fd, name_c.as_ptr(), 0o700) };
+                if result == 0 {
+                    let dir_fd = match open_directory_at(parent_fd, &name_c) {
+                        Ok(fd) => fd,
+                        Err(error) => {
+                            let _ = unsafe {
+                                libc::unlinkat(parent_fd, name_c.as_ptr(), libc::AT_REMOVEDIR)
+                            };
+                            close_fd(parent_fd);
+                            return Err(error);
+                        }
+                    };
+                    return Ok(Self {
+                        path: Some(parent.join(&name)),
+                        parent_fd,
+                        dir_fd,
+                    });
+                } else if io::Error::last_os_error().kind() == io::ErrorKind::AlreadyExists {
+                    continue;
+                } else {
+                    return Err(io::Error::last_os_error().into());
+                }
+            }
+            #[cfg(not(unix))]
+            {
+                match fs::create_dir(parent.join(&name)) {
+                    Ok(()) => {
+                        return Ok(Self {
+                            path: Some(parent.join(&name)),
+                        })
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => return Err(e.into()),
+                }
             }
         }
+        #[cfg(unix)]
+        close_fd(parent_fd);
         Err(BoundaryError::Io(io::Error::new(
             io::ErrorKind::AlreadyExists,
             "could not allocate artifact directory",
@@ -176,17 +224,50 @@ impl ArtifactDir {
         self.path.as_deref().expect("artifact directory is active")
     }
     pub fn cleanup(mut self) -> Result<(), BoundaryError> {
-        let path = self.path.take().expect("artifact directory is active");
-        fs::remove_dir_all(path)?;
+        let path = self.path().to_path_buf();
+        #[cfg(unix)]
+        {
+            self.remove_contents()?;
+            remove_dir_at(self.parent_fd, &path.file_name().unwrap().to_string_lossy())?;
+            close_fd(self.dir_fd);
+            close_fd(self.parent_fd);
+        }
+        #[cfg(not(unix))]
+        {
+            fs::remove_dir_all(path)?;
+        }
+        self.path.take();
         Ok(())
     }
     fn preserve(mut self) -> PathBuf {
-        self.path.take().expect("artifact directory is active")
+        let path = self.path.take().expect("artifact directory is active");
+        #[cfg(unix)]
+        {
+            close_fd(self.dir_fd);
+            close_fd(self.parent_fd);
+        }
+        path
     }
     pub fn write_log(&self, name: &str, data: &[u8]) -> Result<(), BoundaryError> {
         if name.contains('/') || name.contains('\\') {
             return Err(BoundaryError::InvalidCommand("invalid artifact name"));
         }
+        #[cfg(unix)]
+        let mut file = unsafe {
+            let name = std::ffi::CString::new(name)
+                .map_err(|_| BoundaryError::InvalidCommand("invalid artifact name"))?;
+            let fd = libc::openat(
+                self.dir_fd,
+                name.as_ptr(),
+                libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC | libc::O_NOFOLLOW,
+                0o600,
+            );
+            if fd < 0 {
+                return Err(io::Error::last_os_error().into());
+            }
+            std::fs::File::from_raw_fd(fd)
+        };
+        #[cfg(not(unix))]
         let mut file = OpenOptions::new()
             .create_new(true)
             .write(true)
@@ -194,13 +275,89 @@ impl ArtifactDir {
         file.write_all(data)?;
         Ok(())
     }
+
+    #[cfg(unix)]
+    fn remove_contents(&self) -> Result<(), BoundaryError> {
+        let directory_handle = PathBuf::from(format!("/proc/self/fd/{}", self.dir_fd));
+        for entry in fs::read_dir(directory_handle)? {
+            let entry = entry?;
+            let name = std::ffi::CString::new(entry.file_name().as_encoded_bytes())
+                .map_err(|_| io::Error::other("invalid artifact entry"))?;
+            let result = unsafe { libc::unlinkat(self.dir_fd, name.as_ptr(), 0) };
+            if result != 0 && io::Error::last_os_error().kind() != io::ErrorKind::NotFound {
+                return Err(io::Error::last_os_error().into());
+            }
+        }
+        Ok(())
+    }
 }
 
 impl Drop for ArtifactDir {
     fn drop(&mut self) {
-        if let Some(path) = self.path.take() {
+        if let Some(path) = self.path.as_ref().cloned() {
+            #[cfg(unix)]
+            {
+                let _ = self.remove_contents();
+                let _ = remove_dir_at(self.parent_fd, &path.file_name().unwrap().to_string_lossy());
+                close_fd(self.dir_fd);
+                close_fd(self.parent_fd);
+            }
+            #[cfg(not(unix))]
             let _ = fs::remove_dir_all(path);
+            self.path.take();
         }
+    }
+}
+
+#[cfg(unix)]
+fn open_directory(path: &Path) -> Result<RawFd, BoundaryError> {
+    let path = std::ffi::CString::new(path.as_os_str().as_encoded_bytes())
+        .map_err(|_| io::Error::other("invalid artifact path"))?;
+    let fd = unsafe {
+        libc::open(
+            path.as_ptr(),
+            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        Err(io::Error::last_os_error().into())
+    } else {
+        Ok(fd)
+    }
+}
+
+#[cfg(unix)]
+fn open_directory_at(parent_fd: RawFd, name: &std::ffi::CStr) -> Result<RawFd, BoundaryError> {
+    let fd = unsafe {
+        libc::openat(
+            parent_fd,
+            name.as_ptr(),
+            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        Err(io::Error::last_os_error().into())
+    } else {
+        Ok(fd)
+    }
+}
+
+#[cfg(unix)]
+fn remove_dir_at(parent_fd: RawFd, name: &str) -> Result<(), BoundaryError> {
+    let name =
+        std::ffi::CString::new(name).map_err(|_| io::Error::other("invalid artifact name"))?;
+    let result = unsafe { libc::unlinkat(parent_fd, name.as_ptr(), libc::AT_REMOVEDIR) };
+    if result == 0 || io::Error::last_os_error().kind() == io::ErrorKind::NotFound {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error().into())
+    }
+}
+
+#[cfg(unix)]
+fn close_fd(fd: RawFd) {
+    unsafe {
+        libc::close(fd);
     }
 }
 
@@ -315,6 +472,7 @@ pub fn execute(
     let mut timed_out = false;
     let mut status = None;
     let mut tree_terminated = false;
+    let mut cleanup_deadline = None;
     loop {
         if status.is_none() {
             if let Some(exit_status) = child.try_wait()? {
@@ -322,24 +480,32 @@ pub fn execute(
                 timed_out |= started.elapsed() >= policy.limits.wall;
                 // A direct child can exit while descendants retain either pipe.
                 // End the whole run group before allowing monitoring to finish.
-                terminate_tree(&mut child)?;
-                tree_terminated = true;
+                let deadline = Instant::now() + CLEANUP_GRACE;
+                tree_terminated = terminate_tree(&mut child, deadline)?;
+                cleanup_deadline = Some(deadline);
             }
         }
         if exceeded.load(Ordering::Acquire) && !tree_terminated {
-            terminate_tree(&mut child)?;
-            tree_terminated = true;
+            let deadline = Instant::now() + CLEANUP_GRACE;
+            tree_terminated = terminate_tree(&mut child, deadline)?;
+            cleanup_deadline = Some(deadline);
         }
         if started.elapsed() >= policy.limits.wall && !tree_terminated {
-            terminate_tree(&mut child)?;
+            let deadline = Instant::now() + CLEANUP_GRACE;
+            tree_terminated = terminate_tree(&mut child, deadline)?;
+            cleanup_deadline = Some(deadline);
             timed_out = true;
-            tree_terminated = true;
         }
         // Closing both pipes does not prove that the process group has exited:
         // a command may close its descriptors and continue running. Keep the
         // deadline active until the direct child has also been reaped.
         if status.is_some() && stdout_reader.is_finished() && stderr_reader.is_finished() {
             break;
+        }
+        if cleanup_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            // Dropping the handles detaches readers that are still blocked on a hostile
+            // descendant; waiting for them here would defeat the wall-clock bound.
+            return Err(BoundaryError::TimedOut);
         }
         thread::sleep(Duration::from_millis(5));
     }
@@ -413,7 +579,8 @@ fn join_reader(handle: thread::JoinHandle<ReaderResult>) -> Result<Vec<u8>, Boun
         .map_or(Ok(result.data), |error| Err(error.into()))
 }
 
-fn terminate_tree(child: &mut Child) -> Result<(), BoundaryError> {
+fn terminate_tree(child: &mut Child, deadline: Instant) -> Result<bool, BoundaryError> {
+    let already_reaped = child.try_wait()?.is_some();
     #[cfg(unix)]
     {
         let pid = -(child.id() as libc::pid_t);
@@ -428,8 +595,18 @@ fn terminate_tree(child: &mut Child) -> Result<(), BoundaryError> {
     }
     #[cfg(not(unix))]
     child.kill()?;
-    child.wait()?;
-    Ok(())
+    if already_reaped {
+        return Ok(true);
+    }
+    loop {
+        if child.try_wait()?.is_some() {
+            return Ok(true);
+        }
+        if Instant::now() >= deadline {
+            return Ok(false);
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
 }
 
 fn spawn(
@@ -625,6 +802,26 @@ mod tests {
             Err(BoundaryError::InvalidArtifactPath(_))
         ));
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn artifact_handles_survive_parent_replacement_without_touching_replacement() {
+        let root = std::env::temp_dir().join(format!("vf-artifact-replace-{}", std::process::id()));
+        let parent = root.join("artifacts");
+        let moved_parent = root.join("moved-artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&parent).unwrap();
+
+        let artifact = ArtifactDir::new(&parent).unwrap();
+        fs::rename(&parent, &moved_parent).unwrap();
+        fs::create_dir(&parent).unwrap();
+        artifact.write_log("stdout.log", b"stable").unwrap();
+        assert!(!parent.join("run-0/stdout.log").exists());
+        artifact.cleanup().unwrap();
+        assert!(!moved_parent.join("run-0").exists());
+        assert!(parent.exists());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
