@@ -3,6 +3,10 @@ export function retainActionError(errors: Map<string, unknown>, jobId: string, e
   return selectedId === jobId
 }
 
+export function clearActionError(errors: Map<string, unknown>, jobId: string): void {
+  errors.delete(jobId)
+}
+
 export function actionErrorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'The action could not be completed.'
 }
