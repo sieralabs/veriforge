@@ -30,7 +30,19 @@ SERVICE_DEFINITIONS = {
     "security": (["cargo", "run", "--locked"], ROOT / "services/security-rust", "VERIFORGE_SECURITY_PORT"),
 }
 SERVICES: dict[str, tuple[str, list[str], Path]] = {}
-SERVICE_ENV = {"security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"}}
+SERVICE_ENV = {
+    "platform": {
+        "VERIFORGE_PLATFORM_AUTH_MODE": "enforced",
+        "VERIFORGE_PLATFORM_AUTH_IDENTITIES": json.dumps([{
+            "token": "integration-platform-token",
+            "id": "integration-user",
+            "tenant_id": "integration-tenant",
+            "repository": "example/repository",
+            "role": "owner",
+        }]),
+    },
+    "security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"},
+}
 
 
 def allocate_ports(count: int, excluded: set[int] | None = None) -> list[int]:
@@ -95,6 +107,9 @@ def request_json(
 ) -> tuple[int, object]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request = Request(url, data=body, method=method)
+    if "/v1/reviews" in url and not any(name.lower() == "authorization" for name in (headers or {})):
+        request.add_header("Authorization", "Bearer integration-platform-token")
+        request.add_header("X-Veriforge-Tenant", "integration-tenant")
     if body is not None:
         request.add_header("Content-Type", "application/json")
     for name, value in (headers or {}).items():

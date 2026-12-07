@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +16,7 @@ const webhookSecret = "test-webhook-secret"
 
 type webhookSubmitterFunc func(ReviewJob, string) (ReviewResult, bool, error)
 
-func (f webhookSubmitterFunc) Submit(job ReviewJob, key string) (ReviewResult, bool, error) {
+func (f webhookSubmitterFunc) SubmitOwned(job ReviewJob, key, _ string) (ReviewResult, bool, error) {
 	return f(job, key)
 }
 
@@ -27,20 +26,15 @@ func signedWebhookRequest(t *testing.T, event, delivery string, at time.Time, bo
 	_, _ = mac.Write([]byte(body))
 	req := httptest.NewRequest(http.MethodPost, "/v1/webhooks/github", strings.NewReader(body))
 	req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
-	req.Header.Set("X-Veriforge-Timestamp", strconvFormatInt(at.Unix()))
 	req.Header.Set("X-GitHub-Delivery", delivery)
 	req.Header.Set("X-GitHub-Event", event)
 	return req
 }
 
-func strconvFormatInt(value int64) string {
-	return strconv.FormatInt(value, 10)
-}
-
 func testWebhookHandler(now time.Time) http.Handler {
 	return githubWebhookHandlerWith(NewOrchestrator(RetryPolicy{}), GitHubWebhookConfig{
 		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
-		AllowedRepos: map[string]bool{"org/repo": true},
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github",
 	})
 }
 
@@ -63,6 +57,19 @@ func TestGitHubWebhookMapsPullRequestAndIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestGitHubWebhookAcceptsNativeDeliveryWithoutRelayTimestamp(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	req := signedWebhookRequest(t, "pull_request", "delivery-native", now, pullRequestPayload)
+	if req.Header.Get("X-Veriforge-Timestamp") != "" {
+		t.Fatal("test request unexpectedly uses a relay-only timestamp header")
+	}
+	rec := httptest.NewRecorder()
+	testWebhookHandler(now).ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("native GitHub delivery status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	tests := []struct {
@@ -71,14 +78,10 @@ func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) 
 		want   int
 	}{
 		{"bad signature", func(req *http.Request) { req.Header.Set("X-Hub-Signature-256", "sha256=00") }, http.StatusUnauthorized},
-		{"missing timestamp", func(req *http.Request) { req.Header.Del("X-Veriforge-Timestamp") }, http.StatusUnauthorized},
-		{"stale timestamp", func(req *http.Request) {
-			req.Header.Set("X-Veriforge-Timestamp", strconvFormatInt(now.Add(-6*time.Minute).Unix()))
-		}, http.StatusUnauthorized},
 		{"missing delivery", func(req *http.Request) { req.Header.Del("X-GitHub-Delivery") }, http.StatusBadRequest},
 		{"forbidden repository", func(req *http.Request) {}, http.StatusAccepted},
 	}
-	for _, tc := range tests[:4] {
+	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			req := signedWebhookRequest(t, "pull_request", "delivery-security", now, pullRequestPayload)
 			tc.mutate(req)
@@ -134,7 +137,7 @@ func TestGitHubWebhookReturns503WhenQueueSubmissionFails(t *testing.T) {
 		return ReviewResult{}, false, errors.New("queue unavailable")
 	}), GitHubWebhookConfig{
 		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
-		AllowedRepos: map[string]bool{"org/repo": true},
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github",
 	})
 
 	rec := httptest.NewRecorder()

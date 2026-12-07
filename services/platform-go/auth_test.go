@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -142,5 +143,26 @@ func TestConcurrentQuotaReservationAllowsOnlyOneSubmit(t *testing.T) {
 	}
 	if accepted != 1 || denied != 31 {
 		t.Fatalf("concurrent outcomes = %d accepted, %d denied", accepted, denied)
+	}
+}
+
+func TestIdempotencyReplayCannotCrossTenant(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{})
+	job := testJob()
+	if _, duplicate, err := o.SubmitOwned(job, "tenant-key", "tenant-a"); err != nil || duplicate {
+		t.Fatalf("initial owned submit = duplicate %v err %v", duplicate, err)
+	}
+	if _, duplicate, err := o.SubmitOwned(job, "tenant-key", "tenant-b"); !errors.Is(err, errTenantOwnership) || duplicate {
+		t.Fatalf("cross-tenant replay = duplicate %v err %v", duplicate, err)
+	}
+}
+
+func TestWebhookOwnedJobUsesTenantForStatusAndCancel(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{})
+	if _, duplicate, err := o.SubmitOwned(testJob(), "github:delivery", "tenant-a"); err != nil || duplicate {
+		t.Fatalf("webhook submit = duplicate %v err %v", duplicate, err)
+	}
+	if owner, ok := o.owner("job-1"); !ok || owner != "tenant-a" {
+		t.Fatalf("owner = %q, present %v", owner, ok)
 	}
 }

@@ -24,13 +24,17 @@ type GitHubWebhookConfig struct {
 	MaxSkew      time.Duration
 	MaxBodyBytes int64
 	AllowedRepos map[string]bool
+	// TenantID is the configured owner for jobs accepted from this webhook.
+	// GitHub does not provide tenant identity; deployments must bind the
+	// installation/repository allowlist to one tenant at this boundary.
+	TenantID string
 }
 
 // githubWebhookSubmitter is the narrow queue boundary used by the webhook
 // adapter. Keeping the handler dependent on this interface lets queue errors
 // be tested without coupling adapter tests to Orchestrator internals.
 type githubWebhookSubmitter interface {
-	Submit(ReviewJob, string) (ReviewResult, bool, error)
+	SubmitOwned(ReviewJob, string, string) (ReviewResult, bool, error)
 }
 
 type githubWebhookEvent struct {
@@ -186,10 +190,6 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 			writeError(w, http.StatusUnauthorized, "invalid_signature", "webhook signature is invalid")
 			return
 		}
-		if err := parseWebhookTimestamp(r.Header.Get("X-Veriforge-Timestamp"), config.Clock(), config.MaxSkew); err != nil {
-			writeError(w, http.StatusUnauthorized, "invalid_timestamp", err.Error())
-			return
-		}
 		delivery := strings.TrimSpace(r.Header.Get("X-GitHub-Delivery"))
 		event := strings.TrimSpace(r.Header.Get("X-GitHub-Event"))
 		if delivery == "" || event == "" {
@@ -205,7 +205,11 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 			writeError(w, http.StatusForbidden, "webhook_forbidden", "repository is not authorized for webhook processing")
 			return
 		}
-		result, duplicate, err := o.Submit(job, "github:"+delivery)
+		if strings.TrimSpace(config.TenantID) == "" {
+			writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant ownership is not configured")
+			return
+		}
+		result, duplicate, err := o.SubmitOwned(job, "github:"+delivery, config.TenantID)
 		if err != nil {
 			// A conflicting delivery key is permanent; downstream failures are retryable.
 			if strings.Contains(err.Error(), "idempotency key") {
@@ -230,5 +234,5 @@ func githubWebhookConfigFromEnv() GitHubWebhookConfig {
 			allowed[repository] = true
 		}
 	}
-	return GitHubWebhookConfig{Secret: []byte(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_SECRET")), AllowedRepos: allowed}
+	return GitHubWebhookConfig{Secret: []byte(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_SECRET")), AllowedRepos: allowed, TenantID: strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_TENANT"))}
 }

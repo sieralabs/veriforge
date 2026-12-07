@@ -16,6 +16,7 @@ type persistedLifecycle struct {
 	SchemaVersion int                         `json:"schema_version"`
 	Jobs          map[string]*reviewRecordDTO `json:"jobs"`
 	Idempotency   map[string]string           `json:"idempotency"`
+	Owners        map[string]string           `json:"owners,omitempty"`
 }
 
 type reviewRecordDTO struct {
@@ -71,17 +72,25 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			o.idempotency[key] = id
 		}
 	}
+	for id, tenant := range snapshot.Owners {
+		if _, ok := o.jobs[id]; ok && tenant != "" {
+			o.owners[id] = tenant
+		}
+	}
 	o.pruneLocked()
 	return nil
 }
 
 func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
-	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency))}
+	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners))}
 	for id, r := range o.jobs {
 		snapshot.Jobs[id] = &reviewRecordDTO{Job: r.job, State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt}
 	}
 	for key, id := range o.idempotency {
 		snapshot.Idempotency[key] = id
+	}
+	for id, tenant := range o.owners {
+		snapshot.Owners[id] = tenant
 	}
 	data, err := json.MarshalIndent(snapshot, "", "  ")
 	if err != nil {
