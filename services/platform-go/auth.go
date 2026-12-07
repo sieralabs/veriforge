@@ -165,6 +165,14 @@ func (a *Authorizer) Reserve(principal Principal, operation, tenantID, repositor
 	a.usage[tenantID]++
 	return true
 }
+func (a *Authorizer) Release(tenantID string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.usage[tenantID] > 0 {
+		a.usage[tenantID]--
+	}
+}
+
 func (a *Authorizer) AuditRecords() []AuditRecord {
 	a.mu.Lock()
 	defer a.mu.Unlock()

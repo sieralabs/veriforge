@@ -27,7 +27,8 @@ type GitHubWebhookConfig struct {
 	// TenantID is the configured owner for jobs accepted from this webhook.
 	// GitHub does not provide tenant identity; deployments must bind the
 	// installation/repository allowlist to one tenant at this boundary.
-	TenantID string
+	TenantID              string
+	TrustedRelayFreshness bool
 }
 
 // githubWebhookSubmitter is the narrow queue boundary used by the webhook
@@ -85,6 +86,19 @@ func (s *webhookDeliveryStore) claim(key string, now time.Time, retention time.D
 	}
 	s.seen[key] = now
 	return true
+}
+
+func verifyNativeGitHubSignature(secret, body []byte, header string) bool {
+	if len(secret) == 0 || !strings.HasPrefix(header, "sha256=") {
+		return false
+	}
+	provided, err := hex.DecodeString(strings.TrimPrefix(header, "sha256="))
+	if err != nil || len(provided) != sha256.Size {
+		return false
+	}
+	mac := hmac.New(sha256.New, secret)
+	_, _ = mac.Write(body)
+	return hmac.Equal(provided, mac.Sum(nil))
 }
 
 func verifyGitHubSignature(secret, body []byte, timestamp, delivery, event, header string) bool {
@@ -195,15 +209,23 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 		timestamp := strings.TrimSpace(r.Header.Get("X-Veriforge-Timestamp"))
 		delivery := strings.TrimSpace(r.Header.Get("X-GitHub-Delivery"))
 		event := strings.TrimSpace(r.Header.Get("X-GitHub-Event"))
-		if timestamp == "" || delivery == "" || event == "" {
-			writeError(w, http.StatusBadRequest, "missing_webhook_headers", "GitHub delivery, event, and Veriforge timestamp headers are required")
+		if delivery == "" || event == "" {
+			writeError(w, http.StatusBadRequest, "missing_webhook_headers", "GitHub delivery and event headers are required")
 			return
 		}
-		if err := parseWebhookTimestamp(timestamp, config.Clock(), config.MaxSkew); err != nil {
-			writeError(w, http.StatusUnauthorized, "invalid_timestamp", err.Error())
-			return
+		validSignature := false
+		if timestamp != "" && config.TrustedRelayFreshness {
+			if err := parseWebhookTimestamp(timestamp, config.Clock(), config.MaxSkew); err != nil {
+				writeError(w, http.StatusUnauthorized, "invalid_timestamp", err.Error())
+				return
+			}
+			validSignature = verifyGitHubSignature(config.Secret, body, timestamp, delivery, event, r.Header.Get("X-Hub-Signature-256"))
+		} else {
+			// Native GitHub signs only the raw body. Delivery/event are routing metadata,
+			// never freshness or authenticity claims; dedupe below uses the body digest.
+			validSignature = verifyNativeGitHubSignature(config.Secret, body, r.Header.Get("X-Hub-Signature-256"))
 		}
-		if !verifyGitHubSignature(config.Secret, body, timestamp, delivery, event, r.Header.Get("X-Hub-Signature-256")) {
+		if !validSignature {
 			writeError(w, http.StatusUnauthorized, "invalid_signature", "webhook signature is invalid")
 			return
 		}
@@ -220,7 +242,9 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 			writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant ownership is not configured")
 			return
 		}
-		result, duplicate, err := o.SubmitOwned(job, "github:"+delivery, config.TenantID)
+		digest := sha256.Sum256(body)
+		idempotencyKey := "github:body:" + hex.EncodeToString(digest[:])
+		result, duplicate, err := o.SubmitOwned(job, idempotencyKey, config.TenantID)
 		if err != nil {
 			// A conflicting delivery key is permanent; downstream failures are retryable.
 			if strings.Contains(err.Error(), "idempotency key") {

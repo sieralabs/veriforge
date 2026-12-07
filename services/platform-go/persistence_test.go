@@ -120,3 +120,74 @@ func TestPersistentRetentionIsDeterministicAndRemovesIdempotency(t *testing.T) {
 		t.Fatalf("expired idempotency key was retained: duplicate=%v err=%v", duplicate, err)
 	}
 }
+
+func TestPersistentMutationRollsBackWhenSnapshotPersistenceFails(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, 0)
+	if _, _, err := o.Submit(testJob(), "rollback-key"); err != nil {
+		t.Fatal(err)
+	}
+	// A directory cannot be atomically replaced as the snapshot file.
+	o.store.path = t.TempDir()
+	if err := o.Cancel("job-1"); err == nil {
+		t.Fatal("expected persistence failure")
+	}
+	if result, ok := o.Get("job-1"); !ok || result.Status != StateQueued {
+		t.Fatalf("mutation was not rolled back: %#v ok=%v", result, ok)
+	}
+	if _, duplicate, err := o.Submit(testJob(), "rollback-key"); err != nil || !duplicate {
+		t.Fatalf("idempotency state changed after rollback: duplicate=%v err=%v", duplicate, err)
+	}
+}
+
+func TestPersistentRecoveryClaimIgnoresAdmissionLimit(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{}, path, PersistenceOptions{MaxJobs: 1, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := o.Claim("job-1"); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{}, path, PersistenceOptions{MaxJobs: 1, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := recovered.Claim("job-1"); err != nil {
+		t.Fatalf("recovered queued job was unclaimable: %v", err)
+	}
+}
+
+func TestPersistentGenerationFloorSurvivesPruneAndRecreate(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, time.Hour)
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim("job-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete("job-1", token); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Hour)
+	replacement := testJob()
+	if _, _, err := o.Submit(replacement, ""); err != nil {
+		t.Fatal(err)
+	}
+	_, replacementToken, err := o.Claim("job-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replacementToken <= token {
+		t.Fatalf("generation regressed across prune/recreate: old=%d new=%d", token, replacementToken)
+	}
+	if err := o.Complete("job-1", token); err == nil {
+		t.Fatal("stale token completed recreated job")
+	}
+}

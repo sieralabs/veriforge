@@ -41,7 +41,7 @@ func strconvFormatInt(value int64) string {
 func testWebhookHandler(now time.Time) http.Handler {
 	return githubWebhookHandlerWith(NewOrchestrator(RetryPolicy{}), GitHubWebhookConfig{
 		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
-		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github",
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github", TrustedRelayFreshness: true,
 	})
 }
 
@@ -64,6 +64,27 @@ func TestGitHubWebhookMapsPullRequestAndIsIdempotent(t *testing.T) {
 	}
 }
 
+func webhookBodyDigest(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:])
+}
+
+func TestGitHubWebhookAcceptsNativeGitHubDelivery(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	h := githubWebhookHandlerWith(NewOrchestrator(RetryPolicy{}), GitHubWebhookConfig{Secret: []byte(webhookSecret), Clock: func() time.Time { return now }, AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github"})
+	req := httptest.NewRequest(http.MethodPost, "/v1/webhooks/github", strings.NewReader(pullRequestPayload))
+	req.Header.Set("X-GitHub-Delivery", "native-delivery")
+	req.Header.Set("X-GitHub-Event", "pull_request")
+	mac := hmac.New(sha256.New, []byte(webhookSecret))
+	_, _ = mac.Write([]byte(pullRequestPayload))
+	req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("native status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	tests := []struct {
@@ -72,7 +93,7 @@ func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) 
 		want   int
 	}{
 		{"bad signature", func(req *http.Request) { req.Header.Set("X-Hub-Signature-256", "sha256=00") }, http.StatusUnauthorized},
-		{"missing timestamp", func(req *http.Request) { req.Header.Del("X-Veriforge-Timestamp") }, http.StatusBadRequest},
+		{"missing timestamp", func(req *http.Request) { req.Header.Del("X-Veriforge-Timestamp") }, http.StatusUnauthorized},
 		{"metadata tampering", func(req *http.Request) { req.Header.Set("X-GitHub-Delivery", "delivery-tampered") }, http.StatusUnauthorized},
 		{"missing delivery", func(req *http.Request) { req.Header.Del("X-GitHub-Delivery") }, http.StatusBadRequest},
 		{"forbidden repository", func(req *http.Request) {}, http.StatusAccepted},
@@ -133,7 +154,7 @@ func TestGitHubWebhookReturns503WhenQueueSubmissionFails(t *testing.T) {
 		return ReviewResult{}, false, errors.New("queue unavailable")
 	}), GitHubWebhookConfig{
 		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
-		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github",
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github", TrustedRelayFreshness: true,
 	})
 
 	rec := httptest.NewRecorder()
@@ -141,7 +162,7 @@ func TestGitHubWebhookReturns503WhenQueueSubmissionFails(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("queue failure status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	if submitted.Repository != "org/repo" || submittedKey != "github:delivery-queue-failure" {
+	if submitted.Repository != "org/repo" || submittedKey != "github:body:"+webhookBodyDigest(pullRequestPayload) {
 		t.Fatalf("submission = %#v, key = %q", submitted, submittedKey)
 	}
 }

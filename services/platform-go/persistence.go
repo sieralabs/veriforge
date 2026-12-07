@@ -13,10 +13,11 @@ import (
 const lifecycleSchemaVersion = 1
 
 type persistedLifecycle struct {
-	SchemaVersion int                         `json:"schema_version"`
-	Jobs          map[string]*reviewRecordDTO `json:"jobs"`
-	Idempotency   map[string]string           `json:"idempotency"`
-	Owners        map[string]string           `json:"owners,omitempty"`
+	SchemaVersion   int                         `json:"schema_version"`
+	Jobs            map[string]*reviewRecordDTO `json:"jobs"`
+	Idempotency     map[string]string           `json:"idempotency"`
+	Owners          map[string]string           `json:"owners,omitempty"`
+	GenerationFloor map[string]uint64           `json:"generation_floor,omitempty"`
 }
 
 type reviewRecordDTO struct {
@@ -72,6 +73,9 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			o.idempotency[key] = id
 		}
 	}
+	for id, floor := range snapshot.GenerationFloor {
+		o.generationFloor[id] = floor
+	}
 	for id, tenant := range snapshot.Owners {
 		if _, ok := o.jobs[id]; ok && tenant != "" {
 			o.owners[id] = tenant
@@ -82,7 +86,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 }
 
 func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
-	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners))}
+	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), GenerationFloor: make(map[string]uint64, len(o.generationFloor))}
 	for id, r := range o.jobs {
 		snapshot.Jobs[id] = &reviewRecordDTO{Job: r.job, State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt}
 	}
@@ -91,6 +95,9 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	}
 	for id, tenant := range o.owners {
 		snapshot.Owners[id] = tenant
+	}
+	for id, floor := range o.generationFloor {
+		snapshot.GenerationFloor[id] = floor
 	}
 	data, err := json.MarshalIndent(snapshot, "", "  ")
 	if err != nil {
@@ -123,6 +130,14 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err := os.Rename(tmpName, s.path); err != nil {
 		return fmt.Errorf("replace lifecycle snapshot: %w", err)
 	}
+	dir, err := os.Open(filepath.Dir(s.path))
+	if err != nil {
+		return fmt.Errorf("open lifecycle directory: %w", err)
+	}
+	defer dir.Close()
+	if err := dir.Sync(); err != nil {
+		return fmt.Errorf("sync lifecycle directory: %w", err)
+	}
 	return nil
 }
 
@@ -140,6 +155,7 @@ func (o *Orchestrator) pruneLocked() {
 	cutoff := o.store.now().Add(-o.store.options.Retention)
 	for id, r := range o.jobs {
 		if (r.state == StateCompleted || r.state == StateCancelled) && !r.updatedAt.After(cutoff) {
+			o.generationFloor[id] = maxGeneration(o.generationFloor[id], r.generation+1)
 			delete(o.jobs, id)
 			for key, mappedID := range o.idempotency {
 				if mappedID == id {
@@ -156,15 +172,13 @@ func (o *Orchestrator) pruneLocked() {
 func (o *Orchestrator) Claim(jobID string) (ReviewJob, uint64, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	state := o.captureState()
 	r, ok := o.jobs[jobID]
 	if !ok {
 		return ReviewJob{}, 0, errors.New("job not found")
 	}
 	if r.state != StateQueued {
 		return ReviewJob{}, 0, errors.New("job is not queued")
-	}
-	if o.store != nil && o.store.options.MaxJobs < len(o.jobs) {
-		return ReviewJob{}, 0, errors.New("queue limit exceeded")
 	}
 	r.state = StateRunning
 	r.attempts++
@@ -176,6 +190,7 @@ func (o *Orchestrator) Claim(jobID string) (ReviewJob, uint64, error) {
 	}
 	if o.store != nil {
 		if err := o.persistLocked(); err != nil {
+			o.restoreState(state)
 			return ReviewJob{}, 0, err
 		}
 	}
@@ -185,6 +200,7 @@ func (o *Orchestrator) Claim(jobID string) (ReviewJob, uint64, error) {
 func (o *Orchestrator) finishWithGeneration(jobID string, generation uint64, state JobState) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	previous := o.captureState()
 	r, ok := o.jobs[jobID]
 	if !ok {
 		return errors.New("job not found")
@@ -199,7 +215,11 @@ func (o *Orchestrator) finishWithGeneration(jobID string, generation uint64, sta
 		r.updatedAt = time.Now().UTC()
 	}
 	o.pruneLocked()
-	return o.persistLocked()
+	if err := o.persistLocked(); err != nil {
+		o.restoreState(previous)
+		return err
+	}
+	return nil
 }
 
 func (o *Orchestrator) Complete(jobID string, generation uint64) error {
@@ -219,4 +239,51 @@ func (o *Orchestrator) SnapshotIDs() []string {
 	}
 	sort.Strings(ids)
 	return ids
+}
+
+type orchestratorState struct {
+	jobs                map[string]*reviewRecord
+	idempotency, owners map[string]string
+	generationFloor     map[string]uint64
+}
+
+func cloneRecord(r *reviewRecord) *reviewRecord {
+	if r == nil {
+		return nil
+	}
+	c := *r
+	return &c
+}
+func cloneMap(in map[string]string) map[string]string {
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+func cloneFloors(in map[string]uint64) map[string]uint64 {
+	out := make(map[string]uint64, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+func (o *Orchestrator) captureState() orchestratorState {
+	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), generationFloor: cloneFloors(o.generationFloor)}
+	for id, r := range o.jobs {
+		st.jobs[id] = cloneRecord(r)
+	}
+	return st
+}
+func (o *Orchestrator) restoreState(st orchestratorState) {
+	o.jobs = st.jobs
+	o.idempotency = st.idempotency
+	o.owners = st.owners
+	o.generationFloor = st.generationFloor
+}
+func maxGeneration(a, b uint64) uint64 {
+	if a > b {
+		return a
+	}
+	return b
 }
