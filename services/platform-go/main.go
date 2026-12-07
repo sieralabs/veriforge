@@ -255,6 +255,9 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		o.idempotency[storageKey] = storageID
 	}
 	if err := o.persistLocked(); err != nil {
+		if isUncertainPersistence(err) {
+			committed = true
+		}
 		return ReviewResult{}, false, err
 	}
 	committed = true
@@ -409,7 +412,7 @@ func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFun
 			reserved = authorizer.Reserve(principal, "review_submit", r.Header.Get("X-Veriforge-Tenant"), job.Repository)
 			return reserved
 		})
-		if err != nil && reserved {
+		if err != nil && reserved && !isUncertainPersistence(err) {
 			authorizer.Release(r.Header.Get("X-Veriforge-Tenant"))
 		}
 		if errors.Is(err, errTenantQuotaExceeded) || errors.Is(err, errTenantOwnership) {

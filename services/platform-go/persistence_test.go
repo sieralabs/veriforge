@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -137,6 +138,62 @@ func TestPersistentMutationRollsBackWhenSnapshotPersistenceFails(t *testing.T) {
 	}
 	if _, duplicate, err := o.Submit(testJob(), "rollback-key"); err != nil || !duplicate {
 		t.Fatalf("idempotency state changed after rollback: duplicate=%v err=%v", duplicate, err)
+	}
+}
+
+func TestPersistentSubmitPreservesAdmissionAfterUncertainSnapshotReplacement(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, 0)
+	if _, _, err := o.Submit(testJob(), "initial-key"); err != nil {
+		t.Fatal(err)
+	}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+
+	job := testJob()
+	job.JobID = "uncertain-job"
+	result, duplicate, err := o.Submit(job, "uncertain-key")
+	if err == nil || duplicate || result.JobID != "" {
+		t.Fatalf("uncertain submit = %#v duplicate=%v err=%v", result, duplicate, err)
+	}
+	if result, ok := o.Get("uncertain-job"); !ok || result.Status != StateQueued {
+		t.Fatalf("admission was rolled back after uncertain replacement: %#v ok=%v", result, ok)
+	}
+	if _, duplicate, err := o.Submit(job, "uncertain-key"); err != nil || !duplicate {
+		t.Fatalf("uncertain admission lost idempotency: duplicate=%v err=%v", duplicate, err)
+	}
+
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{}, o.store.path, PersistenceOptions{MaxJobs: 2, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := recovered.Get("uncertain-job"); !ok || result.Status != StateQueued {
+		t.Fatalf("durable uncertain admission missing after restart: %#v ok=%v", result, ok)
+	}
+}
+
+func TestPersistentClaimRecoversAfterUncertainSnapshotReplacement(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 1, 0)
+	if _, _, err := o.Submit(testJob(), "claim-key"); err != nil {
+		t.Fatal(err)
+	}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+	if _, _, err := o.Claim("job-1"); err == nil {
+		t.Fatal("uncertain claim unexpectedly succeeded")
+	}
+	if result, ok := o.Get("job-1"); !ok || result.Status != StateRunning {
+		t.Fatalf("uncertain claim was rolled back: %#v ok=%v", result, ok)
+	}
+
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{}, o.store.path, PersistenceOptions{MaxJobs: 1, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := recovered.Get("job-1"); !ok || result.Status != StateQueued {
+		t.Fatalf("recovered claim was not requeued: %#v ok=%v", result, ok)
+	}
+	if _, token, err := recovered.Claim("job-1"); err != nil || token == 0 {
+		t.Fatalf("recovered claim failed: token=%d err=%v", token, err)
 	}
 }
 

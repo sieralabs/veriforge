@@ -243,7 +243,7 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 			reserved = reserve(config.TenantID, job.Repository)
 			return reserved
 		})
-		if err != nil && reserved && release != nil {
+		if err != nil && reserved && release != nil && !isUncertainPersistence(err) {
 			release(config.TenantID)
 		}
 		if err != nil {

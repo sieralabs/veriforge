@@ -31,8 +31,9 @@ type reviewRecordDTO struct {
 }
 
 type fileLifecycleStore struct {
-	path    string
-	options PersistenceOptions
+	path          string
+	options       PersistenceOptions
+	syncDirectory func(string) error
 }
 
 func (s *fileLifecycleStore) now() time.Time {
@@ -105,6 +106,10 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 		return fmt.Errorf("encode lifecycle snapshot: %w", err)
 	}
 	dirPath := filepath.Dir(s.path)
+	syncDir := s.syncDirectory
+	if syncDir == nil {
+		syncDir = syncDirectory
+	}
 	dirExisted := true
 	if _, err := os.Stat(dirPath); errors.Is(err, os.ErrNotExist) {
 		dirExisted = false
@@ -115,7 +120,7 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 		return fmt.Errorf("create lifecycle directory: %w", err)
 	}
 	if !dirExisted {
-		if err := syncDirectory(filepath.Dir(dirPath)); err != nil {
+		if err := syncDir(filepath.Dir(dirPath)); err != nil {
 			return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle parent directory: %w", err)}
 		}
 	}
@@ -143,7 +148,7 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err := os.Rename(tmpName, s.path); err != nil {
 		return fmt.Errorf("replace lifecycle snapshot: %w", err)
 	}
-	if err := syncDirectory(filepath.Dir(s.path)); err != nil {
+	if err := syncDir(filepath.Dir(s.path)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
 	}
 	return nil
