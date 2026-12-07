@@ -149,13 +149,18 @@ class HTTPTests(unittest.TestCase):
                 ).encode()
                 + body
             )
-            response = connection.recv(4096)
+            response = b""
+            while True:
+                chunk = connection.recv(4096)
+                if not chunk:
+                    break
+                response += chunk
         self.assertEqual(int(response.split(b" ", 2)[1]), 400)
         self.assertIn(b'{"error":"invalid review job"}', response)
 
     def test_content_length_must_use_ascii_digits(self):
         status, payload = self.request(
-            "POST", "/v1/analyze", b"{}", {"Content-Length": "２"}
+            "POST", "/v1/analyze", b"{}", {"Content-Length": "+2"}
         )
         self.assertEqual(status, 400)
         self.assertEqual(payload, {"error": "invalid review job"})
