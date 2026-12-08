@@ -259,15 +259,15 @@ class HTTPTests(unittest.TestCase):
                 queued_server.close()
 
     def test_classifier_survives_dispatch_failure_and_releases_slot(self):
-        with mock.patch.object(
-            ThreadingHTTPServer, "process_request", side_effect=RuntimeError("dispatch failed")
-        ):
-            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
-                connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
-                response = read_until_eof(connection)
-            self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
-        status, payload = self.request("GET", "/healthz")
-        self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
+        failures = [RuntimeError("dispatch failed") for _ in range(self.server.general_dispatcher_workers)]
+        with mock.patch.object(ThreadingHTTPServer, "process_request", side_effect=failures):
+            for _ in range(self.server.general_dispatcher_workers):
+                with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                    connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                    response = read_until_eof(connection)
+                self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
+        status, payload = self.request("GET", "/v1/unknown")
+        self.assertEqual((status, payload), (404, {"error": "not found"}))
         self.wait_for_idle_slots()
 
     def test_idle_connection_without_bytes_does_not_block_accept_loop(self):
