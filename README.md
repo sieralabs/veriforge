@@ -71,7 +71,8 @@ ${EDITOR:-vi} .env                         # set VERIFORGE_SECURITY_TOKEN out-of
  # Safe topology check: do not render populated secret values.
  docker compose --env-file .env -f docker-compose.staging.yml config --no-interpolate
  docker compose --env-file .env -f docker-compose.staging.yml up -d --build
- curl "http://127.0.0.1:${DASHBOARD_PORT:-8088}/healthz"
+ dashboard_endpoint=$(docker compose --env-file .env -f docker-compose.staging.yml port dashboard 8080)
+ curl --fail "http://${dashboard_endpoint}/healthz"
 docker compose --env-file .env -f docker-compose.staging.yml ps
 ```
 

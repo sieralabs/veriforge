@@ -102,4 +102,6 @@ networks:
   platform_net: {internal: true}
   ai_net: {internal: true}
   security_net: {internal: true}
-  dashboard_net: {internal: true}
+  # Keep this network non-internal so Docker programs the loopback host-port
+  # publication for the dashboard. Backend-only networks remain internal.
+  dashboard_net: {}
