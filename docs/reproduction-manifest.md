@@ -13,15 +13,15 @@ This manifest records regressions that can be reproduced from a clean checkout. 
 
   ```bash
   cd services/ai-python
-  python3 --version
-  python3 - <<'PY'
+  python3.13 --version
+  python3.13 - <<'PY'
   from http import HTTPStatus
   print(HTTPStatus(413).phrase)
   PY
-  python3 -m unittest discover -s tests -p 'test_server.py' -k test_oversized_request_is_rejected -v
+  python3.13 -m unittest discover -s tests -p 'test_server.py' -k test_oversized_request_is_rejected -v
   ```
 
-  On Python 3.13, the status-phrase probe prints `Content Too Large`; the final test assertion fails if the test still requires `Request Entity Too Large`. The failure is a compatibility signal, not evidence that the request-size guard is absent.
+  Use the `python3.13` interpreter explicitly; an unqualified `python3` can resolve to Python 3.12 and pass with the legacy phrase. On Python 3.13, the status-phrase probe prints `Content Too Large`; the final test assertion fails if the test still requires `Request Entity Too Large`. The failure is a compatibility signal, not evidence that the request-size guard is absent.
 - **Stable assertions:** status code `413` and JSON body `{"error":"request too large"}` are the portable contract. A follow-up Python implementation PR should assert the parsed status code (or use the runtime's `HTTPStatus(413).phrase`) rather than hard-code one historical phrase.
 - **Change boundary for this PR:** this PR adds documentation only. It deliberately does not modify `services/ai-python/tests/test_server.py` or the Python implementation, avoiding overlap with the Python implementation PR.
 
