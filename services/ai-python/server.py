@@ -260,7 +260,7 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
                 break
             try:
                 ready, _, _ = select.select((request,), (), (), remaining)
-            except OSError:
+            except (OSError, ValueError):
                 break
             if not ready:
                 break
@@ -268,7 +268,7 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
                 chunk = request.recv(min(4096, self.max_request_line_probe_bytes - len(preloaded)))
             except (BlockingIOError, InterruptedError):
                 break
-            except OSError:
+            except (OSError, ValueError):
                 break
             if not chunk:
                 break
@@ -391,12 +391,22 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
             self._reject_busy(request)
             return
         try:
+            request.setblocking(False)
+        except OSError:
+            self._reject_busy(request)
+            return
+        try:
             peeked = request.recv(4096, socket.MSG_PEEK | socket.MSG_DONTWAIT)
         except BlockingIOError:
             peeked = b""
         except OSError:
             self._reject_busy(request)
             return
+        finally:
+            try:
+                request.settimeout(self.request_timeout)
+            except OSError:
+                pass
         health = self._request_line_is_health(peeked)
         if health is True:
             self._enqueue_or_busy(self._health_classification_queue, request, client_address)

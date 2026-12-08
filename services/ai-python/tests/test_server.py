@@ -239,8 +239,10 @@ class HTTPTests(unittest.TestCase):
 
     def test_health_bypasses_saturated_general_classifier_queue(self):
         queued_peer, queued_server = socket.socketpair()
+        enqueued = False
         try:
             self.server._classification_queue.put_nowait((queued_server, ("queued", 0)))
+            enqueued = True
             with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
                 connection.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
                 response = b""
@@ -253,7 +255,8 @@ class HTTPTests(unittest.TestCase):
             self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
         finally:
             queued_peer.close()
-            queued_server.close()
+            if not enqueued:
+                queued_server.close()
 
     def test_classifier_survives_dispatch_failure_and_releases_slot(self):
         with mock.patch.object(
@@ -266,6 +269,17 @@ class HTTPTests(unittest.TestCase):
         status, payload = self.request("GET", "/healthz")
         self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
         self.wait_for_idle_slots()
+
+    def test_idle_connection_without_bytes_does_not_block_accept_loop(self):
+        idle = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        try:
+            started = time.monotonic()
+            status, payload = self.request("GET", "/healthz")
+            elapsed = time.monotonic() - started
+            self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
+            self.assertLess(elapsed, 0.5)
+        finally:
+            idle.close()
 
     def test_idle_partial_connection_does_not_block_accept_loop_progress(self):
         idle = socket.create_connection(("127.0.0.1", self.port), timeout=2)
