@@ -63,14 +63,27 @@ sudo chmod 0600 /home/veriforge-deploy/.ssh/authorized_keys
 
 Owner confirmation and a second verified session required. First open a new SSH session using the new key; only then change policy. Preserve the existing root/console recovery path until the new session and rollback have been tested.
 
-Create a drop-in, preserving the current port unless the owner approved a port change. Before replacing a same-named drop-in, preserve its exact contents and metadata in an operator-approved recovery location; do not overwrite that recovery copy on a retry:
+Create a drop-in, preserving the current port unless the owner approved a port change. Use a unique `APPROVED_CHANGE_ID` for each approved SSH change and reuse that same identifier only for retries of that change. The per-change record captures whether a same-named drop-in existed before the first attempt; a retry must not overwrite the record, and a later approved change must use a new record:
 
 ```sh
-sudo install -d -m 0755 /etc/ssh/sshd_config.d
-if sudo test -e /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf && ! sudo test -e /var/backups/60-veriforge-staging-hardening.conf.previous; then
-  sudo cp -a /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf /var/backups/60-veriforge-staging-hardening.conf.previous
+CHANGE_ID='APPROVED_CHANGE_ID'
+case "$CHANGE_ID" in
+  ''|*/*|*[!A-Za-z0-9._-]*) echo 'invalid APPROVED_CHANGE_ID' >&2; exit 1 ;;
+esac
+RECORD="/var/backups/veriforge-ssh/${CHANGE_ID}"
+DROPIN='/etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf'
+sudo install -d -m 0700 /var/backups/veriforge-ssh
+if ! sudo test -e "$RECORD/state"; then
+  sudo install -d -m 0700 "$RECORD"
+  if sudo test -e "$DROPIN"; then
+    sudo cp -a "$DROPIN" "$RECORD/dropin"
+    printf '%s\n' present | sudo tee "$RECORD/state" >/dev/null
+  else
+    printf '%s\n' absent | sudo tee "$RECORD/state" >/dev/null
+  fi
 fi
-sudo tee /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf >/dev/null <<'EOF'
+sudo install -d -m 0755 /etc/ssh/sshd_config.d
+sudo tee "$DROPIN" >/dev/null <<'EOF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
@@ -79,8 +92,16 @@ MaxAuthTries 3
 LoginGraceTime 20
 EOF
 sudo sshd -t
+# Inspect conflicting assignments, then require the effective parser output
+# before reloading. Resolve any earlier yes value or applicable Match block first.
+sudo grep -RniE '^\s*(PasswordAuthentication|KbdInteractiveAuthentication|ChallengeResponseAuthentication)\b' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/ || true
+sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '
+test "$(sudo sshd -T | awk '$1 == "passwordauthentication" {print $2}')" = 'no'
+test "$(sudo sshd -T | awk '$1 == "kbdinteractiveauthentication" {print $2}')" = 'no'
 sudo systemctl reload ssh
 ```
+
+When a `Match` block can apply, also check the effective result with `sudo sshd -T -C user=<user>,addr=<source-address>,host=<host>` for each relevant user and source address before reload.
 
 `PermitRootLogin no` must not be applied until a tested non-root administrative path exists. Validate from a separate terminal:
 
@@ -91,11 +112,14 @@ ssh -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -o PasswordAuthe
 Rollback, only from console or a still-open verified privileged session:
 
 ```sh
-if sudo test -e /var/backups/60-veriforge-staging-hardening.conf.previous; then
-  sudo cp -a /var/backups/60-veriforge-staging-hardening.conf.previous /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf
-else
-  sudo rm -f /etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf
-fi
+CHANGE_ID='APPROVED_CHANGE_ID'
+RECORD="/var/backups/veriforge-ssh/${CHANGE_ID}"
+DROPIN='/etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf'
+case "$(sudo cat "$RECORD/state")" in
+  present) sudo cp -a "$RECORD/dropin" "$DROPIN" ;;
+  absent) sudo rm -f "$DROPIN" ;;
+  *) echo 'missing or invalid SSH recovery record' >&2; exit 1 ;;
+esac
 sudo sshd -t && sudo systemctl reload ssh
 ```
 
@@ -104,16 +128,54 @@ sudo sshd -t && sudo systemctl reload ssh
 Owner confirmation required for exact source CIDRs. Never run this as an unreviewed paste. Confirm the SSH allow rule before enabling UFW; otherwise the operator can lock out the host.
 
 ```sh
-# First capture `ufw status numbered` and the default policies. Reconcile only
-# the owner-approved desired rules; do not reset UFW or delete unknown rules.
+# First capture `ufw status numbered` and the default policies in the change
+# record. After inspecting the exact rules, record whether this change needed
+# to add each desired rule. These values must be yes or no before continuing.
+sudo ufw status numbered
+SSH_RULE_PREEXISTING='REPLACE_WITH_YES_OR_NO'
+TLS_RULE_PREEXISTING='REPLACE_WITH_YES_OR_NO'
+case "$SSH_RULE_PREEXISTING:$TLS_RULE_PREEXISTING" in
+  yes:yes|yes:no|no:yes|no:no) ;;
+  *) echo 'record whether the SSH and TLS rules pre-existed before continuing' >&2; exit 1 ;;
+esac
+# Persist the per-change rule state. Reuse the same APPROVED_CHANGE_ID only for
+# retries of this change; use a new identifier for a later approved change.
+CHANGE_ID='APPROVED_CHANGE_ID'
+case "$CHANGE_ID" in
+  ''|*/*|*[!A-Za-z0-9._-]*) echo 'invalid APPROVED_CHANGE_ID' >&2; exit 1 ;;
+esac
+RECORD="/var/backups/veriforge-ufw/${CHANGE_ID}"
+sudo install -d -m 0700 /var/backups/veriforge-ufw "$RECORD"
+if ! sudo test -e "$RECORD/ssh-rule-preexisting"; then
+  printf '%s\n' "$SSH_RULE_PREEXISTING" | sudo tee "$RECORD/ssh-rule-preexisting" >/dev/null
+fi
+if ! sudo test -e "$RECORD/tls-rule-preexisting"; then
+  printf '%s\n' "$TLS_RULE_PREEXISTING" | sudo tee "$RECORD/tls-rule-preexisting" >/dev/null
+fi
+
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
-sudo ufw allow from ADMIN_CIDR to any port SSH_PORT proto tcp comment 'staging-admin-ssh'
-sudo ufw allow 443/tcp comment 'staging-tls-ingress'
+if [[ "$SSH_RULE_PREEXISTING" = 'no' ]]; then
+  sudo ufw allow from ADMIN_CIDR to any port SSH_PORT proto tcp comment 'staging-admin-ssh'
+fi
+if [[ "$TLS_RULE_PREEXISTING" = 'no' ]]; then
+  sudo ufw allow 443/tcp comment 'staging-tls-ingress'
+fi
 # Add 80/tcp only when required for ACME HTTP-01 or an approved redirect:
 # sudo ufw allow 80/tcp comment 'staging-http-redirect-acme'
+
+# Reconcile existing rules before enabling. Verify that the restricted admin
+# rule exists, then delete only owner-approved overly broad rules that allow
+# SSH_PORT/tcp from Anywhere. Use the numbered rule output; do not delete
+# unknown rules or reset UFW.
+sudo ufw status numbered
+# sudo ufw delete RULE_NUMBER_FOR_APPROVED_OVERLY_BROAD_SSH_RULE
+
 sudo ufw --force enable
 sudo ufw status numbered
+sudo ufw status verbose
+# Acceptance requires SSH_PORT/tcp to be allowed only from ADMIN_CIDR. If an
+# unrestricted SSH rule remains, stop and reconcile it before exposing the host.
 ```
 
 Do not allow `8080`, `8090`, `8091`, `5173`, database ports, Docker API (`2375/2376`), or unrestricted SSH. If an internal monitoring system needs health checks, allow its fixed private CIDR only and document the source.
@@ -124,8 +186,23 @@ blanket allow-all; preserve pre-existing rules and disabled/enabled state:
 
 ```sh
 sudo ufw status numbered
-sudo ufw delete allow from ADMIN_CIDR to any port SSH_PORT proto tcp
-sudo ufw delete allow 443/tcp
+# Use the durable pre-apply yes/no values recorded for this approved change.
+# Delete a desired rule only when this change added it; preserve rules that
+# predated it.
+CHANGE_ID='APPROVED_CHANGE_ID'
+RECORD="/var/backups/veriforge-ufw/${CHANGE_ID}"
+SSH_RULE_PREEXISTING=$(sudo cat "$RECORD/ssh-rule-preexisting")
+TLS_RULE_PREEXISTING=$(sudo cat "$RECORD/tls-rule-preexisting")
+case "$SSH_RULE_PREEXISTING:$TLS_RULE_PREEXISTING" in
+  yes:yes|yes:no|no:yes|no:no) ;;
+  *) echo 'missing or invalid UFW recovery record' >&2; exit 1 ;;
+esac
+if [[ "$SSH_RULE_PREEXISTING" = 'no' ]]; then
+  sudo ufw delete allow from ADMIN_CIDR to any port SSH_PORT proto tcp
+fi
+if [[ "$TLS_RULE_PREEXISTING" = 'no' ]]; then
+  sudo ufw delete allow 443/tcp
+fi
 # Restore the captured defaults/state and re-add only previously existing rules
 # if required during incident response.
 ```
@@ -159,7 +236,16 @@ Owner confirmation required because no Docker deployment is currently tracked in
 For each approved container, capture its current logging driver/options, then
 set the reviewed per-container values (or use the equivalent Compose `logging`
 block) and recreate the container if required. Do not silently change unrelated
-containers. A daemon default applies only to newly created containers.
+containers. A daemon default applies only to newly created containers; restarting
+the daemon does not retrofit existing containers. Validate the effective
+per-container result after recreation:
+
+```sh
+docker inspect --format '{{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}' SERVICE_NAME
+```
+
+The output must show `json-file` with the approved `max-size` and `max-file`
+values for every in-scope service before the change is accepted.
 
 ```yaml
 services:
@@ -202,6 +288,8 @@ Owner confirmation required for data classification, destination, encryption key
 
 Example operator-run skeleton; replace placeholders only in a private change record, not in repository files:
 
+Concurrent runs are not allowed. The lock is mandatory, and a second run must exit rather than queue or reuse the same timestamped path:
+
 ```sh
 set -Eeuo pipefail
 umask 077
@@ -209,16 +297,40 @@ STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 DEST='approved-encrypted-offhost:/veriforge/staging/'
 SRC='/approved/persistent-data/'
 ARCHIVE="/var/lib/veriforge-backup/veriforge-staging-${STAMP}.tar.zst"
+LOCK='/var/lib/veriforge-backup/.veriforge-staging.lock'
 BACKUP_COMPLETE=0
-if [[ -e "$ARCHIVE" || -e "${ARCHIVE}.sha256" ]]; then
-  echo "refusing to overwrite an existing backup path" >&2
+ARCHIVE_CREATED_BY_SESSION=0
+exec 9>"$LOCK"
+if ! flock -n 9; then
+  echo 'another veriforge backup run is already active' >&2
   exit 1
 fi
-ARCHIVE_CREATED_BY_SESSION=1
-cleanup() { if (( ARCHIVE_CREATED_BY_SESSION && ! BACKUP_COMPLETE )); then rm -f -- "$ARCHIVE" "${ARCHIVE}.sha256"; fi; }
+if [[ -e "$ARCHIVE" || -e "${ARCHIVE}.sha256" ]]; then
+  echo 'refusing to overwrite an existing backup path' >&2
+  exit 1
+fi
+WORKDIR=$(mktemp -d /var/lib/veriforge-backup/.work.XXXXXX)
+TMP_ARCHIVE="$WORKDIR/archive.tar.zst"
+TMP_CHECKSUM="$WORKDIR/archive.sha256"
+cleanup() {
+  rm -f -- "$TMP_ARCHIVE" "$TMP_CHECKSUM"
+  rmdir "$WORKDIR" 2>/dev/null || true
+  if (( ARCHIVE_CREATED_BY_SESSION && ! BACKUP_COMPLETE )); then
+    rm -f -- "$ARCHIVE" "${ARCHIVE}.sha256"
+  fi
+}
 trap cleanup EXIT
-tar --exclude='*.log' --exclude='cache' -C "$SRC" -cf - . | zstd -T0 -19 -o "$ARCHIVE"
-sha256sum "$ARCHIVE" > "${ARCHIVE}.sha256"
+if ! tar --exclude='*.log' --exclude='cache' -C "$SRC" -cf - . | zstd -T0 -19 -o "$TMP_ARCHIVE"; then
+  echo 'backup archive pipeline failed; removing the incomplete local result' >&2
+  exit 1
+fi
+# `ln` atomically fails if the final path appeared after the preflight check.
+ln -- "$TMP_ARCHIVE" "$ARCHIVE"
+rm -f -- "$TMP_ARCHIVE"
+ARCHIVE_CREATED_BY_SESSION=1
+sha256sum "$ARCHIVE" > "$TMP_CHECKSUM"
+ln -- "$TMP_CHECKSUM" "${ARCHIVE}.sha256"
+rm -f -- "$TMP_CHECKSUM"
 # Upload with the approved encrypted backup client; never put credentials in this command.
 # Set BACKUP_COMPLETE=1 only after the upload, remote checksum verification, and
 # any restore-point registration succeed. Apply retention only after that point.
@@ -258,4 +370,4 @@ Rollback command depends on the confirmed runtime. For systemd, restore the prev
 
 ## Acceptance evidence
 
-The change is complete only when the owner has approved the host-specific values and the operator has recorded: a successful non-root key-only login, `sshd -t`, final `ufw status verbose`, no public exposure of internal ports, bounded Docker logs (if applicable), one successful backup plus checksum, one documented restore test, service health responses, and a tested rollback path. No secret values belong in that evidence.
+The change is complete only when the owner has approved the host-specific values and the operator has recorded: a successful non-root key-only login, `sshd -t`, effective `sshd -T` output showing password and keyboard-interactive authentication disabled, final `ufw status verbose` showing SSH allowed only from the approved admin CIDR, no public exposure of internal ports, bounded Docker logs on every in-scope container (if applicable), one successful backup plus checksum, one documented restore test, service health responses, and a tested rollback path. No secret values belong in that evidence.
