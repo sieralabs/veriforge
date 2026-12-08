@@ -18,6 +18,15 @@ VALID_JOB = {
 }
 
 
+def read_until_eof(connection):
+    response = b""
+    while True:
+        chunk = connection.recv(4096)
+        if not chunk:
+            return response
+        response += chunk
+
+
 class ValidationTests(unittest.TestCase):
     def test_valid_job_is_normalized_without_optional_fields(self):
         self.assertEqual(validate_review_job(VALID_JOB), VALID_JOB)
@@ -252,7 +261,7 @@ class HTTPTests(unittest.TestCase):
         ):
             with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
                 connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
-                response = connection.recv(4096)
+                response = read_until_eof(connection)
             self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
         status, payload = self.request("GET", "/healthz")
         self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
@@ -285,6 +294,27 @@ class HTTPTests(unittest.TestCase):
             self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
         finally:
             connection.close()
+
+    def test_fragmented_health_request_bypasses_saturated_general_admission(self):
+        self.wait_for_idle_slots()
+        acquired = []
+        try:
+            acquired = [
+                self.server._concurrency_slots.acquire(blocking=False)
+                for _ in range(self.server.max_workers)
+            ]
+            self.assertTrue(all(acquired))
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /he")
+                time.sleep(0.02)
+                connection.sendall(b"althz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = read_until_eof(connection)
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            for slot in acquired:
+                if slot:
+                    self.server._concurrency_slots.release()
 
     def test_shutdown_completes_when_admission_is_full(self):
         server = RequestTimeoutHTTPServer(("127.0.0.1", 0), Handler)
@@ -319,7 +349,7 @@ class HTTPTests(unittest.TestCase):
                 shutdown_thread.start()
                 shutdown_thread.join(timeout=1)
                 self.assertFalse(shutdown_thread.is_alive())
-                response = connection.recv(4096)
+                response = read_until_eof(connection)
             self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
             self.assertIn(b'{"error":"server busy"}', response)
         finally:
