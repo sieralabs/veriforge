@@ -1,0 +1,13 @@
+# Auth, authorization, and tenant boundary
+
+This slice adds a minimal identity boundary to the Go platform without changing the versioned review-job/result contracts. A principal has a stable ID, tenant ID, repository scope, role (`owner`, `operator`, `reviewer`, or `service`), and an opaque bearer credential. `service` is the explicit service-to-service role; it authenticates the caller but does not replace TLS, private networking, or secret-store controls.
+
+Production startup is fail-closed. `VERIFORGE_PLATFORM_AUTH_IDENTITIES` must contain a JSON array of identities, `VERIFORGE_PLATFORM_AUTH_MODE` must be `enforced` (the default) or the explicitly selected `dogfood` mode, and `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` may set a positive integer quota (default `100`). Credentials are compared in constant time and never appear in errors or audit records. Authorization failures use the same bounded `403 forbidden` envelope for missing credentials, invalid credentials, tenant mismatch, repository mismatch, and insufficient role.
+
+The platform derives repository scope from the validated request and records the tenant owner alongside each process-local job. Reads and cancellation require the authenticated principal to match that stored tenant and repository. Submission is allowed to owners, operators, and service principals; reviewers are read-only. Submission quota is tenant-owned, bounded, and charged only for a new idempotent job, not a replay. The bounded in-memory audit stream records event, principal ID, tenant, repository, outcome, and server time, never tokens, request bodies, or raw caller error text.
+
+Existing internal dogfood unit tests retain compatibility through the test-only `newHandler()` constructor, which explicitly uses `dogfood` mode and synthetic credentials. Production `main()` always loads configuration through `AuthorizerFromEnv`; it does not silently fall back to dogfood credentials.
+
+## Migration risks and follow-up
+
+The identity and ownership stores are process-local, so restarts and multi-instance deployments do not share quotas, jobs, or audit events. Before production persistence, deployment must provide durable identity/key rotation, a shared ownership/quota store with atomic reservation, durable audit delivery, and authenticated service-to-service transport. Existing clients that call the platform without credentials will receive `403` after enabling the enforced boundary; rollout should provision principals and update callers before switching traffic. The API contracts remain unchanged, but callers must add `Authorization: Bearer ...` and `X-Veriforge-Tenant` headers.

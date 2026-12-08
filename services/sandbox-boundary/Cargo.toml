@@ -1,0 +1,11 @@
+[package]
+name = "veriforge-sandbox-boundary"
+version = "0.1.0"
+edition = "2021"
+description = "Local contract prototype for bounded, non-shell Veriforge execution"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+libc = "0.2"
