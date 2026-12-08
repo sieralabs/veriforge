@@ -203,7 +203,8 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
     health_workers = 8
     health_classification_queue_size = 16
     health_probe_timeout = 0.1
-    max_request_line_probe_bytes = 4096
+    partial_request_timeout = 1.0
+    max_request_head_probe_bytes = 8192
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._concurrency_slots = threading.BoundedSemaphore(self.max_workers)
@@ -245,16 +246,29 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
 
     @staticmethod
     def _request_line_is_health(data: bytes) -> bool | None:
+        health_prefix = b"GET /healthz"
         if b"\r\n" not in data:
-            return None
+            if data.startswith(health_prefix + b" "):
+                return True
+            if health_prefix.startswith(data) or data in (health_prefix, health_prefix + b"\r"):
+                return None
+            return False
         parts = data.split(b"\r\n", 1)[0].split(b" ", 2)
-        return len(parts) == 3 and parts[0] == b"GET" and parts[1] == b"/healthz"
+        return len(parts) in (2, 3) and parts[0] == b"GET" and parts[1] == b"/healthz"
 
-    def _read_request_line(self, request: socket.socket, timeout: float) -> bytes:
-        """Consume a bounded request-line probe without a ready-state spin."""
+    @staticmethod
+    def _request_head_complete(data: bytes) -> bool:
+        return b"\r\n\r\n" in data
+
+    def _read_request_head(self, request: socket.socket, timeout: float) -> bytes:
+        """Consume a bounded request-head probe without a ready-state spin."""
         preloaded = bytearray()
         deadline = time.monotonic() + timeout
-        while len(preloaded) < self.max_request_line_probe_bytes:
+        while len(preloaded) < self.max_request_head_probe_bytes:
+            current = bytes(preloaded)
+            health = self._request_line_is_health(current)
+            if health is False or (health is True and self._request_head_complete(current)):
+                break
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
@@ -265,7 +279,7 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
             if not ready:
                 break
             try:
-                chunk = request.recv(min(4096, self.max_request_line_probe_bytes - len(preloaded)))
+                chunk = request.recv(min(4096, self.max_request_head_probe_bytes - len(preloaded)))
             except (BlockingIOError, InterruptedError):
                 break
             except (OSError, ValueError):
@@ -273,8 +287,6 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
             if not chunk:
                 break
             preloaded.extend(chunk)
-            if b"\r\n" in preloaded:
-                break
         return bytes(preloaded)
 
     @staticmethod
@@ -375,13 +387,16 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
                 if item is None:
                     return
                 request, client_address = item
-                preloaded = self._read_request_line(request, self.health_probe_timeout)
+                preloaded = self._read_request_head(request, self.partial_request_timeout)
                 if preloaded:
                     request = _PreloadedSocket(request, preloaded)
-                if self._request_line_is_health(preloaded) is True:
+                health = self._request_line_is_health(preloaded)
+                if health is True and self._request_head_complete(preloaded):
                     self._enqueue_or_busy(self._health_classification_queue, request, client_address)
-                else:
+                elif health is False:
                     self._enqueue_or_busy(self._general_queue, request, client_address)
+                else:
+                    self._reject_busy(request)
             finally:
                 self._classification_queue.task_done()
 
@@ -408,7 +423,7 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
             except OSError:
                 pass
         health = self._request_line_is_health(peeked)
-        if health is True:
+        if health is True and self._request_head_complete(peeked):
             self._enqueue_or_busy(self._health_classification_queue, request, client_address)
         elif health is False:
             self._enqueue_or_busy(self._general_queue, request, client_address)

@@ -309,6 +309,55 @@ class HTTPTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_delayed_health_fragment_bypasses_saturated_general_admission(self):
+        self.wait_for_idle_slots()
+        acquired = [
+            self.server._concurrency_slots.acquire(blocking=False)
+            for _ in range(self.server.max_workers)
+        ]
+        connection = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        finisher = None
+        try:
+            self.assertTrue(all(acquired))
+            connection.sendall(b"GET /he")
+
+            def finish_request() -> None:
+                time.sleep(0.2)
+                try:
+                    connection.sendall(b"althz HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                except OSError:
+                    pass
+
+            finisher = threading.Thread(target=finish_request, daemon=True)
+            finisher.start()
+            response = read_until_eof(connection)
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            connection.close()
+            if finisher is not None:
+                finisher.join(timeout=1)
+            for slot in acquired:
+                if slot:
+                    self.server._concurrency_slots.release()
+
+    def test_incomplete_health_heads_do_not_consume_health_slots(self):
+        old_timeout = self.server.partial_request_timeout
+        self.server.partial_request_timeout = 0.2
+        connections = []
+        try:
+            for _ in range(self.server.health_workers):
+                connection = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+                connection.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost")
+                connections.append(connection)
+            time.sleep(0.05)
+            status, payload = self.request("GET", "/healthz")
+            self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
+        finally:
+            self.server.partial_request_timeout = old_timeout
+            for connection in connections:
+                connection.close()
+
     def test_fragmented_health_request_bypasses_saturated_general_admission(self):
         self.wait_for_idle_slots()
         acquired = []
