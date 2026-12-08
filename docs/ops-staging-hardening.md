@@ -217,12 +217,29 @@ record_recovery_value() {
   fi
   printf '%s\n' "$actual"
 }
+record_recovery_decision() {
+  file="$1"
+  expected="$2"
+  if sudo test -e "$file"; then
+    if ! actual=$(sudo cat "$file" 2>/dev/null); then
+      echo "failed to read UFW recovery record $file" >&2
+      return 1
+    fi
+    if [[ "$actual" != "$expected" ]]; then
+      echo "HTTP recovery decision changed from $actual to $expected; use a new approved change identifier" >&2
+      return 1
+    fi
+    printf '%s\n' "$actual"
+    return 0
+  fi
+  record_recovery_value "$file" "$expected"
+}
 # Existing records win on retry, so a partially applied change cannot replace
 # the original pre-change values with the hardened values now visible on the host.
 SSH_RULE_PREEXISTING=$(record_recovery_value "$RECORD/ssh-rule-preexisting" "$SSH_RULE_PREEXISTING") || exit 1
 TLS_RULE_PREEXISTING=$(record_recovery_value "$RECORD/tls-rule-preexisting" "$TLS_RULE_PREEXISTING") || exit 1
 HTTP_RULE_PREEXISTING=$(record_recovery_value "$RECORD/http-rule-preexisting" "$HTTP_RULE_PREEXISTING") || exit 1
-HTTP_RULE_ADDED_BY_CHANGE=$(record_recovery_value "$RECORD/http-rule-added" "$HTTP_RULE_ADDED_BY_CHANGE") || exit 1
+HTTP_RULE_ADDED_BY_CHANGE=$(record_recovery_decision "$RECORD/http-rule-added" "$HTTP_RULE_ADDED_BY_CHANGE") || exit 1
 PRIOR_INCOMING_POLICY=$(record_recovery_value "$RECORD/prior-incoming-policy" "$PRIOR_INCOMING_POLICY") || exit 1
 PRIOR_OUTGOING_POLICY=$(record_recovery_value "$RECORD/prior-outgoing-policy" "$PRIOR_OUTGOING_POLICY") || exit 1
 UFW_WAS_ACTIVE=$(record_recovery_value "$RECORD/ufw-was-active" "$UFW_WAS_ACTIVE") || exit 1
