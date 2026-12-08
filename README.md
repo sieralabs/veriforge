@@ -84,7 +84,10 @@ The Rust quickstart stores a reusable bearer token under the user-owned state di
 
 ```bash
 # Go API
-cd services/platform-go && go run .
+cd services/platform-go
+export VERIFORGE_PLATFORM_AUTH_MODE=enforced
+export VERIFORGE_PLATFORM_AUTH_IDENTITIES='[{"token":"replace-with-a-secret","id":"local-user","tenant_id":"local-tenant","repository":"org/repo","role":"owner"}]'
+go run .
 
 # Python AI service
 cd services/ai-python && python3 server.py
@@ -362,7 +365,7 @@ PY
 cd apps/dashboard && npm install && npm run dev
 ```
 
-The default ports are `8080` (Go), `8090` (Python), `8091` (Rust), and `5173` (dashboard).
+Authenticated review requests must include `Authorization: Bearer replace-with-a-secret` and `X-Veriforge-Tenant: local-tenant`; the platform intentionally refuses to start without explicit identity configuration. The default ports are `8080` (Go), `8090` (Python), `8091` (Rust), and `5173` (dashboard).
 
 ## Design rules
 
@@ -385,11 +388,23 @@ stored, so if its `202` response is lost, callers can reconcile it with
 `GET /v1/reviews/{job_id}`. The lookup returns the current `review-result` or a
 structured `404` when the job is unknown; it does not mutate or enqueue work.
 
-The initial lifecycle store is process-local and has no identity, tenant, or
-ownership contract. Consequently, authorization for these endpoints must be
-provided by the deployment boundary, and operators must treat job identifiers
-as non-secret handles. Persistence, retention/quota, and cross-instance state
-handoff remain explicit follow-up work rather than hidden behavior.
+The platform enforces tenant ownership for submit, status, and cancel operations;
+authorization also binds the principal to the repository. Job and idempotency
+keys are tenant-scoped, so another tenant receives a denial rather than
+observing or replaying the existing job. Native GitHub webhooks require a
+configured tenant/repository identity, verify the HMAC signature, and use the
+event plus SHA-256 body digest for replay semantics. When trusted-relay
+freshness is enabled, every request must include a timestamp within the
+configured skew window.
+
+For durable lifecycle state, set `VERIFORGE_PLATFORM_STATE_PATH` to a private
+JSON snapshot path. `VERIFORGE_PLATFORM_MAX_JOBS` bounds retained records
+(default `1000`) and `VERIFORGE_PLATFORM_RETENTION` controls cleanup of
+completed or cancelled records (for example `24h`; unset or `0` disables
+retention cleanup). Writes use a `0600` temporary file, file and directory
+sync, and atomic replacement. Running jobs are re-queued on restart and
+generation tokens reject stale workers; failures after replacement are reported
+as uncertain so callers do not incorrectly assume an in-memory rollback.
 
 ## Development principles
 
