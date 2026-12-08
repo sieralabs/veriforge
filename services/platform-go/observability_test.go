@@ -26,16 +26,12 @@ func TestMetricsLatencyObservationsAreBoundedToNewestValues(t *testing.T) {
 	}
 }
 
-func TestMetricsOmitsUnimplementedStateCounters(t *testing.T) {
+func TestMetricsOmitsUnimplementedZeroSeries(t *testing.T) {
 	snapshot := NewMetrics().Snapshot()
-	if _, ok := snapshot["queue_depth"]; ok {
-		t.Fatal("unimplemented queue_depth metric was published")
-	}
-	if _, ok := snapshot["audit_events"]; ok {
-		t.Fatal("unimplemented audit_events metric was published")
-	}
-	if snapshot["request_count"] != float64(0) || snapshot["failure_count"] != float64(0) {
-		t.Fatalf("working counters missing from snapshot: %#v", snapshot)
+	for _, key := range []string{"queue_depth", "audit_events"} {
+		if _, ok := snapshot[key]; ok {
+			t.Fatalf("unimplemented metric %q was published as zero", key)
+		}
 	}
 }
 

@@ -6,9 +6,33 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestOrchestratorFromEnvUsesDurableStoreOnlyWhenConfigured(t *testing.T) {
+	t.Setenv("VERIFORGE_PLATFORM_STATE_PATH", "")
+	processLocal, err := orchestratorFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if processLocal.store != nil {
+		t.Fatal("empty state path must retain process-local orchestration")
+	}
+
+	statePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	t.Setenv("VERIFORGE_PLATFORM_STATE_PATH", statePath)
+	t.Setenv("VERIFORGE_PLATFORM_MAX_JOBS", "7")
+	durable, err := orchestratorFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if durable.store == nil || durable.store.path != statePath || durable.store.options.MaxJobs != 7 {
+		t.Fatalf("unexpected durable bootstrap: %#v", durable.store)
+	}
+}
 
 func TestReviewRouteAcceptsValidJobsAndReturnsTypedResult(t *testing.T) {
 	for _, mode := range []string{"review", "security", "qa"} {
@@ -202,5 +226,40 @@ func assertErrorResponse(t *testing.T, rec *httptest.ResponseRecorder, wantStatu
 	}
 	if envelope.Error.Code == "" || envelope.Error.Message == "" {
 		t.Fatalf("untyped or empty error envelope: %#v", envelope)
+	}
+}
+
+func TestWebhookTenantQuotaBoundsBothQueueBackends(t *testing.T) {
+	for _, mode := range []string{"in-memory", "persistent"} {
+		t.Run(mode, func(t *testing.T) {
+			var orchestrator *Orchestrator
+			if mode == "persistent" {
+				var err error
+				orchestrator, err = NewPersistentOrchestrator(RetryPolicy{}, filepath.Join(t.TempDir(), "lifecycle.json"), PersistenceOptions{MaxJobs: 10})
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				orchestrator = NewOrchestrator(RetryPolicy{})
+			}
+			authorizer, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{{
+				Token: "webhook-identity", Principal: Principal{ID: "github", TenantID: "tenant-github", Repository: "org/repo", Role: RoleService},
+			}}, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Unix(1_700_000_000, 0)
+			handler := githubWebhookHandlerWithAuthorizer(orchestrator, authorizer, GitHubWebhookConfig{
+				Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
+				AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github", TrustedRelayFreshness: true,
+			})
+			first := httptest.NewRecorder()
+			handler.ServeHTTP(first, signedWebhookRequest(t, "pull_request", mode+"-delivery-a", now, pullRequestPayload))
+			second := httptest.NewRecorder()
+			handler.ServeHTTP(second, signedWebhookRequest(t, "pull_request", mode+"-delivery-b", now, pullRequestPayload))
+			if first.Code != http.StatusAccepted || second.Code != http.StatusForbidden {
+				t.Fatalf("%s webhook quota statuses = %d and %d; want 202 then 403", mode, first.Code, second.Code)
+			}
+		})
 	}
 }

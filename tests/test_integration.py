@@ -8,6 +8,7 @@ import os
 import signal
 import socket
 import subprocess
+import tempfile
 import sys
 import time
 import unittest
@@ -32,6 +33,7 @@ SERVICE_DEFINITIONS = {
 SERVICES: dict[str, tuple[str, list[str], Path]] = {}
 SERVICE_ENV = {
     "platform": {
+        "VERIFORGE_PLATFORM_STATE_PATH": "",
         "VERIFORGE_PLATFORM_AUTH_MODE": "enforced",
         "VERIFORGE_PLATFORM_AUTH_IDENTITIES": json.dumps([{
             "token": "integration-platform-token",
@@ -121,6 +123,12 @@ def request_json(
         return error.code, json.loads(error.read())
 
 
+def stderr_file(name: str):
+    fd, path = tempfile.mkstemp(prefix=f"veriforge-{name}-", suffix=".stderr")
+    os.close(fd)
+    return open(path, "w+b")
+
+
 def assert_ports_available() -> None:
     occupied = []
     for name, (base_url, _, _) in SERVICES.items():
@@ -148,7 +156,16 @@ def wait_for_readiness(
         for name, process in processes.items():
             returncode = process.poll()
             if returncode is not None:
-                raise RuntimeError(f"{name} service exited before readiness completed: {returncode}")
+                stderr = getattr(process, "stderr", None)
+                detail = ""
+                if stderr is not None:
+                    stderr.seek(0)
+                    raw = stderr.read(8192)
+                    if raw:
+                        if isinstance(raw, bytes):
+                            raw = raw.decode("utf-8", errors="replace")
+                        detail = f"; stderr: {raw.strip()}"
+                raise RuntimeError(f"{name} service exited before readiness completed: {returncode}{detail}")
         for name in tuple(pending):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -166,7 +183,16 @@ def wait_for_readiness(
     for name, process in processes.items():
         returncode = process.poll()
         if returncode is not None:
-            raise RuntimeError(f"{name} service exited before readiness completed: {returncode}")
+            stderr = getattr(process, "stderr", None)
+            detail = ""
+            if stderr is not None:
+                stderr.seek(0)
+                raw = stderr.read(8192)
+                if raw:
+                    if isinstance(raw, bytes):
+                        raw = raw.decode("utf-8", errors="replace")
+                    detail = f"; stderr: {raw.strip()}"
+            raise RuntimeError(f"{name} service exited before readiness completed: {returncode}{detail}")
 
 
 def process_group_exists(pgid: int) -> bool:
@@ -236,6 +262,8 @@ def terminate_process_groups(
         else:
             should_escalate = process_group_exists(process.pid)
         if not should_escalate:
+            if process.stderr is not None:
+                process.stderr.close()
             continue
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -247,6 +275,8 @@ def terminate_process_groups(
             pass
         if not wait_for_process_group_exit(process.pid, grace_seconds):
             unresolved.append(process.pid)
+        if process.stderr is not None:
+            process.stderr.close()
     return unresolved
 
 
@@ -261,23 +291,27 @@ def sigint_blocked():
 
 class ServiceSmokeTests(unittest.TestCase):
     processes: dict[str, subprocess.Popen[bytes]] = {}
+    stderr_streams: dict[str, object] = {}
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.processes = {}
+        cls.stderr_streams = {}
         service_ports = configure_services()
         assert_ports_available()
         cls.addClassCleanup(cls.tearDownClass)
         try:
             for name, (_, command, cwd) in SERVICES.items():
+                stderr = stderr_file(name)
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
-                    env={**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name]},
+                    env={**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name], "GOTOOLCHAIN": "auto"},
                     stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
+                    stderr=stderr,
                     start_new_session=True,
                 )
+                cls.stderr_streams[name] = stderr
             wait_for_readiness(cls.processes, HARNESS_TIMEOUT_SECONDS)
         except BaseException:
             with sigint_blocked():
@@ -290,6 +324,9 @@ class ServiceSmokeTests(unittest.TestCase):
                     }
                     raise RuntimeError(f"process groups survived startup cleanup: {unresolved}")
                 cls.processes.clear()
+                for stream in cls.stderr_streams.values():
+                    stream.close()
+                cls.stderr_streams.clear()
             raise
 
     @classmethod
@@ -304,6 +341,9 @@ class ServiceSmokeTests(unittest.TestCase):
                 }
                 raise RuntimeError(f"process groups survived cleanup: {unresolved}")
             cls.processes.clear()
+            for stream in cls.stderr_streams.values():
+                stream.close()
+            cls.stderr_streams.clear()
 
     def test_health_endpoints_report_service_status(self):
         for name, (base_url, _, _) in SERVICES.items():

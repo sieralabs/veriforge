@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -30,8 +31,9 @@ type reviewRecordDTO struct {
 }
 
 type fileLifecycleStore struct {
-	path    string
-	options PersistenceOptions
+	path          string
+	options       PersistenceOptions
+	syncDirectory func(string) error
 }
 
 func (s *fileLifecycleStore) now() time.Time {
@@ -56,28 +58,28 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	if snapshot.SchemaVersion != lifecycleSchemaVersion {
 		return fmt.Errorf("unsupported lifecycle schema version %d", snapshot.SchemaVersion)
 	}
-	o.nextGeneration = snapshot.NextGeneration
-	for _, dto := range snapshot.Jobs {
-		if dto != nil && dto.Generation > o.nextGeneration {
-			o.nextGeneration = dto.Generation
-		}
-	}
 	for id, dto := range snapshot.Jobs {
-		if dto == nil || dto.Job.JobID != id {
+		if dto == nil || (dto.Job.JobID != id && !strings.HasSuffix(id, "\x00"+dto.Job.JobID)) {
 			return fmt.Errorf("invalid lifecycle record %q", id)
 		}
 		r := &reviewRecord{job: dto.Job, state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt}
 		if r.state == StateRunning {
 			r.state = StateQueued
-			r.generation = o.advanceGenerationLocked()
+			r.generation++
 			r.updatedAt = s.now()
 		}
 		o.jobs[id] = r
+		if r.generation >= o.nextGeneration {
+			o.nextGeneration = r.generation + 1
+		}
 	}
 	for key, id := range snapshot.Idempotency {
 		if _, ok := o.jobs[id]; ok {
 			o.idempotency[key] = id
 		}
+	}
+	if snapshot.NextGeneration > o.nextGeneration {
+		o.nextGeneration = snapshot.NextGeneration
 	}
 	for id, tenant := range snapshot.Owners {
 		if _, ok := o.jobs[id]; ok && tenant != "" {
@@ -103,10 +105,26 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err != nil {
 		return fmt.Errorf("encode lifecycle snapshot: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+	dirPath := filepath.Dir(s.path)
+	syncDir := s.syncDirectory
+	if syncDir == nil {
+		syncDir = syncDirectory
+	}
+	dirExisted := true
+	if _, err := os.Stat(dirPath); errors.Is(err, os.ErrNotExist) {
+		dirExisted = false
+	} else if err != nil {
+		return fmt.Errorf("inspect lifecycle directory: %w", err)
+	}
+	if err := os.MkdirAll(dirPath, 0o700); err != nil {
 		return fmt.Errorf("create lifecycle directory: %w", err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".lifecycle-*.tmp")
+	if !dirExisted {
+		if err := syncDir(filepath.Dir(dirPath)); err != nil {
+			return fmt.Errorf("sync lifecycle parent directory: %w", err)
+		}
+	}
+	tmp, err := os.CreateTemp(dirPath, ".lifecycle-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create lifecycle temporary file: %w", err)
 	}
@@ -130,6 +148,20 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err := os.Rename(tmpName, s.path); err != nil {
 		return fmt.Errorf("replace lifecycle snapshot: %w", err)
 	}
+	if err := syncDir(filepath.Dir(s.path)); err != nil {
+		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
+	}
+	return nil
+}
+
+func (s *fileLifecycleStore) confirmDirectorySync() error {
+	syncDir := s.syncDirectory
+	if syncDir == nil {
+		syncDir = syncDirectory
+	}
+	if err := syncDir(filepath.Dir(s.path)); err != nil {
+		return &uncertainPersistenceError{err: fmt.Errorf("confirm lifecycle directory sync: %w", err)}
+	}
 	return nil
 }
 
@@ -141,13 +173,13 @@ func (o *Orchestrator) persistLocked() error {
 }
 
 func (o *Orchestrator) pruneLocked() {
-	retention := o.terminalRetention()
-	if retention <= 0 {
+	if o.store == nil || o.store.options.Retention <= 0 {
 		return
 	}
-	cutoff := o.now().Add(-retention)
+	cutoff := o.store.now().Add(-o.store.options.Retention)
 	for id, r := range o.jobs {
 		if (r.state == StateCompleted || r.state == StateCancelled) && !r.updatedAt.After(cutoff) {
+			o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
 			delete(o.jobs, id)
 			delete(o.owners, id)
 			for key, mappedID := range o.idempotency {
@@ -163,45 +195,77 @@ func (o *Orchestrator) pruneLocked() {
 // present that token to Complete or Fail; stale workers are rejected after
 // restart, cancellation, or a later retry.
 func (o *Orchestrator) Claim(jobID string) (ReviewJob, uint64, error) {
+	return o.claimOwned(jobID, "")
+}
+
+// ClaimOwned addresses the storage-scoped key used by tenant-owned submissions.
+func (o *Orchestrator) ClaimOwned(jobID, tenant string) (ReviewJob, uint64, error) {
+	return o.claimOwned(jobID, tenant)
+}
+
+func (o *Orchestrator) claimOwned(jobID, tenant string) (ReviewJob, uint64, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	r, ok := o.jobs[jobID]
+	state := o.captureState()
+	committed := false
+	defer func() {
+		if !committed {
+			o.restoreState(state)
+		}
+	}()
+	o.pruneLocked()
+	storageID := scopedJobID(jobID, tenant)
+	r, ok := o.jobs[storageID]
 	if !ok {
 		return ReviewJob{}, 0, errors.New("job not found")
 	}
 	if r.state != StateQueued {
 		return ReviewJob{}, 0, errors.New("job is not queued")
 	}
-	backup := o.captureMemoryLocked()
 	r.state = StateRunning
 	r.attempts++
-	r.generation = o.advanceGenerationLocked()
-	r.updatedAt = o.now()
+	r.generation++
 	if o.store != nil {
-		if err := o.persistLocked(); err != nil {
-			o.restoreMemoryLocked(backup)
-			return ReviewJob{}, 0, err
-		}
+		r.updatedAt = o.store.now()
+	} else {
+		r.updatedAt = time.Now().UTC()
 	}
+	if err := o.persistLocked(); err != nil {
+		if isUncertainPersistence(err) {
+			committed = true
+		}
+		return ReviewJob{}, 0, err
+	}
+	committed = true
 	return r.job, r.generation, nil
 }
 
 func (o *Orchestrator) finishWithGeneration(jobID string, generation uint64, state JobState) error {
+	return o.finishWithGenerationOwned(jobID, "", generation, state)
+}
+
+func (o *Orchestrator) finishWithGenerationOwned(jobID, tenant string, generation uint64, state JobState) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	r, ok := o.jobs[jobID]
+	previous := o.captureState()
+	r, ok := o.jobs[scopedJobID(jobID, tenant)]
 	if !ok {
 		return errors.New("job not found")
 	}
 	if r.state != StateRunning || r.generation != generation {
 		return errors.New("stale generation token")
 	}
-	backup := o.captureMemoryLocked()
 	r.state = state
-	r.updatedAt = o.now()
+	if o.store != nil {
+		r.updatedAt = o.store.now()
+	} else {
+		r.updatedAt = time.Now().UTC()
+	}
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
-		o.restoreMemoryLocked(backup)
+		if !isUncertainPersistence(err) {
+			o.restoreState(previous)
+		}
 		return err
 	}
 	return nil
@@ -215,6 +279,14 @@ func (o *Orchestrator) Fail(jobID string, generation uint64) error {
 	return o.finishWithGeneration(jobID, generation, StateFailed)
 }
 
+func (o *Orchestrator) CompleteOwned(jobID, tenant string, generation uint64) error {
+	return o.finishWithGenerationOwned(jobID, tenant, generation, StateCompleted)
+}
+
+func (o *Orchestrator) FailOwned(jobID, tenant string, generation uint64) error {
+	return o.finishWithGenerationOwned(jobID, tenant, generation, StateFailed)
+}
+
 func (o *Orchestrator) SnapshotIDs() []string {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
@@ -224,4 +296,61 @@ func (o *Orchestrator) SnapshotIDs() []string {
 	}
 	sort.Strings(ids)
 	return ids
+}
+
+type orchestratorState struct {
+	jobs                map[string]*reviewRecord
+	idempotency, owners map[string]string
+	nextGeneration      uint64
+}
+
+func cloneRecord(r *reviewRecord) *reviewRecord {
+	if r == nil {
+		return nil
+	}
+	c := *r
+	return &c
+}
+func cloneMap(in map[string]string) map[string]string {
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+func (o *Orchestrator) captureState() orchestratorState {
+	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration}
+	for id, r := range o.jobs {
+		st.jobs[id] = cloneRecord(r)
+	}
+	return st
+}
+func (o *Orchestrator) restoreState(st orchestratorState) {
+	o.jobs = st.jobs
+	o.idempotency = st.idempotency
+	o.owners = st.owners
+	o.nextGeneration = st.nextGeneration
+}
+func maxGeneration(a, b uint64) uint64 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+type uncertainPersistenceError struct{ err error }
+
+func (e *uncertainPersistenceError) Error() string { return e.err.Error() }
+func (e *uncertainPersistenceError) Unwrap() error { return e.err }
+func isUncertainPersistence(err error) bool {
+	var target *uncertainPersistenceError
+	return errors.As(err, &target)
+}
+func syncDirectory(path string) error {
+	d, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }

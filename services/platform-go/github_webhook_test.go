@@ -21,15 +21,8 @@ func (f webhookSubmitterFunc) SubmitOwned(job ReviewJob, key, _ string) (ReviewR
 	return f(job, key)
 }
 
-func nativeWebhookRequest(t *testing.T, event, delivery, body string) *http.Request {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/v1/webhooks/github", strings.NewReader(body))
-	req.Header.Set("X-GitHub-Delivery", delivery)
-	req.Header.Set("X-GitHub-Event", event)
-	mac := hmac.New(sha256.New, []byte(webhookSecret))
-	_, _ = mac.Write([]byte(body))
-	req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
-	return req
+func (f webhookSubmitterFunc) SubmitOwnedWithReservation(job ReviewJob, key, tenant string, _ func() bool) (ReviewResult, bool, error) {
+	return f.SubmitOwned(job, key, tenant)
 }
 
 func signedWebhookRequest(t *testing.T, event, delivery string, at time.Time, body string) *http.Request {
@@ -52,7 +45,7 @@ func strconvFormatInt(value int64) string {
 func testWebhookHandler(now time.Time) http.Handler {
 	return githubWebhookHandlerWith(NewOrchestrator(RetryPolicy{}), GitHubWebhookConfig{
 		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
-		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github",
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github", TrustedRelayFreshness: true,
 	})
 }
 
@@ -61,17 +54,38 @@ const pullRequestPayload = `{"repository":{"full_name":"org/repo"},"sender":{"lo
 func TestGitHubWebhookMapsPullRequestAndIsIdempotent(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	handler := testWebhookHandler(now)
-	first := nativeWebhookRequest(t, "pull_request", "delivery-1", pullRequestPayload)
+	first := signedWebhookRequest(t, "pull_request", "delivery-1", now, pullRequestPayload)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, first)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("first status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	second := nativeWebhookRequest(t, "pull_request", "delivery-redelivered", pullRequestPayload)
+	second := signedWebhookRequest(t, "pull_request", "delivery-1", now, pullRequestPayload)
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, second)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("duplicate status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+func webhookBodyDigest(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:])
+}
+
+func TestGitHubWebhookAcceptsNativeGitHubDelivery(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	h := githubWebhookHandlerWith(NewOrchestrator(RetryPolicy{}), GitHubWebhookConfig{Secret: []byte(webhookSecret), Clock: func() time.Time { return now }, AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github"})
+	req := httptest.NewRequest(http.MethodPost, "/v1/webhooks/github", strings.NewReader(pullRequestPayload))
+	req.Header.Set("X-GitHub-Delivery", "native-delivery")
+	req.Header.Set("X-GitHub-Event", "pull_request")
+	mac := hmac.New(sha256.New, []byte(webhookSecret))
+	_, _ = mac.Write([]byte(pullRequestPayload))
+	req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("native status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -83,14 +97,14 @@ func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) 
 		want   int
 	}{
 		{"bad signature", func(req *http.Request) { req.Header.Set("X-Hub-Signature-256", "sha256=00") }, http.StatusUnauthorized},
-		{"missing timestamp uses native GitHub verification", func(req *http.Request) { req.Header.Del("X-Veriforge-Timestamp") }, http.StatusAccepted},
-		{"unsigned delivery metadata is not replay identity", func(req *http.Request) { req.Header.Set("X-GitHub-Delivery", "delivery-tampered") }, http.StatusAccepted},
+		{"missing timestamp", func(req *http.Request) { req.Header.Del("X-Veriforge-Timestamp") }, http.StatusUnauthorized},
+		{"metadata tampering", func(req *http.Request) { req.Header.Set("X-GitHub-Delivery", "delivery-tampered") }, http.StatusUnauthorized},
 		{"missing delivery", func(req *http.Request) { req.Header.Del("X-GitHub-Delivery") }, http.StatusBadRequest},
 		{"forbidden repository", func(req *http.Request) {}, http.StatusAccepted},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			req := nativeWebhookRequest(t, "pull_request", "delivery-security", pullRequestPayload)
+			req := signedWebhookRequest(t, "pull_request", "delivery-security", now, pullRequestPayload)
 			tc.mutate(req)
 			rec := httptest.NewRecorder()
 			testWebhookHandler(now).ServeHTTP(rec, req)
@@ -100,7 +114,7 @@ func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) 
 		})
 	}
 	badRepo := strings.Replace(pullRequestPayload, "org/repo", "org/other", 1)
-	req := nativeWebhookRequest(t, "pull_request", "delivery-forbidden", badRepo)
+	req := signedWebhookRequest(t, "pull_request", "delivery-forbidden", now, badRepo)
 	rec := httptest.NewRecorder()
 	testWebhookHandler(now).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
@@ -110,13 +124,13 @@ func TestGitHubWebhookRejectsSecurityFailuresAndPermissionDenials(t *testing.T) 
 
 func TestGitHubWebhookRejectsUnsupportedAndOversizedEvents(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
-	unsupported := nativeWebhookRequest(t, "push", "delivery-push", `{"repository":{"full_name":"org/repo"}}`)
+	unsupported := signedWebhookRequest(t, "push", "delivery-push", now, `{"repository":{"full_name":"org/repo"}}`)
 	rec := httptest.NewRecorder()
 	testWebhookHandler(now).ServeHTTP(rec, unsupported)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("unsupported status = %d", rec.Code)
 	}
-	oversized := nativeWebhookRequest(t, "pull_request", "delivery-large", strings.Repeat("x", 1<<20+1))
+	oversized := signedWebhookRequest(t, "pull_request", "delivery-large", now, strings.Repeat("x", 1<<20+1))
 	rec = httptest.NewRecorder()
 	testWebhookHandler(now).ServeHTTP(rec, oversized)
 	if rec.Code != http.StatusRequestEntityTooLarge {
@@ -128,7 +142,7 @@ func TestGitHubWebhookMapsCheckRunRerequest(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	body := `{"repository":{"full_name":"org/repo"},"action":"rerequested","check_run":{"id":42,"name":"verify","head_sha":"abcdef1234567","pull_requests":[{"number":9}]}}`
 	rec := httptest.NewRecorder()
-	testWebhookHandler(now).ServeHTTP(rec, nativeWebhookRequest(t, "check_run", "delivery-check", body))
+	testWebhookHandler(now).ServeHTTP(rec, signedWebhookRequest(t, "check_run", "delivery-check", now, body))
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
 	}
@@ -144,26 +158,73 @@ func TestGitHubWebhookReturns503WhenQueueSubmissionFails(t *testing.T) {
 		return ReviewResult{}, false, errors.New("queue unavailable")
 	}), GitHubWebhookConfig{
 		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
-		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github",
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github", TrustedRelayFreshness: true,
 	})
 
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, nativeWebhookRequest(t, "pull_request", "delivery-queue-failure", pullRequestPayload))
+	handler.ServeHTTP(rec, signedWebhookRequest(t, "pull_request", "delivery-queue-failure", now, pullRequestPayload))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("queue failure status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	expectedSum := sha256.Sum256([]byte(pullRequestPayload))
-	expectedKey := "github:" + hex.EncodeToString(expectedSum[:])
-	if submitted.Repository != "org/repo" || submittedKey != expectedKey {
+	if submitted.Repository != "org/repo" || !strings.HasPrefix(submittedKey, "github:delivery:pull_request:") {
 		t.Fatalf("submission = %#v, key = %q", submitted, submittedKey)
 	}
 }
 
-func TestGitHubWebhookStillAcceptsSignedRelayEnvelope(t *testing.T) {
+func TestGitHubWebhookSameBodyDifferentDeliveriesAreDistinct(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
-	rec := httptest.NewRecorder()
-	testWebhookHandler(now).ServeHTTP(rec, signedWebhookRequest(t, "pull_request", "delivery-envelope", now, pullRequestPayload))
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("envelope status = %d, body = %s", rec.Code, rec.Body.String())
+	h := githubWebhookHandlerWith(NewOrchestrator(RetryPolicy{}), GitHubWebhookConfig{
+		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github", TrustedRelayFreshness: true,
+	})
+	first := httptest.NewRecorder()
+	h.ServeHTTP(first, signedWebhookRequest(t, "pull_request", "delivery-a", now, pullRequestPayload))
+	second := httptest.NewRecorder()
+	h.ServeHTTP(second, signedWebhookRequest(t, "pull_request", "delivery-b", now, pullRequestPayload))
+	if first.Code != http.StatusAccepted || second.Code != http.StatusAccepted {
+		t.Fatalf("same-body deliveries = %d and %d; want two admissions", first.Code, second.Code)
+	}
+}
+
+func TestNativeGitHubWebhookUsesTenantQuota(t *testing.T) {
+	a, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{{
+		Token: "webhook-identity", Principal: Principal{ID: "github", TenantID: "tenant-github", Repository: "org/repo", Role: RoleService},
+	}}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1_700_000_000, 0)
+	h := githubWebhookHandlerWithAuthorizer(NewOrchestrator(RetryPolicy{}), a, GitHubWebhookConfig{
+		Secret: []byte(webhookSecret), Clock: func() time.Time { return now },
+		AllowedRepos: map[string]bool{"org/repo": true}, TenantID: "tenant-github",
+	})
+	native := func(delivery string) *http.Request {
+		req := httptest.NewRequest(http.MethodPost, "/v1/webhooks/github", strings.NewReader(pullRequestPayload))
+		req.Header.Set("X-GitHub-Delivery", delivery)
+		req.Header.Set("X-GitHub-Event", "pull_request")
+		mac := hmac.New(sha256.New, []byte(webhookSecret))
+		_, _ = mac.Write([]byte(pullRequestPayload))
+		req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		return req
+	}
+	first := httptest.NewRecorder()
+	h.ServeHTTP(first, native("native-quota-a"))
+	second := httptest.NewRecorder()
+	h.ServeHTTP(second, native("native-quota-b"))
+	if first.Code != http.StatusAccepted || second.Code != http.StatusOK {
+		t.Fatalf("native quota statuses = %d and %d; want 202 then 200 body replay", first.Code, second.Code)
+	}
+}
+
+func TestWebhookReservationSkipsReviewerIdentity(t *testing.T) {
+	a, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{
+		{Token: "reviewer", Principal: Principal{ID: "reviewer", TenantID: "tenant-github", Repository: "org/repo", Role: RoleReviewer}},
+		{Token: "service", Principal: Principal{ID: "service", TenantID: "tenant-github", Repository: "org/repo", Role: RoleService}},
+	}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.ReserveWebhook("tenant-github", "org/repo") {
+		t.Fatal("reviewer-first webhook identity list was rejected despite eligible service identity")
 	}
 }

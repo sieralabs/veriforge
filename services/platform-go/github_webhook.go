@@ -12,7 +12,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -27,14 +26,21 @@ type GitHubWebhookConfig struct {
 	// TenantID is the configured owner for jobs accepted from this webhook.
 	// GitHub does not provide tenant identity; deployments must bind the
 	// installation/repository allowlist to one tenant at this boundary.
-	TenantID string
+	TenantID              string
+	TrustedRelayFreshness bool
 }
+
+const (
+	defaultWebhookMaxSkew = 5 * time.Minute
+	maxWebhookMaxSkew     = 24 * time.Hour
+)
 
 // githubWebhookSubmitter is the narrow queue boundary used by the webhook
 // adapter. Keeping the handler dependent on this interface lets queue errors
 // be tested without coupling adapter tests to Orchestrator internals.
 type githubWebhookSubmitter interface {
 	SubmitOwned(ReviewJob, string, string) (ReviewResult, bool, error)
+	SubmitOwnedWithReservation(ReviewJob, string, string, func() bool) (ReviewResult, bool, error)
 }
 
 type githubWebhookEvent struct {
@@ -61,46 +67,12 @@ type githubWebhookEvent struct {
 	} `json:"check_run"`
 }
 
-type webhookDeliveryStore struct {
-	mu   sync.Mutex
-	seen map[string]time.Time
-}
-
-func newWebhookDeliveryStore() *webhookDeliveryStore {
-	return &webhookDeliveryStore{seen: make(map[string]time.Time)}
-}
-
-// claim returns false for a currently retained delivery. A key is only claimed
-// after the downstream submission succeeds, so 5xx responses are retryable.
-func (s *webhookDeliveryStore) claim(key string, now time.Time, retention time.Duration) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for existing, at := range s.seen {
-		if now.Sub(at) >= retention {
-			delete(s.seen, existing)
-		}
-	}
-	if _, exists := s.seen[key]; exists {
+func verifyNativeGitHubSignature(secret, body []byte, header string) bool {
+	if len(secret) == 0 || !strings.HasPrefix(header, "sha256=") {
 		return false
-	}
-	s.seen[key] = now
-	return true
-}
-
-func validGitHubSignatureHeader(header string) ([]byte, bool) {
-	if !strings.HasPrefix(header, "sha256=") {
-		return nil, false
 	}
 	provided, err := hex.DecodeString(strings.TrimPrefix(header, "sha256="))
 	if err != nil || len(provided) != sha256.Size {
-		return nil, false
-	}
-	return provided, true
-}
-
-func verifyNativeGitHubSignature(secret, body []byte, header string) bool {
-	provided, ok := validGitHubSignatureHeader(header)
-	if len(secret) == 0 || !ok {
 		return false
 	}
 	mac := hmac.New(sha256.New, secret)
@@ -108,9 +80,12 @@ func verifyNativeGitHubSignature(secret, body []byte, header string) bool {
 	return hmac.Equal(provided, mac.Sum(nil))
 }
 
-func verifyEnvelopeGitHubSignature(secret, body []byte, timestamp, delivery, event, header string) bool {
-	provided, ok := validGitHubSignatureHeader(header)
-	if len(secret) == 0 || !ok {
+func verifyGitHubSignature(secret, body []byte, timestamp, delivery, event, header string) bool {
+	if len(secret) == 0 || !strings.HasPrefix(header, "sha256=") {
+		return false
+	}
+	provided, err := hex.DecodeString(strings.TrimPrefix(header, "sha256="))
+	if err != nil || len(provided) != sha256.Size {
 		return false
 	}
 	mac := hmac.New(sha256.New, secret)
@@ -129,7 +104,9 @@ func (c GitHubWebhookConfig) normalize() GitHubWebhookConfig {
 		c.Clock = time.Now
 	}
 	if c.MaxSkew <= 0 {
-		c.MaxSkew = 5 * time.Minute
+		c.MaxSkew = defaultWebhookMaxSkew
+	} else if c.MaxSkew > maxWebhookMaxSkew {
+		c.MaxSkew = maxWebhookMaxSkew
 	}
 	if c.MaxBodyBytes <= 0 {
 		c.MaxBodyBytes = 1 << 20
@@ -198,8 +175,17 @@ func mapGitHubWebhook(event, delivery string, body []byte) (ReviewJob, error) {
 }
 
 func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConfig) http.HandlerFunc {
+	return githubWebhookHandlerWithAdmission(o, config, nil, nil)
+}
+
+func githubWebhookHandlerWithAuthorizer(o githubWebhookSubmitter, authorizer *Authorizer, config GitHubWebhookConfig) http.HandlerFunc {
+	return githubWebhookHandlerWithAdmission(o, config, func(tenant, repository string) bool {
+		return authorizer.ReserveWebhook(tenant, repository)
+	}, authorizer.Release)
+}
+
+func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWebhookConfig, reserve func(string, string) bool, release func(string)) http.HandlerFunc {
 	config = config.normalize()
-	store := newWebhookDeliveryStore()
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "webhook requires POST")
@@ -217,28 +203,27 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 			writeError(w, http.StatusBadRequest, "missing_webhook_headers", "GitHub delivery and event headers are required")
 			return
 		}
-		signature := r.Header.Get("X-Hub-Signature-256")
-		if timestamp == "" {
-			if !verifyNativeGitHubSignature(config.Secret, body, signature) {
-				writeError(w, http.StatusUnauthorized, "invalid_signature", "webhook signature is invalid")
+		validSignature := false
+		if config.TrustedRelayFreshness {
+			if timestamp == "" {
+				writeError(w, http.StatusUnauthorized, "invalid_timestamp", "webhook timestamp is required")
 				return
 			}
-		} else {
 			if err := parseWebhookTimestamp(timestamp, config.Clock(), config.MaxSkew); err != nil {
 				writeError(w, http.StatusUnauthorized, "invalid_timestamp", err.Error())
 				return
 			}
-			if !verifyEnvelopeGitHubSignature(config.Secret, body, timestamp, delivery, event, signature) {
-				writeError(w, http.StatusUnauthorized, "invalid_signature", "webhook signature is invalid")
-				return
-			}
+			validSignature = verifyGitHubSignature(config.Secret, body, timestamp, delivery, event, r.Header.Get("X-Hub-Signature-256"))
+		} else {
+			// Native GitHub signs only the raw body. Delivery/event are routing metadata,
+			// never freshness or authenticity claims; dedupe below uses the body digest.
+			validSignature = verifyNativeGitHubSignature(config.Secret, body, r.Header.Get("X-Hub-Signature-256"))
 		}
-		// GitHub signs the body but not its metadata headers. Derive the
-		// idempotency identity from the authenticated body instead of trusting
-		// the unsigned delivery ID for replay protection.
-		bodySum := sha256.Sum256(body)
-		bodyDigest := hex.EncodeToString(bodySum[:])
-		job, err := mapGitHubWebhook(event, bodyDigest, body)
+		if !validSignature {
+			writeError(w, http.StatusUnauthorized, "invalid_signature", "webhook signature is invalid")
+			return
+		}
+		job, err := mapGitHubWebhook(event, delivery, body)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "unsupported_webhook", err.Error())
 			return
@@ -251,17 +236,45 @@ func githubWebhookHandlerWith(o githubWebhookSubmitter, config GitHubWebhookConf
 			writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant ownership is not configured")
 			return
 		}
-		result, duplicate, err := o.SubmitOwned(job, "github:"+bodyDigest, config.TenantID)
+		// Trusted-relay signatures authenticate the delivery metadata, so relay
+		// deliveries can be deduplicated by delivery ID. Native GitHub signs only
+		// the body; there the authenticated body digest must form replay identity
+		// because delivery metadata is unsigned and caller-controlled.
+		dedupeID := delivery
+		keyPrefix := "github:delivery:"
+		if !config.TrustedRelayFreshness {
+			bodySum := sha256.Sum256(body)
+			dedupeID = hex.EncodeToString(bodySum[:])
+			keyPrefix = "github:body:"
+		}
+		idempotencyKey := keyPrefix + event + ":" + dedupeID
+		job.JobID = "github:" + event + ":" + dedupeID
+		reserved := false
+		result, duplicate, err := o.SubmitOwnedWithReservation(job, idempotencyKey, config.TenantID, func() bool {
+			if reserve == nil {
+				reserved = true // direct adapter tests use an intentionally unconfigured queue
+				return true
+			}
+			reserved = reserve(config.TenantID, job.Repository)
+			return reserved
+		})
+		if err != nil && reserved && release != nil && !isUncertainPersistence(err) {
+			release(config.TenantID)
+		}
 		if err != nil {
+			if errors.Is(err, errTenantQuotaExceeded) || errors.Is(err, errTenantOwnership) {
+				writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant admission is not authorized")
+				return
+			}
 			// A conflicting delivery key is permanent; downstream failures are retryable.
-			if strings.Contains(err.Error(), "idempotency key") {
+			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
 				return
 			}
 			writeError(w, http.StatusServiceUnavailable, "webhook_retryable", "webhook could not be queued; retry with the same delivery id")
 			return
 		}
-		if duplicate || !store.claim(bodyDigest, config.Clock(), 24*time.Hour) {
+		if duplicate {
 			writeJSON(w, http.StatusOK, result)
 			return
 		}
@@ -276,5 +289,22 @@ func githubWebhookConfigFromEnv() GitHubWebhookConfig {
 			allowed[repository] = true
 		}
 	}
-	return GitHubWebhookConfig{Secret: []byte(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_SECRET")), AllowedRepos: allowed, TenantID: strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_TENANT"))}
+	maxSkew := defaultWebhookMaxSkew
+	if value := strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_MAX_SKEW")); value != "" {
+		if parsed, err := time.ParseDuration(value); err == nil && parsed > 0 && parsed <= maxWebhookMaxSkew {
+			maxSkew = parsed
+		}
+	}
+	trustedRelay := false
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS"))) {
+	case "1", "true", "yes":
+		trustedRelay = true
+	}
+	return GitHubWebhookConfig{
+		Secret:                []byte(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_SECRET")),
+		AllowedRepos:          allowed,
+		TenantID:              strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_TENANT")),
+		MaxSkew:               maxSkew,
+		TrustedRelayFreshness: trustedRelay,
+	}
 }

@@ -2,18 +2,18 @@
 
 ## Scope
 
-`services/platform-go` remains usable without a database: `NewOrchestrator` keeps the existing process-local dogfood behavior. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or require a database.
+`services/platform-go` supports two explicit queue backends. `NewOrchestrator` is process-local and bounded by the configured tenant admission quota at HTTP boundaries; it is suitable for dogfood and readiness/integration harnesses but loses queued state on process exit. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or requires a database.
 
 ## Lifecycle contract
 
-- `MaxJobs` is a hard admission bound over retained records. A full queue returns `queue is full`; idempotent replay of an existing key remains safe.
-- `Claim(jobID)` moves `queued -> running`, increments attempts and returns a generation token allocated from a durable orchestrator-wide sequence.
-- `Complete` and `Fail` require the current generation token. The durable sequence is retained even after a job record is pruned, so reusing a job ID cannot make a stale token valid again. A stale worker receives `stale generation token` and cannot publish after restart, cancellation, retry, or job-ID reuse.
+- `MaxJobs` is a hard admission bound over retained records for the persistent backend. A full queue returns `queue is full`; idempotent replay of an existing key remains safe.
+- Every configured HTTP submission path, including native GitHub webhooks, reserves the same authenticated/configured tenant quota before admission. A missing webhook tenant binding or exhausted quota fails closed with `403`; no webhook path bypasses admission or creates an unbounded queue. Reservation is rolled back if queue persistence or submission fails.
+- `Claim(jobID)` moves `queued -> running`, increments attempts and returns a generation token.
+- `Complete` and `Fail` require the current generation token. A stale worker receives `stale generation token` and cannot publish after restart, cancellation, or retry.
 - Restart recovery converts `running` records to `queued` and increments generation. This is at-least-once execution: callers must make downstream effects idempotent.
 - Retry is only allowed from `failed` and is bounded by `RetryPolicy.MaxAttempts`. Retry advances generation before a new claim.
 - Cancellation is terminal from `queued` or `running`; completed and cancelled records are eligible for retention cleanup. Failed records remain until explicitly retained/retried so failure evidence is not silently discarded.
 - `Retention == 0` disables cleanup. Positive retention removes terminal records at the next mutation after their `updated_at` cutoff and removes associated idempotency keys and tenant-owner records.
-- Lifecycle mutations are transactional with snapshot persistence: if the snapshot write fails, the in-memory state, attempts, generation, and update time are restored so the job can be resumed or completed according to its pre-mutation state. Admission remains bounded by `MaxJobs`, but already retained backlog can still be claimed and drained if the configured limit is later lowered.
 
 ## Snapshot schema and migration proposal
 
@@ -32,8 +32,7 @@ The current file format is versioned and intentionally small:
       "updated_at":"2026-12-07T00:00:00Z"
     }
   },
-  "idempotency": {"8:tenant-arequest-1":"job-1"},
-  "next_generation": 1
+  "idempotency": {"request-1":"job-1"}
 }
 ```
 
@@ -41,7 +40,7 @@ Schema changes must be additive where possible. On a breaking change, add a migr
 
 ## Integration points
 
-- Wire `NewPersistentOrchestrator` from the platform service bootstrap only when a configured state path is present; retain `NewOrchestrator` for current dogfood.
+- Production bootstrap wires `NewPersistentOrchestrator` when `VERIFORGE_PLATFORM_STATE_PATH` is set; `VERIFORGE_PLATFORM_MAX_JOBS` (default `1000`) and `VERIFORGE_PLATFORM_RETENTION` (a Go duration, default `0`) tune the file-backed queue. Without the explicit state path, startup uses `NewOrchestrator` and retains the process-local queue for dogfood compatibility. `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` (default `100`) applies to both backends and to both authenticated API and configured webhook admission.
 - Worker code should use `Claim`, pass the returned token to `Complete`/`Fail`, and treat stale-token errors as non-publishable work.
-- Expose queue-full and stale-token errors through the existing structured error envelope when HTTP worker/admin routes are added.
-- This change intentionally does not alter shared JSON contracts or introduce tenant/authorization semantics; those remain deployment-boundary responsibilities.
+- The repository exposes the orchestrator lifecycle contract but does not ship a worker/consumer. Deployments must provide a consumer that claims queued jobs and reports terminal state using the generation token; `202` means admitted (`queued`), not executed.
+- Expose queue-full and stale-token errors through the existing structured error envelope when HTTP worker/admin routes are added. Authentication, repository allowlisting, webhook tenant binding, and quota exhaustion remain fail-closed deployment configuration requirements; they are enforced before queue admission rather than delegated to an unbounded downstream queue.

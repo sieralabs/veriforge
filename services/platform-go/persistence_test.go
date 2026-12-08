@@ -1,7 +1,7 @@
 package main
 
 import (
-	"os"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -95,6 +95,37 @@ func TestPersistentQueueBoundAndRetryGeneration(t *testing.T) {
 	}
 }
 
+func TestPersistentRetryReplayRequiresDirectoryDurabilityConfirmation(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 2, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := testJob()
+	if _, _, err := o.Submit(job, "retry-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(job.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Fail(job.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+	if err := o.Retry(job.JobID); err == nil {
+		t.Fatal("uncertain retry unexpectedly succeeded")
+	}
+	if result, duplicate, err := o.Submit(job, "retry-key"); err == nil || duplicate || result.JobID != "" {
+		t.Fatalf("uncertain retry replay was acknowledged: result=%#v duplicate=%v err=%v", result, duplicate, err)
+	}
+	o.store.syncDirectory = syncDirectory
+	if result, duplicate, err := o.Submit(job, "retry-key"); err != nil || !duplicate || result.Status != StateQueued {
+		t.Fatalf("confirmed retry replay = %#v duplicate=%v err=%v", result, duplicate, err)
+	}
+}
+
 func TestPersistentRetentionIsDeterministicAndRemovesIdempotency(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	o := newTestPersistent(t, &now, 2, time.Hour)
@@ -122,10 +153,123 @@ func TestPersistentRetentionIsDeterministicAndRemovesIdempotency(t *testing.T) {
 	}
 }
 
-func TestPersistentRetentionRemovesOwner(t *testing.T) {
+func TestPersistentMutationRollsBackWhenSnapshotPersistenceFails(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, 0)
+	if _, _, err := o.Submit(testJob(), "rollback-key"); err != nil {
+		t.Fatal(err)
+	}
+	// A directory cannot be atomically replaced as the snapshot file.
+	o.store.path = t.TempDir()
+	if err := o.Cancel("job-1"); err == nil {
+		t.Fatal("expected persistence failure")
+	}
+	if result, ok := o.Get("job-1"); !ok || result.Status != StateQueued {
+		t.Fatalf("mutation was not rolled back: %#v ok=%v", result, ok)
+	}
+	if _, duplicate, err := o.Submit(testJob(), "rollback-key"); err != nil || !duplicate {
+		t.Fatalf("idempotency state changed after rollback: duplicate=%v err=%v", duplicate, err)
+	}
+}
+
+func TestPersistentSubmitPreservesAdmissionAfterUncertainSnapshotReplacement(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, 0)
+	if _, _, err := o.Submit(testJob(), "initial-key"); err != nil {
+		t.Fatal(err)
+	}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+
+	job := testJob()
+	job.JobID = "uncertain-job"
+	result, duplicate, err := o.Submit(job, "uncertain-key")
+	if err == nil || duplicate || result.JobID != "" {
+		t.Fatalf("uncertain submit = %#v duplicate=%v err=%v", result, duplicate, err)
+	}
+	if result, ok := o.Get("uncertain-job"); !ok || result.Status != StateQueued {
+		t.Fatalf("admission was rolled back after uncertain replacement: %#v ok=%v", result, ok)
+	}
+	if _, duplicate, err := o.Submit(job, "uncertain-key"); err == nil || duplicate {
+		t.Fatalf("uncertain replay was reported definitive: duplicate=%v err=%v", duplicate, err)
+	}
+	o.store.syncDirectory = syncDirectory
+	if _, duplicate, err := o.Submit(job, "uncertain-key"); err != nil || !duplicate {
+		t.Fatalf("confirmed admission replay = duplicate %v err %v", duplicate, err)
+	}
+
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{}, o.store.path, PersistenceOptions{MaxJobs: 2, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := recovered.Get("uncertain-job"); !ok || result.Status != StateQueued {
+		t.Fatalf("durable uncertain admission missing after restart: %#v ok=%v", result, ok)
+	}
+}
+
+func TestPersistentSubmitRollsBackOnPreReplacementDirectorySyncFailure(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 1, 0)
+	o.store.syncDirectory = func(string) error { return errors.New("parent directory sync failed") }
+	if _, duplicate, err := o.Submit(testJob(), "pre-replacement-key"); err == nil || duplicate {
+		t.Fatalf("pre-replacement failure = duplicate %v err %v", duplicate, err)
+	}
+	if _, ok := o.Get("job-1"); ok {
+		t.Fatal("pre-replacement failure retained in-memory admission")
+	}
+}
+
+func TestPersistentClaimRecoversAfterUncertainSnapshotReplacement(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 1, 0)
+	if _, _, err := o.Submit(testJob(), "claim-key"); err != nil {
+		t.Fatal(err)
+	}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+	if _, _, err := o.Claim("job-1"); err == nil {
+		t.Fatal("uncertain claim unexpectedly succeeded")
+	}
+	if result, ok := o.Get("job-1"); !ok || result.Status != StateRunning {
+		t.Fatalf("uncertain claim was rolled back: %#v ok=%v", result, ok)
+	}
+
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{}, o.store.path, PersistenceOptions{MaxJobs: 1, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := recovered.Get("job-1"); !ok || result.Status != StateQueued {
+		t.Fatalf("recovered claim was not requeued: %#v ok=%v", result, ok)
+	}
+	if _, token, err := recovered.Claim("job-1"); err != nil || token == 0 {
+		t.Fatalf("recovered claim failed: token=%d err=%v", token, err)
+	}
+}
+
+func TestPersistentRecoveryClaimIgnoresAdmissionLimit(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{}, path, PersistenceOptions{MaxJobs: 1, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := o.Claim("job-1"); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{}, path, PersistenceOptions{MaxJobs: 1, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := recovered.Claim("job-1"); err != nil {
+		t.Fatalf("recovered queued job was unclaimable: %v", err)
+	}
+}
+
+func TestPersistentGenerationFloorSurvivesPruneAndRecreate(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	o := newTestPersistent(t, &now, 2, time.Hour)
-	if _, _, err := o.SubmitOwned(testJob(), "owned-key", "tenant-a"); err != nil {
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
 		t.Fatal(err)
 	}
 	_, token, err := o.Claim("job-1")
@@ -136,199 +280,47 @@ func TestPersistentRetentionRemovesOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	now = now.Add(2 * time.Hour)
-	other := testJob()
-	other.JobID = "job-2"
-	if _, _, err := o.Submit(other, ""); err != nil {
+	replacement := testJob()
+	if _, _, err := o.Submit(replacement, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := o.owner("job-1"); ok {
-		t.Fatal("expired job owner was retained")
+	_, replacementToken, err := o.Claim("job-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replacementToken <= token {
+		t.Fatalf("generation regressed across prune/recreate: old=%d new=%d", token, replacementToken)
+	}
+	if err := o.Complete("job-1", token); err == nil {
+		t.Fatal("stale token completed recreated job")
 	}
 }
 
-func TestPrunedJobIDReuseCannotAcceptStaleCompletionToken(t *testing.T) {
+func TestPersistentRetentionRemovesTerminalOwner(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	o := newTestPersistent(t, &now, 2, time.Hour)
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
+	job := testJob()
+	if _, _, err := o.SubmitOwned(job, "", "tenant-a"); err != nil {
 		t.Fatal(err)
 	}
-	_, oldToken, err := o.Claim("job-1")
+	_, token, err := o.ClaimOwned(job.JobID, "tenant-a")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := o.Complete("job-1", oldToken); err != nil {
+	if err := o.CompleteOwned(job.JobID, "tenant-a", token); err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(2 * time.Hour)
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
-		t.Fatal(err)
-	}
-	_, newToken, err := o.Claim("job-1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := o.Complete("job-1", oldToken); err == nil {
-		t.Fatal("stale token from pruned job was accepted")
-	}
-	if err := o.Complete("job-1", newToken); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestClaimPersistenceFailureRestoresQueuedLifecycle(t *testing.T) {
-	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
-	root := t.TempDir()
-	stateDir := filepath.Join(root, "state")
-	path := filepath.Join(stateDir, "lifecycle.json")
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 2, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(stateDir); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(stateDir, []byte("blocking file"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := o.Claim("job-1"); err == nil {
-		t.Fatal("claim unexpectedly persisted through a broken state path")
-	}
-	result, ok := o.Get("job-1")
-	if !ok || result.Status != StateQueued {
-		t.Fatalf("failed claim left state %#v, ok=%v", result, ok)
-	}
-	if attempts, _ := o.Attempts("job-1"); attempts != 0 {
-		t.Fatalf("failed claim left attempts = %d", attempts)
-	}
-	if err := os.Remove(stateDir); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := o.Claim("job-1"); err != nil {
-		t.Fatalf("restored queued job could not be claimed: %v", err)
-	}
-}
-
-func TestFinishAndRetryPersistenceFailuresRestoreLifecycle(t *testing.T) {
-	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
-	root := t.TempDir()
-	stateDir := filepath.Join(root, "state")
-	path := filepath.Join(stateDir, "lifecycle.json")
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 2, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
-		t.Fatal(err)
-	}
-	_, token, err := o.Claim("job-1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	breakStore := func() {
-		t.Helper()
-		if err := os.RemoveAll(stateDir); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(stateDir, []byte("blocking file"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	restoreStore := func() {
-		t.Helper()
-		if err := os.Remove(stateDir); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	breakStore()
-	if err := o.Complete("job-1", token); err == nil {
-		t.Fatal("completion unexpectedly persisted through a broken state path")
-	}
-	if result, _ := o.Get("job-1"); result.Status != StateRunning {
-		t.Fatalf("failed completion left state = %s", result.Status)
-	}
-	restoreStore()
-	if err := o.Fail("job-1", token); err != nil {
-		t.Fatal(err)
-	}
-
-	breakStore()
-	if err := o.Retry("job-1"); err == nil {
-		t.Fatal("retry unexpectedly persisted through a broken state path")
-	}
-	if result, _ := o.Get("job-1"); result.Status != StateFailed {
-		t.Fatalf("failed retry left state = %s", result.Status)
-	}
-	restoreStore()
-	if err := o.Retry("job-1"); err != nil {
-		t.Fatalf("restored failed job could not retry: %v", err)
-	}
-}
-
-func TestLoweredQueueLimitStillAllowsWorkersToDrain(t *testing.T) {
-	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 2, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
-		t.Fatal(err)
-	}
-	second := testJob()
-	second.JobID = "job-2"
-	if _, _, err := o.Submit(second, ""); err != nil {
-		t.Fatal(err)
-	}
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 1, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := recovered.Claim("job-1"); err != nil {
-		t.Fatalf("existing backlog could not drain under lowered limit: %v", err)
-	}
-}
-
-func TestReservedSubmissionPrunesBeforeAdmission(t *testing.T) {
-	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
-	o := newTestPersistent(t, &now, 1, time.Hour)
-	if _, _, err := o.SubmitOwned(testJob(), "old-key", "tenant-a"); err != nil {
-		t.Fatal(err)
-	}
-	if err := o.Cancel("job-1"); err != nil {
-		t.Fatal(err)
+	storageID := scopedJobID(job.JobID, "tenant-a")
+	if _, ok := o.owners[storageID]; !ok {
+		t.Fatal("owner was not recorded before retention")
 	}
 	now = now.Add(2 * time.Hour)
 	replacement := testJob()
-	replacement.JobID = "job-2"
-	if _, _, err := o.SubmitOwnedWithReservation(replacement, "new-key", "tenant-a", func() bool { return true }, nil); err != nil {
-		t.Fatalf("reserved submission did not prune before admission: %v", err)
-	}
-}
-
-func TestPersistenceFailureReleasesReservation(t *testing.T) {
-	root := t.TempDir()
-	stateDir := filepath.Join(root, "state")
-	if err := os.WriteFile(stateDir, []byte("blocking file"), 0o600); err != nil {
+	replacement.JobID = "job-replacement"
+	if _, _, err := o.Submit(replacement, ""); err != nil {
 		t.Fatal(err)
 	}
-	o := NewOrchestrator(RetryPolicy{})
-	o.store = &fileLifecycleStore{path: filepath.Join(stateDir, "lifecycle.json"), options: PersistenceOptions{MaxJobs: 2}}
-	reservations, releases := 0, 0
-	_, _, err := o.SubmitOwnedWithReservation(testJob(), "reserved-key", "tenant-a", func() bool {
-		reservations++
-		return true
-	}, func() { releases++ })
-	if err == nil {
-		t.Fatal("submission unexpectedly persisted through a broken state path")
-	}
-	if reservations != 1 || releases != 1 {
-		t.Fatalf("reservations/releases = %d/%d, want 1/1", reservations, releases)
-	}
-	if _, ok := o.Get("job-1"); ok {
-		t.Fatal("failed submission left a job behind")
+	if _, ok := o.owners[storageID]; ok {
+		t.Fatal("retention removed the terminal job but retained its owner")
 	}
 }

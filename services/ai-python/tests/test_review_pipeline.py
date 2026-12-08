@@ -106,6 +106,52 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertIn("DB_TOKEN=[REDACTED]", redacted["evidence"])
         self.assertEqual(redacted["safe"], "visible")
 
+    def test_redaction_masks_quoted_authorization_assignments_and_basic_values(self):
+        value = '"Authorization": "Basic dXNlcjpwYXNz" Authorization=Basic Zm9vOmJhcg== ordinary authorizationist: visible'
+        self.assertEqual(
+            redact_sensitive(value),
+            '"Authorization": "[REDACTED]" Authorization=[REDACTED] ordinary authorizationist: visible',
+        )
+
+    def test_redaction_does_not_consume_following_sensitive_assignments(self):
+        cases = (
+            (
+                "Authorization=Bearer bearer-secret, authToken=token-secret ordinary suffix",
+                "Authorization=[REDACTED], authToken=[REDACTED] ordinary suffix",
+            ),
+            (
+                "Authorization=Basic basic-secret authToken=token-secret ordinary suffix",
+                "Authorization=[REDACTED] authToken=[REDACTED] ordinary suffix",
+            ),
+        )
+        for value, expected in cases:
+            redacted = redact_sensitive(value)
+            self.assertEqual(redacted, expected)
+            self.assertNotIn("bearer-secret", redacted)
+            self.assertNotIn("basic-secret", redacted)
+            self.assertNotIn("token-secret", redacted)
+
+    def test_redaction_masks_complete_digest_authorization_values(self):
+        value = 'Authorization: Digest username="Mufasa", realm="test", nonce="abc", response="deadbeef"; ordinary text'
+        self.assertEqual(redact_sensitive(value), "Authorization: [REDACTED]; ordinary text")
+
+    def test_redaction_masks_quoted_auth_token_diagnostic_assignments(self):
+        self.assertEqual(
+            redact_sensitive('diagnostic {"authToken": "quoted-secret", "ordinary": "visible"}'),
+            'diagnostic {"authToken": [REDACTED], "ordinary": "visible"}',
+        )
+
+    def test_standalone_bearer_redaction_masks_opaque_punctuation_value_only(self):
+        value = "prefix Bearer abc$%^:opaque/value, trailing prose"
+
+        redacted = redact_sensitive(value)
+
+        self.assertEqual(redacted, "prefix Bearer [REDACTED] trailing prose")
+        self.assertNotIn("abc$%^:opaque/value,", redacted)
+
+    def test_bearer_redaction_matches_bearer_like_labels(self):
+        self.assertEqual(redact_sensitive("api_bearer $secret"), "api_bearer [REDACTED]")
+
     def test_invalid_adapter_output_does_not_leak_or_cross_boundary(self):
         class Invalid:
             def review(self, job):
@@ -119,6 +165,14 @@ class ReviewPipelineTests(unittest.TestCase):
     def test_assignment_redaction_handles_values_starting_with_closing_brace(self):
         redacted = redact_sensitive("password=}S3cr3t-Value")
         self.assertEqual(redacted, "password=[REDACTED]")
+
+    def test_assignment_redaction_masks_decoded_escaped_quoted_value(self):
+        redacted = redact_sensitive(r'password="a\"decoded-secret"')
+        self.assertEqual(redacted, "password=[REDACTED]")
+
+    def test_assignment_redaction_allows_escaped_newlines_and_keeps_following_assignment(self):
+        value = "password=\"first\\\nsecond\" token=\"next-secret\""
+        self.assertEqual(redact_sensitive(value), "password=[REDACTED] token=[REDACTED]")
 
     def test_non_string_severity_is_non_retryable_invalid_output(self):
         class Invalid:

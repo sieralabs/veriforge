@@ -165,6 +165,20 @@ func (a *Authorizer) Reserve(principal Principal, operation, tenantID, repositor
 	a.usage[tenantID]++
 	return true
 }
+
+// ReserveWebhook binds native GitHub admission to the configured tenant and
+// repository identity, then uses the same quota accounting as API submissions.
+// GitHub has no platform bearer credential, so the HMAC-verified webhook
+// boundary supplies the identity binding from configuration.
+func (a *Authorizer) ReserveWebhook(tenantID, repository string) bool {
+	for _, identity := range a.principals {
+		if identity.TenantID == tenantID && identity.Repository == repository && (identity.Role == RoleOwner || identity.Role == RoleOperator || identity.Role == RoleService) {
+			return a.Reserve(identity.Principal, "review_submit", tenantID, repository)
+		}
+	}
+	return false
+}
+
 func (a *Authorizer) Release(tenantID string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
