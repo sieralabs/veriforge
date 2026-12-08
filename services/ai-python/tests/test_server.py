@@ -1,9 +1,11 @@
 import json
 import socket
 import threading
+import time
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
+from unittest import mock
 
 from server import Handler, MAX_BODY_BYTES, RequestTimeoutHTTPServer, validate_review_job
 
@@ -14,6 +16,15 @@ VALID_JOB = {
     "commit_sha": "abcdef1234567",
     "mode": "review",
 }
+
+
+def read_until_eof(connection):
+    response = b""
+    while True:
+        chunk = connection.recv(4096)
+        if not chunk:
+            return response
+        response += chunk
 
 
 class ValidationTests(unittest.TestCase):
@@ -72,6 +83,13 @@ class HTTPTests(unittest.TestCase):
         payload = response.read()
         connection.close()
         return response.status, json.loads(payload)
+
+    def wait_for_idle_slots(self):
+        deadline = time.monotonic() + 2
+        while self.server._concurrency_slots._value != self.server.max_workers:
+            if time.monotonic() >= deadline:
+                self.fail("server did not release all concurrency slots")
+            time.sleep(0.01)
 
     def test_health_endpoint(self):
         status, payload = self.request("GET", "/healthz")
@@ -132,8 +150,296 @@ class HTTPTests(unittest.TestCase):
                 if not chunk:
                     break
                 response += chunk
-        self.assertIn(b"HTTP/1.0 413 Request Entity Too Large", response)
-        self.assertIn(b'{"error":"request too large"}', response)
+        status_line, _, response_body = response.partition(b"\r\n\r\n")
+        self.assertEqual(int(status_line.split()[1]), 413)
+        self.assertIn(b'{"error":"request too large"}', response_body)
+
+    def test_duplicate_content_length_headers_are_rejected_even_when_identical(self):
+        body = json.dumps(VALID_JOB).encode()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+            connection.sendall(
+                (
+                    "POST /v1/analyze HTTP/1.1\r\n"
+                    "Host: 127.0.0.1\r\n"
+                    f"Content-Length: {len(body)}\r\n"
+                    f"Content-Length: {len(body)}\r\n"
+                    "\r\n"
+                ).encode()
+                + body
+            )
+            response = b""
+            while True:
+                chunk = connection.recv(4096)
+                if not chunk:
+                    break
+                response += chunk
+        self.assertEqual(int(response.split(b" ", 2)[1]), 400)
+        self.assertIn(b'{"error":"invalid review job"}', response)
+
+    def test_content_length_must_use_ascii_digits(self):
+        body = json.dumps(VALID_JOB).encode()
+        status, payload = self.request(
+            "POST", "/v1/analyze", body, {"Content-Length": f"+{len(body)}"}
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload, {"error": "invalid review job"})
+
+    def test_server_has_bounded_concurrency_slots(self):
+        self.assertEqual(self.server.max_workers, 32)
+        self.wait_for_idle_slots()
+        self.assertEqual(self.server._concurrency_slots._value, 32)
+
+    def test_server_rejects_requests_when_all_concurrency_slots_are_exhausted(self):
+        self.wait_for_idle_slots()
+        acquired = []
+        try:
+            acquired = [
+                self.server._concurrency_slots.acquire(blocking=False)
+                for _ in range(self.server.max_workers)
+            ]
+            self.assertTrue(all(acquired))
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = b""
+                while True:
+                    chunk = connection.recv(4096)
+                    if not chunk:
+                        break
+                    response += chunk
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            for slot in acquired:
+                if slot:
+                    self.server._concurrency_slots.release()
+
+    def test_non_liveness_requests_are_rejected_when_all_slots_are_exhausted(self):
+        self.wait_for_idle_slots()
+        acquired = []
+        try:
+            acquired = [
+                self.server._concurrency_slots.acquire(blocking=False)
+                for _ in range(self.server.max_workers)
+            ]
+            self.assertTrue(all(acquired))
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = b""
+                while True:
+                    chunk = connection.recv(4096)
+                    if not chunk:
+                        break
+                    response += chunk
+            self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
+            self.assertIn(b'{"error":"server busy"}', response)
+        finally:
+            for slot in acquired:
+                if slot:
+                    self.server._concurrency_slots.release()
+
+    def test_health_bypasses_saturated_general_classifier_queue(self):
+        queued_peer, queued_server = socket.socketpair()
+        enqueued = False
+        try:
+            self.server._classification_queue.put_nowait((queued_server, ("queued", 0)))
+            enqueued = True
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = b""
+                while True:
+                    chunk = connection.recv(4096)
+                    if not chunk:
+                        break
+                    response += chunk
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            queued_peer.close()
+            if not enqueued:
+                queued_server.close()
+
+    def test_classifier_survives_dispatch_failure_and_releases_slot(self):
+        failures = [RuntimeError("dispatch failed") for _ in range(self.server.general_dispatcher_workers)]
+        with mock.patch.object(ThreadingHTTPServer, "process_request", side_effect=failures):
+            for _ in range(self.server.general_dispatcher_workers):
+                with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                    connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                    response = read_until_eof(connection)
+                self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
+        status, payload = self.request("GET", "/v1/unknown")
+        self.assertEqual((status, payload), (404, {"error": "not found"}))
+        self.wait_for_idle_slots()
+
+    def test_idle_connection_without_bytes_does_not_block_accept_loop(self):
+        idle = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        try:
+            started = time.monotonic()
+            status, payload = self.request("GET", "/healthz")
+            elapsed = time.monotonic() - started
+            self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
+            self.assertLess(elapsed, 0.5)
+        finally:
+            idle.close()
+
+    def test_idle_partial_connection_does_not_block_accept_loop_progress(self):
+        idle = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        try:
+            idle.sendall(b"GET /healthz HTTP/1.1")
+            started = time.monotonic()
+            status, payload = self.request("GET", "/healthz")
+            elapsed = time.monotonic() - started
+            self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
+            self.assertLess(elapsed, 0.5)
+        finally:
+            idle.close()
+
+    def test_partial_health_request_is_classified_with_bounded_read(self):
+        connection = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        try:
+            connection.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost")
+            connection.sendall(b"\r\n\r\n")
+            response = b""
+            while True:
+                chunk = connection.recv(4096)
+                if not chunk:
+                    break
+                response += chunk
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            connection.close()
+
+    def test_delayed_health_fragment_bypasses_saturated_general_admission(self):
+        self.wait_for_idle_slots()
+        acquired = [
+            self.server._concurrency_slots.acquire(blocking=False)
+            for _ in range(self.server.max_workers)
+        ]
+        connection = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        finisher = None
+        try:
+            self.assertTrue(all(acquired))
+            connection.sendall(b"GET /he")
+
+            def finish_request() -> None:
+                time.sleep(0.2)
+                try:
+                    connection.sendall(b"althz HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                except OSError:
+                    pass
+
+            finisher = threading.Thread(target=finish_request, daemon=True)
+            finisher.start()
+            response = read_until_eof(connection)
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            connection.close()
+            if finisher is not None:
+                finisher.join(timeout=1)
+            for slot in acquired:
+                if slot:
+                    self.server._concurrency_slots.release()
+
+    def test_incomplete_health_heads_do_not_consume_health_slots(self):
+        old_timeout = self.server.partial_request_timeout
+        self.server.partial_request_timeout = 0.2
+        connections = []
+        try:
+            for _ in range(self.server.health_workers):
+                connection = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+                connection.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost")
+                connections.append(connection)
+            time.sleep(0.05)
+            status, payload = self.request("GET", "/healthz")
+            self.assertEqual((status, payload), (200, {"service": "ai-python", "status": "ok"}))
+        finally:
+            self.server.partial_request_timeout = old_timeout
+            for connection in connections:
+                connection.close()
+
+    def test_fragmented_health_request_bypasses_saturated_general_admission(self):
+        self.wait_for_idle_slots()
+        acquired = []
+        try:
+            acquired = [
+                self.server._concurrency_slots.acquire(blocking=False)
+                for _ in range(self.server.max_workers)
+            ]
+            self.assertTrue(all(acquired))
+            with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
+                connection.sendall(b"GET /he")
+                time.sleep(0.02)
+                connection.sendall(b"althz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                response = read_until_eof(connection)
+            self.assertIn(b"HTTP/1.0 200 OK", response)
+            self.assertIn(b'{"service":"ai-python","status":"ok"}', response)
+        finally:
+            for slot in acquired:
+                if slot:
+                    self.server._concurrency_slots.release()
+
+    def test_shutdown_completes_when_admission_is_full(self):
+        server = RequestTimeoutHTTPServer(("127.0.0.1", 0), Handler)
+        serving_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        serving_thread.start()
+        acquired = []
+        shutdown_thread = None
+        admission_started = threading.Event()
+
+        class AdmissionProbe:
+            def __init__(self, semaphore):
+                self.semaphore = semaphore
+
+            def acquire(self, *args, **kwargs):
+                admission_started.set()
+                return self.semaphore.acquire(*args, **kwargs)
+
+            def release(self):
+                self.semaphore.release()
+
+        try:
+            acquired = [
+                server._concurrency_slots.acquire(blocking=False)
+                for _ in range(server.max_workers)
+            ]
+            self.assertTrue(all(acquired))
+            server._concurrency_slots = AdmissionProbe(server._concurrency_slots)
+            with socket.create_connection(server.server_address, timeout=2) as connection:
+                connection.sendall(b"GET /v1/unknown HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                self.assertTrue(admission_started.wait(timeout=1))
+                shutdown_thread = threading.Thread(target=server.shutdown)
+                shutdown_thread.start()
+                shutdown_thread.join(timeout=1)
+                self.assertFalse(shutdown_thread.is_alive())
+                response = read_until_eof(connection)
+            self.assertIn(b"HTTP/1.0 503 Service Unavailable", response)
+            self.assertIn(b'{"error":"server busy"}', response)
+        finally:
+            if shutdown_thread is not None and shutdown_thread.is_alive():
+                server.shutdown()
+            for slot in acquired:
+                if slot:
+                    server._concurrency_slots.release()
+            server.server_close()
+            serving_thread.join(timeout=2)
+            self.assertFalse(serving_thread.is_alive())
+
+    def test_shutdown_is_bounded_with_idle_partial_connection(self):
+        server = RequestTimeoutHTTPServer(("127.0.0.1", 0), Handler)
+        serving_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        serving_thread.start()
+        connection = socket.create_connection(server.server_address, timeout=2)
+        try:
+            connection.sendall(b"GET /healthz")
+            started = time.monotonic()
+            server.shutdown()
+            server.server_close()
+            self.assertLess(time.monotonic() - started, 1.0)
+            serving_thread.join(timeout=1)
+            self.assertFalse(serving_thread.is_alive())
+        finally:
+            connection.close()
 
     def test_unknown_route_is_not_found(self):
         status, payload = self.request("POST", "/v1/unknown", b"{}", {"Content-Length": "2"})
