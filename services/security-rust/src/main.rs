@@ -228,11 +228,10 @@ fn admin_authenticate(headers: &HeaderMap, state: &AppState) -> Result<u64, ApiE
 
 fn authenticate_against(headers: &HeaderMap, expected: &str) -> Result<u64, ApiError> {
     let provided = bearer_token(headers).ok_or(ApiError::Unauthorized)?;
-    let identity = authorization_hash_from_token(&provided);
     if provided.is_empty() || provided.as_bytes().ct_eq(expected.as_bytes()).unwrap_u8() != 1 {
         return Err(ApiError::Unauthorized);
     }
-    Ok(identity)
+    Ok(authorization_hash_from_token(&provided))
 }
 
 fn authenticate_with_failure_limit(headers: &HeaderMap, state: &AppState) -> Result<u64, ApiError> {
@@ -701,6 +700,39 @@ mod tests {
             HeaderValue::from_static("bEaReR   same-token"),
         )]);
         assert_eq!(authorization_hash(&first), authorization_hash(&equivalent));
+    }
+
+    #[tokio::test]
+    async fn equivalent_bearer_forms_share_the_admin_quota() {
+        let service = app(test_state());
+        for index in 0..RATE_LIMIT_REQUESTS {
+            let authorization = if index % 2 == 0 {
+                "Bearer test-admin-token"
+            } else {
+                "bEaReR   test-admin-token"
+            };
+            let response = service
+                .clone()
+                .oneshot(
+                    axum::http::Request::post("/v1/admin/token/rotate")
+                        .header(header::AUTHORIZATION, authorization)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+        }
+        let response = service
+            .oneshot(
+                axum::http::Request::post("/v1/admin/token/rotate")
+                    .header(header::AUTHORIZATION, "bEaReR   test-admin-token")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
     }
 
     #[test]
