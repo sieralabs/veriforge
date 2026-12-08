@@ -201,7 +201,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 			o.restoreState(state)
 		}
 	}()
-	o.pruneLocked()
+	pruned := o.pruneLocked()
 	storageKey := scopedIdempotencyKey(key, tenant)
 	if key != "" {
 		if existingID, ok := o.idempotency[storageKey]; ok {
@@ -223,6 +223,15 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 						return ReviewResult{}, false, err
 					}
 					r.durabilityPending = false
+				}
+				if pruned {
+					if err := o.persistLocked(); err != nil {
+						if isUncertainPersistence(err) {
+							r.durabilityPending = true
+							committed = true
+						}
+						return ReviewResult{}, false, err
+					}
 				}
 				committed = true
 				return resultFor(r), true, nil

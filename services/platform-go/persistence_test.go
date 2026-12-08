@@ -324,3 +324,44 @@ func TestPersistentRetentionRemovesTerminalOwner(t *testing.T) {
 		t.Fatal("retention removed the terminal job but retained its owner")
 	}
 }
+
+func TestPersistentReplayPersistsRetentionCleanup(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := testJob()
+	expired.JobID = "expired-job"
+	if _, _, err := o.Submit(expired, "expired-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(expired.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(expired.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	live := testJob()
+	live.JobID = "live-job"
+	if _, _, err := o.Submit(live, "live-key"); err != nil {
+		t.Fatal(err)
+	}
+
+	now = now.Add(2 * time.Hour)
+	if result, duplicate, err := o.Submit(live, "live-key"); err != nil || !duplicate || result.Status != StateQueued {
+		t.Fatalf("live replay = %#v duplicate=%v err=%v", result, duplicate, err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := recovered.Get(expired.JobID); ok {
+		t.Fatal("replay cleanup was not persisted before acknowledgement")
+	}
+	if _, duplicate, err := recovered.Submit(live, "live-key"); err != nil || !duplicate {
+		t.Fatalf("live idempotency was not retained: duplicate=%v err=%v", duplicate, err)
+	}
+}

@@ -172,13 +172,15 @@ func (o *Orchestrator) persistLocked() error {
 	return o.store.persistLocked(o)
 }
 
-func (o *Orchestrator) pruneLocked() {
+func (o *Orchestrator) pruneLocked() bool {
 	if o.store == nil || o.store.options.Retention <= 0 {
-		return
+		return false
 	}
+	pruned := false
 	cutoff := o.store.now().Add(-o.store.options.Retention)
 	for id, r := range o.jobs {
 		if (r.state == StateCompleted || r.state == StateCancelled) && !r.updatedAt.After(cutoff) {
+			pruned = true
 			o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
 			delete(o.jobs, id)
 			delete(o.owners, id)
@@ -189,6 +191,7 @@ func (o *Orchestrator) pruneLocked() {
 			}
 		}
 	}
+	return pruned
 }
 
 // Claim reserves a queued job and returns its generation token. A worker must
