@@ -76,7 +76,10 @@ sudo install -d -m 0700 /var/backups/veriforge-ssh
 if ! sudo test -e "$RECORD/state"; then
   sudo install -d -m 0700 "$RECORD"
   if sudo test -e "$DROPIN"; then
-    sudo cp -a "$DROPIN" "$RECORD/dropin"
+    if ! sudo cp -a "$DROPIN" "$RECORD/dropin"; then
+      echo 'SSH recovery copy failed; not overwriting the active drop-in' >&2
+      exit 1
+    fi
     printf '%s\n' present | sudo tee "$RECORD/state" >/dev/null
   else
     printf '%s\n' absent | sudo tee "$RECORD/state" >/dev/null
@@ -134,14 +137,27 @@ Owner confirmation required for exact source CIDRs. Never run this as an unrevie
 # desired rule already exists. These values must be yes or no before continuing.
 sudo ufw status numbered || true
 sudo ufw show added || true
+sudo grep -E '^DEFAULT_(INPUT|OUTPUT|FORWARD)_POLICY=' /etc/default/ufw
+sudo ufw status | head -n 1
+# Translate the file values to lowercase UFW verbs when recording them:
+# ACCEPT becomes allow, DROP becomes deny, and REJECT becomes reject.
 SSH_RULE_PREEXISTING='REPLACE_WITH_YES_OR_NO'
 TLS_RULE_PREEXISTING='REPLACE_WITH_YES_OR_NO'
 HTTP_RULE_PREEXISTING='REPLACE_WITH_YES_OR_NO'
 HTTP_RULE_ADDED_BY_CHANGE='REPLACE_WITH_YES_OR_NO'
-for value in "$SSH_RULE_PREEXISTING" "$TLS_RULE_PREEXISTING" "$HTTP_RULE_PREEXISTING" "$HTTP_RULE_ADDED_BY_CHANGE"; do
+PRIOR_INCOMING_POLICY='REPLACE_WITH_ALLOW_DENY_OR_REJECT'
+PRIOR_OUTGOING_POLICY='REPLACE_WITH_ALLOW_DENY_OR_REJECT'
+UFW_WAS_ACTIVE='REPLACE_WITH_YES_OR_NO'
+for value in "$SSH_RULE_PREEXISTING" "$TLS_RULE_PREEXISTING" "$HTTP_RULE_PREEXISTING" "$HTTP_RULE_ADDED_BY_CHANGE" "$UFW_WAS_ACTIVE"; do
   case "$value" in
     yes|no) ;;
-    *) echo 'record each UFW rule state as yes or no before continuing' >&2; exit 1 ;;
+    *) echo 'record each UFW rule and active state as yes or no before continuing' >&2; exit 1 ;;
+  esac
+done
+for value in "$PRIOR_INCOMING_POLICY" "$PRIOR_OUTGOING_POLICY"; do
+  case "$value" in
+    allow|deny|reject) ;;
+    *) echo 'record prior UFW default policies as allow, deny, or reject before continuing' >&2; exit 1 ;;
   esac
 done
 # Persist the per-change rule state. Reuse the same APPROVED_CHANGE_ID only for
@@ -163,6 +179,15 @@ if ! sudo test -e "$RECORD/http-rule-preexisting"; then
 fi
 if ! sudo test -e "$RECORD/http-rule-added"; then
   printf '%s\n' "$HTTP_RULE_ADDED_BY_CHANGE" | sudo tee "$RECORD/http-rule-added" >/dev/null
+fi
+if ! sudo test -e "$RECORD/prior-incoming-policy"; then
+  printf '%s\n' "$PRIOR_INCOMING_POLICY" | sudo tee "$RECORD/prior-incoming-policy" >/dev/null
+fi
+if ! sudo test -e "$RECORD/prior-outgoing-policy"; then
+  printf '%s\n' "$PRIOR_OUTGOING_POLICY" | sudo tee "$RECORD/prior-outgoing-policy" >/dev/null
+fi
+if ! sudo test -e "$RECORD/ufw-was-active"; then
+  printf '%s\n' "$UFW_WAS_ACTIVE" | sudo tee "$RECORD/ufw-was-active" >/dev/null
 fi
 
 sudo ufw default deny incoming
@@ -208,10 +233,19 @@ SSH_RULE_PREEXISTING=$(sudo cat "$RECORD/ssh-rule-preexisting")
 TLS_RULE_PREEXISTING=$(sudo cat "$RECORD/tls-rule-preexisting")
 HTTP_RULE_PREEXISTING=$(sudo cat "$RECORD/http-rule-preexisting")
 HTTP_RULE_ADDED_BY_CHANGE=$(sudo cat "$RECORD/http-rule-added")
-for value in "$SSH_RULE_PREEXISTING" "$TLS_RULE_PREEXISTING" "$HTTP_RULE_PREEXISTING" "$HTTP_RULE_ADDED_BY_CHANGE"; do
+PRIOR_INCOMING_POLICY=$(sudo cat "$RECORD/prior-incoming-policy")
+PRIOR_OUTGOING_POLICY=$(sudo cat "$RECORD/prior-outgoing-policy")
+UFW_WAS_ACTIVE=$(sudo cat "$RECORD/ufw-was-active")
+for value in "$SSH_RULE_PREEXISTING" "$TLS_RULE_PREEXISTING" "$HTTP_RULE_PREEXISTING" "$HTTP_RULE_ADDED_BY_CHANGE" "$UFW_WAS_ACTIVE"; do
   case "$value" in
     yes|no) ;;
     *) echo 'missing or invalid UFW recovery record' >&2; exit 1 ;;
+  esac
+done
+for value in "$PRIOR_INCOMING_POLICY" "$PRIOR_OUTGOING_POLICY"; do
+  case "$value" in
+    allow|deny|reject) ;;
+    *) echo 'missing or invalid UFW default-policy recovery record' >&2; exit 1 ;;
   esac
 done
 if [[ "$SSH_RULE_PREEXISTING" = 'no' ]]; then
@@ -223,8 +257,14 @@ fi
 if [[ "$HTTP_RULE_ADDED_BY_CHANGE" = 'yes' && "$HTTP_RULE_PREEXISTING" = 'no' ]]; then
   sudo ufw delete allow 80/tcp
 fi
-# Restore the captured defaults/state and re-add only previously existing rules
-# if required during incident response.
+sudo ufw default "$PRIOR_INCOMING_POLICY" incoming
+sudo ufw default "$PRIOR_OUTGOING_POLICY" outgoing
+if [[ "$UFW_WAS_ACTIVE" = 'yes' ]]; then
+  sudo ufw --force enable
+else
+  sudo ufw disable
+fi
+# Re-add only previously existing rules if required during incident response.
 ```
 
 ### 4. Internal ports and reverse proxy
@@ -310,7 +350,17 @@ Example operator-run skeleton; replace placeholders only in a private change rec
 
 Concurrent runs are not allowed. The lock is mandatory, and a second run must exit rather than queue or reuse the same timestamped path:
 
+Create or verify a dedicated `veriforge-backup` identity before use. Do not run
+the backup as a shared operator account. The directory is provisioned once for
+that identity; later runs verify it rather than changing ownership while another
+run may hold the lock:
+
 ```sh
+if ! sudo test -d /var/lib/veriforge-backup; then
+  sudo install -d -m 0700 -o veriforge-backup -g veriforge-backup /var/lib/veriforge-backup
+fi
+if test "$(sudo stat -c '%U:%G:%a' /var/lib/veriforge-backup)" = 'veriforge-backup:veriforge-backup:700'; then
+  sudo -u veriforge-backup bash <<'BACKUP'
 (
 set -Eeuo pipefail
 umask 077
@@ -321,7 +371,6 @@ ARCHIVE="/var/lib/veriforge-backup/veriforge-staging-${STAMP}.tar.zst"
 LOCK='/var/lib/veriforge-backup/.veriforge-staging.lock'
 BACKUP_COMPLETE=0
 ARCHIVE_CREATED_BY_SESSION=0
-sudo install -d -m 0700 -o "$(id -un)" -g "$(id -gn)" /var/lib/veriforge-backup
 exec 9>"$LOCK"
 if ! flock -n 9; then
   echo 'another veriforge backup run is already active' >&2
@@ -358,7 +407,16 @@ rm -f -- "$TMP_CHECKSUM"
 # any restore-point registration succeed. Apply retention only after that point.
 # Cleanup removes only this session's newly-created archive; it never removes a
 # pre-existing path, and removes a partial/failed local result on error.
+if (( BACKUP_COMPLETE != 1 )); then
+  echo 'backup did not record completion; the local archive was removed' >&2
+  exit 1
+fi
 )
+BACKUP
+else
+  echo 'backup directory is not owned by veriforge-backup with mode 0700' >&2
+  false
+fi
 ```
 
 Rollback of a bad deployment is not “restore blindly”: stop the affected service, preserve incident evidence, restore into an isolated location first, verify checksum and schema compatibility, then promote with owner approval.
