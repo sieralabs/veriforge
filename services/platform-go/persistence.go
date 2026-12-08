@@ -86,7 +86,11 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			o.owners[id] = tenant
 		}
 	}
-	o.pruneLocked()
+	if o.pruneLocked() {
+		if err := o.persistLocked(); err != nil {
+			return fmt.Errorf("persist lifecycle retention cleanup: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -169,7 +173,11 @@ func (o *Orchestrator) persistLocked() error {
 	if o.store == nil {
 		return nil
 	}
-	return o.store.persistLocked(o)
+	if err := o.store.persistLocked(o); err != nil {
+		return err
+	}
+	o.persistenceDirty = false
+	return nil
 }
 
 func (o *Orchestrator) pruneLocked() bool {
@@ -181,6 +189,7 @@ func (o *Orchestrator) pruneLocked() bool {
 	for id, r := range o.jobs {
 		if (r.state == StateCompleted || r.state == StateCancelled) && !r.updatedAt.After(cutoff) {
 			pruned = true
+			o.persistenceDirty = true
 			o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
 			delete(o.jobs, id)
 			delete(o.owners, id)
@@ -305,6 +314,7 @@ type orchestratorState struct {
 	jobs                map[string]*reviewRecord
 	idempotency, owners map[string]string
 	nextGeneration      uint64
+	persistenceDirty    bool
 }
 
 func cloneRecord(r *reviewRecord) *reviewRecord {
@@ -322,7 +332,7 @@ func cloneMap(in map[string]string) map[string]string {
 	return out
 }
 func (o *Orchestrator) captureState() orchestratorState {
-	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration}
+	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, persistenceDirty: o.persistenceDirty}
 	for id, r := range o.jobs {
 		st.jobs[id] = cloneRecord(r)
 	}
@@ -333,6 +343,7 @@ func (o *Orchestrator) restoreState(st orchestratorState) {
 	o.idempotency = st.idempotency
 	o.owners = st.owners
 	o.nextGeneration = st.nextGeneration
+	o.persistenceDirty = st.persistenceDirty
 }
 func maxGeneration(a, b uint64) uint64 {
 	if a > b {

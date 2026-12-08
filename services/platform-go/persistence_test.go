@@ -365,3 +365,42 @@ func TestPersistentReplayPersistsRetentionCleanup(t *testing.T) {
 		t.Fatalf("live idempotency was not retained: duplicate=%v err=%v", duplicate, err)
 	}
 }
+
+func TestPersistentLoadPersistsRetentionCleanup(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := testJob()
+	expired.JobID = "expired-at-load"
+	if _, _, err := o.Submit(expired, "expired-load-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(expired.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(expired.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Hour)
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := restarted.Get(expired.JobID); ok {
+		t.Fatal("expired job remained after restart pruning")
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := recovered.Get(expired.JobID); ok {
+		t.Fatal("load-time cleanup was not persisted")
+	}
+	if _, duplicate, err := recovered.Submit(expired, "expired-load-key"); err != nil || duplicate {
+		t.Fatalf("expired idempotency mapping was restored: duplicate=%v err=%v", duplicate, err)
+	}
+}

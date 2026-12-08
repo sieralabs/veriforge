@@ -87,13 +87,14 @@ type reviewRecord struct {
 	durabilityPending bool
 }
 type Orchestrator struct {
-	mu             sync.RWMutex
-	jobs           map[string]*reviewRecord
-	idempotency    map[string]string
-	owners         map[string]string
-	nextGeneration uint64
-	retry          RetryPolicy
-	store          *fileLifecycleStore
+	mu               sync.RWMutex
+	jobs             map[string]*reviewRecord
+	idempotency      map[string]string
+	owners           map[string]string
+	nextGeneration   uint64
+	retry            RetryPolicy
+	store            *fileLifecycleStore
+	persistenceDirty bool
 }
 
 var errTenantQuotaExceeded = errors.New("tenant quota exceeded")
@@ -201,7 +202,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 			o.restoreState(state)
 		}
 	}()
-	pruned := o.pruneLocked()
+	o.pruneLocked()
 	storageKey := scopedIdempotencyKey(key, tenant)
 	if key != "" {
 		if existingID, ok := o.idempotency[storageKey]; ok {
@@ -224,7 +225,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					}
 					r.durabilityPending = false
 				}
-				if pruned {
+				if o.persistenceDirty {
 					if err := o.persistLocked(); err != nil {
 						if isUncertainPersistence(err) {
 							r.durabilityPending = true
