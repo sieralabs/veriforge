@@ -96,9 +96,9 @@ sudo sshd -t
 # before reloading. Resolve any earlier yes value or applicable Match block first.
 sudo grep -RniE '^\s*(PasswordAuthentication|KbdInteractiveAuthentication|ChallengeResponseAuthentication)\b' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/ || true
 sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '
-test "$(sudo sshd -T | awk '$1 == "passwordauthentication" {print $2}')" = 'no'
-test "$(sudo sshd -T | awk '$1 == "kbdinteractiveauthentication" {print $2}')" = 'no'
-sudo systemctl reload ssh
+test "$(sudo sshd -T | awk '$1 == "passwordauthentication" {print $2}')" = 'no' &&
+  test "$(sudo sshd -T | awk '$1 == "kbdinteractiveauthentication" {print $2}')" = 'no' &&
+  sudo systemctl reload ssh
 ```
 
 When a `Match` block can apply, also check the effective result with `sudo sshd -T -C user=<user>,addr=<source-address>,host=<host>` for each relevant user and source address before reload.
@@ -128,16 +128,22 @@ sudo sshd -t && sudo systemctl reload ssh
 Owner confirmation required for exact source CIDRs. Never run this as an unreviewed paste. Confirm the SSH allow rule before enabling UFW; otherwise the operator can lock out the host.
 
 ```sh
-# First capture `ufw status numbered` and the default policies in the change
-# record. After inspecting the exact rules, record whether this change needed
-# to add each desired rule. These values must be yes or no before continuing.
-sudo ufw status numbered
+# First capture both active and saved rules plus the default policies in the
+# change record. `ufw status numbered` does not enumerate saved rules while UFW
+# is inactive, so `ufw show added` is required before recording whether each
+# desired rule already exists. These values must be yes or no before continuing.
+sudo ufw status numbered || true
+sudo ufw show added || true
 SSH_RULE_PREEXISTING='REPLACE_WITH_YES_OR_NO'
 TLS_RULE_PREEXISTING='REPLACE_WITH_YES_OR_NO'
-case "$SSH_RULE_PREEXISTING:$TLS_RULE_PREEXISTING" in
-  yes:yes|yes:no|no:yes|no:no) ;;
-  *) echo 'record whether the SSH and TLS rules pre-existed before continuing' >&2; exit 1 ;;
-esac
+HTTP_RULE_PREEXISTING='REPLACE_WITH_YES_OR_NO'
+HTTP_RULE_ADDED_BY_CHANGE='REPLACE_WITH_YES_OR_NO'
+for value in "$SSH_RULE_PREEXISTING" "$TLS_RULE_PREEXISTING" "$HTTP_RULE_PREEXISTING" "$HTTP_RULE_ADDED_BY_CHANGE"; do
+  case "$value" in
+    yes|no) ;;
+    *) echo 'record each UFW rule state as yes or no before continuing' >&2; exit 1 ;;
+  esac
+done
 # Persist the per-change rule state. Reuse the same APPROVED_CHANGE_ID only for
 # retries of this change; use a new identifier for a later approved change.
 CHANGE_ID='APPROVED_CHANGE_ID'
@@ -152,6 +158,12 @@ fi
 if ! sudo test -e "$RECORD/tls-rule-preexisting"; then
   printf '%s\n' "$TLS_RULE_PREEXISTING" | sudo tee "$RECORD/tls-rule-preexisting" >/dev/null
 fi
+if ! sudo test -e "$RECORD/http-rule-preexisting"; then
+  printf '%s\n' "$HTTP_RULE_PREEXISTING" | sudo tee "$RECORD/http-rule-preexisting" >/dev/null
+fi
+if ! sudo test -e "$RECORD/http-rule-added"; then
+  printf '%s\n' "$HTTP_RULE_ADDED_BY_CHANGE" | sudo tee "$RECORD/http-rule-added" >/dev/null
+fi
 
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
@@ -161,7 +173,8 @@ fi
 if [[ "$TLS_RULE_PREEXISTING" = 'no' ]]; then
   sudo ufw allow 443/tcp comment 'staging-tls-ingress'
 fi
-# Add 80/tcp only when required for ACME HTTP-01 or an approved redirect:
+# Add 80/tcp only when required for ACME HTTP-01 or an approved redirect, only
+# when it did not pre-exist, and only after recording HTTP_RULE_ADDED_BY_CHANGE=yes:
 # sudo ufw allow 80/tcp comment 'staging-http-redirect-acme'
 
 # Reconcile existing rules before enabling. Verify that the restricted admin
@@ -193,15 +206,22 @@ CHANGE_ID='APPROVED_CHANGE_ID'
 RECORD="/var/backups/veriforge-ufw/${CHANGE_ID}"
 SSH_RULE_PREEXISTING=$(sudo cat "$RECORD/ssh-rule-preexisting")
 TLS_RULE_PREEXISTING=$(sudo cat "$RECORD/tls-rule-preexisting")
-case "$SSH_RULE_PREEXISTING:$TLS_RULE_PREEXISTING" in
-  yes:yes|yes:no|no:yes|no:no) ;;
-  *) echo 'missing or invalid UFW recovery record' >&2; exit 1 ;;
-esac
+HTTP_RULE_PREEXISTING=$(sudo cat "$RECORD/http-rule-preexisting")
+HTTP_RULE_ADDED_BY_CHANGE=$(sudo cat "$RECORD/http-rule-added")
+for value in "$SSH_RULE_PREEXISTING" "$TLS_RULE_PREEXISTING" "$HTTP_RULE_PREEXISTING" "$HTTP_RULE_ADDED_BY_CHANGE"; do
+  case "$value" in
+    yes|no) ;;
+    *) echo 'missing or invalid UFW recovery record' >&2; exit 1 ;;
+  esac
+done
 if [[ "$SSH_RULE_PREEXISTING" = 'no' ]]; then
   sudo ufw delete allow from ADMIN_CIDR to any port SSH_PORT proto tcp
 fi
 if [[ "$TLS_RULE_PREEXISTING" = 'no' ]]; then
   sudo ufw delete allow 443/tcp
+fi
+if [[ "$HTTP_RULE_ADDED_BY_CHANGE" = 'yes' && "$HTTP_RULE_PREEXISTING" = 'no' ]]; then
+  sudo ufw delete allow 80/tcp
 fi
 # Restore the captured defaults/state and re-add only previously existing rules
 # if required during incident response.
@@ -291,6 +311,7 @@ Example operator-run skeleton; replace placeholders only in a private change rec
 Concurrent runs are not allowed. The lock is mandatory, and a second run must exit rather than queue or reuse the same timestamped path:
 
 ```sh
+(
 set -Eeuo pipefail
 umask 077
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
@@ -300,6 +321,7 @@ ARCHIVE="/var/lib/veriforge-backup/veriforge-staging-${STAMP}.tar.zst"
 LOCK='/var/lib/veriforge-backup/.veriforge-staging.lock'
 BACKUP_COMPLETE=0
 ARCHIVE_CREATED_BY_SESSION=0
+sudo install -d -m 0700 -o "$(id -un)" -g "$(id -gn)" /var/lib/veriforge-backup
 exec 9>"$LOCK"
 if ! flock -n 9; then
   echo 'another veriforge backup run is already active' >&2
@@ -336,6 +358,7 @@ rm -f -- "$TMP_CHECKSUM"
 # any restore-point registration succeed. Apply retention only after that point.
 # Cleanup removes only this session's newly-created archive; it never removes a
 # pre-existing path, and removes a partial/failed local result on error.
+)
 ```
 
 Rollback of a bad deployment is not “restore blindly”: stop the affected service, preserve incident evidence, restore into an isolated location first, verify checksum and schema compatibility, then promote with owner approval.
