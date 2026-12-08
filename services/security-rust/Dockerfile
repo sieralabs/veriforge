@@ -1,9 +1,11 @@
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
-RUN mkdir src && printf 'fn main() {}\n' > src/main.rs && cargo build --release --locked && rm -rf src
-COPY src ./src
-RUN touch src/main.rs && cargo build --release --locked
+COPY services/security-rust/Cargo.toml services/security-rust/Cargo.toml
+COPY services/sandbox-boundary/Cargo.toml services/sandbox-boundary/Cargo.toml
+COPY services/security-rust/src services/security-rust/src
+COPY services/sandbox-boundary/src services/sandbox-boundary/src
+RUN cargo build --release --locked -p veriforge-security
 
 FROM debian:bookworm-slim
 ARG VCS_REF=unknown

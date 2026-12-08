@@ -8,6 +8,8 @@ services:
       context: ./services/platform-go
     environment:
       VERIFORGE_PLATFORM_PORT: "8080"
+      VERIFORGE_PLATFORM_AUTH_MODE: "enforced"
+      VERIFORGE_PLATFORM_AUTH_IDENTITIES: "${VERIFORGE_PLATFORM_AUTH_IDENTITIES:?set VERIFORGE_PLATFORM_AUTH_IDENTITIES in the staging environment}"
     expose: ["8080"]
     networks: [platform_net]
     healthcheck:
@@ -51,7 +53,8 @@ services:
     build:
       args:
         VCS_REF: ${VCS_REF:-unknown}
-      context: ./services/security-rust
+      context: .
+      dockerfile: services/security-rust/Dockerfile
     environment:
       VERIFORGE_SECURITY_HOST: "0.0.0.0"
       VERIFORGE_SECURITY_PORT: "8091"
