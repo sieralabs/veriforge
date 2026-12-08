@@ -23,7 +23,7 @@ type Metrics struct {
 const maxLatencyObservations = 256
 
 func NewMetrics() *Metrics {
-	return &Metrics{values: map[string]float64{"queue_depth": 0, "request_count": 0, "failure_count": 0, "audit_events": 0}}
+	return &Metrics{values: map[string]float64{"request_count": 0, "failure_count": 0}}
 }
 func (m *Metrics) Inc(name string, value float64) {
 	m.mu.Lock()

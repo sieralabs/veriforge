@@ -13,7 +13,7 @@
 - Restart recovery converts `running` records to `queued` and increments generation. This is at-least-once execution: callers must make downstream effects idempotent.
 - Retry is only allowed from `failed` and is bounded by `RetryPolicy.MaxAttempts`. Retry advances generation before a new claim.
 - Cancellation is terminal from `queued` or `running`; completed and cancelled records are eligible for retention cleanup. Failed records remain until explicitly retained/retried so failure evidence is not silently discarded.
-- `Retention == 0` disables cleanup. Positive retention removes terminal records at the next mutation after their `updated_at` cutoff and removes associated idempotency keys.
+- `Retention == 0` disables cleanup. Positive retention removes terminal records at the next mutation after their `updated_at` cutoff and removes associated idempotency keys and tenant-owner records.
 
 ## Snapshot schema and migration proposal
 

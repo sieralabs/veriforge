@@ -26,6 +26,15 @@ func TestMetricsLatencyObservationsAreBoundedToNewestValues(t *testing.T) {
 	}
 }
 
+func TestMetricsOmitsUnimplementedZeroSeries(t *testing.T) {
+	snapshot := NewMetrics().Snapshot()
+	for _, key := range []string{"queue_depth", "audit_events"} {
+		if _, ok := snapshot[key]; ok {
+			t.Fatalf("unimplemented metric %q was published as zero", key)
+		}
+	}
+}
+
 func TestStructuredLogRedactsFieldsByConstruction(t *testing.T) {
 	var output bytes.Buffer
 	originalWriter := log.Writer()

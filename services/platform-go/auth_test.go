@@ -46,7 +46,7 @@ func TestAuthzDeniesMissingWrongTenantAndReviewerCancel(t *testing.T) {
 	cross.Header.Set("X-Veriforge-Tenant", "tenant-b")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, cross)
-	if rec.Code != http.StatusForbidden {
+	if rec.Code != http.StatusNotFound {
 		t.Fatalf("cross-tenant read = %d", rec.Code)
 	}
 	reviewer := httptest.NewRequest(http.MethodPost, "/v1/reviews/job-auth/cancel", nil)

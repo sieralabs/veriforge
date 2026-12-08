@@ -210,9 +210,9 @@ func TestNativeGitHubWebhookUsesTenantQuota(t *testing.T) {
 	first := httptest.NewRecorder()
 	h.ServeHTTP(first, native("native-quota-a"))
 	second := httptest.NewRecorder()
-	h.ServeHTTP(second, native("native-quota-a"))
+	h.ServeHTTP(second, native("native-quota-b"))
 	if first.Code != http.StatusAccepted || second.Code != http.StatusOK {
-		t.Fatalf("native quota statuses = %d and %d; want 202 then 200 replay", first.Code, second.Code)
+		t.Fatalf("native quota statuses = %d and %d; want 202 then 200 body replay", first.Code, second.Code)
 	}
 }
 

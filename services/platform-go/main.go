@@ -87,13 +87,14 @@ type reviewRecord struct {
 	durabilityPending bool
 }
 type Orchestrator struct {
-	mu             sync.RWMutex
-	jobs           map[string]*reviewRecord
-	idempotency    map[string]string
-	owners         map[string]string
-	nextGeneration uint64
-	retry          RetryPolicy
-	store          *fileLifecycleStore
+	mu               sync.RWMutex
+	jobs             map[string]*reviewRecord
+	idempotency      map[string]string
+	owners           map[string]string
+	nextGeneration   uint64
+	retry            RetryPolicy
+	store            *fileLifecycleStore
+	persistenceDirty bool
 }
 
 var errTenantQuotaExceeded = errors.New("tenant quota exceeded")
@@ -223,6 +224,15 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 						return ReviewResult{}, false, err
 					}
 					r.durabilityPending = false
+				}
+				if o.persistenceDirty {
+					if err := o.persistLocked(); err != nil {
+						if isUncertainPersistence(err) {
+							r.durabilityPending = true
+							committed = true
+						}
+						return ReviewResult{}, false, err
+					}
 				}
 				committed = true
 				return resultFor(r), true, nil
@@ -479,11 +489,11 @@ func reviewStatusHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFu
 			return
 		}
 		result, repo, owner, ok := o.snapshotOwned(id, tenant)
-		if !ok {
+		if !ok || owner != tenant {
 			writeError(w, 404, "job_not_found", "job not found")
 			return
 		}
-		if owner != tenant || !authorizer.Authorize(principal, "review_read", tenant, repo) {
+		if !authorizer.Authorize(principal, "review_read", tenant, repo) {
 			writeDenied(w)
 			return
 		}
@@ -495,11 +505,6 @@ func (o *Orchestrator) snapshotOwned(id, tenant string) (ReviewResult, string, s
 	defer o.mu.RUnlock()
 	r, ok := o.jobs[scopedJobID(id, tenant)]
 	if !ok {
-		for _, candidate := range o.jobs {
-			if candidate.job.JobID == id {
-				return resultFor(candidate), candidate.job.Repository, "other-tenant", true
-			}
-		}
 		return ReviewResult{}, "", "", false
 	}
 	return resultFor(r), r.job.Repository, o.owners[scopedJobID(id, tenant)], true

@@ -295,3 +295,112 @@ func TestPersistentGenerationFloorSurvivesPruneAndRecreate(t *testing.T) {
 		t.Fatal("stale token completed recreated job")
 	}
 }
+
+func TestPersistentRetentionRemovesTerminalOwner(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, time.Hour)
+	job := testJob()
+	if _, _, err := o.SubmitOwned(job, "", "tenant-a"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.ClaimOwned(job.JobID, "tenant-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.CompleteOwned(job.JobID, "tenant-a", token); err != nil {
+		t.Fatal(err)
+	}
+	storageID := scopedJobID(job.JobID, "tenant-a")
+	if _, ok := o.owners[storageID]; !ok {
+		t.Fatal("owner was not recorded before retention")
+	}
+	now = now.Add(2 * time.Hour)
+	replacement := testJob()
+	replacement.JobID = "job-replacement"
+	if _, _, err := o.Submit(replacement, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := o.owners[storageID]; ok {
+		t.Fatal("retention removed the terminal job but retained its owner")
+	}
+}
+
+func TestPersistentReplayPersistsRetentionCleanup(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := testJob()
+	expired.JobID = "expired-job"
+	if _, _, err := o.Submit(expired, "expired-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(expired.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(expired.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	live := testJob()
+	live.JobID = "live-job"
+	if _, _, err := o.Submit(live, "live-key"); err != nil {
+		t.Fatal(err)
+	}
+
+	now = now.Add(2 * time.Hour)
+	if result, duplicate, err := o.Submit(live, "live-key"); err != nil || !duplicate || result.Status != StateQueued {
+		t.Fatalf("live replay = %#v duplicate=%v err=%v", result, duplicate, err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := recovered.Get(expired.JobID); ok {
+		t.Fatal("replay cleanup was not persisted before acknowledgement")
+	}
+	if _, duplicate, err := recovered.Submit(live, "live-key"); err != nil || !duplicate {
+		t.Fatalf("live idempotency was not retained: duplicate=%v err=%v", duplicate, err)
+	}
+}
+
+func TestPersistentLoadPersistsRetentionCleanup(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := testJob()
+	expired.JobID = "expired-at-load"
+	if _, _, err := o.Submit(expired, "expired-load-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(expired.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(expired.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Hour)
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := restarted.Get(expired.JobID); ok {
+		t.Fatal("expired job remained after restart pruning")
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 3, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := recovered.Get(expired.JobID); ok {
+		t.Fatal("load-time cleanup was not persisted")
+	}
+	if _, duplicate, err := recovered.Submit(expired, "expired-load-key"); err != nil || duplicate {
+		t.Fatalf("expired idempotency mapping was restored: duplicate=%v err=%v", duplicate, err)
+	}
+}

@@ -236,11 +236,19 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 			writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant ownership is not configured")
 			return
 		}
-		// Delivery IDs identify GitHub deliveries. The body may legitimately be
-		// identical across distinct deliveries, so dedupe by delivery rather than
-		// by body digest; native HMAC still authenticates the exact raw body.
-		idempotencyKey := "github:delivery:" + event + ":" + delivery
-		job.JobID = "github:" + event + ":" + delivery
+		// Trusted-relay signatures authenticate the delivery metadata, so relay
+		// deliveries can be deduplicated by delivery ID. Native GitHub signs only
+		// the body; there the authenticated body digest must form replay identity
+		// because delivery metadata is unsigned and caller-controlled.
+		dedupeID := delivery
+		keyPrefix := "github:delivery:"
+		if !config.TrustedRelayFreshness {
+			bodySum := sha256.Sum256(body)
+			dedupeID = hex.EncodeToString(bodySum[:])
+			keyPrefix = "github:body:"
+		}
+		idempotencyKey := keyPrefix + event + ":" + dedupeID
+		job.JobID = "github:" + event + ":" + dedupeID
 		reserved := false
 		result, duplicate, err := o.SubmitOwnedWithReservation(job, idempotencyKey, config.TenantID, func() bool {
 			if reserve == nil {
