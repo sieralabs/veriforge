@@ -265,6 +265,8 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
         preloaded = bytearray()
         deadline = time.monotonic() + timeout
         while len(preloaded) < self.max_request_head_probe_bytes:
+            if self._closing.is_set():
+                break
             current = bytes(preloaded)
             health = self._request_line_is_health(current)
             if health is False or (health is True and self._request_head_complete(current)):
@@ -273,11 +275,11 @@ class RequestTimeoutHTTPServer(ThreadingHTTPServer):
             if remaining <= 0:
                 break
             try:
-                ready, _, _ = select.select((request,), (), (), remaining)
+                ready, _, _ = select.select((request,), (), (), min(remaining, 0.05))
             except (OSError, ValueError):
                 break
             if not ready:
-                break
+                continue
             try:
                 chunk = request.recv(min(4096, self.max_request_head_probe_bytes - len(preloaded)))
             except (BlockingIOError, InterruptedError):
