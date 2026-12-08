@@ -73,22 +73,43 @@ esac
 RECORD="/var/backups/veriforge-ssh/${CHANGE_ID}"
 DROPIN='/etc/ssh/sshd_config.d/60-veriforge-staging-hardening.conf'
 sudo install -d -m 0700 /var/backups/veriforge-ssh
-if ! sudo test -e "$RECORD/state"; then
+write_ssh_state_record() {
+  state="$1"
+  tmp="$RECORD/.state-write.tmp"
+  if ! printf '%s\n' "$state" | sudo tee "$tmp" >/dev/null; then
+    sudo rm -f "$tmp"
+    echo 'SSH recovery state write failed; not overwriting the active drop-in' >&2
+    exit 1
+  fi
+  if ! sudo mv -f "$tmp" "$RECORD/state"; then
+    sudo rm -f "$tmp"
+    echo 'SSH recovery state publish failed; not overwriting the active drop-in' >&2
+    exit 1
+  fi
+}
+if sudo test -e "$RECORD/state"; then
+  if ! recovery_state=$(sudo cat "$RECORD/state" 2>/dev/null); then
+    echo 'SSH recovery state is unreadable; not overwriting the active drop-in' >&2
+    exit 1
+  fi
+  case "$recovery_state" in
+    present|absent) ;;
+    *) echo 'SSH recovery state is invalid; not overwriting the active drop-in' >&2; exit 1 ;;
+  esac
+  if [[ "$recovery_state" = 'present' ]] && ! sudo test -e "$RECORD/dropin"; then
+    echo 'SSH recovery copy is missing; not overwriting the active drop-in' >&2
+    exit 1
+  fi
+else
   sudo install -d -m 0700 "$RECORD"
   if sudo test -e "$DROPIN"; then
     if ! sudo cp -a "$DROPIN" "$RECORD/dropin"; then
       echo 'SSH recovery copy failed; not overwriting the active drop-in' >&2
       exit 1
     fi
-    if ! printf '%s\n' present | sudo tee "$RECORD/state" >/dev/null; then
-      echo 'SSH recovery state write failed; not overwriting the active drop-in' >&2
-      exit 1
-    fi
+    write_ssh_state_record present
   else
-    if ! printf '%s\n' absent | sudo tee "$RECORD/state" >/dev/null; then
-      echo 'SSH recovery state write failed; not overwriting the active drop-in' >&2
-      exit 1
-    fi
+    write_ssh_state_record absent
   fi
 fi
 sudo install -d -m 0755 /etc/ssh/sshd_config.d
@@ -178,8 +199,15 @@ record_recovery_value() {
   file="$1"
   expected="$2"
   if ! sudo test -e "$file"; then
-    if ! printf '%s\n' "$expected" | sudo tee "$file" >/dev/null; then
+    tmp="${file}.write-tmp"
+    if ! printf '%s\n' "$expected" | sudo tee "$tmp" >/dev/null; then
+      sudo rm -f "$tmp"
       echo "failed to write UFW recovery record $file" >&2
+      return 1
+    fi
+    if ! sudo mv -f "$tmp" "$file"; then
+      sudo rm -f "$tmp"
+      echo "failed to publish UFW recovery record $file" >&2
       return 1
     fi
   fi
@@ -187,27 +215,37 @@ record_recovery_value() {
     echo "failed to read UFW recovery record $file" >&2
     return 1
   fi
-  if [[ "$actual" != "$expected" ]]; then
-    echo "UFW recovery record $file does not match the approved change record" >&2
-    return 1
-  fi
+  printf '%s\n' "$actual"
 }
-record_recovery_value "$RECORD/ssh-rule-preexisting" "$SSH_RULE_PREEXISTING" || exit 1
-record_recovery_value "$RECORD/tls-rule-preexisting" "$TLS_RULE_PREEXISTING" || exit 1
-record_recovery_value "$RECORD/http-rule-preexisting" "$HTTP_RULE_PREEXISTING" || exit 1
-record_recovery_value "$RECORD/http-rule-added" "$HTTP_RULE_ADDED_BY_CHANGE" || exit 1
-record_recovery_value "$RECORD/prior-incoming-policy" "$PRIOR_INCOMING_POLICY" || exit 1
-record_recovery_value "$RECORD/prior-outgoing-policy" "$PRIOR_OUTGOING_POLICY" || exit 1
-record_recovery_value "$RECORD/ufw-was-active" "$UFW_WAS_ACTIVE" || exit 1
+# Existing records win on retry, so a partially applied change cannot replace
+# the original pre-change values with the hardened values now visible on the host.
+SSH_RULE_PREEXISTING=$(record_recovery_value "$RECORD/ssh-rule-preexisting" "$SSH_RULE_PREEXISTING") || exit 1
+TLS_RULE_PREEXISTING=$(record_recovery_value "$RECORD/tls-rule-preexisting" "$TLS_RULE_PREEXISTING") || exit 1
+HTTP_RULE_PREEXISTING=$(record_recovery_value "$RECORD/http-rule-preexisting" "$HTTP_RULE_PREEXISTING") || exit 1
+HTTP_RULE_ADDED_BY_CHANGE=$(record_recovery_value "$RECORD/http-rule-added" "$HTTP_RULE_ADDED_BY_CHANGE") || exit 1
+PRIOR_INCOMING_POLICY=$(record_recovery_value "$RECORD/prior-incoming-policy" "$PRIOR_INCOMING_POLICY") || exit 1
+PRIOR_OUTGOING_POLICY=$(record_recovery_value "$RECORD/prior-outgoing-policy" "$PRIOR_OUTGOING_POLICY") || exit 1
+UFW_WAS_ACTIVE=$(record_recovery_value "$RECORD/ufw-was-active" "$UFW_WAS_ACTIVE") || exit 1
+for value in "$SSH_RULE_PREEXISTING" "$TLS_RULE_PREEXISTING" "$HTTP_RULE_PREEXISTING" "$HTTP_RULE_ADDED_BY_CHANGE" "$UFW_WAS_ACTIVE"; do
+  case "$value" in
+    yes|no) ;;
+    *) echo 'missing or invalid UFW recovery record' >&2; exit 1 ;;
+  esac
+done
+for value in "$PRIOR_INCOMING_POLICY" "$PRIOR_OUTGOING_POLICY"; do
+  case "$value" in
+    allow|deny|reject) ;;
+    *) echo 'missing or invalid UFW default-policy recovery record' >&2; exit 1 ;;
+  esac
+done
 
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
-if [[ "$SSH_RULE_PREEXISTING" = 'no' ]]; then
-  sudo ufw allow from ADMIN_CIDR to any port SSH_PORT proto tcp comment 'staging-admin-ssh'
-fi
-if [[ "$TLS_RULE_PREEXISTING" = 'no' ]]; then
-  sudo ufw allow 443/tcp comment 'staging-tls-ingress'
-fi
+# Desired-rule application is idempotent; UFW skips exact duplicates. This lets
+# a retry finish remaining steps without mistaking partial progress for the
+# original pre-change state.
+sudo ufw allow from ADMIN_CIDR to any port SSH_PORT proto tcp comment 'staging-admin-ssh'
+sudo ufw allow 443/tcp comment 'staging-tls-ingress'
 # Add 80/tcp only when required for ACME HTTP-01 or an approved redirect, only
 # when it did not pre-exist, and only after recording HTTP_RULE_ADDED_BY_CHANGE=yes:
 # sudo ufw allow 80/tcp comment 'staging-http-redirect-acme'
@@ -258,6 +296,14 @@ for value in "$PRIOR_INCOMING_POLICY" "$PRIOR_OUTGOING_POLICY"; do
     *) echo 'missing or invalid UFW default-policy recovery record' >&2; exit 1 ;;
   esac
 done
+if ! sudo ufw default "$PRIOR_INCOMING_POLICY" incoming; then
+  echo 'failed to restore prior UFW incoming default; stopping rollback' >&2
+  exit 1
+fi
+if ! sudo ufw default "$PRIOR_OUTGOING_POLICY" outgoing; then
+  echo 'failed to restore prior UFW outgoing default; stopping rollback' >&2
+  exit 1
+fi
 if [[ "$SSH_RULE_PREEXISTING" = 'no' ]]; then
   sudo ufw delete allow from ADMIN_CIDR to any port SSH_PORT proto tcp
 fi
@@ -266,14 +312,6 @@ if [[ "$TLS_RULE_PREEXISTING" = 'no' ]]; then
 fi
 if [[ "$HTTP_RULE_ADDED_BY_CHANGE" = 'yes' && "$HTTP_RULE_PREEXISTING" = 'no' ]]; then
   sudo ufw delete allow 80/tcp
-fi
-if ! sudo ufw default "$PRIOR_INCOMING_POLICY" incoming; then
-  echo 'failed to restore prior UFW incoming default; stopping rollback' >&2
-  exit 1
-fi
-if ! sudo ufw default "$PRIOR_OUTGOING_POLICY" outgoing; then
-  echo 'failed to restore prior UFW outgoing default; stopping rollback' >&2
-  exit 1
 fi
 if [[ "$UFW_WAS_ACTIVE" = 'yes' ]]; then
   if ! sudo ufw --force enable; then
