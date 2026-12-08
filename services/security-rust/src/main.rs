@@ -387,6 +387,7 @@ fn configured_state() -> Result<AppState, &'static str> {
         env::var(AUTH_ENV).map_err(|_| "required authentication configuration is missing")?;
     let token = validate_token(&token)?;
     let admin_token = match env::var(ADMIN_AUTH_ENV) {
+        Ok(value) if value.is_empty() => None,
         Ok(value) => Some(validate_token(&value)?),
         Err(env::VarError::NotPresent) => None,
         Err(_) => return Err("admin authentication configuration is invalid"),
@@ -451,7 +452,18 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    let address = SocketAddr::from(([127, 0, 0, 1], port));
+    let host = env::var("VERIFORGE_SECURITY_HOST").unwrap_or_else(|_| "127.0.0.1".to_owned());
+    let host = host
+        .strip_prefix('[')
+        .and_then(|host| host.strip_suffix(']'))
+        .unwrap_or(&host);
+    let address = host
+        .parse::<std::net::IpAddr>()
+        .map(|ip| SocketAddr::new(ip, port))
+        .unwrap_or_else(|_| {
+        eprintln!("security gateway configuration error: VERIFORGE_SECURITY_HOST must be a valid IPv4 or IPv6 address");
+        std::process::exit(1);
+    });
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .unwrap_or_else(|error| {

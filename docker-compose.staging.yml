@@ -1,0 +1,110 @@
+name: ${COMPOSE_PROJECT_NAME:-veriforge-staging}
+
+services:
+  platform:
+    build:
+      args:
+        VCS_REF: ${VCS_REF:-unknown}
+      context: ./services/platform-go
+    environment:
+      VERIFORGE_PLATFORM_PORT: "8080"
+      VERIFORGE_PLATFORM_AUTH_MODE: "enforced"
+      VERIFORGE_PLATFORM_AUTH_IDENTITIES: "${VERIFORGE_PLATFORM_AUTH_IDENTITIES:?set VERIFORGE_PLATFORM_AUTH_IDENTITIES in the staging environment}"
+    expose: ["8080"]
+    networks: [platform_net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+
+  ai:
+    build:
+      args:
+        VCS_REF: ${VCS_REF:-unknown}
+      context: ./services/ai-python
+    environment:
+      VERIFORGE_AI_HOST: "0.0.0.0"
+      VERIFORGE_AI_PORT: "8090"
+      VERIFORGE_LOG_LEVEL: "INFO"
+    expose: ["8090"]
+    networks: [ai_net]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+
+  security:
+    build:
+      args:
+        VCS_REF: ${VCS_REF:-unknown}
+      context: .
+      dockerfile: services/security-rust/Dockerfile
+    environment:
+      VERIFORGE_SECURITY_HOST: "0.0.0.0"
+      VERIFORGE_SECURITY_PORT: "8091"
+      VERIFORGE_SECURITY_TOKEN: "${VERIFORGE_SECURITY_TOKEN:?set VERIFORGE_SECURITY_TOKEN in the staging environment}"
+      VERIFORGE_SECURITY_ADMIN_TOKEN: "${VERIFORGE_SECURITY_ADMIN_TOKEN-}"
+    expose: ["8091"]
+    networks: [security_net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8091/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    # Do not automatically restore a token that may have been revoked in-process.
+    restart: "no"
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+
+  dashboard:
+    build:
+      args:
+        VCS_REF: ${VCS_REF:-unknown}
+      context: ./apps/dashboard
+    depends_on:
+      platform: {condition: service_healthy}
+      ai: {condition: service_healthy}
+      security: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8088}:8080"
+    networks: [dashboard_net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  platform_net: {internal: true}
+  ai_net: {internal: true}
+  security_net: {internal: true}
+  # Keep this network non-internal so Docker programs the loopback host-port
+  # publication for the dashboard. Backend-only networks remain internal.
+  dashboard_net: {}
