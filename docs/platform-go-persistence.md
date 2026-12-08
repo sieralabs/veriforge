@@ -1,0 +1,46 @@
+# Platform Go persistence and queue contract
+
+## Scope
+
+`services/platform-go` supports two explicit queue backends. `NewOrchestrator` is process-local and bounded by the configured tenant admission quota at HTTP boundaries; it is suitable for dogfood and readiness/integration harnesses but loses queued state on process exit. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or requires a database.
+
+## Lifecycle contract
+
+- `MaxJobs` is a hard admission bound over retained records for the persistent backend. A full queue returns `queue is full`; idempotent replay of an existing key remains safe.
+- Every configured HTTP submission path, including native GitHub webhooks, reserves the same authenticated/configured tenant quota before admission. A missing webhook tenant binding or exhausted quota fails closed with `403`; no webhook path bypasses admission or creates an unbounded queue. Reservation is rolled back if queue persistence or submission fails.
+- `Claim(jobID)` moves `queued -> running`, increments attempts and returns a generation token.
+- `Complete` and `Fail` require the current generation token. A stale worker receives `stale generation token` and cannot publish after restart, cancellation, or retry.
+- Restart recovery converts `running` records to `queued` and increments generation. This is at-least-once execution: callers must make downstream effects idempotent.
+- Retry is only allowed from `failed` and is bounded by `RetryPolicy.MaxAttempts`. Retry advances generation before a new claim.
+- Cancellation is terminal from `queued` or `running`; completed and cancelled records are eligible for retention cleanup. Failed records remain until explicitly retained/retried so failure evidence is not silently discarded.
+- `Retention == 0` disables cleanup. Positive retention removes terminal records at the next mutation after their `updated_at` cutoff and removes associated idempotency keys.
+
+## Snapshot schema and migration proposal
+
+The current file format is versioned and intentionally small:
+
+```json
+{
+  "schema_version": 1,
+  "jobs": {
+    "job-1": {
+      "job": {"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"},
+      "state":"queued",
+      "attempts":0,
+      "fingerprint":"sha256...",
+      "generation":0,
+      "updated_at":"2026-12-07T00:00:00Z"
+    }
+  },
+  "idempotency": {"request-1":"job-1"}
+}
+```
+
+Schema changes must be additive where possible. On a breaking change, add a migration function keyed by `schema_version`, write a new temporary file, fsync it, rename it over the old snapshot, and only then acknowledge the mutation. Unknown versions fail closed; operators should restore the prior snapshot or run an explicit offline migration. A future SQL adapter should implement the same lifecycle semantics with a jobs table, an idempotency-key unique index, a generation column, and a migration table; database availability must remain an explicit deployment choice.
+
+## Integration points
+
+- Production bootstrap wires `NewPersistentOrchestrator` when `VERIFORGE_PLATFORM_STATE_PATH` is set; `VERIFORGE_PLATFORM_MAX_JOBS` (default `1000`) and `VERIFORGE_PLATFORM_RETENTION` (a Go duration, default `0`) tune the file-backed queue. Without the explicit state path, startup uses `NewOrchestrator` and retains the process-local queue for dogfood compatibility. `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` (default `100`) applies to both backends and to both authenticated API and configured webhook admission.
+- Worker code should use `Claim`, pass the returned token to `Complete`/`Fail`, and treat stale-token errors as non-publishable work.
+- The repository exposes the orchestrator lifecycle contract but does not ship a worker/consumer. Deployments must provide a consumer that claims queued jobs and reports terminal state using the generation token; `202` means admitted (`queued`), not executed.
+- Expose queue-full and stale-token errors through the existing structured error envelope when HTTP worker/admin routes are added. Authentication, repository allowlisting, webhook tenant binding, and quota exhaustion remain fail-closed deployment configuration requirements; they are enforced before queue admission rather than delegated to an unbounded downstream queue.
