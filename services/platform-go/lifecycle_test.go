@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 )
 
 func testJob() ReviewJob {
@@ -86,6 +87,30 @@ func TestCancellation(t *testing.T) {
 	}
 	if err := o.Cancel("job-1"); err == nil {
 		t.Fatal("cancel should be terminal")
+	}
+}
+
+func TestBoundedInMemoryQueuePrunesTerminalRecordsAndReplaysBeforeAdmission(t *testing.T) {
+	o := NewBoundedOrchestrator(RetryPolicy{}, 1, time.Hour)
+	if _, _, err := o.SubmitOwned(testJob(), "bounded-key", "tenant-a"); err != nil {
+		t.Fatal(err)
+	}
+	if result, duplicate, err := o.SubmitOwned(testJob(), "bounded-key", "tenant-a"); err != nil || !duplicate || result.JobID != "job-1" {
+		t.Fatalf("duplicate at capacity = %#v, %v, %v", result, duplicate, err)
+	}
+	second := testJob()
+	second.JobID = "job-2"
+	if _, _, err := o.SubmitOwned(second, "second-key", "tenant-a"); err == nil {
+		t.Fatal("bounded in-memory queue accepted over capacity")
+	}
+	if err := o.Cancel("job-1"); err != nil {
+		t.Fatal(err)
+	}
+	o.mu.Lock()
+	o.jobs["job-1"].updatedAt = time.Now().Add(-2 * time.Hour).UTC()
+	o.mu.Unlock()
+	if _, _, err := o.SubmitOwned(second, "second-key", "tenant-a"); err != nil {
+		t.Fatalf("expired terminal record was not pruned before admission: %v", err)
 	}
 }
 

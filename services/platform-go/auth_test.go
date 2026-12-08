@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -46,7 +45,7 @@ func TestAuthzDeniesMissingWrongTenantAndReviewerCancel(t *testing.T) {
 	cross.Header.Set("X-Veriforge-Tenant", "tenant-b")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, cross)
-	if rec.Code != http.StatusForbidden {
+	if rec.Code != http.StatusNotFound {
 		t.Fatalf("cross-tenant read = %d", rec.Code)
 	}
 	reviewer := httptest.NewRequest(http.MethodPost, "/v1/reviews/job-auth/cancel", nil)
@@ -56,6 +55,44 @@ func TestAuthzDeniesMissingWrongTenantAndReviewerCancel(t *testing.T) {
 	h.ServeHTTP(rec, reviewer)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("reviewer cancel = %d", rec.Code)
+	}
+}
+
+func TestJobExistenceIsNotDisclosedBeforeAuthorization(t *testing.T) {
+	a, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{
+		{Token: "owner-secret", Principal: Principal{ID: "owner", TenantID: "tenant-a", Repository: "org/repo", Role: RoleOwner}},
+		{Token: "other-secret", Principal: Principal{ID: "other", TenantID: "tenant-b", Repository: "org/repo", Role: RoleOwner}},
+	}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHandlerWithAuthorizer(a)
+	submit := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(`{"job_id":"hidden-job","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`))
+	submit.Header.Set("Authorization", "Bearer owner-secret")
+	submit.Header.Set("X-Veriforge-Tenant", "tenant-a")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, submit)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("submit = %d", rec.Code)
+	}
+
+	for _, methodPath := range [][2]string{{http.MethodGet, "/v1/reviews/hidden-job"}, {http.MethodGet, "/v1/reviews/missing-job"}, {http.MethodPost, "/v1/reviews/hidden-job/cancel"}, {http.MethodPost, "/v1/reviews/missing-job/cancel"}} {
+		req := httptest.NewRequest(methodPath[0], methodPath[1], nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("anonymous %s %s = %d, want uniform 403", methodPath[0], methodPath[1], rec.Code)
+		}
+	}
+	for _, id := range []string{"hidden-job", "missing-job"} {
+		req := httptest.NewRequest(http.MethodGet, "/v1/reviews/"+id, nil)
+		req.Header.Set("Authorization", "Bearer other-secret")
+		req.Header.Set("X-Veriforge-Tenant", "tenant-b")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("cross-tenant read %s = %d, want uniform 404", id, rec.Code)
+		}
 	}
 }
 
@@ -146,14 +183,27 @@ func TestConcurrentQuotaReservationAllowsOnlyOneSubmit(t *testing.T) {
 	}
 }
 
-func TestIdempotencyReplayCannotCrossTenant(t *testing.T) {
+func TestTenantIdempotencyKeysAreNamespaced(t *testing.T) {
 	o := NewOrchestrator(RetryPolicy{})
-	job := testJob()
-	if _, duplicate, err := o.SubmitOwned(job, "tenant-key", "tenant-a"); err != nil || duplicate {
+	first := testJob()
+	if _, duplicate, err := o.SubmitOwned(first, "tenant-key", "tenant-a"); err != nil || duplicate {
 		t.Fatalf("initial owned submit = duplicate %v err %v", duplicate, err)
 	}
-	if _, duplicate, err := o.SubmitOwned(job, "tenant-key", "tenant-b"); !errors.Is(err, errTenantOwnership) || duplicate {
-		t.Fatalf("cross-tenant replay = duplicate %v err %v", duplicate, err)
+	second := testJob()
+	second.JobID = "job-tenant-b"
+	if result, duplicate, err := o.SubmitOwned(second, "tenant-key", "tenant-b"); err != nil || duplicate || result.JobID != second.JobID {
+		t.Fatalf("other tenant submit = %#v duplicate %v err %v", result, duplicate, err)
+	}
+	if _, duplicate, err := o.SubmitOwned(first, "tenant-key", "tenant-a"); err != nil || !duplicate {
+		t.Fatalf("same-tenant replay = duplicate %v err %v", duplicate, err)
+	}
+	conflicting := first
+	conflicting.Mode = "qa"
+	if _, duplicate, err := o.SubmitOwned(conflicting, "tenant-key", "tenant-a"); err == nil || duplicate {
+		t.Fatalf("same-tenant conflicting replay = duplicate %v err %v", duplicate, err)
+	}
+	if _, duplicate, err := o.SubmitOwned(first, "tenant-key", "tenant-b"); err == nil || duplicate {
+		t.Fatalf("cross-tenant job id collision was accepted: duplicate %v err %v", duplicate, err)
 	}
 }
 

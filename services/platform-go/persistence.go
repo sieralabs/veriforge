@@ -13,10 +13,11 @@ import (
 const lifecycleSchemaVersion = 1
 
 type persistedLifecycle struct {
-	SchemaVersion int                         `json:"schema_version"`
-	Jobs          map[string]*reviewRecordDTO `json:"jobs"`
-	Idempotency   map[string]string           `json:"idempotency"`
-	Owners        map[string]string           `json:"owners,omitempty"`
+	SchemaVersion  int                         `json:"schema_version"`
+	Jobs           map[string]*reviewRecordDTO `json:"jobs"`
+	Idempotency    map[string]string           `json:"idempotency"`
+	Owners         map[string]string           `json:"owners,omitempty"`
+	NextGeneration uint64                      `json:"next_generation,omitempty"`
 }
 
 type reviewRecordDTO struct {
@@ -55,6 +56,12 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	if snapshot.SchemaVersion != lifecycleSchemaVersion {
 		return fmt.Errorf("unsupported lifecycle schema version %d", snapshot.SchemaVersion)
 	}
+	o.nextGeneration = snapshot.NextGeneration
+	for _, dto := range snapshot.Jobs {
+		if dto != nil && dto.Generation > o.nextGeneration {
+			o.nextGeneration = dto.Generation
+		}
+	}
 	for id, dto := range snapshot.Jobs {
 		if dto == nil || dto.Job.JobID != id {
 			return fmt.Errorf("invalid lifecycle record %q", id)
@@ -62,7 +69,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		r := &reviewRecord{job: dto.Job, state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt}
 		if r.state == StateRunning {
 			r.state = StateQueued
-			r.generation++
+			r.generation = o.advanceGenerationLocked()
 			r.updatedAt = s.now()
 		}
 		o.jobs[id] = r
@@ -82,7 +89,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 }
 
 func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
-	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners))}
+	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration}
 	for id, r := range o.jobs {
 		snapshot.Jobs[id] = &reviewRecordDTO{Job: r.job, State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt}
 	}
@@ -134,13 +141,15 @@ func (o *Orchestrator) persistLocked() error {
 }
 
 func (o *Orchestrator) pruneLocked() {
-	if o.store == nil || o.store.options.Retention <= 0 {
+	retention := o.terminalRetention()
+	if retention <= 0 {
 		return
 	}
-	cutoff := o.store.now().Add(-o.store.options.Retention)
+	cutoff := o.now().Add(-retention)
 	for id, r := range o.jobs {
 		if (r.state == StateCompleted || r.state == StateCancelled) && !r.updatedAt.After(cutoff) {
 			delete(o.jobs, id)
+			delete(o.owners, id)
 			for key, mappedID := range o.idempotency {
 				if mappedID == id {
 					delete(o.idempotency, key)
@@ -163,19 +172,14 @@ func (o *Orchestrator) Claim(jobID string) (ReviewJob, uint64, error) {
 	if r.state != StateQueued {
 		return ReviewJob{}, 0, errors.New("job is not queued")
 	}
-	if o.store != nil && o.store.options.MaxJobs < len(o.jobs) {
-		return ReviewJob{}, 0, errors.New("queue limit exceeded")
-	}
+	backup := o.captureMemoryLocked()
 	r.state = StateRunning
 	r.attempts++
-	r.generation++
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	} else {
-		r.updatedAt = time.Now().UTC()
-	}
+	r.generation = o.advanceGenerationLocked()
+	r.updatedAt = o.now()
 	if o.store != nil {
 		if err := o.persistLocked(); err != nil {
+			o.restoreMemoryLocked(backup)
 			return ReviewJob{}, 0, err
 		}
 	}
@@ -192,14 +196,15 @@ func (o *Orchestrator) finishWithGeneration(jobID string, generation uint64, sta
 	if r.state != StateRunning || r.generation != generation {
 		return errors.New("stale generation token")
 	}
+	backup := o.captureMemoryLocked()
 	r.state = state
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	} else {
-		r.updatedAt = time.Now().UTC()
-	}
+	r.updatedAt = o.now()
 	o.pruneLocked()
-	return o.persistLocked()
+	if err := o.persistLocked(); err != nil {
+		o.restoreMemoryLocked(backup)
+		return err
+	}
+	return nil
 }
 
 func (o *Orchestrator) Complete(jobID string, generation uint64) error {

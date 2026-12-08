@@ -26,6 +26,19 @@ func TestMetricsLatencyObservationsAreBoundedToNewestValues(t *testing.T) {
 	}
 }
 
+func TestMetricsOmitsUnimplementedStateCounters(t *testing.T) {
+	snapshot := NewMetrics().Snapshot()
+	if _, ok := snapshot["queue_depth"]; ok {
+		t.Fatal("unimplemented queue_depth metric was published")
+	}
+	if _, ok := snapshot["audit_events"]; ok {
+		t.Fatal("unimplemented audit_events metric was published")
+	}
+	if snapshot["request_count"] != float64(0) || snapshot["failure_count"] != float64(0) {
+		t.Fatalf("working counters missing from snapshot: %#v", snapshot)
+	}
+}
+
 func TestStructuredLogRedactsFieldsByConstruction(t *testing.T) {
 	var output bytes.Buffer
 	originalWriter := log.Writer()

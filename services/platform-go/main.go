@@ -19,6 +19,8 @@ import (
 )
 
 const maxReviewBodyBytes int64 = 1 << 20
+const defaultInMemoryMaxJobs = 1024
+const defaultInMemoryTerminalRetention = 24 * time.Hour
 
 var platformMetrics = NewMetrics()
 
@@ -86,12 +88,15 @@ type reviewRecord struct {
 	updatedAt   time.Time
 }
 type Orchestrator struct {
-	mu          sync.RWMutex
-	jobs        map[string]*reviewRecord
-	idempotency map[string]string
-	owners      map[string]string
-	retry       RetryPolicy
-	store       *fileLifecycleStore
+	mu              sync.RWMutex
+	jobs            map[string]*reviewRecord
+	idempotency     map[string]string
+	owners          map[string]string
+	retry           RetryPolicy
+	store           *fileLifecycleStore
+	nextGeneration  uint64
+	memoryMaxJobs   int
+	memoryRetention time.Duration
 }
 
 var errTenantQuotaExceeded = errors.New("tenant quota exceeded")
@@ -99,6 +104,73 @@ var errTenantOwnership = errors.New("job belongs to a different tenant")
 
 func NewOrchestrator(policy RetryPolicy) *Orchestrator {
 	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), retry: policy.normalize(), store: nil}
+}
+
+func NewBoundedOrchestrator(policy RetryPolicy, maxJobs int, retention time.Duration) *Orchestrator {
+	o := NewOrchestrator(policy)
+	o.memoryMaxJobs = maxJobs
+	o.memoryRetention = retention
+	return o
+}
+
+func (o *Orchestrator) maxJobs() int {
+	if o.store != nil {
+		return o.store.options.MaxJobs
+	}
+	return o.memoryMaxJobs
+}
+
+func (o *Orchestrator) terminalRetention() time.Duration {
+	if o.store != nil {
+		return o.store.options.Retention
+	}
+	return o.memoryRetention
+}
+
+func (o *Orchestrator) now() time.Time {
+	if o.store != nil {
+		return o.store.now()
+	}
+	return time.Now().UTC()
+}
+
+func (o *Orchestrator) advanceGenerationLocked() uint64 {
+	o.nextGeneration++
+	return o.nextGeneration
+}
+
+type orchestratorMemory struct {
+	jobs           map[string]*reviewRecord
+	idempotency    map[string]string
+	owners         map[string]string
+	nextGeneration uint64
+}
+
+func (o *Orchestrator) captureMemoryLocked() orchestratorMemory {
+	memory := orchestratorMemory{
+		jobs:           make(map[string]*reviewRecord, len(o.jobs)),
+		idempotency:    make(map[string]string, len(o.idempotency)),
+		owners:         make(map[string]string, len(o.owners)),
+		nextGeneration: o.nextGeneration,
+	}
+	for id, record := range o.jobs {
+		copy := *record
+		memory.jobs[id] = &copy
+	}
+	for key, id := range o.idempotency {
+		memory.idempotency[key] = id
+	}
+	for id, tenant := range o.owners {
+		memory.owners[id] = tenant
+	}
+	return memory
+}
+
+func (o *Orchestrator) restoreMemoryLocked(memory orchestratorMemory) {
+	o.jobs = memory.jobs
+	o.idempotency = memory.idempotency
+	o.owners = memory.owners
+	o.nextGeneration = memory.nextGeneration
 }
 
 // PersistenceOptions bounds the durable queue and controls terminal-job cleanup.
@@ -148,16 +220,19 @@ func (o *Orchestrator) transition(jobID string, to JobState) error {
 	if r.state == StateFailed && to == StateQueued && !o.retry.CanRetry(r.attempts) {
 		return errors.New("retry is not allowed")
 	}
+	backup := o.captureMemoryLocked()
 	if to == StateRunning {
 		r.attempts++
-		r.generation++
+		r.generation = o.advanceGenerationLocked()
 	}
 	r.state = to
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	}
+	r.updatedAt = o.now()
 	o.pruneLocked()
-	return o.persistLocked()
+	if err := o.persistLocked(); err != nil {
+		o.restoreMemoryLocked(backup)
+		return err
+	}
+	return nil
 }
 
 func (o *Orchestrator) Submit(job ReviewJob, key string) (ReviewResult, bool, error) {
@@ -165,10 +240,10 @@ func (o *Orchestrator) Submit(job ReviewJob, key string) (ReviewResult, bool, er
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.pruneLocked()
-	return o.submitLocked(job, key, fingerprint, "", nil)
+	return o.submitLocked(job, key, fingerprint, "", nil, nil)
 }
 
-func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error) (ReviewResult, bool, error) {
+func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error, release func()) (ReviewResult, bool, error) {
 	if key != "" {
 		if existingID, ok := o.idempotency[key]; ok {
 			r := o.jobs[existingID]
@@ -190,18 +265,17 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	if _, exists := o.jobs[job.JobID]; exists {
 		return ReviewResult{}, false, errors.New("job_id already exists")
 	}
-	if o.store != nil && len(o.jobs) >= o.store.options.MaxJobs {
+	if maxJobs := o.maxJobs(); maxJobs > 0 && len(o.jobs) >= maxJobs {
 		return ReviewResult{}, false, errors.New("queue is full")
 	}
+	reserved := false
 	if reserve != nil {
 		if err := reserve(); err != nil {
 			return ReviewResult{}, false, err
 		}
+		reserved = true
 	}
-	r := &reviewRecord{job: job, state: StateQueued, fingerprint: fingerprint}
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	}
+	r := &reviewRecord{job: job, state: StateQueued, fingerprint: fingerprint, updatedAt: o.now()}
 	o.jobs[job.JobID] = r
 	if tenant != "" {
 		o.owners[job.JobID] = tenant
@@ -214,6 +288,9 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		delete(o.owners, job.JobID)
 		if key != "" {
 			delete(o.idempotency, key)
+		}
+		if reserved && release != nil {
+			release()
 		}
 		return ReviewResult{}, false, err
 	}
@@ -240,12 +317,15 @@ func (o *Orchestrator) Retry(jobID string) error {
 	if r.state != StateFailed || !o.retry.CanRetry(r.attempts) {
 		return errors.New("retry is not allowed")
 	}
+	backup := o.captureMemoryLocked()
 	r.state = StateQueued
-	if o.store != nil {
-		r.generation++
-		r.updatedAt = o.store.now()
+	r.generation = o.advanceGenerationLocked()
+	r.updatedAt = o.now()
+	if err := o.persistLocked(); err != nil {
+		o.restoreMemoryLocked(backup)
+		return err
 	}
-	return o.persistLocked()
+	return nil
 }
 func (o *Orchestrator) Attempts(jobID string) (int, bool) {
 	o.mu.RLock()
@@ -350,6 +430,8 @@ func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFun
 		}
 		result, duplicate, err := o.SubmitOwnedWithReservation(job, strings.TrimSpace(r.Header.Get("Idempotency-Key")), r.Header.Get("X-Veriforge-Tenant"), func() bool {
 			return authorizer.Reserve(principal, "review_submit", r.Header.Get("X-Veriforge-Tenant"), job.Repository)
+		}, func() {
+			authorizer.Release(r.Header.Get("X-Veriforge-Tenant"))
 		})
 		if errors.Is(err, errTenantQuotaExceeded) || errors.Is(err, errTenantOwnership) {
 			writeDenied(w)
@@ -373,17 +455,18 @@ func cancelHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_job_id", "job id is required")
 			return
 		}
-		job, exists := o.job(id)
-		if !exists {
-			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
-			return
-		}
-		ownerTenant, _ := o.owner(id)
-		if ownerTenant != r.Header.Get("X-Veriforge-Tenant") {
+		principal, authenticated := authorizer.Authenticate(r)
+		if !authenticated {
 			writeDenied(w)
 			return
 		}
-		if _, ok := requireAuthorization(authorizer, "review_cancel", r, r.Header.Get("X-Veriforge-Tenant"), job.Repository); !ok {
+		job, exists := o.job(id)
+		ownerTenant, _ := o.owner(id)
+		if !exists || ownerTenant != r.Header.Get("X-Veriforge-Tenant") {
+			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
+			return
+		}
+		if !authorizer.Authorize(principal, "review_cancel", r.Header.Get("X-Veriforge-Tenant"), job.Repository) {
 			writeDenied(w)
 			return
 		}
@@ -406,18 +489,19 @@ func reviewStatusHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFu
 			writeError(w, http.StatusBadRequest, "invalid_job_id", "job id is required")
 			return
 		}
-		result, ok := o.Get(id)
-		if !ok {
-			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
-			return
-		}
-		ownerTenant, _ := o.owner(id)
-		if ownerTenant != r.Header.Get("X-Veriforge-Tenant") {
+		principal, authenticated := authorizer.Authenticate(r)
+		if !authenticated {
 			writeDenied(w)
 			return
 		}
-		job, _ := o.job(id)
-		if _, ok := requireAuthorization(authorizer, "review_read", r, r.Header.Get("X-Veriforge-Tenant"), job.Repository); !ok {
+		result, exists := o.Get(id)
+		job, jobExists := o.job(id)
+		ownerTenant, _ := o.owner(id)
+		if !exists || !jobExists || ownerTenant != r.Header.Get("X-Veriforge-Tenant") {
+			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
+			return
+		}
+		if !authorizer.Authorize(principal, "review_read", r.Header.Get("X-Veriforge-Tenant"), job.Repository) {
 			writeDenied(w)
 			return
 		}
@@ -433,25 +517,33 @@ func (o *Orchestrator) job(jobID string) (ReviewJob, bool) {
 	}
 	return r.job, true
 }
+func tenantIdempotencyKey(tenant, key string) string {
+	if key == "" || tenant == "" {
+		return key
+	}
+	return strconv.Itoa(len(tenant)) + ":" + tenant + key
+}
+
 func (o *Orchestrator) SubmitOwned(job ReviewJob, key, tenant string) (ReviewResult, bool, error) {
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.pruneLocked()
-	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil)
+	result, duplicate, err := o.submitLocked(job, tenantIdempotencyKey(tenant, key), fingerprint, tenant, nil, nil)
 	return result, duplicate, err
 }
 
-func (o *Orchestrator) SubmitOwnedWithReservation(job ReviewJob, key, tenant string, reserve func() bool) (ReviewResult, bool, error) {
+func (o *Orchestrator) SubmitOwnedWithReservation(job ReviewJob, key, tenant string, reserve func() bool, release func()) (ReviewResult, bool, error) {
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, func() error {
+	o.pruneLocked()
+	result, duplicate, err := o.submitLocked(job, tenantIdempotencyKey(tenant, key), fingerprint, tenant, func() error {
 		if reserve == nil || reserve() {
 			return nil
 		}
 		return errTenantQuotaExceeded
-	})
+	}, release)
 	return result, duplicate, err
 }
 func (o *Orchestrator) owner(jobID string) (string, bool) {
@@ -469,7 +561,7 @@ func (o *Orchestrator) delete(jobID string) {
 
 func newHandlerWithAuthorizer(authorizer *Authorizer) http.Handler {
 	mux := http.NewServeMux()
-	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	o := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 3}, defaultInMemoryMaxJobs, defaultInMemoryTerminalRetention)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
 	})
