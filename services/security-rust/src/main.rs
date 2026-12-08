@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post},
     Router,
 };
-use rand::{rngs::OsRng, RngCore};
+use rand::{rngs::SysRng, TryRng};
 use serde::{Deserialize, Serialize};
 use std::{
     env,
@@ -285,7 +285,9 @@ fn record_audit(state: &AppState, event: &'static str, headers: &HeaderMap) {
 
 fn generate_token() -> String {
     let mut bytes = [0_u8; 32];
-    OsRng.fill_bytes(&mut bytes);
+    SysRng
+        .try_fill_bytes(&mut bytes)
+        .expect("operating system randomness failed");
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
