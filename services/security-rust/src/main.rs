@@ -154,8 +154,11 @@ async fn validate(
     json: Result<Json<ValidateRequest>, JsonRejection>,
 ) -> Result<Json<ValidateResponse>, ApiError> {
     let authorization_id = authenticate_with_failure_limit(&headers, &state)?;
-    check_rate_limit(&state.validation_aggregate_rate_limit)?;
-    check_keyed_rate_limit(&state.validation_rate_limit, authorization_id)?;
+    check_validation_rate_limits(
+        &state.validation_aggregate_rate_limit,
+        &state.validation_rate_limit,
+        authorization_id,
+    )?;
     let Json(request) = json.map_err(map_json_rejection)?;
     let reason = validate_command(&request.command);
     Ok(Json(ValidateResponse {
@@ -359,6 +362,38 @@ fn check_rate_limit(limiter: &Mutex<RateLimitState>) -> Result<(), ApiError> {
     if limiter.requests > RATE_LIMIT_REQUESTS {
         return Err(ApiError::RateLimited);
     }
+    Ok(())
+}
+
+fn check_validation_rate_limits(
+    aggregate_limiter: &Mutex<RateLimitState>,
+    keyed_limiter: &Mutex<RateLimitBuckets>,
+    key: u64,
+) -> Result<(), ApiError> {
+    let mut aggregate = aggregate_limiter.lock().expect("rate limit lock poisoned");
+    let mut buckets = keyed_limiter.lock().expect("rate limit lock poisoned");
+    advance_bucket(&mut aggregate);
+    let now = Instant::now();
+    buckets.retain(|_, bucket| now.duration_since(bucket.window_started) < RATE_LIMIT_WINDOW);
+    if !buckets.contains_key(&key) && buckets.len() >= MAX_RATE_LIMIT_BUCKETS {
+        if let Some((oldest_key, _)) = buckets
+            .iter()
+            .min_by_key(|(_, bucket)| bucket.window_started)
+        {
+            let oldest_key = *oldest_key;
+            buckets.remove(&oldest_key);
+        }
+    }
+    let bucket = buckets.entry(key).or_insert(RateLimitState {
+        window_started: now,
+        requests: 0,
+    });
+    advance_bucket(bucket);
+    if aggregate.requests >= RATE_LIMIT_REQUESTS || bucket.requests >= RATE_LIMIT_REQUESTS {
+        return Err(ApiError::RateLimited);
+    }
+    aggregate.requests += 1;
+    bucket.requests += 1;
     Ok(())
 }
 
@@ -808,6 +843,55 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn credential_rate_limit_refusal_does_not_consume_aggregate_budget() {
+        let state = test_state();
+        let authorization_id = authorization_hash(&HeaderMap::from_iter([(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer test-token"),
+        )]));
+        for _ in 0..RATE_LIMIT_REQUESTS {
+            check_keyed_rate_limit(&state.validation_rate_limit, authorization_id).unwrap();
+        }
+        {
+            let mut aggregate = state.validation_aggregate_rate_limit.lock().unwrap();
+            aggregate.window_started = Instant::now() - RATE_LIMIT_WINDOW;
+            aggregate.requests = 0;
+        }
+        let response = app(state.clone())
+            .oneshot(request("/v1/validate", Some("test-token")))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            state
+                .validation_aggregate_rate_limit
+                .lock()
+                .unwrap()
+                .requests,
+            0
+        );
+
+        {
+            let mut buckets = state.validation_rate_limit.lock().unwrap();
+            buckets.get_mut(&authorization_id).unwrap().window_started =
+                Instant::now() - RATE_LIMIT_WINDOW;
+        }
+        let response = app(state.clone())
+            .oneshot(request("/v1/validate", Some("test-token")))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            state
+                .validation_aggregate_rate_limit
+                .lock()
+                .unwrap()
+                .requests,
+            1
+        );
     }
 
     #[test]
