@@ -226,7 +226,7 @@ record_recovery_decision() {
       return 1
     fi
     if [[ "$actual" != "$expected" ]]; then
-      echo "HTTP recovery decision changed from $actual to $expected; use a new approved change identifier" >&2
+      echo "HTTP recovery decision changed from $actual to $expected; roll back the original change identifier and verify restored state before using a new one" >&2
       return 1
     fi
     printf '%s\n' "$actual"
