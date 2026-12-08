@@ -80,9 +80,15 @@ if ! sudo test -e "$RECORD/state"; then
       echo 'SSH recovery copy failed; not overwriting the active drop-in' >&2
       exit 1
     fi
-    printf '%s\n' present | sudo tee "$RECORD/state" >/dev/null
+    if ! printf '%s\n' present | sudo tee "$RECORD/state" >/dev/null; then
+      echo 'SSH recovery state write failed; not overwriting the active drop-in' >&2
+      exit 1
+    fi
   else
-    printf '%s\n' absent | sudo tee "$RECORD/state" >/dev/null
+    if ! printf '%s\n' absent | sudo tee "$RECORD/state" >/dev/null; then
+      echo 'SSH recovery state write failed; not overwriting the active drop-in' >&2
+      exit 1
+    fi
   fi
 fi
 sudo install -d -m 0755 /etc/ssh/sshd_config.d
@@ -168,27 +174,31 @@ case "$CHANGE_ID" in
 esac
 RECORD="/var/backups/veriforge-ufw/${CHANGE_ID}"
 sudo install -d -m 0700 /var/backups/veriforge-ufw "$RECORD"
-if ! sudo test -e "$RECORD/ssh-rule-preexisting"; then
-  printf '%s\n' "$SSH_RULE_PREEXISTING" | sudo tee "$RECORD/ssh-rule-preexisting" >/dev/null
-fi
-if ! sudo test -e "$RECORD/tls-rule-preexisting"; then
-  printf '%s\n' "$TLS_RULE_PREEXISTING" | sudo tee "$RECORD/tls-rule-preexisting" >/dev/null
-fi
-if ! sudo test -e "$RECORD/http-rule-preexisting"; then
-  printf '%s\n' "$HTTP_RULE_PREEXISTING" | sudo tee "$RECORD/http-rule-preexisting" >/dev/null
-fi
-if ! sudo test -e "$RECORD/http-rule-added"; then
-  printf '%s\n' "$HTTP_RULE_ADDED_BY_CHANGE" | sudo tee "$RECORD/http-rule-added" >/dev/null
-fi
-if ! sudo test -e "$RECORD/prior-incoming-policy"; then
-  printf '%s\n' "$PRIOR_INCOMING_POLICY" | sudo tee "$RECORD/prior-incoming-policy" >/dev/null
-fi
-if ! sudo test -e "$RECORD/prior-outgoing-policy"; then
-  printf '%s\n' "$PRIOR_OUTGOING_POLICY" | sudo tee "$RECORD/prior-outgoing-policy" >/dev/null
-fi
-if ! sudo test -e "$RECORD/ufw-was-active"; then
-  printf '%s\n' "$UFW_WAS_ACTIVE" | sudo tee "$RECORD/ufw-was-active" >/dev/null
-fi
+record_recovery_value() {
+  file="$1"
+  expected="$2"
+  if ! sudo test -e "$file"; then
+    if ! printf '%s\n' "$expected" | sudo tee "$file" >/dev/null; then
+      echo "failed to write UFW recovery record $file" >&2
+      return 1
+    fi
+  fi
+  if ! actual=$(sudo cat "$file" 2>/dev/null); then
+    echo "failed to read UFW recovery record $file" >&2
+    return 1
+  fi
+  if [[ "$actual" != "$expected" ]]; then
+    echo "UFW recovery record $file does not match the approved change record" >&2
+    return 1
+  fi
+}
+record_recovery_value "$RECORD/ssh-rule-preexisting" "$SSH_RULE_PREEXISTING" || exit 1
+record_recovery_value "$RECORD/tls-rule-preexisting" "$TLS_RULE_PREEXISTING" || exit 1
+record_recovery_value "$RECORD/http-rule-preexisting" "$HTTP_RULE_PREEXISTING" || exit 1
+record_recovery_value "$RECORD/http-rule-added" "$HTTP_RULE_ADDED_BY_CHANGE" || exit 1
+record_recovery_value "$RECORD/prior-incoming-policy" "$PRIOR_INCOMING_POLICY" || exit 1
+record_recovery_value "$RECORD/prior-outgoing-policy" "$PRIOR_OUTGOING_POLICY" || exit 1
+record_recovery_value "$RECORD/ufw-was-active" "$UFW_WAS_ACTIVE" || exit 1
 
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
@@ -257,12 +267,24 @@ fi
 if [[ "$HTTP_RULE_ADDED_BY_CHANGE" = 'yes' && "$HTTP_RULE_PREEXISTING" = 'no' ]]; then
   sudo ufw delete allow 80/tcp
 fi
-sudo ufw default "$PRIOR_INCOMING_POLICY" incoming
-sudo ufw default "$PRIOR_OUTGOING_POLICY" outgoing
+if ! sudo ufw default "$PRIOR_INCOMING_POLICY" incoming; then
+  echo 'failed to restore prior UFW incoming default; stopping rollback' >&2
+  exit 1
+fi
+if ! sudo ufw default "$PRIOR_OUTGOING_POLICY" outgoing; then
+  echo 'failed to restore prior UFW outgoing default; stopping rollback' >&2
+  exit 1
+fi
 if [[ "$UFW_WAS_ACTIVE" = 'yes' ]]; then
-  sudo ufw --force enable
+  if ! sudo ufw --force enable; then
+    echo 'failed to restore UFW active state' >&2
+    exit 1
+  fi
 else
-  sudo ufw disable
+  if ! sudo ufw disable; then
+    echo 'failed to restore UFW inactive state' >&2
+    exit 1
+  fi
 fi
 # Re-add only previously existing rules if required during incident response.
 ```
