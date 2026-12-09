@@ -642,8 +642,8 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 // whose snapshot was replaced but whose directory sync failed (the
 // durabilityPending flag, set in both the claim and finish paths). When
 // the snapshot was never written (snapshotPending, for example after a
-// sidecar directory sync failure stopped the save before the snapshot
-// stage), the snapshot is persisted first; directory-only confirmation
+// contents-entry directory sync failure stopped the save before the
+// snapshot stage), the snapshot is persisted first; directory-only confirmation
 // is used only once snapshot replacement has completed. Analysis is
 // not rerun and the finish transition is not replayed. It returns true
 // when a record still needs confirmation (or was just confirmed this

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,7 +15,7 @@ import (
 	"time"
 )
 
-const lifecycleSchemaVersion = 2
+const lifecycleSchemaVersion = 3
 
 type persistedLifecycle struct {
 	SchemaVersion  int                         `json:"schema_version"`
@@ -26,9 +27,9 @@ type persistedLifecycle struct {
 }
 
 // reviewRecordDTO is the lifecycle snapshot record. Source excerpts are
-// stored separately (see contentsPathFor) and are not rewritten on every
-// lifecycle-state change; Job below carries the job metadata with its
-// contents stripped. The full job is reattached at load time.
+// stored in independent per-admission entries (see contentsDirFor) and are
+// not rewritten on lifecycle-state changes; Job below carries the job
+// metadata with its contents stripped. The full job is reattached at load.
 type reviewRecordDTO struct {
 	Job         ReviewJob       `json:"job"`
 	Findings    []ReviewFinding `json:"findings,omitempty"`
@@ -46,27 +47,55 @@ type reviewRecordDTO struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 	// ModelStatus persists the AI model_status recorded at completion.
 	ModelStatus string `json:"model_status,omitempty"`
-	// HasContents records whether the job carries excerpts stored in the
-	// contents sidecar. Queued and running jobs need them for dispatch;
-	// terminal jobs keep them only for idempotent replay fingerprinting,
-	// which is reconstructed from the in-memory job at load time.
+	// HasContents records whether the job carries excerpts stored in an
+	// independent contents entry. Queued and running jobs need them for
+	// dispatch; terminal jobs keep them only for idempotent replay
+	// fingerprinting, which is reconstructed from the in-memory job at load.
 	HasContents bool `json:"has_contents,omitempty"`
 }
 
-// persistedContents is the contents sidecar written next to the lifecycle
-// snapshot. Excerpts are immutable for the life of a job (a resubmission
-// with different excerpts is a fingerprint conflict), so they are stored
-// here and written once per job instead of on every state change.
+// persistedContents is the legacy monolithic contents sidecar written by
+// schema 1 and 2 snapshots. It is read only for migration; schema 3 stores
+// each admission's excerpts in an independent immutable entry.
 type persistedContents struct {
 	Contents map[string][]ReviewContentItem `json:"contents"`
 }
 
-// contentsPathFor returns the sidecar path for a snapshot path.
+// persistedContentEntry is one admission's immutable excerpt entry.
+type persistedContentEntry struct {
+	StorageID   string              `json:"storage_id"`
+	AdmissionID uint64              `json:"admission_id"`
+	Contents    []ReviewContentItem `json:"contents"`
+}
+
+// contentsPathFor returns the legacy monolithic sidecar path for a snapshot
+// path. New snapshots never reference it; it is removed after migration.
 func contentsPathFor(snapshotPath string) string {
 	if strings.HasSuffix(snapshotPath, ".json") {
 		return strings.TrimSuffix(snapshotPath, ".json") + ".contents.json"
 	}
 	return snapshotPath + ".contents.json"
+}
+
+// contentsDirFor returns the directory holding independent excerpt entries.
+func contentsDirFor(snapshotPath string) string {
+	if strings.HasSuffix(snapshotPath, ".json") {
+		return strings.TrimSuffix(snapshotPath, ".json") + ".contents"
+	}
+	return snapshotPath + ".contents"
+}
+
+// contentsRefFor derives the immutable entry name for one admission. The
+// storage ID is hashed because it can contain tenant separators and other
+// bytes that are unsafe in a file name; the admission ID distinguishes a
+// later submission that reuses the same storage ID after retention expiry.
+func contentsRefFor(storageID string, admissionID uint64) string {
+	sum := sha256.Sum256([]byte(storageID))
+	return hex.EncodeToString(sum[:]) + fmt.Sprintf("-%016x.json", admissionID)
+}
+
+func (s *fileLifecycleStore) contentsEntryPath(storageID string, admissionID uint64) string {
+	return filepath.Join(s.contentsDir, contentsRefFor(storageID, admissionID))
 }
 
 // jobWithoutContents returns the job metadata persisted in the snapshot.
@@ -76,7 +105,7 @@ func jobWithoutContents(job ReviewJob) ReviewJob {
 	return out
 }
 
-// cloneContentsValue copies a contents slice for the sidecar.
+// cloneContentsValue copies a contents slice for durable storage.
 func cloneContentsValue(in []ReviewContentItem) []ReviewContentItem {
 	if in == nil {
 		return nil
@@ -89,45 +118,18 @@ func cloneContentsValue(in []ReviewContentItem) []ReviewContentItem {
 type fileLifecycleStore struct {
 	path          string
 	contentsPath  string
+	contentsDir   string
 	options       PersistenceOptions
 	syncDirectory func(string) error
-	// contentsWritten tracks which storage IDs already have their
-	// excerpts in the sidecar, so lifecycle-only changes never rewrite
-	// them. Guarded by the orchestrator lock (persistLocked/load run
-	// under it) and seeded at load time.
+	// contentsWritten tracks immutable excerpt entry names already made
+	// durable, keyed by entry file name. Guarded by the orchestrator lock
+	// (persistLocked/load run under it) and seeded at load time.
 	contentsWritten map[string]bool
-	// contentsPendingCleanup tracks storage IDs whose excerpts must be
-	// removed from the sidecar on the next successful rewrite. It is
-	// set when a job is pruned (or an orphan sidecar entry is found at
-	// load) and cleared only after the rewrite succeeds, so a
-	// lifecycle-only save cannot commit the deletion while leaving the
-	// excerpts behind.
-	contentsPendingCleanup map[string]bool
 	// snapshotPending records that the most recent persist attempt did
 	// not complete a full snapshot replacement (including directory
 	// sync). While set, directory-only confirmation is not sufficient
 	// to acknowledge a job: the snapshot must be written first.
 	snapshotPending bool
-	// committedSnapshot is the snapshot most recently made durable by
-	// a fully synced replacement, keyed by storage ID. Load seeds it
-	// from the snapshot on disk; writeSnapshotLocked refreshes it
-	// after each successful replacement (an interim snapshot drops
-	// its excluded IDs). It is the only durable baseline: the
-	// interim snapshot written before excerpt staging is built from
-	// these committed records, never from live values, so it can
-	// never durably admit a submission whose admission has not
-	// committed (if a later stage of the same persist fails
-	// definitively, the caller rolls the admission back in memory,
-	// releasing its quota reservation, and recovery must not
-	// resurrect it) and it can never commit a pending lifecycle
-	// change (such as a cancellation) whose persist later fails and
-	// rolls back. Comparing a live job against this baseline by
-	// admission ID (see sameCommittedAdmission) identifies the exact
-	// admission that committed, so a
-	// replacement reusing a committed storage ID is not mistaken
-	// for the admission that committed under that ID.
-	committedSnapshot map[string]*reviewRecordDTO
-	committedOwners   map[string]string
 	// stateDirCreated records that this process created the state
 	// directory, and stateDirParentSynced that its parent entry has been
 	// synced since. Until the parent sync succeeds, later persists retry
@@ -142,6 +144,7 @@ type fileLifecycleStore struct {
 func (s *fileLifecycleStore) setPathForTest(path string) {
 	s.path = path
 	s.contentsPath = contentsPathFor(path)
+	s.contentsDir = contentsDirFor(path)
 }
 
 func (s *fileLifecycleStore) now() time.Time {
@@ -154,28 +157,12 @@ func (s *fileLifecycleStore) now() time.Time {
 func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
-		// A sidecar can outlive its snapshot (for example when the
-		// first snapshot write never completed). Queue its entries
-		// for cleanup on the next persist so orphaned excerpts are
-		// not retained indefinitely.
-		if s.contentsPath != "" {
-			sidecar, serr := os.ReadFile(s.contentsPath)
-			if serr == nil && len(bytes.TrimSpace(sidecar)) > 0 {
-				var stored persistedContents
-				if jerr := json.Unmarshal(sidecar, &stored); jerr != nil {
-					return fmt.Errorf("decode lifecycle contents: %w", jerr)
-				}
-				s.contentsWritten = make(map[string]bool)
-				s.contentsPendingCleanup = make(map[string]bool)
-				for id := range stored.Contents {
-					s.contentsPendingCleanup[id] = true
-				}
-			} else if serr != nil && !errors.Is(serr, os.ErrNotExist) {
-				return fmt.Errorf("read lifecycle contents: %w", serr)
-			}
-		}
-		s.committedSnapshot = make(map[string]*reviewRecordDTO)
-		s.committedOwners = make(map[string]string)
+		// Without a durable snapshot no entry can be referenced. Remove
+		// interrupted writes opportunistically; a removal failure does
+		// not affect an empty lifecycle and is retried by the first
+		// successful persist.
+		s.contentsWritten = make(map[string]bool)
+		_ = s.cleanupContentsLocked(make(map[string]bool))
 		return nil
 	}
 	if err != nil {
@@ -185,65 +172,79 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	if err := json.Unmarshal(data, &snapshot); err != nil {
 		return fmt.Errorf("decode lifecycle snapshot: %w", err)
 	}
-	if snapshot.SchemaVersion != 1 && snapshot.SchemaVersion != lifecycleSchemaVersion {
+	if snapshot.SchemaVersion < 1 || snapshot.SchemaVersion > lifecycleSchemaVersion {
 		return fmt.Errorf("unsupported lifecycle schema version %d", snapshot.SchemaVersion)
 	}
-	// Schema 1 snapshots embedded excerpts in each record. Read them back
-	// here and rewrite as schema 2 on the next persist (see below).
-	contentsByID := make(map[string][]ReviewContentItem)
-	hasSidecar := false
+
+	// Schema 1 snapshots embedded excerpts in each record. Schema 2 kept
+	// them in the legacy monolithic sidecar. Schema 3 reads independent
+	// immutable entries below.
+	legacyContentsByID := make(map[string][]ReviewContentItem)
 	if snapshot.SchemaVersion == 1 {
 		for id, dto := range snapshot.Jobs {
 			if dto != nil && len(dto.Job.Contents) > 0 {
-				contentsByID[id] = cloneContentsValue(dto.Job.Contents)
+				legacyContentsByID[id] = cloneContentsValue(dto.Job.Contents)
 				dto.Job.Contents = nil
 			}
 		}
-	} else {
-		if s.contentsPath != "" {
-			sidecar, err := os.ReadFile(s.contentsPath)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("read lifecycle contents: %w", err)
+	} else if snapshot.SchemaVersion == 2 && s.contentsPath != "" {
+		sidecar, err := os.ReadFile(s.contentsPath)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("read lifecycle contents: %w", err)
+		}
+		if err == nil && len(bytes.TrimSpace(sidecar)) > 0 {
+			var stored persistedContents
+			if err := json.Unmarshal(sidecar, &stored); err != nil {
+				return fmt.Errorf("decode lifecycle contents: %w", err)
 			}
-			if err == nil && len(bytes.TrimSpace(sidecar)) > 0 {
-				hasSidecar = true
-				var stored persistedContents
-				if err := json.Unmarshal(sidecar, &stored); err != nil {
-					return fmt.Errorf("decode lifecycle contents: %w", err)
-				}
-				contentsByID = stored.Contents
-				if contentsByID == nil {
-					contentsByID = make(map[string][]ReviewContentItem)
-				}
+			legacyContentsByID = stored.Contents
+			if legacyContentsByID == nil {
+				legacyContentsByID = make(map[string][]ReviewContentItem)
 			}
 		}
 	}
+
 	for id, dto := range snapshot.Jobs {
 		if dto == nil || (dto.Job.JobID != id && !strings.HasSuffix(id, "\x00"+dto.Job.JobID)) {
 			return fmt.Errorf("invalid lifecycle record %q", id)
 		}
 		job := dto.Job
-		if snapshot.SchemaVersion == lifecycleSchemaVersion && dto.HasContents {
-			stored, ok := contentsByID[id]
-			if !ok || len(stored) == 0 {
-				return fmt.Errorf("lifecycle record %q has_contents but excerpts are missing from the contents sidecar", id)
+		admissionID := dto.AdmissionID
+		if admissionID == 0 {
+			// Records written before admission IDs existed derive a stable
+			// one from the identity inputs they did persist.
+			admissionID = derivedAdmissionID(dto.Fingerprint, dto.Generation)
+		}
+		legacyContents, hasLegacyContents := legacyContentsByID[id]
+		hasContents := dto.HasContents
+		if snapshot.SchemaVersion == 1 {
+			hasContents = hasLegacyContents
+		}
+		if hasContents {
+			var stored []ReviewContentItem
+			if snapshot.SchemaVersion == lifecycleSchemaVersion {
+				entry, err := s.readContentEntryLocked(id, admissionID)
+				if err != nil {
+					return fmt.Errorf("lifecycle record %q excerpts are unavailable: %w", id, err)
+				}
+				stored = entry.Contents
+			} else {
+				if !hasLegacyContents || len(legacyContents) == 0 {
+					return fmt.Errorf("lifecycle record %q has_contents but excerpts are missing from the contents sidecar", id)
+				}
+				stored = legacyContents
+			}
+			if len(stored) == 0 {
+				return fmt.Errorf("lifecycle record %q has_contents but excerpts are empty", id)
 			}
 			job.Contents = cloneContentsValue(stored)
 			if dto.Fingerprint != "" && jobFingerprint(job) != dto.Fingerprint {
 				return fmt.Errorf("lifecycle record %q excerpts do not match the stored fingerprint", id)
 			}
-		} else if snapshot.SchemaVersion == 1 {
-			if stored, ok := contentsByID[id]; ok {
-				job.Contents = cloneContentsValue(stored)
-				if dto.Fingerprint != "" && jobFingerprint(job) != dto.Fingerprint {
-					return fmt.Errorf("lifecycle record %q excerpts do not match the stored fingerprint", id)
-				}
-			}
 		} else {
-			// Schema 2 records without has_contents carry no excerpts.
 			job.Contents = nil
 		}
-		r := &reviewRecord{job: job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, admissionID: dto.AdmissionID}
+		r := &reviewRecord{job: job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, admissionID: admissionID}
 		if r.state == StateRunning {
 			r.state = StateQueued
 			r.generation++
@@ -270,61 +271,28 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	if snapshot.NextAdmission > o.nextAdmission {
 		o.nextAdmission = snapshot.NextAdmission
 	}
-	// Records written before admission IDs existed carry zero. Derive
-	// a stable ID from their fingerprint and generation (the old
-	// identity inputs, frozen at load) and keep the counter above
-	// every derived value, so no later admission can collide with a
-	// derived one. The next persist writes the derived IDs out.
 	for _, r := range o.jobs {
-		if r.admissionID == 0 {
-			r.admissionID = derivedAdmissionID(r.fingerprint, r.generation)
-		}
 		if r.admissionID >= o.nextAdmission {
 			o.nextAdmission = r.admissionID + 1
 		}
 	}
-	// Seed the written set only when a sidecar actually exists; for a
-	// schema-1 snapshot (no sidecar yet) the migration persist below
-	// stages the excerpts into a new sidecar.
+
 	s.contentsWritten = make(map[string]bool)
-	s.contentsPendingCleanup = make(map[string]bool)
-	// Seed the committed baseline from the records exactly as loaded
-	// (before any retention cleanup persist below rewrites them).
-	s.committedSnapshot = make(map[string]*reviewRecordDTO, len(o.jobs))
-	for id, r := range o.jobs {
-		s.committedSnapshot[id] = committedDTOFor(r)
-	}
-	s.committedOwners = cloneMap(o.owners)
-	staleSidecarEntry := false
-	if hasSidecar {
-		for id := range contentsByID {
-			if r, ok := o.jobs[id]; ok {
-				s.contentsWritten[id] = true
-				if len(r.job.Contents) == 0 {
-					// The sidecar holds excerpts under a storage ID
-					// whose live record carries none (a plain
-					// replacement committed before sidecar cleanup
-					// ran). Load does not attach them; marking the
-					// entry written keeps it eligible for removal
-					// and the startup persist below rewrites the
-					// sidecar without it. The ID is not queued for
-					// cleanup: the pending-cleanup loop skips live
-					// IDs, so that marker alone would never remove
-					// the entry.
-					staleSidecarEntry = true
-				}
-			} else {
-				// Sidecar entries with no lifecycle record are
-				// orphans (for example from a pruned job whose
-				// cleanup never reached disk). Queue them for
-				// removal on the persist below.
-				s.contentsPendingCleanup[id] = true
+	if snapshot.SchemaVersion == lifecycleSchemaVersion {
+		for id, r := range o.jobs {
+			if len(r.job.Contents) > 0 {
+				s.contentsWritten[contentsRefFor(id, r.admissionID)] = true
 			}
 		}
+		// The snapshot just read is durable, so entries it does not
+		// reference are safe to remove before any retention pruning.
+		if err := s.cleanupContentsLocked(referencedContentsForJobs(o.jobs)); err != nil {
+			return fmt.Errorf("clean lifecycle contents: %w", err)
+		}
 	}
-	if o.pruneLocked() || snapshot.SchemaVersion == 1 || len(s.contentsPendingCleanup) > 0 || staleSidecarEntry {
+	if o.pruneLocked() || snapshot.SchemaVersion != lifecycleSchemaVersion {
 		if err := o.persistLocked(); err != nil {
-			return fmt.Errorf("persist lifecycle retention cleanup: %w", err)
+			return fmt.Errorf("persist lifecycle migration or retention cleanup: %w", err)
 		}
 	}
 	return nil
@@ -369,238 +337,78 @@ func (s *fileLifecycleStore) syncParentDirectoryLocked(dirPath string) error {
 	return nil
 }
 
-// persistLocked writes the lifecycle snapshot. Immutable excerpts live in
-// the contents sidecar and are written only for jobs whose excerpts are
-// not already stored there, so a state-only change (claim, complete,
-// cancel) never rewrites retained source excerpts. The snapshot row and
-// the fingerprint are always written, preserving queued contents across
-// restart and the request fingerprint for replay.
+// persistLocked writes newly admitted excerpt entries first, then the
+// lifecycle snapshot that references them. Because entry names include the
+// admission ID and entries are immutable, a later admission writes only its
+// own excerpts; state-only changes write no excerpts at all. Unreferenced
+// entries are removed only after the replacement snapshot is durable.
 func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if s.contentsWritten == nil {
 		s.contentsWritten = make(map[string]bool)
 	}
-	if s.contentsPendingCleanup == nil {
-		s.contentsPendingCleanup = make(map[string]bool)
-	}
-	// Until a persist completes fully (snapshot replacement, directory
-	// sync, and any excerpt sidecar cleanup), the snapshot must be treated
-	// as unwritten: a directory-only confirmation can never acknowledge it.
+	// Until a persist completes snapshot replacement and directory sync,
+	// the snapshot must be treated as unwritten: a directory-only
+	// confirmation can never acknowledge it.
 	s.snapshotPending = true
-	// Create the state directory (and durably sync its parent entry)
-	// before either file write, so acknowledged jobs cannot be lost with
-	// an unsynced directory entry.
 	if err := s.ensureStateDirectoryLocked(); err != nil {
 		return err
 	}
-	pendingContents := make(map[string][]ReviewContentItem)
-	for id, r := range o.jobs {
+	ids := make([]string, 0, len(o.jobs))
+	for id := range o.jobs {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		r := o.jobs[id]
 		if len(r.job.Contents) == 0 {
 			continue
 		}
-		// Stage excerpts that are not yet in the sidecar. An ID queued
-		// for cleanup whose job was pruned and then re-admitted with the
-		// same ID (a reused job ID) also counts as not yet staged: its
-		// sidecar entry still holds the previous job's excerpts. Those
-		// excerpts may only be overwritten once a durable snapshot no
-		// longer references them (see the interim snapshot below);
-		// overwriting them while the committed snapshot still names
-		// the old fingerprint would pair that fingerprint with the
-		// replacement excerpts after a stop, and recovery would
-		// reject the mismatch at load.
-		if !s.contentsWritten[id] || s.contentsPendingCleanup[id] {
-			pendingContents[id] = cloneContentsValue(r.job.Contents)
+		ref := contentsRefFor(id, r.admissionID)
+		if s.contentsWritten[ref] {
+			continue
 		}
-	}
-	// removalIDs are excerpts whose jobs are no longer in the snapshot
-	// being written (pruned jobs and load-time orphans). Their sidecar
-	// entries stay in place until the snapshot removal below is durable;
-	// only then is the sidecar rewritten without them. Deleting them
-	// first would leave a committed snapshot referencing missing
-	// excerpts after a crash, which recovery rejects outright.
-	removalIDs := make(map[string]bool)
-	for id := range s.contentsPendingCleanup {
-		r, live := o.jobs[id]
-		switch {
-		case !live:
-			removalIDs[id] = true
-		case len(r.job.Contents) == 0:
-			// A plain replacement reusing this ID carries no
-			// excerpts, so the sidecar entry holding the previous
-			// job's excerpts is a removal once a snapshot without
-			// its has_contents reference is durable. Keeping it
-			// eligible while the marker exists covers a stale entry
-			// whose written flag a failed attempt cleared; the
-			// marker is cleared only when a rewrite without
-			// retention succeeds (see writeContentsLocked), so
-			// pending-write tracking survives until its durability
-			// barrier passes.
-			removalIDs[id] = true
-		}
-		// Otherwise the ID was re-admitted with replacement excerpts
-		// staged above: not a removal, and the post-snapshot rewrite
-		// must keep the staged replacement for the live job.
-	}
-	for id := range s.contentsWritten {
-		if r, ok := o.jobs[id]; !ok || len(r.job.Contents) == 0 {
-			removalIDs[id] = true
-		}
-	}
-	// Excerpts the committed snapshot still references must be
-	// retained by any staging write, even when no live job carries
-	// them and neither removal check above selects the ID: a plain
-	// replacement (no excerpts) of an expired ID is live with no
-	// contents and its contentsWritten entry was cleared by the
-	// failed first attempt, so both checks skip it while the durable
-	// snapshot still names the old record as has_contents. Dropping
-	// those excerpts in an unrelated staging write would leave the
-	// committed snapshot pointing at missing excerpts after a stop,
-	// and recovery would reject the store outright. They are removed
-	// only by the post-snapshot rewrite once a durable snapshot no
-	// longer references them (see below).
-	for id, dto := range s.committedSnapshot {
-		if dto != nil && dto.HasContents {
-			removalIDs[id] = true
-		}
-	}
-	// A reused job ID (queued for cleanup and now live again with
-	// replacement excerpts) must not
-	// have its sidecar entry overwritten while the durable snapshot
-	// still references the previous job under that ID: a stop between
-	// the staging rewrite below and the snapshot replacement would
-	// pair the old fingerprint with the new excerpts, and load would
-	// reject the state. First make a snapshot durable that omits every
-	// job whose excerpts are about to be staged (the reused jobs and
-	// any brand-new jobs, whose excerpts are not in the sidecar yet),
-	// leaving the previous sidecar entry in place as an orphan. The
-	// replacement excerpts are then staged and the final snapshot
-	// below names the new fingerprint only once they are durable, so
-	// every interrupted persist leaves a store that load accepts.
-	// The barrier is keyed on the pending-cleanup marker alone, not on
-	// contentsWritten: a failed admission of the replacement rolls back
-	// by clearing contentsWritten for the reused ID while the durable
-	// snapshot still references the previous job's excerpts, so gating
-	// on contentsWritten would let a retry overwrite those excerpts
-	// while the committed snapshot still names their fingerprint.
-	// The marker alone cannot gate a plain replacement (no excerpts,
-	// so nothing is staged), but such a replacement still needs the
-	// barrier outcome whenever another job's staging runs in the same
-	// persist: the interim snapshot is built from the committed
-	// records, and the committed record under a reused ID must be
-	// dropped when the live job is a different admission reusing that
-	// ID, not carried over as if the replacement had committed.
-	reusedIDs := make(map[string]bool)
-	for id := range pendingContents {
-		if s.contentsPendingCleanup[id] {
-			reusedIDs[id] = true
-		}
-	}
-	for id, r := range o.jobs {
-		if s.contentsPendingCleanup[id] && !sameCommittedAdmission(s.committedSnapshot[id], r) {
-			reusedIDs[id] = true
-		}
-	}
-	if len(reusedIDs) > 0 {
-		exclude := make(map[string]bool, len(pendingContents))
-		for id := range pendingContents {
-			exclude[id] = true
-		}
-		// The interim snapshot is built from the committed records
-		// (see writeCommittedSnapshotLocked), so it inherently drops
-		// every record the reuse barrier requires: the pending
-		// staging IDs above, plus a committed record whose storage
-		// ID a different live admission now reuses. A submission
-		// reusing a committed ID without excerpts is such a
-		// different admission: keying the exclusion on ID membership
-		// alone would carry the old record over and let a later
-		// definitive staging failure resurrect the rejected
-		// replacement as queued after a restart. Only the final
-		// snapshot below may admit such jobs, once their excerpts
-		// are staged; a failure before it then leaves recovery with
-		// the last committed state, which no longer references the
-		// replaced excerpts.
-		for id, r := range o.jobs {
-			if !sameCommittedAdmission(s.committedSnapshot[id], r) {
-				exclude[id] = true
-			}
-		}
-		if err := s.writeCommittedSnapshotLocked(o, exclude); err != nil {
+		if err := s.writeContentEntryLocked(id, r.admissionID, r.job.Contents); err != nil {
 			return err
 		}
+		s.contentsWritten[ref] = true
 	}
-	// Stage newly admitted excerpts in the sidecar first (retaining any
-	// entries pending removal). Each entry is written at most once for
-	// the life of its job.
-	if len(pendingContents) > 0 && s.contentsPath != "" {
-		if err := s.writeContentsLocked(o, pendingContents, removalIDs); err != nil {
-			return err
-		}
-	}
-	if err := s.writeSnapshotLocked(o, nil); err != nil {
+	if err := s.writeSnapshotLocked(o); err != nil {
 		return err
 	}
-	// The snapshot removal is durable now, so excerpts it no longer
-	// references can be dropped from the sidecar. Until this rewrite
-	// completes the persist is still pending: a crash or failure here
-	// leaves orphan sidecar entries (queued for cleanup at load), never
-	// a committed snapshot pointing at deleted excerpts. The rewrite
-	// runs when this persist actually dropped committed references
-	// (an interim snapshot was written, so replaced excerpts are now
-	// unreferenced), or when entries pending removal are not
-	// referenced by the snapshot just written. Entries the committed
-	// snapshot still referenced but whose live job has no excerpts
-	// (the queued-cleanup plain replacement above) are retained by
-	// every staging write until a snapshot that no longer references
-	// them is durable; a plain persist without any interim snapshot
-	// must not delete them while an unrelated committed record still
-	// references them.
-	needsCleanupRewrite := len(reusedIDs) > 0
-	if !needsCleanupRewrite {
-		for id := range removalIDs {
-			if dto := s.committedSnapshot[id]; dto == nil || !dto.HasContents {
-				needsCleanupRewrite = true
-				break
-			}
-		}
-	}
-	if needsCleanupRewrite && len(removalIDs) > 0 && s.contentsPath != "" {
-		if err := s.writeContentsLocked(o, nil, nil); err != nil {
-			return &uncertainPersistenceError{err: err}
-		}
-	}
 	s.snapshotPending = false
+	referenced := referencedContentsForJobs(o.jobs)
+	cleanupErr := s.cleanupContentsLocked(referenced)
+	for ref := range s.contentsWritten {
+		if !referenced[ref] {
+			delete(s.contentsWritten, ref)
+		}
+	}
+	if cleanupErr != nil {
+		return &uncertainPersistenceError{err: cleanupErr}
+	}
 	return nil
 }
 
 // writeSnapshotLocked atomically replaces the lifecycle snapshot
-// (temp file, sync, rename, directory sync) with the jobs in o,
-// skipping any IDs in exclude. It writes the final snapshot of a
-// persist; the interim snapshot written before staging replacement
-// excerpts for a reused job ID goes through
-// writeCommittedSnapshotLocked, which serializes committed values
-// instead of live ones.
-func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator, exclude map[string]bool) error {
+// (temp file, sync, rename, directory sync) with the jobs in o.
+func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator) error {
 	if err := s.ensureStateDirectoryLocked(); err != nil {
 		return err
 	}
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
 	for id, r := range o.jobs {
-		if exclude[id] {
-			continue
-		}
 		hasContents := len(r.job.Contents) > 0
 		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: hasContents}
 	}
 	for key, id := range o.idempotency {
-		if exclude[id] {
-			continue
+		if _, ok := o.jobs[id]; ok {
+			snapshot.Idempotency[key] = id
 		}
-		snapshot.Idempotency[key] = id
 	}
 	for id, tenant := range o.owners {
-		if exclude[id] {
-			continue
+		if _, ok := o.jobs[id]; ok {
+			snapshot.Owners[id] = tenant
 		}
-		snapshot.Owners[id] = tenant
 	}
 	data, err := json.MarshalIndent(snapshot, "", "  ")
 	if err != nil {
@@ -639,132 +447,7 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator, exclude map[st
 	if err := syncDir(filepath.Dir(s.path)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
 	}
-	// The replacement is durable now. Refresh the committed baseline
-	// to exactly the records it carries: an interim snapshot drops
-	// its excluded IDs, a full snapshot admits every live job.
-	s.committedSnapshot = make(map[string]*reviewRecordDTO, len(snapshot.Jobs))
-	for id, dto := range snapshot.Jobs {
-		s.committedSnapshot[id] = cloneRecordDTO(dto)
-	}
-	s.committedOwners = cloneMap(snapshot.Owners)
 	return nil
-}
-
-// writeCommittedSnapshotLocked atomically replaces the lifecycle
-// snapshot with the committed records held in the baseline, skipping
-// any IDs in exclude, and refreshes the baseline to what it wrote.
-// The interim snapshot written before staging replacement excerpts
-// must carry committed values, not live ones: a live job can differ
-// from its committed record by a pending lifecycle change (such as a
-// cancellation) whose persist has not committed yet. Serializing the
-// live value would durably commit that change even if staging then
-// fails and the caller rolls it back in memory, so a restart would
-// load a state the caller already rejected. The pending change is
-// persisted only by the final snapshot, after staging succeeds.
-func (s *fileLifecycleStore) writeCommittedSnapshotLocked(o *Orchestrator, exclude map[string]bool) error {
-	if err := s.ensureStateDirectoryLocked(); err != nil {
-		return err
-	}
-	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(s.committedSnapshot)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(s.committedOwners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
-	for id, dto := range s.committedSnapshot {
-		if exclude[id] {
-			continue
-		}
-		// A committed record whose storage ID a different live
-		// admission now reuses must not be carried over: the
-		// replacement is admitted only by the final snapshot, once
-		// its excerpts are staged. Matching by admission identity,
-		// not by ID alone, keeps a reused ID from passing as the
-		// admission that committed under it.
-		if r, live := o.jobs[id]; !live || !sameCommittedAdmission(dto, r) {
-			continue
-		}
-		snapshot.Jobs[id] = cloneRecordDTO(dto)
-	}
-	for key, id := range o.idempotency {
-		if exclude[id] {
-			continue
-		}
-		if _, live := o.jobs[id]; !live || !sameCommittedAdmission(s.committedSnapshot[id], o.jobs[id]) {
-			continue
-		}
-		snapshot.Idempotency[key] = id
-	}
-	for id, tenant := range s.committedOwners {
-		if exclude[id] {
-			continue
-		}
-		if r, live := o.jobs[id]; !live || !sameCommittedAdmission(s.committedSnapshot[id], r) {
-			continue
-		}
-		snapshot.Owners[id] = tenant
-	}
-	data, err := json.MarshalIndent(snapshot, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode lifecycle snapshot: %w", err)
-	}
-	dirPath := filepath.Dir(s.path)
-	syncDir := s.syncDirectory
-	if syncDir == nil {
-		syncDir = syncDirectory
-	}
-	tmp, err := os.CreateTemp(dirPath, ".lifecycle-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create lifecycle temporary file: %w", err)
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return fmt.Errorf("protect lifecycle temporary file: %w", err)
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return fmt.Errorf("write lifecycle snapshot: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return fmt.Errorf("sync lifecycle snapshot: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		tmp.Close()
-		return fmt.Errorf("close lifecycle snapshot: %w", err)
-	}
-	if err := os.Rename(tmpName, s.path); err != nil {
-		return fmt.Errorf("replace lifecycle snapshot: %w", err)
-	}
-	if err := syncDir(filepath.Dir(s.path)); err != nil {
-		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
-	}
-	// The replacement is durable now. Refresh the baseline to
-	// exactly the records it carries.
-	s.committedSnapshot = make(map[string]*reviewRecordDTO, len(snapshot.Jobs))
-	for id, dto := range snapshot.Jobs {
-		s.committedSnapshot[id] = cloneRecordDTO(dto)
-	}
-	s.committedOwners = cloneMap(snapshot.Owners)
-	return nil
-}
-
-// cloneRecordDTO copies a snapshot record so the committed baseline
-// never aliases a record handed to the encoder or built from a live
-// job.
-func cloneRecordDTO(dto *reviewRecordDTO) *reviewRecordDTO {
-	if dto == nil {
-		return nil
-	}
-	out := *dto
-	out.Job = cloneReviewJob(dto.Job)
-	out.Findings = cloneFindings(dto.Findings)
-	return &out
-}
-
-// committedDTOFor builds the committed record for a live job, in the
-// form the snapshot carries it. At load time a schema-1 record's
-// excerpts are reattached to the job, so has_contents reflects them
-// for the schema-2 rewrite that follows.
-func committedDTOFor(r *reviewRecord) *reviewRecordDTO {
-	return &reviewRecordDTO{Job: jobWithoutContents(r.job), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: len(r.job.Contents) > 0}
 }
 
 // derivedAdmissionID derives a stable admission ID for a record that
@@ -777,70 +460,33 @@ func derivedAdmissionID(fingerprint string, generation uint64) uint64 {
 	return binary.BigEndian.Uint64(sum[:8]) | 1<<63
 }
 
-// sameCommittedAdmission reports whether the live record is the same
-// admission as the committed record under its storage ID: same
-// immutable admission ID. The generation token is deliberately not
-// part of the identity: Claim and retry advance it over an
-// admission's life, so keying on it would drop a claimed committed
-// job from the interim snapshot and lose it (and its idempotency
-// key) when a later staging stage fails and the claim rolls back in
-// memory only. Lifecycle state, attempts and findings likewise
-// legitimately change. A replacement submission reusing the storage
-// ID takes a fresh admission ID, so it never matches the admission
-// that committed under that ID.
-func sameCommittedAdmission(dto *reviewRecordDTO, r *reviewRecord) bool {
-	return dto != nil && r != nil && dto.AdmissionID != 0 && dto.AdmissionID == r.admissionID
-}
-
-// writeContentsLocked merges pending excerpts into the sidecar and
-// rewrites it atomically (temp file, sync, rename, directory sync). It
-// runs only when a new job's excerpts first appear, never for a
-// lifecycle-only change. On success the written set is updated.
-func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[string][]ReviewContentItem, retain map[string]bool) error {
-	merged := make(map[string][]ReviewContentItem, len(s.contentsWritten)+len(pending))
-	for id := range s.contentsWritten {
-		if r, ok := o.jobs[id]; ok && len(r.job.Contents) > 0 {
-			merged[id] = cloneContentsValue(r.job.Contents)
-		}
+// writeContentEntryLocked atomically writes one admission's immutable
+// excerpt entry (temp file, sync, rename, directory sync). It never reads or
+// rewrites any other admission's excerpts.
+func (s *fileLifecycleStore) writeContentEntryLocked(storageID string, admissionID uint64, contents []ReviewContentItem) error {
+	if admissionID == 0 {
+		return errors.New("contents admission ID is zero")
 	}
-	// Carry over entries pending removal from the snapshot verbatim: the
-	// caller dropped their jobs from memory, so their excerpts may only
-	// exist in the sidecar on disk. They are removed by a later rewrite
-	// once the snapshot replacement is durable (see persistLocked).
-	if len(retain) > 0 && s.contentsPath != "" {
-		data, err := os.ReadFile(s.contentsPath)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("read lifecycle contents for retention: %w", err)
-		}
-		if err == nil && len(bytes.TrimSpace(data)) > 0 {
-			var stored persistedContents
-			if jerr := json.Unmarshal(data, &stored); jerr != nil {
-				return fmt.Errorf("decode lifecycle contents for retention: %w", jerr)
-			}
-			for id := range retain {
-				// Pending replacement excerpts for a reused ID win over
-				// the retained on-disk copy of the previous job.
-				if _, replaced := pending[id]; replaced {
-					continue
-				}
-				if contents, ok := stored.Contents[id]; ok && len(contents) > 0 {
-					merged[id] = cloneContentsValue(contents)
-				}
-			}
-		}
-	}
-	for id, contents := range pending {
-		merged[id] = cloneContentsValue(contents)
-	}
-	data, err := json.Marshal(persistedContents{Contents: merged})
+	data, err := json.Marshal(persistedContentEntry{StorageID: storageID, AdmissionID: admissionID, Contents: cloneContentsValue(contents)})
 	if err != nil {
-		return fmt.Errorf("encode lifecycle contents: %w", err)
+		return fmt.Errorf("encode lifecycle contents entry: %w", err)
 	}
 	if err := s.ensureStateDirectoryLocked(); err != nil {
 		return err
 	}
-	dirPath := filepath.Dir(s.contentsPath)
-	tmp, err := os.CreateTemp(dirPath, ".lifecycle-contents-*.tmp")
+	if err := os.MkdirAll(s.contentsDir, 0o700); err != nil {
+		return fmt.Errorf("create lifecycle contents directory: %w", err)
+	}
+	syncDir := s.syncDirectory
+	if syncDir == nil {
+		syncDir = syncDirectory
+	}
+	// Make the contents directory entry itself durable before creating a
+	// file inside it.
+	if err := syncDir(filepath.Dir(s.contentsDir)); err != nil {
+		return fmt.Errorf("sync lifecycle contents parent directory: %w", err)
+	}
+	tmp, err := os.CreateTemp(s.contentsDir, ".contents-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create lifecycle contents temporary file: %w", err)
 	}
@@ -852,46 +498,93 @@ func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[st
 	}
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
-		return fmt.Errorf("write lifecycle contents: %w", err)
+		return fmt.Errorf("write lifecycle contents entry: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
 		tmp.Close()
-		return fmt.Errorf("sync lifecycle contents: %w", err)
+		return fmt.Errorf("sync lifecycle contents entry: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close lifecycle contents: %w", err)
+		tmp.Close()
+		return fmt.Errorf("close lifecycle contents entry: %w", err)
 	}
-	if err := os.Rename(tmpName, s.contentsPath); err != nil {
-		return fmt.Errorf("replace lifecycle contents: %w", err)
+	if err := os.Rename(tmpName, s.contentsEntryPath(storageID, admissionID)); err != nil {
+		return fmt.Errorf("replace lifecycle contents entry: %w", err)
 	}
-	syncDir := s.syncDirectory
-	if syncDir == nil {
-		syncDir = syncDirectory
-	}
-	if err := syncDir(filepath.Dir(s.contentsPath)); err != nil {
-		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle contents directory: %w", err)}
-	}
-	// The sidecar now holds exactly the merged entries. Reconcile the
-	// written set with them. Pending cleanup is cleared only when this
-	// rewrite ran with nothing retained, i.e. the removals it applies
-	// are durable on disk.
-	s.contentsWritten = make(map[string]bool, len(merged))
-	for id := range merged {
-		s.contentsWritten[id] = true
-	}
-	if len(retain) == 0 {
-		s.contentsPendingCleanup = make(map[string]bool)
-	} else {
-		// Drop cleanup markers consumed by this write: entries in
-		// pending were (re)staged for their live jobs, so they are no
-		// longer removals and must not trigger a later rewrite that
-		// would delete the replacement excerpts. Genuinely retained
-		// removals stay queued until a rewrite without retain.
-		for id := range pending {
-			delete(s.contentsPendingCleanup, id)
-		}
+	if err := syncDir(s.contentsDir); err != nil {
+		// The snapshot stage has not started, so this admission is
+		// definitively absent from the durable snapshot even when the
+		// renamed entry itself is durable. The caller may roll back and
+		// retry with a fresh admission ID; the orphaned entry is removed
+		// after a later snapshot is durable.
+		return fmt.Errorf("sync lifecycle contents directory: %w", err)
 	}
 	return nil
+}
+
+// readContentEntryLocked reads and validates one immutable excerpt entry.
+func (s *fileLifecycleStore) readContentEntryLocked(storageID string, admissionID uint64) (*persistedContentEntry, error) {
+	data, err := os.ReadFile(s.contentsEntryPath(storageID, admissionID))
+	if err != nil {
+		return nil, fmt.Errorf("read lifecycle contents entry: %w", err)
+	}
+	var entry persistedContentEntry
+	if err := json.Unmarshal(data, &entry); err != nil {
+		return nil, fmt.Errorf("decode lifecycle contents entry: %w", err)
+	}
+	if entry.StorageID != storageID || entry.AdmissionID != admissionID {
+		return nil, errors.New("lifecycle contents entry identity mismatch")
+	}
+	if len(entry.Contents) == 0 {
+		return nil, errors.New("lifecycle contents entry is empty")
+	}
+	return &entry, nil
+}
+
+// referencedContentsForJobs returns the entry names referenced by the given
+// snapshot job set.
+func referencedContentsForJobs(jobs map[string]*reviewRecord) map[string]bool {
+	referenced := make(map[string]bool)
+	for id, r := range jobs {
+		if len(r.job.Contents) > 0 && r.admissionID != 0 {
+			referenced[contentsRefFor(id, r.admissionID)] = true
+		}
+	}
+	return referenced
+}
+
+// cleanupContentsLocked removes excerpt entries not referenced by the
+// durable snapshot represented in referenced. It runs only after that
+// snapshot replacement is durable (or at startup, when the snapshot just
+// read is the durable one). Temporary files and the legacy monolithic
+// sidecar are never referenced by a schema-3 snapshot and are removed too.
+func (s *fileLifecycleStore) cleanupContentsLocked(referenced map[string]bool) error {
+	var firstErr error
+	remember := func(err error) {
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	entries, err := os.ReadDir(s.contentsDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		remember(fmt.Errorf("read lifecycle contents directory: %w", err))
+	}
+	if err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() || referenced[entry.Name()] {
+				continue
+			}
+			if err := os.Remove(filepath.Join(s.contentsDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+				remember(fmt.Errorf("remove unreferenced lifecycle contents entry: %w", err))
+			}
+		}
+	}
+	if s.contentsPath != "" {
+		if err := os.Remove(s.contentsPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			remember(fmt.Errorf("remove legacy lifecycle contents sidecar: %w", err))
+		}
+	}
+	return firstErr
 }
 
 func (s *fileLifecycleStore) confirmDirectorySync() error {
@@ -945,17 +638,6 @@ func (o *Orchestrator) pruneLocked() bool {
 			if o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 				pruned = true
 				o.persistenceDirty = true
-				// Queue sidecar excerpts for pruned jobs for removal
-				// on the next contents rewrite instead of retaining
-				// expired source forever. The cleanup stays pending
-				// until that rewrite succeeds, so a lifecycle-only
-				// save cannot lose the trigger for it.
-				if len(r.job.Contents) > 0 {
-					if o.store.contentsPendingCleanup == nil {
-						o.store.contentsPendingCleanup = make(map[string]bool)
-					}
-					o.store.contentsPendingCleanup[id] = true
-				}
 				o.removeRecordLocked(id, r)
 			}
 		}

@@ -126,6 +126,7 @@ func TestReviewRouteRejectsInvalidContents(t *testing.T) {
 		{"missing_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"content":"package a"}]}`},
 		{"non_string_content", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":7}]}`},
 		{"duplicate_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"main.go","content":"package main"},{"path":"main.go","content":"package main // second"}]}`},
+		{"null_contents", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":null}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -151,6 +152,29 @@ func TestReviewRouteAcceptsContents(t *testing.T) {
 	}
 	if result.JobID != "job-contents" || result.Status != StateQueued {
 		t.Fatalf("unexpected result: %#v", result)
+	}
+}
+
+func TestDecodeReviewJobAcceptsOmittedAndEmptyContents(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"omitted", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`},
+		{"empty_array", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[]}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(tc.body))
+			rec := httptest.NewRecorder()
+			job, err := decodeReviewJob(rec, req)
+			if err != nil {
+				t.Fatalf("decodeReviewJob rejected %s contents: %v", tc.name, err)
+			}
+			if len(job.Contents) != 0 {
+				t.Fatalf("contents = %#v", job.Contents)
+			}
+		})
 	}
 }
 
@@ -1221,7 +1245,7 @@ func TestValidateReviewJobRejectsOversizedForwardedBody(t *testing.T) {
 	}
 }
 
-func TestPersistentContentsSidecarSurvivesRestartAndSkipsRewrites(t *testing.T) {
+func TestPersistentContentsEntrySurvivesRestartAndSkipsRewrites(t *testing.T) {
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
 	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
@@ -1230,16 +1254,23 @@ func TestPersistentContentsSidecarSurvivesRestartAndSkipsRewrites(t *testing.T) 
 	}
 	job := testJob()
 	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main"}}
-	if _, _, err := o.Submit(job, "sidecar-key"); err != nil {
+	if _, _, err := o.Submit(job, "contents-key"); err != nil {
 		t.Fatal(err)
 	}
-	contentsPath := o.store.contentsPath
-	data, err := os.ReadFile(contentsPath)
+	o.mu.RLock()
+	admissionID := o.jobs[job.JobID].admissionID
+	o.mu.RUnlock()
+	entryPath := o.store.contentsEntryPath(job.JobID, admissionID)
+	data, err := os.ReadFile(entryPath)
 	if err != nil {
-		t.Fatalf("contents sidecar missing after submit: %v", err)
+		t.Fatalf("contents entry missing after submit: %v", err)
 	}
 	if !strings.Contains(string(data), "package main") {
-		t.Fatalf("contents sidecar missing excerpts: %s", data)
+		t.Fatalf("contents entry missing excerpts: %s", data)
+	}
+	beforeInfo, err := os.Stat(entryPath)
+	if err != nil {
+		t.Fatal(err)
 	}
 	// The snapshot stays excerpt-free.
 	snapshot, err := os.ReadFile(path)
@@ -1249,16 +1280,16 @@ func TestPersistentContentsSidecarSurvivesRestartAndSkipsRewrites(t *testing.T) 
 	if strings.Contains(string(snapshot), "package main") {
 		t.Fatalf("snapshot must not embed excerpts: %s", snapshot)
 	}
-	// A lifecycle-only change (claim) must not rewrite the sidecar.
+	// A lifecycle-only change (claim) must not rewrite the entry.
 	if _, _, err := o.Claim("job-1"); err != nil {
 		t.Fatal(err)
 	}
-	dataAfterClaim, err := os.ReadFile(contentsPath)
+	afterInfo, err := os.Stat(entryPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(dataAfterClaim) != string(data) {
-		t.Fatal("claim rewrote the contents sidecar")
+	if !os.SameFile(beforeInfo, afterInfo) {
+		t.Fatal("claim rewrote the contents entry")
 	}
 	// Restart without completion: queued contents and the fingerprint for
 	// replay are preserved.
@@ -1270,7 +1301,7 @@ func TestPersistentContentsSidecarSurvivesRestartAndSkipsRewrites(t *testing.T) 
 	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
 		t.Fatalf("recovered contents = %#v, ok=%v", stored.Contents, ok)
 	}
-	if _, duplicate, err := recovered.Submit(job, "sidecar-key"); err != nil || !duplicate {
+	if _, duplicate, err := recovered.Submit(job, "contents-key"); err != nil || !duplicate {
 		t.Fatalf("replay after restart = duplicate %v err %v; fingerprint must survive", duplicate, err)
 	}
 }
@@ -1290,19 +1321,23 @@ func TestPersistentLoadsSchemaOneSnapshotWithContents(t *testing.T) {
 	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
 		t.Fatalf("schema-1 contents lost on load: %#v ok=%v", stored.Contents, ok)
 	}
-	// The load migrates the snapshot to schema 2 with a sidecar.
+	// The load migrates the snapshot to schema 3 with an independent
+	// contents entry.
 	snapshot, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(snapshot), `"schema_version": 2`) {
-		t.Fatalf("snapshot not migrated to schema 2: %s", snapshot)
+	if !strings.Contains(string(snapshot), `"schema_version": 3`) {
+		t.Fatalf("snapshot not migrated to schema 3: %s", snapshot)
 	}
 	if !strings.Contains(string(snapshot), `"has_contents": true`) {
 		t.Fatalf("migrated snapshot missing has_contents: %s", snapshot)
 	}
-	if _, err := os.Stat(o.store.contentsPath); err != nil {
-		t.Fatalf("migration sidecar missing: %v", err)
+	o.mu.RLock()
+	admissionID := o.jobs["job-1"].admissionID
+	o.mu.RUnlock()
+	if data, err := os.ReadFile(o.store.contentsEntryPath("job-1", admissionID)); err != nil || !strings.Contains(string(data), "package main") {
+		t.Fatalf("migration contents entry missing excerpts: %v %s", err, data)
 	}
 }
 

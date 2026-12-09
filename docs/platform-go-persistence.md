@@ -2,7 +2,7 @@
 
 ## Scope
 
-`services/platform-go` supports two explicit queue backends. `NewOrchestrator` is process-local and bounded by the configured tenant admission quota at HTTP boundaries; it is suitable for dogfood and readiness/integration harnesses but loses queued state on process exit. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or requires a database. Immutable source excerpts for a job are stored once in a contents sidecar next to the snapshot (for example `lifecycle.contents.json` alongside `lifecycle.json`), so lifecycle-only changes such as claim, complete, and cancel never rewrite retained excerpts.
+`services/platform-go` supports two explicit queue backends. `NewOrchestrator` is process-local and bounded by the configured tenant admission quota at HTTP boundaries; it is suitable for dogfood and readiness/integration harnesses but loses queued state on process exit. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or requires a database. Immutable source excerpts for each admission are stored once as independent files below a contents directory next to the snapshot (for example `lifecycle.contents/` alongside `lifecycle.json`), so admitting one job does not rewrite excerpts retained for other jobs and lifecycle-only changes such as claim, complete, and cancel never rewrite retained excerpts.
 
 ## Lifecycle contract
 
@@ -21,7 +21,7 @@ The current file format is versioned and intentionally small:
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "jobs": {
     "job-1": {
       "job": {"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"},
@@ -37,7 +37,7 @@ The current file format is versioned and intentionally small:
 }
 ```
 
-Schema version 2 moves excerpts out of the snapshot into the contents sidecar and records `has_contents` per job. Schema 1 snapshots (excerpts embedded in each record) still load: the excerpts are read back, written to the sidecar, and the snapshot is rewritten as version 2 at load time. Only versions 1 and 2 are accepted; other versions fail closed.
+Schema version 3 records `has_contents` per job and stores excerpts as independent immutable per-admission entries. Each entry is made durable before the snapshot references it; entries whose snapshot references have been removed are deleted only after that replacement snapshot is durable. Schema 1 snapshots (excerpts embedded in each record) and schema 2 snapshots (excerpts in the legacy monolithic `lifecycle.contents.json` sidecar) still load: their referenced excerpts are rewritten as independent entries, the snapshot is rewritten as version 3 at load time, and the legacy sidecar is removed. Versions 1 through 3 are accepted; newer or unknown versions fail closed.
 
 Schema changes must be additive where possible. On a breaking change, add a migration function keyed by `schema_version`, write a new temporary file, fsync it, rename it over the old snapshot, and only then acknowledge the mutation. Unknown versions fail closed; operators should restore the prior snapshot or run an explicit offline migration. A future SQL adapter should implement the same lifecycle semantics with a jobs table, an idempotency-key unique index, a generation column, and a migration table; database availability must remain an explicit deployment choice.
 

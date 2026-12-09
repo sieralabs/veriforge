@@ -62,13 +62,30 @@ func (p RetryPolicy) normalize() RetryPolicy {
 func (p RetryPolicy) CanRetry(attempts int) bool { return attempts < p.normalize().MaxAttempts }
 
 type ReviewJob struct {
-	JobID       string              `json:"job_id"`
-	Repository  string              `json:"repository"`
-	PullRequest *int                `json:"pull_request,omitempty"`
-	CommitSHA   string              `json:"commit_sha"`
-	Mode        string              `json:"mode"`
-	Files       []string            `json:"files,omitempty"`
-	Contents    []ReviewContentItem `json:"contents,omitempty"`
+	JobID       string         `json:"job_id"`
+	Repository  string         `json:"repository"`
+	PullRequest *int           `json:"pull_request,omitempty"`
+	CommitSHA   string         `json:"commit_sha"`
+	Mode        string         `json:"mode"`
+	Files       []string       `json:"files,omitempty"`
+	Contents    ReviewContents `json:"contents,omitempty"`
+}
+
+// ReviewContents carries source excerpts with a review job. Its decoder
+// rejects an explicit JSON null while leaving an omitted field and an empty
+// array valid, matching contracts/review-job.schema.json.
+type ReviewContents []ReviewContentItem
+
+func (contents *ReviewContents) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return errors.New("contents must be an array")
+	}
+	var items []ReviewContentItem
+	if err := json.Unmarshal(data, &items); err != nil {
+		return err
+	}
+	*contents = items
+	return nil
 }
 
 // ReviewContentItem carries one file's contents with a review job, matching
@@ -216,7 +233,7 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 	if options.MaxJobs < 1 {
 		return nil, errors.New("max jobs must be positive")
 	}
-	store := &fileLifecycleStore{path: filepath.Clean(path), contentsPath: contentsPathFor(path), options: options}
+	store := &fileLifecycleStore{path: filepath.Clean(path), contentsPath: contentsPathFor(path), contentsDir: contentsDirFor(path), options: options}
 	o := NewOrchestrator(policy)
 	o.store = store
 	if err := store.load(o); err != nil {
@@ -295,7 +312,15 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	committed := false
 	defer func() {
 		if !committed {
+			nextAdmission := o.nextAdmission
 			o.restoreState(state)
+			// Admission IDs are not reused after a rolled-back
+			// submission. The orphaned excerpt entry written by that
+			// attempt can therefore stay immutable until cleanup removes
+			// it, and a retry always writes a distinct entry.
+			if nextAdmission > o.nextAdmission {
+				o.nextAdmission = nextAdmission
+			}
 		}
 	}()
 	o.pruneLocked()
@@ -316,12 +341,11 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 				}
 				if r.durabilityPending {
 					if o.store != nil && o.store.snapshotPending {
-						// The lifecycle snapshot was never fully
-						// written (for example the sidecar directory
-						// sync failed before the snapshot stage).
-						// Persist it before acknowledging the replay;
-						// directory-only confirmation is sufficient
-						// only after snapshot replacement.
+						// The lifecycle snapshot may not have been
+						// fully written or confirmed. Persist it
+						// before acknowledging the replay; directory-only
+						// confirmation is sufficient only after snapshot
+						// replacement.
 						if err := o.persistLocked(); err != nil {
 							if isUncertainPersistence(err) {
 								committed = true
@@ -388,17 +412,6 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		if isUncertainPersistence(err) {
 			r.durabilityPending = true
 			committed = true
-		} else if o.store != nil {
-			// The admission is rolled back below, but a staged
-			// sidecar write may already have succeeded. Invalidate
-			// its tracking entry (and queue cleanup) so a later
-			// submission reusing this job ID rewrites its own
-			// excerpts instead of inheriting the staged ones.
-			delete(o.store.contentsWritten, storageID)
-			if o.store.contentsPendingCleanup == nil {
-				o.store.contentsPendingCleanup = make(map[string]bool)
-			}
-			o.store.contentsPendingCleanup[storageID] = true
 		}
 		return ReviewResult{}, false, err
 	}

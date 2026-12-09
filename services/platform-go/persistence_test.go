@@ -20,6 +20,48 @@ func newTestPersistent(t *testing.T, now *time.Time, maxJobs int, retention time
 	return o
 }
 
+func readAllContentsEntries(t *testing.T, store *fileLifecycleStore) string {
+	t.Helper()
+	entries, err := os.ReadDir(store.contentsDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return ""
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(store.contentsDir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out.Write(data)
+		out.WriteByte('\n')
+	}
+	return out.String()
+}
+
+func countContentsEntries(t *testing.T, store *fileLifecycleStore) int {
+	t.Helper()
+	entries, err := os.ReadDir(store.contentsDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			count++
+		}
+	}
+	return count
+}
+
 func TestPersistentLifecycleRecoversRunningAsQueuedAndPreservesIdempotency(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
@@ -465,42 +507,75 @@ func TestPersistentRecoveryRejectsHasContentsWithoutSidecar(t *testing.T) {
 	if stored, ok := recovered.job("job-1"); !ok || len(stored.Contents) != 0 {
 		t.Fatalf("record without has_contents gained contents: %#v ok=%v", stored.Contents, ok)
 	}
-	// The orphan sidecar entry was queued for cleanup and removed.
-	data, err := os.ReadFile(contentsPathFor(noContentsPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "package x") {
-		t.Fatalf("orphan sidecar entry was not cleaned up on load: %s", data)
+	// The legacy orphan sidecar was removed by the schema-3 migration.
+	if _, err := os.Stat(contentsPathFor(noContentsPath)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("orphan legacy sidecar was not cleaned up on load: %v", err)
 	}
 }
 
-func TestPersistentReplayAfterSidecarDirectorySyncFailurePersistsSnapshot(t *testing.T) {
+func TestPersistentMigratesSchemaTwoContentsToIndependentEntry(t *testing.T) {
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
-	contentsDir := filepath.Dir(contentsPath)
-	sidecarSyncFailed := false
+	fingerprint := jobFingerprint(mustJobWithContents())
+	snapshot := `{"schema_version":2,"jobs":{"job-1":{"job":{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"},"state":"queued","attempts":0,"fingerprint":"` + fingerprint + `","generation":1,"updated_at":"2026-12-09T00:00:00Z","has_contents":true}},"idempotency":{"k":"job-1"},"next_generation":2}`
+	if err := os.WriteFile(path, []byte(snapshot), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"contents":{"job-1":[{"path":"main.go","content":"package main"}]}}`
+	if err := os.WriteFile(contentsPathFor(path), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o, err := NewPersistentOrchestrator(RetryPolicy{}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("schema-2 migration failed: %v", err)
+	}
+	stored, ok := o.job("job-1")
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
+		t.Fatalf("schema-2 contents lost on migration: %#v ok=%v", stored.Contents, ok)
+	}
+	migrated, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(migrated), `"schema_version": 3`) {
+		t.Fatalf("snapshot not migrated to schema 3: %s", migrated)
+	}
+	o.mu.RLock()
+	admissionID := o.jobs["job-1"].admissionID
+	o.mu.RUnlock()
+	if data, err := os.ReadFile(o.store.contentsEntryPath("job-1", admissionID)); err != nil || !strings.Contains(string(data), "package main") {
+		t.Fatalf("migrated independent entry missing excerpts: %v %s", err, data)
+	}
+	if _, err := os.Stat(contentsPathFor(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy monolithic sidecar survived migration: %v", err)
+	}
+}
+
+func TestPersistentContentsDirectorySyncFailureRollsBackBeforeSnapshot(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	contentsDir := contentsDirFor(path)
+	contentsSyncFailed := false
 	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	o.store.syncDirectory = func(dir string) error {
-		if dir == contentsDir && !sidecarSyncFailed {
-			sidecarSyncFailed = true
-			return errors.New("sidecar directory sync failed")
+		if dir == contentsDir && !contentsSyncFailed {
+			contentsSyncFailed = true
+			return errors.New("contents directory sync failed")
 		}
 		return syncDirectory(dir)
 	}
 	job := mustJobWithContents()
 	if _, _, err := o.Submit(job, "replay-key"); err == nil {
-		t.Fatal("submit unexpectedly succeeded when the sidecar directory sync failed")
+		t.Fatal("submit unexpectedly succeeded when the contents directory sync failed")
 	}
-	if result, ok := o.Get(job.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("admission was rolled back after a non-snapshot directory sync failure: %#v ok=%v", result, ok)
+	if _, ok := o.Get(job.JobID); ok {
+		t.Fatal("admission was retained after a pre-snapshot contents sync failure")
 	}
-	if _, duplicate, err := o.Submit(job, "replay-key"); err != nil || !duplicate {
-		t.Fatalf("replay after sidecar directory sync failure = duplicate %v err %v", duplicate, err)
+	if _, duplicate, err := o.Submit(job, "replay-key"); err != nil || duplicate {
+		t.Fatalf("retry after contents directory sync failure = duplicate %v err %v", duplicate, err)
 	}
 	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {
@@ -539,12 +614,9 @@ func TestPersistentFailedAdmissionSidecarNotInheritedByRetry(t *testing.T) {
 	if _, _, err := o.Submit(corrected, "second-key"); err != nil {
 		t.Fatalf("retry submit failed: %v", err)
 	}
-	data, err := os.ReadFile(o.store.contentsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "package corrected") || strings.Contains(string(data), "package main\"") {
-		t.Fatalf("sidecar holds the wrong excerpts after retry: %s", data)
+	data := readAllContentsEntries(t, o.store)
+	if !strings.Contains(data, "package corrected") || strings.Contains(data, "package main\"") {
+		t.Fatalf("contents entries hold the wrong excerpts after retry: %s", data)
 	}
 	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {
@@ -583,12 +655,9 @@ func TestPersistentPruneRemovesExcerptsFromSidecar(t *testing.T) {
 	if _, ok := o.Get(job.JobID); ok {
 		t.Fatal("expired job was retained")
 	}
-	data, err := os.ReadFile(o.store.contentsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "package main") {
-		t.Fatalf("expired excerpts remained in the sidecar after the prune persist: %s", data)
+	data := readAllContentsEntries(t, o.store)
+	if strings.Contains(data, "package main") {
+		t.Fatalf("expired excerpts remained in the contents entries after the prune persist: %s", data)
 	}
 	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
 	if err != nil {
@@ -597,12 +666,9 @@ func TestPersistentPruneRemovesExcerptsFromSidecar(t *testing.T) {
 	if _, ok := recovered.Get(job.JobID); ok {
 		t.Fatal("expired job reappeared after restart")
 	}
-	data, err = os.ReadFile(recovered.store.contentsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "package main") {
-		t.Fatalf("expired excerpts reappeared in the sidecar after restart: %s", data)
+	data = readAllContentsEntries(t, recovered.store)
+	if strings.Contains(data, "package main") {
+		t.Fatalf("expired excerpts reappeared in the contents entries after restart: %s", data)
 	}
 }
 
@@ -698,8 +764,8 @@ func TestPersistentPruneCrashKeepsCommittedSnapshotExcerpts(t *testing.T) {
 	// directory sync failed, so the durable snapshot on disk is whatever
 	// the last fully synced rename left. Nothing may have removed job A
 	// from the sidecar before a snapshot without A is durable.
-	if data, err := os.ReadFile(o.store.contentsPath); err != nil || !strings.Contains(string(data), "package main") {
-		t.Fatalf("pruned excerpts were removed before the snapshot removal was durable: %v %s", err, data)
+	if data := readAllContentsEntries(t, o.store); !strings.Contains(data, "package main") {
+		t.Fatalf("pruned excerpts were removed before the snapshot removal was durable: %s", data)
 	}
 	o.store.syncDirectory = syncDirectory
 	if _, duplicate, err := o.Submit(jobB, "b-key"); err != nil || !duplicate {
@@ -708,8 +774,8 @@ func TestPersistentPruneCrashKeepsCommittedSnapshotExcerpts(t *testing.T) {
 	if _, ok := o.Get(jobA.JobID); ok {
 		t.Fatal("expired job A was retained after the successful persist")
 	}
-	if data, err := os.ReadFile(o.store.contentsPath); err != nil || strings.Contains(string(data), "package main") {
-		t.Fatalf("pruned excerpts remained after the snapshot removal became durable: %v %s", err, data)
+	if data := readAllContentsEntries(t, o.store); strings.Contains(data, "package main") {
+		t.Fatalf("pruned excerpts remained after the snapshot removal became durable: %s", data)
 	}
 	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
 	if err != nil {
@@ -786,10 +852,10 @@ func TestPersistentReusedJobIDAfterExpiryStagesNewExcerpts(t *testing.T) {
 	}
 }
 
-func TestPersistentReusedJobIDCrashAfterSidecarBeforeSnapshotRecovers(t *testing.T) {
+func TestPersistentAdmissionWritesOnlyItsOwnContentsEntry(t *testing.T) {
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -797,932 +863,237 @@ func TestPersistentReusedJobIDCrashAfterSidecarBeforeSnapshotRecovers(t *testing
 	if _, _, err := o.Submit(jobA, "a-key"); err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := o.Claim(jobA.JobID)
+	o.mu.RLock()
+	admissionA := o.jobs[jobA.JobID].admissionID
+	o.mu.RUnlock()
+	entryA := o.store.contentsEntryPath(jobA.JobID, admissionA)
+	beforeInfo, err := os.Stat(entryA)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := o.Complete(jobA.JobID, token); err != nil {
+	beforeData, err := os.ReadFile(entryA)
+	if err != nil {
 		t.Fatal(err)
 	}
-	replacement := mustJobWithContents()
-	replacement.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
-	now = now.Add(2 * time.Hour)
-	// Interrupt the reuse submit after the replacement excerpts have
-	// been staged in the sidecar but before a snapshot naming the
-	// replacement fingerprint replaces the durable snapshot. The
-	// staging directory sync is the first sync at which the sidecar
-	// on disk holds the replacement excerpts while the snapshot on
-	// disk does not yet hold the replacement fingerprint. Failing it
-	// makes the submit report an uncertain error; discarding this
-	// orchestrator then stands in for the process stopping there.
+
+	jobB := mustJobWithContents()
+	jobB.JobID = "job-b"
+	jobB.Contents = []ReviewContentItem{{Path: "b.go", Content: "package b"}}
+	if _, _, err := o.Submit(jobB, "b-key"); err != nil {
+		t.Fatal(err)
+	}
+	afterInfo, err := os.Stat(entryA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterData, err := os.ReadFile(entryA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(beforeInfo, afterInfo) || string(beforeData) != string(afterData) {
+		t.Fatal("admitting another job rewrote an existing excerpt entry")
+	}
+	if got := countContentsEntries(t, o.store); got != 2 {
+		t.Fatalf("contents entry count after two admissions = %d, want 2", got)
+	}
+
+	if _, _, err := o.Claim(jobA.JobID); err != nil {
+		t.Fatal(err)
+	}
+	claimInfo, err := os.Stat(entryA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(beforeInfo, claimInfo) {
+		t.Fatal("a lifecycle-only claim rewrote an excerpt entry")
+	}
+	if _, err := os.Stat(o.store.contentsPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy monolithic contents sidecar exists: %v", err)
+	}
+}
+
+func TestPersistentCrashAfterContentsEntryBeforeSnapshotKeepsCommittedState(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	committed := testJob()
+	committed.JobID = "committed-job"
+	if _, _, err := o.Submit(committed, "committed-key"); err != nil {
+		t.Fatal(err)
+	}
+
+	staged := mustJobWithContents()
+	staged.JobID = "staged-job"
+	staged.Contents = []ReviewContentItem{{Path: "staged.go", Content: "package staged"}}
 	interrupted := false
 	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !interrupted {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(o.store.contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && strings.Contains(string(sidecarData), "package other") {
-				interrupted = true
-				return errors.New("crash after sidecar staging before snapshot replacement")
-			}
+		if dir == o.store.contentsDir && !interrupted {
+			interrupted = true
+			return errors.New("crash after contents entry rename")
 		}
 		return syncDirectory(dir)
 	}
-	if _, _, err := o.Submit(replacement, "replacement-key"); err == nil {
-		t.Fatal("reuse submit unexpectedly succeeded when the staging sync failed")
+	if _, _, err := o.Submit(staged, "staged-key"); err == nil {
+		t.Fatal("staged submit unexpectedly succeeded when the contents directory sync failed")
 	}
 	if !interrupted {
-		t.Fatal("staging sync hook never fired")
+		t.Fatal("contents directory sync hook never fired")
 	}
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+
+	// Discard the orchestrator here: the snapshot on disk still names only
+	// the committed job. The staged entry is an orphan and must not make
+	// the unacknowledged submission visible after recovery.
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {
-		t.Fatalf("restart rejected state after crash between sidecar staging and snapshot replacement: %v", err)
+		t.Fatalf("restart rejected state after contents-entry crash: %v", err)
 	}
-	// The replacement submit was never acknowledged, so recovery must
-	// not present it as a live job paired with either excerpt set.
-	if _, ok := recovered.Get(replacement.JobID); ok {
-		t.Fatal("unacknowledged replacement job was present after restart")
+	if _, ok := recovered.Get(committed.JobID); !ok {
+		t.Fatal("committed job missing after restart")
 	}
-	if data, err := os.ReadFile(recovered.store.contentsPath); err == nil && strings.Contains(string(data), "package other") {
-		t.Fatalf("unacknowledged replacement excerpts were retained as a live sidecar entry after restart: %s", data)
+	if _, ok := recovered.Get(staged.JobID); ok {
+		t.Fatal("unacknowledged staged job was present after restart")
 	}
-	// The recovered store accepts the replacement as a fresh submit.
-	if _, _, err := recovered.Submit(replacement, "replacement-key"); err != nil {
+	if data := readAllContentsEntries(t, recovered.store); strings.Contains(data, "package staged") {
+		t.Fatalf("orphaned staged excerpts were retained after restart: %s", data)
+	}
+
+	if _, _, err := recovered.Submit(staged, "staged-key"); err != nil {
 		t.Fatalf("resubmit after crash recovery failed: %v", err)
 	}
-	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored, ok := restarted.job(replacement.JobID)
+	stored, ok := restarted.job(staged.JobID)
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package staged" {
+		t.Fatalf("resubmitted excerpts missing after restart: %#v ok=%v", stored.Contents, ok)
+	}
+}
+
+func TestPersistentReusedJobIDAfterExpiryGetsIndependentEntry(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := mustJobWithContents()
+	if _, _, err := o.Submit(original, "original-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(original.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(original.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	o.mu.RLock()
+	originalAdmission := o.jobs[original.JobID].admissionID
+	o.mu.RUnlock()
+
+	now = now.Add(2 * time.Hour)
+	replacement := mustJobWithContents()
+	replacement.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
+	if _, _, err := o.Submit(replacement, "replacement-key"); err != nil {
+		t.Fatal(err)
+	}
+	o.mu.RLock()
+	replacementAdmission := o.jobs[replacement.JobID].admissionID
+	o.mu.RUnlock()
+	if replacementAdmission == originalAdmission {
+		t.Fatal("replacement reused the original admission ID")
+	}
+	if data := readAllContentsEntries(t, o.store); !strings.Contains(data, "package other") || strings.Contains(data, "package main\"") {
+		t.Fatalf("contents entries after reuse = %s", data)
+	}
+	if len(o.store.contentsWritten) != 1 {
+		t.Fatalf("unreferenced excerpt entries remained cached: %d", len(o.store.contentsWritten))
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, ok := recovered.job(replacement.JobID)
 	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Path != "other.go" || stored.Contents[0].Content != "package other" {
 		t.Fatalf("recovered replacement excerpts = %#v, ok=%v", stored.Contents, ok)
 	}
 }
 
-func TestPersistentReusedJobIDFailedAttemptRetryCrashBeforeSnapshotRecovers(t *testing.T) {
+func TestPersistentPlainReplacementAfterExpiryDropsOldExcerpts(t *testing.T) {
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
 	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	jobA := mustJobWithContents()
-	if _, _, err := o.Submit(jobA, "a-key"); err != nil {
+	original := mustJobWithContents()
+	if _, _, err := o.Submit(original, "original-key"); err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := o.Claim(jobA.JobID)
+	_, token, err := o.Claim(original.JobID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := o.Complete(jobA.JobID, token); err != nil {
+	if err := o.Complete(original.JobID, token); err != nil {
 		t.Fatal(err)
 	}
-	replacement := mustJobWithContents()
-	replacement.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
+
 	now = now.Add(2 * time.Hour)
-
-	// First reuse attempt: fail before the interim snapshot rename.
-	// persistLocked begins by ensuring the state directory; when this
-	// process created that directory and its parent entry has not been
-	// synced yet, a parent sync failure aborts the persist before any
-	// snapshot or sidecar write, as a plain (non-uncertain) error. The
-	// admission therefore rolls back: the expired job is restored and
-	// contentsWritten for the reused ID is cleared, while the pending
-	// cleanup marker and the durable snapshot (still naming the old
-	// fingerprint over the old excerpts) remain.
-	o.store.stateDirCreated = true
-	o.store.stateDirParentSynced = false
-	parentDir := filepath.Dir(filepath.Dir(path))
-	parentSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == parentDir && !parentSyncFailed {
-			parentSyncFailed = true
-			return errors.New("parent directory sync failed before interim snapshot")
-		}
-		return syncDirectory(dir)
-	}
-	_, _, err = o.Submit(replacement, "replacement-key")
-	if err == nil {
-		t.Fatal("first reuse submit unexpectedly succeeded when the pre-snapshot sync failed")
-	}
-	if isUncertainPersistence(err) {
-		t.Fatalf("first reuse failure was uncertain (%v); the rollback path was not exercised", err)
-	}
-	if !parentSyncFailed {
-		t.Fatal("first reuse attempt never reached the pre-interim sync")
-	}
-	if o.store.contentsWritten[jobA.JobID] {
-		t.Fatal("failed admission did not clear contentsWritten for the reused ID")
-	}
-	if !o.store.contentsPendingCleanup[jobA.JobID] {
-		t.Fatal("pending cleanup marker for the reused ID was lost after the failed admission")
-	}
-	if stored, ok := o.job(jobA.JobID); !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
-		t.Fatalf("expired job was not restored after the failed admission: %#v ok=%v", stored.Contents, ok)
-	}
-	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), jobFingerprint(jobA)) {
-		t.Fatalf("durable snapshot no longer names the old fingerprint after the failed admission: %v %s", err, data)
-	}
-	if data, err := os.ReadFile(contentsPath); err != nil || !strings.Contains(string(data), "package main") {
-		t.Fatalf("durable sidecar no longer holds the old excerpts after the failed admission: %v %s", err, data)
-	}
-
-	// Retry the reuse submit, but stop after the replacement excerpts
-	// have been staged in the sidecar and before the final snapshot
-	// naming the replacement fingerprint is durable: the staging
-	// directory sync is the first sync at which the sidecar holds the
-	// replacement excerpts while the snapshot does not yet hold the
-	// replacement fingerprint. Failing it makes the submit report an
-	// uncertain error; discarding this orchestrator then stands in
-	// for the process stopping there. On the retry the interim
-	// snapshot must be written even though contentsWritten was
-	// cleared by the failed first attempt, so the durable snapshot no
-	// longer references the old excerpts being overwritten.
-	interrupted := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !interrupted {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && strings.Contains(string(sidecarData), "package other") {
-				interrupted = true
-				return errors.New("crash after sidecar staging before final snapshot on retry")
-			}
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacement, "replacement-key"); err == nil {
-		t.Fatal("retry submit unexpectedly succeeded when the staging sync failed")
-	}
-	if !interrupted {
-		t.Fatal("staging sync hook never fired on retry")
-	}
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatalf("restart rejected state after failed reuse attempt and retry crash before final snapshot: %v", err)
-	}
-	// The retry submit was never acknowledged, so recovery must not
-	// present it as a live job paired with either excerpt set.
-	if _, ok := recovered.Get(replacement.JobID); ok {
-		t.Fatal("unacknowledged replacement job was present after restart")
-	}
-	if data, err := os.ReadFile(recovered.store.contentsPath); err == nil && strings.Contains(string(data), "package other") {
-		t.Fatalf("unacknowledged replacement excerpts were retained as a live sidecar entry after restart: %s", data)
-	}
-	// The recovered store accepts the replacement as a fresh submit.
-	if _, _, err := recovered.Submit(replacement, "replacement-key"); err != nil {
-		t.Fatalf("resubmit after crash recovery failed: %v", err)
-	}
-	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stored, ok := restarted.job(replacement.JobID)
-	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Path != "other.go" || stored.Contents[0].Content != "package other" {
-		t.Fatalf("recovered replacement excerpts = %#v, ok=%v", stored.Contents, ok)
-	}
-}
-
-func TestPersistentInterimSnapshotDoesNotAdmitRejectedNoContentsJob(t *testing.T) {
-	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	jobA := mustJobWithContents()
-	if _, _, err := o.Submit(jobA, "a-key"); err != nil {
-		t.Fatal(err)
-	}
-	_, token, err := o.Claim(jobA.JobID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := o.Complete(jobA.JobID, token); err != nil {
-		t.Fatal(err)
-	}
-
-	replacement := mustJobWithContents()
-	replacement.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
 	plain := testJob()
-	plain.JobID = "plain-job"
-	now = now.Add(2 * time.Hour)
-
-	// Prime the reuse barrier with a first admission that fails before
-	// the interim snapshot (parent directory sync): a plain error, so
-	// the expired job is restored in memory, contentsWritten is
-	// cleared for the reused ID, and the pending-cleanup marker plus
-	// the durable snapshot naming the old fingerprint remain.
-	o.store.stateDirCreated = true
-	o.store.stateDirParentSynced = false
-	parentDir := filepath.Dir(filepath.Dir(path))
-	parentSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == parentDir && !parentSyncFailed {
-			parentSyncFailed = true
-			return errors.New("parent directory sync failed before interim snapshot")
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacement, "replacement-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
-		t.Fatalf("priming submit err=%v parentSyncFailed=%v; want plain pre-snapshot failure", err, parentSyncFailed)
-	}
-	if o.store.contentsWritten[jobA.JobID] || !o.store.contentsPendingCleanup[jobA.JobID] {
-		t.Fatal("priming failure did not leave the reused-ID barrier state")
-	}
-	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), jobFingerprint(jobA)) {
-		t.Fatalf("priming changed the durable snapshot: %v %s", err, data)
-	}
-
-	// Second attempt: staging the replacement excerpts succeeds on
-	// disk but its directory sync fails, so the admission is uncertain
-	// (kept in memory, never acknowledged) and still needs staging on
-	// the next persist.
-	stagingSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !stagingSyncFailed {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && strings.Contains(string(sidecarData), "package other") {
-				stagingSyncFailed = true
-				return errors.New("sidecar directory sync failed after staging")
-			}
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacement, "replacement-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
-		t.Fatalf("uncertain reuse submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
-	}
-	if result, ok := o.Get(replacement.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("uncertain reuse admission was not preserved in memory: %#v ok=%v", result, ok)
-	}
-
-	// Submit a new no-contents job while the uncertain reuse still
-	// needs staging. Its persist writes the interim snapshot first
-	// (excluding jobs whose excerpts are staged), then staging fails
-	// definitively because the sidecar path now names a directory.
-	// The definitive error rolls the new admission back in memory (and
-	// the HTTP handler releases its quota reservation for plain,
-	// non-uncertain errors); the interim snapshot must not retain it.
-	o.store.syncDirectory = syncDirectory
-	o.store.contentsPath = t.TempDir()
-	reserved := false
-	if _, _, err := o.SubmitOwnedWithReservation(plain, "plain-key", "", func() bool {
-		reserved = true
-		return true
-	}); err == nil || isUncertainPersistence(err) {
-		t.Fatalf("plain submit err=%v; want definitive staging failure", err)
-	}
-	if !reserved {
-		t.Fatal("plain submit did not reserve quota before persistence")
-	}
-	if _, ok := o.Get(plain.JobID); ok {
-		t.Fatal("rejected plain job remained in memory after rollback")
-	}
-	if result, ok := o.Get(replacement.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("uncertain reuse admission changed by the rejected submit: %#v ok=%v", result, ok)
-	}
-	o.store.contentsPath = contentsPath
-	if data, err := os.ReadFile(path); err != nil {
+	if _, _, err := o.Submit(plain, "plain-key"); err != nil {
 		t.Fatal(err)
-	} else if strings.Contains(string(data), "plain-job") {
-		t.Fatalf("interim snapshot durably admitted the rejected plain job: %s", data)
 	}
-
-	// Restart before any repair persist: neither the rejected plain
-	// job nor the never-committed replacement may be recovered.
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatalf("restart rejected state: %v", err)
+	if data := readAllContentsEntries(t, o.store); strings.Contains(data, "package main") {
+		t.Fatalf("old excerpts survived a durable plain replacement: %s", data)
 	}
-	if _, ok := recovered.Get(plain.JobID); ok {
-		t.Fatal("rejected plain job was recovered and would be dispatched to AI Python")
-	}
-	if _, ok := recovered.Get(replacement.JobID); ok {
-		t.Fatal("never-committed replacement job was recovered")
-	}
-	if _, _, err := recovered.Submit(plain, "plain-key"); err != nil {
-		t.Fatalf("resubmit of plain job after restart failed: %v", err)
-	}
-	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, ok := restarted.Get(plain.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("committed plain job missing after restart: %#v ok=%v", result, ok)
+	stored, ok := recovered.job(plain.JobID)
+	if !ok || len(stored.Contents) != 0 {
+		t.Fatalf("plain replacement gained old excerpts after restart: %#v ok=%v", stored.Contents, ok)
 	}
 }
 
-func TestPersistentRetriedPlainReuseKeepsCommittedExcerptsDuringOtherStaging(t *testing.T) {
+func TestPersistentSchema3RejectsMissingOrMismatchedContentsEntry(t *testing.T) {
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	jobB := mustJobWithContents()
-	jobB.JobID = "job-b"
-	jobB.Contents = []ReviewContentItem{{Path: "b.go", Content: "package bold"}}
-	if _, _, err := o.Submit(jobB, "b-old-key"); err != nil {
-		t.Fatal(err)
-	}
-	if _, token, err := o.Claim(jobB.JobID); err != nil {
-		t.Fatal(err)
-	} else if err := o.Complete(jobB.JobID, token); err != nil {
-		t.Fatal(err)
-	}
-	now = now.Add(2 * time.Hour)
-
-	plainB := testJob()
-	plainB.JobID = "job-b"
-	plainB.CommitSHA = "abcdef9"
-
-	// First plain replacement attempt fails before any snapshot or
-	// sidecar write (parent directory sync): a plain error, so the
-	// admission rolls back, contentsWritten for the reused ID is
-	// cleared, and the pending-cleanup marker plus the durable
-	// snapshot still naming the old excerpts remain.
-	o.store.stateDirCreated = true
-	o.store.stateDirParentSynced = false
-	parentDir := filepath.Dir(filepath.Dir(path))
-	parentSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == parentDir && !parentSyncFailed {
-			parentSyncFailed = true
-			return errors.New("parent directory sync failed before plain replacement")
+	options := PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }}
+	newStoreWithContents := func(t *testing.T) (string, string) {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "lifecycle.json")
+		o, err := NewPersistentOrchestrator(RetryPolicy{}, path, options)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(plainB, "b-new-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
-		t.Fatalf("first plain replacement err=%v parentSyncFailed=%v; want plain pre-write failure", err, parentSyncFailed)
-	}
-	if o.store.contentsWritten[jobB.JobID] || !o.store.contentsPendingCleanup[jobB.JobID] {
-		t.Fatal("failed plain replacement did not leave the cleared-written plus cleanup-marker state")
-	}
-	if stored, ok := o.job(jobB.JobID); !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package bold" {
-		t.Fatalf("expired job was not restored after failed plain replacement: %#v ok=%v", stored.Contents, ok)
-	}
-
-	// A separate new job with excerpts is admitted, but its staging
-	// sidecar sync fails uncertainly, so it stays in memory still
-	// needing staging on the next persist.
-	jobA := testJob()
-	jobA.JobID = "job-a"
-	jobA.Contents = []ReviewContentItem{{Path: "a.go", Content: "package anew"}}
-	stagingSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !stagingSyncFailed {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(jobA)) && strings.Contains(string(sidecarData), "package anew") {
-				stagingSyncFailed = true
-				return errors.New("sidecar directory sync failed after staging")
-			}
+		job := mustJobWithContents()
+		if _, _, err := o.Submit(job, "key"); err != nil {
+			t.Fatal(err)
 		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(jobA, "a-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
-		t.Fatalf("job A staging submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
-	}
-
-	// Retry the plain replacement for B while A still needs staging,
-	// and stop once the interim snapshot is durable but before the
-	// final snapshot replacement. B's old excerpts may only be
-	// dropped once a durable snapshot no longer references them:
-	// either the staging write preserves them while the committed
-	// snapshot still names the old B record, or the interim snapshot
-	// drops that record first and the replacement stays uncommitted.
-	// Dropping them while the snapshot on disk still references the
-	// old record leaves recovery rejecting the store outright.
-	stopped := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !stopped {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(plainB)) && strings.Contains(string(sidecarData), "package anew") {
-				stopped = true
-				return errors.New("stop after interim snapshot before final snapshot")
-			}
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(plainB, "b-new-key"); err == nil || !stopped {
-		t.Fatalf("plain retry err=%v stopped=%v; want failure after interim snapshot", err, stopped)
+		o.mu.RLock()
+		admissionID := o.jobs[job.JobID].admissionID
+		o.mu.RUnlock()
+		return path, o.store.contentsEntryPath(job.JobID, admissionID)
 	}
 
-	// Restart from the files as they stand: recovery must load. The
-	// never-committed A and the never-finalized plain replacement
-	// must not be present as queued jobs.
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatalf("restart rejected state after staging omitted committed excerpts: %v", err)
-	}
-	if _, ok := recovered.Get(jobA.JobID); ok {
-		t.Fatal("never-committed job A was recovered")
-	}
-	if result, ok := recovered.Get(jobB.JobID); ok && result.Status == StateQueued {
-		t.Fatalf("never-committed plain replacement was recovered as queued: %#v", result)
-	}
-	if stored, ok := recovered.job(jobB.JobID); ok && len(stored.Contents) == 0 && stored.CommitSHA == plainB.CommitSHA {
-		t.Fatalf("never-committed plain replacement was recovered: %#v", stored)
-	}
-	// The recovered store accepts the plain replacement as fresh.
-	if _, _, err := recovered.Submit(plainB, "b-new-key"); err != nil {
-		t.Fatalf("resubmit of plain replacement after recovery failed: %v", err)
-	}
-	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
+	missingPath, missingEntry := newStoreWithContents(t)
+	if err := os.Remove(missingEntry); err != nil {
 		t.Fatal(err)
 	}
-	if result, ok := restarted.Get(jobB.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("committed plain replacement missing after restart: %#v ok=%v", result, ok)
-	}
-	if stored, ok := restarted.job(jobB.JobID); !ok || len(stored.Contents) != 0 {
-		t.Fatalf("plain replacement gained contents after restart: %#v ok=%v", stored.Contents, ok)
-	}
-}
-
-func TestPersistentInterimSnapshotDoesNotAdmitReusedCommittedIDPlainReplacement(t *testing.T) {
-	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	jobAOld := testJob()
-	jobAOld.JobID = "job-a"
-	jobAOld.Contents = []ReviewContentItem{{Path: "a.go", Content: "package aold"}}
-	if _, _, err := o.Submit(jobAOld, "a-old-key"); err != nil {
-		t.Fatal(err)
-	}
-	if _, token, err := o.Claim(jobAOld.JobID); err != nil {
-		t.Fatal(err)
-	} else if err := o.Complete(jobAOld.JobID, token); err != nil {
-		t.Fatal(err)
-	}
-	now = now.Add(30 * time.Minute)
-	jobBOld := testJob()
-	jobBOld.JobID = "job-b"
-	jobBOld.Contents = []ReviewContentItem{{Path: "b.go", Content: "package bold"}}
-	if _, _, err := o.Submit(jobBOld, "b-old-key"); err != nil {
-		t.Fatal(err)
-	}
-	if _, token, err := o.Claim(jobBOld.JobID); err != nil {
-		t.Fatal(err)
-	} else if err := o.Complete(jobBOld.JobID, token); err != nil {
-		t.Fatal(err)
+	if _, err := NewPersistentOrchestrator(RetryPolicy{}, missingPath, options); err == nil {
+		t.Fatal("recovery accepted a schema-3 record with a missing contents entry")
 	}
 
-	replacementA := testJob()
-	replacementA.JobID = "job-a"
-	replacementA.Contents = []ReviewContentItem{{Path: "a.go", Content: "package anew"}}
-	plainB := testJob()
-	plainB.JobID = "job-b"
-	plainB.CommitSHA = "abcdef9"
-
-	// At +1h15m only A-old has expired (retention one hour); B-old is
-	// still live and durable. Prime the reuse barrier for A with a
-	// plain pre-snapshot failure, then leave A needing staging via
-	// an uncertain sidecar sync failure. The interim snapshot written
-	// by that attempt still contains the completed B-old record.
-	now = now.Add(45 * time.Minute)
-	o.store.stateDirCreated = true
-	o.store.stateDirParentSynced = false
-	parentDir := filepath.Dir(filepath.Dir(path))
-	parentSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == parentDir && !parentSyncFailed {
-			parentSyncFailed = true
-			return errors.New("parent directory sync failed before interim snapshot")
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
-		t.Fatalf("priming submit err=%v parentSyncFailed=%v; want plain pre-snapshot failure", err, parentSyncFailed)
-	}
-	stagingSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !stagingSyncFailed {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && strings.Contains(string(sidecarData), "package anew") {
-				stagingSyncFailed = true
-				return errors.New("sidecar directory sync failed after staging")
-			}
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
-		t.Fatalf("uncertain reuse submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
-	}
-	if result, ok := o.Get(jobBOld.JobID); !ok || result.Status != StateCompleted {
-		t.Fatalf("B-old changed during A staging setup: %#v ok=%v", result, ok)
-	}
-
-	// B-old expires. A plain submission reuses B's committed storage
-	// ID without excerpts while A's excerpts still await staging, so
-	// this persist writes an interim snapshot before staging. The
-	// reused ID must not pass any durable check keyed on the old B:
-	// the interim snapshot must not admit the replacement. Staging A
-	// then fails definitively (sidecar path names a directory), so
-	// the handler would release the reservation and roll B back.
-	now = now.Add(105 * time.Minute)
-	o.store.syncDirectory = syncDirectory
-	o.store.contentsPath = t.TempDir()
-	reserved := false
-	if _, _, err := o.SubmitOwnedWithReservation(plainB, "b-new-key", "", func() bool {
-		reserved = true
-		return true
-	}); err == nil || isUncertainPersistence(err) {
-		t.Fatalf("plain reuse submit err=%v; want definitive staging failure", err)
-	}
-	if !reserved {
-		t.Fatal("plain reuse submit did not reserve quota before persistence")
-	}
-	// Get would prune the restored (expired) old B, so inspect the
-	// underlying record directly: the rollback must restore the old
-	// admission with its excerpts, not the rejected replacement.
-	if stored, ok := o.job(jobBOld.JobID); !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package bold" {
-		t.Fatalf("rejected plain replacement was not rolled back to old B: stored=%#v ok=%v", stored, ok)
-	}
-	o.store.contentsPath = contentsPath
-	if data, err := os.ReadFile(path); err != nil {
-		t.Fatal(err)
-	} else if strings.Contains(string(data), jobFingerprint(plainB)) {
-		t.Fatalf("interim snapshot durably admitted the rejected plain replacement reusing a committed ID: %s", data)
-	}
-
-	// Restart before any repair persist: the rejected replacement
-	// must not be recovered as queued, and the never-committed
-	// replacement A must not be recovered either.
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatalf("restart rejected state: %v", err)
-	}
-	if result, ok := recovered.Get(jobBOld.JobID); ok && result.Status == StateQueued {
-		t.Fatalf("rejected plain replacement reusing a committed ID was recovered as queued: %#v", result)
-	}
-	if stored, ok := recovered.job(jobBOld.JobID); ok && len(stored.Contents) == 0 && stored.CommitSHA == plainB.CommitSHA {
-		t.Fatalf("rejected plain replacement reusing a committed ID was recovered: %#v", stored)
-	}
-	if _, ok := recovered.Get(replacementA.JobID); ok {
-		t.Fatal("never-committed replacement A was recovered")
-	}
-}
-
-func TestPersistentInterimSnapshotDoesNotCommitPendingCancellation(t *testing.T) {
-	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
-	if err != nil {
+	mismatchPath, mismatchEntry := newStoreWithContents(t)
+	mismatched := `{"storage_id":"job-1","admission_id":1,"contents":[{"path":"main.go","content":"package other"}]}`
+	if err := os.WriteFile(mismatchEntry, []byte(mismatched), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	jobAOld := mustJobWithContents()
-	jobAOld.JobID = "job-a"
-	if _, _, err := o.Submit(jobAOld, "a-old-key"); err != nil {
-		t.Fatal(err)
-	}
-	if _, token, err := o.Claim(jobAOld.JobID); err != nil {
-		t.Fatal(err)
-	} else if err := o.Complete(jobAOld.JobID, token); err != nil {
-		t.Fatal(err)
-	}
-	jobC := testJob()
-	jobC.JobID = "job-c"
-	if _, _, err := o.Submit(jobC, "c-key"); err != nil {
-		t.Fatal(err)
-	}
-
-	replacementA := mustJobWithContents()
-	replacementA.JobID = "job-a"
-	replacementA.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
-
-	// Expire A-old. Prime the reuse barrier with a plain
-	// pre-snapshot failure, then leave A's replacement excerpts
-	// awaiting staging via an uncertain sidecar sync failure.
-	now = now.Add(2 * time.Hour)
-	o.store.stateDirCreated = true
-	o.store.stateDirParentSynced = false
-	parentDir := filepath.Dir(filepath.Dir(path))
-	parentSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == parentDir && !parentSyncFailed {
-			parentSyncFailed = true
-			return errors.New("parent directory sync failed before interim snapshot")
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
-		t.Fatalf("priming submit err=%v parentSyncFailed=%v; want plain pre-snapshot failure", err, parentSyncFailed)
-	}
-	stagingSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !stagingSyncFailed {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && strings.Contains(string(sidecarData), "package other") {
-				stagingSyncFailed = true
-				return errors.New("sidecar directory sync failed after staging")
-			}
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
-		t.Fatalf("uncertain reuse submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
-	}
-
-	// Cancel the durable queued job C while A's excerpts still await
-	// staging, so this persist writes an interim snapshot first.
-	// Staging then fails definitively (sidecar path names a
-	// directory), so the cancellation rolls back in memory and the
-	// handler reports a conflict. The interim snapshot must carry
-	// C's committed queued value, not the pending cancellation.
-	o.store.syncDirectory = syncDirectory
-	o.store.contentsPath = t.TempDir()
-	if err := o.Cancel(jobC.JobID); err == nil || isUncertainPersistence(err) {
-		t.Fatalf("cancel err=%v; want definitive staging failure", err)
-	}
-	if result, ok := o.Get(jobC.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("cancelled job was not restored to queued in memory: %#v ok=%v", result, ok)
-	}
-	o.store.contentsPath = contentsPath
-
-	// Restart before any other save: C must still be queued (and
-	// therefore claimable), not cancelled by the interim snapshot.
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatalf("restart rejected state: %v", err)
-	}
-	if result, ok := recovered.Get(jobC.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("restart loaded pending cancellation from interim snapshot: %#v ok=%v; want queued", result, ok)
-	}
-	if _, _, err := recovered.Claim(jobC.JobID); err != nil {
-		t.Fatalf("recovered job C was not claimable after restart: %v", err)
-	}
-
-	// With staging repaired, the cancellation commits in the final
-	// snapshot of a later persist on the original orchestrator.
-	if err := o.Cancel(jobC.JobID); err != nil {
-		t.Fatalf("cancel after staging repair failed: %v", err)
-	}
-	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result, ok := restarted.Get(jobC.JobID); !ok || result.Status != StateCancelled {
-		t.Fatalf("committed cancellation missing after restart: %#v ok=%v", result, ok)
-	}
-	if result, ok := restarted.Get(replacementA.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("staged replacement A missing after restart: %#v ok=%v", result, ok)
-	}
-}
-
-func TestPersistentStartupRemovesStaleExcerptsUnderReusedPlainID(t *testing.T) {
-	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	jobB := mustJobWithContents()
-	jobB.JobID = "job-b"
-	jobB.Contents = []ReviewContentItem{{Path: "b.go", Content: "package bold"}}
-	if _, _, err := o.Submit(jobB, "b-old-key"); err != nil {
-		t.Fatal(err)
-	}
-	if _, token, err := o.Claim(jobB.JobID); err != nil {
-		t.Fatal(err)
-	} else if err := o.Complete(jobB.JobID, token); err != nil {
-		t.Fatal(err)
-	}
-	plainB := testJob()
-	plainB.JobID = "job-b"
-	plainB.CommitSHA = "abcdef9"
-	now = now.Add(2 * time.Hour)
-
-	// Stop after the plain replacement snapshot rename, before the
-	// sidecar cleanup rewrite: fail the directory sync at which the
-	// snapshot already names the plain replacement fingerprint while
-	// the sidecar still holds the old excerpts under the reused ID.
-	interrupted := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !interrupted {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && strings.Contains(string(snapshotData), jobFingerprint(plainB)) && strings.Contains(string(sidecarData), "package bold") {
-				interrupted = true
-				return errors.New("crash after plain replacement snapshot before sidecar cleanup")
-			}
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(plainB, "b-new-key"); err == nil || !interrupted {
-		t.Fatalf("plain replacement err=%v interrupted=%v; want failure after snapshot rename", err, interrupted)
-	}
-	if data, err := os.ReadFile(contentsPath); err != nil || !strings.Contains(string(data), "package bold") {
-		t.Fatalf("precondition: stale excerpts missing from sidecar before restart: %v %s", err, data)
-	}
-
-	// Restart from the files as they stand. The plain replacement
-	// carries no excerpts, so load must not attach the stale entry;
-	// startup must also persist so the rewrite removes it instead of
-	// retaining expired excerpts under the reused ID.
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatalf("restart rejected state: %v", err)
-	}
-	if stored, ok := recovered.job(jobB.JobID); !ok || len(stored.Contents) != 0 {
-		t.Fatalf("plain replacement gained the stale excerpts at load: %#v ok=%v", stored.Contents, ok)
-	}
-	if data, err := os.ReadFile(contentsPath); err != nil || strings.Contains(string(data), "package bold") {
-		t.Fatalf("stale excerpts under reused ID retained after startup: %v %s", err, data)
-	}
-}
-
-func TestPersistentPlainReplacementCleanupRetriedAfterCleanupFailure(t *testing.T) {
-	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	jobB := mustJobWithContents()
-	jobB.JobID = "job-b"
-	jobB.Contents = []ReviewContentItem{{Path: "b.go", Content: "package bold"}}
-	if _, _, err := o.Submit(jobB, "b-old-key"); err != nil {
-		t.Fatal(err)
-	}
-	if _, token, err := o.Claim(jobB.JobID); err != nil {
-		t.Fatal(err)
-	} else if err := o.Complete(jobB.JobID, token); err != nil {
-		t.Fatal(err)
-	}
-	plainB := testJob()
-	plainB.JobID = "job-b"
-	plainB.CommitSHA = "abcdef9"
-	now = now.Add(2 * time.Hour)
-
-	// First plain replacement attempt fails before any snapshot or
-	// sidecar write (parent directory sync): a plain error, so the
-	// admission rolls back, contentsWritten for the reused ID is
-	// cleared, and the pending-cleanup marker remains.
-	o.store.stateDirCreated = true
-	o.store.stateDirParentSynced = false
-	parentDir := filepath.Dir(filepath.Dir(path))
-	parentSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == parentDir && !parentSyncFailed {
-			parentSyncFailed = true
-			return errors.New("parent directory sync failed before plain replacement")
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(plainB, "b-new-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
-		t.Fatalf("first plain replacement err=%v parentSyncFailed=%v; want plain pre-write failure", err, parentSyncFailed)
-	}
-	if o.store.contentsWritten[jobB.JobID] || !o.store.contentsPendingCleanup[jobB.JobID] {
-		t.Fatal("failed plain replacement did not leave the cleared-written plus cleanup-marker state")
-	}
-
-	// Second plain replacement commits its snapshot, but the cleanup
-	// rewrite fails before the rename (the sidecar path names a
-	// directory). The cleanup marker must survive so the removal
-	// stays eligible on the next persist.
-	o.store.syncDirectory = syncDirectory
-	o.store.contentsPath = t.TempDir()
-	if _, _, err := o.Submit(plainB, "b-new-key"); err == nil {
-		t.Fatal("plain replacement unexpectedly succeeded when the cleanup rename failed")
-	}
-	if !o.store.contentsPendingCleanup[jobB.JobID] {
-		t.Fatal("cleanup marker was cleared before the sidecar rewrite succeeded")
-	}
-	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), jobFingerprint(plainB)) {
-		t.Fatalf("plain replacement snapshot did not commit before cleanup failure: %v %s", err, data)
-	}
-	o.store.contentsPath = contentsPath
-
-	// Replay the plain replacement: the repair persist must still
-	// select the reused ID for cleanup (marker set, live job has no
-	// excerpts) even though contentsWritten was cleared earlier, and
-	// the rewrite must drop the expired excerpts.
-	if result, duplicate, err := o.Submit(plainB, "b-new-key"); err != nil || !duplicate || result.Status != StateQueued {
-		t.Fatalf("replay after cleanup failure = %#v duplicate=%v err=%v", result, duplicate, err)
-	}
-	if data, err := os.ReadFile(contentsPath); err != nil || strings.Contains(string(data), "package bold") {
-		t.Fatalf("expired excerpts remained on disk after the cleanup retry: %v %s", err, data)
-	}
-	if o.store.contentsPendingCleanup[jobB.JobID] {
-		t.Fatal("cleanup marker still set after the successful cleanup rewrite")
-	}
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatalf("restart rejected state: %v", err)
-	}
-	if stored, ok := recovered.job(jobB.JobID); !ok || len(stored.Contents) != 0 {
-		t.Fatalf("plain replacement after restart = %#v ok=%v", stored.Contents, ok)
-	}
-}
-
-func TestPersistentClaimKeepsCommittedJobWhenStagingAnotherReplacementFails(t *testing.T) {
-	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	contentsPath := contentsPathFor(path)
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	jobAOld := mustJobWithContents()
-	jobAOld.JobID = "job-a"
-	if _, _, err := o.Submit(jobAOld, "a-old-key"); err != nil {
-		t.Fatal(err)
-	}
-	if _, token, err := o.Claim(jobAOld.JobID); err != nil {
-		t.Fatal(err)
-	} else if err := o.Complete(jobAOld.JobID, token); err != nil {
-		t.Fatal(err)
-	}
-	jobC := testJob()
-	jobC.JobID = "job-c"
-	if _, _, err := o.Submit(jobC, "c-key"); err != nil {
-		t.Fatal(err)
-	}
-	replacementA := mustJobWithContents()
-	replacementA.JobID = "job-a"
-	replacementA.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
-
-	// Expire A-old. Prime the reuse barrier with a plain
-	// pre-snapshot failure, then leave A's replacement excerpts
-	// awaiting staging via an uncertain sidecar sync failure.
-	now = now.Add(2 * time.Hour)
-	o.store.stateDirCreated = true
-	o.store.stateDirParentSynced = false
-	parentDir := filepath.Dir(filepath.Dir(path))
-	parentSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == parentDir && !parentSyncFailed {
-			parentSyncFailed = true
-			return errors.New("parent directory sync failed before interim snapshot")
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
-		t.Fatalf("priming submit err=%v parentSyncFailed=%v; want plain pre-snapshot failure", err, parentSyncFailed)
-	}
-	stagingSyncFailed := false
-	o.store.syncDirectory = func(dir string) error {
-		if dir == filepath.Dir(path) && !stagingSyncFailed {
-			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && strings.Contains(string(sidecarData), "package other") {
-				stagingSyncFailed = true
-				return errors.New("sidecar directory sync failed after staging")
-			}
-		}
-		return syncDirectory(dir)
-	}
-	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
-		t.Fatalf("uncertain reuse submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
-	}
-
-	// Claim the already-committed queued job C while A's excerpts
-	// still await staging, so this persist writes an interim snapshot
-	// first. Staging then fails definitively (sidecar path names a
-	// directory), so the claim rolls back in memory. The claim bumps
-	// C's generation only; the interim snapshot must still carry C's
-	// committed queued record and idempotency key.
-	o.store.syncDirectory = syncDirectory
-	o.store.contentsPath = t.TempDir()
-	if _, _, err := o.Claim(jobC.JobID); err == nil || isUncertainPersistence(err) {
-		t.Fatalf("claim err=%v; want definitive staging failure", err)
-	}
-	if result, ok := o.Get(jobC.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("claimed job was not restored to queued in memory: %#v ok=%v", result, ok)
-	}
-	o.store.contentsPath = contentsPath
-
-	// Restart before any other save: C must still be queued and its
-	// idempotency key intact. The never-committed replacement A must
-	// not be recovered.
-	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
-	if err != nil {
-		t.Fatalf("restart rejected state: %v", err)
-	}
-	if result, ok := recovered.Get(jobC.JobID); !ok || result.Status != StateQueued {
-		t.Fatalf("restart lost the committed queued job after a claimed-job interim snapshot: %#v ok=%v", result, ok)
-	}
-	if _, ok := recovered.Get(replacementA.JobID); ok {
-		t.Fatal("never-committed replacement A was recovered")
-	}
-	if result, duplicate, err := recovered.Submit(jobC, "c-key"); err != nil || !duplicate || result.Status != StateQueued {
-		t.Fatalf("idempotent replay of committed job after restart = %#v duplicate=%v err=%v", result, duplicate, err)
-	}
-	if _, _, err := recovered.Claim(jobC.JobID); err != nil {
-		t.Fatalf("recovered job C was not claimable after restart: %v", err)
+	if _, err := NewPersistentOrchestrator(RetryPolicy{}, mismatchPath, options); err == nil {
+		t.Fatal("recovery accepted schema-3 excerpts that do not match the stored fingerprint")
 	}
 }
