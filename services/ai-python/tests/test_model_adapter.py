@@ -189,10 +189,12 @@ class ModelAdapterTests(unittest.TestCase):
         self.assertEqual(findings[0]["line"], 2)
 
     def test_first_line_beyond_supplied_excerpt_is_rejected(self):
+        # Content ends with a separator, so numbering renders a final
+        # empty line 3; line 4 is the first line never shown.
         adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
         with mock.patch(
             "model_adapter._urlopen_with_redirect_guard",
-            adapter_with([], self._envelope_with_line(3)),
+            adapter_with([], self._envelope_with_line(4)),
         ):
             with self.assertRaises(ModelAdapterError) as ctx:
                 adapter.review(JOB)
@@ -327,6 +329,20 @@ class ModelAdapterTests(unittest.TestCase):
         # Direct construction still fails closed.
         with self.assertRaises(ModelAdapterError):
             EmberModelAdapter(ModelConfig(base_url="http://api.example.com/v1", api_key="test-key"))
+
+    def test_masked_final_line_at_excerpt_end_is_numbered_and_bounded(self):
+        captured = []
+        content = "password = " + chr(34) + "first" + chr(92) + chr(10) + "second" + chr(34)
+        job = {**JOB, "contents": [{"path": "app.py", "content": content}]}
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(job)
+        body = json.loads(captured[0].data.decode("utf-8"))
+        prompt = body["messages"][1]["content"]
+        self.assertNotIn("second", prompt)
+        # Both source lines are rendered (line 2 is the masked tail).
+        self.assertIn("1: password = [REDACTED]", prompt)
+        self.assertIn("2: ", prompt)
 
     def test_oversized_contents_are_rejected(self):
         big = {**JOB, "contents": [{"path": "a.py", "content": "x" * 50_001}]}

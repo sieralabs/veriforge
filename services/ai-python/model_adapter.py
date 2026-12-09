@@ -195,7 +195,14 @@ class ModelConfig:
 
 
 def _numbered(content: str) -> str:
-    return "\n".join(f"{index}: {line}" for index, line in enumerate(content.splitlines(), start=1))
+    # Number with splitlines(keepends=False) semantics plus a final
+    # empty line when the text ends with a separator, so a masked
+    # value ending the excerpt still renders its last line. This
+    # keeps prompt numbering identical to _line_bounds.
+    lines = content.splitlines()
+    if content and content[-1] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+        lines.append("")
+    return "\n".join(f"{index}: {line}" for index, line in enumerate(lines, start=1))
 
 
 def _redact_excerpt(content: str) -> str:
@@ -264,7 +271,11 @@ def _line_bounds(contents: list[dict[str, str]]) -> dict[str, int]:
     """
     bounds: dict[str, int] = {}
     for item in contents:
-        bounds[item["path"]] = len(item["content"].splitlines())
+        text = item["content"]
+        count = len(text.splitlines())
+        if text and text[-1] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+            count += 1
+        bounds[item["path"]] = count
     return bounds
 
 
