@@ -81,7 +81,7 @@ _LINE_BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
 def _preserved_breaks(text: str) -> str:
     """Return every splitlines() separator in *text*, joined so that
     _numbered (which numbers with splitlines()) sees the same lines."""
-    return "".join(_LINE_BREAK.findall(text))
+    return "".join(chr(10) for _ in _LINE_BREAK.findall(text))
 
 def redact_sensitive(value: Any) -> Any:
     """Return a JSON-like value with secret-bearing keys and strings redacted."""

@@ -427,4 +427,13 @@ def build_adapter_from_env(environ: Mapping[str, str] | None = None) -> EmberMod
     if not config.enabled:
         LOGGER.info("model adapter disabled: VERIFORGE_AI_MODEL_API_KEY is not set")
         return None
-    return EmberModelAdapter(config)
+    try:
+        return EmberModelAdapter(config)
+    except ModelAdapterError:
+        # Contain a misconfigured destination to the optional model
+        # capability: log without the URL or key and keep the service
+        # (health endpoint and deterministic fallback) available. Any
+        # job that does reach a provider is still re-validated per
+        # request, so the outbound check stays fail-closed.
+        LOGGER.error("model adapter disabled: invalid model configuration")
+        return None

@@ -316,6 +316,18 @@ class ModelAdapterTests(unittest.TestCase):
             adapter.review(job)
         self.assertFalse(ctx.exception.retryable)
 
+    def test_invalid_destination_disables_adapter_without_raising(self):
+        # A plaintext remote destination must not take the service
+        # offline at startup: build returns None (deterministic mode).
+        env = {
+            "VERIFORGE_AI_MODEL_API_KEY": "test-key",
+            "VERIFORGE_AI_MODEL_BASE_URL": "http://api.example.com/v1",
+        }
+        self.assertIsNone(build_adapter_from_env(env))
+        # Direct construction still fails closed.
+        with self.assertRaises(ModelAdapterError):
+            EmberModelAdapter(ModelConfig(base_url="http://api.example.com/v1", api_key="test-key"))
+
     def test_oversized_contents_are_rejected(self):
         big = {**JOB, "contents": [{"path": "a.py", "content": "x" * 50_001}]}
         adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))

@@ -486,6 +486,13 @@ class ReviewPipelineTests(unittest.TestCase):
                 self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
                 self.assertEqual(redacted.splitlines()[2], "os.system(user_input)")
 
+    def test_redaction_keeps_separate_cr_and_lf_breaks_distinct(self):
+        # CR and LF as separate breaks must not merge into one CRLF break.
+        value = "password = " + chr(34) * 3 + "a" + chr(13) + "b" + chr(10) + "c" + chr(34) * 3 + chr(10) + "os.system(user_input)" + chr(10)
+        redacted = redact_sensitive(value)
+        self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+        self.assertEqual(redacted.splitlines()[3], "os.system(user_input)")
+
     def test_model_status_failed_when_fallback_used_after_provider_failure(self):
         result = ReviewPipeline(CountingAdapter(failures=9), config=PipelineConfig(max_retries=1)).run(JOB)
         self.assertEqual(result["status"], "completed")
