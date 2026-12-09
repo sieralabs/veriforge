@@ -189,10 +189,12 @@ class ModelAdapterTests(unittest.TestCase):
         self.assertEqual(findings[0]["line"], 2)
 
     def test_first_line_beyond_supplied_excerpt_is_rejected(self):
+        # Content ends with a separator, so numbering renders a final
+        # empty line 3; line 4 is the first line never shown.
         adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
         with mock.patch(
             "model_adapter._urlopen_with_redirect_guard",
-            adapter_with([], self._envelope_with_line(3)),
+            adapter_with([], self._envelope_with_line(4)),
         ):
             with self.assertRaises(ModelAdapterError) as ctx:
                 adapter.review(JOB)
@@ -287,6 +289,60 @@ class ModelAdapterTests(unittest.TestCase):
         self.assertIn("[REDACTED]", prompt)
         # Line numbering is preserved despite redaction.
         self.assertIn("2: print('hi')", prompt)
+
+    def test_triple_quoted_secret_is_redacted_in_outbound_prompt(self):
+        captured = []
+        content = 'password = """first-secret\nsecond-secret"""\nprint("hi")\n'
+        job = {**JOB, "contents": [{"path": "app.py", "content": content}]}
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(job)
+        body = json.loads(captured[0].data.decode("utf-8"))
+        prompt = body["messages"][1]["content"]
+        self.assertNotIn("first-secret", prompt)
+        self.assertNotIn("second-secret", prompt)
+        self.assertIn("[REDACTED]", prompt)
+        # Line numbers preserved: print stays on source line 3.
+        self.assertIn("3: print(", prompt)
+
+    def test_duplicate_contents_paths_are_rejected(self):
+        job = {
+            **JOB,
+            "contents": [
+                {"path": "app.py", "content": "x = 1\n"},
+                {"path": "app.py", "content": "y = 2\nz = 3\n"},
+            ],
+        }
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with self.assertRaises(ModelAdapterError) as ctx:
+            adapter.review(job)
+        self.assertFalse(ctx.exception.retryable)
+
+    def test_invalid_destination_disables_adapter_without_raising(self):
+        # A plaintext remote destination must not take the service
+        # offline at startup: build returns None (deterministic mode).
+        env = {
+            "VERIFORGE_AI_MODEL_API_KEY": "test-key",
+            "VERIFORGE_AI_MODEL_BASE_URL": "http://api.example.com/v1",
+        }
+        self.assertIsNone(build_adapter_from_env(env))
+        # Direct construction still fails closed.
+        with self.assertRaises(ModelAdapterError):
+            EmberModelAdapter(ModelConfig(base_url="http://api.example.com/v1", api_key="test-key"))
+
+    def test_masked_final_line_at_excerpt_end_is_numbered_and_bounded(self):
+        captured = []
+        content = "password = " + chr(34) + "first" + chr(92) + chr(10) + "second" + chr(34)
+        job = {**JOB, "contents": [{"path": "app.py", "content": content}]}
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(job)
+        body = json.loads(captured[0].data.decode("utf-8"))
+        prompt = body["messages"][1]["content"]
+        self.assertNotIn("second", prompt)
+        # Both source lines are rendered (line 2 is the masked tail).
+        self.assertIn("1: password = [REDACTED]", prompt)
+        self.assertIn("2: ", prompt)
 
     def test_oversized_contents_are_rejected(self):
         big = {**JOB, "contents": [{"path": "a.py", "content": "x" * 50_001}]}

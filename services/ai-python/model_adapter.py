@@ -195,7 +195,14 @@ class ModelConfig:
 
 
 def _numbered(content: str) -> str:
-    return "\n".join(f"{index}: {line}" for index, line in enumerate(content.splitlines(), start=1))
+    # Number with splitlines(keepends=False) semantics plus a final
+    # empty line when the text ends with a separator, so a masked
+    # value ending the excerpt still renders its last line. This
+    # keeps prompt numbering identical to _line_bounds.
+    lines = content.splitlines()
+    if content and content[-1] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+        lines.append("")
+    return "\n".join(f"{index}: {line}" for index, line in enumerate(lines, start=1))
 
 
 def _redact_excerpt(content: str) -> str:
@@ -214,6 +221,7 @@ def _validated_contents(value: Any) -> list[dict[str, str]]:
     if not isinstance(value, list) or len(value) > MAX_FILES:
         raise ModelAdapterError("invalid_input", "invalid contents", retryable=False)
     total = 0
+    seen: set[str] = set()
     validated: list[dict[str, str]] = []
     for item in value:
         if not isinstance(item, dict) or set(item) != {"path", "content"}:
@@ -228,6 +236,9 @@ def _validated_contents(value: Any) -> list[dict[str, str]]:
         ):
             raise ModelAdapterError("invalid_input", "invalid contents", retryable=False)
         total += len(content)
+        if path in seen:
+            raise ModelAdapterError("invalid_input", "invalid contents", retryable=False)
+        seen.add(path)
         if total > MAX_TOTAL_CHARS:
             raise ModelAdapterError("invalid_input", "invalid contents", retryable=False)
         validated.append({"path": path, "content": content})
@@ -260,7 +271,11 @@ def _line_bounds(contents: list[dict[str, str]]) -> dict[str, int]:
     """
     bounds: dict[str, int] = {}
     for item in contents:
-        bounds[item["path"]] = len(item["content"].splitlines())
+        text = item["content"]
+        count = len(text.splitlines())
+        if text and text[-1] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+            count += 1
+        bounds[item["path"]] = count
     return bounds
 
 
@@ -423,4 +438,13 @@ def build_adapter_from_env(environ: Mapping[str, str] | None = None) -> EmberMod
     if not config.enabled:
         LOGGER.info("model adapter disabled: VERIFORGE_AI_MODEL_API_KEY is not set")
         return None
-    return EmberModelAdapter(config)
+    try:
+        return EmberModelAdapter(config)
+    except ModelAdapterError:
+        # Contain a misconfigured destination to the optional model
+        # capability: log without the URL or key and keep the service
+        # (health endpoint and deterministic fallback) available. Any
+        # job that does reach a provider is still re-validated per
+        # request, so the outbound check stays fail-closed.
+        LOGGER.error("model adapter disabled: invalid model configuration")
+        return None

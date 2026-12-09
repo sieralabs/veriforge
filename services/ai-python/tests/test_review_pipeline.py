@@ -1,3 +1,4 @@
+import threading
 import time
 import unittest
 
@@ -175,7 +176,7 @@ class ReviewPipelineTests(unittest.TestCase):
 
     def test_assignment_redaction_allows_escaped_newlines_and_keeps_following_assignment(self):
         value = "password=\"first\\\nsecond\" token=\"next-secret\""
-        self.assertEqual(redact_sensitive(value), "password=[REDACTED] token=[REDACTED]")
+        self.assertEqual(redact_sensitive(value), "password=[REDACTED]\n token=[REDACTED]")
 
     def test_non_string_severity_is_non_retryable_invalid_output(self):
         class Invalid:
@@ -229,9 +230,11 @@ class ReviewPipelineTests(unittest.TestCase):
         # First attempt is still outstanding: a second run for the same job
         # must be refused rather than starting an overlapping attempt.
         refused = pipeline.run(JOB)
-        self.assertEqual(refused["status"], "failed")
+        # Provider attempt refused (marker held); deterministic fallback
+        # still completes the result (findings D/C interaction).
+        self.assertEqual(refused["status"], "completed")
         self.assertEqual(refused["model_status"], "failed")
-        self.assertEqual(refused["error"]["code"], "adapter_attempt_in_flight")
+        self.assertEqual(refused["findings"], [])
         release.set()
         first.join(timeout=2)
         self.assertEqual(outcomes[0]["status"], "completed")
@@ -272,6 +275,223 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["model_status"], "skipped")
         self.assertEqual(result["findings"], [])
+
+    # --- round-3: triple-quoted secrets + line-number preservation (A/B) ---
+    def test_redaction_masks_triple_quoted_secrets(self):
+        for value in (
+            'password = """first-secret\nsecond-secret"""',
+            "password = '''first-secret\nsecond-secret'''",
+            'private_key = """-----BEGIN-----\nbody-secret\n-----END-----"""',
+        ):
+            with self.subTest(value=value):
+                redacted = redact_sensitive(value)
+                self.assertNotIn("first-secret", redacted)
+                self.assertNotIn("second-secret", redacted)
+                self.assertNotIn("body-secret", redacted)
+                self.assertIn("[REDACTED]", redacted)
+                self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+
+    def test_redaction_preserves_line_numbers_across_multiline_value(self):
+        value = 'password = "first\\\nsecond"\nos.system(user_input)\n'
+        redacted = redact_sensitive(value)
+        self.assertNotIn("first", redacted)
+        self.assertNotIn("second", redacted)
+        # os.system is source line 3 and must stay line 3 after redaction.
+        self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+        self.assertEqual(redacted.splitlines()[2], "os.system(user_input)")
+
+    # --- round-3: marker held until timeout worker finishes (C) ---
+    def test_marker_held_until_timed_out_worker_finishes(self):
+        release = threading.Event()
+        entered = threading.Event()
+
+        class SlowOnce:
+            def review(self, job):
+                entered.set()
+                release.wait(timeout=5)
+                return []
+
+        pipeline = ReviewPipeline(SlowOnce(), config=PipelineConfig(timeout_seconds=0.05, max_retries=0))
+        result = pipeline.run(JOB)
+        self.assertTrue(entered.wait(timeout=2))
+        self.assertEqual(result["model_status"], "failed")
+        # The provider worker is still running: its marker must be held,
+        # so a same-request retry is refused instead of overlapping (C).
+        self.assertTrue(pipeline._inflight_jobs)
+        refused = pipeline.run(JOB)
+        self.assertEqual(refused["status"], "completed")
+        self.assertNotIn("error", refused)
+        release.set()
+        deadline = time.monotonic() + 2
+        while pipeline._inflight_jobs and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(pipeline._inflight_jobs, set())
+
+    # --- round-3: distinct requests sharing a job_id do not block (D) ---
+    def test_distinct_requests_with_same_job_id_do_not_block_each_other(self):
+        import threading as _threading
+
+        release = _threading.Event()
+        entered = _threading.Event()
+        calls = []
+
+        class Blocking:
+            def review(self, job):
+                calls.append(job.get("repository"))
+                entered.set()
+                release.wait(timeout=5)
+                return [{"severity": "low", "title": "checked", "validated": True}]
+
+        pipeline = ReviewPipeline(Blocking(), config=PipelineConfig(timeout_seconds=5.0, max_retries=0))
+        job_a = {**JOB, "repository": "org/a", "contents": [{"path": "a.py", "content": "x = 1"}]}
+        job_b = {**JOB, "repository": "org/b", "contents": [{"path": "b.py", "content": "y = 2"}]}
+        outcomes = []
+        first = _threading.Thread(target=lambda: outcomes.append(pipeline.run(job_a)), daemon=True)
+        first.start()
+        self.assertTrue(entered.wait(timeout=2))
+        # Distinct request (different repository/contents): not blocked.
+        second = pipeline.run(job_b)
+        self.assertEqual(second["status"], "completed")
+        release.set()
+        first.join(timeout=2)
+        self.assertEqual(outcomes[0]["status"], "completed")
+
+    def test_fallback_not_blocked_by_outstanding_provider_attempt(self):
+        import threading as _threading
+
+        release = _threading.Event()
+        entered = _threading.Event()
+
+        class Blocking:
+            def review(self, job):
+                entered.set()
+                release.wait(timeout=5)
+                return []
+
+        pipeline = ReviewPipeline(Blocking(), config=PipelineConfig(timeout_seconds=5.0, max_retries=0))
+        outcomes = []
+        first = _threading.Thread(target=lambda: outcomes.append(pipeline.run(JOB)), daemon=True)
+        first.start()
+        self.assertTrue(entered.wait(timeout=2))
+        # Same job again: provider attempt refused, but the deterministic
+        # fallback inside that run() must still return findings (D).
+        refused = pipeline.run(JOB)
+        self.assertEqual(refused["status"], "completed")
+        self.assertEqual(refused["model_status"], "failed")
+        release.set()
+        first.join(timeout=2)
+
+    # --- round-3: empty contents reports skipped, not reviewed (F) ---
+    def test_empty_contents_job_reports_skipped_not_reviewed(self):
+        # The real adapter class name matters: only EmberModelAdapter
+        # short-circuits empty contents without a provider request.
+        class EmberModelAdapter:
+            def review(self, job):
+                return []
+
+        for job in (
+            {**JOB, "contents": []},
+            dict(JOB),
+        ):
+            with self.subTest(job=job):
+                result = ReviewPipeline(EmberModelAdapter()).run(job)
+                self.assertEqual(result["status"], "completed")
+                self.assertEqual(result["model_status"], "skipped")
+                self.assertEqual(result["findings"], [])
+
+    # --- round-4: linear triple patterns, release order, mode key, path (fresh review) ---
+    def test_triple_redaction_is_linear_on_many_backslashes(self):
+        value = "password = " + chr(34) * 3 + "secret" + chr(92) * 200
+        start = time.monotonic()
+        redacted = redact_sensitive(value)
+        self.assertLess(time.monotonic() - start, 1.0)
+        self.assertNotIn("secret" + chr(92) * 10, redacted)
+        self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+
+    def test_retryable_failure_retry_is_not_refused_by_own_marker(self):
+        class Flaky:
+            def __init__(self):
+                self.calls = 0
+
+            def review(self, job):
+                self.calls += 1
+                if self.calls == 1:
+                    raise ModelAdapterError("temporary", "retryable failure")
+                return [{"severity": "low", "title": "ok", "validated": True}]
+
+        flaky = Flaky()
+        result = ReviewPipeline(flaky, config=PipelineConfig(timeout_seconds=2.0, max_retries=1)).run(JOB)
+        self.assertEqual(flaky.calls, 2)
+        self.assertEqual(result["model_status"], "reviewed")
+
+    def test_different_mode_with_same_job_is_not_a_duplicate(self):
+        entered_modes = []
+        both_entered = threading.Event()
+        release = threading.Event()
+
+        class Blocking:
+            def review(self, job):
+                entered_modes.append(job.get("mode"))
+                if len(entered_modes) >= 2:
+                    both_entered.set()
+                release.wait(timeout=5)
+                return [{"severity": "low", "title": "ok", "validated": True}]
+
+        pipeline = ReviewPipeline(Blocking(), config=PipelineConfig(timeout_seconds=5.0, max_retries=0))
+        job_review = {**JOB, "contents": [{"path": "a.py", "content": "x = 1"}]}
+        outcomes = {}
+        first = threading.Thread(target=lambda: outcomes.__setitem__("review", pipeline.run(job_review)), daemon=True)
+        second = threading.Thread(target=lambda: outcomes.__setitem__("security", pipeline.run({**job_review, "mode": "security"})), daemon=True)
+        first.start()
+        second.start()
+        self.assertTrue(both_entered.wait(timeout=2))
+        self.assertEqual(sorted(entered_modes), ["review", "security"])
+        release.set()
+        first.join(timeout=2)
+        second.join(timeout=2)
+        self.assertEqual(outcomes["review"]["model_status"], "reviewed")
+        self.assertEqual(outcomes["security"]["model_status"], "reviewed")
+
+    def test_finding_whose_path_would_be_redacted_is_rejected(self):
+        class BadPath:
+            def review(self, job):
+                return [
+                    {
+                        "severity": "high",
+                        "title": "thing",
+                        "validated": False,
+                        "file": "password=secret.py",
+                        "line": 1,
+                        "evidence": "x",
+                    }
+                ]
+
+        result = ReviewPipeline(BadPath(), config=PipelineConfig(max_retries=0)).run({**JOB, "contents": [{"path": "a.py", "content": "x"}]})
+        self.assertEqual(result["model_status"], "failed")
+        self.assertEqual(result["findings"], [])
+
+    def test_unterminated_triple_authorization_is_masked(self):
+        value = "Authorization = " + chr(34) * 3 + "first-secret" + chr(10) + "second-secret"
+        redacted = redact_sensitive(value)
+        self.assertNotIn("first-secret", redacted)
+        self.assertNotIn("second-secret", redacted)
+        self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+
+    def test_redaction_preserves_cr_and_crlf_line_numbering(self):
+        for sep in (chr(13), chr(13) + chr(10)):
+            with self.subTest(sep=repr(sep)):
+                value = "password = " + chr(34) + "first" + sep + "second" + chr(34) + sep + "os.system(user_input)" + sep
+                redacted = redact_sensitive(value)
+                self.assertNotIn("first", redacted)
+                self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+                self.assertEqual(redacted.splitlines()[2], "os.system(user_input)")
+
+    def test_redaction_keeps_separate_cr_and_lf_breaks_distinct(self):
+        # CR and LF as separate breaks must not merge into one CRLF break.
+        value = "password = " + chr(34) * 3 + "a" + chr(13) + "b" + chr(10) + "c" + chr(34) * 3 + chr(10) + "os.system(user_input)" + chr(10)
+        redacted = redact_sensitive(value)
+        self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+        self.assertEqual(redacted.splitlines()[3], "os.system(user_input)")
 
     def test_model_status_failed_when_fallback_used_after_provider_failure(self):
         result = ReviewPipeline(CountingAdapter(failures=9), config=PipelineConfig(max_retries=1)).run(JOB)
