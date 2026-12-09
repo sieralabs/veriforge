@@ -266,6 +266,10 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 				writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant admission is not authorized")
 				return
 			}
+			if errors.Is(err, errLifecycleCapacity) {
+				writeError(w, http.StatusConflict, "lifecycle_capacity_exceeded", err.Error())
+				return
+			}
 			// A conflicting delivery key is permanent; downstream failures are retryable.
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())

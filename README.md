@@ -397,6 +397,15 @@ event plus SHA-256 body digest for replay semantics. When trusted-relay
 freshness is enabled, every request must include a timestamp within the
 configured skew window.
 
+Without durable lifecycle state, the process-local store retains each job for
+30 minutes after its last lifecycle update and is capped at 10,000 entries.
+Expiry is cleaned during store operations. At the cap, only the oldest terminal
+job (completed, cancelled, or failed beyond its retry budget) is evicted for a
+new admission; active and retryable jobs are protected, and a store containing
+only active work returns `409 Conflict` with `lifecycle_capacity_exceeded`.
+Expiry or eviction also removes the associated idempotency and tenant-ownership
+records.
+
 For durable lifecycle state, set `VERIFORGE_PLATFORM_STATE_PATH` to a private
 JSON snapshot path. `VERIFORGE_PLATFORM_MAX_JOBS` bounds retained records
 (default `1000`) and `VERIFORGE_PLATFORM_RETENTION` controls cleanup of
