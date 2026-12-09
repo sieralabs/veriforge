@@ -331,11 +331,12 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 		// Stage excerpts that are not yet in the sidecar. An ID queued
 		// for cleanup whose job was pruned and then re-admitted with the
 		// same ID (a reused job ID) also counts as not yet staged: its
-		// sidecar entry still holds the previous job's excerpts, so the
-		// replacement must be written before the snapshot commits the
-		// new fingerprint. Otherwise a stop between the snapshot sync
-		// and the post-snapshot cleanup rewrite below would pair the
-		// new fingerprint with the old excerpts and recovery would
+		// sidecar entry still holds the previous job's excerpts. Those
+		// excerpts may only be overwritten once a durable snapshot no
+		// longer references them (see the interim snapshot below);
+		// overwriting them while the committed snapshot still names
+		// the old fingerprint would pair that fingerprint with the
+		// replacement excerpts after a stop, and recovery would
 		// reject the mismatch at load.
 		if !s.contentsWritten[id] || s.contentsPendingCleanup[id] {
 			pendingContents[id] = cloneContentsValue(r.job.Contents)
@@ -362,6 +363,34 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 			removalIDs[id] = true
 		}
 	}
+	// A reused job ID (queued for cleanup, already written to the
+	// sidecar, and now live again with replacement excerpts) must not
+	// have its sidecar entry overwritten while the durable snapshot
+	// still references the previous job under that ID: a stop between
+	// the staging rewrite below and the snapshot replacement would
+	// pair the old fingerprint with the new excerpts, and load would
+	// reject the state. First make a snapshot durable that omits every
+	// job whose excerpts are about to be staged (the reused jobs and
+	// any brand-new jobs, whose excerpts are not in the sidecar yet),
+	// leaving the previous sidecar entry in place as an orphan. The
+	// replacement excerpts are then staged and the final snapshot
+	// below names the new fingerprint only once they are durable, so
+	// every interrupted persist leaves a store that load accepts.
+	reusedIDs := make(map[string]bool)
+	for id := range pendingContents {
+		if s.contentsPendingCleanup[id] && s.contentsWritten[id] {
+			reusedIDs[id] = true
+		}
+	}
+	if len(reusedIDs) > 0 {
+		exclude := make(map[string]bool, len(pendingContents))
+		for id := range pendingContents {
+			exclude[id] = true
+		}
+		if err := s.writeSnapshotLocked(o, exclude); err != nil {
+			return err
+		}
+	}
 	// Stage newly admitted excerpts in the sidecar first (retaining any
 	// entries pending removal). Each entry is written at most once for
 	// the life of its job.
@@ -370,23 +399,57 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 			return err
 		}
 	}
+	if err := s.writeSnapshotLocked(o, nil); err != nil {
+		return err
+	}
+	// The snapshot removal is durable now, so excerpts it no longer
+	// references can be dropped from the sidecar. Until this rewrite
+	// completes the persist is still pending: a crash or failure here
+	// leaves orphan sidecar entries (queued for cleanup at load), never
+	// a committed snapshot pointing at deleted excerpts.
+	if len(removalIDs) > 0 && s.contentsPath != "" {
+		if err := s.writeContentsLocked(o, nil, nil); err != nil {
+			return &uncertainPersistenceError{err: err}
+		}
+	}
+	s.snapshotPending = false
+	return nil
+}
+
+// writeSnapshotLocked atomically replaces the lifecycle snapshot
+// (temp file, sync, rename, directory sync) with the jobs in o,
+// skipping any IDs in exclude. The interim snapshot written before
+// staging replacement excerpts for a reused job ID uses exclude to
+// durably drop records whose sidecar entries are about to change
+// while the previous entries are still referenced by the snapshot
+// on disk.
+func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator, exclude map[string]bool) error {
+	if err := s.ensureStateDirectoryLocked(); err != nil {
+		return err
+	}
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration}
 	for id, r := range o.jobs {
+		if exclude[id] {
+			continue
+		}
 		hasContents := len(r.job.Contents) > 0
 		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: hasContents}
 	}
 	for key, id := range o.idempotency {
+		if exclude[id] {
+			continue
+		}
 		snapshot.Idempotency[key] = id
 	}
 	for id, tenant := range o.owners {
+		if exclude[id] {
+			continue
+		}
 		snapshot.Owners[id] = tenant
 	}
 	data, err := json.MarshalIndent(snapshot, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode lifecycle snapshot: %w", err)
-	}
-	if err := s.ensureStateDirectoryLocked(); err != nil {
-		return err
 	}
 	dirPath := filepath.Dir(s.path)
 	syncDir := s.syncDirectory
@@ -412,6 +475,7 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 		return fmt.Errorf("sync lifecycle snapshot: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
+		tmp.Close()
 		return fmt.Errorf("close lifecycle snapshot: %w", err)
 	}
 	if err := os.Rename(tmpName, s.path); err != nil {
@@ -420,17 +484,6 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err := syncDir(filepath.Dir(s.path)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
 	}
-	// The snapshot removal is durable now, so excerpts it no longer
-	// references can be dropped from the sidecar. Until this rewrite
-	// completes the persist is still pending: a crash or failure here
-	// leaves orphan sidecar entries (queued for cleanup at load), never
-	// a committed snapshot pointing at deleted excerpts.
-	if len(removalIDs) > 0 && s.contentsPath != "" {
-		if err := s.writeContentsLocked(o, nil, nil); err != nil {
-			return &uncertainPersistenceError{err: err}
-		}
-	}
-	s.snapshotPending = false
 	return nil
 }
 

@@ -785,3 +785,76 @@ func TestPersistentReusedJobIDAfterExpiryStagesNewExcerpts(t *testing.T) {
 		t.Fatalf("recovered replacement excerpts = %#v, ok=%v", stored.Contents, ok)
 	}
 }
+
+func TestPersistentReusedJobIDCrashAfterSidecarBeforeSnapshotRecovers(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobA := mustJobWithContents()
+	if _, _, err := o.Submit(jobA, "a-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(jobA.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(jobA.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	replacement := mustJobWithContents()
+	replacement.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
+	now = now.Add(2 * time.Hour)
+	// Interrupt the reuse submit after the replacement excerpts have
+	// been staged in the sidecar but before a snapshot naming the
+	// replacement fingerprint replaces the durable snapshot. The
+	// staging directory sync is the first sync at which the sidecar
+	// on disk holds the replacement excerpts while the snapshot on
+	// disk does not yet hold the replacement fingerprint. Failing it
+	// makes the submit report an uncertain error; discarding this
+	// orchestrator then stands in for the process stopping there.
+	interrupted := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(path) && !interrupted {
+			snapshotData, serr := os.ReadFile(path)
+			sidecarData, werr := os.ReadFile(o.store.contentsPath)
+			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && strings.Contains(string(sidecarData), "package other") {
+				interrupted = true
+				return errors.New("crash after sidecar staging before snapshot replacement")
+			}
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(replacement, "replacement-key"); err == nil {
+		t.Fatal("reuse submit unexpectedly succeeded when the staging sync failed")
+	}
+	if !interrupted {
+		t.Fatal("staging sync hook never fired")
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart rejected state after crash between sidecar staging and snapshot replacement: %v", err)
+	}
+	// The replacement submit was never acknowledged, so recovery must
+	// not present it as a live job paired with either excerpt set.
+	if _, ok := recovered.Get(replacement.JobID); ok {
+		t.Fatal("unacknowledged replacement job was present after restart")
+	}
+	if data, err := os.ReadFile(recovered.store.contentsPath); err == nil && strings.Contains(string(data), "package other") {
+		t.Fatalf("unacknowledged replacement excerpts were retained as a live sidecar entry after restart: %s", data)
+	}
+	// The recovered store accepts the replacement as a fresh submit.
+	if _, _, err := recovered.Submit(replacement, "replacement-key"); err != nil {
+		t.Fatalf("resubmit after crash recovery failed: %v", err)
+	}
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, ok := restarted.job(replacement.JobID)
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Path != "other.go" || stored.Contents[0].Content != "package other" {
+		t.Fatalf("recovered replacement excerpts = %#v, ok=%v", stored.Contents, ok)
+	}
+}
