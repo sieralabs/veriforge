@@ -1113,3 +1113,370 @@ func TestPersistentInterimSnapshotDoesNotAdmitRejectedNoContentsJob(t *testing.T
 		t.Fatalf("committed plain job missing after restart: %#v ok=%v", result, ok)
 	}
 }
+
+func TestPersistentRetriedPlainReuseKeepsCommittedExcerptsDuringOtherStaging(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	contentsPath := contentsPathFor(path)
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobB := mustJobWithContents()
+	jobB.JobID = "job-b"
+	jobB.Contents = []ReviewContentItem{{Path: "b.go", Content: "package bold"}}
+	if _, _, err := o.Submit(jobB, "b-old-key"); err != nil {
+		t.Fatal(err)
+	}
+	if _, token, err := o.Claim(jobB.JobID); err != nil {
+		t.Fatal(err)
+	} else if err := o.Complete(jobB.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Hour)
+
+	plainB := testJob()
+	plainB.JobID = "job-b"
+	plainB.CommitSHA = "abcdef9"
+
+	// First plain replacement attempt fails before any snapshot or
+	// sidecar write (parent directory sync): a plain error, so the
+	// admission rolls back, contentsWritten for the reused ID is
+	// cleared, and the pending-cleanup marker plus the durable
+	// snapshot still naming the old excerpts remain.
+	o.store.stateDirCreated = true
+	o.store.stateDirParentSynced = false
+	parentDir := filepath.Dir(filepath.Dir(path))
+	parentSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == parentDir && !parentSyncFailed {
+			parentSyncFailed = true
+			return errors.New("parent directory sync failed before plain replacement")
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(plainB, "b-new-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
+		t.Fatalf("first plain replacement err=%v parentSyncFailed=%v; want plain pre-write failure", err, parentSyncFailed)
+	}
+	if o.store.contentsWritten[jobB.JobID] || !o.store.contentsPendingCleanup[jobB.JobID] {
+		t.Fatal("failed plain replacement did not leave the cleared-written plus cleanup-marker state")
+	}
+	if stored, ok := o.job(jobB.JobID); !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package bold" {
+		t.Fatalf("expired job was not restored after failed plain replacement: %#v ok=%v", stored.Contents, ok)
+	}
+
+	// A separate new job with excerpts is admitted, but its staging
+	// sidecar sync fails uncertainly, so it stays in memory still
+	// needing staging on the next persist.
+	jobA := testJob()
+	jobA.JobID = "job-a"
+	jobA.Contents = []ReviewContentItem{{Path: "a.go", Content: "package anew"}}
+	stagingSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(path) && !stagingSyncFailed {
+			snapshotData, serr := os.ReadFile(path)
+			sidecarData, werr := os.ReadFile(contentsPath)
+			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(jobA)) && strings.Contains(string(sidecarData), "package anew") {
+				stagingSyncFailed = true
+				return errors.New("sidecar directory sync failed after staging")
+			}
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(jobA, "a-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
+		t.Fatalf("job A staging submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
+	}
+
+	// Retry the plain replacement for B while A still needs staging,
+	// and stop once the interim snapshot is durable but before the
+	// final snapshot replacement. B's old excerpts may only be
+	// dropped once a durable snapshot no longer references them:
+	// either the staging write preserves them while the committed
+	// snapshot still names the old B record, or the interim snapshot
+	// drops that record first and the replacement stays uncommitted.
+	// Dropping them while the snapshot on disk still references the
+	// old record leaves recovery rejecting the store outright.
+	stopped := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(path) && !stopped {
+			snapshotData, serr := os.ReadFile(path)
+			sidecarData, werr := os.ReadFile(contentsPath)
+			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(plainB)) && strings.Contains(string(sidecarData), "package anew") {
+				stopped = true
+				return errors.New("stop after interim snapshot before final snapshot")
+			}
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(plainB, "b-new-key"); err == nil || !stopped {
+		t.Fatalf("plain retry err=%v stopped=%v; want failure after interim snapshot", err, stopped)
+	}
+
+	// Restart from the files as they stand: recovery must load. The
+	// never-committed A and the never-finalized plain replacement
+	// must not be present as queued jobs.
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart rejected state after staging omitted committed excerpts: %v", err)
+	}
+	if _, ok := recovered.Get(jobA.JobID); ok {
+		t.Fatal("never-committed job A was recovered")
+	}
+	if result, ok := recovered.Get(jobB.JobID); ok && result.Status == StateQueued {
+		t.Fatalf("never-committed plain replacement was recovered as queued: %#v", result)
+	}
+	if stored, ok := recovered.job(jobB.JobID); ok && len(stored.Contents) == 0 && stored.CommitSHA == plainB.CommitSHA {
+		t.Fatalf("never-committed plain replacement was recovered: %#v", stored)
+	}
+	// The recovered store accepts the plain replacement as fresh.
+	if _, _, err := recovered.Submit(plainB, "b-new-key"); err != nil {
+		t.Fatalf("resubmit of plain replacement after recovery failed: %v", err)
+	}
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := restarted.Get(jobB.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("committed plain replacement missing after restart: %#v ok=%v", result, ok)
+	}
+	if stored, ok := restarted.job(jobB.JobID); !ok || len(stored.Contents) != 0 {
+		t.Fatalf("plain replacement gained contents after restart: %#v ok=%v", stored.Contents, ok)
+	}
+}
+
+func TestPersistentInterimSnapshotDoesNotAdmitReusedCommittedIDPlainReplacement(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	contentsPath := contentsPathFor(path)
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobAOld := testJob()
+	jobAOld.JobID = "job-a"
+	jobAOld.Contents = []ReviewContentItem{{Path: "a.go", Content: "package aold"}}
+	if _, _, err := o.Submit(jobAOld, "a-old-key"); err != nil {
+		t.Fatal(err)
+	}
+	if _, token, err := o.Claim(jobAOld.JobID); err != nil {
+		t.Fatal(err)
+	} else if err := o.Complete(jobAOld.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(30 * time.Minute)
+	jobBOld := testJob()
+	jobBOld.JobID = "job-b"
+	jobBOld.Contents = []ReviewContentItem{{Path: "b.go", Content: "package bold"}}
+	if _, _, err := o.Submit(jobBOld, "b-old-key"); err != nil {
+		t.Fatal(err)
+	}
+	if _, token, err := o.Claim(jobBOld.JobID); err != nil {
+		t.Fatal(err)
+	} else if err := o.Complete(jobBOld.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+
+	replacementA := testJob()
+	replacementA.JobID = "job-a"
+	replacementA.Contents = []ReviewContentItem{{Path: "a.go", Content: "package anew"}}
+	plainB := testJob()
+	plainB.JobID = "job-b"
+	plainB.CommitSHA = "abcdef9"
+
+	// At +1h15m only A-old has expired (retention one hour); B-old is
+	// still live and durable. Prime the reuse barrier for A with a
+	// plain pre-snapshot failure, then leave A needing staging via
+	// an uncertain sidecar sync failure. The interim snapshot written
+	// by that attempt still contains the completed B-old record.
+	now = now.Add(45 * time.Minute)
+	o.store.stateDirCreated = true
+	o.store.stateDirParentSynced = false
+	parentDir := filepath.Dir(filepath.Dir(path))
+	parentSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == parentDir && !parentSyncFailed {
+			parentSyncFailed = true
+			return errors.New("parent directory sync failed before interim snapshot")
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
+		t.Fatalf("priming submit err=%v parentSyncFailed=%v; want plain pre-snapshot failure", err, parentSyncFailed)
+	}
+	stagingSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(path) && !stagingSyncFailed {
+			snapshotData, serr := os.ReadFile(path)
+			sidecarData, werr := os.ReadFile(contentsPath)
+			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && strings.Contains(string(sidecarData), "package anew") {
+				stagingSyncFailed = true
+				return errors.New("sidecar directory sync failed after staging")
+			}
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
+		t.Fatalf("uncertain reuse submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
+	}
+	if result, ok := o.Get(jobBOld.JobID); !ok || result.Status != StateCompleted {
+		t.Fatalf("B-old changed during A staging setup: %#v ok=%v", result, ok)
+	}
+
+	// B-old expires. A plain submission reuses B's committed storage
+	// ID without excerpts while A's excerpts still await staging, so
+	// this persist writes an interim snapshot before staging. The
+	// reused ID must not pass any durable check keyed on the old B:
+	// the interim snapshot must not admit the replacement. Staging A
+	// then fails definitively (sidecar path names a directory), so
+	// the handler would release the reservation and roll B back.
+	now = now.Add(105 * time.Minute)
+	o.store.syncDirectory = syncDirectory
+	o.store.contentsPath = t.TempDir()
+	reserved := false
+	if _, _, err := o.SubmitOwnedWithReservation(plainB, "b-new-key", "", func() bool {
+		reserved = true
+		return true
+	}); err == nil || isUncertainPersistence(err) {
+		t.Fatalf("plain reuse submit err=%v; want definitive staging failure", err)
+	}
+	if !reserved {
+		t.Fatal("plain reuse submit did not reserve quota before persistence")
+	}
+	// Get would prune the restored (expired) old B, so inspect the
+	// underlying record directly: the rollback must restore the old
+	// admission with its excerpts, not the rejected replacement.
+	if stored, ok := o.job(jobBOld.JobID); !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package bold" {
+		t.Fatalf("rejected plain replacement was not rolled back to old B: stored=%#v ok=%v", stored, ok)
+	}
+	o.store.contentsPath = contentsPath
+	if data, err := os.ReadFile(path); err != nil {
+		t.Fatal(err)
+	} else if strings.Contains(string(data), jobFingerprint(plainB)) {
+		t.Fatalf("interim snapshot durably admitted the rejected plain replacement reusing a committed ID: %s", data)
+	}
+
+	// Restart before any repair persist: the rejected replacement
+	// must not be recovered as queued, and the never-committed
+	// replacement A must not be recovered either.
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart rejected state: %v", err)
+	}
+	if result, ok := recovered.Get(jobBOld.JobID); ok && result.Status == StateQueued {
+		t.Fatalf("rejected plain replacement reusing a committed ID was recovered as queued: %#v", result)
+	}
+	if stored, ok := recovered.job(jobBOld.JobID); ok && len(stored.Contents) == 0 && stored.CommitSHA == plainB.CommitSHA {
+		t.Fatalf("rejected plain replacement reusing a committed ID was recovered: %#v", stored)
+	}
+	if _, ok := recovered.Get(replacementA.JobID); ok {
+		t.Fatal("never-committed replacement A was recovered")
+	}
+}
+
+func TestPersistentInterimSnapshotDoesNotCommitPendingCancellation(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	contentsPath := contentsPathFor(path)
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobAOld := mustJobWithContents()
+	jobAOld.JobID = "job-a"
+	if _, _, err := o.Submit(jobAOld, "a-old-key"); err != nil {
+		t.Fatal(err)
+	}
+	if _, token, err := o.Claim(jobAOld.JobID); err != nil {
+		t.Fatal(err)
+	} else if err := o.Complete(jobAOld.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	jobC := testJob()
+	jobC.JobID = "job-c"
+	if _, _, err := o.Submit(jobC, "c-key"); err != nil {
+		t.Fatal(err)
+	}
+
+	replacementA := mustJobWithContents()
+	replacementA.JobID = "job-a"
+	replacementA.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
+
+	// Expire A-old. Prime the reuse barrier with a plain
+	// pre-snapshot failure, then leave A's replacement excerpts
+	// awaiting staging via an uncertain sidecar sync failure.
+	now = now.Add(2 * time.Hour)
+	o.store.stateDirCreated = true
+	o.store.stateDirParentSynced = false
+	parentDir := filepath.Dir(filepath.Dir(path))
+	parentSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == parentDir && !parentSyncFailed {
+			parentSyncFailed = true
+			return errors.New("parent directory sync failed before interim snapshot")
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
+		t.Fatalf("priming submit err=%v parentSyncFailed=%v; want plain pre-snapshot failure", err, parentSyncFailed)
+	}
+	stagingSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(path) && !stagingSyncFailed {
+			snapshotData, serr := os.ReadFile(path)
+			sidecarData, werr := os.ReadFile(contentsPath)
+			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && strings.Contains(string(sidecarData), "package other") {
+				stagingSyncFailed = true
+				return errors.New("sidecar directory sync failed after staging")
+			}
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(replacementA, "a-new-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
+		t.Fatalf("uncertain reuse submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
+	}
+
+	// Cancel the durable queued job C while A's excerpts still await
+	// staging, so this persist writes an interim snapshot first.
+	// Staging then fails definitively (sidecar path names a
+	// directory), so the cancellation rolls back in memory and the
+	// handler reports a conflict. The interim snapshot must carry
+	// C's committed queued value, not the pending cancellation.
+	o.store.syncDirectory = syncDirectory
+	o.store.contentsPath = t.TempDir()
+	if err := o.Cancel(jobC.JobID); err == nil || isUncertainPersistence(err) {
+		t.Fatalf("cancel err=%v; want definitive staging failure", err)
+	}
+	if result, ok := o.Get(jobC.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("cancelled job was not restored to queued in memory: %#v ok=%v", result, ok)
+	}
+	o.store.contentsPath = contentsPath
+
+	// Restart before any other save: C must still be queued (and
+	// therefore claimable), not cancelled by the interim snapshot.
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart rejected state: %v", err)
+	}
+	if result, ok := recovered.Get(jobC.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("restart loaded pending cancellation from interim snapshot: %#v ok=%v; want queued", result, ok)
+	}
+	if _, _, err := recovered.Claim(jobC.JobID); err != nil {
+		t.Fatalf("recovered job C was not claimable after restart: %v", err)
+	}
+
+	// With staging repaired, the cancellation commits in the final
+	// snapshot of a later persist on the original orchestrator.
+	if err := o.Cancel(jobC.JobID); err != nil {
+		t.Fatalf("cancel after staging repair failed: %v", err)
+	}
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := restarted.Get(jobC.JobID); !ok || result.Status != StateCancelled {
+		t.Fatalf("committed cancellation missing after restart: %#v ok=%v", result, ok)
+	}
+	if result, ok := restarted.Get(replacementA.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("staged replacement A missing after restart: %#v ok=%v", result, ok)
+	}
+}
