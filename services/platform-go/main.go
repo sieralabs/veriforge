@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -76,6 +77,28 @@ type ReviewContentItem struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
 }
+
+// UnmarshalJSON requires both path and content to be present JSON strings,
+// so a missing content field cannot masquerade as an explicitly empty
+// excerpt. An explicitly empty string stays valid.
+func (item *ReviewContentItem) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Path    *string `json:"path"`
+		Content *string `json:"content"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if raw.Path == nil || raw.Content == nil {
+		return errors.New("contents items must include path and content")
+	}
+	item.Path = *raw.Path
+	item.Content = *raw.Content
+	return nil
+}
+
 type ReviewFinding struct {
 	Severity  string `json:"severity"`
 	File      string `json:"file,omitempty"`
@@ -185,7 +208,7 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 	if options.MaxJobs < 1 {
 		return nil, errors.New("max jobs must be positive")
 	}
-	store := &fileLifecycleStore{path: filepath.Clean(path), options: options}
+	store := &fileLifecycleStore{path: filepath.Clean(path), contentsPath: contentsPathFor(path), options: options}
 	o := NewOrchestrator(policy)
 	o.store = store
 	if err := store.load(o); err != nil {
@@ -438,10 +461,18 @@ func validateReviewJob(job ReviewJob) error {
 		return errors.New("contents must contain at most 20 items")
 	}
 	totalContentChars := 0
+	seenPaths := make(map[string]bool, len(job.Contents))
 	for _, item := range job.Contents {
 		if pathLength := utf8.RuneCountInString(item.Path); pathLength < 1 || pathLength > maxReviewContentPathChars {
 			return errors.New("contents path must be between 1 and 512 characters")
 		}
+		// The AI service rejects duplicate excerpt paths with HTTP 400, so
+		// reject them at admission instead of queueing a job that would
+		// fail identically on every worker attempt.
+		if seenPaths[item.Path] {
+			return errors.New("duplicate contents path")
+		}
+		seenPaths[item.Path] = true
 		contentChars := utf8.RuneCountInString(item.Content)
 		if contentChars > maxReviewContentChars {
 			return errors.New("contents content must be at most 50000 characters")
@@ -450,6 +481,13 @@ func validateReviewJob(job ReviewJob) error {
 		if totalContentChars > maxReviewTotalContentChars {
 			return errors.New("contents total must be at most 100000 characters")
 		}
+	}
+	// The forwarded job must fit the AI service body limit after JSON
+	// encoding; the incoming body size alone does not guarantee that
+	// because escaping can expand the payload. Reject here so an
+	// oversized job is never accepted and retried to failure.
+	if _, err := encodeReviewJobForAI(job); err != nil {
+		return errors.New("review job exceeds the maximum forwarded size")
 	}
 	return nil
 }

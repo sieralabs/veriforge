@@ -87,6 +87,7 @@ The Rust quickstart stores a reusable bearer token under the user-owned state di
 cd services/platform-go
 export VERIFORGE_PLATFORM_AUTH_MODE=enforced
 export VERIFORGE_PLATFORM_AUTH_IDENTITIES='[{"token":"replace-with-a-secret","id":"local-user","tenant_id":"local-tenant","repository":"org/repo","role":"owner"}]'
+export VERIFORGE_AI_ANALYZE_URL='http://127.0.0.1:8090/v1/analyze'
 go run .
 
 # Python AI service

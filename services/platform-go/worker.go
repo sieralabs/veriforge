@@ -28,7 +28,29 @@ const (
 	// VERIFORGE_AI_ANALYZE_TIMEOUT.
 	defaultWorkerHTTPTimeout = 135 * time.Second
 	maxAIResponseBytes       = 1 << 20
+	// maxAIForwardedBytes mirrors MAX_BODY_BYTES in the AI service
+	// (services/ai-python/server.py). The forwarded job must fit this
+	// limit after JSON encoding, using the same encoder at admission and
+	// at dispatch; see encodeReviewJobForAI.
+	maxAIForwardedBytes = 1 << 20
 )
+
+// encodeReviewJobForAI encodes a job exactly as the worker forwards it to
+// the AI service and enforces the AI service body limit on the encoded
+// bytes. Admission uses the same check so an oversized job is rejected
+// before it is accepted instead of failing with HTTP 413 on every
+// attempt. HTML escaping stays enabled (the json.Marshal default), so
+// this encoder defines the size contract for both paths.
+func encodeReviewJobForAI(job ReviewJob) ([]byte, error) {
+	body, err := json.Marshal(job)
+	if err != nil {
+		return nil, fmt.Errorf("encode review job for ai service: %w", err)
+	}
+	if len(body) > maxAIForwardedBytes {
+		return nil, fmt.Errorf("review job forwarded size %d exceeds maximum %d", len(body), maxAIForwardedBytes)
+	}
+	return body, nil
+}
 
 var validFindingSeverities = map[string]bool{
 	"critical": true,
@@ -169,6 +191,9 @@ func (w *reviewWorker) processOnce(ctx context.Context) bool {
 	if w.orchestrator.retryPendingFinishes() {
 		return true
 	}
+	if w.orchestrator.retryPendingDirectorySyncs() {
+		return true
+	}
 	claimed, ok := w.orchestrator.claimNextQueued()
 	if !ok {
 		return false
@@ -263,9 +288,9 @@ func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState
 // analyze POSTs the full job (including contents) to the AI service and
 // returns the mapped findings on a completed response.
 func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) ([]ReviewFinding, string, error) {
-	body, err := json.Marshal(job)
+	body, err := encodeReviewJobForAI(job)
 	if err != nil {
-		return nil, "", fmt.Errorf("encode review job for ai service: %w", err)
+		return nil, "", err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.analyzeURL, bytes.NewReader(body))
 	if err != nil {
@@ -281,15 +306,68 @@ func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) ([]ReviewFind
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil, "", fmt.Errorf("ai analyze endpoint returned status %d", resp.StatusCode)
 	}
-	var analysis aiAnalysisResponse
-	decoder := json.NewDecoder(io.LimitReader(resp.Body, maxAIResponseBytes))
-	if err := decoder.Decode(&analysis); err != nil {
+	analysis, err := decodeAIAnalysisResponse(resp.Body)
+	if err != nil {
 		return nil, "", fmt.Errorf("decode ai analyze response: %w", err)
+	}
+	if analysis.JobID == "" || analysis.JobID != job.JobID {
+		return nil, "", fmt.Errorf("ai analyze response job_id %q does not match request job_id %q", analysis.JobID, job.JobID)
 	}
 	if analysis.Status != string(StateCompleted) {
 		return nil, "", fmt.Errorf("ai analyze endpoint returned status %q", analysis.Status)
 	}
 	return mapAIFindings(analysis.Findings), analysis.ModelStatus, nil
+}
+
+// decodeAIAnalysisResponse reads at most maxAIResponseBytes+1 bytes,
+// rejects overflow, and requires exactly one complete JSON value
+// (trailing whitespace is allowed). Findings are decoded entry by
+// entry so one malformed entry (for example a fractional line) cannot
+// discard valid siblings; a malformed envelope still returns an error.
+func decodeAIAnalysisResponse(body io.Reader) (aiAnalysisResponse, error) {
+	data, err := io.ReadAll(io.LimitReader(body, maxAIResponseBytes+1))
+	if err != nil {
+		return aiAnalysisResponse{}, err
+	}
+	if len(data) > maxAIResponseBytes {
+		return aiAnalysisResponse{}, fmt.Errorf("ai analyze response exceeds maximum %d bytes", maxAIResponseBytes)
+	}
+	var envelope struct {
+		JobID       string          `json:"job_id"`
+		Status      string          `json:"status"`
+		Findings    json.RawMessage `json:"findings"`
+		ModelStatus string          `json:"model_status"`
+		Error       *aiAnalysisErr  `json:"error"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if err := decoder.Decode(&envelope); err != nil {
+		return aiAnalysisResponse{}, err
+	}
+	// Require one complete JSON value: anything beyond trailing
+	// whitespace is rejected.
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return aiAnalysisResponse{}, errors.New("ai analyze response contains extra data after the response object")
+		}
+		return aiAnalysisResponse{}, err
+	}
+	analysis := aiAnalysisResponse{JobID: envelope.JobID, Status: envelope.Status, ModelStatus: envelope.ModelStatus, Error: envelope.Error}
+	if len(envelope.Findings) == 0 || string(envelope.Findings) == "null" {
+		return analysis, nil
+	}
+	var entries []json.RawMessage
+	if err := json.Unmarshal(envelope.Findings, &entries); err != nil {
+		return aiAnalysisResponse{}, fmt.Errorf("decode ai analyze findings: %w", err)
+	}
+	for _, entry := range entries {
+		var finding aiFinding
+		if err := json.Unmarshal(entry, &finding); err != nil {
+			continue
+		}
+		analysis.Findings = append(analysis.Findings, finding)
+	}
+	return analysis, nil
 }
 
 // aiAnalysisResponse mirrors the AI service response. Findings keep an int
@@ -557,5 +635,38 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 		o.mu.Unlock()
 		return true
 	}
+	return true
+}
+
+// retryPendingDirectorySyncs retries directory confirmation for records
+// whose snapshot was replaced but whose directory sync failed (the
+// durabilityPending flag, set in both the claim and finish paths). The
+// snapshot may already hold the new state, so only the confirmation is
+// retried: analysis is not rerun and the finish transition is not
+// replayed. It returns true when a record still needs confirmation (or
+// was just confirmed this call), so the worker ticks again before
+// claiming new work.
+func (o *Orchestrator) retryPendingDirectorySyncs() bool {
+	o.mu.Lock()
+	var targetID string
+	var target *reviewRecord
+	for id, r := range o.jobs {
+		if r.durabilityPending {
+			targetID, target = id, r
+			break
+		}
+	}
+	if targetID == "" {
+		o.mu.Unlock()
+		return false
+	}
+	// Confirm while holding the lock so a concurrent mutation cannot
+	// clear the flag between the check and the confirmation.
+	if err := o.store.confirmDirectorySync(); err != nil {
+		o.mu.Unlock()
+		return true
+	}
+	target.durabilityPending = false
+	o.mu.Unlock()
 	return true
 }

@@ -10,12 +10,20 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+// workerFindingsFor returns the standard success fixture echoing the
+// request job ID, as the real AI service does (server.py result_for
+// returns the pipeline result carrying the submitted job_id).
+func workerFindingsFor(jobID string) string {
+	return strings.Replace(workerTestFindingsJSON, `"job_id":"job-1"`, `"job_id":`+strconv.Quote(jobID), 1)
+}
 
 const workerTestFindingsJSON = `{"job_id":"job-1","status":"completed","model_status":"reviewed","findings":[` +
 	`{"severity":"high","file":"main.go","line":12,"title":"SQL injection risk","evidence":"user input concatenated into query","validated":true},` +
@@ -72,6 +80,23 @@ func TestValidateReviewJobContentsLimits(t *testing.T) {
 		t.Fatal("empty path must be rejected")
 	}
 
+	duplicate := base()
+	duplicate.Contents = []ReviewContentItem{
+		{Path: "main.go", Content: "package main"},
+		{Path: "main.go", Content: "package main // second"},
+	}
+	if err := validateReviewJob(duplicate); err == nil {
+		t.Fatal("duplicate contents paths must be rejected at admission")
+	}
+
+	// An explicitly empty excerpt stays valid; only a missing content
+	// field is rejected (covered by the route cases above).
+	emptyContent := base()
+	emptyContent.Contents = []ReviewContentItem{{Path: "empty.go", Content: ""}}
+	if err := validateReviewJob(emptyContent); err != nil {
+		t.Fatalf("explicitly empty content must stay valid: %v", err)
+	}
+
 	exact := base()
 	for i := 0; i < maxReviewContents; i++ {
 		exact.Contents = append(exact.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: "x"})
@@ -97,6 +122,10 @@ func TestReviewRouteRejectsInvalidContents(t *testing.T) {
 		{"empty_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"","content":"x"}]}`},
 		{"long_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"` + strings.Repeat("a", maxReviewContentPathChars+1) + `","content":"x"}]}`},
 		{"unknown_content_field", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":"x","extra":1}]}`},
+		{"missing_content", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go"}]}`},
+		{"missing_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"content":"package a"}]}`},
+		{"non_string_content", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":7}]}`},
+		{"duplicate_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"main.go","content":"package main"},{"path":"main.go","content":"package main // second"}]}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -438,6 +467,9 @@ func TestReviewWorkerPersistsFindingsAcrossRestart(t *testing.T) {
 	if !ok || result.Status != StateCompleted || len(result.Findings) != 2 {
 		t.Fatalf("recovered result = %#v, ok=%v", result, ok)
 	}
+	if result.ModelStatus != "reviewed" {
+		t.Fatalf("recovered model_status = %q; want reviewed (must survive restart)", result.ModelStatus)
+	}
 	if result.Findings[0].Validated {
 		t.Fatalf("recovered finding must stay unvalidated: %#v", result.Findings[0])
 	}
@@ -460,7 +492,7 @@ func TestReviewWorkerEndToEndOverHTTP(t *testing.T) {
 			t.Errorf("ai request contents = %#v", job.Contents)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(workerTestFindingsJSON))
+		_, _ = w.Write([]byte(workerFindingsFor(job.JobID)))
 	}))
 	defer ai.Close()
 
@@ -698,6 +730,7 @@ func TestDefaultWorkerTimeoutCoversAIBudgets(t *testing.T) {
 	if got := workerHTTPTimeoutFromEnv(); got != defaultWorkerHTTPTimeout {
 		t.Fatalf("empty env timeout = %v; want default %v", got, defaultWorkerHTTPTimeout)
 	}
+	t.Setenv("VERIFORGE_AI_ANALYZE_URL", "")
 	w := newReviewWorkerFromEnv(NewOrchestrator(RetryPolicy{MaxAttempts: 1}))
 	if w.client.Timeout != defaultWorkerHTTPTimeout {
 		t.Fatalf("prod worker client timeout = %v; want %v", w.client.Timeout, defaultWorkerHTTPTimeout)
@@ -719,7 +752,12 @@ func TestReviewWorkerRecoversAfterSnapshotWriteFailure(t *testing.T) {
 		// (definite pre-replacement failure: snapshot path is a directory,
 		// so Rename fails, mirroring a full/read-only filesystem).
 		if orch != nil {
-			orch.store.path = badPath
+			// Ordered before the worker reads the path (the handler runs
+			// before the response reaches the worker), so no lock is
+			// needed here; the restore below is.
+			orch.mu.Lock()
+			orch.store.setPathForTest(badPath)
+			orch.mu.Unlock()
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(workerTestFindingsJSON))
@@ -737,7 +775,7 @@ func TestReviewWorkerRecoversAfterSnapshotWriteFailure(t *testing.T) {
 	if _, _, err := o.Submit(testJob(), "recover-key"); err != nil {
 		t.Fatal(err)
 	}
-	goodPath := o.store.path
+	goodPath := o.store.path // read before the worker goroutine starts
 
 	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
 	ctx, cancel := context.WithCancel(context.Background())
@@ -766,8 +804,13 @@ func TestReviewWorkerRecoversAfterSnapshotWriteFailure(t *testing.T) {
 	}
 
 	// Storage recovers (space freed / path fixed): the same worker, without
-	// a restart and without rerunning analysis, persists the outcome.
-	o.store.path = goodPath
+	// a restart and without rerunning analysis, persists the outcome. The
+	// restore holds the orchestrator lock the worker uses when reading the
+	// store path, so the write is ordered with those reads (the 200 ms
+	// sleep above does not provide that ordering).
+	o.mu.Lock()
+	o.store.setPathForTest(goodPath)
+	o.mu.Unlock()
 	result := waitForStatus(t, o, "job-1", StateCompleted)
 	if len(result.Findings) != 2 {
 		t.Fatalf("recovered findings = %#v; want 2", result.Findings)
@@ -1020,5 +1063,297 @@ func TestWorkerLogEscapesErrorText(t *testing.T) {
 	}
 	if n := strings.Count(strings.TrimRight(out, "\n"), "\n"); n != 0 {
 		t.Fatalf("log entry spanned %d extra lines:\n%s", n, out)
+	}
+}
+
+// --- CodeRabbit review findings: response ID, size, trailing data, malformed findings ---
+
+func TestReviewWorkerRejectsMismatchedResponseID(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"mismatched", `{"job_id":"someone-else","status":"completed","findings":[]}`},
+		{"missing", `{"status":"completed","findings":[]}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer ai.Close()
+			o := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
+			if _, _, err := o.Submit(testJob(), ""); err != nil {
+				t.Fatal(err)
+			}
+			w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			go w.run(ctx)
+			result := waitForStatus(t, o, "job-1", StateFailed)
+			if len(result.Findings) != 0 {
+				t.Fatalf("mismatched response must not store findings: %#v", result.Findings)
+			}
+		})
+	}
+}
+
+func TestReviewWorkerDropsMalformedFindingKeepsSibling(t *testing.T) {
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"job_id":"job-1","status":"completed","findings":[` +
+			`{"severity":"high","file":"main.go","line":12,"title":"kept sibling"},` +
+			`{"severity":"low","file":"b.go","line":1.5,"title":"fractional line"},` +
+			`{"severity":"low","file":"c.go","line":"wat","title":"string line"}` +
+			`]}`))
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.run(ctx)
+
+	result := waitForStatus(t, o, "job-1", StateCompleted)
+	if len(result.Findings) != 1 || result.Findings[0].Title != "kept sibling" {
+		t.Fatalf("findings = %#v; want only the valid sibling", result.Findings)
+	}
+	if attempts, _ := o.Attempts("job-1"); attempts != 1 {
+		t.Fatalf("attempts = %d; want 1 (malformed entry must not retry the job)", attempts)
+	}
+}
+
+func TestReviewWorkerRejectsTrailingDataAfterResponse(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"second_object", `{"job_id":"job-1","status":"completed","findings":[]} {"job_id":"job-1"}`},
+		{"trailing_garbage", `{"job_id":"job-1","status":"completed","findings":[]} not-json`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer ai.Close()
+			o := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
+			if _, _, err := o.Submit(testJob(), ""); err != nil {
+				t.Fatal(err)
+			}
+			w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			go w.run(ctx)
+			waitForStatus(t, o, "job-1", StateFailed)
+		})
+	}
+}
+
+func TestReviewWorkerAcceptsTrailingWhitespace(t *testing.T) {
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"job_id":"job-1","status":"completed","findings":[]}` + "\n  \t\r\n"))
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.run(ctx)
+	waitForStatus(t, o, "job-1", StateCompleted)
+}
+
+func TestReviewWorkerRejectsOversizedResponse(t *testing.T) {
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		// The completed object is valid but padding pushes the body past
+		// the limit; the LimitReader cap must not hide the overflow.
+		_, _ = w.Write([]byte(`{"job_id":"job-1","status":"completed","findings":[]}` + strings.Repeat(" ", maxAIResponseBytes)))
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.run(ctx)
+	waitForStatus(t, o, "job-1", StateFailed)
+}
+
+func TestValidateReviewJobRejectsOversizedForwardedBody(t *testing.T) {
+	// Two excerpts of 50,000 ampersands expand to 300,000 bytes each under
+	// default HTML escaping; with a large file list the incoming body can
+	// fit under 1 MiB while the forwarded job exceeds the AI limit.
+	job := ReviewJob{JobID: "job-808", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
+	job.Contents = []ReviewContentItem{
+		{Path: "a.go", Content: strings.Repeat("&", maxReviewContentChars)},
+		{Path: "b.go", Content: strings.Repeat("&", maxReviewContentChars)},
+	}
+	for i := 0; i < 20000; i++ {
+		job.Files = append(job.Files, fmt.Sprintf("path/to/file-%d.go", i))
+	}
+	if err := validateReviewJob(job); err == nil {
+		t.Fatal("job whose forwarded encoding exceeds the AI limit must be rejected at admission")
+	}
+	if _, err := encodeReviewJobForAI(job); err == nil {
+		t.Fatal("encodeReviewJobForAI must reject the oversized forwarded body")
+	}
+
+	// The boundary size itself stays valid.
+	atLimit := testJob()
+	atLimit.Contents = []ReviewContentItem{{Path: "a.go", Content: strings.Repeat("&", maxReviewContentChars)}}
+	if err := validateReviewJob(atLimit); err != nil {
+		t.Fatalf("forwarded body within the limit must stay valid: %v", err)
+	}
+}
+
+func TestPersistentContentsSidecarSurvivesRestartAndSkipsRewrites(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := testJob()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main"}}
+	if _, _, err := o.Submit(job, "sidecar-key"); err != nil {
+		t.Fatal(err)
+	}
+	contentsPath := o.store.contentsPath
+	data, err := os.ReadFile(contentsPath)
+	if err != nil {
+		t.Fatalf("contents sidecar missing after submit: %v", err)
+	}
+	if !strings.Contains(string(data), "package main") {
+		t.Fatalf("contents sidecar missing excerpts: %s", data)
+	}
+	// The snapshot stays excerpt-free.
+	snapshot, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(snapshot), "package main") {
+		t.Fatalf("snapshot must not embed excerpts: %s", snapshot)
+	}
+	// A lifecycle-only change (claim) must not rewrite the sidecar.
+	if _, _, err := o.Claim("job-1"); err != nil {
+		t.Fatal(err)
+	}
+	dataAfterClaim, err := os.ReadFile(contentsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(dataAfterClaim) != string(data) {
+		t.Fatal("claim rewrote the contents sidecar")
+	}
+	// Restart without completion: queued contents and the fingerprint for
+	// replay are preserved.
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, ok := recovered.job("job-1")
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
+		t.Fatalf("recovered contents = %#v, ok=%v", stored.Contents, ok)
+	}
+	if _, duplicate, err := recovered.Submit(job, "sidecar-key"); err != nil || !duplicate {
+		t.Fatalf("replay after restart = duplicate %v err %v; fingerprint must survive", duplicate, err)
+	}
+}
+
+func TestPersistentLoadsSchemaOneSnapshotWithContents(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	legacy := `{"schema_version":1,"jobs":{"job-1":{"job":{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"main.go","content":"package main"}]},"state":"queued","attempts":0,"fingerprint":"` + jobFingerprint(mustJobWithContents()) + `","generation":1,"updated_at":"2026-12-09T00:00:00Z"}},"idempotency":{"legacy-key":"job-1"},"next_generation":2}`
+	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, ok := o.job("job-1")
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
+		t.Fatalf("schema-1 contents lost on load: %#v ok=%v", stored.Contents, ok)
+	}
+	// The load migrates the snapshot to schema 2 with a sidecar.
+	snapshot, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(snapshot), `"schema_version": 2`) {
+		t.Fatalf("snapshot not migrated to schema 2: %s", snapshot)
+	}
+	if !strings.Contains(string(snapshot), `"has_contents": true`) {
+		t.Fatalf("migrated snapshot missing has_contents: %s", snapshot)
+	}
+	if _, err := os.Stat(o.store.contentsPath); err != nil {
+		t.Fatalf("migration sidecar missing: %v", err)
+	}
+}
+
+func mustJobWithContents() ReviewJob {
+	job := testJob()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main"}}
+	return job
+}
+
+func TestPersistentExhaustedFailuresExpireWithRetention(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, time.Hour)
+	// A retryable failed job (attempts left) must not expire.
+	retryable := testJob()
+	retryable.JobID = "retryable-job"
+	if _, _, err := o.Submit(retryable, ""); err != nil {
+		t.Fatal(err)
+	}
+	_, retryToken, err := o.Claim(retryable.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Fail(retryable.JobID, retryToken); err != nil {
+		t.Fatal(err)
+	}
+	// An exhausted failed job (all attempts spent) expires like other
+	// terminal records, freeing capacity for new submissions.
+	exhausted := testJob()
+	exhausted.JobID = "exhausted-job"
+	if _, _, err := o.Submit(exhausted, ""); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		_, token, err := o.Claim(exhausted.JobID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := o.Fail(exhausted.JobID, token); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			if err := o.Retry(exhausted.JobID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	now = now.Add(2 * time.Hour)
+	if _, ok := o.Get(retryable.JobID); !ok {
+		t.Fatal("retryable failed job expired during retention")
+	}
+	if _, ok := o.Get(exhausted.JobID); ok {
+		t.Fatal("exhausted failed job retained past retention in the durable store")
 	}
 }
