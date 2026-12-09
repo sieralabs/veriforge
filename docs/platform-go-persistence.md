@@ -2,7 +2,7 @@
 
 ## Scope
 
-`services/platform-go` supports two explicit queue backends. `NewOrchestrator` is process-local and bounded by the configured tenant admission quota at HTTP boundaries; it is suitable for dogfood and readiness/integration harnesses but loses queued state on process exit. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or requires a database.
+`services/platform-go` supports two explicit queue backends. `NewOrchestrator` is process-local and bounded by the configured tenant admission quota at HTTP boundaries; it is suitable for dogfood and readiness/integration harnesses but loses queued state on process exit. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or requires a database. Immutable source excerpts for each admission are stored once as independent files below a contents directory next to the snapshot (for example `lifecycle.json.contents/` alongside `lifecycle.json`), so admitting one job does not rewrite excerpts retained for other jobs and lifecycle-only changes such as claim, complete, and cancel never rewrite retained excerpts.
 
 ## Lifecycle contract
 
@@ -12,7 +12,7 @@
 - `Complete` and `Fail` require the current generation token. A stale worker receives `stale generation token` and cannot publish after restart, cancellation, or retry.
 - Restart recovery converts `running` records to `queued` and increments generation. This is at-least-once execution: callers must make downstream effects idempotent.
 - Retry is only allowed from `failed` and is bounded by `RetryPolicy.MaxAttempts`. Retry advances generation before a new claim.
-- Cancellation is terminal from `queued` or `running`; completed and cancelled records are eligible for retention cleanup. Failed records remain until explicitly retained/retried so failure evidence is not silently discarded.
+- Cancellation is terminal from `queued` or `running`; completed, cancelled, and exhausted-failed (retries spent) records are eligible for retention cleanup in both backends. Retryable failed, queued, and running records are protected so accepted work and failure evidence are not silently discarded.
 - `Retention == 0` disables cleanup. Positive retention removes terminal records at the next mutation after their `updated_at` cutoff and removes associated idempotency keys and tenant-owner records.
 
 ## Snapshot schema and migration proposal
@@ -21,7 +21,7 @@ The current file format is versioned and intentionally small:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "jobs": {
     "job-1": {
       "job": {"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"},
@@ -29,14 +29,17 @@ The current file format is versioned and intentionally small:
       "attempts":0,
       "fingerprint":"sha256...",
       "generation":0,
-      "updated_at":"2026-12-07T00:00:00Z"
+      "updated_at":"2026-12-07T00:00:00Z",
+      "has_contents": false
     }
   },
   "idempotency": {"request-1":"job-1"}
 }
 ```
 
-Schema changes must be additive where possible. On a breaking change, add a migration function keyed by `schema_version`, write a new temporary file, fsync it, rename it over the old snapshot, and only then acknowledge the mutation. Unknown versions fail closed; operators should restore the prior snapshot or run an explicit offline migration. A future SQL adapter should implement the same lifecycle semantics with a jobs table, an idempotency-key unique index, a generation column, and a migration table; database availability must remain an explicit deployment choice.
+Schema version 3 records `has_contents` per job and stores excerpts as independent immutable per-admission entries. Each entry is made durable before the snapshot references it; entries whose snapshot references have been removed are deleted only after that replacement snapshot is durable. Schema 1 snapshots (excerpts embedded in each record) and schema 2 snapshots (excerpts in the legacy monolithic `lifecycle.contents.json` sidecar) still load: their referenced excerpts are rewritten as independent entries, the snapshot is rewritten as version 3 at load time, and the legacy sidecar is removed when that migration owns it. A leftover sidecar after a restart is retained because its file name can collide with another store's snapshot path. Snapshot replacement and owned legacy-sidecar removal are serialized with an advisory lock on the containing directory, and removal is limited to the exact validated sidecar inode so a same-named snapshot cannot be mistaken for migration data; use a local filesystem that supports directory `flock` semantics. Versions 1 through 3 are accepted; newer or unknown versions fail closed.
+
+Schema changes must be additive where possible. On a breaking change, add a migration function keyed by `schema_version`, write a new temporary file, fsync it, rename it over the old snapshot, and only then acknowledge the mutation. Unknown versions fail closed; operators should restore the prior snapshot or run an explicit offline migration. Before upgrading, back up the snapshot together with its matching excerpt storage: the legacy `.contents.json` sidecar for schema 2 or the `.contents/` entry directory for schema 3, and restore those files as a pair during rollback. A future SQL adapter should implement the same lifecycle semantics with a jobs table, an idempotency-key unique index, a generation column, and a migration table; database availability must remain an explicit deployment choice.
 
 ## Integration points
 

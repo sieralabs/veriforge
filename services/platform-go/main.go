@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -19,6 +20,18 @@ import (
 )
 
 const maxReviewBodyBytes int64 = 1 << 20
+
+const (
+	maxReviewContents         = 20
+	maxReviewContentPathChars = 512
+	maxReviewContentChars     = 50000
+	// maxReviewTotalContentChars is the aggregate budget shared with the AI
+	// service (MAX_CONTENT_CHARS_TOTAL in ai-python server.py and
+	// MAX_TOTAL_CHARS in model_adapter.py: 100,000).
+	// Enforcing it at admission prevents accepted jobs that the model
+	// adapter would reject before analysis.
+	maxReviewTotalContentChars = 100000
+)
 
 var platformMetrics = NewMetrics()
 
@@ -49,13 +62,60 @@ func (p RetryPolicy) normalize() RetryPolicy {
 func (p RetryPolicy) CanRetry(attempts int) bool { return attempts < p.normalize().MaxAttempts }
 
 type ReviewJob struct {
-	JobID       string   `json:"job_id"`
-	Repository  string   `json:"repository"`
-	PullRequest *int     `json:"pull_request,omitempty"`
-	CommitSHA   string   `json:"commit_sha"`
-	Mode        string   `json:"mode"`
-	Files       []string `json:"files,omitempty"`
+	JobID       string         `json:"job_id"`
+	Repository  string         `json:"repository"`
+	PullRequest *int           `json:"pull_request,omitempty"`
+	CommitSHA   string         `json:"commit_sha"`
+	Mode        string         `json:"mode"`
+	Files       []string       `json:"files,omitempty"`
+	Contents    ReviewContents `json:"contents,omitempty"`
 }
+
+// ReviewContents carries source excerpts with a review job. Its decoder
+// rejects an explicit JSON null while leaving an omitted field and an empty
+// array valid, matching contracts/review-job.schema.json.
+type ReviewContents []ReviewContentItem
+
+func (contents *ReviewContents) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return errors.New("contents must be an array")
+	}
+	var items []ReviewContentItem
+	if err := json.Unmarshal(data, &items); err != nil {
+		return err
+	}
+	*contents = items
+	return nil
+}
+
+// ReviewContentItem carries one file's contents with a review job, matching
+// the "contents" array in contracts/review-job.schema.json.
+type ReviewContentItem struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
+}
+
+// UnmarshalJSON requires both path and content to be present JSON strings,
+// so a missing content field cannot masquerade as an explicitly empty
+// excerpt. An explicitly empty string stays valid.
+func (item *ReviewContentItem) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Path    *string `json:"path"`
+		Content *string `json:"content"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if raw.Path == nil || raw.Content == nil {
+		return errors.New("contents items must include path and content")
+	}
+	item.Path = *raw.Path
+	item.Content = *raw.Content
+	return nil
+}
+
 type ReviewFinding struct {
 	Severity  string `json:"severity"`
 	File      string `json:"file,omitempty"`
@@ -68,6 +128,11 @@ type ReviewResult struct {
 	JobID    string          `json:"job_id"`
 	Status   JobState        `json:"status"`
 	Findings []ReviewFinding `json:"findings"`
+	// ModelStatus mirrors the AI service model_status field
+	// (reviewed/skipped/failed) when the worker has completed the job.
+	// It is empty for queued/running results submitted through the
+	// platform and omitted from the JSON then.
+	ModelStatus string `json:"model_status,omitempty"`
 }
 type ErrorDetail struct {
 	Code    string `json:"code"`
@@ -79,12 +144,31 @@ type ErrorResponse struct {
 
 type reviewRecord struct {
 	job               ReviewJob
+	findings          []ReviewFinding
 	state             JobState
 	attempts          int
 	fingerprint       string
 	generation        uint64
 	updatedAt         time.Time
 	durabilityPending bool
+	// Pending finish outcome preserved after a persistence failure, so the
+	// worker can retry saving it (without rerunning analysis) once storage
+	// recovers. pendingState is empty when nothing is pending.
+	pendingState       JobState
+	pendingFindings    []ReviewFinding
+	pendingGeneration  uint64
+	pendingModelStatus string
+	// modelStatus records the AI model execution status stored when the
+	// job completes, so the platform result carries the same field the
+	// AI service returns. Empty until a worker finishes the job.
+	modelStatus string
+	// admissionID is the immutable identity of this admission, assigned
+	// once at submission and never changed by claim or retry. It is
+	// persisted in the snapshot record so the committed baseline can
+	// tell the admission that committed under a storage ID from a
+	// later submission reusing that ID. The generation above stays a
+	// separate per-attempt token.
+	admissionID uint64
 }
 type Orchestrator struct {
 	mu               sync.RWMutex
@@ -92,6 +176,7 @@ type Orchestrator struct {
 	idempotency      map[string]string
 	owners           map[string]string
 	nextGeneration   uint64
+	nextAdmission    uint64
 	retry            RetryPolicy
 	store            *fileLifecycleStore
 	persistenceDirty bool
@@ -121,7 +206,7 @@ func NewBoundedOrchestrator(policy RetryPolicy, maxJobs int, retention time.Dura
 	if retention < 0 {
 		retention = defaultMemoryRetention
 	}
-	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention}
+	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, nextAdmission: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention}
 }
 
 func (o *Orchestrator) now() time.Time {
@@ -148,10 +233,11 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 	if options.MaxJobs < 1 {
 		return nil, errors.New("max jobs must be positive")
 	}
-	store := &fileLifecycleStore{path: filepath.Clean(path), options: options}
+	store := &fileLifecycleStore{path: filepath.Clean(path), contentsPath: contentsPathFor(path), contentsDir: contentsDirFor(path), options: options}
 	o := NewOrchestrator(policy)
 	o.store = store
 	if err := store.load(o); err != nil {
+		store.clearLegacyContentsFileLocked()
 		return nil, err
 	}
 	return o, nil
@@ -227,7 +313,15 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	committed := false
 	defer func() {
 		if !committed {
+			nextAdmission := o.nextAdmission
 			o.restoreState(state)
+			// Admission IDs are not reused after a rolled-back
+			// submission. The orphaned excerpt entry written by that
+			// attempt can therefore stay immutable until cleanup removes
+			// it, and a retry always writes a distinct entry.
+			if nextAdmission > o.nextAdmission {
+				o.nextAdmission = nextAdmission
+			}
 		}
 	}()
 	o.pruneLocked()
@@ -247,9 +341,23 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					return ReviewResult{}, false, errIdempotencyConflict
 				}
 				if r.durabilityPending {
-					if err := o.store.confirmDirectorySync(); err != nil {
-						committed = true
-						return ReviewResult{}, false, err
+					if o.store != nil && o.store.snapshotPending {
+						// The lifecycle snapshot may not have been
+						// fully written or confirmed. Persist it
+						// before acknowledging the replay; directory-only
+						// confirmation is sufficient only after snapshot
+						// replacement.
+						if err := o.persistLocked(); err != nil {
+							if isUncertainPersistence(err) {
+								committed = true
+							}
+							return ReviewResult{}, false, err
+						}
+					} else if o.store != nil {
+						if err := o.store.confirmDirectorySync(); err != nil {
+							committed = true
+							return ReviewResult{}, false, err
+						}
 					}
 					r.durabilityPending = false
 				}
@@ -290,8 +398,9 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 			return ReviewResult{}, false, err
 		}
 	}
-	r := &reviewRecord{job: job, state: StateQueued, generation: o.nextGeneration, fingerprint: fingerprint}
+	r := &reviewRecord{job: job, state: StateQueued, generation: o.nextGeneration, fingerprint: fingerprint, admissionID: o.nextAdmission}
 	o.nextGeneration++
+	o.nextAdmission++
 	r.updatedAt = o.now()
 	o.jobs[storageID] = r
 	if tenant != "" {
@@ -364,7 +473,11 @@ func (o *Orchestrator) Attempts(jobID string) (int, bool) {
 	return r.attempts, true
 }
 func resultFor(r *reviewRecord) ReviewResult {
-	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: []ReviewFinding{}}
+	findings := cloneFindings(r.findings)
+	if findings == nil {
+		findings = []ReviewFinding{}
+	}
+	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus}
 }
 func jobFingerprint(job ReviewJob) string {
 	b, _ := json.Marshal(job)
@@ -392,6 +505,38 @@ func validateReviewJob(job ReviewJob) error {
 	}
 	if job.PullRequest != nil && *job.PullRequest < 1 {
 		return errors.New("pull_request must be at least 1")
+	}
+	if len(job.Contents) > maxReviewContents {
+		return errors.New("contents must contain at most 20 items")
+	}
+	totalContentChars := 0
+	seenPaths := make(map[string]bool, len(job.Contents))
+	for _, item := range job.Contents {
+		if pathLength := utf8.RuneCountInString(item.Path); pathLength < 1 || pathLength > maxReviewContentPathChars {
+			return errors.New("contents path must be between 1 and 512 characters")
+		}
+		// The AI service rejects duplicate excerpt paths with HTTP 400, so
+		// reject them at admission instead of queueing a job that would
+		// fail identically on every worker attempt.
+		if seenPaths[item.Path] {
+			return errors.New("duplicate contents path")
+		}
+		seenPaths[item.Path] = true
+		contentChars := utf8.RuneCountInString(item.Content)
+		if contentChars > maxReviewContentChars {
+			return errors.New("contents content must be at most 50000 characters")
+		}
+		totalContentChars += contentChars
+		if totalContentChars > maxReviewTotalContentChars {
+			return errors.New("contents total must be at most 100000 characters")
+		}
+	}
+	// The forwarded job must fit the AI service body limit after JSON
+	// encoding; the incoming body size alone does not guarantee that
+	// because escaping can expand the payload. Reject here so an
+	// oversized job is never accepted and retried to failure.
+	if _, err := encodeReviewJobForAI(job); err != nil {
+		return errors.New("review job exceeds the maximum forwarded size")
 	}
 	return nil
 }
@@ -707,6 +852,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("platform lifecycle configuration error: %v", err)
 	}
+	newReviewWorkerFromEnv(orchestrator).start()
 	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestrator(orchestrator, authorizer), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())

@@ -10,8 +10,11 @@ services:
       VERIFORGE_PLATFORM_PORT: "8080"
       VERIFORGE_PLATFORM_AUTH_MODE: "enforced"
       VERIFORGE_PLATFORM_AUTH_IDENTITIES: "${VERIFORGE_PLATFORM_AUTH_IDENTITIES:?set VERIFORGE_PLATFORM_AUTH_IDENTITIES in the staging environment}"
+      VERIFORGE_AI_ANALYZE_URL: "${VERIFORGE_AI_ANALYZE_URL:-http://ai:8090/v1/analyze}"
     expose: ["8080"]
-    networks: [platform_net]
+    # platform_net stays internal; ai_net lets platform reach the ai service
+    # without giving platform internet egress (only ai joins the egress network).
+    networks: [platform_net, ai_net]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 10s

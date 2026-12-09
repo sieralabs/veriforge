@@ -1,0 +1,679 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+const defaultAIAnalyzeURL = "http://ai:8090/v1/analyze"
+
+const (
+	defaultWorkerPollInterval = time.Second
+	// End-to-end budget for one analyze call. The AI service allows a
+	// 60-second budget per adapter attempt (server.py PipelineConfig) with
+	// one provider retry (max_retries=1), and each provider call allows
+	// 45 seconds by default (model_adapter.py), so a valid slow response
+	// can arrive well after 15 seconds. The worker timeout is the
+	// coordinated deadline for the whole HTTP call: two 60-second
+	// attempts plus headroom, overridable with
+	// VERIFORGE_AI_ANALYZE_TIMEOUT.
+	defaultWorkerHTTPTimeout = 135 * time.Second
+	maxAIResponseBytes       = 1 << 20
+	// maxAIForwardedBytes mirrors MAX_BODY_BYTES in the AI service
+	// (services/ai-python/server.py). The forwarded job must fit this
+	// limit after JSON encoding, using the same encoder at admission and
+	// at dispatch; see encodeReviewJobForAI.
+	maxAIForwardedBytes = 1 << 20
+)
+
+// encodeReviewJobForAI encodes a job exactly as the worker forwards it to
+// the AI service and enforces the AI service body limit on the encoded
+// bytes. Admission uses the same check so an oversized job is rejected
+// before it is accepted instead of failing with HTTP 413 on every
+// attempt. HTML escaping stays enabled (the json.Marshal default), so
+// this encoder defines the size contract for both paths.
+func encodeReviewJobForAI(job ReviewJob) ([]byte, error) {
+	body, err := json.Marshal(job)
+	if err != nil {
+		return nil, fmt.Errorf("encode review job for ai service: %w", err)
+	}
+	if len(body) > maxAIForwardedBytes {
+		return nil, fmt.Errorf("review job forwarded size %d exceeds maximum %d", len(body), maxAIForwardedBytes)
+	}
+	return body, nil
+}
+
+var validFindingSeverities = map[string]bool{
+	"critical": true,
+	"high":     true,
+	"medium":   true,
+	"low":      true,
+	"info":     true,
+}
+
+// reviewWorker polls for queued jobs and runs each one against the AI
+// analyze endpoint, one job at a time.
+type reviewWorker struct {
+	orchestrator *Orchestrator
+	client       *http.Client
+	analyzeURL   string
+	pollInterval time.Duration
+	// pendingFinish retries persistence of a finished outcome whose save
+	// failed before snapshot replacement; see retryPendingFinish.
+	pendingFinish *pendingFinish
+}
+
+// pendingFinish is a finished outcome (completed findings or a failure
+// outcome) whose durable save failed. It is retried without rerunning
+// analysis; finishClaimed rejects it if the generation token went stale
+// (job cancelled or already retried).
+type pendingFinish struct {
+	claimed     claimedJob
+	final       JobState
+	findings    []ReviewFinding
+	modelStatus string
+}
+
+// newReviewWorker builds a worker that POSTs to analyzeURL. timeout separate
+// from pollInterval so tests can use a short poll without giving up response time.
+func newReviewWorker(o *Orchestrator, analyzeURL string) *reviewWorker {
+	return newReviewWorkerWithTimeout(o, analyzeURL, defaultWorkerPollInterval, defaultWorkerHTTPTimeout)
+}
+
+func newReviewWorkerWithTimeout(o *Orchestrator, analyzeURL string, pollInterval, timeout time.Duration) *reviewWorker {
+	if strings.TrimSpace(analyzeURL) == "" {
+		analyzeURL = defaultAIAnalyzeURL
+	}
+	if pollInterval <= 0 {
+		pollInterval = defaultWorkerPollInterval
+	}
+	if timeout <= 0 {
+		timeout = defaultWorkerHTTPTimeout
+	}
+	return &reviewWorker{
+		orchestrator: o,
+		client:       &http.Client{Timeout: timeout},
+		analyzeURL:   analyzeURL,
+		pollInterval: pollInterval,
+	}
+}
+
+func aiAnalyzeURLFromEnv() string {
+	if url := strings.TrimSpace(os.Getenv("VERIFORGE_AI_ANALYZE_URL")); url != "" {
+		return url
+	}
+	return defaultAIAnalyzeURL
+}
+
+// workerHTTPTimeoutFromEnv returns the coordinated end-to-end analyze
+// deadline (VERIFORGE_AI_ANALYZE_TIMEOUT), falling back to the default when
+// unset or invalid. The default covers the AI service's per-attempt budget
+// (60s) multiplied by its retry count (one retry) plus headroom.
+func workerHTTPTimeoutFromEnv() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_ANALYZE_TIMEOUT"))
+	if raw == "" {
+		return defaultWorkerHTTPTimeout
+	}
+	parsed, err := time.ParseDuration(raw)
+	if err != nil || parsed <= 0 {
+		return defaultWorkerHTTPTimeout
+	}
+	return parsed
+}
+
+// newReviewWorkerFromEnv builds the production worker from the environment.
+func newReviewWorkerFromEnv(o *Orchestrator) *reviewWorker {
+	return newReviewWorkerWithTimeout(o, aiAnalyzeURLFromEnv(), defaultWorkerPollInterval, workerHTTPTimeoutFromEnv())
+}
+
+// sanitizeJobIDForLog is kept as a named alias for clarity at call sites.
+func sanitizeJobIDForLog(jobID string) string { return sanitizeForLog(jobID) }
+
+// sanitizeForLog escapes CR/LF (and other control characters) so
+// caller-supplied text (a job ID, or an error built from one) cannot
+// forge additional log lines.
+func sanitizeForLog(jobID string) string {
+	var b strings.Builder
+	b.Grow(len(jobID))
+	for _, r := range jobID {
+		switch r {
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			if r < 0x20 || r == 0x7f {
+				fmt.Fprintf(&b, `\x%02x`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	return b.String()
+}
+
+func (w *reviewWorker) start() {
+	go func() {
+		w.run(context.Background())
+	}()
+}
+
+func (w *reviewWorker) run(ctx context.Context) {
+	ticker := time.NewTicker(w.pollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			w.processOnce(ctx)
+		}
+	}
+}
+
+// processOnce claims and runs at most one queued job. It returns true if a
+// job was claimed, false when no queued job was available.
+func (w *reviewWorker) processOnce(ctx context.Context) bool {
+	if w.retryPendingFinish() {
+		return true
+	}
+	if w.orchestrator.retryPendingFinishes() {
+		return true
+	}
+	if w.orchestrator.retryPendingDirectorySyncs() {
+		return true
+	}
+	claimed, ok := w.orchestrator.claimNextQueued()
+	if !ok {
+		return false
+	}
+	w.runClaimed(ctx, claimed)
+	return true
+}
+
+// retryPendingFinish retries saving a finished outcome that previously
+// failed to persist, without rerunning analysis. It returns true when a
+// delivery attempt was made (success or definitive rejection), so the
+// caller should not claim new work in the same tick.
+func (w *reviewWorker) retryPendingFinish() bool {
+	if w.pendingFinish == nil {
+		return false
+	}
+	pending := w.pendingFinish
+	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings, pending.modelStatus)
+	if err == nil {
+		w.pendingFinish = nil
+		return true
+	}
+	if !isPersistenceFailure(err) {
+		// Definitive rejection (stale generation, cancelled, missing):
+		// drop the outcome instead of retrying forever.
+		log.Printf("veriforge platform: dropping undeliverable outcome for job %s: %s", sanitizeJobIDForLog(pending.claimed.job.JobID), sanitizeForLog(err.Error()))
+		w.pendingFinish = nil
+		return true
+	}
+	// Still failing to persist; keep the outcome for the next tick.
+	return true
+}
+
+// isPersistenceFailure reports whether err is a save failure that may
+// succeed once storage recovers, as opposed to a definitive rejection.
+func isPersistenceFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	if isUncertainPersistence(err) {
+		return true
+	}
+	msg := err.Error()
+	for _, marker := range []string{
+		"lifecycle snapshot", "temporary file", "snapshot file", "directory",
+		"no space left", "disk quota", "input/output error", "permission denied",
+		"is a directory", "not a directory", "read-only file system",
+	} {
+		if strings.Contains(msg, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *reviewWorker) runClaimed(ctx context.Context, claimed claimedJob) {
+	if ctx.Err() != nil {
+		w.failClaimed(claimed, fmt.Errorf("worker context done: %w", ctx.Err()))
+		return
+	}
+	findings, modelStatus, err := w.analyze(ctx, claimed.job)
+	if err != nil {
+		w.failClaimed(claimed, err)
+		return
+	}
+	if err := w.orchestrator.completeClaimed(claimed, findings, modelStatus); err != nil {
+		log.Printf("veriforge platform: could not complete job %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(err.Error()))
+		if w.orchestrator.hasPendingOutcome(claimed) {
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(findings), modelStatus: modelStatus}
+		}
+	}
+}
+
+func (w *reviewWorker) failClaimed(claimed claimedJob, cause error) {
+	if err := w.orchestrator.failClaimed(claimed); err != nil {
+		log.Printf("veriforge platform: could not fail job %s after %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(cause.Error()), sanitizeForLog(err.Error()))
+		if w.orchestrator.hasPendingOutcome(claimed) {
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateFailed}
+		}
+	}
+}
+
+// finishWithOutcome applies a finish outcome, preferring a preserved
+// pending outcome on the record when one exists for this generation.
+func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus string) error {
+	if finalState == StateCompleted {
+		return w.orchestrator.completeClaimed(claimed, findings, modelStatus)
+	}
+	return w.orchestrator.failClaimed(claimed)
+}
+
+// analyze POSTs the full job (including contents) to the AI service and
+// returns the mapped findings on a completed response.
+func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) ([]ReviewFinding, string, error) {
+	body, err := encodeReviewJobForAI(job)
+	if err != nil {
+		return nil, "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.analyzeURL, bytes.NewReader(body))
+	if err != nil {
+		return nil, "", fmt.Errorf("build ai analyze request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := w.client.Do(req)
+	if err != nil {
+		return nil, "", fmt.Errorf("call ai analyze endpoint: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		return nil, "", fmt.Errorf("ai analyze endpoint returned status %d", resp.StatusCode)
+	}
+	analysis, err := decodeAIAnalysisResponse(resp.Body)
+	if err != nil {
+		return nil, "", fmt.Errorf("decode ai analyze response: %w", err)
+	}
+	if analysis.JobID == "" || analysis.JobID != job.JobID {
+		return nil, "", fmt.Errorf("ai analyze response job_id %q does not match request job_id %q", analysis.JobID, job.JobID)
+	}
+	if analysis.Status != string(StateCompleted) {
+		return nil, "", fmt.Errorf("ai analyze endpoint returned status %q", analysis.Status)
+	}
+	return mapAIFindings(analysis.Findings), analysis.ModelStatus, nil
+}
+
+// decodeAIAnalysisResponse reads at most maxAIResponseBytes+1 bytes,
+// rejects overflow, and requires exactly one complete JSON value
+// (trailing whitespace is allowed). Findings are decoded entry by
+// entry so one malformed entry (for example a fractional line) cannot
+// discard valid siblings; a malformed envelope still returns an error.
+func decodeAIAnalysisResponse(body io.Reader) (aiAnalysisResponse, error) {
+	data, err := io.ReadAll(io.LimitReader(body, maxAIResponseBytes+1))
+	if err != nil {
+		return aiAnalysisResponse{}, err
+	}
+	if len(data) > maxAIResponseBytes {
+		return aiAnalysisResponse{}, fmt.Errorf("ai analyze response exceeds maximum %d bytes", maxAIResponseBytes)
+	}
+	var envelope struct {
+		JobID       string          `json:"job_id"`
+		Status      string          `json:"status"`
+		Findings    json.RawMessage `json:"findings"`
+		ModelStatus string          `json:"model_status"`
+		Error       *aiAnalysisErr  `json:"error"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if err := decoder.Decode(&envelope); err != nil {
+		return aiAnalysisResponse{}, err
+	}
+	// Require one complete JSON value: anything beyond trailing
+	// whitespace is rejected.
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return aiAnalysisResponse{}, errors.New("ai analyze response contains extra data after the response object")
+		}
+		return aiAnalysisResponse{}, err
+	}
+	analysis := aiAnalysisResponse{JobID: envelope.JobID, Status: envelope.Status, ModelStatus: envelope.ModelStatus, Error: envelope.Error}
+	if len(envelope.Findings) == 0 || string(envelope.Findings) == "null" {
+		return analysis, nil
+	}
+	var entries []json.RawMessage
+	if err := json.Unmarshal(envelope.Findings, &entries); err != nil {
+		return aiAnalysisResponse{}, fmt.Errorf("decode ai analyze findings: %w", err)
+	}
+	for _, entry := range entries {
+		var finding aiFinding
+		if err := json.Unmarshal(entry, &finding); err != nil {
+			continue
+		}
+		analysis.Findings = append(analysis.Findings, finding)
+	}
+	return analysis, nil
+}
+
+// aiAnalysisResponse mirrors the AI service response. Findings keep an int
+// line so a fractional line from a broken upstream still decodes; mapping
+// drops anything invalid.
+type aiAnalysisResponse struct {
+	JobID    string      `json:"job_id"`
+	Status   string      `json:"status"`
+	Findings []aiFinding `json:"findings"`
+	// ModelStatus mirrors the AI service field (reviewed/skipped/failed).
+	// Unknown values are dropped at completion time, and a missing field
+	// (older AI service) simply leaves the result without one.
+	ModelStatus string         `json:"model_status,omitempty"`
+	Error       *aiAnalysisErr `json:"error,omitempty"`
+}
+
+type aiAnalysisErr struct {
+	Code      string `json:"code"`
+	Message   string `json:"message"`
+	Retryable bool   `json:"retryable"`
+}
+
+type aiFinding struct {
+	Severity  string `json:"severity"`
+	File      string `json:"file"`
+	Line      int    `json:"line"`
+	Title     string `json:"title"`
+	Evidence  string `json:"evidence"`
+	Validated bool   `json:"validated"`
+}
+
+// mapAIFindings maps AI findings to ReviewFinding. Findings from the AI are
+// always Validated=false; gateway validation does not exist yet and is out of
+// scope. Any finding that fails validation is dropped rather than failing
+// the whole job.
+func mapAIFindings(in []aiFinding) []ReviewFinding {
+	out := make([]ReviewFinding, 0, len(in))
+	for _, f := range in {
+		if mapped, ok := mapAIFinding(f); ok {
+			out = append(out, mapped)
+		}
+	}
+	return out
+}
+
+func mapAIFinding(f aiFinding) (ReviewFinding, bool) {
+	severity := strings.TrimSpace(f.Severity)
+	if !validFindingSeverities[severity] {
+		return ReviewFinding{}, false
+	}
+	if strings.TrimSpace(f.File) == "" || strings.TrimSpace(f.Title) == "" {
+		return ReviewFinding{}, false
+	}
+	if f.Line < 1 {
+		return ReviewFinding{}, false
+	}
+	return ReviewFinding{
+		Severity:  severity,
+		File:      f.File,
+		Line:      f.Line,
+		Title:     f.Title,
+		Evidence:  f.Evidence,
+		Validated: false,
+	}, true
+}
+
+func cloneFindings(in []ReviewFinding) []ReviewFinding {
+	if in == nil {
+		return nil
+	}
+	out := make([]ReviewFinding, len(in))
+	copy(out, in)
+	return out
+}
+
+func cloneReviewJob(job ReviewJob) ReviewJob {
+	out := job
+	if job.PullRequest != nil {
+		pr := *job.PullRequest
+		out.PullRequest = &pr
+	}
+	if job.Files != nil {
+		out.Files = append([]string(nil), job.Files...)
+	}
+	if job.Contents != nil {
+		out.Contents = append([]ReviewContentItem(nil), job.Contents...)
+	}
+	return out
+}
+
+// claimedJob identifies one claimed (running) job by its storage key and
+// generation token, so completion works for tenant-owned records too.
+type claimedJob struct {
+	storageID  string
+	job        ReviewJob
+	generation uint64
+}
+
+// claimNextQueued moves the oldest queued job to running, increments its
+// attempts, and persists the transition. Cancelled and other non-queued jobs
+// are never claimed.
+func (o *Orchestrator) claimNextQueued() (claimedJob, bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.pruneLocked()
+	var storageID string
+	var oldest *reviewRecord
+	for id, r := range o.jobs {
+		if r.state != StateQueued {
+			continue
+		}
+		if oldest == nil || r.updatedAt.Before(oldest.updatedAt) || (r.updatedAt.Equal(oldest.updatedAt) && r.generation < oldest.generation) {
+			storageID, oldest = id, r
+		}
+	}
+	if oldest == nil {
+		return claimedJob{}, false
+	}
+	previous := o.captureState()
+	oldest.state = StateRunning
+	oldest.attempts++
+	oldest.generation++
+	oldest.updatedAt = o.now()
+	if err := o.persistLocked(); err != nil {
+		if isUncertainPersistence(err) {
+			oldest.durabilityPending = true
+		} else {
+			o.restoreState(previous)
+			return claimedJob{}, false
+		}
+	}
+	return claimedJob{storageID: storageID, job: cloneReviewJob(oldest.job), generation: oldest.generation}, true
+}
+
+// completeClaimed stores the findings and marks the job completed. It is a
+// no-op (keeping the record cancelled) if the job was cancelled while running.
+func (o *Orchestrator) completeClaimed(claimed claimedJob, findings []ReviewFinding, modelStatus string) error {
+	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus)
+}
+
+// failClaimed marks the claimed job failed, or re-queues it for another
+// attempt while RetryPolicy still allows one.
+func (o *Orchestrator) failClaimed(claimed claimedJob) error {
+	return o.finishClaimed(claimed, StateFailed, nil, "")
+}
+
+// validModelStatuses are the model_status values the AI service may return
+// (contracts/review-result.schema.json). Anything else is dropped so a
+// broken upstream value cannot leak into platform results.
+var validModelStatuses = map[string]bool{"reviewed": true, "skipped": true, "failed": true}
+
+func normalizeModelStatus(status string) string {
+	if validModelStatuses[status] {
+		return status
+	}
+	return ""
+}
+
+func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	previous := o.captureState()
+	o.pruneLocked()
+	r, ok := o.jobs[claimed.storageID]
+	if !ok {
+		return errors.New("job not found")
+	}
+	if r.pendingState != "" && r.pendingGeneration == claimed.generation {
+		// A previous attempt already computed this outcome but failed to
+		// persist it. Re-apply the preserved outcome (analysis is not rerun).
+		finalState = r.pendingState
+		modelStatus = r.pendingModelStatus
+		if finalState == StateCompleted {
+			findings = cloneFindings(r.pendingFindings)
+		}
+	}
+	if r.state != StateRunning || r.generation != claimed.generation {
+		return errors.New("stale generation token")
+	}
+	modelStatus = normalizeModelStatus(modelStatus)
+	if finalState == StateCompleted {
+		r.findings = cloneFindings(findings)
+		r.state = StateCompleted
+		r.modelStatus = modelStatus
+	} else if o.retry.CanRetry(r.attempts) {
+		// Retry within the worker: failed -> queued transition semantics
+		// without exposing an intermediate failed state.
+		r.state = StateQueued
+		r.generation++
+	} else {
+		r.state = StateFailed
+	}
+	r.pendingState = ""
+	r.pendingFindings = nil
+	r.pendingGeneration = 0
+	r.pendingModelStatus = ""
+	r.updatedAt = o.now()
+	o.pruneLocked()
+	if err := o.persistLocked(); err != nil {
+		if isUncertainPersistence(err) {
+			r.durabilityPending = true
+		} else {
+			o.restoreState(previous)
+			// Preserve the pending outcome on the restored record so a
+			// later retry can persist it without rerunning analysis.
+			// The generation token still guards against stale or
+			// cancelled work.
+			if restored, ok := o.jobs[claimed.storageID]; ok && restored.state == StateRunning && restored.generation == claimed.generation {
+				restored.pendingState = finalState
+				restored.pendingFindings = cloneFindings(findings)
+				restored.pendingGeneration = claimed.generation
+				restored.pendingModelStatus = modelStatus
+			}
+		}
+		return err
+	}
+	return nil
+}
+
+// hasPendingOutcome reports whether a finished outcome for this claim is
+// preserved on the record after a persistence failure.
+func (o *Orchestrator) hasPendingOutcome(claimed claimedJob) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	r, ok := o.jobs[claimed.storageID]
+	return ok && r.pendingState != "" && r.pendingGeneration == claimed.generation
+}
+
+// retryPendingFinishes persists preserved finish outcomes whose earlier
+// save failed, without rerunning analysis. It returns true if any outcome
+// is still awaiting persistence (or was just delivered this call), so the
+// worker should tick again before claiming new work.
+func (o *Orchestrator) retryPendingFinishes() bool {
+	o.mu.Lock()
+	var targetID string
+	var target claimedJob
+	var state JobState
+	var findings []ReviewFinding
+	var modelStatus string
+	for id, r := range o.jobs {
+		if r.pendingState != "" && r.state == StateRunning && r.generation == r.pendingGeneration {
+			targetID = id
+			target = claimedJob{storageID: id, job: cloneReviewJob(r.job), generation: r.pendingGeneration}
+			state, findings, modelStatus = r.pendingState, cloneFindings(r.pendingFindings), r.pendingModelStatus
+			break
+		}
+	}
+	o.mu.Unlock()
+	if targetID == "" {
+		return false
+	}
+	if err := o.finishClaimed(target, state, findings, modelStatus); err != nil {
+		if isPersistenceFailure(err) {
+			return true
+		}
+		// Definitive rejection (stale generation, cancelled, missing):
+		// drop the stale pending outcome instead of retrying forever.
+		o.mu.Lock()
+		if r, ok := o.jobs[targetID]; ok && r.pendingGeneration == target.generation {
+			r.pendingState = ""
+			r.pendingFindings = nil
+			r.pendingGeneration = 0
+			r.pendingModelStatus = ""
+		}
+		o.mu.Unlock()
+		return true
+	}
+	return true
+}
+
+// retryPendingDirectorySyncs retries directory confirmation for records
+// whose snapshot was replaced but whose directory sync failed (the
+// durabilityPending flag, set in both the claim and finish paths). When
+// the snapshot was never written (snapshotPending, for example after a
+// contents-entry directory sync failure stopped the save before the
+// snapshot stage), the snapshot is persisted first; directory-only confirmation
+// is used only once snapshot replacement has completed. Analysis is
+// not rerun and the finish transition is not replayed. It returns true
+// when a record still needs confirmation (or was just confirmed this
+// call), so the worker ticks again before claiming new work.
+func (o *Orchestrator) retryPendingDirectorySyncs() bool {
+	o.mu.Lock()
+	var targetID string
+	var target *reviewRecord
+	for id, r := range o.jobs {
+		if r.durabilityPending {
+			targetID, target = id, r
+			break
+		}
+	}
+	if targetID == "" {
+		o.mu.Unlock()
+		return false
+	}
+	// Confirm while holding the lock so a concurrent mutation cannot
+	// clear the flag between the check and the confirmation.
+	if o.store != nil && o.store.snapshotPending {
+		if err := o.persistLocked(); err != nil {
+			o.mu.Unlock()
+			return true
+		}
+	} else if err := o.store.confirmDirectorySync(); err != nil {
+		o.mu.Unlock()
+		return true
+	}
+	target.durabilityPending = false
+	o.mu.Unlock()
+	return true
+}

@@ -31,6 +31,17 @@ SERVICE_DEFINITIONS = {
     "security": (["cargo", "run", "--locked"], ROOT / "services/security-rust", "VERIFORGE_SECURITY_PORT"),
 }
 SERVICES: dict[str, tuple[str, list[str], Path]] = {}
+# The platform worker POSTs to the AI analyze endpoint; the default in
+# services/platform-go (http://ai:8090/v1/analyze) only resolves inside the
+# staging compose network, so the harness points it at the allocated local
+# AI port. configure_services() builds the URL once the ports are known.
+AI_ANALYZE_ENV: dict[str, str] = {}
+
+
+def ai_analyze_env(ports: dict[str, int]) -> dict[str, str]:
+    return {"VERIFORGE_AI_ANALYZE_URL": f"http://127.0.0.1:{ports['ai']}/v1/analyze"}
+
+
 SERVICE_ENV = {
     "platform": {
         "VERIFORGE_PLATFORM_STATE_PATH": "",
@@ -86,6 +97,8 @@ def configure_services() -> dict[str, dict[str, str]]:
         for name in SERVICE_DEFINITIONS
     }
     configured = {}
+    AI_ANALYZE_ENV.clear()
+    AI_ANALYZE_ENV.update(ai_analyze_env(ports))
     SERVICES.clear()
     for name, (command, cwd, env_name) in SERVICE_DEFINITIONS.items():
         SERVICES[name] = (f"http://127.0.0.1:{ports[name]}", command, cwd)
@@ -307,7 +320,17 @@ class ServiceSmokeTests(unittest.TestCase):
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
-                    env={k: v for k, v in {**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name], "GOTOOLCHAIN": "auto"}.items() if not (name == "ai" and k == "VERIFORGE_AI_MODEL_API_KEY")},
+                    env={
+                        k: v
+                        for k, v in {
+                            **os.environ,
+                            **SERVICE_ENV.get(name, {}),
+                            **AI_ANALYZE_ENV,
+                            **service_ports[name],
+                            "GOTOOLCHAIN": "auto",
+                        }.items()
+                        if not (name == "ai" and k == "VERIFORGE_AI_MODEL_API_KEY")
+                    },
                     stdout=subprocess.DEVNULL,
                     stderr=stderr,
                     start_new_session=True,
@@ -373,6 +396,43 @@ class ServiceSmokeTests(unittest.TestCase):
         self.assertEqual(status, 202)
         validate_instance("review-result.schema.json", payload)
         self.assertEqual(payload, {"job_id": "integration-job", "status": "queued", "findings": []})
+
+    def test_platform_worker_completes_review_via_ai_service(self):
+        # End to end: submit through the platform, then poll the platform
+        # status endpoint until the worker (aimed at the allocated AI
+        # port) completes the review. The AI service runs without a model
+        # key in this harness, so model_status must be "skipped".
+        job = {**VALID_JOB, "job_id": "integration-worker-job"}
+        status, payload = request_json(f"{SERVICES['platform'][0]}/v1/reviews", "POST", job)
+        self.assertEqual(status, 202)
+        validate_instance("review-result.schema.json", payload)
+        self.assertEqual(
+            payload, {"job_id": "integration-worker-job", "status": "queued", "findings": []}
+        )
+        deadline = time.monotonic() + 60
+        result = None
+        while time.monotonic() < deadline:
+            status, payload = request_json(
+                f"{SERVICES['platform'][0]}/v1/reviews/integration-worker-job"
+            )
+            self.assertEqual(status, 200)
+            validate_instance("review-result.schema.json", payload)
+            result = payload
+            if payload.get("status") == "completed":
+                break
+            self.assertIn(payload.get("status"), ("queued", "running"))
+            time.sleep(0.5)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.get("status"), "completed", f"last payload: {result}")
+        self.assertEqual(
+            result,
+            {
+                "job_id": "integration-worker-job",
+                "status": "completed",
+                "findings": [],
+                "model_status": "skipped",
+            },
+        )
 
     def test_ai_accepts_valid_job_and_returns_completed_result(self):
         status, payload = request_json(f"{SERVICES['ai'][0]}/v1/analyze", "POST", VALID_JOB)

@@ -140,6 +140,16 @@ func TestMemoryLifecycleExpiryRemovesOwnershipAndIdempotency(t *testing.T) {
 	if _, _, err := o.SubmitOwned(job, "tenant-key", "tenant-a"); err != nil {
 		t.Fatal(err)
 	}
+	// Drive the job to a terminal (completed) state: age-based retention
+	// expiry applies to terminal records only, so queued/running work is
+	// retained instead of vanishing before it can run.
+	_, token, err := o.ClaimOwned(job.JobID, "tenant-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.CompleteOwned(job.JobID, "tenant-a", token); err != nil {
+		t.Fatal(err)
+	}
 	now = now.Add(2 * time.Minute)
 	if _, ok := o.Get(scopedJobID(job.JobID, "tenant-a")); ok {
 		t.Fatal("expired memory lifecycle record remained readable")
