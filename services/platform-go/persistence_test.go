@@ -1339,6 +1339,41 @@ func TestPersistentCleanupDoesNotRemoveSnapshotNamedLikeLegacySidecar(t *testing
 	}
 }
 
+func TestPersistentEmptyStoreDoesNotRemoveOtherSchemaTwoSidecar(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	emptyPath := filepath.Join(dir, "state")
+	schemaTwoPath := filepath.Join(dir, "state.json")
+	sidecarPath := contentsPathFor(emptyPath)
+	if sidecarPath != contentsPathFor(schemaTwoPath) {
+		t.Fatal("test paths do not share the legacy sidecar name")
+	}
+	job := mustJobWithContents()
+	snapshot := `{"schema_version":2,"jobs":{"job-1":{"job":{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"},"state":"queued","attempts":0,"fingerprint":"` + jobFingerprint(job) + `","generation":1,"updated_at":"2026-12-09T00:00:00Z","has_contents":true}},"idempotency":{"k":"job-1"},"next_generation":2}`
+	if err := os.WriteFile(schemaTwoPath, []byte(snapshot), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"contents":{"job-1":[{"path":"main.go","content":"package main"}]}}`
+	if err := os.WriteFile(sidecarPath, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, emptyPath, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(sidecarPath); err != nil {
+		t.Fatalf("empty store removed another store schema-2 sidecar: %v", err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, schemaTwoPath, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("schema-2 store did not load after empty store cleanup: %v", err)
+	}
+	stored, ok := recovered.job("job-1")
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
+		t.Fatalf("schema-2 excerpts missing after empty store cleanup: %#v ok=%v", stored.Contents, ok)
+	}
+}
+
 func TestPersistentCleanupDoesNotRemoveLegacySidecarReplacedAfterFailure(t *testing.T) {
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
@@ -1357,29 +1392,22 @@ func TestPersistentCleanupDoesNotRemoveLegacySidecarReplacedAfterFailure(t *test
 	store := &fileLifecycleStore{path: filepath.Clean(firstPath), contentsPath: contentsPathFor(firstPath), contentsDir: contentsDirFor(firstPath), options: options}
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
 	o.store = store
-	snapshotSynced := false
-	store.syncDirectory = func(dir string) error {
-		err := syncDirectory(dir)
-		if dir == filepath.Dir(firstPath) && err == nil && !snapshotSynced {
-			snapshotSynced = true
-			if chmodErr := os.Chmod(dir, 0o500); chmodErr != nil {
-				t.Fatalf("make cleanup removal fail: %v", chmodErr)
-			}
+	removeFailed := false
+	store.removeFile = func(path string) error {
+		if path == otherPath && !removeFailed {
+			removeFailed = true
+			return errors.New("injected legacy sidecar removal failure")
 		}
-		return err
+		return os.Remove(path)
 	}
-	defer os.Chmod(dir, 0o700)
 	if err := store.load(o); err != nil {
 		t.Fatalf("schema-2 migration failed: %v", err)
 	}
-	if !snapshotSynced {
-		t.Fatal("test did not reach the snapshot directory sync")
+	if !removeFailed {
+		t.Fatal("test did not inject the legacy sidecar removal failure")
 	}
 	if _, err := os.Stat(otherPath); err != nil {
-		t.Fatalf("legacy sidecar should survive the forced cleanup failure: %v", err)
-	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		t.Fatal(err)
+		t.Fatalf("legacy sidecar should survive the injected cleanup failure: %v", err)
 	}
 
 	sourcePath := filepath.Join(t.TempDir(), "replacement.json")

@@ -116,6 +116,7 @@ type fileLifecycleStore struct {
 	contentsDir   string
 	options       PersistenceOptions
 	syncDirectory func(string) error
+	removeFile    func(string) error
 	// contentsWritten tracks immutable excerpt entry names already made
 	// durable, keyed by entry file name. Guarded by the orchestrator lock
 	// (persistLocked/load run under it) and seeded at load time.
@@ -162,9 +163,6 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		// not affect an empty lifecycle and is retried by the first
 		// successful persist.
 		s.contentsWritten = make(map[string]bool)
-		if legacyFile, _, ok := openLegacyContentsFile(s.contentsPath); ok {
-			s.legacyContentsFile = legacyFile
-		}
 		s.cleanupContentsBestEffortLocked(make(map[string]bool))
 		return nil
 	}
@@ -181,16 +179,10 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 
 	// Schema 1 snapshots embedded excerpts in each record. Schema 2 kept
 	// them in the legacy monolithic sidecar. Schema 3 reads independent
-	// immutable entries below. Outside the schema-2 migration path,
-	// validate a leftover sidecar once at startup before allowing its
-	// removal; validation rejects snapshots that merely use the same file
-	// name, and keeping the file descriptor open avoids rereading a large
-	// sidecar on every cleanup retry.
-	if snapshot.SchemaVersion != 2 {
-		if legacyFile, _, ok := openLegacyContentsFile(s.contentsPath); ok {
-			s.legacyContentsFile = legacyFile
-		}
-	}
+	// immutable entries below. Only the schema-2 migration may adopt and
+	// remove that sidecar: the same file name can belong to another store,
+	// so a leftover after an interrupted migration is retained rather than
+	// guessed at from its shape alone.
 	legacyContentsByID := make(map[string][]ReviewContentItem)
 	if snapshot.SchemaVersion == 1 {
 		for id, dto := range snapshot.Jobs {
@@ -609,28 +601,6 @@ func decodeLegacyContents(data []byte) (map[string][]ReviewContentItem, bool) {
 	return contents, true
 }
 
-// openLegacyContentsFile opens path only when it contains the schema-2
-// monolithic contents format. The caller keeps the file open so cleanup can
-// later distinguish that inode from a same-named replacement without
-// rereading a large sidecar.
-func openLegacyContentsFile(path string) (*os.File, map[string][]ReviewContentItem, bool) {
-	legacyFile, err := os.Open(path)
-	if err != nil {
-		return nil, nil, false
-	}
-	data, err := io.ReadAll(legacyFile)
-	if err != nil {
-		legacyFile.Close()
-		return nil, nil, false
-	}
-	contents, ok := decodeLegacyContents(data)
-	if !ok {
-		legacyFile.Close()
-		return nil, nil, false
-	}
-	return legacyFile, contents, true
-}
-
 func (s *fileLifecycleStore) clearLegacyContentsFileLocked() {
 	if s.legacyContentsFile != nil {
 		s.legacyContentsFile.Close()
@@ -721,7 +691,11 @@ func (s *fileLifecycleStore) removeLegacyContentsLocked() error {
 		s.clearLegacyContentsFileLocked()
 		return nil
 	}
-	if err := os.Remove(s.contentsPath); err != nil {
+	removeFile := s.removeFile
+	if removeFile == nil {
+		removeFile = os.Remove
+	}
+	if err := removeFile(s.contentsPath); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			s.clearLegacyContentsFileLocked()
 			return nil
