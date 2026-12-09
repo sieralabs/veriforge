@@ -49,7 +49,7 @@ MAX_FILE_CHARS = 50_000
 MAX_TOTAL_CHARS = 100_000
 MAX_FINDINGS = 20
 MAX_RESPONSE_BYTES = 32_768
-MAX_TOKENS = 2048
+MAX_TOKENS = 130000
 
 _SEVERITIES = frozenset({"critical", "high", "medium", "low", "info"})
 
