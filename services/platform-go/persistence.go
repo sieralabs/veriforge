@@ -29,6 +29,8 @@ type reviewRecordDTO struct {
 	Fingerprint string          `json:"fingerprint"`
 	Generation  uint64          `json:"generation"`
 	UpdatedAt   time.Time       `json:"updated_at"`
+	// ModelStatus persists the AI model_status recorded at completion.
+	ModelStatus string `json:"model_status,omitempty"`
 }
 
 type fileLifecycleStore struct {
@@ -63,7 +65,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		if dto == nil || (dto.Job.JobID != id && !strings.HasSuffix(id, "\x00"+dto.Job.JobID)) {
 			return fmt.Errorf("invalid lifecycle record %q", id)
 		}
-		r := &reviewRecord{job: dto.Job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt}
+		r := &reviewRecord{job: dto.Job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus}
 		if r.state == StateRunning {
 			r.state = StateQueued
 			r.generation++
@@ -98,7 +100,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration}
 	for id, r := range o.jobs {
-		snapshot.Jobs[id] = &reviewRecordDTO{Job: r.job, Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt}
+		snapshot.Jobs[id] = &reviewRecordDTO{Job: r.job, Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus}
 	}
 	for key, id := range o.idempotency {
 		snapshot.Idempotency[key] = id

@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const workerTestFindingsJSON = `{"job_id":"job-1","status":"completed","findings":[` +
+const workerTestFindingsJSON = `{"job_id":"job-1","status":"completed","model_status":"reviewed","findings":[` +
 	`{"severity":"high","file":"main.go","line":12,"title":"SQL injection risk","evidence":"user input concatenated into query","validated":true},` +
 	`{"severity":"medium","file":"util.go","line":3,"title":"Missing error check","evidence":"error ignored","validated":false}` +
 	`]}`
@@ -186,6 +186,9 @@ func TestReviewWorkerHappyPathCompletesWithFindings(t *testing.T) {
 	go w.run(ctx)
 
 	result := waitForStatus(t, o, "job-1", StateCompleted)
+	if result.ModelStatus != "reviewed" {
+		t.Fatalf("model_status = %q; want reviewed (propagated from the AI response)", result.ModelStatus)
+	}
 	if len(result.Findings) != 2 {
 		t.Fatalf("findings = %#v; want 2", result.Findings)
 	}
@@ -912,6 +915,108 @@ func TestWorkerLogEscapesJobIDNewlines(t *testing.T) {
 	}
 	if !strings.Contains(out, `evil\nforged log entry`) {
 		t.Fatalf("log output missing escaped job ID:\n%s", out)
+	}
+	if n := strings.Count(strings.TrimRight(out, "\n"), "\n"); n != 0 {
+		t.Fatalf("log entry spanned %d extra lines:\n%s", n, out)
+	}
+}
+
+func TestReviewWorkerPropagatesModelStatusSkipped(t *testing.T) {
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"job_id":"job-1","status":"completed","model_status":"skipped","findings":[]}`))
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	// The queued platform result carries no model_status yet.
+	if result, ok := o.Get("job-1"); !ok || result.ModelStatus != "" {
+		t.Fatalf("queued result model_status = %q; want empty before completion", result.ModelStatus)
+	}
+	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.run(ctx)
+
+	result := waitForStatus(t, o, "job-1", StateCompleted)
+	if result.ModelStatus != "skipped" {
+		t.Fatalf("model_status = %q; want skipped", result.ModelStatus)
+	}
+	body, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"model_status":"skipped"`) {
+		t.Fatalf("result JSON missing model_status: %s", body)
+	}
+}
+
+func TestReviewWorkerDropsUnknownModelStatus(t *testing.T) {
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"job_id":"job-1","status":"completed","model_status":"banana","findings":[]}`))
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.run(ctx)
+
+	result := waitForStatus(t, o, "job-1", StateCompleted)
+	if result.ModelStatus != "" {
+		t.Fatalf("unknown model_status leaked into result: %q", result.ModelStatus)
+	}
+	body, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "model_status") {
+		t.Fatalf("result JSON must omit unknown model_status: %s", body)
+	}
+}
+
+func TestWorkerLogEscapesErrorText(t *testing.T) {
+	// An error built from caller-controlled text must not forge log lines
+	// either: failClaimed logs the cause, so sanitize the whole message.
+	job := testJob()
+	job.JobID = "evil\nforged log entry"
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.Submit(job, ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job was not claimed")
+	}
+	if err := o.Cancel(job.JobID); err != nil {
+		t.Fatal(err)
+	}
+
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	defer log.SetOutput(prev)
+
+	w := newWorkerTestWorker(o, "http://127.0.0.1:1/v1/analyze")
+	// The analyze failure embeds the request URL, not the job ID; use a
+	// cause carrying the forged line to exercise the failClaimed log path.
+	w.failClaimed(claimed, fmt.Errorf("analyze failed for job %s", job.JobID))
+
+	out := buf.String()
+	if out == "" {
+		t.Fatal("expected a log line for the failed finish")
+	}
+	if strings.Contains(out, "\nforged log entry\n") || strings.Contains(out, "job evil\n") {
+		t.Fatalf("cause text forged a new log line:\n%s", out)
 	}
 	if n := strings.Count(strings.TrimRight(out, "\n"), "\n"); n != 0 {
 		t.Fatalf("log entry spanned %d extra lines:\n%s", n, out)

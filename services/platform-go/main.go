@@ -25,7 +25,8 @@ const (
 	maxReviewContentPathChars = 512
 	maxReviewContentChars     = 50000
 	// maxReviewTotalContentChars is the aggregate budget shared with the AI
-	// service (MAX_TOTAL_CHARS in ai-python model_adapter.py: 100,000).
+	// service (MAX_CONTENT_CHARS_TOTAL in ai-python server.py and
+	// MAX_TOTAL_CHARS in model_adapter.py: 100,000).
 	// Enforcing it at admission prevents accepted jobs that the model
 	// adapter would reject before analysis.
 	maxReviewTotalContentChars = 100000
@@ -87,6 +88,11 @@ type ReviewResult struct {
 	JobID    string          `json:"job_id"`
 	Status   JobState        `json:"status"`
 	Findings []ReviewFinding `json:"findings"`
+	// ModelStatus mirrors the AI service model_status field
+	// (reviewed/skipped/failed) when the worker has completed the job.
+	// It is empty for queued/running results submitted through the
+	// platform and omitted from the JSON then.
+	ModelStatus string `json:"model_status,omitempty"`
 }
 type ErrorDetail struct {
 	Code    string `json:"code"`
@@ -108,9 +114,14 @@ type reviewRecord struct {
 	// Pending finish outcome preserved after a persistence failure, so the
 	// worker can retry saving it (without rerunning analysis) once storage
 	// recovers. pendingState is empty when nothing is pending.
-	pendingState      JobState
-	pendingFindings   []ReviewFinding
-	pendingGeneration uint64
+	pendingState       JobState
+	pendingFindings    []ReviewFinding
+	pendingGeneration  uint64
+	pendingModelStatus string
+	// modelStatus records the AI model execution status stored when the
+	// job completes, so the platform result carries the same field the
+	// AI service returns. Empty until a worker finishes the job.
+	modelStatus string
 }
 type Orchestrator struct {
 	mu               sync.RWMutex
@@ -394,7 +405,7 @@ func resultFor(r *reviewRecord) ReviewResult {
 	if findings == nil {
 		findings = []ReviewFinding{}
 	}
-	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings}
+	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus}
 }
 func jobFingerprint(job ReviewJob) string {
 	b, _ := json.Marshal(job)

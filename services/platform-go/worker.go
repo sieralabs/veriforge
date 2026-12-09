@@ -55,9 +55,10 @@ type reviewWorker struct {
 // analysis; finishClaimed rejects it if the generation token went stale
 // (job cancelled or already retried).
 type pendingFinish struct {
-	claimed  claimedJob
-	final    JobState
-	findings []ReviewFinding
+	claimed     claimedJob
+	final       JobState
+	findings    []ReviewFinding
+	modelStatus string
 }
 
 // newReviewWorker builds a worker that POSTs to analyzeURL. timeout separate
@@ -112,9 +113,13 @@ func newReviewWorkerFromEnv(o *Orchestrator) *reviewWorker {
 	return newReviewWorkerWithTimeout(o, aiAnalyzeURLFromEnv(), defaultWorkerPollInterval, workerHTTPTimeoutFromEnv())
 }
 
-// sanitizeJobIDForLog escapes CR/LF (and other control characters) so a
-// caller-supplied job ID cannot forge additional log lines.
-func sanitizeJobIDForLog(jobID string) string {
+// sanitizeJobIDForLog is kept as a named alias for clarity at call sites.
+func sanitizeJobIDForLog(jobID string) string { return sanitizeForLog(jobID) }
+
+// sanitizeForLog escapes CR/LF (and other control characters) so
+// caller-supplied text (a job ID, or an error built from one) cannot
+// forge additional log lines.
+func sanitizeForLog(jobID string) string {
 	var b strings.Builder
 	b.Grow(len(jobID))
 	for _, r := range jobID {
@@ -181,7 +186,7 @@ func (w *reviewWorker) retryPendingFinish() bool {
 		return false
 	}
 	pending := w.pendingFinish
-	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings)
+	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings, pending.modelStatus)
 	if err == nil {
 		w.pendingFinish = nil
 		return true
@@ -189,7 +194,7 @@ func (w *reviewWorker) retryPendingFinish() bool {
 	if !isPersistenceFailure(err) {
 		// Definitive rejection (stale generation, cancelled, missing):
 		// drop the outcome instead of retrying forever.
-		log.Printf("veriforge platform: dropping undeliverable outcome for job %s: %v", sanitizeJobIDForLog(pending.claimed.job.JobID), err)
+		log.Printf("veriforge platform: dropping undeliverable outcome for job %s: %s", sanitizeJobIDForLog(pending.claimed.job.JobID), sanitizeForLog(err.Error()))
 		w.pendingFinish = nil
 		return true
 	}
@@ -224,22 +229,22 @@ func (w *reviewWorker) runClaimed(ctx context.Context, claimed claimedJob) {
 		w.failClaimed(claimed, fmt.Errorf("worker context done: %w", ctx.Err()))
 		return
 	}
-	findings, err := w.analyze(ctx, claimed.job)
+	findings, modelStatus, err := w.analyze(ctx, claimed.job)
 	if err != nil {
 		w.failClaimed(claimed, err)
 		return
 	}
-	if err := w.orchestrator.completeClaimed(claimed, findings); err != nil {
-		log.Printf("veriforge platform: could not complete job %s: %v", sanitizeJobIDForLog(claimed.job.JobID), err)
+	if err := w.orchestrator.completeClaimed(claimed, findings, modelStatus); err != nil {
+		log.Printf("veriforge platform: could not complete job %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(err.Error()))
 		if w.orchestrator.hasPendingOutcome(claimed) {
-			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(findings)}
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(findings), modelStatus: modelStatus}
 		}
 	}
 }
 
 func (w *reviewWorker) failClaimed(claimed claimedJob, cause error) {
 	if err := w.orchestrator.failClaimed(claimed); err != nil {
-		log.Printf("veriforge platform: could not fail job %s after %v: %v", sanitizeJobIDForLog(claimed.job.JobID), cause, err)
+		log.Printf("veriforge platform: could not fail job %s after %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(cause.Error()), sanitizeForLog(err.Error()))
 		if w.orchestrator.hasPendingOutcome(claimed) {
 			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateFailed}
 		}
@@ -248,53 +253,57 @@ func (w *reviewWorker) failClaimed(claimed claimedJob, cause error) {
 
 // finishWithOutcome applies a finish outcome, preferring a preserved
 // pending outcome on the record when one exists for this generation.
-func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding) error {
+func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus string) error {
 	if finalState == StateCompleted {
-		return w.orchestrator.completeClaimed(claimed, findings)
+		return w.orchestrator.completeClaimed(claimed, findings, modelStatus)
 	}
 	return w.orchestrator.failClaimed(claimed)
 }
 
 // analyze POSTs the full job (including contents) to the AI service and
 // returns the mapped findings on a completed response.
-func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) ([]ReviewFinding, error) {
+func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) ([]ReviewFinding, string, error) {
 	body, err := json.Marshal(job)
 	if err != nil {
-		return nil, fmt.Errorf("encode review job for ai service: %w", err)
+		return nil, "", fmt.Errorf("encode review job for ai service: %w", err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.analyzeURL, bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("build ai analyze request: %w", err)
+		return nil, "", fmt.Errorf("build ai analyze request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := w.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("call ai analyze endpoint: %w", err)
+		return nil, "", fmt.Errorf("call ai analyze endpoint: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return nil, fmt.Errorf("ai analyze endpoint returned status %d", resp.StatusCode)
+		return nil, "", fmt.Errorf("ai analyze endpoint returned status %d", resp.StatusCode)
 	}
 	var analysis aiAnalysisResponse
 	decoder := json.NewDecoder(io.LimitReader(resp.Body, maxAIResponseBytes))
 	if err := decoder.Decode(&analysis); err != nil {
-		return nil, fmt.Errorf("decode ai analyze response: %w", err)
+		return nil, "", fmt.Errorf("decode ai analyze response: %w", err)
 	}
 	if analysis.Status != string(StateCompleted) {
-		return nil, fmt.Errorf("ai analyze endpoint returned status %q", analysis.Status)
+		return nil, "", fmt.Errorf("ai analyze endpoint returned status %q", analysis.Status)
 	}
-	return mapAIFindings(analysis.Findings), nil
+	return mapAIFindings(analysis.Findings), analysis.ModelStatus, nil
 }
 
 // aiAnalysisResponse mirrors the AI service response. Findings keep an int
 // line so a fractional line from a broken upstream still decodes; mapping
 // drops anything invalid.
 type aiAnalysisResponse struct {
-	JobID    string         `json:"job_id"`
-	Status   string         `json:"status"`
-	Findings []aiFinding    `json:"findings"`
-	Error    *aiAnalysisErr `json:"error,omitempty"`
+	JobID    string      `json:"job_id"`
+	Status   string      `json:"status"`
+	Findings []aiFinding `json:"findings"`
+	// ModelStatus mirrors the AI service field (reviewed/skipped/failed).
+	// Unknown values are dropped at completion time, and a missing field
+	// (older AI service) simply leaves the result without one.
+	ModelStatus string         `json:"model_status,omitempty"`
+	Error       *aiAnalysisErr `json:"error,omitempty"`
 }
 
 type aiAnalysisErr struct {
@@ -417,17 +426,29 @@ func (o *Orchestrator) claimNextQueued() (claimedJob, bool) {
 
 // completeClaimed stores the findings and marks the job completed. It is a
 // no-op (keeping the record cancelled) if the job was cancelled while running.
-func (o *Orchestrator) completeClaimed(claimed claimedJob, findings []ReviewFinding) error {
-	return o.finishClaimed(claimed, StateCompleted, findings)
+func (o *Orchestrator) completeClaimed(claimed claimedJob, findings []ReviewFinding, modelStatus string) error {
+	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus)
 }
 
 // failClaimed marks the claimed job failed, or re-queues it for another
 // attempt while RetryPolicy still allows one.
 func (o *Orchestrator) failClaimed(claimed claimedJob) error {
-	return o.finishClaimed(claimed, StateFailed, nil)
+	return o.finishClaimed(claimed, StateFailed, nil, "")
 }
 
-func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding) error {
+// validModelStatuses are the model_status values the AI service may return
+// (contracts/review-result.schema.json). Anything else is dropped so a
+// broken upstream value cannot leak into platform results.
+var validModelStatuses = map[string]bool{"reviewed": true, "skipped": true, "failed": true}
+
+func normalizeModelStatus(status string) string {
+	if validModelStatuses[status] {
+		return status
+	}
+	return ""
+}
+
+func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus string) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	previous := o.captureState()
@@ -440,6 +461,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 		// A previous attempt already computed this outcome but failed to
 		// persist it. Re-apply the preserved outcome (analysis is not rerun).
 		finalState = r.pendingState
+		modelStatus = r.pendingModelStatus
 		if finalState == StateCompleted {
 			findings = cloneFindings(r.pendingFindings)
 		}
@@ -447,9 +469,11 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 	if r.state != StateRunning || r.generation != claimed.generation {
 		return errors.New("stale generation token")
 	}
+	modelStatus = normalizeModelStatus(modelStatus)
 	if finalState == StateCompleted {
 		r.findings = cloneFindings(findings)
 		r.state = StateCompleted
+		r.modelStatus = modelStatus
 	} else if o.retry.CanRetry(r.attempts) {
 		// Retry within the worker: failed -> queued transition semantics
 		// without exposing an intermediate failed state.
@@ -461,6 +485,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 	r.pendingState = ""
 	r.pendingFindings = nil
 	r.pendingGeneration = 0
+	r.pendingModelStatus = ""
 	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
@@ -476,6 +501,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 				restored.pendingState = finalState
 				restored.pendingFindings = cloneFindings(findings)
 				restored.pendingGeneration = claimed.generation
+				restored.pendingModelStatus = modelStatus
 			}
 		}
 		return err
@@ -502,11 +528,12 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 	var target claimedJob
 	var state JobState
 	var findings []ReviewFinding
+	var modelStatus string
 	for id, r := range o.jobs {
 		if r.pendingState != "" && r.state == StateRunning && r.generation == r.pendingGeneration {
 			targetID = id
 			target = claimedJob{storageID: id, job: cloneReviewJob(r.job), generation: r.pendingGeneration}
-			state, findings = r.pendingState, cloneFindings(r.pendingFindings)
+			state, findings, modelStatus = r.pendingState, cloneFindings(r.pendingFindings), r.pendingModelStatus
 			break
 		}
 	}
@@ -514,7 +541,7 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 	if targetID == "" {
 		return false
 	}
-	if err := o.finishClaimed(target, state, findings); err != nil {
+	if err := o.finishClaimed(target, state, findings, modelStatus); err != nil {
 		if isPersistenceFailure(err) {
 			return true
 		}
@@ -525,6 +552,7 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 			r.pendingState = ""
 			r.pendingFindings = nil
 			r.pendingGeneration = 0
+			r.pendingModelStatus = ""
 		}
 		o.mu.Unlock()
 		return true
