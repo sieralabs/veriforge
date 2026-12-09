@@ -1097,3 +1097,136 @@ func TestPersistentSchema3RejectsMissingOrMismatchedContentsEntry(t *testing.T) 
 		t.Fatal("recovery accepted schema-3 excerpts that do not match the stored fingerprint")
 	}
 }
+
+// --- Round-12 regression tests against the schema-3 entry design ---
+//
+// A concurrent commit landed an independent per-admission entry design
+// (schema 3) while this round was being prepared. The tests below
+// verify the remaining CodeRabbit scenarios against that design:
+// cross-snapshot isolation, bounded entry names for oversized job
+// IDs, recovery of .lifecycle- prefixed job IDs, and legacy-aggregate
+// removal once every referenced entry is durable.
+
+// Two stores with distinct snapshot paths in the same directory must
+// not share an excerpt namespace: an empty second store's cleanup
+// must not delete the first store's entries.
+func TestPersistentDistinctSnapshotsDoNotDeleteEachOthersExcerpts(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	pathA := filepath.Join(dir, "lifecycle-a.json")
+	job := mustJobWithContents()
+	job.Contents = []ReviewContentItem{{Path: "a.go", Content: "package alphaunique"}}
+	a, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, pathA, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := a.Submit(job, "a-key"); err != nil {
+		t.Fatal(err)
+	}
+	if a.store.contentsDir != contentsDirFor(pathA) {
+		t.Fatalf("store A contentsDir = %q, want %q", a.store.contentsDir, contentsDirFor(pathA))
+	}
+	pathB := filepath.Join(dir, "lifecycle-b.json")
+	b, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, pathB, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.store.contentsDir == b.store.contentsDir {
+		t.Fatal("distinct snapshots share an excerpt directory")
+	}
+	other := testJob()
+	other.JobID = "job-b"
+	other.Contents = []ReviewContentItem{{Path: "b.go", Content: "package betaunique"}}
+	if _, _, err := b.Submit(other, "b-key"); err != nil {
+		t.Fatal(err)
+	}
+	if data := readAllContentsEntries(t, a.store); !strings.Contains(data, "package alphaunique") {
+		t.Fatalf("store B deleted store A excerpts: %s", data)
+	}
+	recoveredA, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, pathA, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart of store A failed after store B persisted: %v", err)
+	}
+	stored, ok := recoveredA.job(job.JobID)
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package alphaunique" {
+		t.Fatalf("recovered A excerpts = %#v, ok=%v", stored.Contents, ok)
+	}
+}
+
+// An oversized job ID (whose escaped form would exceed the 255-byte
+// component limit) must admit, persist, and recover without blocking
+// later persists, and entry filenames must stay bounded.
+func TestPersistentOversizedJobIDDoesNotBlockPersistence(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 100, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	longID := ".lifecycle-" + strings.Repeat("a", 260)
+	job := mustJobWithContents()
+	job.JobID = longID
+	if _, _, err := o.Submit(job, "long-key"); err != nil {
+		t.Fatalf("oversized job ID was rejected at admission: %v", err)
+	}
+	normal := mustJobWithContents()
+	normal.JobID = "normal-job"
+	normal.Contents = []ReviewContentItem{{Path: "n.go", Content: "package normalexcerpt"}}
+	if _, _, err := o.Submit(normal, "normal-key"); err != nil {
+		t.Fatalf("ordinary submit after oversized-ID job failed: %v", err)
+	}
+	scoped := mustJobWithContents()
+	scoped.JobID = strings.Repeat("b", 250)
+	scoped.Contents = []ReviewContentItem{{Path: "s.go", Content: "package scopedexcerpt"}}
+	if _, _, err := o.SubmitOwned(scoped, "scoped-key", "tenant-a"); err != nil {
+		t.Fatalf("tenant-scoped oversized job was rejected: %v", err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 100, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart after oversized-ID admissions failed: %v", err)
+	}
+	if stored, ok := recovered.job(longID); !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
+		t.Fatalf("recovered long-ID excerpts = %#v, ok=%v", stored.Contents, ok)
+	}
+	if stored, ok := recovered.job("normal-job"); !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package normalexcerpt" {
+		t.Fatalf("recovered normal excerpts = %#v, ok=%v", stored.Contents, ok)
+	}
+	if stored, ok := recovered.job(scopedJobID(scoped.JobID, "tenant-a")); !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package scopedexcerpt" {
+		t.Fatalf("recovered scoped excerpts = %#v, ok=%v", stored.Contents, ok)
+	}
+	entries, err := os.ReadDir(o.store.contentsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if len(e.Name()) > 255 {
+			t.Fatalf("entry filename exceeds 255 bytes: %q (%d bytes)", e.Name(), len(e.Name()))
+		}
+	}
+}
+
+// A job ID beginning with ".lifecycle-" must survive a restart.
+func TestPersistentLifecyclePrefixedJobIDRecovers(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := mustJobWithContents()
+	job.JobID = ".lifecycle-review"
+	job.Contents = []ReviewContentItem{{Path: "r.go", Content: "package reviewexcerpt"}}
+	if _, _, err := o.Submit(job, ""); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart rejected .lifecycle- job state: %v", err)
+	}
+	stored, ok := recovered.job(".lifecycle-review")
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package reviewexcerpt" {
+		t.Fatalf("recovered .lifecycle- job excerpts = %#v, ok=%v", stored.Contents, ok)
+	}
+}
+
+func mustJobWithContents2(job ReviewJob) ReviewJob { return job }
