@@ -8,11 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -124,11 +126,10 @@ type fileLifecycleStore struct {
 	// sync). While set, directory-only confirmation is not sufficient
 	// to acknowledge a job: the snapshot must be written first.
 	snapshotPending bool
-	// legacyContentsOwned records that this store read contentsPath as
-	// the schema-2 sidecar for the snapshot being migrated. Only then may
-	// cleanup remove that path; the same file name can otherwise be another
-	// store's snapshot in a shared directory.
-	legacyContentsOwned bool
+	// legacyContentsFile holds the validated schema-2 sidecar open until
+	// cleanup. The file descriptor pins its inode, so cleanup can tell a
+	// same-named replacement apart from the file this store validated.
+	legacyContentsFile *os.File
 	// stateDirCreated records that this process created the state
 	// directory, and stateDirParentSynced that its parent entry has been
 	// synced since. Until the parent sync succeeds, later persists retry
@@ -144,7 +145,7 @@ func (s *fileLifecycleStore) setPathForTest(path string) {
 	s.path = path
 	s.contentsPath = contentsPathFor(path)
 	s.contentsDir = contentsDirFor(path)
-	s.legacyContentsOwned = false
+	s.clearLegacyContentsFileLocked()
 }
 
 func (s *fileLifecycleStore) now() time.Time {
@@ -162,7 +163,9 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		// not affect an empty lifecycle and is retried by the first
 		// successful persist.
 		s.contentsWritten = make(map[string]bool)
-		s.legacyContentsOwned = isLegacyContentsFile(s.contentsPath)
+		if legacyFile, _, ok := openLegacyContentsFile(s.contentsPath); ok {
+			s.legacyContentsFile = legacyFile
+		}
 		s.cleanupContentsBestEffortLocked(make(map[string]bool))
 		return nil
 	}
@@ -182,10 +185,12 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	// immutable entries below. Outside the schema-2 migration path,
 	// validate a leftover sidecar once at startup before allowing its
 	// removal; validation rejects snapshots that merely use the same file
-	// name, and the boolean avoids rereading a large sidecar on every
-	// cleanup retry.
+	// name, and keeping the file descriptor open avoids rereading a large
+	// sidecar on every cleanup retry.
 	if snapshot.SchemaVersion != 2 {
-		s.legacyContentsOwned = isLegacyContentsFile(s.contentsPath)
+		if legacyFile, _, ok := openLegacyContentsFile(s.contentsPath); ok {
+			s.legacyContentsFile = legacyFile
+		}
 	}
 	legacyContentsByID := make(map[string][]ReviewContentItem)
 	if snapshot.SchemaVersion == 1 {
@@ -196,14 +201,21 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			}
 		}
 	} else if snapshot.SchemaVersion == 2 && s.contentsPath != "" {
-		sidecar, err := os.ReadFile(s.contentsPath)
+		legacyFile, err := os.Open(s.contentsPath)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("read lifecycle contents: %w", err)
 		}
 		if err == nil {
+			sidecar, readErr := io.ReadAll(legacyFile)
+			if readErr != nil {
+				legacyFile.Close()
+				return fmt.Errorf("read lifecycle contents: %w", readErr)
+			}
 			if contents, ok := decodeLegacyContents(sidecar); ok {
 				legacyContentsByID = contents
-				s.legacyContentsOwned = true
+				s.legacyContentsFile = legacyFile
+			} else {
+				legacyFile.Close()
 			}
 		}
 	}
@@ -451,8 +463,14 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator) error {
 		tmp.Close()
 		return fmt.Errorf("close lifecycle snapshot: %w", err)
 	}
-	if err := os.Rename(tmpName, s.path); err != nil {
-		return fmt.Errorf("replace lifecycle snapshot: %w", err)
+	dirLock, err := lockLifecycleDirectory(dirPath)
+	if err != nil {
+		return fmt.Errorf("lock lifecycle directory for snapshot replacement: %w", err)
+	}
+	renameErr := os.Rename(tmpName, s.path)
+	unlockLifecycleDirectory(dirLock)
+	if renameErr != nil {
+		return fmt.Errorf("replace lifecycle snapshot: %w", renameErr)
 	}
 	if err := syncDir(filepath.Dir(s.path)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
@@ -592,16 +610,56 @@ func decodeLegacyContents(data []byte) (map[string][]ReviewContentItem, bool) {
 	return contents, true
 }
 
-// isLegacyContentsFile reports whether path contains the schema-2
-// monolithic contents format. It is used at most once per startup so a
-// cleanup retry does not reread a large legacy sidecar on every mutation.
-func isLegacyContentsFile(path string) bool {
-	data, err := os.ReadFile(path)
+// openLegacyContentsFile opens path only when it contains the schema-2
+// monolithic contents format. The caller keeps the file open so cleanup can
+// later distinguish that inode from a same-named replacement without
+// rereading a large sidecar.
+func openLegacyContentsFile(path string) (*os.File, map[string][]ReviewContentItem, bool) {
+	legacyFile, err := os.Open(path)
 	if err != nil {
-		return false
+		return nil, nil, false
 	}
-	_, ok := decodeLegacyContents(data)
-	return ok
+	data, err := io.ReadAll(legacyFile)
+	if err != nil {
+		legacyFile.Close()
+		return nil, nil, false
+	}
+	contents, ok := decodeLegacyContents(data)
+	if !ok {
+		legacyFile.Close()
+		return nil, nil, false
+	}
+	return legacyFile, contents, true
+}
+
+func (s *fileLifecycleStore) clearLegacyContentsFileLocked() {
+	if s.legacyContentsFile != nil {
+		s.legacyContentsFile.Close()
+		s.legacyContentsFile = nil
+	}
+}
+
+// lockLifecycleDirectory serializes snapshot replacement with legacy
+// sidecar removal for every cooperative store using the same directory.
+// The directory itself is locked, avoiding another colliding file name.
+func lockLifecycleDirectory(dirPath string) (*os.File, error) {
+	lock, err := os.Open(dirPath)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return lock, nil
+}
+
+func unlockLifecycleDirectory(lock *os.File) {
+	if lock == nil {
+		return
+	}
+	syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	lock.Close()
 }
 
 // cleanupContentsLocked removes excerpt entries not referenced by the
@@ -630,18 +688,49 @@ func (s *fileLifecycleStore) cleanupContentsLocked(referenced map[string]bool) e
 			}
 		}
 	}
-	if s.contentsPath != "" && s.legacyContentsOwned {
-		if err := os.Remove(s.contentsPath); err != nil {
-			if !errors.Is(err, os.ErrNotExist) {
-				remember(fmt.Errorf("remove legacy lifecycle contents sidecar: %w", err))
-			} else {
-				s.legacyContentsOwned = false
-			}
-		} else {
-			s.legacyContentsOwned = false
-		}
-	}
+	remember(s.removeLegacyContentsLocked())
 	return firstErr
+}
+
+// removeLegacyContentsLocked removes only the exact sidecar inode validated
+// by this store. Snapshot replacement takes the same directory lock, so a
+// cooperative replacement cannot interleave between the identity check and
+// removal; if replacement happened before the lock, the path is left alone.
+func (s *fileLifecycleStore) removeLegacyContentsLocked() error {
+	if s.contentsPath == "" || s.legacyContentsFile == nil {
+		return nil
+	}
+	dirLock, err := lockLifecycleDirectory(filepath.Dir(s.path))
+	if err != nil {
+		return fmt.Errorf("lock lifecycle directory for legacy contents cleanup: %w", err)
+	}
+	defer unlockLifecycleDirectory(dirLock)
+
+	current, err := os.Stat(s.contentsPath)
+	if errors.Is(err, os.ErrNotExist) {
+		s.clearLegacyContentsFileLocked()
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect legacy lifecycle contents sidecar: %w", err)
+	}
+	owned, err := s.legacyContentsFile.Stat()
+	if err != nil {
+		return fmt.Errorf("inspect owned lifecycle contents sidecar: %w", err)
+	}
+	if !os.SameFile(owned, current) {
+		s.clearLegacyContentsFileLocked()
+		return nil
+	}
+	if err := os.Remove(s.contentsPath); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			s.clearLegacyContentsFileLocked()
+			return nil
+		}
+		return fmt.Errorf("remove legacy lifecycle contents sidecar: %w", err)
+	}
+	s.clearLegacyContentsFileLocked()
+	return nil
 }
 
 func (s *fileLifecycleStore) confirmDirectorySync() error {

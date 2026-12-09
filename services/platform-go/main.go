@@ -237,6 +237,7 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 	o := NewOrchestrator(policy)
 	o.store = store
 	if err := store.load(o); err != nil {
+		store.clearLegacyContentsFileLocked()
 		return nil, err
 	}
 	return o, nil
