@@ -20,6 +20,12 @@ import (
 
 const maxReviewBodyBytes int64 = 1 << 20
 
+const (
+	maxReviewContents         = 20
+	maxReviewContentPathChars = 512
+	maxReviewContentChars     = 50000
+)
+
 var platformMetrics = NewMetrics()
 
 type JobState string
@@ -49,12 +55,20 @@ func (p RetryPolicy) normalize() RetryPolicy {
 func (p RetryPolicy) CanRetry(attempts int) bool { return attempts < p.normalize().MaxAttempts }
 
 type ReviewJob struct {
-	JobID       string   `json:"job_id"`
-	Repository  string   `json:"repository"`
-	PullRequest *int     `json:"pull_request,omitempty"`
-	CommitSHA   string   `json:"commit_sha"`
-	Mode        string   `json:"mode"`
-	Files       []string `json:"files,omitempty"`
+	JobID       string              `json:"job_id"`
+	Repository  string              `json:"repository"`
+	PullRequest *int                `json:"pull_request,omitempty"`
+	CommitSHA   string              `json:"commit_sha"`
+	Mode        string              `json:"mode"`
+	Files       []string            `json:"files,omitempty"`
+	Contents    []ReviewContentItem `json:"contents,omitempty"`
+}
+
+// ReviewContentItem carries one file's contents with a review job, matching
+// the "contents" array in contracts/review-job.schema.json.
+type ReviewContentItem struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
 }
 type ReviewFinding struct {
 	Severity  string `json:"severity"`
@@ -79,6 +93,7 @@ type ErrorResponse struct {
 
 type reviewRecord struct {
 	job               ReviewJob
+	findings          []ReviewFinding
 	state             JobState
 	attempts          int
 	fingerprint       string
@@ -364,7 +379,11 @@ func (o *Orchestrator) Attempts(jobID string) (int, bool) {
 	return r.attempts, true
 }
 func resultFor(r *reviewRecord) ReviewResult {
-	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: []ReviewFinding{}}
+	findings := cloneFindings(r.findings)
+	if findings == nil {
+		findings = []ReviewFinding{}
+	}
+	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings}
 }
 func jobFingerprint(job ReviewJob) string {
 	b, _ := json.Marshal(job)
@@ -392,6 +411,17 @@ func validateReviewJob(job ReviewJob) error {
 	}
 	if job.PullRequest != nil && *job.PullRequest < 1 {
 		return errors.New("pull_request must be at least 1")
+	}
+	if len(job.Contents) > maxReviewContents {
+		return errors.New("contents must contain at most 20 items")
+	}
+	for _, item := range job.Contents {
+		if pathLength := utf8.RuneCountInString(item.Path); pathLength < 1 || pathLength > maxReviewContentPathChars {
+			return errors.New("contents path must be between 1 and 512 characters")
+		}
+		if utf8.RuneCountInString(item.Content) > maxReviewContentChars {
+			return errors.New("contents content must be at most 50000 characters")
+		}
 	}
 	return nil
 }
@@ -707,6 +737,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("platform lifecycle configuration error: %v", err)
 	}
+	newReviewWorker(orchestrator, aiAnalyzeURLFromEnv()).start()
 	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestrator(orchestrator, authorizer), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())

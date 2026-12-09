@@ -22,12 +22,13 @@ type persistedLifecycle struct {
 }
 
 type reviewRecordDTO struct {
-	Job         ReviewJob `json:"job"`
-	State       JobState  `json:"state"`
-	Attempts    int       `json:"attempts"`
-	Fingerprint string    `json:"fingerprint"`
-	Generation  uint64    `json:"generation"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	Job         ReviewJob       `json:"job"`
+	Findings    []ReviewFinding `json:"findings,omitempty"`
+	State       JobState        `json:"state"`
+	Attempts    int             `json:"attempts"`
+	Fingerprint string          `json:"fingerprint"`
+	Generation  uint64          `json:"generation"`
+	UpdatedAt   time.Time       `json:"updated_at"`
 }
 
 type fileLifecycleStore struct {
@@ -62,7 +63,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		if dto == nil || (dto.Job.JobID != id && !strings.HasSuffix(id, "\x00"+dto.Job.JobID)) {
 			return fmt.Errorf("invalid lifecycle record %q", id)
 		}
-		r := &reviewRecord{job: dto.Job, state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt}
+		r := &reviewRecord{job: dto.Job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt}
 		if r.state == StateRunning {
 			r.state = StateQueued
 			r.generation++
@@ -97,7 +98,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration}
 	for id, r := range o.jobs {
-		snapshot.Jobs[id] = &reviewRecordDTO{Job: r.job, State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt}
+		snapshot.Jobs[id] = &reviewRecordDTO{Job: r.job, Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt}
 	}
 	for key, id := range o.idempotency {
 		snapshot.Idempotency[key] = id
@@ -376,6 +377,8 @@ func cloneRecord(r *reviewRecord) *reviewRecord {
 		return nil
 	}
 	c := *r
+	c.job = cloneReviewJob(r.job)
+	c.findings = cloneFindings(r.findings)
 	return &c
 }
 func cloneMap(in map[string]string) map[string]string {
