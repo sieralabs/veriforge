@@ -74,10 +74,9 @@ func contentsPathFor(snapshotPath string) string {
 }
 
 // contentsDirFor returns the directory holding independent excerpt entries.
+// Concatenating the complete snapshot path keeps the namespaces injective:
+// paths such as state and state.json must not share excerpt cleanup.
 func contentsDirFor(snapshotPath string) string {
-	if strings.HasSuffix(snapshotPath, ".json") {
-		return strings.TrimSuffix(snapshotPath, ".json") + ".contents"
-	}
 	return snapshotPath + ".contents"
 }
 

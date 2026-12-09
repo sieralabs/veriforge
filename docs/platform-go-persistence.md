@@ -2,7 +2,7 @@
 
 ## Scope
 
-`services/platform-go` supports two explicit queue backends. `NewOrchestrator` is process-local and bounded by the configured tenant admission quota at HTTP boundaries; it is suitable for dogfood and readiness/integration harnesses but loses queued state on process exit. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or requires a database. Immutable source excerpts for each admission are stored once as independent files below a contents directory next to the snapshot (for example `lifecycle.contents/` alongside `lifecycle.json`), so admitting one job does not rewrite excerpts retained for other jobs and lifecycle-only changes such as claim, complete, and cancel never rewrite retained excerpts.
+`services/platform-go` supports two explicit queue backends. `NewOrchestrator` is process-local and bounded by the configured tenant admission quota at HTTP boundaries; it is suitable for dogfood and readiness/integration harnesses but loses queued state on process exit. Deployments that need restart recovery use `NewPersistentOrchestrator` with an operator-owned filesystem path. The adapter writes an atomic JSON snapshot and never invents credentials or requires a database. Immutable source excerpts for each admission are stored once as independent files below a contents directory next to the snapshot (for example `lifecycle.json.contents/` alongside `lifecycle.json`), so admitting one job does not rewrite excerpts retained for other jobs and lifecycle-only changes such as claim, complete, and cancel never rewrite retained excerpts.
 
 ## Lifecycle contract
 

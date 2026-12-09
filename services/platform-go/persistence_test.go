@@ -1113,7 +1113,7 @@ func TestPersistentSchema3RejectsMissingOrMismatchedContentsEntry(t *testing.T) 
 func TestPersistentDistinctSnapshotsDoNotDeleteEachOthersExcerpts(t *testing.T) {
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
-	pathA := filepath.Join(dir, "lifecycle-a.json")
+	pathA := filepath.Join(dir, "state")
 	job := mustJobWithContents()
 	job.Contents = []ReviewContentItem{{Path: "a.go", Content: "package alphaunique"}}
 	a, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, pathA, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
@@ -1126,7 +1126,7 @@ func TestPersistentDistinctSnapshotsDoNotDeleteEachOthersExcerpts(t *testing.T) 
 	if a.store.contentsDir != contentsDirFor(pathA) {
 		t.Fatalf("store A contentsDir = %q, want %q", a.store.contentsDir, contentsDirFor(pathA))
 	}
-	pathB := filepath.Join(dir, "lifecycle-b.json")
+	pathB := filepath.Join(dir, "state.json")
 	b, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, pathB, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
