@@ -19,6 +19,11 @@ from model_adapter import build_adapter_from_env
 from review_pipeline import PipelineConfig, ReviewPipeline
 
 MAX_BODY_BYTES = 1_048_576
+# Per-file and aggregate excerpt limits for contents. The aggregate
+# limit mirrors the model adapter guard so an over-limit batch is
+# rejected at acceptance (HTTP 400) instead of silently falling back.
+MAX_CONTENT_CHARS_PER_FILE = 50_000
+MAX_CONTENT_CHARS_TOTAL = 100_000
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
@@ -81,15 +86,19 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         if not isinstance(contents, list) or len(contents) > 20:
             raise InvalidReviewJob("invalid contents")
         validated_contents = []
+        total_content_chars = 0
         for item in contents:
             if not isinstance(item, dict) or set(item) != {"path", "content"}:
                 raise InvalidReviewJob("invalid contents")
             path, content = item["path"], item["content"]
             if not isinstance(path, str) or not path or len(path) > 512:
                 raise InvalidReviewJob("invalid contents")
-            if not isinstance(content, str) or len(content) > 50_000:
+            if not isinstance(content, str) or len(content) > MAX_CONTENT_CHARS_PER_FILE:
                 raise InvalidReviewJob("invalid contents")
+            total_content_chars += len(content)
             validated_contents.append({"path": path, "content": content})
+        if total_content_chars > MAX_CONTENT_CHARS_TOTAL:
+            raise InvalidReviewJob("contents exceed aggregate character limit")
         job["contents"] = validated_contents
     return job
 
