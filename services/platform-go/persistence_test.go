@@ -722,3 +722,66 @@ func TestPersistentPruneCrashKeepsCommittedSnapshotExcerpts(t *testing.T) {
 		t.Fatalf("live job B missing after restart: %#v ok=%v", result, ok)
 	}
 }
+
+func TestPersistentReusedJobIDAfterExpiryStagesNewExcerpts(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Job A completes and expires; its excerpts stay in the sidecar until
+	// the next persist rewrites the sidecar without them.
+	jobA := mustJobWithContents()
+	if _, _, err := o.Submit(jobA, "a-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(jobA.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(jobA.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	// Expire A, then fail the first directory sync after the snapshot
+	// replacement of the reuse submit. The submit must report failure and
+	// the process "crashes" here: no later rewrite runs. The files as
+	// they stand must still load, pairing the committed snapshot with
+	// excerpts matching its fingerprint. Staging the replacement
+	// excerpts before the snapshot (instead of only in the post-snapshot
+	// cleanup rewrite) is what keeps this window safe.
+	replacement := mustJobWithContents()
+	replacement.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
+	now = now.Add(2 * time.Hour)
+	// Fail the directory sync that follows the snapshot replacement:
+	// once the snapshot file on disk already carries the replacement
+	// fingerprint, its renaming directory sync fails, simulating a stop
+	// between the snapshot sync and any later sidecar cleanup rewrite.
+	// (Before the fix this left the old excerpts paired with the new
+	// fingerprint; the recovery below then rejects the mismatch.)
+	syncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(path) && !syncFailed {
+			if data, derr := os.ReadFile(path); derr == nil && strings.Contains(string(data), jobFingerprint(replacement)) {
+				syncFailed = true
+				return errors.New("post-snapshot directory sync failed")
+			}
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(replacement, "replacement-key"); err == nil {
+		t.Fatal("reuse submit unexpectedly succeeded when the post-snapshot sync failed")
+	}
+	if !syncFailed {
+		t.Fatal("post-snapshot sync hook never fired")
+	}
+	o.store.syncDirectory = syncDirectory
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart rejected the reused job ID: %v", err)
+	}
+	stored, ok := recovered.job(replacement.JobID)
+	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Path != "other.go" || stored.Contents[0].Content != "package other" {
+		t.Fatalf("recovered replacement excerpts = %#v, ok=%v", stored.Contents, ok)
+	}
+}

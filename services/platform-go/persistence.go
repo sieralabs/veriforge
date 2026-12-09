@@ -325,7 +325,19 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	}
 	pendingContents := make(map[string][]ReviewContentItem)
 	for id, r := range o.jobs {
-		if len(r.job.Contents) > 0 && !s.contentsWritten[id] {
+		if len(r.job.Contents) == 0 {
+			continue
+		}
+		// Stage excerpts that are not yet in the sidecar. An ID queued
+		// for cleanup whose job was pruned and then re-admitted with the
+		// same ID (a reused job ID) also counts as not yet staged: its
+		// sidecar entry still holds the previous job's excerpts, so the
+		// replacement must be written before the snapshot commits the
+		// new fingerprint. Otherwise a stop between the snapshot sync
+		// and the post-snapshot cleanup rewrite below would pair the
+		// new fingerprint with the old excerpts and recovery would
+		// reject the mismatch at load.
+		if !s.contentsWritten[id] || s.contentsPendingCleanup[id] {
 			pendingContents[id] = cloneContentsValue(r.job.Contents)
 		}
 	}
@@ -337,7 +349,13 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	// excerpts after a crash, which recovery rejects outright.
 	removalIDs := make(map[string]bool)
 	for id := range s.contentsPendingCleanup {
-		removalIDs[id] = true
+		// A queued-cleanup ID that was re-admitted (reused job ID) is
+		// present in the snapshot being written, so it is not a removal:
+		// its replacement excerpts are staged above and the post-snapshot
+		// rewrite must keep them for the live job.
+		if _, live := o.jobs[id]; !live {
+			removalIDs[id] = true
+		}
 	}
 	for id := range s.contentsWritten {
 		if r, ok := o.jobs[id]; !ok || len(r.job.Contents) == 0 {
@@ -442,6 +460,11 @@ func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[st
 				return fmt.Errorf("decode lifecycle contents for retention: %w", jerr)
 			}
 			for id := range retain {
+				// Pending replacement excerpts for a reused ID win over
+				// the retained on-disk copy of the previous job.
+				if _, replaced := pending[id]; replaced {
+					continue
+				}
 				if contents, ok := stored.Contents[id]; ok && len(contents) > 0 {
 					merged[id] = cloneContentsValue(contents)
 				}
@@ -500,6 +523,15 @@ func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[st
 	}
 	if len(retain) == 0 {
 		s.contentsPendingCleanup = make(map[string]bool)
+	} else {
+		// Drop cleanup markers consumed by this write: entries in
+		// pending were (re)staged for their live jobs, so they are no
+		// longer removals and must not trigger a later rewrite that
+		// would delete the replacement excerpts. Genuinely retained
+		// removals stay queued until a rewrite without retain.
+		for id := range pending {
+			delete(s.contentsPendingCleanup, id)
+		}
 	}
 	return nil
 }
