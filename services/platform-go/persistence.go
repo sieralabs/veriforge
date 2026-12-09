@@ -55,13 +55,6 @@ type reviewRecordDTO struct {
 	HasContents bool `json:"has_contents,omitempty"`
 }
 
-// persistedContents is the legacy monolithic contents sidecar written by
-// schema 1 and 2 snapshots. It is read only for migration; schema 3 stores
-// each admission's excerpts in an independent immutable entry.
-type persistedContents struct {
-	Contents map[string][]ReviewContentItem `json:"contents"`
-}
-
 // persistedContentEntry is one admission's immutable excerpt entry.
 type persistedContentEntry struct {
 	StorageID   string              `json:"storage_id"`
@@ -208,17 +201,10 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			return fmt.Errorf("read lifecycle contents: %w", err)
 		}
 		if err == nil {
-			if len(bytes.TrimSpace(sidecar)) > 0 {
-				var stored persistedContents
-				if err := json.Unmarshal(sidecar, &stored); err != nil {
-					return fmt.Errorf("decode lifecycle contents: %w", err)
-				}
-				legacyContentsByID = stored.Contents
-				if legacyContentsByID == nil {
-					legacyContentsByID = make(map[string][]ReviewContentItem)
-				}
+			if contents, ok := decodeLegacyContents(sidecar); ok {
+				legacyContentsByID = contents
+				s.legacyContentsOwned = true
 			}
-			s.legacyContentsOwned = true
 		}
 	}
 
@@ -583,29 +569,39 @@ func (s *fileLifecycleStore) cleanupContentsBestEffortLocked(referenced map[stri
 	}
 }
 
+// decodeLegacyContents accepts only the schema-2 monolithic sidecar
+// shape. A lifecycle snapshot can use the same file name, so unknown
+// top-level fields such as schema_version must reject it before cleanup
+// is allowed to remove it.
+func decodeLegacyContents(data []byte) (map[string][]ReviewContentItem, bool) {
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, false
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil || len(fields) != 1 {
+		return nil, false
+	}
+	rawContents, ok := fields["contents"]
+	if !ok || len(rawContents) == 0 {
+		return nil, false
+	}
+	var contents map[string][]ReviewContentItem
+	if err := json.Unmarshal(rawContents, &contents); err != nil || contents == nil {
+		return nil, false
+	}
+	return contents, true
+}
+
 // isLegacyContentsFile reports whether path contains the schema-2
 // monolithic contents format. It is used at most once per startup so a
 // cleanup retry does not reread a large legacy sidecar on every mutation.
 func isLegacyContentsFile(path string) bool {
 	data, err := os.ReadFile(path)
-	if err != nil || len(bytes.TrimSpace(data)) == 0 {
+	if err != nil {
 		return false
 	}
-	var probe struct {
-		SchemaVersion *int            `json:"schema_version"`
-		Contents      json.RawMessage `json:"contents"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return false
-	}
-	if probe.SchemaVersion != nil || len(probe.Contents) == 0 {
-		return false
-	}
-	var contents map[string][]ReviewContentItem
-	if err := json.Unmarshal(probe.Contents, &contents); err != nil {
-		return false
-	}
-	return contents != nil
+	_, ok := decodeLegacyContents(data)
+	return ok
 }
 
 // cleanupContentsLocked removes excerpt entries not referenced by the
