@@ -98,6 +98,12 @@ type fileLifecycleStore struct {
 	// sync). While set, directory-only confirmation is not sufficient
 	// to acknowledge a job: the snapshot must be written first.
 	snapshotPending bool
+	// stateDirCreated records that this process created the state
+	// directory, and stateDirParentSynced that its parent entry has been
+	// synced since. Until the parent sync succeeds, later persists retry
+	// it before either file write proceeds.
+	stateDirCreated      bool
+	stateDirParentSynced bool
 }
 
 // setPathForTest redirects the snapshot path. Callers in tests must hold
@@ -255,6 +261,45 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	return nil
 }
 
+// ensureStateDirectoryLocked creates the state directory if needed.
+// When this process creates it, the parent directory is synced so the
+// new entry is durable before any file write inside it is acknowledged.
+// A failed parent sync leaves stateDirParentSynced false and is retried
+// on the next persist.
+func (s *fileLifecycleStore) ensureStateDirectoryLocked() error {
+	dirPath := filepath.Dir(s.path)
+	info, err := os.Stat(dirPath)
+	if err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("lifecycle directory %q is not a directory", dirPath)
+		}
+		if s.stateDirCreated && !s.stateDirParentSynced {
+			return s.syncParentDirectoryLocked(dirPath)
+		}
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect lifecycle directory: %w", err)
+	}
+	if err := os.MkdirAll(dirPath, 0o700); err != nil {
+		return fmt.Errorf("create lifecycle directory: %w", err)
+	}
+	s.stateDirCreated = true
+	return s.syncParentDirectoryLocked(dirPath)
+}
+
+func (s *fileLifecycleStore) syncParentDirectoryLocked(dirPath string) error {
+	syncDir := s.syncDirectory
+	if syncDir == nil {
+		syncDir = syncDirectory
+	}
+	if err := syncDir(filepath.Dir(dirPath)); err != nil {
+		return fmt.Errorf("sync lifecycle parent directory: %w", err)
+	}
+	s.stateDirParentSynced = true
+	return nil
+}
+
 // persistLocked writes the lifecycle snapshot. Immutable excerpts live in
 // the contents sidecar and are written only for jobs whose excerpts are
 // not already stored there, so a state-only change (claim, complete,
@@ -268,30 +313,42 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if s.contentsPendingCleanup == nil {
 		s.contentsPendingCleanup = make(map[string]bool)
 	}
-	// Until a persist completes fully (snapshot replacement plus
-	// directory sync), the snapshot must be treated as unwritten:
-	// a directory-only confirmation can never acknowledge it.
+	// Until a persist completes fully (snapshot replacement, directory
+	// sync, and any excerpt sidecar cleanup), the snapshot must be treated
+	// as unwritten: a directory-only confirmation can never acknowledge it.
 	s.snapshotPending = true
-	// Stage newly admitted excerpts in the sidecar first. Each entry is
-	// written at most once for the life of its job; entries for pruned
-	// jobs are dropped from the sidecar on the prune persist below.
+	// Create the state directory (and durably sync its parent entry)
+	// before either file write, so acknowledged jobs cannot be lost with
+	// an unsynced directory entry.
+	if err := s.ensureStateDirectoryLocked(); err != nil {
+		return err
+	}
 	pendingContents := make(map[string][]ReviewContentItem)
 	for id, r := range o.jobs {
 		if len(r.job.Contents) > 0 && !s.contentsWritten[id] {
 			pendingContents[id] = cloneContentsValue(r.job.Contents)
 		}
 	}
-	needsSidecarRewrite := len(pendingContents) > 0 || len(s.contentsPendingCleanup) > 0
-	if !needsSidecarRewrite {
-		for id := range s.contentsWritten {
-			if r, ok := o.jobs[id]; !ok || len(r.job.Contents) == 0 {
-				needsSidecarRewrite = true
-				break
-			}
+	// removalIDs are excerpts whose jobs are no longer in the snapshot
+	// being written (pruned jobs and load-time orphans). Their sidecar
+	// entries stay in place until the snapshot removal below is durable;
+	// only then is the sidecar rewritten without them. Deleting them
+	// first would leave a committed snapshot referencing missing
+	// excerpts after a crash, which recovery rejects outright.
+	removalIDs := make(map[string]bool)
+	for id := range s.contentsPendingCleanup {
+		removalIDs[id] = true
+	}
+	for id := range s.contentsWritten {
+		if r, ok := o.jobs[id]; !ok || len(r.job.Contents) == 0 {
+			removalIDs[id] = true
 		}
 	}
-	if needsSidecarRewrite && s.contentsPath != "" {
-		if err := s.writeContentsLocked(o, pendingContents); err != nil {
+	// Stage newly admitted excerpts in the sidecar first (retaining any
+	// entries pending removal). Each entry is written at most once for
+	// the life of its job.
+	if len(pendingContents) > 0 && s.contentsPath != "" {
+		if err := s.writeContentsLocked(o, pendingContents, removalIDs); err != nil {
 			return err
 		}
 	}
@@ -310,24 +367,13 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err != nil {
 		return fmt.Errorf("encode lifecycle snapshot: %w", err)
 	}
+	if err := s.ensureStateDirectoryLocked(); err != nil {
+		return err
+	}
 	dirPath := filepath.Dir(s.path)
 	syncDir := s.syncDirectory
 	if syncDir == nil {
 		syncDir = syncDirectory
-	}
-	dirExisted := true
-	if _, err := os.Stat(dirPath); errors.Is(err, os.ErrNotExist) {
-		dirExisted = false
-	} else if err != nil {
-		return fmt.Errorf("inspect lifecycle directory: %w", err)
-	}
-	if err := os.MkdirAll(dirPath, 0o700); err != nil {
-		return fmt.Errorf("create lifecycle directory: %w", err)
-	}
-	if !dirExisted {
-		if err := syncDir(filepath.Dir(dirPath)); err != nil {
-			return fmt.Errorf("sync lifecycle parent directory: %w", err)
-		}
 	}
 	tmp, err := os.CreateTemp(dirPath, ".lifecycle-*.tmp")
 	if err != nil {
@@ -356,6 +402,16 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err := syncDir(filepath.Dir(s.path)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
 	}
+	// The snapshot removal is durable now, so excerpts it no longer
+	// references can be dropped from the sidecar. Until this rewrite
+	// completes the persist is still pending: a crash or failure here
+	// leaves orphan sidecar entries (queued for cleanup at load), never
+	// a committed snapshot pointing at deleted excerpts.
+	if len(removalIDs) > 0 && s.contentsPath != "" {
+		if err := s.writeContentsLocked(o, nil, nil); err != nil {
+			return &uncertainPersistenceError{err: err}
+		}
+	}
 	s.snapshotPending = false
 	return nil
 }
@@ -364,11 +420,32 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 // rewrites it atomically (temp file, sync, rename, directory sync). It
 // runs only when a new job's excerpts first appear, never for a
 // lifecycle-only change. On success the written set is updated.
-func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[string][]ReviewContentItem) error {
+func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[string][]ReviewContentItem, retain map[string]bool) error {
 	merged := make(map[string][]ReviewContentItem, len(s.contentsWritten)+len(pending))
 	for id := range s.contentsWritten {
 		if r, ok := o.jobs[id]; ok && len(r.job.Contents) > 0 {
 			merged[id] = cloneContentsValue(r.job.Contents)
+		}
+	}
+	// Carry over entries pending removal from the snapshot verbatim: the
+	// caller dropped their jobs from memory, so their excerpts may only
+	// exist in the sidecar on disk. They are removed by a later rewrite
+	// once the snapshot replacement is durable (see persistLocked).
+	if len(retain) > 0 && s.contentsPath != "" {
+		data, err := os.ReadFile(s.contentsPath)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("read lifecycle contents for retention: %w", err)
+		}
+		if err == nil && len(bytes.TrimSpace(data)) > 0 {
+			var stored persistedContents
+			if jerr := json.Unmarshal(data, &stored); jerr != nil {
+				return fmt.Errorf("decode lifecycle contents for retention: %w", jerr)
+			}
+			for id := range retain {
+				if contents, ok := stored.Contents[id]; ok && len(contents) > 0 {
+					merged[id] = cloneContentsValue(contents)
+				}
+			}
 		}
 	}
 	for id, contents := range pending {
@@ -378,10 +455,10 @@ func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[st
 	if err != nil {
 		return fmt.Errorf("encode lifecycle contents: %w", err)
 	}
-	dirPath := filepath.Dir(s.contentsPath)
-	if err := os.MkdirAll(dirPath, 0o700); err != nil {
-		return fmt.Errorf("create lifecycle contents directory: %w", err)
+	if err := s.ensureStateDirectoryLocked(); err != nil {
+		return err
 	}
+	dirPath := filepath.Dir(s.contentsPath)
 	tmp, err := os.CreateTemp(dirPath, ".lifecycle-contents-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create lifecycle contents temporary file: %w", err)
@@ -414,13 +491,16 @@ func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[st
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle contents directory: %w", err)}
 	}
 	// The sidecar now holds exactly the merged entries. Reconcile the
-	// written set with them and clear pending cleanup, which this
-	// rewrite has now applied on disk.
+	// written set with them. Pending cleanup is cleared only when this
+	// rewrite ran with nothing retained, i.e. the removals it applies
+	// are durable on disk.
 	s.contentsWritten = make(map[string]bool, len(merged))
 	for id := range merged {
 		s.contentsWritten[id] = true
 	}
-	s.contentsPendingCleanup = make(map[string]bool)
+	if len(retain) == 0 {
+		s.contentsPendingCleanup = make(map[string]bool)
+	}
 	return nil
 }
 
@@ -481,9 +561,6 @@ func (o *Orchestrator) pruneLocked() bool {
 				// until that rewrite succeeds, so a lifecycle-only
 				// save cannot lose the trigger for it.
 				if len(r.job.Contents) > 0 {
-					if o.store.contentsWritten != nil {
-						delete(o.store.contentsWritten, id)
-					}
 					if o.store.contentsPendingCleanup == nil {
 						o.store.contentsPendingCleanup = make(map[string]bool)
 					}

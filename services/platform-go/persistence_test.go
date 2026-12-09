@@ -605,3 +605,120 @@ func TestPersistentPruneRemovesExcerptsFromSidecar(t *testing.T) {
 		t.Fatalf("expired excerpts reappeared in the sidecar after restart: %s", data)
 	}
 }
+
+func TestPersistentFirstJobWithContentsSyncsNewDirectoryParent(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	base := t.TempDir()
+	path := filepath.Join(base, "state", "lifecycle.json")
+	parentDir := filepath.Dir(filepath.Dir(path))
+	var synced []string
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		synced = append(synced, dir)
+		if dir == parentDir && !parentSyncFailed {
+			parentSyncFailed = true
+			return errors.New("parent directory sync failed")
+		}
+		return syncDirectory(dir)
+	}
+	job := mustJobWithContents()
+	if _, _, err := o.Submit(job, "first-key"); err == nil {
+		t.Fatal("first submit unexpectedly succeeded when the new directory parent sync failed")
+	}
+	if _, ok := o.Get(job.JobID); ok {
+		t.Fatal("admission was retained after the parent sync failure")
+	}
+	foundParent := false
+	for _, dir := range synced {
+		if dir == parentDir {
+			foundParent = true
+		}
+	}
+	if !foundParent {
+		t.Fatalf("submit never synced the parent of the newly created state directory: %v", synced)
+	}
+	if _, _, err := o.Submit(job, "first-key"); err != nil {
+		t.Fatalf("retry after parent sync failure failed: %v", err)
+	}
+	parentSyncs := 0
+	for _, dir := range synced {
+		if dir == parentDir {
+			parentSyncs++
+		}
+	}
+	if parentSyncs < 2 {
+		t.Fatalf("failed parent sync was not retried before the retry write: %v", synced)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored, ok := recovered.job(job.JobID); !ok || len(stored.Contents) != 1 {
+		t.Fatalf("restart missing the first job after retry: %#v ok=%v", stored.Contents, ok)
+	}
+}
+
+func TestPersistentPruneCrashKeepsCommittedSnapshotExcerpts(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobA := mustJobWithContents()
+	if _, _, err := o.Submit(jobA, "a-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(jobA.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(jobA.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Hour)
+	jobB := testJob()
+	jobB.JobID = "job-b"
+	postSnapshotSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(path) && !postSnapshotSyncFailed {
+			postSnapshotSyncFailed = true
+			return errors.New("post-snapshot directory sync failed")
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(jobB, "b-key"); err == nil {
+		t.Fatal("submit unexpectedly succeeded when the snapshot directory sync failed")
+	}
+	// Crash interpretation: the snapshot replacement is on disk but its
+	// directory sync failed, so the durable snapshot on disk is whatever
+	// the last fully synced rename left. Nothing may have removed job A
+	// from the sidecar before a snapshot without A is durable.
+	if data, err := os.ReadFile(o.store.contentsPath); err != nil || !strings.Contains(string(data), "package main") {
+		t.Fatalf("pruned excerpts were removed before the snapshot removal was durable: %v %s", err, data)
+	}
+	o.store.syncDirectory = syncDirectory
+	if _, duplicate, err := o.Submit(jobB, "b-key"); err != nil || !duplicate {
+		t.Fatalf("replay of job B after the sync failure = duplicate %v err %v", duplicate, err)
+	}
+	if _, ok := o.Get(jobA.JobID); ok {
+		t.Fatal("expired job A was retained after the successful persist")
+	}
+	if data, err := os.ReadFile(o.store.contentsPath); err != nil || strings.Contains(string(data), "package main") {
+		t.Fatalf("pruned excerpts remained after the snapshot removal became durable: %v %s", err, data)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart rejected the lifecycle state: %v", err)
+	}
+	if _, ok := recovered.Get(jobA.JobID); ok {
+		t.Fatal("expired job A reappeared after restart")
+	}
+	if result, ok := recovered.Get(jobB.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("live job B missing after restart: %#v ok=%v", result, ok)
+	}
+}
