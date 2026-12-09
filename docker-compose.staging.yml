@@ -34,8 +34,11 @@ services:
       VERIFORGE_AI_HOST: "0.0.0.0"
       VERIFORGE_AI_PORT: "8090"
       VERIFORGE_LOG_LEVEL: "INFO"
+      VERIFORGE_AI_MODEL_BASE_URL: "${VERIFORGE_AI_MODEL_BASE_URL:-https://api.meta.ai/v1}"
+      VERIFORGE_AI_MODEL_NAME: "${VERIFORGE_AI_MODEL_NAME:-muse-ember-1.1}"
+      VERIFORGE_AI_MODEL_API_KEY: "${VERIFORGE_AI_MODEL_API_KEY:-}"
     expose: ["8090"]
-    networks: [ai_net]
+    networks: [ai_net, egress_net]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2)"]
       interval: 10s
@@ -105,6 +108,9 @@ networks:
   platform_net: {internal: true}
   ai_net: {internal: true}
   security_net: {internal: true}
+  # The AI service needs egress to reach the model API. Only ai joins this
+  # network; backend-only networks stay internal.
+  egress_net: {}
   # Keep this network non-internal so Docker programs the loopback host-port
   # publication for the dashboard. Backend-only networks remain internal.
   dashboard_net: {}

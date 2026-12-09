@@ -15,13 +15,23 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from review_pipeline import ReviewPipeline
+from model_adapter import build_adapter_from_env
+from review_pipeline import PipelineConfig, ReviewPipeline
 
 MAX_BODY_BYTES = 1_048_576
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
-PIPELINE = ReviewPipeline()
+def _build_pipeline() -> ReviewPipeline:
+    """Use the Ember model adapter when configured; otherwise keep the
+    previous deterministic behaviour (no findings)."""
+    adapter = build_adapter_from_env()
+    if adapter is None:
+        return ReviewPipeline()
+    return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=60.0, max_retries=1))
+
+
+PIPELINE = _build_pipeline()
 
 
 class InvalidReviewJob(ValueError):
@@ -38,7 +48,7 @@ def validate_review_job(value: Any) -> dict[str, Any]:
     """Validate and return a review job without trusting model or client data."""
     if not isinstance(value, dict):
         raise InvalidReviewJob("review job must be an object")
-    if set(value) - (REQUIRED_JOB_FIELDS | {"pull_request", "files"}):
+    if set(value) - (REQUIRED_JOB_FIELDS | {"pull_request", "files", "contents"}):
         raise InvalidReviewJob("unsupported review job field")
     if not REQUIRED_JOB_FIELDS.issubset(value):
         raise InvalidReviewJob("missing required review job field")
@@ -66,6 +76,21 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         if not isinstance(files, list) or any(not isinstance(path, str) for path in files):
             raise InvalidReviewJob("invalid files")
         job["files"] = files
+    if "contents" in value:
+        contents = value["contents"]
+        if not isinstance(contents, list) or len(contents) > 20:
+            raise InvalidReviewJob("invalid contents")
+        validated_contents = []
+        for item in contents:
+            if not isinstance(item, dict) or set(item) != {"path", "content"}:
+                raise InvalidReviewJob("invalid contents")
+            path, content = item["path"], item["content"]
+            if not isinstance(path, str) or not path or len(path) > 512:
+                raise InvalidReviewJob("invalid contents")
+            if not isinstance(content, str) or len(content) > 50_000:
+                raise InvalidReviewJob("invalid contents")
+            validated_contents.append({"path": path, "content": content})
+        job["contents"] = validated_contents
     return job
 
 
