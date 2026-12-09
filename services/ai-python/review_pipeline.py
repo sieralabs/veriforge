@@ -64,13 +64,13 @@ _SENSITIVE_KEY = re.compile(
     r"(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|"
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
-_SENSITIVE_ASSIGNMENT = re.compile('(?i)(["\\\']?\\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\\b["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[\\s\\S])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[\\s\\S])*?\'\'\'|"""[\\s\\S]*\\Z|\'\'\'[\\s\\S]*\\Z|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|[^\\s;]+)')
+_SENSITIVE_ASSIGNMENT = re.compile('(?i)(["\\\']?\\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\\b["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[^\\\\])*?\'\'\'|"""[\\s\\S]*\\Z|\'\'\'[\\s\\S]*\\Z|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|[^\\s;]+)')
 _DIGEST_AUTHORIZATION = re.compile(
     r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
     r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
     r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
 )
-_AUTHORIZATION = re.compile('(?i)(["\\\']?\\bauthorization["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[\\s\\S])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[\\s\\S])*?\'\'\'|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|(?:(?:bearer|basic|token|negotiate|oauth)\\s+)?[^\\s,;}]+)')
+_AUTHORIZATION = re.compile('(?i)(["\\\']?\\bauthorization["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[^\\\\])*?\'\'\'|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|(?:(?:bearer|basic|token|negotiate|oauth)\\s+)?[^\\s,;}]+)')
 # A bearer-like credential is one contiguous non-whitespace value. It may be
 # embedded in a diagnostic label (for example, ``api_bearer``), so no leading
 # word boundary is required; punctuation remains part of the opaque value.
@@ -91,12 +91,17 @@ def redact_sensitive(value: Any) -> Any:
     if isinstance(value, str):
         def mask_authorization(match: re.Match[str]) -> str:
             prefix, credential = match.groups()
-            if credential[:3] in {'"""', "'''"}:
-                inner = credential[3:-3] if len(credential) >= 6 and credential[-3:] == credential[:3] else credential[3:]
-                return f"{prefix}{credential[:3]}[REDACTED]{"\n" * inner.count("\n")}{credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ''}"
-            if credential[:1] in {"\"", "'"} and credential[-1:] == credential[:1]:
-                return f"{prefix}{credential[:1]}[REDACTED]{"\n" * credential.count("\n")}{credential[:1]}"
-            return f"{prefix}[REDACTED]{"\n" * credential.count("\n")}"
+            nl = chr(10)
+            if credential[:3] in {chr(34) * 3, chr(39) * 3}:
+                closed = len(credential) >= 6 and credential[-3:] == credential[:3]
+                inner = credential[3:-3] if closed else credential[3:]
+                closing = credential[-3:] if closed else ''
+                preserved = nl * inner.count(nl)
+                return prefix + credential[:3] + "[REDACTED]" + preserved + closing
+            preserved = nl * credential.count(nl)
+            if credential[:1] in {chr(34), chr(39)} and credential[-1:] == credential[:1]:
+                return prefix + credential[:1] + "[REDACTED]" + preserved + credential[:1]
+            return prefix + "[REDACTED]" + preserved
 
         def mask_assignment(match: re.Match[str]) -> str:
             # Preserve every newline inside the masked value so redaction
@@ -104,8 +109,9 @@ def redact_sensitive(value: Any) -> Any:
             # Triple-quoted values keep their quotes and inner newlines
             # (finding A); single-quoted values keep inner newlines too.
             prefix, credential = match.groups()
-            newlines = "\n" * credential.count("\n")
-            if credential[:3] in {'"""', "'''"}:
+            nl = chr(10)
+            newlines = nl * credential.count(nl)
+            if credential[:3] in {chr(34) * 3, chr(39) * 3}:
                 closing = credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ""
                 tail = closing if closing else ("x" if newlines and not credential.endswith("\n") else "")
                 return f"{prefix}{credential[:3]}[REDACTED]{newlines}{tail}"
@@ -143,7 +149,10 @@ def _validate_findings(value: Any) -> list[dict[str, Any]]:
             raise ValueError("invalid finding")
         if "evidence" in finding and not isinstance(finding["evidence"], str):
             raise ValueError("invalid finding")
-        validated.append(redact_sensitive(finding))
+        redacted = redact_sensitive(finding)
+        if isinstance(redacted, dict) and redacted.get("file") != finding.get("file"):
+            raise ValueError("invalid finding")
+        validated.append(redacted)
     return validated
 
 
@@ -163,15 +172,15 @@ class ReviewPipeline:
         # model_status="skipped" (see run()).
         self._model_configured = adapter is not None
         self._inflight_lock = threading.Lock()
-        self._inflight_jobs: set[tuple[str, str, str, str]] = set()
+        self._inflight_jobs: set[tuple[str, str, str, str, str]] = set()
 
-    def _guard_key(self, job: Mapping[str, Any]) -> tuple[str, str, str, str]:
+    def _guard_key(self, job: Mapping[str, Any]) -> tuple[str, str, str, str, str]:
         """Scope the in-flight marker beyond the raw job_id (finding D).
 
         Two distinct requests that merely reuse a job_id (different
         repository, commit, or contents) must not block each other, and
         the deterministic fallback must never be blocked by a provider
-        attempt. The key binds job_id to repository, commit_sha and a
+        attempt. The key binds job_id to repository, commit_sha, mode and a
         digest of the supplied contents, so only a retry of the *same*
         request collides; see _guarded_attempt.
         """
@@ -186,6 +195,7 @@ class ReviewPipeline:
             str(job.get("job_id", "")),
             str(job.get("repository", "")),
             str(job.get("commit_sha", "")),
+            str(job.get("mode", "")),
             digest,
         )
 
@@ -209,7 +219,7 @@ class ReviewPipeline:
             self._inflight_jobs.add(key)
         return self._call_with_timeout(adapter, job, guard_key=key)
 
-    def _release_inflight(self, key: tuple[str, str, str, str]) -> None:
+    def _release_inflight(self, key: tuple[str, str, str, str, str]) -> None:
         with self._inflight_lock:
             self._inflight_jobs.discard(key)
 
@@ -218,24 +228,26 @@ class ReviewPipeline:
         adapter: ReviewModelAdapter,
         job: Mapping[str, Any],
         *,
-        guard_key: tuple[str, str, str, str] | None = None,
+        guard_key: tuple[str, str, str, str, str] | None = None,
     ) -> list[dict[str, Any]]:
         result_queue: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
 
         def invoke() -> None:
+            # Release the marker after the provider call finishes but
+            # before publishing, so a retrying caller that consumes the
+            # result can start its retry immediately. A caller-side
+            # timeout still leaves the marker held because this worker
+            # is still inside adapter.review.
             try:
-                result_queue.put((True, adapter.review(dict(job))))
+                outcome = (True, adapter.review(dict(job)))
             except BaseException as exc:  # noqa: BLE001 - worker boundary
-                try:
-                    result_queue.put((False, exc))
-                except Exception:
-                    pass
-            finally:
-                # Marker release lives with the worker (finding C): it
-                # stays held past a caller-side timeout until the
-                # provider call actually finishes.
-                if guard_key is not None:
-                    self._release_inflight(guard_key)
+                outcome = (False, exc)
+            if guard_key is not None:
+                self._release_inflight(guard_key)
+            try:
+                result_queue.put(outcome)
+            except Exception:
+                pass
 
         # Keep the provider socket timeout at or below the pipeline budget:
         # urlopen(timeout=...) aborts a stalled attempt at the socket layer,
