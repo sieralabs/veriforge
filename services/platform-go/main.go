@@ -307,9 +307,24 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					return ReviewResult{}, false, errIdempotencyConflict
 				}
 				if r.durabilityPending {
-					if err := o.store.confirmDirectorySync(); err != nil {
-						committed = true
-						return ReviewResult{}, false, err
+					if o.store != nil && o.store.snapshotPending {
+						// The lifecycle snapshot was never fully
+						// written (for example the sidecar directory
+						// sync failed before the snapshot stage).
+						// Persist it before acknowledging the replay;
+						// directory-only confirmation is sufficient
+						// only after snapshot replacement.
+						if err := o.persistLocked(); err != nil {
+							if isUncertainPersistence(err) {
+								committed = true
+							}
+							return ReviewResult{}, false, err
+						}
+					} else if o.store != nil {
+						if err := o.store.confirmDirectorySync(); err != nil {
+							committed = true
+							return ReviewResult{}, false, err
+						}
 					}
 					r.durabilityPending = false
 				}
@@ -364,6 +379,17 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		if isUncertainPersistence(err) {
 			r.durabilityPending = true
 			committed = true
+		} else if o.store != nil {
+			// The admission is rolled back below, but a staged
+			// sidecar write may already have succeeded. Invalidate
+			// its tracking entry (and queue cleanup) so a later
+			// submission reusing this job ID rewrites its own
+			// excerpts instead of inheriting the staged ones.
+			delete(o.store.contentsWritten, storageID)
+			if o.store.contentsPendingCleanup == nil {
+				o.store.contentsPendingCleanup = make(map[string]bool)
+			}
+			o.store.contentsPendingCleanup[storageID] = true
 		}
 		return ReviewResult{}, false, err
 	}

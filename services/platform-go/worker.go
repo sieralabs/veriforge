@@ -640,12 +640,14 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 
 // retryPendingDirectorySyncs retries directory confirmation for records
 // whose snapshot was replaced but whose directory sync failed (the
-// durabilityPending flag, set in both the claim and finish paths). The
-// snapshot may already hold the new state, so only the confirmation is
-// retried: analysis is not rerun and the finish transition is not
-// replayed. It returns true when a record still needs confirmation (or
-// was just confirmed this call), so the worker ticks again before
-// claiming new work.
+// durabilityPending flag, set in both the claim and finish paths). When
+// the snapshot was never written (snapshotPending, for example after a
+// sidecar directory sync failure stopped the save before the snapshot
+// stage), the snapshot is persisted first; directory-only confirmation
+// is used only once snapshot replacement has completed. Analysis is
+// not rerun and the finish transition is not replayed. It returns true
+// when a record still needs confirmation (or was just confirmed this
+// call), so the worker ticks again before claiming new work.
 func (o *Orchestrator) retryPendingDirectorySyncs() bool {
 	o.mu.Lock()
 	var targetID string
@@ -662,7 +664,12 @@ func (o *Orchestrator) retryPendingDirectorySyncs() bool {
 	}
 	// Confirm while holding the lock so a concurrent mutation cannot
 	// clear the flag between the check and the confirmation.
-	if err := o.store.confirmDirectorySync(); err != nil {
+	if o.store != nil && o.store.snapshotPending {
+		if err := o.persistLocked(); err != nil {
+			o.mu.Unlock()
+			return true
+		}
+	} else if err := o.store.confirmDirectorySync(); err != nil {
 		o.mu.Unlock()
 		return true
 	}

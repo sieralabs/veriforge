@@ -86,6 +86,18 @@ type fileLifecycleStore struct {
 	// them. Guarded by the orchestrator lock (persistLocked/load run
 	// under it) and seeded at load time.
 	contentsWritten map[string]bool
+	// contentsPendingCleanup tracks storage IDs whose excerpts must be
+	// removed from the sidecar on the next successful rewrite. It is
+	// set when a job is pruned (or an orphan sidecar entry is found at
+	// load) and cleared only after the rewrite succeeds, so a
+	// lifecycle-only save cannot commit the deletion while leaving the
+	// excerpts behind.
+	contentsPendingCleanup map[string]bool
+	// snapshotPending records that the most recent persist attempt did
+	// not complete a full snapshot replacement (including directory
+	// sync). While set, directory-only confirmation is not sufficient
+	// to acknowledge a job: the snapshot must be written first.
+	snapshotPending bool
 }
 
 // setPathForTest redirects the snapshot path. Callers in tests must hold
@@ -106,6 +118,26 @@ func (s *fileLifecycleStore) now() time.Time {
 func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
+		// A sidecar can outlive its snapshot (for example when the
+		// first snapshot write never completed). Queue its entries
+		// for cleanup on the next persist so orphaned excerpts are
+		// not retained indefinitely.
+		if s.contentsPath != "" {
+			sidecar, serr := os.ReadFile(s.contentsPath)
+			if serr == nil && len(bytes.TrimSpace(sidecar)) > 0 {
+				var stored persistedContents
+				if jerr := json.Unmarshal(sidecar, &stored); jerr != nil {
+					return fmt.Errorf("decode lifecycle contents: %w", jerr)
+				}
+				s.contentsWritten = make(map[string]bool)
+				s.contentsPendingCleanup = make(map[string]bool)
+				for id := range stored.Contents {
+					s.contentsPendingCleanup[id] = true
+				}
+			} else if serr != nil && !errors.Is(serr, os.ErrNotExist) {
+				return fmt.Errorf("read lifecycle contents: %w", serr)
+			}
+		}
 		return nil
 	}
 	if err != nil {
@@ -153,10 +185,25 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			return fmt.Errorf("invalid lifecycle record %q", id)
 		}
 		job := dto.Job
-		if dto.HasContents || snapshot.SchemaVersion == 1 {
+		if snapshot.SchemaVersion == lifecycleSchemaVersion && dto.HasContents {
+			stored, ok := contentsByID[id]
+			if !ok || len(stored) == 0 {
+				return fmt.Errorf("lifecycle record %q has_contents but excerpts are missing from the contents sidecar", id)
+			}
+			job.Contents = cloneContentsValue(stored)
+			if dto.Fingerprint != "" && jobFingerprint(job) != dto.Fingerprint {
+				return fmt.Errorf("lifecycle record %q excerpts do not match the stored fingerprint", id)
+			}
+		} else if snapshot.SchemaVersion == 1 {
 			if stored, ok := contentsByID[id]; ok {
 				job.Contents = cloneContentsValue(stored)
+				if dto.Fingerprint != "" && jobFingerprint(job) != dto.Fingerprint {
+					return fmt.Errorf("lifecycle record %q excerpts do not match the stored fingerprint", id)
+				}
 			}
+		} else {
+			// Schema 2 records without has_contents carry no excerpts.
+			job.Contents = nil
 		}
 		r := &reviewRecord{job: job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus}
 		if r.state == StateRunning {
@@ -186,14 +233,21 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	// schema-1 snapshot (no sidecar yet) the migration persist below
 	// stages the excerpts into a new sidecar.
 	s.contentsWritten = make(map[string]bool)
+	s.contentsPendingCleanup = make(map[string]bool)
 	if hasSidecar {
 		for id := range contentsByID {
 			if _, ok := o.jobs[id]; ok {
 				s.contentsWritten[id] = true
+			} else {
+				// Sidecar entries with no lifecycle record are
+				// orphans (for example from a pruned job whose
+				// cleanup never reached disk). Queue them for
+				// removal on the persist below.
+				s.contentsPendingCleanup[id] = true
 			}
 		}
 	}
-	if o.pruneLocked() || snapshot.SchemaVersion == 1 {
+	if o.pruneLocked() || snapshot.SchemaVersion == 1 || len(s.contentsPendingCleanup) > 0 {
 		if err := o.persistLocked(); err != nil {
 			return fmt.Errorf("persist lifecycle retention cleanup: %w", err)
 		}
@@ -211,6 +265,13 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if s.contentsWritten == nil {
 		s.contentsWritten = make(map[string]bool)
 	}
+	if s.contentsPendingCleanup == nil {
+		s.contentsPendingCleanup = make(map[string]bool)
+	}
+	// Until a persist completes fully (snapshot replacement plus
+	// directory sync), the snapshot must be treated as unwritten:
+	// a directory-only confirmation can never acknowledge it.
+	s.snapshotPending = true
 	// Stage newly admitted excerpts in the sidecar first. Each entry is
 	// written at most once for the life of its job; entries for pruned
 	// jobs are dropped from the sidecar on the prune persist below.
@@ -220,7 +281,7 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 			pendingContents[id] = cloneContentsValue(r.job.Contents)
 		}
 	}
-	needsSidecarRewrite := len(pendingContents) > 0
+	needsSidecarRewrite := len(pendingContents) > 0 || len(s.contentsPendingCleanup) > 0
 	if !needsSidecarRewrite {
 		for id := range s.contentsWritten {
 			if r, ok := o.jobs[id]; !ok || len(r.job.Contents) == 0 {
@@ -295,6 +356,7 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	if err := syncDir(filepath.Dir(s.path)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
 	}
+	s.snapshotPending = false
 	return nil
 }
 
@@ -351,9 +413,14 @@ func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[st
 	if err := syncDir(filepath.Dir(s.contentsPath)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle contents directory: %w", err)}
 	}
+	// The sidecar now holds exactly the merged entries. Reconcile the
+	// written set with them and clear pending cleanup, which this
+	// rewrite has now applied on disk.
+	s.contentsWritten = make(map[string]bool, len(merged))
 	for id := range merged {
 		s.contentsWritten[id] = true
 	}
+	s.contentsPendingCleanup = make(map[string]bool)
 	return nil
 }
 
@@ -408,11 +475,19 @@ func (o *Orchestrator) pruneLocked() bool {
 			if o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 				pruned = true
 				o.persistenceDirty = true
-				// Forget sidecar excerpts for pruned jobs so the next
-				// contents write drops them instead of retaining
-				// expired source forever.
-				if o.store.contentsWritten != nil {
-					delete(o.store.contentsWritten, id)
+				// Queue sidecar excerpts for pruned jobs for removal
+				// on the next contents rewrite instead of retaining
+				// expired source forever. The cleanup stays pending
+				// until that rewrite succeeds, so a lifecycle-only
+				// save cannot lose the trigger for it.
+				if len(r.job.Contents) > 0 {
+					if o.store.contentsWritten != nil {
+						delete(o.store.contentsWritten, id)
+					}
+					if o.store.contentsPendingCleanup == nil {
+						o.store.contentsPendingCleanup = make(map[string]bool)
+					}
+					o.store.contentsPendingCleanup[id] = true
 				}
 				o.removeRecordLocked(id, r)
 			}
