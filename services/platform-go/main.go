@@ -534,8 +534,31 @@ func decodeReviewJob(w http.ResponseWriter, r *http.Request) (ReviewJob, error) 
 	body := bufio.NewReader(http.MaxBytesReader(w, r.Body, maxReviewBodyBytes))
 	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&job); err != nil {
+	// Decode through a wire shape that captures the raw contents field:
+	// the schema makes contents optional but requires an array when the
+	// field is present, while a plain []ReviewContentItem cannot tell an
+	// explicit null apart from an omitted field (both decode to nil).
+	// Keep the wire fields in sync with ReviewJob.
+	var wire struct {
+		JobID       string          `json:"job_id"`
+		Repository  string          `json:"repository"`
+		PullRequest *int            `json:"pull_request,omitempty"`
+		CommitSHA   string          `json:"commit_sha"`
+		Mode        string          `json:"mode"`
+		Files       []string        `json:"files,omitempty"`
+		Contents    json.RawMessage `json:"contents,omitempty"`
+	}
+	if err := decoder.Decode(&wire); err != nil {
 		return job, err
+	}
+	job = ReviewJob{JobID: wire.JobID, Repository: wire.Repository, PullRequest: wire.PullRequest, CommitSHA: wire.CommitSHA, Mode: wire.Mode, Files: wire.Files}
+	if len(wire.Contents) > 0 {
+		if bytes.Equal(bytes.TrimSpace(wire.Contents), []byte("null")) {
+			return job, errors.New("contents must be an array when present")
+		}
+		if err := json.Unmarshal(wire.Contents, &job.Contents); err != nil {
+			return job, err
+		}
 	}
 	if err := validateReviewJob(job); err != nil {
 		return job, err

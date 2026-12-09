@@ -20,6 +20,61 @@ func newTestPersistent(t *testing.T, now *time.Time, maxJobs int, retention time
 	return o
 }
 
+// readAllContentsForTest concatenates the legacy aggregate sidecar
+// (when present) and every per-entry contents file next to it, so
+// assertions written against the aggregate sidecar keep observing the
+// same excerpts after per-entry storage.
+func readAllContentsForTest(t *testing.T, contentsPath string) string {
+	t.Helper()
+	var out strings.Builder
+	if data, err := os.ReadFile(contentsPath); err == nil {
+		out.Write(data)
+	}
+	dir := filepath.Dir(contentsPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read contents dir in test helper: %v", err)
+	}
+	aggregate := filepath.Base(contentsPath)
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || name == aggregate || !strings.HasSuffix(name, ".contents.json") || strings.HasPrefix(name, ".lifecycle-") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatalf("read contents entry in test helper: %v", err)
+		}
+		out.Write(data)
+	}
+	return out.String()
+}
+
+// contentsIncludeForSyncHook reports whether any excerpt entry on disk
+// (aggregate or per-entry) contains needle. Used inside syncDirectory
+// hooks, where failing the test directly would hide the crash point.
+func contentsIncludeForSyncHook(contentsPath, needle string) bool {
+	if data, err := os.ReadFile(contentsPath); err == nil && strings.Contains(string(data), needle) {
+		return true
+	}
+	dir := filepath.Dir(contentsPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	aggregate := filepath.Base(contentsPath)
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || name == aggregate || !strings.HasSuffix(name, ".contents.json") || strings.HasPrefix(name, ".lifecycle-") {
+			continue
+		}
+		if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil && strings.Contains(string(data), needle) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestPersistentLifecycleRecoversRunningAsQueuedAndPreservesIdempotency(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
@@ -539,11 +594,8 @@ func TestPersistentFailedAdmissionSidecarNotInheritedByRetry(t *testing.T) {
 	if _, _, err := o.Submit(corrected, "second-key"); err != nil {
 		t.Fatalf("retry submit failed: %v", err)
 	}
-	data, err := os.ReadFile(o.store.contentsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "package corrected") || strings.Contains(string(data), "package main\"") {
+	data := readAllContentsForTest(t, o.store.contentsPath)
+	if !strings.Contains(data, "package corrected") || strings.Contains(data, "package main\"") {
 		t.Fatalf("sidecar holds the wrong excerpts after retry: %s", data)
 	}
 	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
@@ -583,11 +635,8 @@ func TestPersistentPruneRemovesExcerptsFromSidecar(t *testing.T) {
 	if _, ok := o.Get(job.JobID); ok {
 		t.Fatal("expired job was retained")
 	}
-	data, err := os.ReadFile(o.store.contentsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "package main") {
+	data := readAllContentsForTest(t, o.store.contentsPath)
+	if strings.Contains(data, "package main") {
 		t.Fatalf("expired excerpts remained in the sidecar after the prune persist: %s", data)
 	}
 	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
@@ -597,11 +646,8 @@ func TestPersistentPruneRemovesExcerptsFromSidecar(t *testing.T) {
 	if _, ok := recovered.Get(job.JobID); ok {
 		t.Fatal("expired job reappeared after restart")
 	}
-	data, err = os.ReadFile(recovered.store.contentsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "package main") {
+	data = readAllContentsForTest(t, recovered.store.contentsPath)
+	if strings.Contains(data, "package main") {
 		t.Fatalf("expired excerpts reappeared in the sidecar after restart: %s", data)
 	}
 }
@@ -698,8 +744,8 @@ func TestPersistentPruneCrashKeepsCommittedSnapshotExcerpts(t *testing.T) {
 	// directory sync failed, so the durable snapshot on disk is whatever
 	// the last fully synced rename left. Nothing may have removed job A
 	// from the sidecar before a snapshot without A is durable.
-	if data, err := os.ReadFile(o.store.contentsPath); err != nil || !strings.Contains(string(data), "package main") {
-		t.Fatalf("pruned excerpts were removed before the snapshot removal was durable: %v %s", err, data)
+	if data := readAllContentsForTest(t, o.store.contentsPath); !strings.Contains(data, "package main") {
+		t.Fatalf("pruned excerpts were removed before the snapshot removal was durable: %s", data)
 	}
 	o.store.syncDirectory = syncDirectory
 	if _, duplicate, err := o.Submit(jobB, "b-key"); err != nil || !duplicate {
@@ -708,8 +754,8 @@ func TestPersistentPruneCrashKeepsCommittedSnapshotExcerpts(t *testing.T) {
 	if _, ok := o.Get(jobA.JobID); ok {
 		t.Fatal("expired job A was retained after the successful persist")
 	}
-	if data, err := os.ReadFile(o.store.contentsPath); err != nil || strings.Contains(string(data), "package main") {
-		t.Fatalf("pruned excerpts remained after the snapshot removal became durable: %v %s", err, data)
+	if data := readAllContentsForTest(t, o.store.contentsPath); strings.Contains(data, "package main") {
+		t.Fatalf("pruned excerpts remained after the snapshot removal became durable: %s", data)
 	}
 	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
 	if err != nil {
@@ -819,8 +865,7 @@ func TestPersistentReusedJobIDCrashAfterSidecarBeforeSnapshotRecovers(t *testing
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !interrupted {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(o.store.contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && strings.Contains(string(sidecarData), "package other") {
+			if serr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && contentsIncludeForSyncHook(o.store.contentsPath, "package other") {
 				interrupted = true
 				return errors.New("crash after sidecar staging before snapshot replacement")
 			}
@@ -842,7 +887,7 @@ func TestPersistentReusedJobIDCrashAfterSidecarBeforeSnapshotRecovers(t *testing
 	if _, ok := recovered.Get(replacement.JobID); ok {
 		t.Fatal("unacknowledged replacement job was present after restart")
 	}
-	if data, err := os.ReadFile(recovered.store.contentsPath); err == nil && strings.Contains(string(data), "package other") {
+	if data := readAllContentsForTest(t, recovered.store.contentsPath); strings.Contains(data, "package other") {
 		t.Fatalf("unacknowledged replacement excerpts were retained as a live sidecar entry after restart: %s", data)
 	}
 	// The recovered store accepts the replacement as a fresh submit.
@@ -924,8 +969,8 @@ func TestPersistentReusedJobIDFailedAttemptRetryCrashBeforeSnapshotRecovers(t *t
 	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), jobFingerprint(jobA)) {
 		t.Fatalf("durable snapshot no longer names the old fingerprint after the failed admission: %v %s", err, data)
 	}
-	if data, err := os.ReadFile(contentsPath); err != nil || !strings.Contains(string(data), "package main") {
-		t.Fatalf("durable sidecar no longer holds the old excerpts after the failed admission: %v %s", err, data)
+	if data := readAllContentsForTest(t, contentsPath); !strings.Contains(data, "package main") {
+		t.Fatalf("durable sidecar no longer holds the old excerpts after the failed admission: %s", data)
 	}
 
 	// Retry the reuse submit, but stop after the replacement excerpts
@@ -943,8 +988,7 @@ func TestPersistentReusedJobIDFailedAttemptRetryCrashBeforeSnapshotRecovers(t *t
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !interrupted {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && strings.Contains(string(sidecarData), "package other") {
+			if serr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && contentsIncludeForSyncHook(contentsPath, "package other") {
 				interrupted = true
 				return errors.New("crash after sidecar staging before final snapshot on retry")
 			}
@@ -1043,8 +1087,7 @@ func TestPersistentInterimSnapshotDoesNotAdmitRejectedNoContentsJob(t *testing.T
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !stagingSyncFailed {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && strings.Contains(string(sidecarData), "package other") {
+			if serr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && contentsIncludeForSyncHook(contentsPath, "package other") {
 				stagingSyncFailed = true
 				return errors.New("sidecar directory sync failed after staging")
 			}
@@ -1175,8 +1218,7 @@ func TestPersistentRetriedPlainReuseKeepsCommittedExcerptsDuringOtherStaging(t *
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !stagingSyncFailed {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(jobA)) && strings.Contains(string(sidecarData), "package anew") {
+			if serr == nil && !strings.Contains(string(snapshotData), jobFingerprint(jobA)) && contentsIncludeForSyncHook(contentsPath, "package anew") {
 				stagingSyncFailed = true
 				return errors.New("sidecar directory sync failed after staging")
 			}
@@ -1200,8 +1242,7 @@ func TestPersistentRetriedPlainReuseKeepsCommittedExcerptsDuringOtherStaging(t *
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !stopped {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(plainB)) && strings.Contains(string(sidecarData), "package anew") {
+			if serr == nil && !strings.Contains(string(snapshotData), jobFingerprint(plainB)) && contentsIncludeForSyncHook(contentsPath, "package anew") {
 				stopped = true
 				return errors.New("stop after interim snapshot before final snapshot")
 			}
@@ -1307,8 +1348,7 @@ func TestPersistentInterimSnapshotDoesNotAdmitReusedCommittedIDPlainReplacement(
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !stagingSyncFailed {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && strings.Contains(string(sidecarData), "package anew") {
+			if serr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && contentsIncludeForSyncHook(contentsPath, "package anew") {
 				stagingSyncFailed = true
 				return errors.New("sidecar directory sync failed after staging")
 			}
@@ -1423,8 +1463,7 @@ func TestPersistentInterimSnapshotDoesNotCommitPendingCancellation(t *testing.T)
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !stagingSyncFailed {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && strings.Contains(string(sidecarData), "package other") {
+			if serr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && contentsIncludeForSyncHook(contentsPath, "package other") {
 				stagingSyncFailed = true
 				return errors.New("sidecar directory sync failed after staging")
 			}
@@ -1513,8 +1552,7 @@ func TestPersistentStartupRemovesStaleExcerptsUnderReusedPlainID(t *testing.T) {
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !interrupted {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && strings.Contains(string(snapshotData), jobFingerprint(plainB)) && strings.Contains(string(sidecarData), "package bold") {
+			if serr == nil && strings.Contains(string(snapshotData), jobFingerprint(plainB)) && contentsIncludeForSyncHook(contentsPath, "package bold") {
 				interrupted = true
 				return errors.New("crash after plain replacement snapshot before sidecar cleanup")
 			}
@@ -1524,8 +1562,8 @@ func TestPersistentStartupRemovesStaleExcerptsUnderReusedPlainID(t *testing.T) {
 	if _, _, err := o.Submit(plainB, "b-new-key"); err == nil || !interrupted {
 		t.Fatalf("plain replacement err=%v interrupted=%v; want failure after snapshot rename", err, interrupted)
 	}
-	if data, err := os.ReadFile(contentsPath); err != nil || !strings.Contains(string(data), "package bold") {
-		t.Fatalf("precondition: stale excerpts missing from sidecar before restart: %v %s", err, data)
+	if data := readAllContentsForTest(t, contentsPath); !strings.Contains(data, "package bold") {
+		t.Fatalf("precondition: stale excerpts missing from sidecar before restart: %s", data)
 	}
 
 	// Restart from the files as they stand. The plain replacement
@@ -1539,8 +1577,8 @@ func TestPersistentStartupRemovesStaleExcerptsUnderReusedPlainID(t *testing.T) {
 	if stored, ok := recovered.job(jobB.JobID); !ok || len(stored.Contents) != 0 {
 		t.Fatalf("plain replacement gained the stale excerpts at load: %#v ok=%v", stored.Contents, ok)
 	}
-	if data, err := os.ReadFile(contentsPath); err != nil || strings.Contains(string(data), "package bold") {
-		t.Fatalf("stale excerpts under reused ID retained after startup: %v %s", err, data)
+	if data := readAllContentsForTest(t, contentsPath); strings.Contains(data, "package bold") {
+		t.Fatalf("stale excerpts under reused ID retained after startup: %s", data)
 	}
 }
 
@@ -1614,8 +1652,8 @@ func TestPersistentPlainReplacementCleanupRetriedAfterCleanupFailure(t *testing.
 	if result, duplicate, err := o.Submit(plainB, "b-new-key"); err != nil || !duplicate || result.Status != StateQueued {
 		t.Fatalf("replay after cleanup failure = %#v duplicate=%v err=%v", result, duplicate, err)
 	}
-	if data, err := os.ReadFile(contentsPath); err != nil || strings.Contains(string(data), "package bold") {
-		t.Fatalf("expired excerpts remained on disk after the cleanup retry: %v %s", err, data)
+	if data := readAllContentsForTest(t, contentsPath); strings.Contains(data, "package bold") {
+		t.Fatalf("expired excerpts remained on disk after the cleanup retry: %s", data)
 	}
 	if o.store.contentsPendingCleanup[jobB.JobID] {
 		t.Fatal("cleanup marker still set after the successful cleanup rewrite")
@@ -1678,8 +1716,7 @@ func TestPersistentClaimKeepsCommittedJobWhenStagingAnotherReplacementFails(t *t
 	o.store.syncDirectory = func(dir string) error {
 		if dir == filepath.Dir(path) && !stagingSyncFailed {
 			snapshotData, serr := os.ReadFile(path)
-			sidecarData, werr := os.ReadFile(contentsPath)
-			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && strings.Contains(string(sidecarData), "package other") {
+			if serr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacementA)) && contentsIncludeForSyncHook(contentsPath, "package other") {
 				stagingSyncFailed = true
 				return errors.New("sidecar directory sync failed after staging")
 			}
@@ -1724,5 +1761,57 @@ func TestPersistentClaimKeepsCommittedJobWhenStagingAnotherReplacementFails(t *t
 	}
 	if _, _, err := recovered.Claim(jobC.JobID); err != nil {
 		t.Fatalf("recovered job C was not claimable after restart: %v", err)
+	}
+}
+
+func TestPersistentAdmissionDoesNotRewriteRetainedExcerpts(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 100, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := testJob()
+	first.JobID = "job-first"
+	first.Contents = []ReviewContentItem{{Path: "first.go", Content: "package firstexcerpt"}}
+	if _, _, err := o.Submit(first, ""); err != nil {
+		t.Fatal(err)
+	}
+	entriesDir := filepath.Dir(path)
+	firstEntry := filepath.Join(entriesDir, "job-first.contents.json")
+	// The per-entry file for the first job must exist and be stable.
+	infoBefore, err := os.Stat(firstEntry)
+	if err != nil {
+		t.Fatalf("first job per-entry file missing: %v", err)
+	}
+	second := testJob()
+	second.JobID = "job-second"
+	second.Contents = []ReviewContentItem{{Path: "second.go", Content: "package secondexcerpt"}}
+	if _, _, err := o.Submit(second, ""); err != nil {
+		t.Fatal(err)
+	}
+	infoAfter, err := os.Stat(firstEntry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(infoBefore, infoAfter) {
+		t.Fatal("admitting the second job replaced the first job's excerpt file")
+	}
+	data, err := os.ReadFile(firstEntry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "package firstexcerpt") {
+		t.Fatalf("first job excerpts missing from its entry: %s", data)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 100, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct{ id, content string }{{"job-first", "package firstexcerpt"}, {"job-second", "package secondexcerpt"}} {
+		stored, ok := recovered.job(want.id)
+		if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != want.content {
+			t.Fatalf("recovered %s contents = %#v, ok=%v", want.id, stored.Contents, ok)
+		}
 	}
 }

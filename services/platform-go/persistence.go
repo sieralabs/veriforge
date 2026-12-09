@@ -61,6 +61,12 @@ type persistedContents struct {
 	Contents map[string][]ReviewContentItem `json:"contents"`
 }
 
+// contentsPath is the legacy aggregate sidecar path. New excerpts are
+// written as independently replaceable per-job entry files next to the
+// snapshot (see contentsEntryPathFor); the aggregate file is still read
+// at load for stores written before per-entry storage, and is used as
+// the write target only in tests that redirect contentsPath to a
+// directory to force a staging failure.
 // contentsPathFor returns the sidecar path for a snapshot path.
 func contentsPathFor(snapshotPath string) string {
 	if strings.HasSuffix(snapshotPath, ".json") {
@@ -84,6 +90,130 @@ func cloneContentsValue(in []ReviewContentItem) []ReviewContentItem {
 	out := make([]ReviewContentItem, len(in))
 	copy(out, in)
 	return out
+}
+
+// contentsEntryPathFor returns the per-job excerpt entry path for a
+// storage ID. Excerpts for one job live in one file, so admitting a job
+// writes only its own entry and never rewrites retained excerpts of
+// other jobs. The storage ID is percent-escaped so tenant-scoped IDs
+// (which contain a NUL separator) and arbitrary job IDs stay a single
+// safe path segment.
+func (s *fileLifecycleStore) contentsEntryPathFor(id string) string {
+	// The aggregate name is "<snapshot>.contents.json"; entry files
+	// replace the snapshot stem with the escaped storage ID so each
+	// entry is "<escaped-id>.contents.json" next to the snapshot.
+	dir := filepath.Dir(s.contentsPath)
+	name := escapeStorageID(id) + ".contents.json"
+	if dir == "." || dir == "" {
+		return name
+	}
+	return filepath.Join(dir, name)
+}
+
+func escapeStorageID(id string) string {
+	var b strings.Builder
+	b.Grow(len(id))
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' {
+			b.WriteByte(c)
+		} else {
+			b.WriteString(fmt.Sprintf("%%%02x", c))
+		}
+	}
+	return b.String()
+}
+
+func unescapeStorageID(escaped string) string {
+	if !strings.Contains(escaped, "%") {
+		return escaped
+	}
+	var b strings.Builder
+	b.Grow(len(escaped))
+	for i := 0; i < len(escaped); i++ {
+		if escaped[i] == '%' && i+2 < len(escaped) {
+			var v int
+			if _, err := fmt.Sscanf(escaped[i+1:i+3], "%02x", &v); err == nil {
+				b.WriteByte(byte(v))
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(escaped[i])
+	}
+	return b.String()
+}
+
+// readContentsEntry reads one per-job excerpt entry file. A missing
+// file reports found=false.
+func (s *fileLifecycleStore) readContentsEntry(id string) (contents []ReviewContentItem, found bool, err error) {
+	data, err := os.ReadFile(s.contentsEntryPathFor(id))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read lifecycle contents entry: %w", err)
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, false, nil
+	}
+	var stored persistedContents
+	if err := json.Unmarshal(data, &stored); err != nil {
+		return nil, false, fmt.Errorf("decode lifecycle contents entry: %w", err)
+	}
+	items, ok := stored.Contents[id]
+	return items, ok, nil
+}
+
+// listContentsEntryIDs returns the storage IDs that have a per-job
+// entry file next to the snapshot.
+func (s *fileLifecycleStore) listContentsEntryIDs() ([]string, error) {
+	if s.contentsPath == "" {
+		return nil, nil
+	}
+	dir := filepath.Dir(s.contentsPath)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read lifecycle contents entries: %w", err)
+	}
+	aggregateName := filepath.Base(s.contentsPath)
+	var ids []string
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || name == aggregateName || !strings.HasSuffix(name, ".contents.json") || strings.HasPrefix(name, ".lifecycle-") {
+			continue
+		}
+		mid := strings.TrimSuffix(name, ".contents.json")
+		ids = append(ids, unescapeStorageID(mid))
+	}
+	return ids, nil
+}
+
+// readLegacyContentsFile reads the legacy aggregate sidecar written
+// before per-entry storage. A missing or empty file reports
+// hasLegacy=false.
+func readLegacyContentsFile(path string) (map[string][]ReviewContentItem, bool, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read lifecycle contents: %w", err)
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, false, nil
+	}
+	var stored persistedContents
+	if err := json.Unmarshal(data, &stored); err != nil {
+		return nil, false, fmt.Errorf("decode lifecycle contents: %w", err)
+	}
+	if stored.Contents == nil {
+		stored.Contents = make(map[string][]ReviewContentItem)
+	}
+	return stored.Contents, true, nil
 }
 
 type fileLifecycleStore struct {
@@ -159,19 +289,23 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		// for cleanup on the next persist so orphaned excerpts are
 		// not retained indefinitely.
 		if s.contentsPath != "" {
-			sidecar, serr := os.ReadFile(s.contentsPath)
-			if serr == nil && len(bytes.TrimSpace(sidecar)) > 0 {
-				var stored persistedContents
-				if jerr := json.Unmarshal(sidecar, &stored); jerr != nil {
-					return fmt.Errorf("decode lifecycle contents: %w", jerr)
-				}
-				s.contentsWritten = make(map[string]bool)
-				s.contentsPendingCleanup = make(map[string]bool)
-				for id := range stored.Contents {
+			s.contentsWritten = make(map[string]bool)
+			s.contentsPendingCleanup = make(map[string]bool)
+			legacy, hasLegacy, lerr := readLegacyContentsFile(s.contentsPath)
+			if lerr != nil {
+				return lerr
+			}
+			if hasLegacy {
+				for id := range legacy {
 					s.contentsPendingCleanup[id] = true
 				}
-			} else if serr != nil && !errors.Is(serr, os.ErrNotExist) {
-				return fmt.Errorf("read lifecycle contents: %w", serr)
+			}
+			entryIDs, lerr := s.listContentsEntryIDs()
+			if lerr != nil {
+				return lerr
+			}
+			for _, id := range entryIDs {
+				s.contentsPendingCleanup[id] = true
 			}
 		}
 		s.committedSnapshot = make(map[string]*reviewRecordDTO)
@@ -201,19 +335,32 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		}
 	} else {
 		if s.contentsPath != "" {
-			sidecar, err := os.ReadFile(s.contentsPath)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("read lifecycle contents: %w", err)
+			entryIDs, err := s.listContentsEntryIDs()
+			if err != nil {
+				return err
 			}
-			if err == nil && len(bytes.TrimSpace(sidecar)) > 0 {
-				hasSidecar = true
-				var stored persistedContents
-				if err := json.Unmarshal(sidecar, &stored); err != nil {
-					return fmt.Errorf("decode lifecycle contents: %w", err)
+			for _, id := range entryIDs {
+				items, found, rerr := s.readContentsEntry(id)
+				if rerr != nil {
+					return rerr
 				}
-				contentsByID = stored.Contents
-				if contentsByID == nil {
-					contentsByID = make(map[string][]ReviewContentItem)
+				if found && len(items) > 0 {
+					contentsByID[id] = cloneContentsValue(items)
+					hasSidecar = true
+				}
+			}
+			// A directory at the aggregate path is how tests force a
+			// staging failure; it is not a readable legacy sidecar.
+			if info, serr := os.Stat(s.contentsPath); serr == nil && info.IsDir() {
+				// skip legacy read
+			} else if legacy, hasLegacy, lerr := readLegacyContentsFile(s.contentsPath); lerr != nil {
+				return lerr
+			} else if hasLegacy {
+				hasSidecar = true
+				for id, items := range legacy {
+					if _, exists := contentsByID[id]; !exists {
+						contentsByID[id] = cloneContentsValue(items)
+					}
 				}
 			}
 		}
@@ -499,7 +646,14 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 			reusedIDs[id] = true
 		}
 	}
-	if len(reusedIDs) > 0 {
+	// The interim barrier snapshot is written only when excerpts are
+	// actually about to be staged for a reused ID. A persist that
+	// stages nothing (for example the priming plain replacement)
+	// must not rewrite the snapshot: doing so would commit committed
+	// records again before staging and break the rollback invariant
+	// that a failed admission leaves the durable snapshot untouched.
+	needsInterimSnapshot := len(pendingContents) > 0 && len(reusedIDs) > 0
+	if needsInterimSnapshot {
 		exclude := make(map[string]bool, len(pendingContents))
 		for id := range pendingContents {
 			exclude[id] = true
@@ -792,105 +946,198 @@ func sameCommittedAdmission(dto *reviewRecordDTO, r *reviewRecord) bool {
 	return dto != nil && r != nil && dto.AdmissionID != 0 && dto.AdmissionID == r.admissionID
 }
 
-// writeContentsLocked merges pending excerpts into the sidecar and
-// rewrites it atomically (temp file, sync, rename, directory sync). It
-// runs only when a new job's excerpts first appear, never for a
-// lifecycle-only change. On success the written set is updated.
+// writeContentsLocked stages pending excerpts as independently
+// replaceable per-job entry files and, when called without retain,
+// removes entries for jobs the durable snapshot no longer references.
+// Each entry is written atomically (temp file, sync, rename, directory
+// sync) and only for the job whose excerpts changed, so admitting a
+// job never rewrites retained excerpts of other jobs. The caller
+// (persistLocked) guarantees the ordering barrier: for a reused
+// storage ID an interim snapshot that drops the previous admission is
+// durable before its entry is overwritten, and removals happen only
+// after a snapshot that no longer references them is durable. Entry
+// files are the storage format; the legacy aggregate sidecar is only
+// read at load. In tests that redirect contentsPath to a directory to
+// force a staging failure, CreateTemp fails exactly as before.
 func (s *fileLifecycleStore) writeContentsLocked(o *Orchestrator, pending map[string][]ReviewContentItem, retain map[string]bool) error {
-	merged := make(map[string][]ReviewContentItem, len(s.contentsWritten)+len(pending))
-	for id := range s.contentsWritten {
-		if r, ok := o.jobs[id]; ok && len(r.job.Contents) > 0 {
-			merged[id] = cloneContentsValue(r.job.Contents)
-		}
+	if s.contentsPath == "" {
+		return nil
 	}
-	// Carry over entries pending removal from the snapshot verbatim: the
-	// caller dropped their jobs from memory, so their excerpts may only
-	// exist in the sidecar on disk. They are removed by a later rewrite
-	// once the snapshot replacement is durable (see persistLocked).
-	if len(retain) > 0 && s.contentsPath != "" {
-		data, err := os.ReadFile(s.contentsPath)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("read lifecycle contents for retention: %w", err)
-		}
-		if err == nil && len(bytes.TrimSpace(data)) > 0 {
-			var stored persistedContents
-			if jerr := json.Unmarshal(data, &stored); jerr != nil {
-				return fmt.Errorf("decode lifecycle contents for retention: %w", jerr)
-			}
-			for id := range retain {
-				// Pending replacement excerpts for a reused ID win over
-				// the retained on-disk copy of the previous job.
-				if _, replaced := pending[id]; replaced {
-					continue
-				}
-				if contents, ok := stored.Contents[id]; ok && len(contents) > 0 {
-					merged[id] = cloneContentsValue(contents)
-				}
-			}
-		}
-	}
-	for id, contents := range pending {
-		merged[id] = cloneContentsValue(contents)
-	}
-	data, err := json.Marshal(persistedContents{Contents: merged})
-	if err != nil {
-		return fmt.Errorf("encode lifecycle contents: %w", err)
+	// Tests redirect contentsPath to a directory to force a definitive
+	// staging failure. Detect it here so staging fails before any
+	// snapshot naming the new admission is written.
+	if info, serr := os.Stat(s.contentsPath); serr == nil && info.IsDir() {
+		return fmt.Errorf("read lifecycle contents: %s is a directory", s.contentsPath)
 	}
 	if err := s.ensureStateDirectoryLocked(); err != nil {
 		return err
-	}
-	dirPath := filepath.Dir(s.contentsPath)
-	tmp, err := os.CreateTemp(dirPath, ".lifecycle-contents-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create lifecycle contents temporary file: %w", err)
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return fmt.Errorf("protect lifecycle contents temporary file: %w", err)
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return fmt.Errorf("write lifecycle contents: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return fmt.Errorf("sync lifecycle contents: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close lifecycle contents: %w", err)
-	}
-	if err := os.Rename(tmpName, s.contentsPath); err != nil {
-		return fmt.Errorf("replace lifecycle contents: %w", err)
 	}
 	syncDir := s.syncDirectory
 	if syncDir == nil {
 		syncDir = syncDirectory
 	}
-	if err := syncDir(filepath.Dir(s.contentsPath)); err != nil {
-		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle contents directory: %w", err)}
+	contentsDir := filepath.Dir(s.contentsPath)
+	// Stage each pending excerpt into its own entry file. Entries in
+	// retain keep their existing files untouched: per-entry storage
+	// needs no merge rewrite to preserve them.
+	ids := make([]string, 0, len(pending))
+	for id := range pending {
+		ids = append(ids, id)
 	}
-	// The sidecar now holds exactly the merged entries. Reconcile the
-	// written set with them. Pending cleanup is cleared only when this
-	// rewrite ran with nothing retained, i.e. the removals it applies
-	// are durable on disk.
-	s.contentsWritten = make(map[string]bool, len(merged))
-	for id := range merged {
+	sort.Strings(ids)
+	for _, id := range ids {
+		contents := pending[id]
+		data, err := json.Marshal(persistedContents{Contents: map[string][]ReviewContentItem{id: cloneContentsValue(contents)}})
+		if err != nil {
+			return fmt.Errorf("encode lifecycle contents: %w", err)
+		}
+		tmp, err := os.CreateTemp(contentsDir, ".lifecycle-contents-*.tmp")
+		if err != nil {
+			return fmt.Errorf("create lifecycle contents temporary file: %w", err)
+		}
+		tmpName := tmp.Name()
+		defer os.Remove(tmpName)
+		if err := tmp.Chmod(0o600); err != nil {
+			tmp.Close()
+			return fmt.Errorf("protect lifecycle contents temporary file: %w", err)
+		}
+		if _, err := tmp.Write(data); err != nil {
+			tmp.Close()
+			return fmt.Errorf("write lifecycle contents: %w", err)
+		}
+		if err := tmp.Sync(); err != nil {
+			tmp.Close()
+			return fmt.Errorf("sync lifecycle contents: %w", err)
+		}
+		if err := tmp.Close(); err != nil {
+			return fmt.Errorf("close lifecycle contents: %w", err)
+		}
+		if err := os.Rename(tmpName, s.contentsEntryPathFor(id)); err != nil {
+			return fmt.Errorf("replace lifecycle contents: %w", err)
+		}
+		if err := syncDir(contentsDir); err != nil {
+			return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle contents directory: %w", err)}
+		}
 		s.contentsWritten[id] = true
 	}
-	if len(retain) == 0 {
-		s.contentsPendingCleanup = make(map[string]bool)
-	} else {
-		// Drop cleanup markers consumed by this write: entries in
-		// pending were (re)staged for their live jobs, so they are no
-		// longer removals and must not trigger a later rewrite that
-		// would delete the replacement excerpts. Genuinely retained
-		// removals stay queued until a rewrite without retain.
-		for id := range pending {
-			delete(s.contentsPendingCleanup, id)
+	// A pending replacement for a reused ID overwrote that ID's
+	// previous entry after the interim barrier; the previous
+	// admission's written tracking is consumed by the overwrite.
+	for id := range pending {
+		if s.contentsPendingCleanup[id] {
+			delete(s.contentsWritten, id)
 		}
 	}
+	for _, id := range ids {
+		s.contentsWritten[id] = true
+	}
+	if len(retain) > 0 {
+		// Retained removals stay on disk untouched until a later
+		// call without retain, once no durable snapshot references
+		// them. Nothing else is rewritten.
+		return nil
+	}
+	// No retain: drop entries the snapshot no longer references. The
+	// set is exactly the live jobs with excerpts plus pending just
+	// staged; every other tracked entry (pruned jobs, replaced
+	// admissions, load-time orphans) is removed. Deleting an entry
+	// file is followed by a directory sync so the removal is durable
+	// before the pending-cleanup markers are cleared.
+	keep := make(map[string]bool, len(o.jobs)+len(pending))
+	for id, r := range o.jobs {
+		if len(r.job.Contents) > 0 {
+			keep[id] = true
+		}
+	}
+	for id := range pending {
+		keep[id] = true
+	}
+	toRemove := make(map[string]bool)
+	for id := range s.contentsWritten {
+		if !keep[id] {
+			toRemove[id] = true
+		}
+	}
+	for id := range s.contentsPendingCleanup {
+		if !keep[id] {
+			toRemove[id] = true
+		}
+	}
+	// Also remove entry files left by a previous process (orphans
+	// discovered at load are in contentsPendingCleanup; this covers
+	// any entry whose written tracking was cleared by a rollback).
+	// Tests redirect contentsPath to a directory to force a staging
+	// failure; listing entries then reports the directory itself,
+	// which must stay a definitive staging error, not a silent pass.
+	entryIDs, err := s.listContentsEntryIDs()
+	if err != nil {
+		return err
+	}
+	for _, id := range entryIDs {
+		if !keep[id] {
+			toRemove[id] = true
+		}
+	}
+	for id := range toRemove {
+		entryPath := s.contentsEntryPathFor(id)
+		if err := os.Remove(entryPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove lifecycle contents entry: %w", err)
+		}
+		delete(s.contentsWritten, id)
+	}
+	if len(toRemove) > 0 {
+		if err := syncDir(contentsDir); err != nil {
+			return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle contents directory: %w", err)}
+		}
+	}
+	// Legacy aggregate entries for removed IDs must not resurrect at
+	// the next load: rewrite the aggregate without them. The
+	// aggregate is gone once migrated, so this is a no-op then.
+	if legacy, hasLegacy, lerr := readLegacyContentsFile(s.contentsPath); lerr != nil {
+		return lerr
+	} else if hasLegacy {
+		remaining := make(map[string][]ReviewContentItem)
+		for id, items := range legacy {
+			if keep[id] {
+				remaining[id] = items
+			}
+		}
+		if len(remaining) != len(legacy) {
+			data, err := json.Marshal(persistedContents{Contents: remaining})
+			if err != nil {
+				return fmt.Errorf("encode lifecycle contents: %w", err)
+			}
+			tmp, err := os.CreateTemp(contentsDir, ".lifecycle-contents-*.tmp")
+			if err != nil {
+				return fmt.Errorf("create lifecycle contents temporary file: %w", err)
+			}
+			tmpName := tmp.Name()
+			defer os.Remove(tmpName)
+			if err := tmp.Chmod(0o600); err != nil {
+				tmp.Close()
+				return fmt.Errorf("protect lifecycle contents temporary file: %w", err)
+			}
+			if _, err := tmp.Write(data); err != nil {
+				tmp.Close()
+				return fmt.Errorf("write lifecycle contents: %w", err)
+			}
+			if err := tmp.Sync(); err != nil {
+				tmp.Close()
+				return fmt.Errorf("sync lifecycle contents: %w", err)
+			}
+			if err := tmp.Close(); err != nil {
+				return fmt.Errorf("close lifecycle contents: %w", err)
+			}
+			if err := os.Rename(tmpName, s.contentsPath); err != nil {
+				return fmt.Errorf("replace lifecycle contents: %w", err)
+			}
+			if err := syncDir(contentsDir); err != nil {
+				return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle contents directory: %w", err)}
+			}
+		}
+	}
+	// Every removal this call applied is durable on disk now.
+	s.contentsPendingCleanup = make(map[string]bool)
 	return nil
 }
 

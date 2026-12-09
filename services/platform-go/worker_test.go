@@ -126,6 +126,7 @@ func TestReviewRouteRejectsInvalidContents(t *testing.T) {
 		{"missing_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"content":"package a"}]}`},
 		{"non_string_content", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":7}]}`},
 		{"duplicate_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"main.go","content":"package main"},{"path":"main.go","content":"package main // second"}]}`},
+		{"null_contents", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":null}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -133,6 +134,25 @@ func TestReviewRouteRejectsInvalidContents(t *testing.T) {
 			rec := httptest.NewRecorder()
 			newHandler().ServeHTTP(rec, req)
 			assertErrorResponse(t, rec, http.StatusBadRequest)
+		})
+	}
+}
+
+func TestReviewRouteAcceptsOmittedAndEmptyContents(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"omitted", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`},
+		{"empty_array", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(tc.body))
+			rec := httptest.NewRecorder()
+			newHandler().ServeHTTP(rec, req)
+			if rec.Code != http.StatusAccepted {
+				t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+			}
 		})
 	}
 }
@@ -1234,11 +1254,8 @@ func TestPersistentContentsSidecarSurvivesRestartAndSkipsRewrites(t *testing.T) 
 		t.Fatal(err)
 	}
 	contentsPath := o.store.contentsPath
-	data, err := os.ReadFile(contentsPath)
-	if err != nil {
-		t.Fatalf("contents sidecar missing after submit: %v", err)
-	}
-	if !strings.Contains(string(data), "package main") {
+	data := readAllContentsForTest(t, contentsPath)
+	if !strings.Contains(data, "package main") {
 		t.Fatalf("contents sidecar missing excerpts: %s", data)
 	}
 	// The snapshot stays excerpt-free.
@@ -1253,11 +1270,8 @@ func TestPersistentContentsSidecarSurvivesRestartAndSkipsRewrites(t *testing.T) 
 	if _, _, err := o.Claim("job-1"); err != nil {
 		t.Fatal(err)
 	}
-	dataAfterClaim, err := os.ReadFile(contentsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(dataAfterClaim) != string(data) {
+	dataAfterClaim := readAllContentsForTest(t, contentsPath)
+	if dataAfterClaim != data {
 		t.Fatal("claim rewrote the contents sidecar")
 	}
 	// Restart without completion: queued contents and the fingerprint for
@@ -1301,8 +1315,8 @@ func TestPersistentLoadsSchemaOneSnapshotWithContents(t *testing.T) {
 	if !strings.Contains(string(snapshot), `"has_contents": true`) {
 		t.Fatalf("migrated snapshot missing has_contents: %s", snapshot)
 	}
-	if _, err := os.Stat(o.store.contentsPath); err != nil {
-		t.Fatalf("migration sidecar missing: %v", err)
+	if migrated := readAllContentsForTest(t, o.store.contentsPath); !strings.Contains(migrated, "package main") {
+		t.Fatalf("migration sidecar missing excerpts: %s", migrated)
 	}
 }
 
