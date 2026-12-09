@@ -86,6 +86,7 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         if not isinstance(contents, list) or len(contents) > 20:
             raise InvalidReviewJob("invalid contents")
         validated_contents = []
+        seen_paths: set[str] = set()
         total_content_chars = 0
         for item in contents:
             if not isinstance(item, dict) or set(item) != {"path", "content"}:
@@ -96,6 +97,9 @@ def validate_review_job(value: Any) -> dict[str, Any]:
             if not isinstance(content, str) or len(content) > MAX_CONTENT_CHARS_PER_FILE:
                 raise InvalidReviewJob("invalid contents")
             total_content_chars += len(content)
+            if path in seen_paths:
+                raise InvalidReviewJob("duplicate contents path")
+            seen_paths.add(path)
             validated_contents.append({"path": path, "content": content})
         if total_content_chars > MAX_CONTENT_CHARS_TOTAL:
             raise InvalidReviewJob("contents exceed aggregate character limit")

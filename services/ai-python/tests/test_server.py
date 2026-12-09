@@ -132,6 +132,24 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(payload, {"error": "invalid review job"})
         self.assertEqual(provider_calls, [])
 
+    def test_duplicate_contents_paths_are_rejected_at_acceptance(self):
+        job = {
+            **VALID_JOB,
+            "job_id": "dup-paths",
+            "contents": [
+                {"path": "a.py", "content": "x = 1\n"},
+                {"path": "a.py", "content": "y = 2\n"},
+            ],
+        }
+        with self.assertRaises(ValueError):
+            validate_review_job(job)
+        body = json.dumps(job).encode()
+        status, payload = self.request(
+            "POST", "/v1/analyze", body, {"Content-Length": str(len(body))}
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload, {"error": "invalid review job"})
+
     def test_aggregate_content_limit_boundary_is_accepted(self):
         # Exactly 100000 total chars stays valid.
         job = {

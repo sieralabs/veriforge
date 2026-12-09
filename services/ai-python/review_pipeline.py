@@ -64,19 +64,13 @@ _SENSITIVE_KEY = re.compile(
     r"(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|"
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
-_SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?i)([\"']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|"
-    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
-    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
-)
+_SENSITIVE_ASSIGNMENT = re.compile('(?i)(["\\\']?\\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\\b["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[\\s\\S])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[\\s\\S])*?\'\'\'|"""[\\s\\S]*\\Z|\'\'\'[\\s\\S]*\\Z|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|[^\\s;]+)')
 _DIGEST_AUTHORIZATION = re.compile(
     r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
     r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
     r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
 )
-_AUTHORIZATION = re.compile(
-    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?:(?:bearer|basic|token|negotiate|oauth)\s+)?[^\s,;}]+)'''
-)
+_AUTHORIZATION = re.compile('(?i)(["\\\']?\\bauthorization["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[\\s\\S])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[\\s\\S])*?\'\'\'|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|(?:(?:bearer|basic|token|negotiate|oauth)\\s+)?[^\\s,;}]+)')
 # A bearer-like credential is one contiguous non-whitespace value. It may be
 # embedded in a diagnostic label (for example, ``api_bearer``), so no leading
 # word boundary is required; punctuation remains part of the opaque value.
@@ -97,14 +91,30 @@ def redact_sensitive(value: Any) -> Any:
     if isinstance(value, str):
         def mask_authorization(match: re.Match[str]) -> str:
             prefix, credential = match.groups()
+            if credential[:3] in {'"""', "'''"}:
+                inner = credential[3:-3] if len(credential) >= 6 and credential[-3:] == credential[:3] else credential[3:]
+                return f"{prefix}{credential[:3]}[REDACTED]{"\n" * inner.count("\n")}{credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ''}"
             if credential[:1] in {"\"", "'"} and credential[-1:] == credential[:1]:
-                return f"{prefix}{credential[:1]}[REDACTED]{credential[:1]}"
-            return f"{prefix}[REDACTED]"
+                return f"{prefix}{credential[:1]}[REDACTED]{"\n" * credential.count("\n")}{credential[:1]}"
+            return f"{prefix}[REDACTED]{"\n" * credential.count("\n")}"
+
+        def mask_assignment(match: re.Match[str]) -> str:
+            # Preserve every newline inside the masked value so redaction
+            # never collapses lines: excerpt line numbers (finding B).
+            # Triple-quoted values keep their quotes and inner newlines
+            # (finding A); single-quoted values keep inner newlines too.
+            prefix, credential = match.groups()
+            newlines = "\n" * credential.count("\n")
+            if credential[:3] in {'"""', "'''"}:
+                closing = credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ""
+                tail = closing if closing else ("x" if newlines and not credential.endswith("\n") else "")
+                return f"{prefix}{credential[:3]}[REDACTED]{newlines}{tail}"
+            return f"{prefix}[REDACTED]{newlines}"
 
         result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
         result = _AUTHORIZATION.sub(mask_authorization, result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
-        return _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
+        return _SENSITIVE_ASSIGNMENT.sub(mask_assignment, result)
     return value
 
 
@@ -153,45 +163,87 @@ class ReviewPipeline:
         # model_status="skipped" (see run()).
         self._model_configured = adapter is not None
         self._inflight_lock = threading.Lock()
-        self._inflight_jobs: set[str] = set()
+        self._inflight_jobs: set[tuple[str, str, str, str]] = set()
+
+    def _guard_key(self, job: Mapping[str, Any]) -> tuple[str, str, str, str]:
+        """Scope the in-flight marker beyond the raw job_id (finding D).
+
+        Two distinct requests that merely reuse a job_id (different
+        repository, commit, or contents) must not block each other, and
+        the deterministic fallback must never be blocked by a provider
+        attempt. The key binds job_id to repository, commit_sha and a
+        digest of the supplied contents, so only a retry of the *same*
+        request collides; see _guarded_attempt.
+        """
+        import hashlib
+
+        contents = job.get("contents") or []
+        try:
+            digest = hashlib.sha256(repr(contents).encode("utf-8", "surrogatepass")).hexdigest()
+        except Exception:
+            digest = "unhashable-contents"
+        return (
+            str(job.get("job_id", "")),
+            str(job.get("repository", "")),
+            str(job.get("commit_sha", "")),
+            digest,
+        )
 
     def _guarded_attempt(self, adapter: ReviewModelAdapter, job: Mapping[str, Any]) -> list[dict[str, Any]]:
-        """Run one provider attempt, refusing duplicates while one is outstanding.
+        """Run one attempt, refusing duplicates while one is outstanding.
 
-        The per-job marker is held for the whole attempt, including while
-        the bounded wait below elapses, so a second attempt for the same
-        job cannot start concurrently. A slow attempt is abandoned by the
-        timeout rather than joined forever; its marker is released only
-        when the worker finishes, and the worker is a daemon so it cannot
-        block shutdown. Pairs with the adapter socket timeout (F3/F7):
-        urlopen(timeout=...) aborts a stalled socket attempt instead of
-        lingering, keeping outstanding provider work bounded.
+        The per-request marker is held until the provider worker truly
+        finishes (finding C): on a pipeline timeout the caller stops
+        waiting, but the marker stays held and the worker releases it in
+        its own finally block, so a retry cannot overlap a still-running
+        attempt. The deterministic fallback is never guarded (finding D):
+        it does no provider work, so it always returns promptly even
+        while a distinct request holds its provider marker.
         """
-        job_id = str(job.get("job_id", ""))
+        if isinstance(adapter, DeterministicFallbackAdapter):
+            return self._call_with_timeout(adapter, job, guard_key=None)
+        key = self._guard_key(job)
         with self._inflight_lock:
-            if job_id in self._inflight_jobs:
+            if key in self._inflight_jobs:
                 raise AttemptInFlightError()
-            self._inflight_jobs.add(job_id)
-        try:
-            return self._call_with_timeout(adapter, job)
-        finally:
-            with self._inflight_lock:
-                self._inflight_jobs.discard(job_id)
+            self._inflight_jobs.add(key)
+        return self._call_with_timeout(adapter, job, guard_key=key)
 
-    def _call_with_timeout(self, adapter: ReviewModelAdapter, job: Mapping[str, Any]) -> list[dict[str, Any]]:
+    def _release_inflight(self, key: tuple[str, str, str, str]) -> None:
+        with self._inflight_lock:
+            self._inflight_jobs.discard(key)
+
+    def _call_with_timeout(
+        self,
+        adapter: ReviewModelAdapter,
+        job: Mapping[str, Any],
+        *,
+        guard_key: tuple[str, str, str, str] | None = None,
+    ) -> list[dict[str, Any]]:
         result_queue: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
 
         def invoke() -> None:
             try:
                 result_queue.put((True, adapter.review(dict(job))))
-            except BaseException as exc:
-                result_queue.put((False, exc))
+            except BaseException as exc:  # noqa: BLE001 - worker boundary
+                try:
+                    result_queue.put((False, exc))
+                except Exception:
+                    pass
+            finally:
+                # Marker release lives with the worker (finding C): it
+                # stays held past a caller-side timeout until the
+                # provider call actually finishes.
+                if guard_key is not None:
+                    self._release_inflight(guard_key)
 
         # Keep the provider socket timeout at or below the pipeline budget:
         # urlopen(timeout=...) aborts a stalled attempt at the socket layer,
         # so outstanding provider work is bounded even without a thread kill.
         request_timeout = getattr(adapter, "request_timeout_seconds", None)
         if request_timeout is not None and not request_timeout <= self.config.timeout_seconds:
+            if guard_key is not None:
+                self._release_inflight(guard_key)
             raise ModelAdapterError(
                 "adapter_config_error",
                 "model request timeout exceeds pipeline timeout",
@@ -200,7 +252,12 @@ class ReviewPipeline:
 
         # A daemon worker prevents an uncooperative provider from blocking process exit.
         worker = threading.Thread(target=invoke, name="veriforge-adapter", daemon=True)
-        worker.start()
+        try:
+            worker.start()
+        except BaseException:
+            if guard_key is not None:
+                self._release_inflight(guard_key)
+            raise
         try:
             ok, result = result_queue.get(timeout=self.config.timeout_seconds)
         except queue.Empty as exc:
@@ -218,8 +275,15 @@ class ReviewPipeline:
         attempts = self.config.max_retries + 1
         last_error: ModelAdapterError | None = None
         # model_status distinguishes a model review from the deterministic
-        # fallback: skipped when no model adapter is configured, failed
-        # when a configured adapter was attempted and the fallback was used.
+        # fallback: skipped when no model adapter is configured or the job
+        # has no excerpts (no provider request is sent), failed when a
+        # configured adapter was attempted and the fallback was used.
+        _contents = job.get("contents")
+        _empty = _contents is None or _contents == [] or _contents == ()
+        # Only the real Ember adapter returns [] early for empty contents
+        # without sending a request; other adapters (tests, deterministic)
+        # keep their existing reviewed/skipped semantics for such jobs.
+        _ember_empty = _empty and type(self.adapter).__name__ == "EmberModelAdapter"
         model_status = "skipped" if not self._model_configured else "failed"
         for attempt in range(attempts):
             try:
@@ -228,7 +292,7 @@ class ReviewPipeline:
                     "job_id": job["job_id"],
                     "status": "completed",
                     "findings": findings,
-                    "model_status": model_status if not self._model_configured else "reviewed",
+                    "model_status": "skipped" if _ember_empty else (model_status if not self._model_configured else "reviewed"),
                 }
             except ModelAdapterError as exc:
                 last_error = exc
@@ -245,7 +309,7 @@ class ReviewPipeline:
                 "job_id": job["job_id"],
                 "status": "completed",
                 "findings": findings,
-                "model_status": model_status,
+                "model_status": "skipped" if _ember_empty else model_status,
             }
         except Exception:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")

@@ -44,6 +44,7 @@ SERVICE_ENV = {
         }]),
     },
     "security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"},
+    "ai": {"VERIFORGE_AI_MODEL_API_KEY": ""},
 }
 
 
@@ -306,7 +307,7 @@ class ServiceSmokeTests(unittest.TestCase):
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
-                    env={**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name], "GOTOOLCHAIN": "auto"},
+                    env={k: v for k, v in {**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name], "GOTOOLCHAIN": "auto"}.items() if not (name == "ai" and k == "VERIFORGE_AI_MODEL_API_KEY")},
                     stdout=subprocess.DEVNULL,
                     stderr=stderr,
                     start_new_session=True,

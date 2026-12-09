@@ -214,6 +214,7 @@ def _validated_contents(value: Any) -> list[dict[str, str]]:
     if not isinstance(value, list) or len(value) > MAX_FILES:
         raise ModelAdapterError("invalid_input", "invalid contents", retryable=False)
     total = 0
+    seen: set[str] = set()
     validated: list[dict[str, str]] = []
     for item in value:
         if not isinstance(item, dict) or set(item) != {"path", "content"}:
@@ -228,6 +229,9 @@ def _validated_contents(value: Any) -> list[dict[str, str]]:
         ):
             raise ModelAdapterError("invalid_input", "invalid contents", retryable=False)
         total += len(content)
+        if path in seen:
+            raise ModelAdapterError("invalid_input", "invalid contents", retryable=False)
+        seen.add(path)
         if total > MAX_TOTAL_CHARS:
             raise ModelAdapterError("invalid_input", "invalid contents", retryable=False)
         validated.append({"path": path, "content": content})
