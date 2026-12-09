@@ -24,6 +24,11 @@ const (
 	maxReviewContents         = 20
 	maxReviewContentPathChars = 512
 	maxReviewContentChars     = 50000
+	// maxReviewTotalContentChars is the aggregate budget shared with the AI
+	// service (MAX_TOTAL_CHARS in ai-python model_adapter.py: 100,000).
+	// Enforcing it at admission prevents accepted jobs that the model
+	// adapter would reject before analysis.
+	maxReviewTotalContentChars = 100000
 )
 
 var platformMetrics = NewMetrics()
@@ -100,6 +105,12 @@ type reviewRecord struct {
 	generation        uint64
 	updatedAt         time.Time
 	durabilityPending bool
+	// Pending finish outcome preserved after a persistence failure, so the
+	// worker can retry saving it (without rerunning analysis) once storage
+	// recovers. pendingState is empty when nothing is pending.
+	pendingState      JobState
+	pendingFindings   []ReviewFinding
+	pendingGeneration uint64
 }
 type Orchestrator struct {
 	mu               sync.RWMutex
@@ -415,12 +426,18 @@ func validateReviewJob(job ReviewJob) error {
 	if len(job.Contents) > maxReviewContents {
 		return errors.New("contents must contain at most 20 items")
 	}
+	totalContentChars := 0
 	for _, item := range job.Contents {
 		if pathLength := utf8.RuneCountInString(item.Path); pathLength < 1 || pathLength > maxReviewContentPathChars {
 			return errors.New("contents path must be between 1 and 512 characters")
 		}
-		if utf8.RuneCountInString(item.Content) > maxReviewContentChars {
+		contentChars := utf8.RuneCountInString(item.Content)
+		if contentChars > maxReviewContentChars {
 			return errors.New("contents content must be at most 50000 characters")
+		}
+		totalContentChars += contentChars
+		if totalContentChars > maxReviewTotalContentChars {
+			return errors.New("contents total must be at most 100000 characters")
 		}
 	}
 	return nil
@@ -737,7 +754,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("platform lifecycle configuration error: %v", err)
 	}
-	newReviewWorker(orchestrator, aiAnalyzeURLFromEnv()).start()
+	newReviewWorkerFromEnv(orchestrator).start()
 	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestrator(orchestrator, authorizer), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())

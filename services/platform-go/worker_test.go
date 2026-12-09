@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -576,4 +578,342 @@ func composeBlock(compose, header string) string {
 		}
 	}
 	return rest[:end]
+}
+
+// --- Finding 1: aggregate content budget ---
+
+func TestValidateReviewJobAggregateContentLimit(t *testing.T) {
+	base := func() ReviewJob {
+		return ReviewJob{JobID: "job-agg", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
+	}
+	// Just above the shared 100,000-character aggregate budget: three files
+	// of 34,000 characters each pass every per-file limit but must be
+	// rejected at admission, otherwise the AI adapter rejects them before
+	// analysis and the review silently completes with no findings.
+	above := base()
+	for _, path := range []string{"a.go", "b.go", "c.go"} {
+		above.Contents = append(above.Contents, ReviewContentItem{Path: path, Content: strings.Repeat("x", 34000)})
+	}
+	if err := validateReviewJob(above); err == nil {
+		t.Fatal("contents totaling 102000 chars must be rejected at admission")
+	}
+
+	// Exactly at the budget stays valid.
+	atLimit := base()
+	for _, path := range []string{"a.go", "b.go", "c.go", "d.go"} {
+		atLimit.Contents = append(atLimit.Contents, ReviewContentItem{Path: path, Content: strings.Repeat("x", 25000)})
+	}
+	if err := validateReviewJob(atLimit); err != nil {
+		t.Fatalf("contents totaling exactly 100000 chars must stay valid: %v", err)
+	}
+
+	// One character over the budget is rejected.
+	justOver := base()
+	justOver.Contents = []ReviewContentItem{
+		{Path: "a.go", Content: strings.Repeat("x", 50000)},
+		{Path: "b.go", Content: strings.Repeat("x", 50000)},
+		{Path: "c.go", Content: "x"},
+	}
+	if err := validateReviewJob(justOver); err == nil {
+		t.Fatal("contents totaling 100001 chars must be rejected")
+	}
+}
+
+func TestReviewRouteRejectsAggregateOverLimit(t *testing.T) {
+	var sb strings.Builder
+	sb.WriteString(`{"job_id":"job-agg","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[`)
+	for i, path := range []string{"a.go", "b.go", "c.go"} {
+		if i > 0 {
+			sb.WriteString(",")
+		}
+		sb.WriteString(`{"path":"` + path + `","content":"` + strings.Repeat("x", 34000) + `"}`)
+	}
+	sb.WriteString(`]}`)
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(sb.String()))
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+}
+
+// --- Finding 2: coordinated timeout covers slow provider responses ---
+
+func TestReviewWorkerCompletesSlowProviderResponse(t *testing.T) {
+	// The AI service budget is 60s per attempt with one retry; the default
+	// worker HTTP timeout (defaultWorkerHTTPTimeout) must exceed that, and
+	// a response slower than the old 15s cutoff must still complete. The
+	// test uses a short absolute delay with a client timeout comfortably
+	// above it, so it stays fast while proving >15s-class latency works by
+	// construction (timeout > delay > old cutoff proportion is covered by
+	// TestDefaultWorkerTimeoutCoversAIBudgets).
+	if defaultWorkerHTTPTimeout <= 125*time.Second {
+		t.Fatalf("default worker timeout = %v; must cover two 60s AI attempts plus headroom", defaultWorkerHTTPTimeout)
+	}
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(1200 * time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(workerTestFindingsJSON))
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	// Timeout comfortably above the artificial delay, with the production
+	// default also above it: a worker stuck at the old 15s would still pass
+	// this delay, so the default-value assertion above is what pins the fix.
+	w := newReviewWorkerWithTimeout(o, ai.URL+"/v1/analyze", time.Millisecond, 10*time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.run(ctx)
+
+	result := waitForStatus(t, o, "job-1", StateCompleted)
+	if len(result.Findings) != 2 {
+		t.Fatalf("slow response findings = %#v; want 2", result.Findings)
+	}
+	if attempts, _ := o.Attempts("job-1"); attempts != 1 {
+		t.Fatalf("attempts = %d; want 1 (no timeout retry)", attempts)
+	}
+}
+
+func TestDefaultWorkerTimeoutCoversAIBudgets(t *testing.T) {
+	// AI service: PipelineConfig(timeout_seconds=60, max_retries=1) in
+	// server.py, provider timeout 45s default in model_adapter.py. The
+	// platform deadline must cover attempt(s) end to end.
+	if defaultWorkerHTTPTimeout < 120*time.Second {
+		t.Fatalf("defaultWorkerHTTPTimeout = %v; want >= 120s to cover 2 x 60s AI attempts", defaultWorkerHTTPTimeout)
+	}
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "90s")
+	if got := workerHTTPTimeoutFromEnv(); got != 90*time.Second {
+		t.Fatalf("env timeout override = %v; want 90s", got)
+	}
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "not-a-duration")
+	if got := workerHTTPTimeoutFromEnv(); got != defaultWorkerHTTPTimeout {
+		t.Fatalf("invalid env timeout = %v; want default %v", got, defaultWorkerHTTPTimeout)
+	}
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "")
+	if got := workerHTTPTimeoutFromEnv(); got != defaultWorkerHTTPTimeout {
+		t.Fatalf("empty env timeout = %v; want default %v", got, defaultWorkerHTTPTimeout)
+	}
+	w := newReviewWorkerFromEnv(NewOrchestrator(RetryPolicy{MaxAttempts: 1}))
+	if w.client.Timeout != defaultWorkerHTTPTimeout {
+		t.Fatalf("prod worker client timeout = %v; want %v", w.client.Timeout, defaultWorkerHTTPTimeout)
+	}
+	if w.analyzeURL != defaultAIAnalyzeURL {
+		t.Fatalf("prod worker analyze URL = %q; want %q", w.analyzeURL, defaultAIAnalyzeURL)
+	}
+}
+
+// --- Finding 3: write failure then recovery without rerunning analysis ---
+
+func TestReviewWorkerRecoversAfterSnapshotWriteFailure(t *testing.T) {
+	var calls atomic.Int32
+	var orch *Orchestrator
+	var badPath string
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		// Analysis succeeded; break the completion save that follows
+		// (definite pre-replacement failure: snapshot path is a directory,
+		// so Rename fails, mirroring a full/read-only filesystem).
+		if orch != nil {
+			orch.store.path = badPath
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(workerTestFindingsJSON))
+	}))
+	defer ai.Close()
+
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	orch = o
+	badPath = t.TempDir()
+	if _, _, err := o.Submit(testJob(), "recover-key"); err != nil {
+		t.Fatal(err)
+	}
+	goodPath := o.store.path
+
+	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.run(ctx)
+
+	// Analysis runs once; the completed outcome cannot be persisted, so
+	// the job must not be lost in running: it stays running with a
+	// preserved pending outcome, and no second analysis happens.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if calls.Load() >= 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("worker never called the AI service")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if result, ok := o.Get("job-1"); !ok || result.Status == StateCompleted {
+		t.Fatalf("job must not report completed before its outcome persists: %#v ok=%v", result, ok)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("ai calls before recovery = %d; want 1", got)
+	}
+
+	// Storage recovers (space freed / path fixed): the same worker, without
+	// a restart and without rerunning analysis, persists the outcome.
+	o.store.path = goodPath
+	result := waitForStatus(t, o, "job-1", StateCompleted)
+	if len(result.Findings) != 2 {
+		t.Fatalf("recovered findings = %#v; want 2", result.Findings)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("ai calls after recovery = %d; want 1 (analysis must not rerun)", got)
+	}
+	if attempts, _ := o.Attempts("job-1"); attempts != 1 {
+		t.Fatalf("attempts = %d; want 1", attempts)
+	}
+	cancel()
+
+	// The recovered outcome is durable.
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := recovered.Get("job-1"); !ok || result.Status != StateCompleted || len(result.Findings) != 2 {
+		t.Fatalf("durable recovered result = %#v ok=%v", result, ok)
+	}
+}
+
+// --- Finding 4: queued jobs survive retention window ---
+
+func TestMemoryRetentionKeepsQueuedAndRunningJobs(t *testing.T) {
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	o := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 3}, 100, time.Minute)
+	o.clock = func() time.Time { return now }
+
+	queued := testJob()
+	queued.JobID = "job-queued"
+	if _, _, err := o.Submit(queued, ""); err != nil {
+		t.Fatal(err)
+	}
+	running := testJob()
+	running.JobID = "job-running"
+	if _, _, err := o.Submit(running, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Transition(running.JobID, StateRunning); err != nil {
+		t.Fatal(err)
+	}
+	done := testJob()
+	done.JobID = "job-done"
+	if _, _, err := o.Submit(done, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Transition(done.JobID, StateRunning); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Transition(done.JobID, StateCompleted); err != nil {
+		t.Fatal(err)
+	}
+
+	// Well past the retention window: terminal records expire, accepted
+	// queued/running work must not vanish before it can run.
+	now = now.Add(time.Hour)
+	if _, ok := o.Get(queued.JobID); !ok {
+		t.Fatal("queued job vanished through retention cleanup")
+	}
+	if _, ok := o.Get(running.JobID); !ok {
+		t.Fatal("running job vanished through retention cleanup")
+	}
+	if _, ok := o.Get(done.JobID); ok {
+		t.Fatal("terminal job should still expire after retention")
+	}
+
+	// The queued job is still claimable by the worker scheduler.
+	if _, ok := o.claimNextQueued(); !ok {
+		t.Fatal("retained queued job was not claimable")
+	}
+}
+
+func TestClaimNextQueuedDoesNotPruneWaitingJob(t *testing.T) {
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	o := NewBoundedOrchestrator(RetryPolicy{}, 100, time.Minute)
+	o.clock = func() time.Time { return now }
+	job := testJob()
+	if _, _, err := o.Submit(job, ""); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Hour)
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("claimNextQueued deleted the waiting job through retention cleanup")
+	}
+	if claimed.job.JobID != job.JobID {
+		t.Fatalf("claimed job = %q; want %q", claimed.job.JobID, job.JobID)
+	}
+}
+
+// --- Finding 5: log injection through job IDs ---
+
+func TestSanitizeJobIDForLog(t *testing.T) {
+	cases := map[string]string{
+		"job-1\nforged log line":   `job-1\nforged log line`,
+		"job-1\r\nforged log line": `job-1\r\nforged log line`,
+		"plain-id_123":             "plain-id_123",
+		"tab\tsep":                 `tab\tsep`,
+		"ctrl\x01\x7f":             `ctrl\x01\x7f`,
+		"unicode-✓":                "unicode-✓",
+	}
+	for in, want := range cases {
+		if got := sanitizeJobIDForLog(in); got != want {
+			t.Fatalf("sanitize(%q) = %q; want %q", in, got, want)
+		}
+		if strings.ContainsAny(sanitizeJobIDForLog(in), "\r\n") {
+			t.Fatalf("sanitize(%q) still contains a line break: %q", in, sanitizeJobIDForLog(in))
+		}
+	}
+}
+
+func TestWorkerLogEscapesJobIDNewlines(t *testing.T) {
+	// A cancelled-during-analysis job logs its caller-supplied ID; the log
+	// entry must stay on one line even when the ID contains a newline.
+	job := testJob()
+	job.JobID = "evil\nforged log entry"
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
+	if _, _, err := o.Submit(job, ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job was not claimed")
+	}
+	if err := o.Cancel(job.JobID); err != nil {
+		t.Fatal(err)
+	}
+
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	defer log.SetOutput(prev)
+
+	w := newWorkerTestWorker(o, "http://127.0.0.1:1/v1/analyze")
+	w.runClaimed(context.Background(), claimed)
+
+	out := buf.String()
+	if out == "" {
+		t.Fatal("expected a log line for the cancelled-during-analysis outcome")
+	}
+	if strings.Contains(out, "\nforged") || strings.Contains(out, "job evil\n") {
+		t.Fatalf("job ID forged a new log line:\n%s", out)
+	}
+	if !strings.Contains(out, `evil\nforged log entry`) {
+		t.Fatalf("log output missing escaped job ID:\n%s", out)
+	}
+	if n := strings.Count(strings.TrimRight(out, "\n"), "\n"); n != 0 {
+		t.Fatalf("log entry spanned %d extra lines:\n%s", n, out)
+	}
 }

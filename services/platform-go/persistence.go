@@ -218,10 +218,15 @@ func (o *Orchestrator) pruneLocked() bool {
 	if o.memoryRetention <= 0 {
 		return false
 	}
+	// Age-based eviction applies only to terminal records. Queued and
+	// running jobs are accepted work: deleting them on a poll would lose
+	// reviews that have not run yet. They are bounded instead by the
+	// admission capacity in admissionCapacityLocked, which only evicts
+	// terminal records.
 	pruned := false
 	cutoff := o.now().Add(-o.memoryRetention)
 	for id, r := range o.jobs {
-		if !r.updatedAt.After(cutoff) {
+		if o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 			pruned = true
 			o.removeRecordLocked(id, r)
 		}
@@ -379,6 +384,7 @@ func cloneRecord(r *reviewRecord) *reviewRecord {
 	c := *r
 	c.job = cloneReviewJob(r.job)
 	c.findings = cloneFindings(r.findings)
+	c.pendingFindings = cloneFindings(r.pendingFindings)
 	return &c
 }
 func cloneMap(in map[string]string) map[string]string {

@@ -18,8 +18,16 @@ const defaultAIAnalyzeURL = "http://ai:8090/v1/analyze"
 
 const (
 	defaultWorkerPollInterval = time.Second
-	defaultWorkerHTTPTimeout  = 15 * time.Second
-	maxAIResponseBytes        = 1 << 20
+	// End-to-end budget for one analyze call. The AI service allows a
+	// 60-second budget per adapter attempt (server.py PipelineConfig) with
+	// one provider retry (max_retries=1), and each provider call allows
+	// 45 seconds by default (model_adapter.py), so a valid slow response
+	// can arrive well after 15 seconds. The worker timeout is the
+	// coordinated deadline for the whole HTTP call: two 60-second
+	// attempts plus headroom, overridable with
+	// VERIFORGE_AI_ANALYZE_TIMEOUT.
+	defaultWorkerHTTPTimeout = 135 * time.Second
+	maxAIResponseBytes       = 1 << 20
 )
 
 var validFindingSeverities = map[string]bool{
@@ -37,6 +45,19 @@ type reviewWorker struct {
 	client       *http.Client
 	analyzeURL   string
 	pollInterval time.Duration
+	// pendingFinish retries persistence of a finished outcome whose save
+	// failed before snapshot replacement; see retryPendingFinish.
+	pendingFinish *pendingFinish
+}
+
+// pendingFinish is a finished outcome (completed findings or a failure
+// outcome) whose durable save failed. It is retried without rerunning
+// analysis; finishClaimed rejects it if the generation token went stale
+// (job cancelled or already retried).
+type pendingFinish struct {
+	claimed  claimedJob
+	final    JobState
+	findings []ReviewFinding
 }
 
 // newReviewWorker builds a worker that POSTs to analyzeURL. timeout separate
@@ -70,6 +91,51 @@ func aiAnalyzeURLFromEnv() string {
 	return defaultAIAnalyzeURL
 }
 
+// workerHTTPTimeoutFromEnv returns the coordinated end-to-end analyze
+// deadline (VERIFORGE_AI_ANALYZE_TIMEOUT), falling back to the default when
+// unset or invalid. The default covers the AI service's per-attempt budget
+// (60s) multiplied by its retry count (one retry) plus headroom.
+func workerHTTPTimeoutFromEnv() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_ANALYZE_TIMEOUT"))
+	if raw == "" {
+		return defaultWorkerHTTPTimeout
+	}
+	parsed, err := time.ParseDuration(raw)
+	if err != nil || parsed <= 0 {
+		return defaultWorkerHTTPTimeout
+	}
+	return parsed
+}
+
+// newReviewWorkerFromEnv builds the production worker from the environment.
+func newReviewWorkerFromEnv(o *Orchestrator) *reviewWorker {
+	return newReviewWorkerWithTimeout(o, aiAnalyzeURLFromEnv(), defaultWorkerPollInterval, workerHTTPTimeoutFromEnv())
+}
+
+// sanitizeJobIDForLog escapes CR/LF (and other control characters) so a
+// caller-supplied job ID cannot forge additional log lines.
+func sanitizeJobIDForLog(jobID string) string {
+	var b strings.Builder
+	b.Grow(len(jobID))
+	for _, r := range jobID {
+		switch r {
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			if r < 0x20 || r == 0x7f {
+				fmt.Fprintf(&b, `\x%02x`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	return b.String()
+}
+
 func (w *reviewWorker) start() {
 	go func() {
 		w.run(context.Background())
@@ -92,12 +158,65 @@ func (w *reviewWorker) run(ctx context.Context) {
 // processOnce claims and runs at most one queued job. It returns true if a
 // job was claimed, false when no queued job was available.
 func (w *reviewWorker) processOnce(ctx context.Context) bool {
+	if w.retryPendingFinish() {
+		return true
+	}
+	if w.orchestrator.retryPendingFinishes() {
+		return true
+	}
 	claimed, ok := w.orchestrator.claimNextQueued()
 	if !ok {
 		return false
 	}
 	w.runClaimed(ctx, claimed)
 	return true
+}
+
+// retryPendingFinish retries saving a finished outcome that previously
+// failed to persist, without rerunning analysis. It returns true when a
+// delivery attempt was made (success or definitive rejection), so the
+// caller should not claim new work in the same tick.
+func (w *reviewWorker) retryPendingFinish() bool {
+	if w.pendingFinish == nil {
+		return false
+	}
+	pending := w.pendingFinish
+	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings)
+	if err == nil {
+		w.pendingFinish = nil
+		return true
+	}
+	if !isPersistenceFailure(err) {
+		// Definitive rejection (stale generation, cancelled, missing):
+		// drop the outcome instead of retrying forever.
+		log.Printf("veriforge platform: dropping undeliverable outcome for job %s: %v", sanitizeJobIDForLog(pending.claimed.job.JobID), err)
+		w.pendingFinish = nil
+		return true
+	}
+	// Still failing to persist; keep the outcome for the next tick.
+	return true
+}
+
+// isPersistenceFailure reports whether err is a save failure that may
+// succeed once storage recovers, as opposed to a definitive rejection.
+func isPersistenceFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	if isUncertainPersistence(err) {
+		return true
+	}
+	msg := err.Error()
+	for _, marker := range []string{
+		"lifecycle snapshot", "temporary file", "snapshot file", "directory",
+		"no space left", "disk quota", "input/output error", "permission denied",
+		"is a directory", "not a directory", "read-only file system",
+	} {
+		if strings.Contains(msg, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *reviewWorker) runClaimed(ctx context.Context, claimed claimedJob) {
@@ -111,14 +230,29 @@ func (w *reviewWorker) runClaimed(ctx context.Context, claimed claimedJob) {
 		return
 	}
 	if err := w.orchestrator.completeClaimed(claimed, findings); err != nil {
-		log.Printf("veriforge platform: could not complete job %s: %v", claimed.job.JobID, err)
+		log.Printf("veriforge platform: could not complete job %s: %v", sanitizeJobIDForLog(claimed.job.JobID), err)
+		if w.orchestrator.hasPendingOutcome(claimed) {
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(findings)}
+		}
 	}
 }
 
 func (w *reviewWorker) failClaimed(claimed claimedJob, cause error) {
 	if err := w.orchestrator.failClaimed(claimed); err != nil {
-		log.Printf("veriforge platform: could not fail job %s after %v: %v", claimed.job.JobID, cause, err)
+		log.Printf("veriforge platform: could not fail job %s after %v: %v", sanitizeJobIDForLog(claimed.job.JobID), cause, err)
+		if w.orchestrator.hasPendingOutcome(claimed) {
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateFailed}
+		}
 	}
+}
+
+// finishWithOutcome applies a finish outcome, preferring a preserved
+// pending outcome on the record when one exists for this generation.
+func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding) error {
+	if finalState == StateCompleted {
+		return w.orchestrator.completeClaimed(claimed, findings)
+	}
+	return w.orchestrator.failClaimed(claimed)
 }
 
 // analyze POSTs the full job (including contents) to the AI service and
@@ -302,6 +436,14 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 	if !ok {
 		return errors.New("job not found")
 	}
+	if r.pendingState != "" && r.pendingGeneration == claimed.generation {
+		// A previous attempt already computed this outcome but failed to
+		// persist it. Re-apply the preserved outcome (analysis is not rerun).
+		finalState = r.pendingState
+		if finalState == StateCompleted {
+			findings = cloneFindings(r.pendingFindings)
+		}
+	}
 	if r.state != StateRunning || r.generation != claimed.generation {
 		return errors.New("stale generation token")
 	}
@@ -316,6 +458,9 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 	} else {
 		r.state = StateFailed
 	}
+	r.pendingState = ""
+	r.pendingFindings = nil
+	r.pendingGeneration = 0
 	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
@@ -323,8 +468,66 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 			r.durabilityPending = true
 		} else {
 			o.restoreState(previous)
+			// Preserve the pending outcome on the restored record so a
+			// later retry can persist it without rerunning analysis.
+			// The generation token still guards against stale or
+			// cancelled work.
+			if restored, ok := o.jobs[claimed.storageID]; ok && restored.state == StateRunning && restored.generation == claimed.generation {
+				restored.pendingState = finalState
+				restored.pendingFindings = cloneFindings(findings)
+				restored.pendingGeneration = claimed.generation
+			}
 		}
 		return err
 	}
 	return nil
+}
+
+// hasPendingOutcome reports whether a finished outcome for this claim is
+// preserved on the record after a persistence failure.
+func (o *Orchestrator) hasPendingOutcome(claimed claimedJob) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	r, ok := o.jobs[claimed.storageID]
+	return ok && r.pendingState != "" && r.pendingGeneration == claimed.generation
+}
+
+// retryPendingFinishes persists preserved finish outcomes whose earlier
+// save failed, without rerunning analysis. It returns true if any outcome
+// is still awaiting persistence (or was just delivered this call), so the
+// worker should tick again before claiming new work.
+func (o *Orchestrator) retryPendingFinishes() bool {
+	o.mu.Lock()
+	var targetID string
+	var target claimedJob
+	var state JobState
+	var findings []ReviewFinding
+	for id, r := range o.jobs {
+		if r.pendingState != "" && r.state == StateRunning && r.generation == r.pendingGeneration {
+			targetID = id
+			target = claimedJob{storageID: id, job: cloneReviewJob(r.job), generation: r.pendingGeneration}
+			state, findings = r.pendingState, cloneFindings(r.pendingFindings)
+			break
+		}
+	}
+	o.mu.Unlock()
+	if targetID == "" {
+		return false
+	}
+	if err := o.finishClaimed(target, state, findings); err != nil {
+		if isPersistenceFailure(err) {
+			return true
+		}
+		// Definitive rejection (stale generation, cancelled, missing):
+		// drop the stale pending outcome instead of retrying forever.
+		o.mu.Lock()
+		if r, ok := o.jobs[targetID]; ok && r.pendingGeneration == target.generation {
+			r.pendingState = ""
+			r.pendingFindings = nil
+			r.pendingGeneration = 0
+		}
+		o.mu.Unlock()
+		return true
+	}
+	return true
 }
