@@ -180,27 +180,88 @@ func (o *Orchestrator) persistLocked() error {
 	return nil
 }
 
+func (o *Orchestrator) evictableMemoryRecord(r *reviewRecord) bool {
+	if r.state == StateCompleted || r.state == StateCancelled {
+		return true
+	}
+	return r.state == StateFailed && !o.retry.CanRetry(r.attempts)
+}
+
+func (o *Orchestrator) removeRecordLocked(id string, r *reviewRecord) {
+	o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
+	delete(o.jobs, id)
+	delete(o.owners, id)
+	for key, mappedID := range o.idempotency {
+		if mappedID == id {
+			delete(o.idempotency, key)
+		}
+	}
+}
+
 func (o *Orchestrator) pruneLocked() bool {
-	if o.store == nil || o.store.options.Retention <= 0 {
+	if o.store != nil {
+		if o.store.options.Retention <= 0 {
+			return false
+		}
+		pruned := false
+		cutoff := o.store.now().Add(-o.store.options.Retention)
+		for id, r := range o.jobs {
+			if (r.state == StateCompleted || r.state == StateCancelled) && !r.updatedAt.After(cutoff) {
+				pruned = true
+				o.persistenceDirty = true
+				o.removeRecordLocked(id, r)
+			}
+		}
+		return pruned
+	}
+	if o.memoryRetention <= 0 {
 		return false
 	}
 	pruned := false
-	cutoff := o.store.now().Add(-o.store.options.Retention)
+	cutoff := o.now().Add(-o.memoryRetention)
 	for id, r := range o.jobs {
-		if (r.state == StateCompleted || r.state == StateCancelled) && !r.updatedAt.After(cutoff) {
+		if !r.updatedAt.After(cutoff) {
 			pruned = true
-			o.persistenceDirty = true
-			o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
-			delete(o.jobs, id)
-			delete(o.owners, id)
-			for key, mappedID := range o.idempotency {
-				if mappedID == id {
-					delete(o.idempotency, key)
-				}
-			}
+			o.removeRecordLocked(id, r)
 		}
 	}
 	return pruned
+}
+
+func (o *Orchestrator) evictOldestTerminalLocked() bool {
+	var oldestID string
+	var oldest time.Time
+	for id, r := range o.jobs {
+		if !o.evictableMemoryRecord(r) {
+			continue
+		}
+		if oldestID == "" || r.updatedAt.Before(oldest) {
+			oldestID = id
+			oldest = r.updatedAt
+		}
+	}
+	if oldestID == "" {
+		return false
+	}
+	o.removeRecordLocked(oldestID, o.jobs[oldestID])
+	return true
+}
+
+func (o *Orchestrator) admissionCapacityLocked() error {
+	if o.store != nil {
+		if len(o.jobs) >= o.store.options.MaxJobs {
+			return errLifecycleCapacity
+		}
+		return nil
+	}
+	if len(o.jobs) < o.memoryMaxJobs {
+		return nil
+	}
+	o.evictOldestTerminalLocked()
+	if len(o.jobs) >= o.memoryMaxJobs {
+		return errLifecycleCapacity
+	}
+	return nil
 }
 
 // Claim reserves a queued job and returns its generation token. A worker must
@@ -237,11 +298,7 @@ func (o *Orchestrator) claimOwned(jobID, tenant string) (ReviewJob, uint64, erro
 	r.state = StateRunning
 	r.attempts++
 	r.generation++
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	} else {
-		r.updatedAt = time.Now().UTC()
-	}
+	r.updatedAt = o.now()
 	if err := o.persistLocked(); err != nil {
 		if isUncertainPersistence(err) {
 			committed = true
@@ -260,6 +317,7 @@ func (o *Orchestrator) finishWithGenerationOwned(jobID, tenant string, generatio
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	previous := o.captureState()
+	o.pruneLocked()
 	r, ok := o.jobs[scopedJobID(jobID, tenant)]
 	if !ok {
 		return errors.New("job not found")
@@ -268,11 +326,7 @@ func (o *Orchestrator) finishWithGenerationOwned(jobID, tenant string, generatio
 		return errors.New("stale generation token")
 	}
 	r.state = state
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	} else {
-		r.updatedAt = time.Now().UTC()
-	}
+	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
 		if !isUncertainPersistence(err) {

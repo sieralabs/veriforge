@@ -1,9 +1,11 @@
 package main
 
 import (
+	"errors"
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 )
 
 func testJob() ReviewJob {
@@ -127,5 +129,97 @@ func TestConcurrentIdempotentSubmitIsSafe(t *testing.T) {
 	}
 	if got, ok := o.Get("job-1"); !ok || got.Status != StateQueued {
 		t.Fatalf("missing canonical job: %#v %v", got, ok)
+	}
+}
+
+func TestMemoryLifecycleExpiryRemovesOwnershipAndIdempotency(t *testing.T) {
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	o := NewBoundedOrchestrator(RetryPolicy{}, 4, time.Minute)
+	o.clock = func() time.Time { return now }
+	job := testJob()
+	if _, _, err := o.SubmitOwned(job, "tenant-key", "tenant-a"); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Minute)
+	if _, ok := o.Get(scopedJobID(job.JobID, "tenant-a")); ok {
+		t.Fatal("expired memory lifecycle record remained readable")
+	}
+	o.mu.RLock()
+	_, ownerExists := o.owners[scopedJobID(job.JobID, "tenant-a")]
+	_, keyExists := o.idempotency[scopedIdempotencyKey("tenant-key", "tenant-a")]
+	o.mu.RUnlock()
+	if ownerExists || keyExists {
+		t.Fatalf("expiry retained owner=%v or idempotency=%v", ownerExists, keyExists)
+	}
+	replacement := testJob()
+	replacement.Mode = "qa"
+	if _, duplicate, err := o.SubmitOwned(replacement, "tenant-key", "tenant-a"); err != nil || duplicate {
+		t.Fatalf("expired idempotency key was not reusable: duplicate=%v err=%v", duplicate, err)
+	}
+}
+
+func TestMemoryLifecycleCapacityEvictsOnlyTerminalRecords(t *testing.T) {
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	o := NewBoundedOrchestrator(RetryPolicy{}, 2, 0)
+	o.clock = func() time.Time { return now }
+	first := testJob()
+	if _, _, err := o.Submit(first, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Transition(first.JobID, StateRunning); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Transition(first.JobID, StateCompleted); err != nil {
+		t.Fatal(err)
+	}
+	active := testJob()
+	active.JobID = "job-active"
+	now = now.Add(time.Minute)
+	if _, _, err := o.Submit(active, ""); err != nil {
+		t.Fatal(err)
+	}
+	replacement := testJob()
+	replacement.JobID = "job-replacement"
+	if _, _, err := o.Submit(replacement, ""); err != nil {
+		t.Fatalf("terminal record was not evicted for admission: %v", err)
+	}
+	if _, ok := o.Get(first.JobID); ok {
+		t.Fatal("oldest terminal record remained after capacity eviction")
+	}
+	if _, ok := o.Get(active.JobID); !ok {
+		t.Fatal("capacity eviction removed an active record")
+	}
+}
+
+func TestMemoryLifecycleCapacityProtectsRetryableFailure(t *testing.T) {
+	o := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 2}, 1, 0)
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Transition("job-1", StateRunning); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Transition("job-1", StateFailed); err != nil {
+		t.Fatal(err)
+	}
+	second := testJob()
+	second.JobID = "job-2"
+	if _, _, err := o.Submit(second, ""); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("retryable failure was evicted or admission misreported capacity: %v", err)
+	}
+	if err := o.Retry("job-1"); err != nil {
+		t.Fatalf("retryable failure was not retained: %v", err)
+	}
+}
+
+func TestMemoryLifecycleCapacityRejectsWhenOnlyActiveRecordsRemain(t *testing.T) {
+	o := NewBoundedOrchestrator(RetryPolicy{}, 1, 0)
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	second := testJob()
+	second.JobID = "job-2"
+	if _, _, err := o.Submit(second, ""); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("capacity error = %v", err)
 	}
 }

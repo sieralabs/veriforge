@@ -95,14 +95,43 @@ type Orchestrator struct {
 	retry            RetryPolicy
 	store            *fileLifecycleStore
 	persistenceDirty bool
+	memoryMaxJobs    int
+	memoryRetention  time.Duration
+	clock            func() time.Time
 }
+
+const (
+	defaultMemoryMaxJobs   = 10000
+	defaultMemoryRetention = 30 * time.Minute
+)
 
 var errTenantQuotaExceeded = errors.New("tenant quota exceeded")
 var errTenantOwnership = errors.New("job belongs to a different tenant")
 var errIdempotencyConflict = errors.New("idempotency key was used with a different request")
+var errLifecycleCapacity = errors.New("lifecycle store capacity exceeded")
 
 func NewOrchestrator(policy RetryPolicy) *Orchestrator {
-	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, retry: policy.normalize(), store: nil}
+	return NewBoundedOrchestrator(policy, defaultMemoryMaxJobs, defaultMemoryRetention)
+}
+
+func NewBoundedOrchestrator(policy RetryPolicy, maxJobs int, retention time.Duration) *Orchestrator {
+	if maxJobs < 1 {
+		maxJobs = defaultMemoryMaxJobs
+	}
+	if retention < 0 {
+		retention = defaultMemoryRetention
+	}
+	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention}
+}
+
+func (o *Orchestrator) now() time.Time {
+	if o.store != nil {
+		return o.store.now()
+	}
+	if o.clock != nil {
+		return o.clock().UTC()
+	}
+	return time.Now().UTC()
 }
 
 // PersistenceOptions bounds the durable queue and controls terminal-job cleanup.
@@ -143,6 +172,7 @@ func (o *Orchestrator) transition(jobID string, to JobState) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	previous := o.captureState()
+	o.pruneLocked()
 	r, ok := o.jobs[jobID]
 	if !ok {
 		return errors.New("job not found")
@@ -158,9 +188,7 @@ func (o *Orchestrator) transition(jobID string, to JobState) error {
 		r.generation++
 	}
 	r.state = to
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	}
+	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
 		if isUncertainPersistence(err) {
@@ -254,8 +282,8 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		_ = existing
 		return ReviewResult{}, false, errors.New("job_id already exists")
 	}
-	if o.store != nil && len(o.jobs) >= o.store.options.MaxJobs {
-		return ReviewResult{}, false, errors.New("queue is full")
+	if err := o.admissionCapacityLocked(); err != nil {
+		return ReviewResult{}, false, err
 	}
 	if reserve != nil {
 		if err := reserve(); err != nil {
@@ -264,9 +292,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	}
 	r := &reviewRecord{job: job, state: StateQueued, generation: o.nextGeneration, fingerprint: fingerprint}
 	o.nextGeneration++
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	}
+	r.updatedAt = o.now()
 	o.jobs[storageID] = r
 	if tenant != "" {
 		o.owners[storageID] = tenant
@@ -285,8 +311,9 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	return resultFor(r), false, nil
 }
 func (o *Orchestrator) Get(jobID string) (ReviewResult, bool) {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.pruneLocked()
 	r, ok := o.jobs[jobID]
 	if !ok {
 		return ReviewResult{}, false
@@ -314,10 +341,8 @@ func (o *Orchestrator) Retry(jobID string) error {
 		return errors.New("retry is not allowed")
 	}
 	r.state = StateQueued
-	if o.store != nil {
-		r.generation++
-		r.updatedAt = o.store.now()
-	}
+	r.generation++
+	r.updatedAt = o.now()
 	if err := o.persistLocked(); err != nil {
 		if isUncertainPersistence(err) {
 			r.durabilityPending = true
@@ -329,8 +354,9 @@ func (o *Orchestrator) Retry(jobID string) error {
 	return nil
 }
 func (o *Orchestrator) Attempts(jobID string) (int, bool) {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.pruneLocked()
 	r, ok := o.jobs[jobID]
 	if !ok {
 		return 0, false
@@ -442,7 +468,9 @@ func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFun
 			return
 		}
 		if err != nil {
-			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
+			if errors.Is(err, errLifecycleCapacity) {
+				writeError(w, http.StatusConflict, "lifecycle_capacity_exceeded", err.Error())
+			} else if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
 			} else {
 				writeError(w, http.StatusServiceUnavailable, "review_unavailable", "review could not be durably queued")
@@ -501,8 +529,9 @@ func reviewStatusHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFu
 	}
 }
 func (o *Orchestrator) snapshotOwned(id, tenant string) (ReviewResult, string, string, bool) {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.pruneLocked()
 	r, ok := o.jobs[scopedJobID(id, tenant)]
 	if !ok {
 		return ReviewResult{}, "", "", false
@@ -514,6 +543,7 @@ func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Au
 	defer o.mu.Unlock()
 	key := scopedJobID(id, tenant)
 	prev := o.captureState()
+	o.pruneLocked()
 	r, ok := o.jobs[key]
 	if !ok {
 		return ReviewResult{}, errors.New("job not found")
@@ -528,9 +558,7 @@ func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Au
 		return ReviewResult{}, errors.New("invalid job state transition")
 	}
 	r.state = StateCancelled
-	if o.store != nil {
-		r.updatedAt = o.store.now()
-	}
+	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
 		if !isUncertainPersistence(err) {
