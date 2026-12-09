@@ -425,28 +425,32 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertEqual(result["model_status"], "reviewed")
 
     def test_different_mode_with_same_job_is_not_a_duplicate(self):
+        entered_modes = []
+        both_entered = threading.Event()
         release = threading.Event()
-        entered = threading.Event()
 
         class Blocking:
             def review(self, job):
-                entered.set()
+                entered_modes.append(job.get("mode"))
+                if len(entered_modes) >= 2:
+                    both_entered.set()
                 release.wait(timeout=5)
                 return [{"severity": "low", "title": "ok", "validated": True}]
 
         pipeline = ReviewPipeline(Blocking(), config=PipelineConfig(timeout_seconds=5.0, max_retries=0))
         job_review = {**JOB, "contents": [{"path": "a.py", "content": "x = 1"}]}
-        outcomes = []
-        first = threading.Thread(target=lambda: outcomes.append(pipeline.run(job_review)), daemon=True)
+        outcomes = {}
+        first = threading.Thread(target=lambda: outcomes.__setitem__("review", pipeline.run(job_review)), daemon=True)
+        second = threading.Thread(target=lambda: outcomes.__setitem__("security", pipeline.run({**job_review, "mode": "security"})), daemon=True)
         first.start()
-        self.assertTrue(entered.wait(timeout=2))
-        # Different mode => distinct key; its worker is admitted and times
-        # out on the shared release (proving it was not refused up front).
-        other = pipeline.run({**job_review, "mode": "security"})
-        self.assertNotEqual((other.get("error") or {}).get("code"), "adapter_attempt_in_flight")
+        second.start()
+        self.assertTrue(both_entered.wait(timeout=2))
+        self.assertEqual(sorted(entered_modes), ["review", "security"])
         release.set()
         first.join(timeout=2)
-        self.assertEqual(outcomes[0]["model_status"], "reviewed")
+        second.join(timeout=2)
+        self.assertEqual(outcomes["review"]["model_status"], "reviewed")
+        self.assertEqual(outcomes["security"]["model_status"], "reviewed")
 
     def test_finding_whose_path_would_be_redacted_is_rejected(self):
         class BadPath:
@@ -465,6 +469,22 @@ class ReviewPipelineTests(unittest.TestCase):
         result = ReviewPipeline(BadPath(), config=PipelineConfig(max_retries=0)).run({**JOB, "contents": [{"path": "a.py", "content": "x"}]})
         self.assertEqual(result["model_status"], "failed")
         self.assertEqual(result["findings"], [])
+
+    def test_unterminated_triple_authorization_is_masked(self):
+        value = "Authorization = " + chr(34) * 3 + "first-secret" + chr(10) + "second-secret"
+        redacted = redact_sensitive(value)
+        self.assertNotIn("first-secret", redacted)
+        self.assertNotIn("second-secret", redacted)
+        self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+
+    def test_redaction_preserves_cr_and_crlf_line_numbering(self):
+        for sep in (chr(13), chr(13) + chr(10)):
+            with self.subTest(sep=repr(sep)):
+                value = "password = " + chr(34) + "first" + sep + "second" + chr(34) + sep + "os.system(user_input)" + sep
+                redacted = redact_sensitive(value)
+                self.assertNotIn("first", redacted)
+                self.assertEqual(len(redacted.splitlines()), len(value.splitlines()))
+                self.assertEqual(redacted.splitlines()[2], "os.system(user_input)")
 
     def test_model_status_failed_when_fallback_used_after_provider_failure(self):
         result = ReviewPipeline(CountingAdapter(failures=9), config=PipelineConfig(max_retries=1)).run(JOB)

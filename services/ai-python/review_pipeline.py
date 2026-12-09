@@ -70,12 +70,18 @@ _DIGEST_AUTHORIZATION = re.compile(
     r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
     r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
 )
-_AUTHORIZATION = re.compile('(?i)(["\\\']?\\bauthorization["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[^\\\\])*?\'\'\'|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|(?:(?:bearer|basic|token|negotiate|oauth)\\s+)?[^\\s,;}]+)')
+_AUTHORIZATION = re.compile('(?i)(["\\\']?\\bauthorization["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[^\\\\])*?\'\'\'|"""[\\s\\S]*\\Z|\'\'\'[\\s\\S]*\\Z|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|(?:(?:bearer|basic|token|negotiate|oauth)\\s+)?[^\\s,;}]+)')
 # A bearer-like credential is one contiguous non-whitespace value. It may be
 # embedded in a diagnostic label (for example, ``api_bearer``), so no leading
 # word boundary is required; punctuation remains part of the opaque value.
 _BEARER = re.compile(r'''(?i)(bearer\s+)\S+''')
 
+_LINE_BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
+
+def _preserved_breaks(text: str) -> str:
+    """Return every splitlines() separator in *text*, joined so that
+    _numbered (which numbers with splitlines()) sees the same lines."""
+    return "".join(_LINE_BREAK.findall(text))
 
 def redact_sensitive(value: Any) -> Any:
     """Return a JSON-like value with secret-bearing keys and strings redacted."""
@@ -96,9 +102,10 @@ def redact_sensitive(value: Any) -> Any:
                 closed = len(credential) >= 6 and credential[-3:] == credential[:3]
                 inner = credential[3:-3] if closed else credential[3:]
                 closing = credential[-3:] if closed else ''
-                preserved = nl * inner.count(nl)
-                return prefix + credential[:3] + "[REDACTED]" + preserved + closing
-            preserved = nl * credential.count(nl)
+                preserved = _preserved_breaks(inner)
+                tail = closing if closing else ("x" if preserved and not credential.endswith(tuple(_LINE_BREAK.findall(credential)[-1:]) or ("\n",)) else "")
+                return prefix + credential[:3] + "[REDACTED]" + preserved + tail
+            preserved = _preserved_breaks(credential)
             if credential[:1] in {chr(34), chr(39)} and credential[-1:] == credential[:1]:
                 return prefix + credential[:1] + "[REDACTED]" + preserved + credential[:1]
             return prefix + "[REDACTED]" + preserved
@@ -109,11 +116,10 @@ def redact_sensitive(value: Any) -> Any:
             # Triple-quoted values keep their quotes and inner newlines
             # (finding A); single-quoted values keep inner newlines too.
             prefix, credential = match.groups()
-            nl = chr(10)
-            newlines = nl * credential.count(nl)
+            newlines = _preserved_breaks(credential)
             if credential[:3] in {chr(34) * 3, chr(39) * 3}:
                 closing = credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ""
-                tail = closing if closing else ("x" if newlines and not credential.endswith("\n") else "")
+                tail = closing if closing else ("x" if newlines and not credential.endswith(("\n", "\r")) else "")
                 return f"{prefix}{credential[:3]}[REDACTED]{newlines}{tail}"
             return f"{prefix}[REDACTED]{newlines}"
 
