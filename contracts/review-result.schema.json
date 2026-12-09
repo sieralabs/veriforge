@@ -23,6 +23,7 @@
         "additionalProperties": false
       }
     },
+    "model_status": { "type": "string", "enum": ["reviewed", "skipped", "failed"], "description": "Model execution status, distinct from the deterministic fallback: reviewed when the model adapter ran, skipped when it was inert (no model key configured) or the job had no contents to review, failed when the model attempt failed and the fallback result was returned." },
     "error": {
       "type": "object",
       "required": ["code", "message", "retryable"],

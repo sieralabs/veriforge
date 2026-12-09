@@ -1,0 +1,356 @@
+import io
+import json
+import unittest
+import urllib.error
+from unittest import mock
+
+from model_adapter import (
+    EmberModelAdapter,
+    ModelAdapterError,
+    ModelConfig,
+    build_adapter_from_env,
+)
+
+
+JOB = {
+    "job_id": "job-1",
+    "repository": "org/repo",
+    "commit_sha": "abcdef1",
+    "mode": "review",
+    "contents": [{"path": "app.py", "content": "import os\nos.system('ls')\n"}],
+}
+
+ENVELOPE = {
+    "choices": [
+        {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "findings": [
+                            {
+                                "severity": "high",
+                                "file": "app.py",
+                                "line": 2,
+                                "title": "Command injection via os.system",
+                                "evidence": "os.system('ls')",
+                            }
+                        ]
+                    }
+                )
+            }
+        }
+    ]
+}
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self._payload = json.dumps(payload).encode("utf-8")
+
+    def read(self, size=-1):
+        data = self._payload if size < 0 else self._payload[:size]
+        return data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def adapter_with(captured, payload=ENVELOPE):
+    # Matches the production transport seam (_urlopen_with_redirect_guard):
+    # (request, base_origin, timeout). base_origin is the pinned origin.
+    def fake_urlopen(request, base_origin, timeout=None):
+        captured.append(request)
+        return FakeResponse(payload)
+
+    return fake_urlopen
+
+
+class ModelAdapterTests(unittest.TestCase):
+    def test_disabled_without_api_key(self):
+        self.assertIsNone(build_adapter_from_env({}))
+        with self.assertRaises(ValueError):
+            EmberModelAdapter(ModelConfig(api_key=""))
+
+    def test_no_contents_returns_empty_without_http(self):
+        captured = []
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            self.assertEqual(adapter.review({**JOB, "contents": []}), [])
+        self.assertEqual(captured, [])
+
+    def test_review_returns_contract_findings_unvalidated(self):
+        captured = []
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            findings = adapter.review(JOB)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["severity"], "high")
+        self.assertEqual(findings[0]["file"], "app.py")
+        self.assertEqual(findings[0]["line"], 2)
+        self.assertFalse(findings[0]["validated"])
+        request = captured[0]
+        self.assertEqual(request.full_url, "https://api.meta.ai/v1/chat/completions")
+        body = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(body["model"], "muse-ember-1.1")
+        self.assertIn("untrusted", body["messages"][1]["content"])
+        self.assertNotIn("test-key", json.dumps(body))
+
+    def test_custom_base_url_and_model(self):
+        captured = []
+        config = ModelConfig(base_url="https://example.test/v1/", model="other-1", api_key="k")
+        adapter = EmberModelAdapter(config)
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(JOB)
+        self.assertEqual(captured[0].full_url, "https://example.test/v1/chat/completions")
+        self.assertEqual(json.loads(captured[0].data.decode("utf-8"))["model"], "other-1")
+
+    def test_invalid_model_json_is_not_retryable(self):
+        bad = {"choices": [{"message": {"content": "not json"}}]}
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with([], bad)):
+            with self.assertRaises(ModelAdapterError) as ctx:
+                adapter.review(JOB)
+        self.assertFalse(ctx.exception.retryable)
+
+    def test_finding_for_unknown_file_is_rejected(self):
+        bad = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "findings": [
+                                    {
+                                        "severity": "low",
+                                        "file": "other.py",
+                                        "line": 1,
+                                        "title": "Nope",
+                                        "evidence": "x",
+                                    }
+                                ]
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with([], bad)):
+            with self.assertRaises(ModelAdapterError):
+                adapter.review(JOB)
+
+    def test_http_error_is_retryable(self):
+        def failing(request, base_origin, timeout=None):
+            raise urllib.error.HTTPError(request.full_url, 500, "boom", {}, io.BytesIO(b""))
+
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", failing):
+            with self.assertRaises(ModelAdapterError) as ctx:
+                adapter.review(JOB)
+        self.assertTrue(ctx.exception.retryable)
+
+
+    # --- F2: findings must reference a supplied line ---
+    def _envelope_with_line(self, line):
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "findings": [
+                                    {
+                                        "severity": "high",
+                                        "file": "app.py",
+                                        "line": line,
+                                        "title": "Bad thing",
+                                        "evidence": "x = 1",
+                                    }
+                                ]
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+
+    def test_last_supplied_line_is_accepted(self):
+        # JOB app.py content is "import os\nos.system('ls')\n" -> 2 lines.
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch(
+            "model_adapter._urlopen_with_redirect_guard",
+            adapter_with([], self._envelope_with_line(2)),
+        ):
+            findings = adapter.review(JOB)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["line"], 2)
+
+    def test_first_line_beyond_supplied_excerpt_is_rejected(self):
+        # Content ends with a separator, so numbering renders a final
+        # empty line 3; line 4 is the first line never shown.
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch(
+            "model_adapter._urlopen_with_redirect_guard",
+            adapter_with([], self._envelope_with_line(4)),
+        ):
+            with self.assertRaises(ModelAdapterError) as ctx:
+                adapter.review(JOB)
+        self.assertFalse(ctx.exception.retryable)
+
+    def test_one_line_file_rejects_line_five(self):
+        job = {**JOB, "contents": [{"path": "app.py", "content": "x = 1\n"}]}
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch(
+            "model_adapter._urlopen_with_redirect_guard",
+            adapter_with([], self._envelope_with_line(5)),
+        ):
+            with self.assertRaises(ModelAdapterError):
+                adapter.review(job)
+
+    # --- F3/F4/F5: HTTPS + pinned origin ---
+    def test_plaintext_http_remote_base_url_is_rejected_before_request(self):
+        captured = []
+        with self.assertRaises(ModelAdapterError) as ctx:
+            EmberModelAdapter(
+                ModelConfig(base_url="http://api.example.com/v1", api_key="test-key")
+            )
+        self.assertFalse(ctx.exception.retryable)
+        self.assertEqual(captured, [])
+
+    def test_plaintext_http_loopback_is_allowed(self):
+        captured = []
+        adapter = EmberModelAdapter(
+            ModelConfig(base_url="http://127.0.0.1:8765/v1", api_key="test-key")
+        )
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(JOB)
+        self.assertEqual(captured[0].full_url, "http://127.0.0.1:8765/v1/chat/completions")
+
+    def test_plaintext_http_localhost_is_allowed(self):
+        adapter = EmberModelAdapter(
+            ModelConfig(base_url="http://localhost:8765/v1", api_key="test-key")
+        )
+        self.assertEqual(adapter.config.base_url, "http://localhost:8765/v1")
+
+    def test_redirect_to_other_origin_is_refused(self):
+        from model_adapter import _SameOriginRedirectHandler
+
+        handler = _SameOriginRedirectHandler(("https", "api.meta.ai", None))
+        request = urllib.request.Request(
+            "https://api.meta.ai/v1/chat/completions", data=b"{}", method="POST"
+        )
+        redirected = handler.redirect_request(
+            request, None, 302, "Found", {}, "https://evil.example.net/steal"
+        )
+        self.assertIsNone(redirected)
+
+    def test_redirect_https_to_http_downgrade_is_refused(self):
+        from model_adapter import _SameOriginRedirectHandler
+
+        handler = _SameOriginRedirectHandler(("https", "api.meta.ai", None))
+        request = urllib.request.Request(
+            "https://api.meta.ai/v1/chat/completions", data=b"{}", method="POST"
+        )
+        redirected = handler.redirect_request(
+            request, None, 302, "Found", {}, "http://api.meta.ai/v1/chat/completions"
+        )
+        self.assertIsNone(redirected)
+
+    def test_redirect_within_configured_origin_is_allowed_shape(self):
+        # Same scheme+host+port, GET request: the handler delegates to the
+        # stdlib redirect logic and returns a follow-up Request (no network
+        # happens at this layer; the opened request is what urlopen sends).
+        from model_adapter import _SameOriginRedirectHandler
+
+        handler = _SameOriginRedirectHandler(("https", "api.meta.ai", None))
+        request = urllib.request.Request("https://api.meta.ai/v1/chat/completions")
+        via_handler = handler.redirect_request(
+            request, None, 302, "Found", {}, "https://api.meta.ai/v1/chat/completions"
+        )
+        self.assertIsNotNone(via_handler)
+        self.assertEqual(via_handler.full_url, "https://api.meta.ai/v1/chat/completions")
+
+    # --- F6: secrets redacted from the outbound prompt ---
+    def test_secret_in_excerpt_is_redacted_in_outbound_prompt(self):
+        captured = []
+        job = {
+            **JOB,
+            "contents": [{"path": "app.py", "content": "api_token = 'sk-live-secret-12345'\nprint('hi')\n"}],
+        }
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(job)
+        body = json.loads(captured[0].data.decode("utf-8"))
+        prompt = body["messages"][1]["content"]
+        self.assertNotIn("sk-live-secret-12345", prompt)
+        self.assertIn("[REDACTED]", prompt)
+        # Line numbering is preserved despite redaction.
+        self.assertIn("2: print('hi')", prompt)
+
+    def test_triple_quoted_secret_is_redacted_in_outbound_prompt(self):
+        captured = []
+        content = 'password = """first-secret\nsecond-secret"""\nprint("hi")\n'
+        job = {**JOB, "contents": [{"path": "app.py", "content": content}]}
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(job)
+        body = json.loads(captured[0].data.decode("utf-8"))
+        prompt = body["messages"][1]["content"]
+        self.assertNotIn("first-secret", prompt)
+        self.assertNotIn("second-secret", prompt)
+        self.assertIn("[REDACTED]", prompt)
+        # Line numbers preserved: print stays on source line 3.
+        self.assertIn("3: print(", prompt)
+
+    def test_duplicate_contents_paths_are_rejected(self):
+        job = {
+            **JOB,
+            "contents": [
+                {"path": "app.py", "content": "x = 1\n"},
+                {"path": "app.py", "content": "y = 2\nz = 3\n"},
+            ],
+        }
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with self.assertRaises(ModelAdapterError) as ctx:
+            adapter.review(job)
+        self.assertFalse(ctx.exception.retryable)
+
+    def test_invalid_destination_disables_adapter_without_raising(self):
+        # A plaintext remote destination must not take the service
+        # offline at startup: build returns None (deterministic mode).
+        env = {
+            "VERIFORGE_AI_MODEL_API_KEY": "test-key",
+            "VERIFORGE_AI_MODEL_BASE_URL": "http://api.example.com/v1",
+        }
+        self.assertIsNone(build_adapter_from_env(env))
+        # Direct construction still fails closed.
+        with self.assertRaises(ModelAdapterError):
+            EmberModelAdapter(ModelConfig(base_url="http://api.example.com/v1", api_key="test-key"))
+
+    def test_masked_final_line_at_excerpt_end_is_numbered_and_bounded(self):
+        captured = []
+        content = "password = " + chr(34) + "first" + chr(92) + chr(10) + "second" + chr(34)
+        job = {**JOB, "contents": [{"path": "app.py", "content": content}]}
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(job)
+        body = json.loads(captured[0].data.decode("utf-8"))
+        prompt = body["messages"][1]["content"]
+        self.assertNotIn("second", prompt)
+        # Both source lines are rendered (line 2 is the masked tail).
+        self.assertIn("1: password = [REDACTED]", prompt)
+        self.assertIn("2: ", prompt)
+
+    def test_oversized_contents_are_rejected(self):
+        big = {**JOB, "contents": [{"path": "a.py", "content": "x" * 50_001}]}
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with self.assertRaises(ModelAdapterError) as ctx:
+            adapter.review(big)
+        self.assertFalse(ctx.exception.retryable)
+
+
+if __name__ == "__main__":
+    unittest.main()

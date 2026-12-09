@@ -11,6 +11,10 @@ from typing import Any, Protocol
 
 
 class ReviewModelAdapter(Protocol):
+    # Adapters that perform blocking network I/O expose the socket timeout
+    # so the pipeline can keep it at or below the remaining attempt budget.
+    request_timeout_seconds: float | None
+
     def review(self, job: Mapping[str, Any]) -> list[dict[str, Any]]:
         """Return contract-compatible findings for a validated job."""
 
@@ -24,7 +28,21 @@ class ModelAdapterError(RuntimeError):
         self.retryable = retryable
 
 
+class AttemptInFlightError(ModelAdapterError):
+    """A provider attempt for the same job is already outstanding.
+
+    Raised instead of starting a second concurrent attempt for one job, so
+    a slow provider call cannot overlap its own retry or outlive the
+    pipeline deadline unnoticed.
+    """
+
+    def __init__(self, message: str = "model attempt already in flight for this job") -> None:
+        super().__init__("adapter_attempt_in_flight", message, retryable=False)
+
+
 class DeterministicFallbackAdapter:
+    request_timeout_seconds = None
+
     def review(self, job: Mapping[str, Any]) -> list[dict[str, Any]]:
         del job
         return []
@@ -46,24 +64,24 @@ _SENSITIVE_KEY = re.compile(
     r"(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|"
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
-_SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?i)([\"']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|"
-    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
-    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
-)
+_SENSITIVE_ASSIGNMENT = re.compile('(?i)(["\\\']?\\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\\b["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[^\\\\])*?\'\'\'|"""[\\s\\S]*\\Z|\'\'\'[\\s\\S]*\\Z|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|[^\\s;]+)')
 _DIGEST_AUTHORIZATION = re.compile(
     r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
     r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
     r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
 )
-_AUTHORIZATION = re.compile(
-    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?:(?:bearer|basic|token|negotiate|oauth)\s+)?[^\s,;}]+)'''
-)
+_AUTHORIZATION = re.compile('(?i)(["\\\']?\\bauthorization["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[^\\\\])*?\'\'\'|"""[\\s\\S]*\\Z|\'\'\'[\\s\\S]*\\Z|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|(?:(?:bearer|basic|token|negotiate|oauth)\\s+)?[^\\s,;}]+)')
 # A bearer-like credential is one contiguous non-whitespace value. It may be
 # embedded in a diagnostic label (for example, ``api_bearer``), so no leading
 # word boundary is required; punctuation remains part of the opaque value.
 _BEARER = re.compile(r'''(?i)(bearer\s+)\S+''')
 
+_LINE_BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
+
+def _preserved_breaks(text: str) -> str:
+    """Return every splitlines() separator in *text*, joined so that
+    _numbered (which numbers with splitlines()) sees the same lines."""
+    return "".join(chr(10) for _ in _LINE_BREAK.findall(text))
 
 def redact_sensitive(value: Any) -> Any:
     """Return a JSON-like value with secret-bearing keys and strings redacted."""
@@ -79,14 +97,36 @@ def redact_sensitive(value: Any) -> Any:
     if isinstance(value, str):
         def mask_authorization(match: re.Match[str]) -> str:
             prefix, credential = match.groups()
-            if credential[:1] in {"\"", "'"} and credential[-1:] == credential[:1]:
-                return f"{prefix}{credential[:1]}[REDACTED]{credential[:1]}"
-            return f"{prefix}[REDACTED]"
+            nl = chr(10)
+            if credential[:3] in {chr(34) * 3, chr(39) * 3}:
+                closed = len(credential) >= 6 and credential[-3:] == credential[:3]
+                inner = credential[3:-3] if closed else credential[3:]
+                closing = credential[-3:] if closed else ''
+                preserved = _preserved_breaks(inner)
+                tail = closing if closing else ("x" if preserved and not credential.endswith(tuple(_LINE_BREAK.findall(credential)[-1:]) or ("\n",)) else "")
+                return prefix + credential[:3] + "[REDACTED]" + preserved + tail
+            preserved = _preserved_breaks(credential)
+            if credential[:1] in {chr(34), chr(39)} and credential[-1:] == credential[:1]:
+                return prefix + credential[:1] + "[REDACTED]" + preserved + credential[:1]
+            return prefix + "[REDACTED]" + preserved
+
+        def mask_assignment(match: re.Match[str]) -> str:
+            # Preserve every newline inside the masked value so redaction
+            # never collapses lines: excerpt line numbers (finding B).
+            # Triple-quoted values keep their quotes and inner newlines
+            # (finding A); single-quoted values keep inner newlines too.
+            prefix, credential = match.groups()
+            newlines = _preserved_breaks(credential)
+            if credential[:3] in {chr(34) * 3, chr(39) * 3}:
+                closing = credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ""
+                tail = closing if closing else ("x" if newlines and not credential.endswith(("\n", "\r")) else "")
+                return f"{prefix}{credential[:3]}[REDACTED]{newlines}{tail}"
+            return f"{prefix}[REDACTED]{newlines}"
 
         result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
         result = _AUTHORIZATION.sub(mask_authorization, result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
-        return _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
+        return _SENSITIVE_ASSIGNMENT.sub(mask_assignment, result)
     return value
 
 
@@ -115,7 +155,10 @@ def _validate_findings(value: Any) -> list[dict[str, Any]]:
             raise ValueError("invalid finding")
         if "evidence" in finding and not isinstance(finding["evidence"], str):
             raise ValueError("invalid finding")
-        validated.append(redact_sensitive(finding))
+        redacted = redact_sensitive(finding)
+        if isinstance(redacted, dict) and redacted.get("file") != finding.get("file"):
+            raise ValueError("invalid finding")
+        validated.append(redacted)
     return validated
 
 
@@ -130,19 +173,109 @@ class ReviewPipeline:
         self.adapter = adapter or DeterministicFallbackAdapter()
         self.fallback = fallback or DeterministicFallbackAdapter()
         self.config = config or PipelineConfig()
+        # True only when a real model adapter was supplied. A pipeline
+        # built without one keeps deterministic behaviour and reports
+        # model_status="skipped" (see run()).
+        self._model_configured = adapter is not None
+        self._inflight_lock = threading.Lock()
+        self._inflight_jobs: set[tuple[str, str, str, str, str]] = set()
 
-    def _call_with_timeout(self, adapter: ReviewModelAdapter, job: Mapping[str, Any]) -> list[dict[str, Any]]:
+    def _guard_key(self, job: Mapping[str, Any]) -> tuple[str, str, str, str, str]:
+        """Scope the in-flight marker beyond the raw job_id (finding D).
+
+        Two distinct requests that merely reuse a job_id (different
+        repository, commit, or contents) must not block each other, and
+        the deterministic fallback must never be blocked by a provider
+        attempt. The key binds job_id to repository, commit_sha, mode and a
+        digest of the supplied contents, so only a retry of the *same*
+        request collides; see _guarded_attempt.
+        """
+        import hashlib
+
+        contents = job.get("contents") or []
+        try:
+            digest = hashlib.sha256(repr(contents).encode("utf-8", "surrogatepass")).hexdigest()
+        except Exception:
+            digest = "unhashable-contents"
+        return (
+            str(job.get("job_id", "")),
+            str(job.get("repository", "")),
+            str(job.get("commit_sha", "")),
+            str(job.get("mode", "")),
+            digest,
+        )
+
+    def _guarded_attempt(self, adapter: ReviewModelAdapter, job: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Run one attempt, refusing duplicates while one is outstanding.
+
+        The per-request marker is held until the provider worker truly
+        finishes (finding C): on a pipeline timeout the caller stops
+        waiting, but the marker stays held and the worker releases it in
+        its own finally block, so a retry cannot overlap a still-running
+        attempt. The deterministic fallback is never guarded (finding D):
+        it does no provider work, so it always returns promptly even
+        while a distinct request holds its provider marker.
+        """
+        if isinstance(adapter, DeterministicFallbackAdapter):
+            return self._call_with_timeout(adapter, job, guard_key=None)
+        key = self._guard_key(job)
+        with self._inflight_lock:
+            if key in self._inflight_jobs:
+                raise AttemptInFlightError()
+            self._inflight_jobs.add(key)
+        return self._call_with_timeout(adapter, job, guard_key=key)
+
+    def _release_inflight(self, key: tuple[str, str, str, str, str]) -> None:
+        with self._inflight_lock:
+            self._inflight_jobs.discard(key)
+
+    def _call_with_timeout(
+        self,
+        adapter: ReviewModelAdapter,
+        job: Mapping[str, Any],
+        *,
+        guard_key: tuple[str, str, str, str, str] | None = None,
+    ) -> list[dict[str, Any]]:
         result_queue: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
 
         def invoke() -> None:
+            # Release the marker after the provider call finishes but
+            # before publishing, so a retrying caller that consumes the
+            # result can start its retry immediately. A caller-side
+            # timeout still leaves the marker held because this worker
+            # is still inside adapter.review.
             try:
-                result_queue.put((True, adapter.review(dict(job))))
-            except BaseException as exc:
-                result_queue.put((False, exc))
+                outcome = (True, adapter.review(dict(job)))
+            except BaseException as exc:  # noqa: BLE001 - worker boundary
+                outcome = (False, exc)
+            if guard_key is not None:
+                self._release_inflight(guard_key)
+            try:
+                result_queue.put(outcome)
+            except Exception:
+                pass
+
+        # Keep the provider socket timeout at or below the pipeline budget:
+        # urlopen(timeout=...) aborts a stalled attempt at the socket layer,
+        # so outstanding provider work is bounded even without a thread kill.
+        request_timeout = getattr(adapter, "request_timeout_seconds", None)
+        if request_timeout is not None and not request_timeout <= self.config.timeout_seconds:
+            if guard_key is not None:
+                self._release_inflight(guard_key)
+            raise ModelAdapterError(
+                "adapter_config_error",
+                "model request timeout exceeds pipeline timeout",
+                retryable=False,
+            )
 
         # A daemon worker prevents an uncooperative provider from blocking process exit.
         worker = threading.Thread(target=invoke, name="veriforge-adapter", daemon=True)
-        worker.start()
+        try:
+            worker.start()
+        except BaseException:
+            if guard_key is not None:
+                self._release_inflight(guard_key)
+            raise
         try:
             ok, result = result_queue.get(timeout=self.config.timeout_seconds)
         except queue.Empty as exc:
@@ -159,10 +292,26 @@ class ReviewPipeline:
     def run(self, job: Mapping[str, Any]) -> dict[str, Any]:
         attempts = self.config.max_retries + 1
         last_error: ModelAdapterError | None = None
+        # model_status distinguishes a model review from the deterministic
+        # fallback: skipped when no model adapter is configured or the job
+        # has no excerpts (no provider request is sent), failed when a
+        # configured adapter was attempted and the fallback was used.
+        _contents = job.get("contents")
+        _empty = _contents is None or _contents == [] or _contents == ()
+        # Only the real Ember adapter returns [] early for empty contents
+        # without sending a request; other adapters (tests, deterministic)
+        # keep their existing reviewed/skipped semantics for such jobs.
+        _ember_empty = _empty and type(self.adapter).__name__ == "EmberModelAdapter"
+        model_status = "skipped" if not self._model_configured else "failed"
         for attempt in range(attempts):
             try:
-                findings = self._call_with_timeout(self.adapter, job)
-                return {"job_id": job["job_id"], "status": "completed", "findings": findings}
+                findings = self._guarded_attempt(self.adapter, job)
+                return {
+                    "job_id": job["job_id"],
+                    "status": "completed",
+                    "findings": findings,
+                    "model_status": "skipped" if _ember_empty else (model_status if not self._model_configured else "reviewed"),
+                }
             except ModelAdapterError as exc:
                 last_error = exc
                 if not exc.retryable or attempt + 1 >= attempts:
@@ -173,8 +322,13 @@ class ReviewPipeline:
                     break
 
         try:
-            findings = self._call_with_timeout(self.fallback, job)
-            return {"job_id": job["job_id"], "status": "completed", "findings": findings}
+            findings = self._guarded_attempt(self.fallback, job)
+            return {
+                "job_id": job["job_id"],
+                "status": "completed",
+                "findings": findings,
+                "model_status": "skipped" if _ember_empty else model_status,
+            }
         except Exception:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")
             code = str(redact_sensitive(str(error.code))).strip() or "pipeline_error"
@@ -183,5 +337,6 @@ class ReviewPipeline:
                 "job_id": job["job_id"],
                 "status": "failed",
                 "findings": [],
+                "model_status": model_status,
                 "error": {"code": code, "message": message, "retryable": bool(error.retryable)},
             }

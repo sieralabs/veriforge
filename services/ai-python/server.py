@@ -15,13 +15,28 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from review_pipeline import ReviewPipeline
+from model_adapter import build_adapter_from_env
+from review_pipeline import PipelineConfig, ReviewPipeline
 
 MAX_BODY_BYTES = 1_048_576
+# Per-file and aggregate excerpt limits for contents. The aggregate
+# limit mirrors the model adapter guard so an over-limit batch is
+# rejected at acceptance (HTTP 400) instead of silently falling back.
+MAX_CONTENT_CHARS_PER_FILE = 50_000
+MAX_CONTENT_CHARS_TOTAL = 100_000
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
-PIPELINE = ReviewPipeline()
+def _build_pipeline() -> ReviewPipeline:
+    """Use the Ember model adapter when configured; otherwise keep the
+    previous deterministic behaviour (no findings)."""
+    adapter = build_adapter_from_env()
+    if adapter is None:
+        return ReviewPipeline()
+    return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=60.0, max_retries=1))
+
+
+PIPELINE = _build_pipeline()
 
 
 class InvalidReviewJob(ValueError):
@@ -38,7 +53,7 @@ def validate_review_job(value: Any) -> dict[str, Any]:
     """Validate and return a review job without trusting model or client data."""
     if not isinstance(value, dict):
         raise InvalidReviewJob("review job must be an object")
-    if set(value) - (REQUIRED_JOB_FIELDS | {"pull_request", "files"}):
+    if set(value) - (REQUIRED_JOB_FIELDS | {"pull_request", "files", "contents"}):
         raise InvalidReviewJob("unsupported review job field")
     if not REQUIRED_JOB_FIELDS.issubset(value):
         raise InvalidReviewJob("missing required review job field")
@@ -66,6 +81,29 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         if not isinstance(files, list) or any(not isinstance(path, str) for path in files):
             raise InvalidReviewJob("invalid files")
         job["files"] = files
+    if "contents" in value:
+        contents = value["contents"]
+        if not isinstance(contents, list) or len(contents) > 20:
+            raise InvalidReviewJob("invalid contents")
+        validated_contents = []
+        seen_paths: set[str] = set()
+        total_content_chars = 0
+        for item in contents:
+            if not isinstance(item, dict) or set(item) != {"path", "content"}:
+                raise InvalidReviewJob("invalid contents")
+            path, content = item["path"], item["content"]
+            if not isinstance(path, str) or not path or len(path) > 512:
+                raise InvalidReviewJob("invalid contents")
+            if not isinstance(content, str) or len(content) > MAX_CONTENT_CHARS_PER_FILE:
+                raise InvalidReviewJob("invalid contents")
+            total_content_chars += len(content)
+            if path in seen_paths:
+                raise InvalidReviewJob("duplicate contents path")
+            seen_paths.add(path)
+            validated_contents.append({"path": path, "content": content})
+        if total_content_chars > MAX_CONTENT_CHARS_TOTAL:
+            raise InvalidReviewJob("contents exceed aggregate character limit")
+        job["contents"] = validated_contents
     return job
 
 

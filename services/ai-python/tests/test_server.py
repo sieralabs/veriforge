@@ -102,7 +102,65 @@ class HTTPTests(unittest.TestCase):
         first = self.request("POST", "/v1/analyze", body, headers)
         second = self.request("POST", "/v1/analyze", body, headers)
         self.assertEqual(first, second)
-        self.assertEqual(first, (200, {"job_id": "job-123", "status": "completed", "findings": []}))
+        self.assertEqual(
+            first,
+            (200, {"job_id": "job-123", "status": "completed", "findings": [], "model_status": "skipped"}),
+        )
+
+    def test_aggregate_content_limit_is_rejected_at_acceptance(self):
+        # Three individually valid 36000-char excerpts (108000 total) exceed
+        # the shared 100000 aggregate limit: HTTP 400, no provider request.
+        job = {
+            **VALID_JOB,
+            "contents": [
+                {"path": f"f{i}.py", "content": "x" * 36_000} for i in range(3)
+            ],
+        }
+        body = json.dumps(job).encode()
+        provider_calls = []
+
+        def fake_run(job_arg):
+            provider_calls.append(job_arg)
+            return {"job_id": job_arg["job_id"], "status": "completed", "findings": []}
+
+        with mock.patch("server.PIPELINE") as pipeline:
+            pipeline.run.side_effect = fake_run
+            status, payload = self.request(
+                "POST", "/v1/analyze", body, {"Content-Length": str(len(body))}
+            )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload, {"error": "invalid review job"})
+        self.assertEqual(provider_calls, [])
+
+    def test_duplicate_contents_paths_are_rejected_at_acceptance(self):
+        job = {
+            **VALID_JOB,
+            "job_id": "dup-paths",
+            "contents": [
+                {"path": "a.py", "content": "x = 1\n"},
+                {"path": "a.py", "content": "y = 2\n"},
+            ],
+        }
+        with self.assertRaises(ValueError):
+            validate_review_job(job)
+        body = json.dumps(job).encode()
+        status, payload = self.request(
+            "POST", "/v1/analyze", body, {"Content-Length": str(len(body))}
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload, {"error": "invalid review job"})
+
+    def test_aggregate_content_limit_boundary_is_accepted(self):
+        # Exactly 100000 total chars stays valid.
+        job = {
+            **VALID_JOB,
+            "contents": [
+                {"path": "a.py", "content": "x" * 50_000},
+                {"path": "b.py", "content": "y" * 50_000},
+            ],
+        }
+        validated = validate_review_job(job)
+        self.assertEqual(sum(len(c["content"]) for c in validated["contents"]), 100_000)
 
     def test_surrogate_job_id_is_escaped_in_response(self):
         job = {**VALID_JOB, "job_id": "job-\ud800"}

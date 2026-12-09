@@ -44,6 +44,7 @@ SERVICE_ENV = {
         }]),
     },
     "security": {"VERIFORGE_SECURITY_TOKEN": "integration-test-token"},
+    "ai": {"VERIFORGE_AI_MODEL_API_KEY": ""},
 }
 
 
@@ -306,7 +307,7 @@ class ServiceSmokeTests(unittest.TestCase):
                 cls.processes[name] = subprocess.Popen(
                     command,
                     cwd=cwd,
-                    env={**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name], "GOTOOLCHAIN": "auto"},
+                    env={k: v for k, v in {**os.environ, **SERVICE_ENV.get(name, {}), **service_ports[name], "GOTOOLCHAIN": "auto"}.items() if not (name == "ai" and k == "VERIFORGE_AI_MODEL_API_KEY")},
                     stdout=subprocess.DEVNULL,
                     stderr=stderr,
                     start_new_session=True,
@@ -377,7 +378,7 @@ class ServiceSmokeTests(unittest.TestCase):
         status, payload = request_json(f"{SERVICES['ai'][0]}/v1/analyze", "POST", VALID_JOB)
         self.assertEqual(status, 200)
         validate_instance("review-result.schema.json", payload)
-        self.assertEqual(payload, {"job_id": "integration-job", "status": "completed", "findings": []})
+        self.assertEqual(payload, {"job_id": "integration-job", "status": "completed", "findings": [], "model_status": "skipped"})
 
     def test_malformed_json_is_rejected_by_http_boundaries(self):
         for name in ("platform", "ai"):
