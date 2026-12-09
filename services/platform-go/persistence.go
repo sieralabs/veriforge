@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +22,7 @@ type persistedLifecycle struct {
 	Idempotency    map[string]string           `json:"idempotency"`
 	Owners         map[string]string           `json:"owners,omitempty"`
 	NextGeneration uint64                      `json:"next_generation,omitempty"`
+	NextAdmission  uint64                      `json:"next_admission,omitempty"`
 }
 
 // reviewRecordDTO is the lifecycle snapshot record. Source excerpts are
@@ -33,7 +36,14 @@ type reviewRecordDTO struct {
 	Attempts    int             `json:"attempts"`
 	Fingerprint string          `json:"fingerprint"`
 	Generation  uint64          `json:"generation"`
-	UpdatedAt   time.Time       `json:"updated_at"`
+	// AdmissionID identifies the admission itself: assigned once at
+	// submission and stable through claim and retry, so a storage ID
+	// reused by a later submission (which takes a fresh admission ID
+	// from the same monotonic counter) never matches it. Zero on
+	// records written before this field existed; those derive a
+	// stable value from their fingerprint and generation at load.
+	AdmissionID uint64    `json:"admission_id,omitempty"`
+	UpdatedAt   time.Time `json:"updated_at"`
 	// ModelStatus persists the AI model_status recorded at completion.
 	ModelStatus string `json:"model_status,omitempty"`
 	// HasContents records whether the job carries excerpts stored in the
@@ -112,8 +122,8 @@ type fileLifecycleStore struct {
 	// resurrect it) and it can never commit a pending lifecycle
 	// change (such as a cancellation) whose persist later fails and
 	// rolls back. Comparing a live job against this baseline by
-	// fingerprint and generation (see sameCommittedAdmission)
-	// identifies the exact admission that committed, so a
+	// admission ID (see sameCommittedAdmission) identifies the exact
+	// admission that committed, so a
 	// replacement reusing a committed storage ID is not mistaken
 	// for the admission that committed under that ID.
 	committedSnapshot map[string]*reviewRecordDTO
@@ -233,7 +243,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			// Schema 2 records without has_contents carry no excerpts.
 			job.Contents = nil
 		}
-		r := &reviewRecord{job: job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus}
+		r := &reviewRecord{job: job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, admissionID: dto.AdmissionID}
 		if r.state == StateRunning {
 			r.state = StateQueued
 			r.generation++
@@ -257,6 +267,22 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			o.owners[id] = tenant
 		}
 	}
+	if snapshot.NextAdmission > o.nextAdmission {
+		o.nextAdmission = snapshot.NextAdmission
+	}
+	// Records written before admission IDs existed carry zero. Derive
+	// a stable ID from their fingerprint and generation (the old
+	// identity inputs, frozen at load) and keep the counter above
+	// every derived value, so no later admission can collide with a
+	// derived one. The next persist writes the derived IDs out.
+	for _, r := range o.jobs {
+		if r.admissionID == 0 {
+			r.admissionID = derivedAdmissionID(r.fingerprint, r.generation)
+		}
+		if r.admissionID >= o.nextAdmission {
+			o.nextAdmission = r.admissionID + 1
+		}
+	}
 	// Seed the written set only when a sidecar actually exists; for a
 	// schema-1 snapshot (no sidecar yet) the migration persist below
 	// stages the excerpts into a new sidecar.
@@ -269,10 +295,24 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		s.committedSnapshot[id] = committedDTOFor(r)
 	}
 	s.committedOwners = cloneMap(o.owners)
+	staleSidecarEntry := false
 	if hasSidecar {
 		for id := range contentsByID {
-			if _, ok := o.jobs[id]; ok {
+			if r, ok := o.jobs[id]; ok {
 				s.contentsWritten[id] = true
+				if len(r.job.Contents) == 0 {
+					// The sidecar holds excerpts under a storage ID
+					// whose live record carries none (a plain
+					// replacement committed before sidecar cleanup
+					// ran). Load does not attach them; marking the
+					// entry written keeps it eligible for removal
+					// and the startup persist below rewrites the
+					// sidecar without it. The ID is not queued for
+					// cleanup: the pending-cleanup loop skips live
+					// IDs, so that marker alone would never remove
+					// the entry.
+					staleSidecarEntry = true
+				}
 			} else {
 				// Sidecar entries with no lifecycle record are
 				// orphans (for example from a pruned job whose
@@ -282,7 +322,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			}
 		}
 	}
-	if o.pruneLocked() || snapshot.SchemaVersion == 1 || len(s.contentsPendingCleanup) > 0 {
+	if o.pruneLocked() || snapshot.SchemaVersion == 1 || len(s.contentsPendingCleanup) > 0 || staleSidecarEntry {
 		if err := o.persistLocked(); err != nil {
 			return fmt.Errorf("persist lifecycle retention cleanup: %w", err)
 		}
@@ -379,13 +419,26 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	// excerpts after a crash, which recovery rejects outright.
 	removalIDs := make(map[string]bool)
 	for id := range s.contentsPendingCleanup {
-		// A queued-cleanup ID that was re-admitted (reused job ID) is
-		// present in the snapshot being written, so it is not a removal:
-		// its replacement excerpts are staged above and the post-snapshot
-		// rewrite must keep them for the live job.
-		if _, live := o.jobs[id]; !live {
+		r, live := o.jobs[id]
+		switch {
+		case !live:
+			removalIDs[id] = true
+		case len(r.job.Contents) == 0:
+			// A plain replacement reusing this ID carries no
+			// excerpts, so the sidecar entry holding the previous
+			// job's excerpts is a removal once a snapshot without
+			// its has_contents reference is durable. Keeping it
+			// eligible while the marker exists covers a stale entry
+			// whose written flag a failed attempt cleared; the
+			// marker is cleared only when a rewrite without
+			// retention succeeds (see writeContentsLocked), so
+			// pending-write tracking survives until its durability
+			// barrier passes.
 			removalIDs[id] = true
 		}
+		// Otherwise the ID was re-admitted with replacement excerpts
+		// staged above: not a removal, and the post-snapshot rewrite
+		// must keep the staged replacement for the live job.
 	}
 	for id := range s.contentsWritten {
 		if r, ok := o.jobs[id]; !ok || len(r.job.Contents) == 0 {
@@ -529,13 +582,13 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator, exclude map[st
 	if err := s.ensureStateDirectoryLocked(); err != nil {
 		return err
 	}
-	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration}
+	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
 	for id, r := range o.jobs {
 		if exclude[id] {
 			continue
 		}
 		hasContents := len(r.job.Contents) > 0
-		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: hasContents}
+		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: hasContents}
 	}
 	for key, id := range o.idempotency {
 		if exclude[id] {
@@ -612,7 +665,7 @@ func (s *fileLifecycleStore) writeCommittedSnapshotLocked(o *Orchestrator, exclu
 	if err := s.ensureStateDirectoryLocked(); err != nil {
 		return err
 	}
-	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(s.committedSnapshot)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(s.committedOwners)), NextGeneration: o.nextGeneration}
+	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(s.committedSnapshot)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(s.committedOwners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
 	for id, dto := range s.committedSnapshot {
 		if exclude[id] {
 			continue
@@ -711,18 +764,32 @@ func cloneRecordDTO(dto *reviewRecordDTO) *reviewRecordDTO {
 // excerpts are reattached to the job, so has_contents reflects them
 // for the schema-2 rewrite that follows.
 func committedDTOFor(r *reviewRecord) *reviewRecordDTO {
-	return &reviewRecordDTO{Job: jobWithoutContents(r.job), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: len(r.job.Contents) > 0}
+	return &reviewRecordDTO{Job: jobWithoutContents(r.job), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: len(r.job.Contents) > 0}
+}
+
+// derivedAdmissionID derives a stable admission ID for a record that
+// was persisted before admission IDs existed, from the fingerprint
+// and generation it froze at load. The high bit keeps derived values
+// in their own range, clear of the small sequential IDs assigned to
+// new admissions.
+func derivedAdmissionID(fingerprint string, generation uint64) uint64 {
+	sum := sha256.Sum256([]byte(fingerprint))
+	return binary.BigEndian.Uint64(sum[:8]) | 1<<63
 }
 
 // sameCommittedAdmission reports whether the live record is the same
 // admission as the committed record under its storage ID: same
-// fingerprint and generation. Lifecycle state, attempts and findings
-// legitimately change over an admission's life and are not part of
-// its identity. A replacement submission reusing the storage ID
-// carries a new fingerprint or generation, so it never matches the
-// admission that committed under that ID.
+// immutable admission ID. The generation token is deliberately not
+// part of the identity: Claim and retry advance it over an
+// admission's life, so keying on it would drop a claimed committed
+// job from the interim snapshot and lose it (and its idempotency
+// key) when a later staging stage fails and the claim rolls back in
+// memory only. Lifecycle state, attempts and findings likewise
+// legitimately change. A replacement submission reusing the storage
+// ID takes a fresh admission ID, so it never matches the admission
+// that committed under that ID.
 func sameCommittedAdmission(dto *reviewRecordDTO, r *reviewRecord) bool {
-	return dto != nil && r != nil && dto.Fingerprint == r.fingerprint && dto.Generation == r.generation
+	return dto != nil && r != nil && dto.AdmissionID != 0 && dto.AdmissionID == r.admissionID
 }
 
 // writeContentsLocked merges pending excerpts into the sidecar and
@@ -1053,6 +1120,7 @@ type orchestratorState struct {
 	jobs                map[string]*reviewRecord
 	idempotency, owners map[string]string
 	nextGeneration      uint64
+	nextAdmission       uint64
 	persistenceDirty    bool
 }
 
@@ -1074,7 +1142,7 @@ func cloneMap(in map[string]string) map[string]string {
 	return out
 }
 func (o *Orchestrator) captureState() orchestratorState {
-	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, persistenceDirty: o.persistenceDirty}
+	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, nextAdmission: o.nextAdmission, persistenceDirty: o.persistenceDirty}
 	for id, r := range o.jobs {
 		st.jobs[id] = cloneRecord(r)
 	}
@@ -1085,6 +1153,7 @@ func (o *Orchestrator) restoreState(st orchestratorState) {
 	o.idempotency = st.idempotency
 	o.owners = st.owners
 	o.nextGeneration = st.nextGeneration
+	o.nextAdmission = st.nextAdmission
 	o.persistenceDirty = st.persistenceDirty
 }
 func maxGeneration(a, b uint64) uint64 {

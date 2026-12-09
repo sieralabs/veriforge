@@ -145,6 +145,13 @@ type reviewRecord struct {
 	// job completes, so the platform result carries the same field the
 	// AI service returns. Empty until a worker finishes the job.
 	modelStatus string
+	// admissionID is the immutable identity of this admission, assigned
+	// once at submission and never changed by claim or retry. It is
+	// persisted in the snapshot record so the committed baseline can
+	// tell the admission that committed under a storage ID from a
+	// later submission reusing that ID. The generation above stays a
+	// separate per-attempt token.
+	admissionID uint64
 }
 type Orchestrator struct {
 	mu               sync.RWMutex
@@ -152,6 +159,7 @@ type Orchestrator struct {
 	idempotency      map[string]string
 	owners           map[string]string
 	nextGeneration   uint64
+	nextAdmission    uint64
 	retry            RetryPolicy
 	store            *fileLifecycleStore
 	persistenceDirty bool
@@ -181,7 +189,7 @@ func NewBoundedOrchestrator(policy RetryPolicy, maxJobs int, retention time.Dura
 	if retention < 0 {
 		retention = defaultMemoryRetention
 	}
-	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention}
+	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, nextAdmission: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention}
 }
 
 func (o *Orchestrator) now() time.Time {
@@ -365,8 +373,9 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 			return ReviewResult{}, false, err
 		}
 	}
-	r := &reviewRecord{job: job, state: StateQueued, generation: o.nextGeneration, fingerprint: fingerprint}
+	r := &reviewRecord{job: job, state: StateQueued, generation: o.nextGeneration, fingerprint: fingerprint, admissionID: o.nextAdmission}
 	o.nextGeneration++
+	o.nextAdmission++
 	r.updatedAt = o.now()
 	o.jobs[storageID] = r
 	if tenant != "" {
