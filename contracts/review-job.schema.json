@@ -11,7 +11,7 @@
     "commit_sha": { "type": "string", "minLength": 7 },
     "mode": { "type": "string", "enum": ["review", "security", "qa"] },
     "files": { "type": "array", "items": { "type": "string" }, "default": [] },
-    "contents": { "type": "array", "maxItems": 20, "items": { "type": "object", "required": ["path", "content"], "properties": { "path": { "type": "string", "minLength": 1, "maxLength": 512 }, "content": { "type": "string", "maxLength": 50000 } }, "additionalProperties": false } }
+    "contents": { "description": "Optional code excerpts. At most 20 files; each content value is at most 50000 characters and the sum of all content lengths in one job is at most 100000 characters.", "type": "array", "maxItems": 20, "items": { "type": "object", "required": ["path", "content"], "properties": { "path": { "type": "string", "minLength": 1, "maxLength": 512 }, "content": { "type": "string", "maxLength": 50000 } }, "additionalProperties": false } }
   },
   "additionalProperties": false
 }

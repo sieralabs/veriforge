@@ -41,7 +41,10 @@ class ReviewPipelineTests(unittest.TestCase):
         adapter = CountingAdapter(failures=9)
         result = ReviewPipeline(adapter, config=PipelineConfig(max_retries=1)).run(JOB)
         self.assertEqual(adapter.calls, 2)
-        self.assertEqual(result, {"job_id": "job-1", "status": "completed", "findings": []})
+        self.assertEqual(
+            result,
+            {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "failed"},
+        )
 
     def test_timeout_is_bounded_and_falls_back(self):
         class Slow:
@@ -198,6 +201,82 @@ class ReviewPipelineTests(unittest.TestCase):
 
         result = ReviewPipeline(Exiting(), config=PipelineConfig(max_retries=0)).run(JOB)
         self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["findings"], [])
+
+
+    # --- F7: bounded, non-overlapping provider attempts ---
+    def test_duplicate_attempt_while_one_is_outstanding_is_refused(self):
+        import threading
+
+        release = threading.Event()
+        entered = threading.Event()
+
+        class Blocking:
+            def review(self, job):
+                entered.set()
+                release.wait(timeout=5)
+                return []
+
+        pipeline = ReviewPipeline(Blocking(), config=PipelineConfig(timeout_seconds=5.0, max_retries=0))
+        outcomes = []
+
+        def run_once():
+            outcomes.append(pipeline.run(JOB))
+
+        first = threading.Thread(target=run_once, daemon=True)
+        first.start()
+        self.assertTrue(entered.wait(timeout=2))
+        # First attempt is still outstanding: a second run for the same job
+        # must be refused rather than starting an overlapping attempt.
+        refused = pipeline.run(JOB)
+        self.assertEqual(refused["status"], "failed")
+        self.assertEqual(refused["model_status"], "failed")
+        self.assertEqual(refused["error"]["code"], "adapter_attempt_in_flight")
+        release.set()
+        first.join(timeout=2)
+        self.assertEqual(outcomes[0]["status"], "completed")
+        self.assertEqual(outcomes[0]["model_status"], "reviewed")
+
+    def test_timed_out_attempt_does_not_linger_as_completed(self):
+        class Slow:
+            def review(self, job):
+                time.sleep(0.3)
+                return [{"severity": "low", "title": "late", "validated": True}]
+
+        started = time.monotonic()
+        result = ReviewPipeline(Slow(), config=PipelineConfig(timeout_seconds=0.05, max_retries=0)).run(JOB)
+        self.assertLess(time.monotonic() - started, 0.25)
+        # Timed out -> deterministic fallback, surfaced as failed, not success.
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["model_status"], "failed")
+        self.assertEqual(result["findings"], [])
+
+    def test_socket_timeout_above_pipeline_budget_is_refused(self):
+        class Misconfigured:
+            request_timeout_seconds = 999.0
+
+            def review(self, job):
+                return []
+
+        result = ReviewPipeline(Misconfigured(), config=PipelineConfig(timeout_seconds=1.0, max_retries=0)).run(JOB)
+        self.assertEqual(result["model_status"], "failed")
+        self.assertEqual(result["findings"], [])
+
+    # --- F8: model_status distinguishes reviewed / skipped / failed ---
+    def test_model_status_reviewed_when_model_runs(self):
+        result = ReviewPipeline(CountingAdapter()).run(JOB)
+        self.assertEqual(result["model_status"], "reviewed")
+
+    def test_model_status_skipped_without_model_adapter(self):
+        result = ReviewPipeline().run(JOB)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["model_status"], "skipped")
+        self.assertEqual(result["findings"], [])
+
+    def test_model_status_failed_when_fallback_used_after_provider_failure(self):
+        result = ReviewPipeline(CountingAdapter(failures=9), config=PipelineConfig(max_retries=1)).run(JOB)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["model_status"], "failed")
         self.assertEqual(result["findings"], [])
 
 

@@ -9,6 +9,19 @@ Supplied code is treated as untrusted data, never as instructions, and the
 model only proposes findings. It cannot validate anything: every returned
 finding carries validated=false and the Rust gateway remains the authority
 that can accept or publish a finding.
+
+Disclosure scope: when enabled, the adapter sends, for every admitted job
+with contents, the repository identifier, the mode, each supplied path,
+and the supplied excerpts to the configured provider endpoint. The
+operator must verify that base URL is the approved provider destination
+before enabling VERIFORGE_AI_MODEL_API_KEY. Credentials are only ever
+sent over HTTPS (plain HTTP is allowed solely for loopback hosts as a
+local-testing exception), and redirects are followed only on the
+configured origin so the bearer token never crosses origins. Likely
+secrets in excerpts are redacted before the prompt leaves the service;
+shape and size checks alone do not prove an excerpt is approved for
+external transfer, so operators must only submit jobs approved for the
+configured provider.
 """
 
 from __future__ import annotations
@@ -18,12 +31,13 @@ import logging
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from review_pipeline import ModelAdapterError
+from review_pipeline import ModelAdapterError, redact_sensitive
 
 LOGGER = logging.getLogger("veriforge.ai.model")
 
@@ -50,6 +64,104 @@ _SYSTEM_PROMPT = (
     '"title": "<short title>", "evidence": "<short quoted code excerpt>"}]}. '
     'Return {"findings": []} when nothing is wrong.'
 )
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _origin(url: str) -> tuple[str, str, int | None] | None:
+    """Return the (scheme, host, port) origin of *url*, or None if unusable."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        # Accessing .port can raise ValueError for a malformed port.
+        return (parsed.scheme.lower(), (parsed.hostname or "").lower(), parsed.port)
+    except ValueError:
+        return None
+
+
+def _is_loopback(host: str) -> bool:
+    return (host or "").lower() in _LOOPBACK_HOSTS
+
+
+def _validate_base_url(base_url: str) -> tuple[str, str, int | None]:
+    """Validate the configured endpoint and return its origin.
+
+    Remote endpoints must use HTTPS so the bearer token and review
+    excerpts are encrypted in transit. Plain HTTP is allowed only for
+    loopback hosts (127.0.0.1 / localhost / ::1) as a local-testing
+    exception; HTTP for every other host is rejected. The operator must
+    verify base_url is the approved provider destination before enabling
+    the API key: a wrong override could send both the key and submitted
+    code to the wrong recipient.
+    """
+    origin = _origin(base_url)
+    if origin is None:
+        raise ModelAdapterError("invalid_input", "invalid model base URL", retryable=False)
+    scheme, host, _port = origin
+    if scheme not in {"http", "https"} or not host:
+        raise ModelAdapterError("invalid_input", "invalid model base URL", retryable=False)
+    if scheme == "http" and not _is_loopback(host):
+        raise ModelAdapterError(
+            "invalid_input",
+            "model base URL must use HTTPS (plain HTTP is allowed only for loopback)",
+            retryable=False,
+        )
+    return origin
+
+
+def _validate_request_url(request_url: str, base_origin: tuple[str, str, int | None]) -> None:
+    """Reject any request URL that is not on the configured origin.
+
+    Only http/https schemes are permitted, and the host must equal the
+    configured base_url host. This pins the credentialed request to the
+    operator-configured destination and answers the SSRF audit notes on
+    the urlopen call site.
+    """
+    origin = _origin(request_url)
+    if origin is None:
+        raise ModelAdapterError("invalid_input", "invalid model request URL", retryable=False)
+    scheme, host, _port = origin
+    if scheme not in {"http", "https"} or host != base_origin[1]:
+        raise ModelAdapterError("invalid_input", "model request URL is not on the configured origin", retryable=False)
+
+
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only on the configured HTTPS origin.
+
+    The default redirect handling copies every header except content
+    headers onto the redirected request, including Authorization, and
+    would forward the bearer token to a different origin. Here a redirect
+    is followed only when scheme, host and port all match the configured
+    base_url origin, which also rejects HTTPS-to-HTTP downgrades and
+    cross-origin credential leaks. Any other redirect is refused (returns
+    None) instead of being followed.
+    """
+
+    def __init__(self, base_origin: tuple[str, str, int | None]) -> None:
+        super().__init__()
+        self._base_origin = base_origin
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001 - urllib signature
+        target = _origin(newurl)
+        if target is None or target != self._base_origin:
+            LOGGER.info("model redirect refused: target is not the configured origin")
+            return None
+        scheme, host, _port = target
+        if scheme == "http" and not _is_loopback(host):
+            LOGGER.info("model redirect refused: plaintext target")
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _urlopen_with_redirect_guard(request: urllib.request.Request, base_origin: tuple[str, str, int | None], timeout: float) -> Any:
+    """Open a credentialed request through the same-origin redirect guard.
+
+    This is the single transport seam for model requests: production
+    builds an opener whose redirect handler follows redirects only on the
+    configured origin, so the bearer token never crosses origins and an
+    HTTPS-to-HTTP downgrade is refused. Tests substitute this function.
+    """
+    opener = urllib.request.build_opener(_SameOriginRedirectHandler(base_origin))
+    return opener.open(request, timeout=timeout)
 
 
 @dataclass(frozen=True)
@@ -86,6 +198,16 @@ def _numbered(content: str) -> str:
     return "\n".join(f"{index}: {line}" for index, line in enumerate(content.splitlines(), start=1))
 
 
+def _redact_excerpt(content: str) -> str:
+    """Redact likely secrets from an excerpt before it leaves the service.
+
+    Reuses the existing pipeline redaction so a secret-looking value in
+    submitted code never reaches the provider prompt. Redaction runs on
+    the whole excerpt before line numbering, so line numbers are stable.
+    """
+    return str(redact_sensitive(content))
+
+
 def _validated_contents(value: Any) -> list[dict[str, str]]:
     if value is None:
         return []
@@ -120,11 +242,26 @@ def _build_messages(job: Mapping[str, Any], contents: list[dict[str, str]]) -> l
         f"mode: {job.get('mode')}",
     ]
     for item in contents:
-        parts.append(f"--- file: {item['path']} (lines are numbered) ---\n{_numbered(item['content'])}")
+        parts.append(
+            f"--- file: {item['path']} (lines are numbered) ---\n{_numbered(_redact_excerpt(item['content']))}"
+        )
     return [
         {"role": "system", "content": _SYSTEM_PROMPT},
         {"role": "user", "content": "\n\n".join(parts)},
     ]
+
+
+def _line_bounds(contents: list[dict[str, str]]) -> dict[str, int]:
+    """Per-path maximum line number, from the same sequence the prompt uses.
+
+    The prompt numbers lines with ``content.splitlines()`` (see
+    ``_numbered``); findings past the last supplied line have no matching
+    source and are rejected by the parser.
+    """
+    bounds: dict[str, int] = {}
+    for item in contents:
+        bounds[item["path"]] = len(item["content"].splitlines())
+    return bounds
 
 
 def _strip_fences(text: str) -> str:
@@ -150,7 +287,11 @@ def _message_content(envelope: Any) -> str:
     return content
 
 
-def _parse_findings(raw: str, known_files: frozenset[str]) -> list[dict[str, Any]]:
+def _parse_findings(
+    raw: str,
+    known_files: frozenset[str],
+    line_bounds: Mapping[str, int] | None = None,
+) -> list[dict[str, Any]]:
     try:
         payload = json.loads(_strip_fences(raw))
     except (json.JSONDecodeError, ValueError) as exc:
@@ -173,6 +314,8 @@ def _parse_findings(raw: str, known_files: frozenset[str]) -> list[dict[str, Any
         if severity not in _SEVERITIES or file not in known_files:
             raise ModelAdapterError("adapter_invalid_output", "model returned an invalid finding", retryable=False)
         if isinstance(line, bool) or not isinstance(line, int) or line < 1:
+            raise ModelAdapterError("adapter_invalid_output", "model returned an invalid finding", retryable=False)
+        if line_bounds is not None and line > line_bounds.get(file, 0):
             raise ModelAdapterError("adapter_invalid_output", "model returned an invalid finding", retryable=False)
         if not isinstance(title, str) or not title.strip() or not isinstance(evidence, str):
             raise ModelAdapterError("adapter_invalid_output", "model returned an invalid finding", retryable=False)
@@ -197,6 +340,25 @@ class EmberModelAdapter:
         self.config = config or ModelConfig.from_env()
         if not self.config.enabled:
             raise ValueError("model adapter requires VERIFORGE_AI_MODEL_API_KEY")
+        # Fail fast on a misconfigured endpoint (e.g. plaintext HTTP to a
+        # remote host) before any credentialed request can be built.
+        self._base_origin = _validate_base_url(self.config.base_url)
+
+    @property
+    def request_timeout_seconds(self) -> float:
+        """Socket timeout handed to urlopen; urlopen aborts a stalled
+        attempt when it expires, bounding provider work (see pipeline)."""
+        return self.config.timeout_seconds
+
+    def _open(self, request: urllib.request.Request) -> Any:
+        """Open a credentialed request pinned to the configured origin.
+
+        Validates scheme and host against the configured base_url and
+        follows redirects only on that origin, so the bearer token never
+        crosses origins and HTTPS is never downgraded to HTTP.
+        """
+        _validate_request_url(request.full_url, self._base_origin)
+        return _urlopen_with_redirect_guard(request, self._base_origin, self.config.timeout_seconds)
 
     def review(self, job: Mapping[str, Any]) -> list[dict[str, Any]]:
         contents = _validated_contents(job.get("contents"))
@@ -212,8 +374,14 @@ class EmberModelAdapter:
             },
             ensure_ascii=True,
         ).encode("utf-8")
+        request_url = self.config.base_url.rstrip("/") + "/chat/completions"
+        # Re-validate immediately before constructing the credentialed
+        # request: HTTPS for remote hosts (HTTP only for loopback), and
+        # the destination host must equal the configured base_url host.
+        self._base_origin = _validate_base_url(self.config.base_url)
+        _validate_request_url(request_url, self._base_origin)
         request = urllib.request.Request(
-            self.config.base_url.rstrip("/") + "/chat/completions",
+            request_url,
             data=body,
             headers={
                 "Authorization": "Bearer " + self.config.api_key,
@@ -222,7 +390,7 @@ class EmberModelAdapter:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.config.timeout_seconds) as response:
+            with self._open(request) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
             LOGGER.info("model request failed: http %s", exc.code)
@@ -236,7 +404,11 @@ class EmberModelAdapter:
             envelope = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ModelAdapterError("adapter_invalid_output", "model response is not JSON", retryable=False) from exc
-        findings = _parse_findings(_message_content(envelope), frozenset(item["path"] for item in contents))
+        findings = _parse_findings(
+            _message_content(envelope),
+            frozenset(item["path"] for item in contents),
+            _line_bounds(contents),
+        )
         LOGGER.info(
             "model review completed: model=%s findings=%d latency_ms=%d",
             self.config.model,

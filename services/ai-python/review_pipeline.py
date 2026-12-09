@@ -11,6 +11,10 @@ from typing import Any, Protocol
 
 
 class ReviewModelAdapter(Protocol):
+    # Adapters that perform blocking network I/O expose the socket timeout
+    # so the pipeline can keep it at or below the remaining attempt budget.
+    request_timeout_seconds: float | None
+
     def review(self, job: Mapping[str, Any]) -> list[dict[str, Any]]:
         """Return contract-compatible findings for a validated job."""
 
@@ -24,7 +28,21 @@ class ModelAdapterError(RuntimeError):
         self.retryable = retryable
 
 
+class AttemptInFlightError(ModelAdapterError):
+    """A provider attempt for the same job is already outstanding.
+
+    Raised instead of starting a second concurrent attempt for one job, so
+    a slow provider call cannot overlap its own retry or outlive the
+    pipeline deadline unnoticed.
+    """
+
+    def __init__(self, message: str = "model attempt already in flight for this job") -> None:
+        super().__init__("adapter_attempt_in_flight", message, retryable=False)
+
+
 class DeterministicFallbackAdapter:
+    request_timeout_seconds = None
+
     def review(self, job: Mapping[str, Any]) -> list[dict[str, Any]]:
         del job
         return []
@@ -130,6 +148,35 @@ class ReviewPipeline:
         self.adapter = adapter or DeterministicFallbackAdapter()
         self.fallback = fallback or DeterministicFallbackAdapter()
         self.config = config or PipelineConfig()
+        # True only when a real model adapter was supplied. A pipeline
+        # built without one keeps deterministic behaviour and reports
+        # model_status="skipped" (see run()).
+        self._model_configured = adapter is not None
+        self._inflight_lock = threading.Lock()
+        self._inflight_jobs: set[str] = set()
+
+    def _guarded_attempt(self, adapter: ReviewModelAdapter, job: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Run one provider attempt, refusing duplicates while one is outstanding.
+
+        The per-job marker is held for the whole attempt, including while
+        the bounded wait below elapses, so a second attempt for the same
+        job cannot start concurrently. A slow attempt is abandoned by the
+        timeout rather than joined forever; its marker is released only
+        when the worker finishes, and the worker is a daemon so it cannot
+        block shutdown. Pairs with the adapter socket timeout (F3/F7):
+        urlopen(timeout=...) aborts a stalled socket attempt instead of
+        lingering, keeping outstanding provider work bounded.
+        """
+        job_id = str(job.get("job_id", ""))
+        with self._inflight_lock:
+            if job_id in self._inflight_jobs:
+                raise AttemptInFlightError()
+            self._inflight_jobs.add(job_id)
+        try:
+            return self._call_with_timeout(adapter, job)
+        finally:
+            with self._inflight_lock:
+                self._inflight_jobs.discard(job_id)
 
     def _call_with_timeout(self, adapter: ReviewModelAdapter, job: Mapping[str, Any]) -> list[dict[str, Any]]:
         result_queue: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
@@ -139,6 +186,17 @@ class ReviewPipeline:
                 result_queue.put((True, adapter.review(dict(job))))
             except BaseException as exc:
                 result_queue.put((False, exc))
+
+        # Keep the provider socket timeout at or below the pipeline budget:
+        # urlopen(timeout=...) aborts a stalled attempt at the socket layer,
+        # so outstanding provider work is bounded even without a thread kill.
+        request_timeout = getattr(adapter, "request_timeout_seconds", None)
+        if request_timeout is not None and not request_timeout <= self.config.timeout_seconds:
+            raise ModelAdapterError(
+                "adapter_config_error",
+                "model request timeout exceeds pipeline timeout",
+                retryable=False,
+            )
 
         # A daemon worker prevents an uncooperative provider from blocking process exit.
         worker = threading.Thread(target=invoke, name="veriforge-adapter", daemon=True)
@@ -159,10 +217,19 @@ class ReviewPipeline:
     def run(self, job: Mapping[str, Any]) -> dict[str, Any]:
         attempts = self.config.max_retries + 1
         last_error: ModelAdapterError | None = None
+        # model_status distinguishes a model review from the deterministic
+        # fallback: skipped when no model adapter is configured, failed
+        # when a configured adapter was attempted and the fallback was used.
+        model_status = "skipped" if not self._model_configured else "failed"
         for attempt in range(attempts):
             try:
-                findings = self._call_with_timeout(self.adapter, job)
-                return {"job_id": job["job_id"], "status": "completed", "findings": findings}
+                findings = self._guarded_attempt(self.adapter, job)
+                return {
+                    "job_id": job["job_id"],
+                    "status": "completed",
+                    "findings": findings,
+                    "model_status": model_status if not self._model_configured else "reviewed",
+                }
             except ModelAdapterError as exc:
                 last_error = exc
                 if not exc.retryable or attempt + 1 >= attempts:
@@ -173,8 +240,13 @@ class ReviewPipeline:
                     break
 
         try:
-            findings = self._call_with_timeout(self.fallback, job)
-            return {"job_id": job["job_id"], "status": "completed", "findings": findings}
+            findings = self._guarded_attempt(self.fallback, job)
+            return {
+                "job_id": job["job_id"],
+                "status": "completed",
+                "findings": findings,
+                "model_status": model_status,
+            }
         except Exception:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")
             code = str(redact_sensitive(str(error.code))).strip() or "pipeline_error"
@@ -183,5 +255,6 @@ class ReviewPipeline:
                 "job_id": job["job_id"],
                 "status": "failed",
                 "findings": [],
+                "model_status": model_status,
                 "error": {"code": code, "message": message, "retryable": bool(error.retryable)},
             }

@@ -377,7 +377,7 @@ class ServiceSmokeTests(unittest.TestCase):
         status, payload = request_json(f"{SERVICES['ai'][0]}/v1/analyze", "POST", VALID_JOB)
         self.assertEqual(status, 200)
         validate_instance("review-result.schema.json", payload)
-        self.assertEqual(payload, {"job_id": "integration-job", "status": "completed", "findings": []})
+        self.assertEqual(payload, {"job_id": "integration-job", "status": "completed", "findings": [], "model_status": "skipped"})
 
     def test_malformed_json_is_rejected_by_http_boundaries(self):
         for name in ("platform", "ai"):
