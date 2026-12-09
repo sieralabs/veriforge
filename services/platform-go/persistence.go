@@ -98,6 +98,17 @@ type fileLifecycleStore struct {
 	// sync). While set, directory-only confirmation is not sufficient
 	// to acknowledge a job: the snapshot must be written first.
 	snapshotPending bool
+	// snapshotDurable tracks storage IDs reflected in the last fully
+	// synced snapshot replacement. Load seeds it from the snapshot on
+	// disk; writeSnapshotLocked refreshes it after each successful
+	// replacement (an interim snapshot drops its excluded IDs). The
+	// interim snapshot excludes every job outside this set, so it can
+	// never durably admit a submission whose admission has not
+	// committed: if a later stage of the same persist fails
+	// definitively, the caller rolls the admission back in memory
+	// (and the handler releases its quota reservation), and recovery
+	// must not resurrect it or dispatch it to the AI service.
+	snapshotDurable map[string]bool
 	// stateDirCreated records that this process created the state
 	// directory, and stateDirParentSynced that its parent entry has been
 	// synced since. Until the parent sync succeeds, later persists retry
@@ -144,6 +155,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 				return fmt.Errorf("read lifecycle contents: %w", serr)
 			}
 		}
+		s.snapshotDurable = make(map[string]bool)
 		return nil
 	}
 	if err != nil {
@@ -240,6 +252,10 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	// stages the excerpts into a new sidecar.
 	s.contentsWritten = make(map[string]bool)
 	s.contentsPendingCleanup = make(map[string]bool)
+	s.snapshotDurable = make(map[string]bool, len(o.jobs))
+	for id := range o.jobs {
+		s.snapshotDurable[id] = true
+	}
 	if hasSidecar {
 		for id := range contentsByID {
 			if _, ok := o.jobs[id]; ok {
@@ -393,6 +409,23 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 		for id := range pendingContents {
 			exclude[id] = true
 		}
+		// Exclude every job the durable snapshot does not yet reflect
+		// as well. The interim snapshot replaces the committed one
+		// before staging runs, so admitting a not-yet-committed job
+		// here (for example a new submission without excerpts, which
+		// never appears in pendingContents) would make a later
+		// definitive staging failure unable to reject it: the caller
+		// rolls the admission back in memory and releases its quota
+		// reservation, but the interim snapshot would still recover
+		// the job after a restart and dispatch it to the AI service.
+		// Only the final snapshot below may admit such jobs, once
+		// their excerpts are staged; a failure before it then leaves
+		// recovery with the last committed state.
+		for id := range o.jobs {
+			if !s.snapshotDurable[id] {
+				exclude[id] = true
+			}
+		}
 		if err := s.writeSnapshotLocked(o, exclude); err != nil {
 			return err
 		}
@@ -489,6 +522,16 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator, exclude map[st
 	}
 	if err := syncDir(filepath.Dir(s.path)); err != nil {
 		return &uncertainPersistenceError{err: fmt.Errorf("sync lifecycle directory: %w", err)}
+	}
+	// The replacement is durable now. Refresh the durable set to
+	// exactly the records it carries: an interim snapshot drops its
+	// excluded IDs, a full snapshot admits every live job.
+	s.snapshotDurable = make(map[string]bool, len(o.jobs))
+	for id := range o.jobs {
+		if exclude[id] {
+			continue
+		}
+		s.snapshotDurable[id] = true
 	}
 	return nil
 }

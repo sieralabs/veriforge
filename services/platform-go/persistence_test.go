@@ -982,3 +982,134 @@ func TestPersistentReusedJobIDFailedAttemptRetryCrashBeforeSnapshotRecovers(t *t
 		t.Fatalf("recovered replacement excerpts = %#v, ok=%v", stored.Contents, ok)
 	}
 }
+
+func TestPersistentInterimSnapshotDoesNotAdmitRejectedNoContentsJob(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	contentsPath := contentsPathFor(path)
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: time.Hour, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobA := mustJobWithContents()
+	if _, _, err := o.Submit(jobA, "a-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(jobA.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(jobA.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+
+	replacement := mustJobWithContents()
+	replacement.Contents = []ReviewContentItem{{Path: "other.go", Content: "package other"}}
+	plain := testJob()
+	plain.JobID = "plain-job"
+	now = now.Add(2 * time.Hour)
+
+	// Prime the reuse barrier with a first admission that fails before
+	// the interim snapshot (parent directory sync): a plain error, so
+	// the expired job is restored in memory, contentsWritten is
+	// cleared for the reused ID, and the pending-cleanup marker plus
+	// the durable snapshot naming the old fingerprint remain.
+	o.store.stateDirCreated = true
+	o.store.stateDirParentSynced = false
+	parentDir := filepath.Dir(filepath.Dir(path))
+	parentSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == parentDir && !parentSyncFailed {
+			parentSyncFailed = true
+			return errors.New("parent directory sync failed before interim snapshot")
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(replacement, "replacement-key"); err == nil || isUncertainPersistence(err) || !parentSyncFailed {
+		t.Fatalf("priming submit err=%v parentSyncFailed=%v; want plain pre-snapshot failure", err, parentSyncFailed)
+	}
+	if o.store.contentsWritten[jobA.JobID] || !o.store.contentsPendingCleanup[jobA.JobID] {
+		t.Fatal("priming failure did not leave the reused-ID barrier state")
+	}
+	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), jobFingerprint(jobA)) {
+		t.Fatalf("priming changed the durable snapshot: %v %s", err, data)
+	}
+
+	// Second attempt: staging the replacement excerpts succeeds on
+	// disk but its directory sync fails, so the admission is uncertain
+	// (kept in memory, never acknowledged) and still needs staging on
+	// the next persist.
+	stagingSyncFailed := false
+	o.store.syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(path) && !stagingSyncFailed {
+			snapshotData, serr := os.ReadFile(path)
+			sidecarData, werr := os.ReadFile(contentsPath)
+			if serr == nil && werr == nil && !strings.Contains(string(snapshotData), jobFingerprint(replacement)) && strings.Contains(string(sidecarData), "package other") {
+				stagingSyncFailed = true
+				return errors.New("sidecar directory sync failed after staging")
+			}
+		}
+		return syncDirectory(dir)
+	}
+	if _, _, err := o.Submit(replacement, "replacement-key"); err == nil || !isUncertainPersistence(err) || !stagingSyncFailed {
+		t.Fatalf("uncertain reuse submit err=%v stagingSyncFailed=%v; want uncertain staging failure", err, stagingSyncFailed)
+	}
+	if result, ok := o.Get(replacement.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("uncertain reuse admission was not preserved in memory: %#v ok=%v", result, ok)
+	}
+
+	// Submit a new no-contents job while the uncertain reuse still
+	// needs staging. Its persist writes the interim snapshot first
+	// (excluding jobs whose excerpts are staged), then staging fails
+	// definitively because the sidecar path now names a directory.
+	// The definitive error rolls the new admission back in memory (and
+	// the HTTP handler releases its quota reservation for plain,
+	// non-uncertain errors); the interim snapshot must not retain it.
+	o.store.syncDirectory = syncDirectory
+	o.store.contentsPath = t.TempDir()
+	reserved := false
+	if _, _, err := o.SubmitOwnedWithReservation(plain, "plain-key", "", func() bool {
+		reserved = true
+		return true
+	}); err == nil || isUncertainPersistence(err) {
+		t.Fatalf("plain submit err=%v; want definitive staging failure", err)
+	}
+	if !reserved {
+		t.Fatal("plain submit did not reserve quota before persistence")
+	}
+	if _, ok := o.Get(plain.JobID); ok {
+		t.Fatal("rejected plain job remained in memory after rollback")
+	}
+	if result, ok := o.Get(replacement.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("uncertain reuse admission changed by the rejected submit: %#v ok=%v", result, ok)
+	}
+	o.store.contentsPath = contentsPath
+	if data, err := os.ReadFile(path); err != nil {
+		t.Fatal(err)
+	} else if strings.Contains(string(data), "plain-job") {
+		t.Fatalf("interim snapshot durably admitted the rejected plain job: %s", data)
+	}
+
+	// Restart before any repair persist: neither the rejected plain
+	// job nor the never-committed replacement may be recovered.
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("restart rejected state: %v", err)
+	}
+	if _, ok := recovered.Get(plain.JobID); ok {
+		t.Fatal("rejected plain job was recovered and would be dispatched to AI Python")
+	}
+	if _, ok := recovered.Get(replacement.JobID); ok {
+		t.Fatal("never-committed replacement job was recovered")
+	}
+	if _, _, err := recovered.Submit(plain, "plain-key"); err != nil {
+		t.Fatalf("resubmit of plain job after restart failed: %v", err)
+	}
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Retention: 0, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := restarted.Get(plain.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("committed plain job missing after restart: %#v ok=%v", result, ok)
+	}
+}
