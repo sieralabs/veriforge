@@ -363,8 +363,8 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 			removalIDs[id] = true
 		}
 	}
-	// A reused job ID (queued for cleanup, already written to the
-	// sidecar, and now live again with replacement excerpts) must not
+	// A reused job ID (queued for cleanup and now live again with
+	// replacement excerpts) must not
 	// have its sidecar entry overwritten while the durable snapshot
 	// still references the previous job under that ID: a stop between
 	// the staging rewrite below and the snapshot replacement would
@@ -376,9 +376,15 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	// replacement excerpts are then staged and the final snapshot
 	// below names the new fingerprint only once they are durable, so
 	// every interrupted persist leaves a store that load accepts.
+	// The barrier is keyed on the pending-cleanup marker alone, not on
+	// contentsWritten: a failed admission of the replacement rolls back
+	// by clearing contentsWritten for the reused ID while the durable
+	// snapshot still references the previous job's excerpts, so gating
+	// on contentsWritten would let a retry overwrite those excerpts
+	// while the committed snapshot still names their fingerprint.
 	reusedIDs := make(map[string]bool)
 	for id := range pendingContents {
-		if s.contentsPendingCleanup[id] && s.contentsWritten[id] {
+		if s.contentsPendingCleanup[id] {
 			reusedIDs[id] = true
 		}
 	}
