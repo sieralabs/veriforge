@@ -1229,4 +1229,112 @@ func TestPersistentLifecyclePrefixedJobIDRecovers(t *testing.T) {
 	}
 }
 
-func mustJobWithContents2(job ReviewJob) ReviewJob { return job }
+func TestPersistentStartupCleanupWaitsForSnapshotDirectorySync(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	options := PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }}
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := mustJobWithContents()
+	if _, _, err := o.Submit(job, "sync-key"); err != nil {
+		t.Fatal(err)
+	}
+	orphan := filepath.Join(o.store.contentsDir, "orphan.json")
+	if err := os.WriteFile(orphan, []byte(`{"orphan":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	store := &fileLifecycleStore{
+		path:         path,
+		contentsPath: contentsPathFor(path),
+		contentsDir:  contentsDirFor(path),
+		options:      options,
+		syncDirectory: func(dir string) error {
+			if dir == filepath.Dir(path) {
+				return errors.New("snapshot directory sync failed")
+			}
+			return syncDirectory(dir)
+		},
+	}
+	restarted := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
+	restarted.store = store
+	if err := store.load(restarted); err != nil {
+		t.Fatalf("startup failed when orphan cleanup was skipped: %v", err)
+	}
+	if _, err := os.Stat(orphan); err != nil {
+		t.Fatalf("orphan was removed before the snapshot directory sync: %v", err)
+	}
+	if stored, ok := restarted.job(job.JobID); !ok || len(stored.Contents) != 1 {
+		t.Fatalf("referenced job did not recover: %#v, ok=%v", stored.Contents, ok)
+	}
+}
+
+func TestPersistentStartupIgnoresUnremovableOrphan(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := mustJobWithContents()
+	if _, _, err := o.Submit(job, "orphan-key"); err != nil {
+		t.Fatal(err)
+	}
+	orphan := filepath.Join(o.store.contentsDir, "orphan.json")
+	if err := os.WriteFile(orphan, []byte(`{"orphan":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(o.store.contentsDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(o.store.contentsDir, 0o700)
+
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("startup failed on an unremovable unreferenced entry: %v", err)
+	}
+	if _, err := os.Stat(orphan); err != nil {
+		t.Fatalf("unremovable orphan disappeared unexpectedly: %v", err)
+	}
+	if stored, ok := restarted.job(job.JobID); !ok || len(stored.Contents) != 1 {
+		t.Fatalf("referenced job did not recover: %#v, ok=%v", stored.Contents, ok)
+	}
+}
+
+func TestPersistentCleanupDoesNotRemoveSnapshotNamedLikeLegacySidecar(t *testing.T) {
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	firstPath := filepath.Join(dir, "queue.json")
+	otherPath := contentsPathFor(firstPath)
+	other, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, otherPath, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherJob := testJob()
+	otherJob.JobID = "other-store-job"
+	if _, _, err := other.Submit(otherJob, "other-key"); err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, firstPath, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstJob := testJob()
+	firstJob.JobID = "first-store-job"
+	if _, _, err := first.Submit(firstJob, "first-key"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(otherPath); err != nil {
+		t.Fatalf("cleanup removed another store snapshot: %v", err)
+	}
+	recoveredOther, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, otherPath, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("other store snapshot did not load: %v", err)
+	}
+	if result, ok := recoveredOther.Get(otherJob.JobID); !ok || result.Status != StateQueued {
+		t.Fatalf("other store job missing after cleanup: %#v, ok=%v", result, ok)
+	}
+}

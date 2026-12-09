@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -130,6 +131,11 @@ type fileLifecycleStore struct {
 	// sync). While set, directory-only confirmation is not sufficient
 	// to acknowledge a job: the snapshot must be written first.
 	snapshotPending bool
+	// legacyContentsOwned records that this store read contentsPath as
+	// the schema-2 sidecar for the snapshot being migrated. Only then may
+	// cleanup remove that path; the same file name can otherwise be another
+	// store's snapshot in a shared directory.
+	legacyContentsOwned bool
 	// stateDirCreated records that this process created the state
 	// directory, and stateDirParentSynced that its parent entry has been
 	// synced since. Until the parent sync succeeds, later persists retry
@@ -145,6 +151,7 @@ func (s *fileLifecycleStore) setPathForTest(path string) {
 	s.path = path
 	s.contentsPath = contentsPathFor(path)
 	s.contentsDir = contentsDirFor(path)
+	s.legacyContentsOwned = false
 }
 
 func (s *fileLifecycleStore) now() time.Time {
@@ -162,7 +169,8 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		// not affect an empty lifecycle and is retried by the first
 		// successful persist.
 		s.contentsWritten = make(map[string]bool)
-		_ = s.cleanupContentsLocked(make(map[string]bool))
+		s.legacyContentsOwned = isLegacyContentsFile(s.contentsPath)
+		s.cleanupContentsBestEffortLocked(make(map[string]bool))
 		return nil
 	}
 	if err != nil {
@@ -178,7 +186,14 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 
 	// Schema 1 snapshots embedded excerpts in each record. Schema 2 kept
 	// them in the legacy monolithic sidecar. Schema 3 reads independent
-	// immutable entries below.
+	// immutable entries below. Outside the schema-2 migration path,
+	// validate a leftover sidecar once at startup before allowing its
+	// removal; validation rejects snapshots that merely use the same file
+	// name, and the boolean avoids rereading a large sidecar on every
+	// cleanup retry.
+	if snapshot.SchemaVersion != 2 {
+		s.legacyContentsOwned = isLegacyContentsFile(s.contentsPath)
+	}
 	legacyContentsByID := make(map[string][]ReviewContentItem)
 	if snapshot.SchemaVersion == 1 {
 		for id, dto := range snapshot.Jobs {
@@ -192,15 +207,18 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("read lifecycle contents: %w", err)
 		}
-		if err == nil && len(bytes.TrimSpace(sidecar)) > 0 {
-			var stored persistedContents
-			if err := json.Unmarshal(sidecar, &stored); err != nil {
-				return fmt.Errorf("decode lifecycle contents: %w", err)
+		if err == nil {
+			if len(bytes.TrimSpace(sidecar)) > 0 {
+				var stored persistedContents
+				if err := json.Unmarshal(sidecar, &stored); err != nil {
+					return fmt.Errorf("decode lifecycle contents: %w", err)
+				}
+				legacyContentsByID = stored.Contents
+				if legacyContentsByID == nil {
+					legacyContentsByID = make(map[string][]ReviewContentItem)
+				}
 			}
-			legacyContentsByID = stored.Contents
-			if legacyContentsByID == nil {
-				legacyContentsByID = make(map[string][]ReviewContentItem)
-			}
+			s.legacyContentsOwned = true
 		}
 	}
 
@@ -284,10 +302,19 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 				s.contentsWritten[contentsRefFor(id, r.admissionID)] = true
 			}
 		}
-		// The snapshot just read is durable, so entries it does not
-		// reference are safe to remove before any retention pruning.
-		if err := s.cleanupContentsLocked(referencedContentsForJobs(o.jobs)); err != nil {
-			return fmt.Errorf("clean lifecycle contents: %w", err)
+		// A visible snapshot rename is durable only after its directory
+		// sync. Do not remove entries it stops referencing before that
+		// barrier: if the unlink persists but the rename does not, an
+		// older snapshot can still need those entries. Cleanup is best
+		// effort because unreferenced entries are never read again.
+		syncDir := s.syncDirectory
+		if syncDir == nil {
+			syncDir = syncDirectory
+		}
+		if err := syncDir(filepath.Dir(s.path)); err != nil {
+			log.Printf("veriforge platform: skipping lifecycle contents cleanup until the snapshot directory syncs: %s", sanitizeForLog(err.Error()))
+		} else {
+			s.cleanupContentsBestEffortLocked(referencedContentsForJobs(o.jobs))
 		}
 	}
 	if o.pruneLocked() || snapshot.SchemaVersion != lifecycleSchemaVersion {
@@ -377,14 +404,11 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	}
 	s.snapshotPending = false
 	referenced := referencedContentsForJobs(o.jobs)
-	cleanupErr := s.cleanupContentsLocked(referenced)
+	s.cleanupContentsBestEffortLocked(referenced)
 	for ref := range s.contentsWritten {
 		if !referenced[ref] {
 			delete(s.contentsWritten, ref)
 		}
-	}
-	if cleanupErr != nil {
-		return &uncertainPersistenceError{err: cleanupErr}
 	}
 	return nil
 }
@@ -553,11 +577,42 @@ func referencedContentsForJobs(jobs map[string]*reviewRecord) map[string]bool {
 	return referenced
 }
 
+func (s *fileLifecycleStore) cleanupContentsBestEffortLocked(referenced map[string]bool) {
+	if err := s.cleanupContentsLocked(referenced); err != nil {
+		log.Printf("veriforge platform: could not clean unreferenced lifecycle contents: %s", sanitizeForLog(err.Error()))
+	}
+}
+
+// isLegacyContentsFile reports whether path contains the schema-2
+// monolithic contents format. It is used at most once per startup so a
+// cleanup retry does not reread a large legacy sidecar on every mutation.
+func isLegacyContentsFile(path string) bool {
+	data, err := os.ReadFile(path)
+	if err != nil || len(bytes.TrimSpace(data)) == 0 {
+		return false
+	}
+	var probe struct {
+		SchemaVersion *int            `json:"schema_version"`
+		Contents      json.RawMessage `json:"contents"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return false
+	}
+	if probe.SchemaVersion != nil || len(probe.Contents) == 0 {
+		return false
+	}
+	var contents map[string][]ReviewContentItem
+	if err := json.Unmarshal(probe.Contents, &contents); err != nil {
+		return false
+	}
+	return contents != nil
+}
+
 // cleanupContentsLocked removes excerpt entries not referenced by the
 // durable snapshot represented in referenced. It runs only after that
-// snapshot replacement is durable (or at startup, when the snapshot just
-// read is the durable one). Temporary files and the legacy monolithic
-// sidecar are never referenced by a schema-3 snapshot and are removed too.
+// snapshot replacement is durable. Temporary files and a legacy sidecar
+// owned by this migration are never referenced by a schema-3 snapshot and
+// are removed too.
 func (s *fileLifecycleStore) cleanupContentsLocked(referenced map[string]bool) error {
 	var firstErr error
 	remember := func(err error) {
@@ -579,9 +634,15 @@ func (s *fileLifecycleStore) cleanupContentsLocked(referenced map[string]bool) e
 			}
 		}
 	}
-	if s.contentsPath != "" {
-		if err := os.Remove(s.contentsPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			remember(fmt.Errorf("remove legacy lifecycle contents sidecar: %w", err))
+	if s.contentsPath != "" && s.legacyContentsOwned {
+		if err := os.Remove(s.contentsPath); err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				remember(fmt.Errorf("remove legacy lifecycle contents sidecar: %w", err))
+			} else {
+				s.legacyContentsOwned = false
+			}
+		} else {
+			s.legacyContentsOwned = false
 		}
 	}
 	return firstErr
