@@ -512,3 +512,20 @@ func TestReplayAdmissionFailureIsAnErrorNotAMiss(t *testing.T) {
 		t.Fatalf("verdict = %#v", report.Entries[0])
 	}
 }
+
+func TestExcerptFromContentPastEndKeepsLastLines(t *testing.T) {
+	content := "line1\nline2\nline3\nline4\nline5\n"
+	excerpt, start := excerptFromContent(content, 100)
+	lines := strings.Split(excerpt, "\n")
+	if len(lines) != 6 || lines[0] != "line1" || lines[4] != "line5" {
+		t.Fatalf("excerpt = %q; want all five content lines", excerpt)
+	}
+	if start != 1 {
+		t.Fatalf("start = %d; want 1", start)
+	}
+	// A line within the content keeps the centred window.
+	centred, centredStart := excerptFromContent(content, 3)
+	if !strings.Contains(centred, "line3") || centredStart != 1 {
+		t.Fatalf("centred excerpt = %q start = %d", centred, centredStart)
+	}
+}

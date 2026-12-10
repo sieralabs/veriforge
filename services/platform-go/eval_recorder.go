@@ -504,8 +504,14 @@ func excerptFromContent(content string, line int) (string, int) {
 		if start = line - 1 - window; start < 0 {
 			start = 0
 		}
-		if start > len(lines)-1 {
-			start = len(lines) - 1
+		// A line past the content keeps the last window instead of
+		// slicing out of range.
+		last := len(lines) - (2*window + 1)
+		if last < 0 {
+			last = 0
+		}
+		if start > last {
+			start = last
 		}
 	}
 	end := start + 2*window + 1
