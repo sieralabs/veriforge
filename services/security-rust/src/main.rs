@@ -550,7 +550,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             .take_while(|byte| *byte == b' ' || *byte == b'\t')
             .count();
         let conditional = block_indent.is_some_and(|indentation| indent > indentation);
-        let sinks = sink_operation(&code, &raw, python);
+        let (sinks, sinks_truncated) = sink_operation(&code, &raw, python);
         let kind = statement_kind(&code);
         let guard_sanitizer = rejects_parent_segments(&code, &raw)
             || (matches!(kind, StatementKind::Guard) && sanitizer_marked(&code));
@@ -603,6 +603,15 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                     findings.push(finding);
                 }
             }
+        }
+        if sinks_truncated {
+            findings.push(ScanFinding {
+                severity: "medium",
+                line: line_number,
+                message: "path traversal scan incomplete: too many file operations in one \
+                     statement, so later operations were not analyzed"
+                    .to_owned(),
+            });
         }
         if CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str()) {
             block_indent = Some(indent);
@@ -732,8 +741,15 @@ fn transform_marked_outside_sink_operands(code: &str, sinks: &[SinkCall<'_>]) ->
     assignment_result_transformed(&outside[rhs_offset..])
 }
 
+fn starts_with_ascii_case_insensitive(bytes: &[u8], start: usize, prefix: &[u8]) -> bool {
+    bytes
+        .get(start..start + prefix.len())
+        .is_some_and(|candidate| candidate.eq_ignore_ascii_case(prefix))
+}
+
 fn assignment_result_transformed(expression: &str) -> bool {
     let bytes = expression.as_bytes();
+    let (closes, openings) = parenthesis_tables(expression);
     let mut start = 0;
     let mut end = bytes.len();
     loop {
@@ -758,19 +774,15 @@ fn assignment_result_transformed(expression: &str) -> bool {
                 end -= 1;
             }
         }
-        let lowered = expression[start..end].to_ascii_lowercase();
-        if let Some(after_await) = lowered.strip_prefix("await") {
-            if after_await
-                .chars()
-                .next()
-                .is_none_or(|character| character.is_whitespace())
-            {
-                start += 5;
+        if starts_with_ascii_case_insensitive(bytes, start, b"await") {
+            let after_await = start + 5;
+            if after_await >= end || bytes[after_await].is_ascii_whitespace() {
+                start = after_await;
                 continue;
             }
         }
         if start < end && bytes[start] == b'(' {
-            if let Some((_, close)) = group_bounds(expression, start) {
+            if let Some(close) = closes.get(start).copied().flatten() {
                 let mut after = close + 1;
                 while after < end && bytes[after].is_ascii_whitespace() {
                     after += 1;
@@ -786,7 +798,7 @@ fn assignment_result_transformed(expression: &str) -> bool {
             break;
         }
     }
-    transform_call_covers_expression(expression, start, end)
+    transform_call_covers_expression_with_tables(expression, start, end, &closes, &openings)
 }
 
 fn callee_chain_end(bytes: &[u8], mut cursor: usize, end: usize) -> usize {
@@ -938,14 +950,19 @@ fn callee_call_open(bytes: &[u8], callee_end: usize, end: usize) -> Option<usize
     (open < end && bytes[open] == b'(').then_some(open)
 }
 
-fn transform_call_covers_expression(expression: &str, start: usize, end: usize) -> bool {
+fn transform_call_covers_expression_with_tables(
+    expression: &str,
+    start: usize,
+    end: usize,
+    closes: &[Option<usize>],
+    openings: &[Option<usize>],
+) -> bool {
     if start >= end {
         return false;
     }
     let bytes = expression.as_bytes();
-    let (closes, openings) = parenthesis_tables(expression);
     let simple_transform_close =
-        callee_expression_at(expression, start, end, &closes).and_then(|callee_expression| {
+        callee_expression_at(expression, start, end, closes).and_then(|callee_expression| {
             let callee = expression[callee_expression.name_start..callee_expression.name_end]
                 .to_ascii_lowercase();
             if !PATH_SANITIZER_TRANSFORM_MARKERS
@@ -1127,15 +1144,17 @@ fn push_sink_limited<'a>(sinks: &mut Vec<SinkCall<'a>>, call: SinkCall<'a>) {
     sinks.push(call);
 }
 
-fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> Vec<SinkCall<'a>> {
+fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCall<'a>>, bool) {
     // Every sink in the statement is evaluated, including calls nested inside
     // another sink's arguments, so a fixed-path write cannot hide a
     // user-controlled read (or vice versa) later in the same statement.
     let mut sinks = Vec::new();
+    let mut truncated = false;
     for marker in PATH_SINK_WRITE_MARKERS {
         let mut search = 0;
         while let Some(position) = code[search..].find(marker).map(|found| found + search) {
             if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+                truncated = true;
                 break;
             }
             if !marker.ends_with('(') {
@@ -1171,6 +1190,7 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> Vec<SinkCall
     let mut search = 0;
     while let Some(open_index) = word_open_position_from(code, search) {
         if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+            truncated = true;
             break;
         }
         push_sink_limited(&mut sinks, open_sink(code, raw, open_index, python));
@@ -1180,6 +1200,7 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> Vec<SinkCall
         let mut search = 0;
         while let Some(position) = code[search..].find(marker).map(|found| found + search) {
             if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+                truncated = true;
                 break;
             }
             let open_index = position + marker.len() - 1;
@@ -1203,18 +1224,21 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> Vec<SinkCall
                 continue;
             };
             let open_index = position + marker.len() - 1;
-            return vec![call_sink(
-                code,
-                raw,
-                marker,
-                open_index,
-                "medium",
-                "construction",
-                python,
-            )];
+            return (
+                vec![call_sink(
+                    code,
+                    raw,
+                    marker,
+                    open_index,
+                    "medium",
+                    "construction",
+                    python,
+                )],
+                false,
+            );
         }
     }
-    sinks
+    (sinks, truncated)
 }
 
 fn write_or_openfile_sink<'a>(
@@ -3731,6 +3755,8 @@ mod tests {
         ));
         let repeated_extraction = format!("sanitize(path){};", ".unwrap()".repeat(1_600));
         assert!(assignment_result_transformed(&repeated_extraction));
+        let nested_groups = format!("{}sanitize(path){};", "(".repeat(6_000), ")".repeat(6_000));
+        assert!(assignment_result_transformed(&nested_groups));
         assert!(!assignment_result_transformed(
             "(Path::new(path).canonicalize()?, path);"
         ));
@@ -4272,12 +4298,21 @@ mod tests {
     #[test]
     fn sink_collection_deduplicates_and_bounds_overlapping_work() {
         let duplicate = "OpenOptions OpenOptions";
-        let sinks = sink_operation(duplicate, duplicate, false);
+        let (sinks, truncated) = sink_operation(duplicate, duplicate, false);
         assert_eq!(sinks.len(), 1);
+        assert!(!truncated);
 
         let nested = format!("{}path{}", "fs.readFileSync(".repeat(400), ")".repeat(400));
-        let sinks = sink_operation(&nested, &nested, false);
+        let (sinks, truncated) = sink_operation(&nested, &nested, false);
         assert!(sinks.len() <= MAX_SINK_CALLS_PER_STATEMENT);
+        assert!(truncated);
+        let findings = scan_path_traversal(&nested);
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.message.contains("scan incomplete")),
+            "{findings:?}"
+        );
         let operand_bytes: usize = sinks.iter().map(|sink| sink.operands.len()).sum();
         assert!(operand_bytes <= MAX_SINK_CALLS_PER_STATEMENT * nested.len());
     }
