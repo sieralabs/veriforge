@@ -1126,22 +1126,33 @@ fn blank_transformed_values(code: &str, aligned: &str) -> (String, String) {
 }
 
 const MAX_SINK_CALLS_PER_STATEMENT: usize = 256;
+const MAX_SINK_CANDIDATES_PER_STATEMENT: usize = 512;
 
-fn push_sink_limited<'a>(sinks: &mut Vec<SinkCall<'a>>, call: SinkCall<'a>) {
-    // Nested and repeated markers can overlap. Exact duplicates only repeat
-    // work. The count budget is checked before parsing a call and again here
-    // so adversarial nesting cannot add unbounded overlapping-operand work.
-    if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT
-        || sinks.iter().any(|existing| {
-            existing.severity == call.severity
-                && existing.operation == call.operation
-                && existing.operand_start == call.operand_start
-                && existing.operand_end == call.operand_end
-        })
-    {
-        return;
+fn sink_candidate_within_budget(candidates: &mut usize) -> bool {
+    if *candidates >= MAX_SINK_CANDIDATES_PER_STATEMENT {
+        return false;
+    }
+    *candidates += 1;
+    true
+}
+
+fn push_sink_limited<'a>(sinks: &mut Vec<SinkCall<'a>>, call: SinkCall<'a>) -> bool {
+    // Nested and repeated markers can overlap. Exact duplicates are already
+    // represented and are not truncation. Only a distinct sink rejected by the
+    // count budget makes the scan incomplete.
+    if sinks.iter().any(|existing| {
+        existing.severity == call.severity
+            && existing.operation == call.operation
+            && existing.operand_start == call.operand_start
+            && existing.operand_end == call.operand_end
+    }) {
+        return true;
+    }
+    if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+        return false;
     }
     sinks.push(call);
+    true
 }
 
 fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCall<'a>>, bool) {
@@ -1150,15 +1161,19 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
     // user-controlled read (or vice versa) later in the same statement.
     let mut sinks = Vec::new();
     let mut truncated = false;
+    let mut candidates = 0;
     for marker in PATH_SINK_WRITE_MARKERS {
         let mut search = 0;
         while let Some(position) = code[search..].find(marker).map(|found| found + search) {
-            if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+            if truncated {
+                break;
+            }
+            if !sink_candidate_within_budget(&mut candidates) {
                 truncated = true;
                 break;
             }
             if !marker.ends_with('(') {
-                push_sink_limited(
+                truncated |= !push_sink_limited(
                     &mut sinks,
                     SinkCall {
                         severity: "high",
@@ -1173,12 +1188,12 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
             } else {
                 let open_index = position + marker.len() - 1;
                 if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
-                    push_sink_limited(
+                    truncated |= !push_sink_limited(
                         &mut sinks,
                         receiver_sink(code, raw, position, "high", "write"),
                     );
                 } else {
-                    push_sink_limited(
+                    truncated |= !push_sink_limited(
                         &mut sinks,
                         write_or_openfile_sink(code, raw, marker, open_index, python),
                     );
@@ -1189,28 +1204,34 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
     }
     let mut search = 0;
     while let Some(open_index) = word_open_position_from(code, search) {
-        if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+        if truncated {
+            break;
+        }
+        if !sink_candidate_within_budget(&mut candidates) {
             truncated = true;
             break;
         }
-        push_sink_limited(&mut sinks, open_sink(code, raw, open_index, python));
+        truncated |= !push_sink_limited(&mut sinks, open_sink(code, raw, open_index, python));
         search = open_index + 5;
     }
     for marker in PATH_SINK_READ_MARKERS {
         let mut search = 0;
         while let Some(position) = code[search..].find(marker).map(|found| found + search) {
-            if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+            if truncated {
+                break;
+            }
+            if !sink_candidate_within_budget(&mut candidates) {
                 truncated = true;
                 break;
             }
             let open_index = position + marker.len() - 1;
             if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
-                push_sink_limited(
+                truncated |= !push_sink_limited(
                     &mut sinks,
                     receiver_sink(code, raw, position, "medium", "read"),
                 );
             } else {
-                push_sink_limited(
+                truncated |= !push_sink_limited(
                     &mut sinks,
                     call_sink(code, raw, marker, open_index, "medium", "read", python),
                 );
@@ -4306,6 +4327,8 @@ mod tests {
         let (sinks, truncated) = sink_operation(&nested, &nested, false);
         assert!(sinks.len() <= MAX_SINK_CALLS_PER_STATEMENT);
         assert!(truncated);
+        let operand_bytes: usize = sinks.iter().map(|sink| sink.operands.len()).sum();
+        assert!(operand_bytes <= MAX_SINK_CALLS_PER_STATEMENT * nested.len());
         let findings = scan_path_traversal(&nested);
         assert!(
             findings
@@ -4313,8 +4336,18 @@ mod tests {
                 .any(|finding| finding.message.contains("scan incomplete")),
             "{findings:?}"
         );
-        let operand_bytes: usize = sinks.iter().map(|sink| sink.operands.len()).sum();
-        assert!(operand_bytes <= MAX_SINK_CALLS_PER_STATEMENT * nested.len());
+
+        // Once full, repeated matches for a fallback sink that was already
+        // collected remain duplicates rather than truncation.
+        let malformed = "fs.writeFileSync(fs.writeFileSync(";
+        let mut capped = malformed.to_owned();
+        for index in 0..255 {
+            capped.push_str(&format!(";fs.writeFileSync(path{index},data);"));
+        }
+        capped.push_str(malformed);
+        let (sinks, truncated) = sink_operation(&capped, &capped, false);
+        assert_eq!(sinks.len(), MAX_SINK_CALLS_PER_STATEMENT);
+        assert!(!truncated, "{:?}", sinks.len());
     }
 
     #[test]
