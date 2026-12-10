@@ -1239,7 +1239,7 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
             search = position + marker.len();
         }
     }
-    let transform_spans = transform_call_spans(code);
+    let mut transform_spans: Option<Vec<(usize, usize)>> = None;
     'construction_markers: for marker in PATH_SINK_CONSTRUCTION_MARKERS {
         let mut search = 0;
         while !truncated {
@@ -1254,9 +1254,13 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
             if sinks
                 .iter()
                 .any(|sink| position >= sink.operand_start && position < sink.operand_end)
-                || transform_spans
-                    .iter()
-                    .any(|&(start, end)| position >= start && position < end)
+            {
+                continue;
+            }
+            let spans = transform_spans.get_or_insert_with(|| transform_call_spans(code));
+            if spans
+                .iter()
+                .any(|&(start, end)| position >= start && position < end)
             {
                 continue;
             }
@@ -1606,6 +1610,7 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
     }
     let mut angle_depth = 1usize;
     let mut group_depth = 0usize;
+    let mut brace_depth = 0usize;
     let mut scan = index + 1;
     let mut conditional_type_extends = false;
     while scan < end {
@@ -1653,19 +1658,33 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
             }
         }
         match bytes[scan] {
-            b'(' | b'[' | b'{' => group_depth += 1,
-            b')' | b']' | b'}' => {
+            b'{' => {
+                group_depth += 1;
+                brace_depth += 1;
+            }
+            b'(' | b'[' => group_depth += 1,
+            b'}' => {
+                if group_depth == 0 {
+                    return None;
+                }
+                group_depth -= 1;
+                brace_depth = brace_depth.saturating_sub(1);
+            }
+            b')' | b']' => {
                 if group_depth == 0 {
                     return None;
                 }
                 group_depth -= 1;
             }
-            b'<' if generic_angle_callee_end(bytes, scan).is_some() => {
-                // Nested type delimiters are part of the outer list; only the
-                // outer close needs the call-opener check.
+            b'<' if !(turbofish && brace_depth > 0)
+                && generic_angle_callee_end(bytes, scan).is_some() =>
+            {
+                // Nested type delimiters are part of the outer list. Inside a
+                // Rust const-expression block, however, angle brackets are
+                // comparisons and do not change the type-list depth.
                 angle_depth += 1;
             }
-            b'>' if group_depth == 0 || angle_depth > 1 => {
+            b'>' if !(turbofish && brace_depth > 0) && (group_depth == 0 || angle_depth > 1) => {
                 angle_depth = angle_depth.saturating_sub(1);
                 if angle_depth == 0 && group_depth == 0 {
                     let mut after = scan + 1;
@@ -2316,10 +2335,13 @@ fn mask_js_block_comment(
 }
 
 fn js_regex_end(bytes: &[u8], start: usize) -> Option<usize> {
+    const MAX_REGEX_SCAN_LEN: usize = 1024;
+
     let mut index = start + 1;
     let mut escaped = false;
     let mut in_class = false;
-    while index < bytes.len() {
+    let scan_end = bytes.len().min(start + MAX_REGEX_SCAN_LEN);
+    while index < scan_end {
         let byte = bytes[index];
         if byte == b'\n' {
             return None;
@@ -2361,6 +2383,85 @@ fn js_regex_prefix_keyword(word: &[u8]) -> bool {
         b"yield",
     ];
     KEYWORDS.contains(&word)
+}
+
+fn js_regex_open_context(bytes: &[u8], start: usize) -> bool {
+    let mut before = start;
+    while before > 0 && bytes[before - 1].is_ascii_whitespace() {
+        before -= 1;
+    }
+    if before == 0 {
+        return true;
+    }
+    let previous = bytes[before - 1];
+    if matches!(
+        previous,
+        b'(' | b'['
+            | b'{'
+            | b'}'
+            | b','
+            | b';'
+            | b'='
+            | b':'
+            | b'?'
+            | b'!'
+            | b'&'
+            | b'|'
+            | b'+'
+            | b'-'
+            | b'*'
+            | b'/'
+            | b'%'
+            | b'^'
+            | b'~'
+            | b'<'
+            | b'>'
+    ) {
+        return true;
+    }
+    if !is_identifier_byte(previous) && previous != b'$' {
+        return false;
+    }
+    let mut word_start = before - 1;
+    while word_start > 0
+        && (is_identifier_byte(bytes[word_start - 1]) || bytes[word_start - 1] == b'$')
+    {
+        word_start -= 1;
+    }
+    js_regex_prefix_keyword(&bytes[word_start..before])
+}
+
+fn js_single_string_len(bytes: &[u8], start: usize) -> Option<usize> {
+    if bytes.get(start).copied() != Some(b'\'') {
+        return None;
+    }
+    // Rust lifetime syntax commonly follows a reference or a generic opener.
+    // A single quote in those positions is not a JavaScript string even if the
+    // same lifetime name happens to recur later on the line.
+    let mut before = start;
+    while before > 0 && bytes[before - 1].is_ascii_whitespace() {
+        before -= 1;
+    }
+    if before > 0 && matches!(bytes[before - 1], b'&' | b'<') {
+        return None;
+    }
+    let mut label_end = start + 1;
+    while label_end < bytes.len() && is_identifier_byte(bytes[label_end]) {
+        label_end += 1;
+    }
+    if label_end > start + 1 && bytes.get(label_end).copied() == Some(b':') {
+        return None;
+    }
+    let mut index = start + 1;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\\' if index + 1 < bytes.len() => index += 2,
+            b'\n' => return None,
+            b'\'' => return Some(index + 1 - start),
+            _ => index += 1,
+        }
+    }
+    None
 }
 
 fn js_control_paren_keyword(word: &[u8]) -> bool {
@@ -2679,6 +2780,17 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                     uncommented.extend_from_slice(b"  ");
                     index += 2;
                     state = MaskState::BlockComment;
+                } else if !python && byte == b'/' && js_regex_open_context(bytes, index) {
+                    if let Some(end) = js_regex_end(bytes, index) {
+                        while index < end {
+                            push_literal_byte(&mut masked, &mut uncommented, bytes[index], false);
+                            index += 1;
+                        }
+                    } else {
+                        masked.push(byte);
+                        uncommented.push(byte);
+                        index += 1;
+                    }
                 } else if byte == b'#' {
                     masked.push(b' ');
                     uncommented.push(b' ');
@@ -2718,7 +2830,9 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                             MaskState::SingleQuoted { triple }
                         };
                     } else {
-                        match char_literal_len(&bytes[index..]) {
+                        let width = char_literal_len(&bytes[index..])
+                            .or_else(|| js_single_string_len(bytes, index));
+                        match width {
                             Some(width) => {
                                 masked.extend(std::iter::repeat_n(b' ', width));
                                 uncommented.extend_from_slice(&bytes[index..index + width]);
@@ -3978,6 +4092,32 @@ mod tests {
             "convert<Box <string>, number>(opts.output)"
         );
 
+        // Comparisons inside Rust const-expression blocks do not open or
+        // close generic type lists, including when both operators appear.
+        let text = "path_for::<{ N < M }, _>(path), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "path_for::<{ N < M }, _>(path)"
+        );
+
+        let text = "path_for::<{ N > M }, _>(path), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "path_for::<{ N > M }, _>(path)"
+        );
+
+        let text = "path_for::<Inner<{4 > 3}, u8>>(path), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "path_for::<Inner<{4 > 3}, u8>>(path)"
+        );
+
         // Subtraction-like expressions still are not type arguments.
         let text = "convert<number - 1, string>(opts.output), data";
         let bounds = arg_bounds(text, 0, text.len(), true);
@@ -4032,6 +4172,12 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("output"));
+
+        let source = "fn save(path: &str, data: &[u8]) {\n    fs::write(path_for::<Inner<{4 > 3}, u8>>(path), data);\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
     }
 
     #[test]
@@ -4154,6 +4300,39 @@ mod tests {
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 4);
         assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn normal_source_masks_javascript_regexes_and_single_strings() {
+        // Regex contents are literal text, even when they look like a sink.
+        let source = "const opts = parseArgs(argv);\nconst pattern = /fs.readFileSync(opts.file)/;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+        assert!(findings[0].message.contains("output"));
+
+        // A quote inside a regex does not hide the following write.
+        let source = "const opts = parseArgs(argv);\nconst pattern = /\"/; fs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
+
+        // Division outside templates remains executable syntax.
+        let source = "const opts = parseArgs(argv);\nconst value = numerator / denominator / scale;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+
+        // JavaScript single-quoted strings can contain multiple characters;
+        // unlike a Rust lifetime they end at a closing quote on the line.
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync('opts.output', data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let rust = "fn demo<'a>(path: &'a str) {\n    fs::write(path, b\"data\");\n}\n";
+        let (masked, _) = mask_source(rust, false, false);
+        assert!(masked.contains("'a"), "{masked}");
     }
 
     #[test]
