@@ -1516,6 +1516,7 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
     let mut uncommented: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut state = MaskState::Normal;
     let mut index = 0;
+    let mut fstring_stack: Vec<(u8, bool, usize)> = Vec::new();
     while index < bytes.len() {
         let byte = bytes[index];
         match state {
@@ -1705,9 +1706,28 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
             } => {
                 if in_expr {
                     if byte == b'\'' || byte == b'"' {
+                        if fstring_prefixed(bytes, index) {
+                            // A nested f-string's replacement fields are
+                            // executable code; scan it instead of masking it
+                            // as a constant.
+                            let nested_triple = bytes[index..].starts_with(&[byte, byte, byte]);
+                            let width = if nested_triple { 3 } else { 1 };
+                            fstring_stack.push((quote, triple, expr_depth));
+                            masked.extend(std::iter::repeat_n(b' ', width));
+                            uncommented.extend_from_slice(&bytes[index..index + width]);
+                            index += width;
+                            state = MaskState::Fstring {
+                                quote: byte,
+                                triple: nested_triple,
+                                in_expr: false,
+                                expr_depth: 0,
+                            };
+                            continue;
+                        }
                         // A quoted string inside the expression is a
                         // constant, not code; mask it whole and ignore any
-                        // braces it contains.
+                        // braces it contains. Newlines stay in place so
+                        // line numbers do not shift.
                         let mut close = index + 1;
                         while close < bytes.len() {
                             if bytes[close] == b'\\' && close + 1 < bytes.len() {
@@ -1724,7 +1744,23 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                         } else {
                             bytes.len()
                         };
-                        masked.extend(std::iter::repeat_n(b' ', end - index));
+                        let mut masked_index = index;
+                        while masked_index < end {
+                            if bytes[masked_index] == b'\\'
+                                && masked_index + 1 < end
+                                && bytes[masked_index + 1] == b'\n'
+                            {
+                                masked.push(b' ');
+                                masked.push(b'\n');
+                                masked_index += 2;
+                            } else if bytes[masked_index] == b'\n' {
+                                masked.push(b'\n');
+                                masked_index += 1;
+                            } else {
+                                masked.push(b' ');
+                                masked_index += 1;
+                            }
+                        }
                         uncommented.extend_from_slice(&bytes[index..end]);
                         index = end;
                         continue;
@@ -1762,17 +1798,17 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     masked.extend_from_slice(b"   ");
                     uncommented.extend_from_slice(b"   ");
                     index += 3;
-                    state = MaskState::Normal;
+                    state = pop_fstring(&mut fstring_stack);
                 } else if !triple && byte == quote {
                     masked.push(b' ');
                     uncommented.push(byte);
                     index += 1;
-                    state = MaskState::Normal;
+                    state = pop_fstring(&mut fstring_stack);
                 } else if byte == b'\n' && !triple {
                     masked.push(byte);
                     uncommented.push(byte);
                     index += 1;
-                    state = MaskState::Normal;
+                    state = pop_fstring(&mut fstring_stack);
                 } else if byte == b'{' && index + 1 < bytes.len() && bytes[index + 1] == b'{' {
                     masked.extend_from_slice(b"  ");
                     uncommented.extend_from_slice(b"{{");
@@ -1842,6 +1878,20 @@ fn fstring_prefixed(bytes: &[u8], quote_index: usize) -> bool {
     }
     let prefix = prefix.to_ascii_lowercase();
     !prefix.is_empty() && prefix.contains('f') && prefix.chars().all(|c| c == 'r' || c == 'f')
+}
+
+// Returns to the enclosing f-string's replacement expression when the
+// closed f-string was nested inside one, otherwise back to normal code.
+fn pop_fstring(stack: &mut Vec<(u8, bool, usize)>) -> MaskState {
+    match stack.pop() {
+        Some((quote, triple, expr_depth)) => MaskState::Fstring {
+            quote,
+            triple,
+            in_expr: true,
+            expr_depth,
+        },
+        None => MaskState::Normal,
+    }
 }
 
 // Groups physical lines into logical statements: a line ending inside an
@@ -2552,6 +2602,30 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 2);
+    }
+
+    #[test]
+    fn nested_fstring_replacement_fields_stay_visible() {
+        // A nested f-string is code, not a masked constant.
+        let source = "def f(path):\n    banner = f\"{f'{open(path)}'}\"\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 2);
+
+        // Ordinary nested string constants are still masked.
+        let source = "def f(path):\n    banner = f\"{'{open(path)}'}\"\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn fstring_inner_string_newlines_preserve_line_numbers() {
+        let source =
+            "def f(path):\n    banner = f\"\"\"{'''first\nsecond'''}\"\"\"\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
     }
 
     #[test]
