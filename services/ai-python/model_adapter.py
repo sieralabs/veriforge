@@ -43,7 +43,7 @@ LOGGER = logging.getLogger("veriforge.ai.model")
 
 DEFAULT_BASE_URL = "https://api.meta.ai/v1"
 DEFAULT_MODEL = "muse-ember-1.1"
-DEFAULT_TIMEOUT_SECONDS = 45.0
+DEFAULT_TIMEOUT_SECONDS = 120.0
 MAX_FILES = 20
 MAX_FILE_CHARS = 50_000
 MAX_TOTAL_CHARS = 100_000
