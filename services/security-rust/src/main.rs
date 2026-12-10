@@ -1049,32 +1049,33 @@ fn group_bounds(code: &str, open: usize) -> Option<(usize, usize)> {
     None
 }
 
-// True when a `<` after an identifier or turbofish `::` plausibly opens a
-// generic argument list. The close must stay inside the same structural group
-// and be followed by a call opener; otherwise compact JavaScript comparisons
-// can either strand the parser or pair with a `>` in a later argument.
-fn generic_angle_open(bytes: &[u8], index: usize, end: usize) -> bool {
+// Returns the closing `>` when a `<` after an identifier or turbofish `::`
+// plausibly opens a generic argument list. The close must stay inside the
+// same structural group and the outer close must be followed by a call
+// opener; otherwise compact JavaScript comparisons can either strand the
+// parser or pair with a `>` in a later argument.
+fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
     if index == 0 || !(is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b':') {
-        return false;
+        return None;
     }
     let turbofish = bytes[index - 1] == b':';
     let mut probe = index + 1;
     while probe < end && matches!(bytes[probe], b' ' | b'\t') {
         probe += 1;
     }
-    if probe >= end
-        || bytes[probe].is_ascii_digit()
-        || (!turbofish && matches!(bytes[probe], b'"' | b'\'' | b'`'))
-    {
-        return false;
+    if probe >= end || (!turbofish && matches!(bytes[probe], b'"' | b'\'' | b'`')) {
+        return None;
     }
     let mut angle_depth = 1usize;
     let mut group_depth = 0usize;
     let mut scan = index + 1;
     while scan < end {
-        if turbofish && bytes[scan] == b'-' && scan + 1 < end && bytes[scan + 1] == b'>' {
-            // Function pointer types use `->`; its `>` is part of the type,
-            // not the end of the turbofish list.
+        if (turbofish && bytes[scan] == b'-' || !turbofish && bytes[scan] == b'=')
+            && scan + 1 < end
+            && bytes[scan + 1] == b'>'
+        {
+            // Rust function pointer types use `->` and TypeScript function
+            // types use `=>`; neither `>` ends the outer type list.
             scan += 2;
             continue;
         }
@@ -1082,13 +1083,15 @@ fn generic_angle_open(bytes: &[u8], index: usize, end: usize) -> bool {
             b'(' | b'[' | b'{' => group_depth += 1,
             b')' | b']' | b'}' => {
                 if group_depth == 0 {
-                    return false;
+                    return None;
                 }
                 group_depth -= 1;
             }
             b'<' if scan > 0
                 && (is_identifier_byte(bytes[scan - 1]) || bytes[scan - 1] == b':') =>
             {
+                // Nested type delimiters are part of the outer list; only the
+                // outer close needs the call-opener check.
                 angle_depth += 1;
             }
             b'>' if group_depth == 0 || angle_depth > 1 => {
@@ -1098,27 +1101,27 @@ fn generic_angle_open(bytes: &[u8], index: usize, end: usize) -> bool {
                     while after < end && matches!(bytes[after], b' ' | b'\t') {
                         after += 1;
                     }
-                    return after < end && bytes[after] == b'(';
+                    return if after < end && bytes[after] == b'(' {
+                        Some(scan)
+                    } else {
+                        None
+                    };
                 }
             }
-            b'?' | b';' | b'\n' | b'+' | b'-' | b'*' | b'/' | b'%' | b'=' | b'!' | b'&' | b'|'
-            | b'^' | b'~'
-                if !turbofish =>
-            {
-                return false
+            b'\n' | b'+' | b'-' | b'*' | b'/' | b'%' | b'=' | b'!' | b'^' | b'~' if !turbofish => {
+                return None
             }
             _ => {}
         }
         scan += 1;
     }
-    false
+    None
 }
 
 fn arg_bounds(text: &str, start: usize, end: usize, angle_nests: bool) -> Vec<(usize, usize)> {
     let bytes = text.as_bytes();
     let mut bounds = Vec::new();
     let mut depth = 0usize;
-    let mut angle_depth = 0usize;
     let mut argument_start = start;
     let mut index = start;
     while index <= end {
@@ -1126,13 +1129,14 @@ fn arg_bounds(text: &str, start: usize, end: usize, angle_nests: bool) -> Vec<(u
         match byte {
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            b'<' if angle_nests && generic_angle_open(bytes, index, end) => {
-                angle_depth += 1;
+            b'<' if angle_nests => {
+                if let Some(close) = generic_angle_end(bytes, index, end) {
+                    // Skip the complete type list so nested delimiters and
+                    // type commas cannot affect argument splitting.
+                    index = close;
+                }
             }
-            b'>' if angle_nests && angle_depth > 0 => {
-                angle_depth -= 1;
-            }
-            b',' if depth == 0 && angle_depth == 0 => {
+            b',' if depth == 0 => {
                 bounds.push((argument_start, index));
                 argument_start = index + 1;
             }
@@ -1810,7 +1814,14 @@ fn scan_js_interpolation(
                 push_visible_byte(masked, uncommented, bytes[index]);
                 index += 1;
             }
-            expecting_operand = js_regex_prefix_keyword(&bytes[word_start..index]);
+            let mut before_word = word_start;
+            while before_word > 0 && matches!(bytes[before_word - 1], b' ' | b'\t' | b'\r' | b'\n')
+            {
+                before_word -= 1;
+            }
+            let property_name = before_word > 0 && bytes[before_word - 1] == b'.';
+            expecting_operand =
+                !property_name && js_regex_prefix_keyword(&bytes[word_start..index]);
             continue;
         }
         if byte.is_ascii_digit() {
@@ -1830,11 +1841,6 @@ fn scan_js_interpolation(
             }
             b'}' => {
                 depth = depth.saturating_sub(1);
-                push_visible_byte(masked, uncommented, byte);
-                index += 1;
-                if depth == 0 {
-                    return index;
-                }
                 false
             }
             b'(' | b'[' => true,
@@ -1844,6 +1850,9 @@ fn scan_js_interpolation(
         push_visible_byte(masked, uncommented, byte);
         index += 1;
         expecting_operand = next_expecting;
+        if byte == b'}' && depth == 0 {
+            return index;
+        }
     }
     index
 }
@@ -2921,6 +2930,30 @@ mod tests {
         let bounds = arg_bounds(text, 0, text.len(), true);
         assert_eq!(bounds.len(), 2);
         assert_eq!(&text[bounds[0].0..bounds[0].1], "path_for::<&str, _>(path)");
+
+        // Explicit turbofish syntax may carry numeric const arguments.
+        let text = "path_for::<3, _>(path), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(&text[bounds[0].0..bounds[0].1], "path_for::<3, _>(path)");
+
+        // Nested generic delimiters stay inside the outer type list in both
+        // TypeScript and Rust spellings.
+        let text = "convert<Box<string>, number>(opts.output), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "convert<Box<string>, number>(opts.output)"
+        );
+
+        let text = "convert::<Box<str>, _>(path), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "convert::<Box<str>, _>(path)"
+        );
     }
 
     #[test]
@@ -2930,6 +2963,12 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("path"));
+
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(convert<Box<string>, number>(opts.output), data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
     }
 
     #[test]
@@ -2973,6 +3012,23 @@ mod tests {
         let source = "const note = `${counter++ / divisor / scale}`;\n";
         let (masked, _) = mask_source(source, false, false);
         assert!(masked.contains("counter++ / divisor / scale"));
+
+        // A property named like a keyword is still a value, not a regex
+        // prefix keyword.
+        let source = "const opts = parseArgs(argv);\nconst note = `${obj.return / fs.readFileSync(opts.file) / scale}`;\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("file"));
+
+        // An empty object literal inside an interpolation consumes each
+        // closing brace once and does not hide the following write.
+        let source = "const opts = parseArgs(argv);\nconst s = `${{}}`;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+        assert!(findings[0].message.contains("output"));
     }
 
     #[test]
