@@ -135,6 +135,13 @@ func confirmingCommit(gitDir, entrySHA, path string, line int) (string, error) {
 	if _, err := os.Stat(gitDir); err != nil {
 		return "", fmt.Errorf("inspect git repository: %w", err)
 	}
+	// Dataset entries may store an abbreviated commit id; resolve it once
+	// so ancestry comparisons see the full SHA git reports.
+	resolved, err := gitOutput(gitDir, "rev-parse", entrySHA+"^{commit}")
+	if err != nil {
+		return "", err
+	}
+	entrySHA = strings.TrimSpace(resolved)
 	candidates, err := gitOutput(gitDir, "rev-list", "--all", "--not", entrySHA, "--", path)
 	if err != nil {
 		return "", err

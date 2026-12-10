@@ -688,3 +688,30 @@ func TestConfirmSkipsCommitRelatedOnlyThroughMergeSideBranch(t *testing.T) {
 		t.Fatalf("confirm exit = %d; want 1: a commit whose only relation is the merge's second parent must not confirm", status)
 	}
 }
+
+func TestConfirmAcceptsAbbreviatedEntryCommitSha(t *testing.T) {
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "--initial-branch=trunk")
+	write := func(content, message string) string {
+		if err := os.WriteFile(filepath.Join(dir, "tool.go"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gitRun(t, dir, "add", "-A")
+		gitRun(t, dir, "commit", "-m", message)
+		return strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
+	}
+	write("package main\n\nfunc dummy() {\n\tos.Chdir(name)\n}\n", "buggy")
+	buggy := strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
+	write("package main\n\nfunc dummy() {\n\tif err := os.Chdir(name); err != nil {\n\t\treturn err\n\t}\n}\n", "fix")
+
+	entry := cliEntry("vb-confirm-short-sha")
+	entry.CommitSHA = buggy[:7]
+	entry.FileContext = eval.FileContext{Path: "tool.go", Excerpt: "os.Chdir(name)"}
+	entry.ComparatorFinding.File = "tool.go"
+	entry.ComparatorFinding.Line = 4
+	_, datasetDir := confirmDataset(t, entry)
+	status := runConfirm([]string{"--id", "vb-confirm-short-sha", "--git-dir", dir, "--dataset", datasetDir})
+	if status != 0 {
+		t.Fatalf("confirm exit = %d; want 0: an abbreviated entry commit sha must resolve and confirm", status)
+	}
+}
