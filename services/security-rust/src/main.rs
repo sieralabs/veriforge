@@ -2208,6 +2208,14 @@ fn looks_like_python(source: &str) -> bool {
     .any(|signal| source.contains(signal))
         || source.lines().any(|line| {
             let trimmed = line.trim_start();
+            if let Some(rest) = trimmed.strip_prefix("import ") {
+                return !rest.contains(" from ")
+                    && !rest.contains(['\"', '\''])
+                    && !rest.trim().is_empty()
+                    && rest.chars().all(|ch| {
+                        ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | ',' | ' ' | '\t')
+                    });
+            }
             let Some(rest) = trimmed.strip_prefix("from ") else {
                 return false;
             };
@@ -5044,6 +5052,15 @@ mod tests {
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].line, 3);
+        assert!(findings[0].message.contains("path"));
+
+        // Plain Python imports select Python suite handling even without
+        // another Python-specific construct in the probe output.
+        let source =
+            "import sys\npath = sys.argv[1]\nif False: pass; path = \"fixed\"\nopen(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].line, 4);
         assert!(findings[0].message.contains("path"));
     }
 
