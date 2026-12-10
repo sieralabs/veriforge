@@ -19,14 +19,14 @@ const defaultAIAnalyzeURL = "http://ai:8090/v1/analyze"
 const (
 	defaultWorkerPollInterval = time.Second
 	// End-to-end budget for one analyze call. The AI service allows a
-	// 60-second budget per adapter attempt (server.py PipelineConfig) with
+	// 150-second budget per adapter attempt (server.py PipelineConfig) with
 	// one provider retry (max_retries=1), and each provider call allows
-	// 45 seconds by default (model_adapter.py), so a valid slow response
+	// 120 seconds by default (model_adapter.py), so a valid slow response
 	// can arrive well after 15 seconds. The worker timeout is the
-	// coordinated deadline for the whole HTTP call: two 60-second
+	// coordinated deadline for the whole HTTP call: two 150-second
 	// attempts plus headroom, overridable with
 	// VERIFORGE_AI_ANALYZE_TIMEOUT.
-	defaultWorkerHTTPTimeout = 135 * time.Second
+	defaultWorkerHTTPTimeout = 315 * time.Second
 	maxAIResponseBytes       = 1 << 20
 	// maxAIForwardedBytes mirrors MAX_BODY_BYTES in the AI service
 	// (services/ai-python/server.py). The forwarded job must fit this
