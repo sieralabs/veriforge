@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -505,5 +507,76 @@ func TestWebhookRejectsRecordingWhenDatasetAtCapacity(t *testing.T) {
 	}
 	if len(listing.Entries) != 1 {
 		t.Fatalf("entries = %d; want 1 (the dataset stays capped)", len(listing.Entries))
+	}
+}
+
+func TestWebhookRecordsWhenDatasetDirectoryDoesNotExistYet(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n\nfunc dummy() {\n\tos.Chdir(\"x\")\n}\n"}}
+	o := reviewedHead(t, "org/repo", "abcdef1234567", 7, nil, contents)
+	// The dataset directory has not been created yet: the first eligible
+	// comment must still record instead of failing the capacity count.
+	store, err := eval.NewStore(filepath.Join(t.TempDir(), "eval-dataset"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := &evalRecorder{store: store, orchestrator: o, authors: map[string]bool{"coderabbitai[bot]": true}, maxEntries: 1, clock: func() time.Time {
+		return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	}}
+	handler := commentWebhookHandler(t, o, recorder)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, signedCommentRequest(t, "pull_request_review_comment", "delivery-absent-1", reviewCommentPayload))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s; want 202 (an absent dataset directory counts as empty)", rec.Code, rec.Body.String())
+	}
+	listing, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 1 {
+		t.Fatalf("entries = %d; want 1", len(listing.Entries))
+	}
+}
+
+func TestWebhookConcurrentCommentsRespectDatasetCap(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n\nfunc dummy() {\n\tos.Chdir(\"x\")\n}\n"}}
+	o := reviewedHead(t, "org/repo", "abcdef1234567", 7, nil, contents)
+	recorder, _ := newTestRecorder(t, o)
+	recorder.maxEntries = 1
+	handler := commentWebhookHandler(t, o, recorder)
+	secondCommentPayload := strings.Replace(reviewCommentPayload, `"id":9101`, `"id":9102`, 1)
+
+	var wg sync.WaitGroup
+	codes := make([]int, 2)
+	for i, payload := range []string{reviewCommentPayload, secondCommentPayload} {
+		wg.Add(1)
+		go func(i int, payload string) {
+			defer wg.Done()
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, signedCommentRequest(t, "pull_request_review_comment", fmt.Sprintf("delivery-concurrent-%d", i), payload))
+			codes[i] = rec.Code
+		}(i, payload)
+	}
+	wg.Wait()
+	listing, err := recorder.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 1 {
+		t.Fatalf("entries = %d; want 1 (the count-and-create path is serialized, so the cap holds under concurrent deliveries)", len(listing.Entries))
+	}
+	accepted, atCapacity := 0, 0
+	for _, code := range codes {
+		switch code {
+		case http.StatusAccepted:
+			accepted++
+		case http.StatusServiceUnavailable:
+			atCapacity++
+		default:
+			t.Fatalf("status = %d; want 202 or 503", code)
+		}
+	}
+	if accepted != 1 || atCapacity != 1 {
+		t.Fatalf("accepted = %d, at capacity = %d; want 1 and 1", accepted, atCapacity)
 	}
 }

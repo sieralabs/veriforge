@@ -183,3 +183,17 @@ func TestEntryIDIsStableAndDeterministic(t *testing.T) {
 		t.Fatalf("id = %q; want vb- prefix", first)
 	}
 }
+
+func TestStoreCountAbsentDirectoryIsZero(t *testing.T) {
+	store, err := NewStore(filepath.Join(t.TempDir(), "absent-dataset"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := store.Count()
+	if err != nil {
+		t.Fatalf("count on absent directory = %v; want no error (the directory is created lazily on the first write)", err)
+	}
+	if count != 0 {
+		t.Fatalf("count on absent directory = %d; want 0", count)
+	}
+}

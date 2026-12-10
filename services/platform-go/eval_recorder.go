@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sieralabs/veriforge/services/platform-go/eval"
@@ -46,7 +47,12 @@ type evalRecorder struct {
 	// maxEntries bounds the durable dataset: sustained eligible
 	// comparator volume can otherwise fill the mounted filesystem.
 	maxEntries int
-	clock      func() time.Time
+	// recordMu serializes the existence/capacity check and entry creation
+	// for concurrent comment deliveries: two comments in flight could
+	// otherwise both observe a count below the cap and both create an
+	// entry, exceeding it.
+	recordMu sync.Mutex
+	clock    func() time.Time
 }
 
 // defaultDatasetMaxEntries caps recorded entries when
@@ -391,6 +397,11 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 		log.Printf("veriforge platform: could not build eval entry for comment %d: %s", event.CommentID, sanitizeForLog(err.Error()))
 		return ignored("comment could not be recorded")
 	}
+	// The existence check, the capacity check, and the entry creation run
+	// under one lock so two concurrent deliveries cannot both pass the
+	// cap and both create an entry; the second one observes capacity.
+	r.recordMu.Lock()
+	defer r.recordMu.Unlock()
 	if r.store.Exists(entry.ID) {
 		// File existence alone does not prove the first write's directory
 		// sync completed; acknowledge the redelivery only after the

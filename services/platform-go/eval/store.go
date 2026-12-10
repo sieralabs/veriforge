@@ -36,6 +36,11 @@ func (s *Store) Dir() string { return s.dir }
 func (s *Store) Count() (int, error) {
 	dir, err := os.Open(s.dir)
 	if err != nil {
+		// The directory is created lazily on the first Put; a dataset
+		// directory that does not exist yet is empty, not broken.
+		if errors.Is(err, os.ErrNotExist) {
+			return 0, nil
+		}
 		return 0, fmt.Errorf("open dataset directory: %w", err)
 	}
 	defer dir.Close()
