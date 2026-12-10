@@ -546,7 +546,11 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         if code.trim().is_empty() {
             continue;
         }
-        let indent = masked[start..end]
+        let physical_start = masked[..start]
+            .rfind('\n')
+            .map(|newline| newline + 1)
+            .unwrap_or(0);
+        let indent = masked[physical_start..end]
             .bytes()
             .take_while(|byte| *byte == b' ' || *byte == b'\t')
             .count();
@@ -2471,8 +2475,10 @@ fn js_function_declaration_context(bytes: &[u8], word_start: usize) -> bool {
         while prior_start > 0 && is_identifier_byte(bytes[prior_start - 1]) {
             prior_start -= 1;
         }
-        if matches!(&bytes[prior_start..before], b"export" | b"default") {
-            return true;
+        match &bytes[prior_start..before] {
+            b"export" | b"default" => return true,
+            b"async" => return js_function_declaration_context(bytes, prior_start),
+            _ => {}
         }
     }
     if crossed_newline {
@@ -2947,7 +2953,7 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                     if &bytes[word_start..index] == b"function" {
                         js_function_pending = true;
                         js_function_pending_declaration =
-                            js_function_declaration_context(bytes, word_start);
+                            js_function_declaration_context(&masked, word_start);
                     }
                     js_block_expected =
                         !property_name && js_block_prefix_keyword(&bytes[word_start..index]);
@@ -3554,6 +3560,7 @@ fn logical_statements(masked: &str) -> Vec<(usize, usize, usize)> {
             b';' if depth <= 0 => {
                 statements.push((start_line, start, offset + 1));
                 start = offset + 1;
+                start_line = line;
             }
             b'(' | b'[' => depth += 1,
             b')' | b']' => depth -= 1,
@@ -4638,6 +4645,29 @@ mod tests {
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "medium");
         assert!(findings[0].message.contains("file"));
+
+        // Comments and the async modifier do not turn a declaration into an
+        // expression, while an assigned async function remains an expression.
+        for source in [
+            "const opts = parseArgs(argv);\n/* note */ function f() {} /\"/; fs.writeFileSync(opts.output, data);\n",
+            "const opts = parseArgs(argv);\nasync function f() {} /\"/; fs.writeFileSync(opts.output, data);\n",
+        ] {
+            let findings = scan_path_traversal(source);
+            assert_eq!(findings.len(), 1, "{findings:?}");
+            assert_eq!(findings[0].severity, "high");
+            assert!(findings[0].message.contains("output"));
+        }
+        let source = "const opts = parseArgs(argv);\nconst f = async function() {}; fs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+
+        // A semicolon-separated segment uses the physical line where the
+        // segment starts.
+        let source = "const x = (\n  1); fs.writeFileSync(process.argv[2], data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].line, 2);
     }
 
     #[test]
@@ -4980,6 +5010,15 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].line, 5);
         assert!(findings[0].message.contains("environment variable"));
+
+        // A segment after a semicolon still belongs to the indented
+        // conditional block on its physical line.
+        let source =
+            "def save(path):\n    if ok:\n        pass; path = \"fixed\"\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].line, 4);
+        assert!(findings[0].message.contains("path"));
     }
 
     #[test]
