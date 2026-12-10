@@ -1239,25 +1239,40 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
             search = position + marker.len();
         }
     }
-    if sinks.is_empty() {
-        for marker in PATH_SINK_CONSTRUCTION_MARKERS {
-            let Some(position) = code.find(marker) else {
-                continue;
-            };
-            let open_index = position + marker.len() - 1;
-            return (
-                vec![call_sink(
-                    code,
-                    raw,
-                    marker,
-                    open_index,
-                    "medium",
-                    "construction",
-                    python,
-                )],
-                false,
-            );
+    for marker in PATH_SINK_CONSTRUCTION_MARKERS {
+        let Some(position) = code.find(marker) else {
+            continue;
+        };
+        // A constructor nested in another sink's selected path operand is
+        // already analyzed with that sink. Elsewhere in the statement it is an
+        // independent construction and must not disappear merely because an
+        // unrelated fixed-path write was also recognized.
+        if sinks
+            .iter()
+            .any(|sink| position >= sink.operand_start && position < sink.operand_end)
+        {
+            continue;
         }
+        if truncated {
+            break;
+        }
+        if !sink_candidate_within_budget(&mut candidates) {
+            truncated = true;
+            break;
+        }
+        let open_index = position + marker.len() - 1;
+        truncated |= !push_sink_limited(
+            &mut sinks,
+            call_sink(
+                code,
+                raw,
+                marker,
+                open_index,
+                "medium",
+                "construction",
+                python,
+            ),
+        );
     }
     (sinks, truncated)
 }
@@ -4348,6 +4363,28 @@ mod tests {
         let (sinks, truncated) = sink_operation(&capped, &capped, false);
         assert_eq!(sinks.len(), MAX_SINK_CALLS_PER_STATEMENT);
         assert!(!truncated, "{:?}", sinks.len());
+    }
+
+    #[test]
+    fn fixed_path_write_does_not_hide_independent_construction() {
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nfs.writeFileSync(\"fixed.txt\", data), Path::new(path);\n";
+        let findings = scan_path_traversal(source);
+        assert!(
+            findings.iter().any(|finding| {
+                finding.line == 3
+                    && finding.severity == "medium"
+                    && finding.message.contains("construction")
+                    && finding.message.contains("path")
+            }),
+            "{findings:?}"
+        );
+
+        // A constructor inside the write's selected path operand is already
+        // covered by that write and does not need a duplicate construction.
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nfs.writeFileSync(Path::new(path), data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
     }
 
     #[test]
