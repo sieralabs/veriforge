@@ -733,49 +733,27 @@ fn assignment_result_transformed(expression: &str) -> bool {
     let bytes = expression.as_bytes();
     let mut start = 0;
     let mut end = bytes.len();
-    while end > start && bytes[end - 1].is_ascii_whitespace() {
-        end -= 1;
-    }
-    while end > start && bytes[end - 1] == b';' {
-        end -= 1;
-        while end > start && bytes[end - 1].is_ascii_whitespace() {
-            end -= 1;
-        }
-    }
-    // Rust's try operator and TypeScript's non-null assertion do not change
-    // the value produced by the transform.
-    while end > start && matches!(bytes[end - 1], b'?' | b'!') {
-        end -= 1;
-        while end > start && bytes[end - 1].is_ascii_whitespace() {
-            end -= 1;
-        }
-    }
     loop {
+        let before = (start, end);
         while start < end && bytes[start].is_ascii_whitespace() {
             start += 1;
         }
         while end > start && bytes[end - 1].is_ascii_whitespace() {
             end -= 1;
         }
-        if start >= end || bytes[start] != b'(' {
-            break;
+        while end > start && bytes[end - 1] == b';' {
+            end -= 1;
+            while end > start && bytes[end - 1].is_ascii_whitespace() {
+                end -= 1;
+            }
         }
-        let Some((_, close)) = group_bounds(expression, start) else {
-            break;
-        };
-        let mut after = close + 1;
-        while after < end && bytes[after].is_ascii_whitespace() {
-            after += 1;
-        }
-        if after < end {
-            break;
-        }
-        start += 1;
-        end = close;
-    }
-    loop {
-        while start < end && bytes[start].is_ascii_whitespace() {
-            start += 1;
+        // Rust's try operator and TypeScript's non-null assertion do not
+        // change the value produced by the transform.
+        while end > start && matches!(bytes[end - 1], b'?' | b'!') {
+            end -= 1;
+            while end > start && bytes[end - 1].is_ascii_whitespace() {
+                end -= 1;
+            }
         }
         let lowered = expression[start..end].to_ascii_lowercase();
         if let Some(after_await) = lowered.strip_prefix("await") {
@@ -788,7 +766,22 @@ fn assignment_result_transformed(expression: &str) -> bool {
                 continue;
             }
         }
-        break;
+        if start < end && bytes[start] == b'(' {
+            if let Some((_, close)) = group_bounds(expression, start) {
+                let mut after = close + 1;
+                while after < end && bytes[after].is_ascii_whitespace() {
+                    after += 1;
+                }
+                if after >= end {
+                    start += 1;
+                    end = close;
+                    continue;
+                }
+            }
+        }
+        if (start, end) == before {
+            break;
+        }
     }
     transform_call_covers_expression(expression, start, end)
 }
@@ -798,39 +791,46 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
         return false;
     }
     let bytes = expression.as_bytes();
-    let lowered = expression.to_ascii_lowercase();
-    for marker in PATH_SANITIZER_TRANSFORM_MARKERS {
-        let mut search = start;
-        while let Some(position) = lowered[search..end]
-            .find(marker)
-            .map(|found| found + search)
-        {
-            let marker_end = position + marker.len();
-            let mut open = marker_end;
+    let mut callee_end = start;
+    while callee_end < end
+        && (bytes[callee_end].is_ascii_alphanumeric()
+            || matches!(bytes[callee_end], b'_' | b'$' | b'.' | b':'))
+    {
+        callee_end += 1;
+    }
+    if callee_end == start {
+        return false;
+    }
+    let callee = expression[start..callee_end].to_ascii_lowercase();
+    if !PATH_SANITIZER_TRANSFORM_MARKERS
+        .iter()
+        .any(|marker| callee.contains(marker))
+    {
+        return false;
+    }
+    let mut open = callee_end;
+    while open < end && bytes[open].is_ascii_whitespace() {
+        open += 1;
+    }
+    if open < end && bytes[open] == b'<' {
+        if let Some(close) = generic_angle_end(bytes, open, end) {
+            open = close + 1;
             while open < end && bytes[open].is_ascii_whitespace() {
                 open += 1;
             }
-            let boundary =
-                position == start || matches!(bytes[position - 1], b'.' | b':' | b' ' | b'\t');
-            let callee_prefix = expression[start..position].bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || matches!(byte, b'_' | b'$' | b'.' | b':' | b' ' | b'\t')
-            });
-            if boundary && callee_prefix && open < end && bytes[open] == b'(' {
-                if let Some((_, close)) = group_bounds(expression, open) {
-                    let mut after = close + 1;
-                    while after < end && bytes[after].is_ascii_whitespace() {
-                        after += 1;
-                    }
-                    if after >= end {
-                        return true;
-                    }
-                }
-            }
-            search = marker_end;
         }
     }
-    false
+    if open >= end || bytes[open] != b'(' {
+        return false;
+    }
+    let Some((_, close)) = group_bounds(expression, open) else {
+        return false;
+    };
+    let mut after = close + 1;
+    while after < end && bytes[after].is_ascii_whitespace() {
+        after += 1;
+    }
+    after >= end
 }
 
 fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
@@ -3311,11 +3311,22 @@ mod tests {
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("result"));
 
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst clean = await (sanitize(path));\nfs.writeFileSync(clean, data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst clean = fs.realpathSync(path);\nfs.writeFileSync(clean, data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
         assert!(assignment_result_transformed("sanitize(path);"));
         assert!(assignment_result_transformed("(sanitize(path));"));
+        assert!(assignment_result_transformed("await (sanitize(path));"));
         assert!(assignment_result_transformed(
             "fs::canonicalize(filename)?;"
         ));
+        assert!(assignment_result_transformed(
+            "(fs::canonicalize(filename)?);"
+        ));
+        assert!(assignment_result_transformed("fs.realpathSync(path);"));
         assert!(!assignment_result_transformed("(sanitize(other), path);"));
     }
 
