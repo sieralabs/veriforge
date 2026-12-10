@@ -479,6 +479,19 @@ const PATH_SANITIZER_MARKERS: &[&str] = &[
     "validatepath",
     "validate_path",
 ];
+// Sanitizer markers that produce a new, validated value. Predicates such as
+// isabs only count when their result actually guards control flow.
+const PATH_SANITIZER_TRANSFORM_MARKERS: &[&str] = &[
+    "canonicalize",
+    "canonicalise",
+    "evalsymlinks",
+    "realpath",
+    "sanitize",
+    "safe_path",
+    "safepath",
+    "validatepath",
+    "validate_path",
+];
 const PATH_DOTDOT_REJECTION_HINTS: &[&str] = &[
     "contains", " in ", "find", "index", "any(", "match", "split", "==",
 ];
@@ -520,8 +533,13 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             continue;
         }
         let sinks = sink_operation(&code, &raw, python);
+        let kind = statement_kind(&code);
         let has_sanitizer = rejects_parent_segments(&code, &raw)
-            || (sanitizer_marked(&code) && is_guard_or_assignment(&code))
+            || match kind {
+                StatementKind::Guard => sanitizer_marked(&code),
+                StatementKind::Assignment => transform_marked(&code),
+                StatementKind::Other => false,
+            }
             || sinks.iter().any(|call| sanitizer_marked(&call.operands));
         if has_sanitizer {
             for variable in tracked.iter_mut() {
@@ -533,10 +551,15 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         track_user_controlled_paths(&code, &raw, line_number, has_sanitizer, &mut tracked);
         if !has_sanitizer {
             for call in sinks {
+                let sink_line = line_number
+                    + masked[start..start + call.marker_offset]
+                        .bytes()
+                        .filter(|byte| *byte == b'\n')
+                        .count();
                 if let Some(finding) = describe_flow(
                     &call.operands,
                     &call.raw_operands,
-                    line_number,
+                    sink_line,
                     call.severity,
                     call.operation,
                     &tracked,
@@ -560,14 +583,44 @@ fn sanitizer_marked(code: &str) -> bool {
         .any(|marker| lower.contains(marker))
 }
 
-fn rejects_parent_segments(code: &str, raw: &str) -> bool {
-    (raw.contains("\"..\"") || raw.contains("'..'"))
-        && PATH_DOTDOT_REJECTION_HINTS
-            .iter()
-            .any(|hint| code.contains(hint))
+// Only value-producing sanitizers count in plain assignments; a predicate
+// whose result is stored and ignored must not mark a path safe.
+fn transform_marked(code: &str) -> bool {
+    let lower = code.to_ascii_lowercase();
+    PATH_SANITIZER_TRANSFORM_MARKERS
+        .iter()
+        .any(|marker| lower.contains(marker))
 }
 
-fn is_guard_or_assignment(code: &str) -> bool {
+fn rejects_parent_segments(code: &str, raw: &str) -> bool {
+    if !(raw.contains("\"..\"") || raw.contains("'..'")) {
+        return false;
+    }
+    // A negated membership check permits parent segments instead of
+    // rejecting them, so it is not validation.
+    let collapsed = code
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    if collapsed.contains("not in")
+        || collapsed.contains("!strings.contains")
+        || collapsed.contains("!.contains")
+    {
+        return false;
+    }
+    PATH_DOTDOT_REJECTION_HINTS
+        .iter()
+        .any(|hint| code.contains(hint))
+}
+
+enum StatementKind {
+    Guard,
+    Assignment,
+    Other,
+}
+
+fn statement_kind(code: &str) -> StatementKind {
     let trimmed = code.trim();
     let first_word: String = trimmed
         .chars()
@@ -578,9 +631,12 @@ fn is_guard_or_assignment(code: &str) -> bool {
         "switch", "else",
     ];
     if GUARD_WORDS.contains(&first_word.as_str()) {
-        return true;
+        return StatementKind::Guard;
     }
-    parse_assignment(code).is_some()
+    if parse_assignment(code).is_some() {
+        return StatementKind::Assignment;
+    }
+    StatementKind::Other
 }
 
 struct SinkCall {
@@ -588,6 +644,7 @@ struct SinkCall {
     operation: &'static str,
     operands: String,
     raw_operands: String,
+    marker_offset: usize,
 }
 
 fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
@@ -601,9 +658,13 @@ fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
                 operation: "write",
                 operands: code.to_owned(),
                 raw_operands: raw.to_owned(),
+                marker_offset: position,
             }];
         }
         let open_index = position + marker.len() - 1;
+        if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
+            return vec![receiver_sink(code, raw, position, "high", "write")];
+        }
         return vec![write_or_openfile_sink(
             code, raw, marker, open_index, python,
         )];
@@ -624,6 +685,9 @@ fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
             continue;
         };
         let open_index = position + marker.len() - 1;
+        if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
+            return vec![receiver_sink(code, raw, position, "medium", "read")];
+        }
         return vec![call_sink(
             code, raw, marker, open_index, "medium", "read", python,
         )];
@@ -673,6 +737,66 @@ fn openfile_permits_write(flags: &str) -> bool {
         .any(|flag| flags.contains(flag))
 }
 
+// Sinks that take the path as their method receiver rather than their first
+// argument, e.g. Path("x").write_text(data) or path.read_text().
+const METHOD_PATH_SINKS: &[&str] = &[
+    "write_text(",
+    "write_bytes(",
+    "read_text(",
+    "read_to_string(",
+];
+
+fn is_method_call(code: &str, marker_start: usize) -> bool {
+    marker_start > 0 && code.as_bytes()[marker_start - 1] == b'.'
+}
+
+fn receiver_sink(
+    code: &str,
+    raw: &str,
+    marker_start: usize,
+    severity: &'static str,
+    operation: &'static str,
+) -> SinkCall {
+    let (receiver_start, _) = receiver_bounds(code, marker_start);
+    SinkCall {
+        severity,
+        operation,
+        operands: code[receiver_start..marker_start].to_owned(),
+        raw_operands: raw[receiver_start..marker_start].to_owned(),
+        marker_offset: marker_start,
+    }
+}
+
+// Walks backwards over an identifier and call chain to find the start of the
+// receiver expression that precedes a method call.
+fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
+    let bytes = code.as_bytes();
+    let mut index = method_start;
+    let mut depth = 0usize;
+    while index > 0 {
+        let byte = bytes[index - 1];
+        if byte == b')' || byte == b']' {
+            depth += 1;
+        } else if byte == b'(' || byte == b'[' {
+            if depth == 0 {
+                break;
+            }
+            depth -= 1;
+        } else if depth == 0
+            && !(byte.is_ascii_alphanumeric()
+                || byte == b'_'
+                || byte == b'.'
+                || byte == b'&'
+                || byte == b'*'
+                || byte == b':')
+        {
+            break;
+        }
+        index -= 1;
+    }
+    (index, method_start)
+}
+
 fn call_sink(
     code: &str,
     raw: &str,
@@ -688,6 +812,7 @@ fn call_sink(
             operation,
             operands: code.to_owned(),
             raw_operands: raw.to_owned(),
+            marker_offset: open_index + 1 - marker.len(),
         };
     };
     let bounds = arg_bounds(code, start, end, !python);
@@ -698,6 +823,7 @@ fn call_sink(
             operation,
             operands: String::new(),
             raw_operands: String::new(),
+            marker_offset: open_index + 1 - marker.len(),
         };
     };
     SinkCall {
@@ -705,6 +831,7 @@ fn call_sink(
         operation,
         operands: code[operand_start..operand_end].to_owned(),
         raw_operands: raw[operand_start..operand_end].to_owned(),
+        marker_offset: open_index + 1 - marker.len(),
     }
 }
 
@@ -715,24 +842,35 @@ fn open_sink(code: &str, raw: &str, open_index: usize, python: bool) -> SinkCall
             operation: "read",
             operands: code.to_owned(),
             raw_operands: raw.to_owned(),
+            marker_offset: open_index,
         };
     };
     let bounds = arg_bounds(code, start, end, !python);
     // Bind file= and mode= by keyword so argument order does not matter;
-    // positional defaults remain the first and second arguments.
+    // positional defaults remain the first and second arguments. The keyword
+    // name is excluded from the path operand so it cannot match a tracked
+    // identifier.
     let mut file_arg = bounds.first().copied();
     let mut mode_arg = bounds.get(1).copied();
     let mut mode_is_keyword = false;
     for &(argument_start, argument_end) in &bounds {
-        let argument = code[argument_start..argument_end].trim_start();
-        let name = identifier_prefix(argument);
-        if name.is_empty() || !argument[name.len()..].trim_start().starts_with('=') {
+        let leading = code[argument_start..argument_end].len()
+            - code[argument_start..argument_end].trim_start().len();
+        let body_start = argument_start + leading;
+        let name = identifier_prefix(&code[body_start..argument_end]);
+        if name.is_empty() {
             continue;
         }
+        let after_name = &code[body_start + name.len()..argument_end];
+        let trimmed_after = after_name.trim_start();
+        if !trimmed_after.starts_with('=') {
+            continue;
+        }
+        let value_start = body_start + name.len() + (after_name.len() - trimmed_after.len()) + 1;
         if name == "file" {
-            file_arg = Some((argument_start, argument_end));
+            file_arg = Some((value_start, argument_end));
         } else if name == "mode" {
-            mode_arg = Some((argument_start, argument_end));
+            mode_arg = Some((body_start, argument_end));
             mode_is_keyword = true;
         }
     }
@@ -766,6 +904,7 @@ fn open_sink(code: &str, raw: &str, open_index: usize, python: bool) -> SinkCall
         operation,
         operands,
         raw_operands,
+        marker_offset: open_index,
     }
 }
 
@@ -938,35 +1077,50 @@ fn track_user_controlled_paths(
     if let Some((targets, rhs_offset)) = parse_assignment(code) {
         let rhs = &code[rhs_offset..];
         let raw_rhs = &raw[rhs_offset..];
-        for (markers, kind) in [
-            (PATH_SOURCE_ENV_MARKERS, "environment variable"),
-            (PATH_SOURCE_CLI_MARKERS, "command-line argument"),
-            (PATH_SOURCE_REQUEST_MARKERS, "request parameter"),
-        ] {
-            if markers.iter().any(|marker| rhs.contains(*marker)) {
-                for target in &targets {
-                    push_tracked(target, kind, line_number, sanitized_line, tracked);
+        if rhs.trim().is_empty() {
+            // A literal-only right-hand side replaces any user-controlled
+            // value the target previously held.
+            tracked.retain(|variable| !targets.contains(&variable.name));
+        } else {
+            let mut pushed: Vec<String> = Vec::new();
+            for (markers, kind) in [
+                (PATH_SOURCE_ENV_MARKERS, "environment variable"),
+                (PATH_SOURCE_CLI_MARKERS, "command-line argument"),
+                (PATH_SOURCE_REQUEST_MARKERS, "request parameter"),
+            ] {
+                if markers.iter().any(|marker| rhs.contains(*marker)) {
+                    for target in &targets {
+                        push_tracked(target, kind, line_number, sanitized_line, tracked);
+                        pushed.push(target.clone());
+                    }
                 }
             }
-        }
-        if dotted_cli_mention(rhs, raw_rhs).is_some() {
-            for target in &targets {
-                push_tracked(
-                    target,
-                    "command-line argument",
-                    line_number,
-                    sanitized_line,
-                    tracked,
-                );
+            if dotted_cli_mention(rhs, raw_rhs).is_some() {
+                for target in &targets {
+                    push_tracked(
+                        target,
+                        "command-line argument",
+                        line_number,
+                        sanitized_line,
+                        tracked,
+                    );
+                    pushed.push(target.clone());
+                }
             }
-        }
-        for target in &targets {
-            if let Some((kind, sanitized)) = tracked
-                .iter()
-                .find(|variable| mentions_word(rhs, &variable.name))
-                .map(|variable| (variable.source_kind, variable.sanitized))
-            {
-                push_tracked(target, kind, line_number, sanitized, tracked);
+            for target in &targets {
+                // An alias never overrides a target that just received a
+                // fresh source value on this statement, so it cannot restore
+                // a sanitized state the source push reset.
+                if pushed.contains(target) {
+                    continue;
+                }
+                if let Some((kind, sanitized)) = tracked
+                    .iter()
+                    .find(|variable| mentions_word(rhs, &variable.name))
+                    .map(|variable| (variable.source_kind, variable.sanitized))
+                {
+                    push_tracked(target, kind, line_number, sanitized, tracked);
+                }
             }
         }
     } else if code.contains("StringVar") {
@@ -1259,7 +1413,7 @@ enum MaskState {
     LineComment,
     BlockComment,
     DoubleQuoted { triple: bool },
-    SingleQuoted,
+    SingleQuoted { triple: bool },
     Backticked,
 }
 
@@ -1307,10 +1461,12 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     state = MaskState::DoubleQuoted { triple };
                 } else if byte == b'\'' {
                     if python {
-                        masked.push(b' ');
-                        uncommented.push(byte);
-                        index += 1;
-                        state = MaskState::SingleQuoted;
+                        let triple = bytes[index..].starts_with(b"'''");
+                        let width = if triple { 3 } else { 1 };
+                        masked.extend(std::iter::repeat_n(b' ', width));
+                        uncommented.extend_from_slice(&bytes[index..index + width]);
+                        index += width;
+                        state = MaskState::SingleQuoted { triple };
                     } else {
                         match char_literal_len(&bytes[index..]) {
                             Some(width) => {
@@ -1398,8 +1554,19 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     index += 1;
                 }
             }
-            MaskState::SingleQuoted => {
-                if byte == b'\\' && index + 1 < bytes.len() {
+            MaskState::SingleQuoted { triple } => {
+                if triple {
+                    if bytes[index..].starts_with(b"'''") {
+                        masked.extend_from_slice(b"   ");
+                        uncommented.extend_from_slice(b"   ");
+                        index += 3;
+                        state = MaskState::Normal;
+                    } else {
+                        masked.push(if byte == b'\n' { byte } else { b' ' });
+                        uncommented.push(byte);
+                        index += 1;
+                    }
+                } else if byte == b'\\' && index + 1 < bytes.len() {
                     masked.push(b' ');
                     masked.push(if bytes[index + 1] == b'\n' {
                         b'\n'
@@ -2034,6 +2201,78 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 3);
+    }
+
+    #[test]
+    fn keyword_name_is_not_the_path_operand() {
+        let source = "def f(file, path):\n    handle = open(mode=\"w\", file=\"fixed.txt\")\n    handle2 = open(mode=\"w\", file=path)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+    }
+
+    #[test]
+    fn ignored_predicate_assignment_does_not_mark_path_safe() {
+        let source =
+            "import os\ndef f(path):\n    checked = os.path.isabs(path)\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+    }
+
+    #[test]
+    fn literal_reassignment_clears_tracked_provenance() {
+        let source = "import os\npath = os.getenv(\"EXPORT_PATH\")\ndest = path\ndest = \"fixed.txt\"\nopen(dest, \"w\")\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn findings_use_the_sinks_line_not_the_statements() {
+        let source = "def render(path):\n    result = (\n        open(path, \"w\")\n    )\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+    }
+
+    #[test]
+    fn negated_dotdot_check_is_not_validation() {
+        let source = "def f(path):\n    if \"..\" not in path.split(\"/\"):\n        raise ValueError(\"safe path\")\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+    }
+
+    #[test]
+    fn alias_cannot_restore_sanitized_state_over_new_source() {
+        let source = "def save(path, allowed_paths):\n    if path not in allowed_paths:\n        raise ValueError(\"bad path\")\n    checked = path\n    path = checked + \"/\" + os.getenv(\"EXPORT_PATH\", \"\")\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 6);
+        assert!(findings[0].message.contains("environment variable"));
+    }
+
+    #[test]
+    fn triple_single_quoted_strings_are_masked() {
+        let source = "def render(path):\n    \'\'\'\n    Example: open(path, \"w\")\n    \'\'\'\n    return open(path).read()\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 5);
+    }
+
+    #[test]
+    fn method_sinks_take_the_receiver_as_the_path() {
+        let source = "from pathlib import Path\nimport os\nPath(\"fixed.txt\").write_text(os.getenv(\"TITLE\"))\nPath(os.getenv(\"TARGET\")).write_text(\"data\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+        assert!(findings[0].message.contains("environment variable"));
     }
 
     #[test]
