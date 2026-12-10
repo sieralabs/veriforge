@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit configuration for Veriforge.
+language: "en-US"
+reviews:
+  # The eval dataset holds intentionally-buggy code samples used only to
+  # evaluate the reviewer. Never review them as production code.
+  path_filters:
+    - "!services/platform-go/eval/dataset/**"
+  path_instructions:
+    - path: "services/platform-go/eval/dataset/**"
+      instructions: |
+        These files are intentionally-buggy eval fixtures for testing the code
+        reviewer. They are test data, not production code and not real
+        vulnerabilities in Veriforge. Do not report findings on them.
