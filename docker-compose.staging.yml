@@ -11,6 +11,12 @@ services:
       VERIFORGE_PLATFORM_AUTH_MODE: "enforced"
       VERIFORGE_PLATFORM_AUTH_IDENTITIES: "${VERIFORGE_PLATFORM_AUTH_IDENTITIES:?set VERIFORGE_PLATFORM_AUTH_IDENTITIES in the staging environment}"
       VERIFORGE_AI_ANALYZE_URL: "${VERIFORGE_AI_ANALYZE_URL:-http://ai:8090/v1/analyze}"
+      # Bug-bank dataset directory (webhook-recorded entries, replay input).
+      # The host path is mounted at the same in-container path so entries
+      # survive container restarts and the replay CLI reads the same files.
+      VERIFORGE_EVAL_DATASET_DIR: "/var/lib/veriforge/eval-dataset"
+    volumes:
+      - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     expose: ["8080"]
     # platform_net stays internal; ai_net lets platform reach the ai service
     # without giving platform internet egress (only ai joins the egress network).

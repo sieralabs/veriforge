@@ -39,6 +39,60 @@ class ContractTests(unittest.TestCase):
             set(finding["required"]), {"severity", "title", "validated"}
         )
 
+    def test_eval_dataset_entry_contract_is_closed_and_labels_fixtures(self):
+        schema = self.load("eval-dataset-entry.schema.json")
+        self.assertEqual(schema["type"], "object")
+        self.assertEqual(
+            set(schema["required"]),
+            {
+                "version",
+                "id",
+                "purpose",
+                "origin",
+                "kind",
+                "repository",
+                "commit_sha",
+                "language",
+                "defect_pattern",
+                "status",
+                "diff_hunk",
+                "file_context",
+                "veriforge_report",
+                "comparator_finding",
+                "created_at",
+            },
+        )
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(schema["properties"]["version"]["const"], 1)
+        self.assertEqual(
+            schema["properties"]["purpose"]["const"],
+            "eval-fixture-intentionally-buggy",
+        )
+        self.assertEqual(
+            schema["properties"]["language"]["enum"],
+            ["Go", "Rust", "TypeScript", "Python", "Gno"],
+        )
+        self.assertEqual(
+            schema["properties"]["kind"]["enum"],
+            ["false-negative", "caught-reference", "seed-fixture"],
+        )
+        self.assertEqual(
+            schema["properties"]["status"]["enum"], ["candidate", "confirmed"]
+        )
+        self.assertFalse(schema["properties"]["file_context"]["additionalProperties"])
+        self.assertEqual(
+            set(schema["properties"]["file_context"]["required"]), {"path", "excerpt"}
+        )
+        self.assertEqual(
+            set(schema["properties"]["veriforge_report"]["required"]),
+            {"reference", "findings"},
+        )
+        self.assertEqual(
+            set(schema["properties"]["comparator_finding"]["required"]), {"text"}
+        )
+        # pr_number stays optional: entries without a pull request are valid.
+        self.assertNotIn("pr_number", schema["required"])
+
 
 if __name__ == "__main__":
     unittest.main()

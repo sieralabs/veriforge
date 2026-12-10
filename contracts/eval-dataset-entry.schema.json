@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/eval-dataset-entry.schema.json",
+  "title": "Veriforge bug-bank dataset entry",
+  "description": "One known-bug record in the eval dataset. The data lives on the deployment host (VERIFORGE_EVAL_DATASET_DIR); only this format is versioned here. Entries are intentionally-buggy eval fixtures: they are data read by the replay command, never code to execute.",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "purpose",
+    "origin",
+    "kind",
+    "repository",
+    "commit_sha",
+    "language",
+    "defect_pattern",
+    "status",
+    "diff_hunk",
+    "file_context",
+    "veriforge_report",
+    "comparator_finding",
+    "created_at"
+  ],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^vb-[a-z0-9-]+$", "description": "Generated or seeded stable id; also the entry file name." },
+    "purpose": { "type": "string", "const": "eval-fixture-intentionally-buggy" },
+    "origin": { "type": "string", "minLength": 1, "description": "Internal provenance tag only, for example veriforge-eval-round-1, seed-import, or webhook. It never names or links an outside source." },
+    "kind": {
+      "type": "string",
+      "enum": ["false-negative", "caught-reference", "seed-fixture"],
+      "description": "false-negative: the pipeline missed the defect; caught-reference: the pipeline caught it (regression guard); seed-fixture: imported ground-truth defect with no prior pipeline run."
+    },
+    "repository": { "type": "string", "minLength": 1 },
+    "commit_sha": { "type": "string", "minLength": 7 },
+    "pr_number": { "type": "integer", "minimum": 1 },
+    "language": { "type": "string", "enum": ["Go", "Rust", "TypeScript", "Python", "Gno"] },
+    "defect_pattern": {
+      "type": "string",
+      "enum": [
+        "path-traversal",
+        "bom-handling",
+        "non-ascii-regex",
+        "scheme-bypass",
+        "unchecked-error",
+        "off-by-one",
+        "unescaped-output",
+        "empty-input-crash",
+        "csv-parse",
+        "markdown-parse",
+        "other"
+      ]
+    },
+    "status": { "type": "string", "enum": ["candidate", "confirmed"] },
+    "diff_hunk": { "type": "string", "description": "The code around the finding, as delivered with the comparator comment. Empty for PR-level comments without a location." },
+    "file_context": {
+      "type": "object",
+      "required": ["path", "excerpt"],
+      "properties": {
+        "path": { "type": "string", "description": "File path of the defect. Empty for PR-level comments without a location." },
+        "excerpt": { "type": "string", "description": "The buggy source lines around the defect; the replay input." }
+      },
+      "additionalProperties": false
+    },
+    "veriforge_report": {
+      "type": "object",
+      "required": ["reference", "findings"],
+      "properties": {
+        "reference": { "type": "string", "minLength": 1, "description": "Job id of the initial pipeline report for the head, or a seed marker when no run exists." },
+        "job_id": { "type": "string" },
+        "status": { "type": "string", "enum": ["completed", "failed"] },
+        "model_status": { "type": "string", "enum": ["reviewed", "skipped", "failed"] },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": { "type": "string" },
+              "file": { "type": "string" },
+              "line": { "type": "integer", "minimum": 1 },
+              "title": { "type": "string" },
+              "evidence": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "comparator_finding": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "author": { "type": "string", "description": "Comment author login, for example a configured comparator bot." },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "text": { "type": "string", "minLength": 1, "description": "The comparator comment text, or the expected finding for imported seed fixtures." }
+      },
+      "additionalProperties": false
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "confirmed_at": { "type": "string", "format": "date-time" },
+    "confirmed_by": { "type": "string" },
+    "note": { "type": "string", "description": "Internal annotation, for example a weak-case warning. Never carries outside provenance." }
+  },
+  "additionalProperties": false
+}

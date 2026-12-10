@@ -17,6 +17,13 @@ import (
 
 // GitHubWebhookConfig is intentionally scoped to the GitHub adapter. It does not
 // change the shared review contracts; mapped jobs use the existing ReviewJob.
+// commentRecorder records comparator review comments as bug-bank candidate
+// entries. The webhook keeps only this narrow interface so adapter tests can
+// exercise routing without a live dataset store.
+type commentRecorder interface {
+	record(githubCommentEvent, string) recordOutcome
+}
+
 type GitHubWebhookConfig struct {
 	Secret       []byte
 	Clock        func() time.Time
@@ -28,6 +35,10 @@ type GitHubWebhookConfig struct {
 	// installation/repository allowlist to one tenant at this boundary.
 	TenantID              string
 	TrustedRelayFreshness bool
+	// Recorder, when configured, turns comparator review comments into
+	// bug-bank candidate entries. Comment events are rejected when it is
+	// nil. It never submits jobs, so the tenant quota below does not apply.
+	Recorder commentRecorder
 }
 
 const (
@@ -223,6 +234,10 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 			writeError(w, http.StatusUnauthorized, "invalid_signature", "webhook signature is invalid")
 			return
 		}
+		if event == "pull_request_review_comment" || event == "issue_comment" {
+			handleCommentDelivery(w, config, event, body)
+			return
+		}
 		job, err := mapGitHubWebhook(event, delivery, body)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "unsupported_webhook", err.Error())
@@ -284,6 +299,35 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 		}
 		writeJSON(w, http.StatusAccepted, result)
 	}
+}
+
+// handleCommentDelivery processes comparator review comment events. These
+// deliveries never enter the review queue: they either become a bug-bank
+// candidate entry or are ignored, and they do not consume tenant quota.
+// Signature verification already ran on the raw body before this point.
+func handleCommentDelivery(w http.ResponseWriter, config GitHubWebhookConfig, event string, body []byte) {
+	if config.Recorder == nil {
+		writeError(w, http.StatusBadRequest, "unsupported_webhook", "comparator comment recording is not configured")
+		return
+	}
+	var comment githubCommentEvent
+	var err error
+	switch event {
+	case "pull_request_review_comment":
+		comment, err = parseReviewCommentEvent(body)
+	case "issue_comment":
+		comment, err = parseIssueCommentEvent(body)
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "unsupported_webhook", err.Error())
+		return
+	}
+	if len(config.AllowedRepos) == 0 || !config.AllowedRepos[comment.Repository] {
+		writeError(w, http.StatusForbidden, "webhook_forbidden", "repository is not authorized for webhook processing")
+		return
+	}
+	outcome := config.Recorder.record(comment, event)
+	writeJSON(w, outcome.status, outcome.body)
 }
 
 func githubWebhookConfigFromEnv() GitHubWebhookConfig {
