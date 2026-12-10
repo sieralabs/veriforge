@@ -526,12 +526,21 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     let (masked, uncommented) = mask_source(source, python);
     let mut tracked: Vec<TrackedPath> = Vec::new();
     let mut findings: Vec<ScanFinding> = Vec::new();
+    // Indentation of the block opener (if/else/for/...) whose body the
+    // current statement is in; a statement inside such a block may be
+    // skipped at runtime, so an assignment there cannot be assumed to run.
+    let mut block_indent: Option<usize> = None;
     for (line_number, start, end) in logical_statements(&masked) {
         let code = masked[start..end].replace('\n', " ");
         let raw = uncommented[start..end].replace('\n', " ");
         if code.trim().is_empty() {
             continue;
         }
+        let indent = masked[start..end]
+            .bytes()
+            .take_while(|byte| *byte == b' ' || *byte == b'\t')
+            .count();
+        let conditional = block_indent.is_some_and(|indentation| indent > indentation);
         let sinks = sink_operation(&code, &raw, python);
         let kind = statement_kind(&code);
         let has_sanitizer = rejects_parent_segments(&code, &raw)
@@ -548,7 +557,14 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 }
             }
         }
-        track_user_controlled_paths(&code, &raw, line_number, has_sanitizer, &mut tracked);
+        track_user_controlled_paths(
+            &code,
+            &raw,
+            line_number,
+            has_sanitizer,
+            conditional,
+            &mut tracked,
+        );
         if !has_sanitizer {
             for call in sinks {
                 let sink_line = line_number
@@ -572,9 +588,26 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 }
             }
         }
+        if CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str()) {
+            block_indent = Some(indent);
+        } else if block_indent.is_some_and(|indentation| indent <= indentation) {
+            block_indent = None;
+        }
     }
     findings
 }
+
+fn first_word(code: &str) -> String {
+    code.trim()
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect()
+}
+
+// Statements that open a block whose body may be skipped at runtime.
+const CONDITIONAL_BLOCK_OPENERS: &[&str] = &[
+    "if", "elif", "else", "for", "while", "match", "switch", "try", "except", "finally",
+];
 
 fn sanitizer_marked(code: &str) -> bool {
     let lower = code.to_ascii_lowercase();
@@ -593,20 +626,39 @@ fn transform_marked(code: &str) -> bool {
 }
 
 fn rejects_parent_segments(code: &str, raw: &str) -> bool {
-    if !(raw.contains("\"..\"") || raw.contains("'..'")) {
-        return false;
+    // At least one ".." literal must be compared positively; a negated
+    // membership check permits parent segments instead of rejecting them.
+    // The negation test is local to the literal so an unrelated "not in"
+    // elsewhere in a compound guard does not disable a real rejection.
+    let mut seen = false;
+    let mut rejects = false;
+    for literal in ["\"..\"", "'..'"] {
+        let mut search = 0;
+        while let Some(position) = raw[search..].find(literal).map(|found| found + search) {
+            seen = true;
+            let after = raw[position + literal.len()..].trim_start();
+            let before = raw[..position].trim_end();
+            let window = &raw[position.saturating_sub(32)..position];
+            let lowered_window = window.to_ascii_lowercase();
+            let word_before_not = before
+                .strip_suffix("not")
+                .map(|rest| {
+                    rest.chars()
+                        .next_back()
+                        .is_none_or(|c| !c.is_alphanumeric() && c != '_')
+                })
+                .unwrap_or(false);
+            let negated = after.starts_with("not in")
+                || word_before_not
+                || lowered_window.contains("!strings.contains")
+                || lowered_window.contains("!.contains");
+            if !negated {
+                rejects = true;
+            }
+            search = position + literal.len();
+        }
     }
-    // A negated membership check permits parent segments instead of
-    // rejecting them, so it is not validation.
-    let collapsed = code
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_ascii_lowercase();
-    if collapsed.contains("not in")
-        || collapsed.contains("!strings.contains")
-        || collapsed.contains("!.contains")
-    {
+    if !seen || !rejects {
         return false;
     }
     PATH_DOTDOT_REJECTION_HINTS
@@ -747,7 +799,12 @@ const METHOD_PATH_SINKS: &[&str] = &[
 ];
 
 fn is_method_call(code: &str, marker_start: usize) -> bool {
-    marker_start > 0 && code.as_bytes()[marker_start - 1] == b'.'
+    let bytes = code.as_bytes();
+    let mut index = marker_start;
+    while index > 0 && (bytes[index - 1] == b' ' || bytes[index - 1] == b'\t') {
+        index -= 1;
+    }
+    index > 0 && bytes[index - 1] == b'.'
 }
 
 fn receiver_sink(
@@ -768,7 +825,8 @@ fn receiver_sink(
 }
 
 // Walks backwards over an identifier and call chain to find the start of the
-// receiver expression that precedes a method call.
+// receiver expression that precedes a method call. Whitespace around the
+// attribute dot is part of the chain.
 fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
     let bytes = code.as_bytes();
     let mut index = method_start;
@@ -788,7 +846,9 @@ fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
                 || byte == b'.'
                 || byte == b'&'
                 || byte == b'*'
-                || byte == b':')
+                || byte == b':'
+                || byte == b' '
+                || byte == b'\t')
         {
             break;
         }
@@ -1072,6 +1132,7 @@ fn track_user_controlled_paths(
     raw: &str,
     line_number: usize,
     sanitized_line: bool,
+    conditional: bool,
     tracked: &mut Vec<TrackedPath>,
 ) {
     if let Some((targets, rhs_offset)) = parse_assignment(code) {
@@ -1079,8 +1140,11 @@ fn track_user_controlled_paths(
         let raw_rhs = &raw[rhs_offset..];
         if rhs.trim().is_empty() {
             // A literal-only right-hand side replaces any user-controlled
-            // value the target previously held.
-            tracked.retain(|variable| !targets.contains(&variable.name));
+            // value the target previously held, unless the assignment sits
+            // in a block that may be skipped at runtime.
+            if !conditional {
+                tracked.retain(|variable| !targets.contains(&variable.name));
+            }
         } else {
             let mut pushed: Vec<String> = Vec::new();
             for (markers, kind) in [
@@ -1412,8 +1476,18 @@ enum MaskState {
     Normal,
     LineComment,
     BlockComment,
-    DoubleQuoted { triple: bool },
-    SingleQuoted { triple: bool },
+    DoubleQuoted {
+        triple: bool,
+    },
+    SingleQuoted {
+        triple: bool,
+    },
+    Fstring {
+        quote: u8,
+        triple: bool,
+        in_expr: bool,
+        expr_depth: usize,
+    },
     Backticked,
 }
 
@@ -1458,7 +1532,16 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     masked.extend(std::iter::repeat_n(b' ', width));
                     uncommented.extend_from_slice(&bytes[index..index + width]);
                     index += width;
-                    state = MaskState::DoubleQuoted { triple };
+                    state = if python && fstring_prefixed(bytes, index - width) {
+                        MaskState::Fstring {
+                            quote: b'"',
+                            triple,
+                            in_expr: false,
+                            expr_depth: 0,
+                        }
+                    } else {
+                        MaskState::DoubleQuoted { triple }
+                    };
                 } else if byte == b'\'' {
                     if python {
                         let triple = bytes[index..].starts_with(b"'''");
@@ -1466,7 +1549,16 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                         masked.extend(std::iter::repeat_n(b' ', width));
                         uncommented.extend_from_slice(&bytes[index..index + width]);
                         index += width;
-                        state = MaskState::SingleQuoted { triple };
+                        state = if fstring_prefixed(bytes, index - width) {
+                            MaskState::Fstring {
+                                quote: b'\'',
+                                triple,
+                                in_expr: false,
+                                expr_depth: 0,
+                            }
+                        } else {
+                            MaskState::SingleQuoted { triple }
+                        };
                     } else {
                         match char_literal_len(&bytes[index..]) {
                             Some(width) => {
@@ -1592,6 +1684,80 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     index += 1;
                 }
             }
+            MaskState::Fstring {
+                quote,
+                triple,
+                mut in_expr,
+                mut expr_depth,
+            } => {
+                if in_expr {
+                    // Replacement-field expressions are executable code and
+                    // stay visible; quotes inside them are part of the
+                    // expression.
+                    if byte == b'{' {
+                        expr_depth += 1;
+                    } else if byte == b'}' {
+                        expr_depth -= 1;
+                        if expr_depth == 0 {
+                            in_expr = false;
+                        }
+                    }
+                    state = MaskState::Fstring {
+                        quote,
+                        triple,
+                        in_expr,
+                        expr_depth,
+                    };
+                    masked.push(byte);
+                    uncommented.push(byte);
+                    index += 1;
+                } else if byte == b'\\' && index + 1 < bytes.len() {
+                    masked.push(b' ');
+                    masked.push(if bytes[index + 1] == b'\n' {
+                        b'\n'
+                    } else {
+                        b' '
+                    });
+                    uncommented.push(byte);
+                    uncommented.push(bytes[index + 1]);
+                    index += 2;
+                } else if triple && bytes[index..].starts_with(&[quote, quote, quote]) {
+                    masked.extend_from_slice(b"   ");
+                    uncommented.extend_from_slice(b"   ");
+                    index += 3;
+                    state = MaskState::Normal;
+                } else if !triple && byte == quote {
+                    masked.push(b' ');
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Normal;
+                } else if byte == b'\n' && !triple {
+                    masked.push(byte);
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Normal;
+                } else if byte == b'{' && index + 1 < bytes.len() && bytes[index + 1] == b'{' {
+                    masked.extend_from_slice(b"  ");
+                    uncommented.extend_from_slice(b"{{");
+                    index += 2;
+                } else if byte == b'{' {
+                    in_expr = true;
+                    expr_depth = 1;
+                    state = MaskState::Fstring {
+                        quote,
+                        triple,
+                        in_expr,
+                        expr_depth,
+                    };
+                    masked.push(byte);
+                    uncommented.push(byte);
+                    index += 1;
+                } else {
+                    masked.push(if byte == b'\n' { byte } else { b' ' });
+                    uncommented.push(byte);
+                    index += 1;
+                }
+            }
             MaskState::Backticked => {
                 if byte == b'`' {
                     masked.push(b' ');
@@ -1620,6 +1786,25 @@ fn char_literal_len(bytes: &[u8]) -> Option<usize> {
         return Some(4);
     }
     None
+}
+
+// True when the identifier immediately before the string's opening quote is
+// an f-string prefix (f, F, rf, fr, ...), which makes replacement fields
+// executable. A word ending in f such as "if" is not a prefix.
+fn fstring_prefixed(bytes: &[u8], quote_index: usize) -> bool {
+    let mut index = quote_index;
+    let mut prefix = String::new();
+    while index > 0 {
+        let byte = bytes[index - 1];
+        if byte.is_ascii_alphanumeric() || byte == b'_' {
+            prefix.push(byte as char);
+            index -= 1;
+        } else {
+            break;
+        }
+    }
+    let prefix = prefix.to_ascii_lowercase();
+    !prefix.is_empty() && prefix.contains('f') && prefix.chars().all(|c| c == 'r' || c == 'f')
 }
 
 // Groups physical lines into logical statements: a line ending inside an
@@ -2263,6 +2448,53 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "medium");
         assert_eq!(findings[0].line, 5);
+    }
+
+    #[test]
+    fn dotdot_negation_is_checked_on_its_own_comparison() {
+        // The "not in" belongs to mode; the ".." rejection is still valid.
+        let source = "def f(path, mode):\n    if \"..\" in path.split(\"/\") or mode not in (\"r\", \"w\"):\n        raise ValueError(\"bad\")\n    open(path, \"w\")\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // A negated ".." comparison still permits traversal.
+        let source = "def f(path):\n    if \"..\" not in path.split(\"/\"):\n        raise ValueError(\"safe path\")\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+    }
+
+    #[test]
+    fn method_receiver_is_found_across_whitespace() {
+        let source =
+            "def f(path):\n    path .write_text(\"data\")\n    path. write_text(\"data\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 2);
+        assert_eq!(findings[0].line, 2);
+        assert_eq!(findings[1].line, 3);
+        assert!(findings.iter().all(|finding| finding.severity == "high"));
+    }
+
+    #[test]
+    fn conditional_literal_overwrite_keeps_provenance() {
+        let source = "def render(path):\n    if preview:\n        path = \"preview.txt\"\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+    }
+
+    #[test]
+    fn fstring_replacement_fields_stay_visible() {
+        let source = "def render(path):\n    banner = f\"writing to {open(path, 'w').name}\"\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+
+        // The same text without the f prefix is inert literal text.
+        let source = "def render(path):\n    banner = \"writing to {open(path, 'w').name}\"\n";
+        assert!(scan_path_traversal(source).is_empty());
     }
 
     #[test]
