@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -527,5 +528,121 @@ func TestExcerptFromContentPastEndKeepsLastLines(t *testing.T) {
 	centred, centredStart := excerptFromContent(content, 3)
 	if !strings.Contains(centred, "line3") || centredStart != 1 {
 		t.Fatalf("centred excerpt = %q start = %d", centred, centredStart)
+	}
+}
+
+func TestConfirmTracksLineWithMultipleInsertionHunksInOneCommit(t *testing.T) {
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "--initial-branch=trunk")
+	write := func(content, message string) string {
+		if err := os.WriteFile(filepath.Join(dir, "tool.go"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gitRun(t, dir, "add", "-A")
+		gitRun(t, dir, "commit", "-m", message)
+		return strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
+	}
+	// Twelve lines with the defect on line 10.
+	base := ""
+	for i := 1; i <= 12; i++ {
+		if i == 10 {
+			base += "\tos.Chdir(name)\n"
+			continue
+		}
+		base += fmt.Sprintf("\tline%d\n", i)
+	}
+	buggy := write(base, "buggy")
+	// One commit inserts three lines after original line 1 and three more
+	// after original line 11: two hunks, both above and below the defect.
+	// Only the insertion above shifts the defect, to line 13.
+	var shifted []string
+	shifted = append(shifted, "\ttop1\n\ttop2\n\ttop3\n")
+	for i := 1; i <= 11; i++ {
+		if i == 10 {
+			shifted = append(shifted, "\tos.Chdir(name)\n")
+			continue
+		}
+		shifted = append(shifted, fmt.Sprintf("\tline%d\n", i))
+	}
+	shifted = append(shifted, "\tmid1\n\tmid2\n\tmid3\n")
+	shifted = append(shifted, "\tline12\n")
+	write(strings.Join(shifted, ""), "insertion hunks")
+	// The fix touches the defect at its shifted position, line 13.
+	fixed := make([]string, len(shifted))
+	copy(fixed, shifted)
+	fixed[10] = "\tif err := os.Chdir(name); err != nil {\n\t\treturn err\n\t}\n"
+	write(strings.Join(fixed, ""), "fix the defect")
+
+	entry := cliEntry("vb-confirm-multi-hunk")
+	entry.CommitSHA = buggy
+	entry.FileContext = eval.FileContext{Path: "tool.go", Excerpt: "os.Chdir(name)"}
+	entry.ComparatorFinding.File = "tool.go"
+	entry.ComparatorFinding.Line = 10
+	store, datasetDir := confirmDataset(t, entry)
+	status := runConfirm([]string{"--id", "vb-confirm-multi-hunk", "--git-dir", dir, "--dataset", datasetDir})
+	if status != 0 {
+		t.Fatalf("confirm exit = %d; want 0: the fix at the shifted line 13 must confirm", status)
+	}
+	confirmed, err := store.Get("vb-confirm-multi-hunk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if confirmed.Status != eval.StatusConfirmed {
+		t.Fatalf("status = %q; want confirmed", confirmed.Status)
+	}
+}
+
+func TestConfirmTracksLineAcrossParallelBranchesAndMerge(t *testing.T) {
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "--initial-branch=trunk")
+	write := func(content, message string) string {
+		if err := os.WriteFile(filepath.Join(dir, "tool.go"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gitRun(t, dir, "add", "-A")
+		gitRun(t, dir, "commit", "-m", message)
+		return strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
+	}
+	// Twenty lines with the defect on line 10.
+	base := ""
+	for i := 1; i <= 20; i++ {
+		if i == 10 {
+			base += "\tos.Chdir(name)\n"
+			continue
+		}
+		base += fmt.Sprintf("\tline%d\n", i)
+	}
+	buggy := write(base, "buggy")
+	// Two parallel branches make the same insertion after line 3.
+	gitRun(t, dir, "checkout", "-b", "branch-a", buggy)
+	a := "\tline1\n\tline2\n\tline3\n\tinserted\n" + strings.TrimPrefix(base, "\tline1\n\tline2\n\tline3\n")
+	write(a, "insert on branch a")
+	gitRun(t, dir, "checkout", "-b", "branch-b", buggy)
+	write(a, "insert on branch b")
+	// Merging the identical insertions keeps a single inserted line, so
+	// the defect sits at line 11, not 12.
+	gitRun(t, dir, "checkout", "branch-a")
+	gitRun(t, dir, "merge", "--no-edit", "branch-b")
+	// The fix changes the merged defect at line 11.
+	lines := strings.Split(a, "\n")
+	lines[10] = "\tif err := os.Chdir(name); err != nil {\n\t\treturn err\n\t}"
+	write(strings.Join(lines, "\n"), "fix the merged defect")
+
+	entry := cliEntry("vb-confirm-merge")
+	entry.CommitSHA = buggy
+	entry.FileContext = eval.FileContext{Path: "tool.go", Excerpt: "os.Chdir(name)"}
+	entry.ComparatorFinding.File = "tool.go"
+	entry.ComparatorFinding.Line = 10
+	store, datasetDir := confirmDataset(t, entry)
+	status := runConfirm([]string{"--id", "vb-confirm-merge", "--git-dir", dir, "--dataset", datasetDir})
+	if status != 0 {
+		t.Fatalf("confirm exit = %d; want 0: the fix at the merged defect line 11 must confirm", status)
+	}
+	confirmed, err := store.Get("vb-confirm-merge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if confirmed.Status != eval.StatusConfirmed {
+		t.Fatalf("status = %q; want confirmed", confirmed.Status)
 	}
 }

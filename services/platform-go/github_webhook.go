@@ -326,6 +326,13 @@ func handleCommentDelivery(w http.ResponseWriter, config GitHubWebhookConfig, ev
 		writeError(w, http.StatusForbidden, "webhook_forbidden", "repository is not authorized for webhook processing")
 		return
 	}
+	// Comment recording reads tenant-owned reports; without a configured
+	// tenant it could match another tenant's report for the same head, so
+	// the same tenant admission rule as review deliveries applies here.
+	if strings.TrimSpace(config.TenantID) == "" {
+		writeError(w, http.StatusForbidden, "webhook_forbidden", "webhook tenant ownership is not configured")
+		return
+	}
 	outcome := config.Recorder.record(comment, event)
 	writeJSON(w, outcome.status, outcome.body)
 }

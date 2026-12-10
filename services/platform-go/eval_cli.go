@@ -139,6 +139,9 @@ func confirmingCommit(gitDir, entrySHA, path string, line int) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Candidates share most of their history, so each commit's patch is
+	// computed once and reused across candidates.
+	patches := make(map[string]string)
 	// rev-list returns newest first; walking newest first prefers the most
 	// recent confirming fix when several exist.
 	var confirmed string
@@ -150,11 +153,11 @@ func confirmingCommit(gitDir, entrySHA, path string, line int) (string, error) {
 		if !descendant {
 			continue
 		}
-		lineAtParent, err := translatedLine(gitDir, entrySHA, commit, path, line)
+		lineAtParent, err := translatedLine(gitDir, entrySHA, commit, path, line, patches)
 		if err != nil {
 			return "", err
 		}
-		patch, err := gitOutput(gitDir, "show", "--format=%H", "--unified=0", commit, "--", path)
+		patch, err := patchFor(gitDir, path, commit, patches)
 		if err != nil {
 			return "", err
 		}
@@ -164,6 +167,22 @@ func confirmingCommit(gitDir, entrySHA, path string, line int) (string, error) {
 		}
 	}
 	return confirmed, nil
+}
+
+// patchFor returns commit's patch on path relative to its first parent,
+// cached so repeated candidates do not re-run git. Merge commits diff
+// against their first parent; a combined merge diff has no single
+// old-side coordinate system to compare against.
+func patchFor(gitDir, path, commit string, cache map[string]string) (string, error) {
+	if patch, ok := cache[commit]; ok {
+		return patch, nil
+	}
+	patch, err := gitOutput(gitDir, "show", "--first-parent", "--format=", "--unified=0", commit, "--", path)
+	if err != nil {
+		return "", err
+	}
+	cache[commit] = patch
+	return patch, nil
 }
 
 // isDescendant reports whether entrySHA is an ancestor of commit, keeping
@@ -180,19 +199,21 @@ func isDescendant(gitDir, entrySHA, commit string) (bool, error) {
 	return true, nil
 }
 
-// translatedLine maps the entry's defect line onto the parent of commit:
-// intervening commits between entrySHA and commit can insert or remove
-// lines above the defect, shifting it. Each intermediate commit's hunks on
-// the file move the tracked line by their net line delta.
-func translatedLine(gitDir, entrySHA, commit, path string, line int) (int, error) {
-	history, err := gitOutput(gitDir, "rev-list", "--ancestry-path", "--reverse", entrySHA+".."+commit)
+// translatedLine maps the entry's defect line onto the parent of commit.
+// The first-parent chain from entrySHA to commit is the actual sequence of
+// parent-child edges the file took; the full ancestry set can contain
+// parallel branch commits whose patches describe different versions of the
+// file, so it must not be applied as one series. Each intermediate commit's
+// hunks move the tracked line by their net line delta.
+func translatedLine(gitDir, entrySHA, commit, path string, line int, cache map[string]string) (int, error) {
+	history, err := gitOutput(gitDir, "rev-list", "--first-parent", "--reverse", entrySHA+".."+commit)
 	if err != nil {
 		return line, err
 	}
 	commits := strings.Fields(history)
 	// The last element is commit itself; only earlier commits shift the line.
 	for _, intermediate := range commits[:max(0, len(commits)-1)] {
-		patch, err := gitOutput(gitDir, "show", "--format=", "--unified=0", intermediate, "--", path)
+		patch, err := patchFor(gitDir, path, intermediate, cache)
 		if err != nil {
 			return line, err
 		}
@@ -201,17 +222,20 @@ func translatedLine(gitDir, entrySHA, commit, path string, line int) (int, error
 	return line, nil
 }
 
-// shiftLine applies one commit's hunk line deltas to a tracked line.
-// Hunks entirely above the line move it by (new count - old count); a
-// zero-length old range is a pure insertion after its start line.
+// shiftLine applies one commit's hunk line deltas to a tracked line. All
+// hunk positions in one patch share the parent's coordinate system, so
+// every hunk is compared against the unchanged original line and the
+// offsets are accumulated separately; mutating the line mid-patch would
+// compare later hunks against an already-shifted position. A zero-length
+// old range is a pure insertion after its start line.
 func shiftLine(patch string, line int) int {
+	offset := 0
 	for _, header := range diffHunkHeader.FindAllStringSubmatch(patch, -1) {
 		oldStart, _ := strconv.Atoi(header[1])
 		oldCount := 1
 		if header[2] != "" {
 			oldCount, _ = strconv.Atoi(header[2])
 		}
-		newStart, _ := strconv.Atoi(header[3])
 		newCount := 1
 		if header[4] != "" {
 			newCount, _ = strconv.Atoi(header[4])
@@ -220,16 +244,15 @@ func shiftLine(patch string, line int) int {
 			// Insertion after oldStart moves the line only when it sits
 			// strictly below the insertion point.
 			if oldStart < line {
-				line += newCount
+				offset += newCount
 			}
 			continue
 		}
 		if oldStart+oldCount <= line {
-			line += newCount - oldCount
+			offset += newCount - oldCount
 		}
-		_ = newStart
 	}
-	return line
+	return line + offset
 }
 
 // patchTouchesLine reports whether any hunk's old-side range covers line.
