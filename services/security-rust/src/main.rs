@@ -434,6 +434,10 @@ const PATH_SINK_WRITE_MARKERS: &[&str] = &[
     "shutil.move(",
     "shutil.copy(",
     "shutil.copyfile(",
+    "fs.createWriteStream(",
+    "fs.writeFile(",
+    "fs.writeFileSync(",
+    "fs.promises.writeFile(",
 ];
 const PATH_SINK_READ_MARKERS: &[&str] = &[
     "os.Open(",
@@ -448,6 +452,10 @@ const PATH_SINK_READ_MARKERS: &[&str] = &[
     "os.Lstat(",
     "fs::metadata(",
     "ServeFile(",
+    "fs.createReadStream(",
+    "fs.readFile(",
+    "fs.readFileSync(",
+    "fs.promises.readFile(",
 ];
 const PATH_SINK_CONSTRUCTION_MARKERS: &[&str] = &[
     "Path::new(",
@@ -704,66 +712,71 @@ struct SinkCall {
 }
 
 fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
-    for marker in PATH_SINK_WRITE_MARKERS {
-        let Some(position) = code.find(marker) else {
-            continue;
-        };
-        if !marker.ends_with('(') {
-            return vec![SinkCall {
-                severity: "high",
-                operation: "write",
-                operands: code.to_owned(),
-                raw_operands: raw.to_owned(),
-                marker_offset: position,
-            }];
-        }
-        let open_index = position + marker.len() - 1;
-        if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
-            return vec![receiver_sink(code, raw, position, "high", "write")];
-        }
-        return vec![write_or_openfile_sink(
-            code, raw, marker, open_index, python,
-        )];
-    }
-    // Every open() call in the statement is evaluated so a fixed-path read
-    // cannot hide a user-controlled write later in the same statement.
+    // Every sink in the statement is evaluated, including calls nested inside
+    // another sink's arguments, so a fixed-path write cannot hide a
+    // user-controlled read (or vice versa) later in the same statement.
     let mut sinks = Vec::new();
+    for marker in PATH_SINK_WRITE_MARKERS {
+        let mut search = 0;
+        while let Some(position) = code[search..].find(marker).map(|found| found + search) {
+            if !marker.ends_with('(') {
+                sinks.push(SinkCall {
+                    severity: "high",
+                    operation: "write",
+                    operands: code.to_owned(),
+                    raw_operands: raw.to_owned(),
+                    marker_offset: position,
+                });
+            } else {
+                let open_index = position + marker.len() - 1;
+                if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
+                    sinks.push(receiver_sink(code, raw, position, "high", "write"));
+                } else {
+                    sinks.push(write_or_openfile_sink(
+                        code, raw, marker, open_index, python,
+                    ));
+                }
+            }
+            search = position + marker.len();
+        }
+    }
     let mut search = 0;
     while let Some(open_index) = word_open_position_from(code, search) {
         sinks.push(open_sink(code, raw, open_index, python));
         search = open_index + 5;
     }
-    if !sinks.is_empty() {
-        return sinks;
-    }
     for marker in PATH_SINK_READ_MARKERS {
-        let Some(position) = code.find(marker) else {
-            continue;
-        };
-        let open_index = position + marker.len() - 1;
-        if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
-            return vec![receiver_sink(code, raw, position, "medium", "read")];
+        let mut search = 0;
+        while let Some(position) = code[search..].find(marker).map(|found| found + search) {
+            let open_index = position + marker.len() - 1;
+            if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
+                sinks.push(receiver_sink(code, raw, position, "medium", "read"));
+            } else {
+                sinks.push(call_sink(
+                    code, raw, marker, open_index, "medium", "read", python,
+                ));
+            }
+            search = position + marker.len();
         }
-        return vec![call_sink(
-            code, raw, marker, open_index, "medium", "read", python,
-        )];
     }
-    for marker in PATH_SINK_CONSTRUCTION_MARKERS {
-        let Some(position) = code.find(marker) else {
-            continue;
-        };
-        let open_index = position + marker.len() - 1;
-        return vec![call_sink(
-            code,
-            raw,
-            marker,
-            open_index,
-            "medium",
-            "construction",
-            python,
-        )];
+    if sinks.is_empty() {
+        for marker in PATH_SINK_CONSTRUCTION_MARKERS {
+            let Some(position) = code.find(marker) else {
+                continue;
+            };
+            let open_index = position + marker.len() - 1;
+            return vec![call_sink(
+                code,
+                raw,
+                marker,
+                open_index,
+                "medium",
+                "construction",
+                python,
+            )];
+        }
     }
-    Vec::new()
+    sinks
 }
 
 fn write_or_openfile_sink(
@@ -1501,7 +1514,14 @@ enum MaskState {
         in_expr: bool,
         expr_depth: usize,
     },
-    Backticked,
+    // Backtick span. Literal text stays masked (Go raw strings and the
+    // literal parts of JavaScript templates), but ${...} interpolation
+    // expressions are kept visible because they are executable code whose
+    // value can reach a sink.
+    Backticked {
+        in_expr: bool,
+        expr_depth: usize,
+    },
 }
 
 // Masks string literals and comments to spaces in `masked` and only comments
@@ -1595,7 +1615,10 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     masked.push(b' ');
                     uncommented.push(byte);
                     index += 1;
-                    state = MaskState::Backticked;
+                    state = MaskState::Backticked {
+                        in_expr: false,
+                        expr_depth: 0,
+                    };
                 } else {
                     masked.push(byte);
                     uncommented.push(byte);
@@ -1877,8 +1900,44 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     index += 1;
                 }
             }
-            MaskState::Backticked => {
-                if byte == b'`' {
+            MaskState::Backticked {
+                in_expr,
+                expr_depth,
+            } => {
+                if in_expr {
+                    // Interpolation expression: executable code, kept visible.
+                    let mut depth = expr_depth;
+                    if byte == b'{' {
+                        depth += 1;
+                    } else if byte == b'}' {
+                        if depth == 0 {
+                            masked.push(byte);
+                            uncommented.push(byte);
+                            index += 1;
+                            state = MaskState::Backticked {
+                                in_expr: false,
+                                expr_depth: 0,
+                            };
+                            continue;
+                        }
+                        depth -= 1;
+                    }
+                    masked.push(byte);
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Backticked {
+                        in_expr: true,
+                        expr_depth: depth,
+                    };
+                } else if byte == b'$' && index + 1 < bytes.len() && bytes[index + 1] == b'{' {
+                    masked.extend_from_slice(b"${");
+                    uncommented.extend_from_slice(b"${");
+                    index += 2;
+                    state = MaskState::Backticked {
+                        in_expr: true,
+                        expr_depth: 0,
+                    };
+                } else if byte == b'`' {
                     masked.push(b' ');
                     uncommented.push(byte);
                     index += 1;
@@ -2257,6 +2316,57 @@ mod tests {
         assert_eq!(findings[0].line, 7);
         assert!(findings[0].message.contains("command-line argument"));
         assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn scan_flags_typescript_cli_output_createwritestream() {
+        let source = "const opts = parseArgs(argv);\nconst out = opts.output === \"-\" ? process.stdout : fs.createWriteStream(opts.output);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("path traversal"));
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("output"));
+
+        let source = "const opts = parseArgs(argv);\nconst data = fs.readFileSync(opts.file);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("file"));
+    }
+
+    #[test]
+    fn scan_allows_typescript_output_confined_to_root() {
+        let source = "const resolved = path.resolve(opts.output);\nif (!resolved.startsWith(STORE_ROOT)) {\n  throw new Error(\"path escapes the store\");\n}\nfs.createWriteStream(resolved);\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn scan_checks_nested_and_template_ts_sinks() {
+        // A fixed-path outer write must not hide the controlled nested read.
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(\"fixed.txt\", fs.readFileSync(path.join(ROOT, opts.file)));\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("file"));
+
+        // A template literal wrapping the path stays visible to the sink check.
+        let source =
+            "const opts = parseArgs(argv);\nconst out = fs.createWriteStream(`${opts.output}`);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("output"));
+
+        // Literal template text and Go raw strings are still masked.
+        let source = "func example() {\n\tdocs := `example:\n\tfs.createWriteStream(opts.output)\n\t`\n\tos.Create(\"fixed.txt\")\n}\n";
+        assert!(scan_path_traversal(source).is_empty());
     }
 
     #[test]
