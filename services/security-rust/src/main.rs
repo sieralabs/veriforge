@@ -552,13 +552,15 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         let conditional = block_indent.is_some_and(|indentation| indent > indentation);
         let sinks = sink_operation(&code, &raw, python);
         let kind = statement_kind(&code);
-        let has_sanitizer = rejects_parent_segments(&code, &raw)
-            || match kind {
-                StatementKind::Guard => sanitizer_marked(&code),
-                StatementKind::Assignment => transform_marked(&code),
-                StatementKind::Other => false,
-            };
-        if has_sanitizer {
+        let guard_sanitizer = rejects_parent_segments(&code, &raw)
+            || (matches!(kind, StatementKind::Guard) && sanitizer_marked(&code));
+        // Assignment transforms sanitize the value produced by that
+        // assignment, not every sink in the right-hand side. A transform that
+        // appears only inside a sink operand is handled with that operand.
+        let assignment_transform = matches!(kind, StatementKind::Assignment)
+            && transform_marked(&code)
+            && !sinks.iter().any(|call| transform_marked(&call.operands));
+        if guard_sanitizer {
             for variable in tracked.iter_mut() {
                 if mentions_word(&code, &variable.name) {
                     variable.sanitized = true;
@@ -569,7 +571,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             &code,
             &raw,
             line_number,
-            has_sanitizer,
+            assignment_transform,
             conditional,
             &mut tracked,
         );
@@ -577,7 +579,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             // A sanitizer that only appears in one sink's own operand clears
             // that sink alone: a sanitized nested read must not clear an
             // unsanitized destination in another sink of the same statement.
-            if has_sanitizer || sanitizer_marked(&call.operands) {
+            if guard_sanitizer || sanitizer_marked(&call.operands) {
                 continue;
             }
             let sink_line = line_number
@@ -682,6 +684,7 @@ fn rejects_parent_segments(code: &str, raw: &str) -> bool {
         .any(|hint| code.contains(hint))
 }
 
+#[derive(Clone, Copy)]
 enum StatementKind {
     Guard,
     Assignment,
@@ -1090,7 +1093,9 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
                 while before > 0 && matches!(bytes[before - 1], b' ' | b'\t') {
                     before -= 1;
                 }
-                conditional_type_extends = before == 0 || bytes[before - 1] != b'.';
+                if before == 0 || bytes[before - 1] != b'.' {
+                    conditional_type_extends = true;
+                }
             }
             continue;
         }
@@ -1321,7 +1326,13 @@ fn track_user_controlled_paths(
                     .find(|variable| mentions_word(rhs, &variable.name))
                     .map(|variable| (variable.source_kind, variable.sanitized))
                 {
-                    push_tracked(target, kind, line_number, sanitized, tracked);
+                    push_tracked(
+                        target,
+                        kind,
+                        line_number,
+                        sanitized || sanitized_line,
+                        tracked,
+                    );
                 }
             }
         }
@@ -1808,6 +1819,10 @@ fn js_control_paren_keyword(word: &[u8]) -> bool {
     )
 }
 
+fn js_block_prefix_keyword(word: &[u8]) -> bool {
+    matches!(word, b"else" | b"do" | b"try" | b"finally")
+}
+
 #[derive(Clone, Copy)]
 enum JsTemplateContext {
     Template,
@@ -1816,6 +1831,7 @@ enum JsTemplateContext {
         expecting_operand: bool,
         after_dot: bool,
         control_before_paren: bool,
+        block_expected: bool,
     },
 }
 
@@ -1837,6 +1853,7 @@ fn mask_js_template(
     let mut index = start + 1;
     let mut contexts = vec![JsTemplateContext::Template];
     let mut paren_stacks: Vec<Vec<bool>> = vec![Vec::new()];
+    let mut brace_stacks: Vec<Vec<bool>> = vec![Vec::new()];
     while index < bytes.len() {
         let byte = bytes[index];
         match contexts
@@ -1854,6 +1871,7 @@ fn mask_js_template(
                     index += 1;
                     contexts.pop();
                     paren_stacks.pop();
+                    brace_stacks.pop();
                     if contexts.is_empty() {
                         return index;
                     }
@@ -1866,8 +1884,10 @@ fn mask_js_template(
                         expecting_operand: true,
                         after_dot: false,
                         control_before_paren: false,
+                        block_expected: false,
                     });
                     paren_stacks.push(Vec::new());
+                    brace_stacks.push(Vec::new());
                 } else {
                     push_literal_byte(masked, uncommented, byte, false);
                     index += 1;
@@ -1878,6 +1898,7 @@ fn mask_js_template(
                 mut expecting_operand,
                 mut after_dot,
                 mut control_before_paren,
+                mut block_expected,
             } => {
                 let mut push_nested_template = false;
                 let mut close_interpolation = false;
@@ -1890,12 +1911,14 @@ fn mask_js_template(
                     expecting_operand = false;
                     after_dot = false;
                     control_before_paren = false;
+                    block_expected = false;
                 } else if byte == b'`' {
                     push_literal_byte(masked, uncommented, byte, false);
                     index += 1;
                     expecting_operand = false;
                     after_dot = false;
                     control_before_paren = false;
+                    block_expected = false;
                     push_nested_template = true;
                 } else if byte == b'/' {
                     if expecting_operand {
@@ -1917,6 +1940,7 @@ fn mask_js_template(
                     }
                     after_dot = false;
                     control_before_paren = false;
+                    block_expected = false;
                 } else if matches!(byte, b'+' | b'-')
                     && index + 1 < bytes.len()
                     && bytes[index + 1] == byte
@@ -1929,6 +1953,7 @@ fn mask_js_template(
                     index += 2;
                     after_dot = false;
                     control_before_paren = false;
+                    block_expected = false;
                 } else if byte.is_ascii_alphabetic() || byte == b'_' || byte == b'$' {
                     let word_start = index;
                     while index < bytes.len()
@@ -1942,8 +1967,18 @@ fn mask_js_template(
                     let control_keyword = js_control_paren_keyword(&bytes[word_start..index]);
                     let for_await = control_before_paren && &bytes[word_start..index] == b"await";
                     control_before_paren = !property_name && (control_keyword || for_await);
+                    block_expected =
+                        !property_name && js_block_prefix_keyword(&bytes[word_start..index]);
                     expecting_operand =
                         !property_name && js_regex_prefix_keyword(&bytes[word_start..index]);
+                } else if byte == b'=' && index + 1 < bytes.len() && bytes[index + 1] == b'>' {
+                    push_visible_byte(masked, uncommented, byte);
+                    push_visible_byte(masked, uncommented, bytes[index + 1]);
+                    index += 2;
+                    expecting_operand = true;
+                    after_dot = false;
+                    control_before_paren = false;
+                    block_expected = true;
                 } else if byte.is_ascii_digit() {
                     while index < bytes.len() && bytes[index].is_ascii_digit() {
                         push_visible_byte(masked, uncommented, bytes[index]);
@@ -1952,20 +1987,30 @@ fn mask_js_template(
                     expecting_operand = false;
                     after_dot = false;
                     control_before_paren = false;
+                    block_expected = false;
                 } else {
                     let next_expecting = match byte {
                         b' ' | b'\t' | b'\r' | b'\n' => expecting_operand,
                         b'{' => {
                             depth += 1;
+                            if let Some(braces) = brace_stacks.last_mut() {
+                                braces.push(block_expected);
+                            }
                             after_dot = false;
                             control_before_paren = false;
+                            block_expected = false;
                             true
                         }
                         b'}' => {
                             depth = depth.saturating_sub(1);
+                            let closed_block = brace_stacks
+                                .last_mut()
+                                .and_then(|braces| braces.pop())
+                                .unwrap_or(false);
                             after_dot = false;
                             control_before_paren = false;
-                            false
+                            block_expected = false;
+                            closed_block
                         }
                         b'(' => {
                             if let Some(parens) = paren_stacks.last_mut() {
@@ -1973,6 +2018,7 @@ fn mask_js_template(
                             }
                             after_dot = false;
                             control_before_paren = false;
+                            block_expected = false;
                             true
                         }
                         b')' => {
@@ -1982,26 +2028,31 @@ fn mask_js_template(
                                 .unwrap_or(false);
                             after_dot = false;
                             control_before_paren = false;
+                            block_expected = control_close;
                             control_close
                         }
                         b'[' => {
                             after_dot = false;
                             control_before_paren = false;
+                            block_expected = false;
                             true
                         }
                         b']' => {
                             after_dot = false;
                             control_before_paren = false;
+                            block_expected = false;
                             false
                         }
                         b'.' => {
                             after_dot = true;
                             control_before_paren = false;
+                            block_expected = false;
                             false
                         }
                         _ => {
                             after_dot = false;
                             control_before_paren = false;
+                            block_expected = false;
                             true
                         }
                     };
@@ -2014,22 +2065,26 @@ fn mask_js_template(
                 if close_interpolation {
                     contexts.pop();
                     paren_stacks.pop();
+                    brace_stacks.pop();
                 } else {
                     if let Some(JsTemplateContext::Interpolation {
                         depth: depth_slot,
                         expecting_operand: expecting_slot,
                         after_dot: after_dot_slot,
                         control_before_paren: control_slot,
+                        block_expected: block_slot,
                     }) = contexts.last_mut()
                     {
                         *depth_slot = depth;
                         *expecting_slot = expecting_operand;
                         *after_dot_slot = after_dot;
                         *control_slot = control_before_paren;
+                        *block_slot = block_expected;
                     }
                     if push_nested_template {
                         contexts.push(JsTemplateContext::Template);
                         paren_stacks.push(Vec::new());
+                        brace_stacks.push(Vec::new());
                     }
                 }
             }
@@ -3057,6 +3112,31 @@ mod tests {
     }
 
     #[test]
+    fn assignment_sanitizer_does_not_cover_sibling_sink_operand() {
+        // sanitize(other) clears only that read's operand in the assignment;
+        // the sibling read of opts.file remains unsanitized.
+        let source = "const opts = parseArgs(argv);\nconst data = [\n  fs.readFileSync(sanitize(other)),\n  fs.readFileSync(opts.file)\n];\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 4);
+        assert!(findings[0].message.contains("file"));
+
+        // A sanitized copy assignment does not mutate the original source,
+        // while a self-assigned transform does sanitize that source value.
+        let source =
+            "import os\npath = os.Getenv(\"P\")\nclean = sanitize(path)\nopen(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+
+        let source =
+            "import os\npath = os.Getenv(\"P\")\npath = sanitize(path)\nopen(path, \"w\")\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
     fn angle_brackets_distinguish_generics_and_comparisons() {
         let text = "n<2 ? \"fixed\" : opts.output, data";
         let bounds = arg_bounds(text, 0, text.len(), true);
@@ -3167,6 +3247,14 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("output"));
+
+        // A property named `extends` inside the checked type does not clear
+        // the conditional type introduced by the leading `extends` keyword.
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(convert<T extends typeof obj.extends ? X : Y, number>(opts.output), data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
     }
 
     #[test]
@@ -3261,6 +3349,18 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 3);
+
+        // A regex can also start the next statement after a block closes,
+        // while an object expression close still leaves division visible.
+        let source = "const opts = parseArgs(argv);\nconst note = `${(() => { if (ok) {} /[{]/.test(s); })()}`;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+
+        let source = "const note = `${({ key: value }) / divisor / scale}`;\n";
+        let (masked, _) = mask_source(source, false, false);
+        assert!(masked.contains("}) / divisor / scale"));
 
         // Backslash-CRLF is one string line continuation, so the closing quote
         // is not mistaken for a new string opener.
