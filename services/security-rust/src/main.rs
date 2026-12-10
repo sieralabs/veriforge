@@ -1058,7 +1058,7 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
     if index == 0 || !(is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b':') {
         return None;
     }
-    let turbofish = bytes[index - 1] == b':';
+    let turbofish = index > 1 && bytes[index - 1] == b':' && bytes[index - 2] == b':';
     let mut probe = index + 1;
     while probe < end && matches!(bytes[probe], b' ' | b'\t') {
         probe += 1;
@@ -1069,6 +1069,7 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
     let mut angle_depth = 1usize;
     let mut group_depth = 0usize;
     let mut scan = index + 1;
+    let mut conditional_type_extends = false;
     while scan < end {
         if (turbofish && bytes[scan] == b'-' || !turbofish && bytes[scan] == b'=')
             && scan + 1 < end
@@ -1077,6 +1078,20 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
             // Rust function pointer types use `->` and TypeScript function
             // types use `=>`; neither `>` ends the outer type list.
             scan += 2;
+            continue;
+        }
+        if !turbofish && (bytes[scan].is_ascii_alphabetic() || bytes[scan] == b'_') {
+            let word_start = scan;
+            while scan < end && is_identifier_byte(bytes[scan]) {
+                scan += 1;
+            }
+            if &bytes[word_start..scan] == b"extends" {
+                let mut before = word_start;
+                while before > 0 && matches!(bytes[before - 1], b' ' | b'\t') {
+                    before -= 1;
+                }
+                conditional_type_extends = before == 0 || bytes[before - 1] != b'.';
+            }
             continue;
         }
         match bytes[scan] {
@@ -1101,13 +1116,32 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
                     while after < end && matches!(bytes[after], b' ' | b'\t') {
                         after += 1;
                     }
-                    return if after < end && bytes[after] == b'(' {
-                        Some(scan)
-                    } else {
-                        None
-                    };
+                    if after < end && bytes[after] == b'(' {
+                        return Some(scan);
+                    }
+                    if turbofish && bytes[after..end].starts_with(b"::") {
+                        // Associated functions can be qualified through a
+                        // turbofish type, as in `Type::<T>::path_for(path)`.
+                        let mut cursor = after + 2;
+                        while cursor < end && matches!(bytes[cursor], b' ' | b'\t') {
+                            cursor += 1;
+                        }
+                        if cursor < end
+                            && (bytes[cursor].is_ascii_alphabetic() || bytes[cursor] == b'_')
+                        {
+                            while cursor < end && is_identifier_byte(bytes[cursor]) {
+                                cursor += 1;
+                            }
+                            return Some(scan);
+                        }
+                    }
+                    return None;
                 }
             }
+            b',' if !turbofish && group_depth == 0 && angle_depth == 1 => {
+                conditional_type_extends = false;
+            }
+            b'?' if !turbofish && group_depth == 0 && !conditional_type_extends => return None,
             b'\n' | b'+' | b'-' | b'*' | b'/' | b'%' | b'=' | b'!' | b'^' | b'~' if !turbofish => {
                 return None
             }
@@ -1578,8 +1612,12 @@ fn looks_like_python(source: &str) -> bool {
             let Some(rest) = trimmed.strip_prefix("from ") else {
                 return false;
             };
-            rest.split_once(" import ").is_some_and(|(module, names)| {
-                !module.trim().is_empty() && !names.trim().is_empty()
+            rest.split_once(" import").is_some_and(|(module, names)| {
+                !module.trim().is_empty()
+                    && (names.starts_with('(')
+                        || names
+                            .strip_prefix(|ch: char| ch.is_whitespace())
+                            .is_some_and(|names| !names.trim().is_empty()))
             })
         })
 }
@@ -1658,6 +1696,12 @@ fn mask_js_string(
             push_literal_byte(masked, uncommented, byte, false);
             push_literal_byte(masked, uncommented, bytes[index + 1], false);
             index += 2;
+            if bytes[index - 1] == b'\r' && index < bytes.len() && bytes[index] == b'\n' {
+                // A backslash before CRLF is one line continuation, not an
+                // escape followed by a bare LF that terminates the string.
+                push_literal_byte(masked, uncommented, bytes[index], false);
+                index += 1;
+            }
             continue;
         }
         push_literal_byte(masked, uncommented, byte, false);
@@ -1757,12 +1801,21 @@ fn js_regex_prefix_keyword(word: &[u8]) -> bool {
     KEYWORDS.contains(&word)
 }
 
+fn js_control_paren_keyword(word: &[u8]) -> bool {
+    matches!(
+        word,
+        b"if" | b"for" | b"while" | b"switch" | b"catch" | b"with"
+    )
+}
+
 #[derive(Clone, Copy)]
 enum JsTemplateContext {
     Template,
     Interpolation {
         depth: usize,
         expecting_operand: bool,
+        after_dot: bool,
+        control_before_paren: bool,
     },
 }
 
@@ -1783,6 +1836,7 @@ fn mask_js_template(
     push_literal_byte(masked, uncommented, bytes[start], false);
     let mut index = start + 1;
     let mut contexts = vec![JsTemplateContext::Template];
+    let mut paren_stacks: Vec<Vec<bool>> = vec![Vec::new()];
     while index < bytes.len() {
         let byte = bytes[index];
         match contexts
@@ -1799,6 +1853,7 @@ fn mask_js_template(
                     push_literal_byte(masked, uncommented, byte, false);
                     index += 1;
                     contexts.pop();
+                    paren_stacks.pop();
                     if contexts.is_empty() {
                         return index;
                     }
@@ -1809,7 +1864,10 @@ fn mask_js_template(
                     contexts.push(JsTemplateContext::Interpolation {
                         depth: 1,
                         expecting_operand: true,
+                        after_dot: false,
+                        control_before_paren: false,
                     });
+                    paren_stacks.push(Vec::new());
                 } else {
                     push_literal_byte(masked, uncommented, byte, false);
                     index += 1;
@@ -1818,6 +1876,8 @@ fn mask_js_template(
             JsTemplateContext::Interpolation {
                 mut depth,
                 mut expecting_operand,
+                mut after_dot,
+                mut control_before_paren,
             } => {
                 let mut push_nested_template = false;
                 let mut close_interpolation = false;
@@ -1828,10 +1888,14 @@ fn mask_js_template(
                 } else if byte == b'"' || byte == b'\'' {
                     index = mask_js_string(bytes, index, masked, uncommented);
                     expecting_operand = false;
+                    after_dot = false;
+                    control_before_paren = false;
                 } else if byte == b'`' {
                     push_literal_byte(masked, uncommented, byte, false);
                     index += 1;
                     expecting_operand = false;
+                    after_dot = false;
+                    control_before_paren = false;
                     push_nested_template = true;
                 } else if byte == b'/' {
                     if expecting_operand {
@@ -1851,6 +1915,8 @@ fn mask_js_template(
                         index += 1;
                         expecting_operand = true;
                     }
+                    after_dot = false;
+                    control_before_paren = false;
                 } else if matches!(byte, b'+' | b'-')
                     && index + 1 < bytes.len()
                     && bytes[index + 1] == byte
@@ -1861,6 +1927,8 @@ fn mask_js_template(
                     push_visible_byte(masked, uncommented, byte);
                     push_visible_byte(masked, uncommented, bytes[index + 1]);
                     index += 2;
+                    after_dot = false;
+                    control_before_paren = false;
                 } else if byte.is_ascii_alphabetic() || byte == b'_' || byte == b'$' {
                     let word_start = index;
                     while index < bytes.len()
@@ -1869,13 +1937,11 @@ fn mask_js_template(
                         push_visible_byte(masked, uncommented, bytes[index]);
                         index += 1;
                     }
-                    let mut before_word = word_start;
-                    while before_word > 0
-                        && matches!(bytes[before_word - 1], b' ' | b'\t' | b'\r' | b'\n')
-                    {
-                        before_word -= 1;
-                    }
-                    let property_name = before_word > 0 && bytes[before_word - 1] == b'.';
+                    let property_name = after_dot;
+                    after_dot = false;
+                    let control_keyword = js_control_paren_keyword(&bytes[word_start..index]);
+                    let for_await = control_before_paren && &bytes[word_start..index] == b"await";
+                    control_before_paren = !property_name && (control_keyword || for_await);
                     expecting_operand =
                         !property_name && js_regex_prefix_keyword(&bytes[word_start..index]);
                 } else if byte.is_ascii_digit() {
@@ -1884,20 +1950,60 @@ fn mask_js_template(
                         index += 1;
                     }
                     expecting_operand = false;
+                    after_dot = false;
+                    control_before_paren = false;
                 } else {
                     let next_expecting = match byte {
                         b' ' | b'\t' | b'\r' | b'\n' => expecting_operand,
                         b'{' => {
                             depth += 1;
+                            after_dot = false;
+                            control_before_paren = false;
                             true
                         }
                         b'}' => {
                             depth = depth.saturating_sub(1);
+                            after_dot = false;
+                            control_before_paren = false;
                             false
                         }
-                        b'(' | b'[' => true,
-                        b')' | b']' | b'.' => false,
-                        _ => true,
+                        b'(' => {
+                            if let Some(parens) = paren_stacks.last_mut() {
+                                parens.push(control_before_paren);
+                            }
+                            after_dot = false;
+                            control_before_paren = false;
+                            true
+                        }
+                        b')' => {
+                            let control_close = paren_stacks
+                                .last_mut()
+                                .and_then(|parens| parens.pop())
+                                .unwrap_or(false);
+                            after_dot = false;
+                            control_before_paren = false;
+                            control_close
+                        }
+                        b'[' => {
+                            after_dot = false;
+                            control_before_paren = false;
+                            true
+                        }
+                        b']' => {
+                            after_dot = false;
+                            control_before_paren = false;
+                            false
+                        }
+                        b'.' => {
+                            after_dot = true;
+                            control_before_paren = false;
+                            false
+                        }
+                        _ => {
+                            after_dot = false;
+                            control_before_paren = false;
+                            true
+                        }
                     };
                     push_visible_byte(masked, uncommented, byte);
                     index += 1;
@@ -1907,17 +2013,23 @@ fn mask_js_template(
 
                 if close_interpolation {
                     contexts.pop();
+                    paren_stacks.pop();
                 } else {
                     if let Some(JsTemplateContext::Interpolation {
                         depth: depth_slot,
                         expecting_operand: expecting_slot,
+                        after_dot: after_dot_slot,
+                        control_before_paren: control_slot,
                     }) = contexts.last_mut()
                     {
                         *depth_slot = depth;
                         *expecting_slot = expecting_operand;
+                        *after_dot_slot = after_dot;
+                        *control_slot = control_before_paren;
                     }
                     if push_nested_template {
                         contexts.push(JsTemplateContext::Template);
+                        paren_stacks.push(Vec::new());
                     }
                 }
             }
@@ -2078,6 +2190,11 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                     uncommented.push(byte);
                     uncommented.push(bytes[index + 1]);
                     index += 2;
+                    if bytes[index - 1] == b'\r' && index < bytes.len() && bytes[index] == b'\n' {
+                        masked.push(b'\n');
+                        uncommented.push(bytes[index]);
+                        index += 1;
+                    }
                 } else if byte == b'"' {
                     masked.push(b' ');
                     uncommented.push(byte);
@@ -2116,6 +2233,11 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                     uncommented.push(byte);
                     uncommented.push(bytes[index + 1]);
                     index += 2;
+                    if bytes[index - 1] == b'\r' && index < bytes.len() && bytes[index] == b'\n' {
+                        masked.push(b'\n');
+                        uncommented.push(bytes[index]);
+                        index += 1;
+                    }
                 } else if byte == b'\'' {
                     masked.push(b' ');
                     uncommented.push(byte);
@@ -2989,6 +3111,35 @@ mod tests {
             &text[bounds[0].0..bounds[0].1],
             "convert::<Box<str>, _>(path)"
         );
+
+        // Rust associated functions can continue through `::` after an
+        // explicit turbofish list.
+        let text = "Factory::<String, u8>::path_for(path), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "Factory::<String, u8>::path_for(path)"
+        );
+
+        // A conditional type may use `?` and `:` inside a TypeScript type
+        // argument.
+        let text = "convert<T extends U ? X : Y, number>(opts.output), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "convert<T extends U ? X : Y, number>(opts.output)"
+        );
+
+        // Optional properties in object types also use `?`.
+        let text = "convert<{ output?: string }, number>(opts.output), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "convert<{ output?: string }, number>(opts.output)"
+        );
     }
 
     #[test]
@@ -3004,6 +3155,26 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("output"));
+
+        let source = "fn save(path: &str, data: &[u8]) {\n    fs::write(Factory::<String, u8>::path_for(path), data);\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
+
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(convert<T extends U ? X : Y, number>(opts.output), data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn comparison_close_in_payload_does_not_join_write_arguments() {
+        // The payload comparison's `>` is not a generic close for the path
+        // comparison's `<`; both possible write paths remain literals.
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(a<b ? \"x\" : \"y\", c>(opts.output.length) ? \"yes\" : \"no\");\n";
+        assert!(scan_path_traversal(source).is_empty());
     }
 
     #[test]
@@ -3064,6 +3235,48 @@ mod tests {
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 3);
         assert!(findings[0].message.contains("output"));
+
+        // Comments between a dot and a property name do not turn a keyword-like
+        // property into a regex-prefix keyword.
+        let source = "const opts = parseArgs(argv);\nconst note = `${obj./* note */return / fs.readFileSync(opts.file) / scale}`;\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("file"));
+
+        // A regex can start the statement body after a control-flow header,
+        // while a call close still leaves a following slash as division.
+        let source = "const opts = parseArgs(argv);\nconst note = `${(() => { if (ok) /[{]/.test(s); })()}`;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+
+        let source = "const note = `${foo() / divisor / scale}`;\n";
+        let (masked, _) = mask_source(source, false, false);
+        assert!(masked.contains("foo() / divisor / scale"));
+
+        let source = "const opts = parseArgs(argv);\nconst note = `${(async () => { for await (const s of xs) /[{]/.test(s); })()}`;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+
+        // Backslash-CRLF is one string line continuation, so the closing quote
+        // is not mistaken for a new string opener.
+        let source = "const opts = parseArgs(argv);\nconst note = `${\"abc\\\r\n\" + fs.readFileSync(opts.file)}`;\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("file"));
+
+        // The same continuation rule applies to strings outside templates.
+        let source = "const opts = parseArgs(argv);\nconst banner = \"abc\\\r\n\";\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+        assert!(findings[0].message.contains("output"));
     }
 
     #[test]
@@ -3087,6 +3300,10 @@ mod tests {
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 4);
         assert!(findings[0].message.contains("output"));
+
+        assert!(looks_like_python("from pathlib import(\n    Path,\n)\n"));
+        assert!(looks_like_python("from pathlib import Path\n"));
+        assert!(!looks_like_python("import fs from \"node:fs\";\n"));
     }
 
     #[test]
