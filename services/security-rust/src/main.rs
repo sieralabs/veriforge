@@ -573,20 +573,6 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             conditional,
             &mut tracked,
         );
-        // Evaluate every sink before operand-level sanitizers mutate tracked
-        // state: an unsanitized write earlier in the statement must still be
-        // reported when a later read sanitizes the same path.
-        let operand_sanitized_names: Vec<String> = sinks
-            .iter()
-            .filter(|call| sanitizer_marked(&call.operands))
-            .flat_map(|call| {
-                tracked
-                    .iter()
-                    .filter(|variable| mentions_word(&call.operands, &variable.name))
-                    .map(|variable| variable.name.clone())
-                    .collect::<Vec<_>>()
-            })
-            .collect();
         for call in sinks {
             // A sanitizer that only appears in one sink's own operand clears
             // that sink alone: a sanitized nested read must not clear an
@@ -612,11 +598,6 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 }) {
                     findings.push(finding);
                 }
-            }
-        }
-        for name in operand_sanitized_names {
-            if let Some(variable) = tracked.iter_mut().find(|variable| variable.name == name) {
-                variable.sanitized = true;
             }
         }
         if CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str()) {
@@ -1069,38 +1050,63 @@ fn group_bounds(code: &str, open: usize) -> Option<(usize, usize)> {
 }
 
 // True when a `<` after an identifier or turbofish `::` plausibly opens a
-// generic argument list. A comparison has no matching type-list close before
-// expression operators such as `?`; requiring that close keeps compact
-// JavaScript comparisons such as `n<total` from stranding argument parsing.
+// generic argument list. The close must stay inside the same structural group
+// and be followed by a call opener; otherwise compact JavaScript comparisons
+// can either strand the parser or pair with a `>` in a later argument.
 fn generic_angle_open(bytes: &[u8], index: usize, end: usize) -> bool {
     if index == 0 || !(is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b':') {
         return false;
     }
+    let turbofish = bytes[index - 1] == b':';
     let mut probe = index + 1;
     while probe < end && matches!(bytes[probe], b' ' | b'\t') {
         probe += 1;
     }
-    if probe >= end || bytes[probe].is_ascii_digit() || matches!(bytes[probe], b'"' | b'\'' | b'`')
+    if probe >= end
+        || bytes[probe].is_ascii_digit()
+        || (!turbofish && matches!(bytes[probe], b'"' | b'\'' | b'`'))
     {
         return false;
     }
-    let mut depth = 1usize;
+    let mut angle_depth = 1usize;
+    let mut group_depth = 0usize;
     let mut scan = index + 1;
     while scan < end {
+        if turbofish && bytes[scan] == b'-' && scan + 1 < end && bytes[scan + 1] == b'>' {
+            // Function pointer types use `->`; its `>` is part of the type,
+            // not the end of the turbofish list.
+            scan += 2;
+            continue;
+        }
         match bytes[scan] {
+            b'(' | b'[' | b'{' => group_depth += 1,
+            b')' | b']' | b'}' => {
+                if group_depth == 0 {
+                    return false;
+                }
+                group_depth -= 1;
+            }
             b'<' if scan > 0
                 && (is_identifier_byte(bytes[scan - 1]) || bytes[scan - 1] == b':') =>
             {
-                depth += 1;
+                angle_depth += 1;
             }
-            b'>' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return true;
+            b'>' if group_depth == 0 || angle_depth > 1 => {
+                angle_depth = angle_depth.saturating_sub(1);
+                if angle_depth == 0 && group_depth == 0 {
+                    let mut after = scan + 1;
+                    while after < end && matches!(bytes[after], b' ' | b'\t') {
+                        after += 1;
+                    }
+                    return after < end && bytes[after] == b'(';
                 }
             }
             b'?' | b';' | b'\n' | b'+' | b'-' | b'*' | b'/' | b'%' | b'=' | b'!' | b'&' | b'|'
-            | b'^' | b'~' => return false,
+            | b'^' | b'~'
+                if !turbofish =>
+            {
+                return false
+            }
             _ => {}
         }
         scan += 1;
@@ -1674,7 +1680,9 @@ fn mask_js_block_comment(
     masked: &mut Vec<u8>,
     uncommented: &mut Vec<u8>,
 ) -> usize {
-    let mut index = start;
+    push_literal_byte(masked, uncommented, bytes[start], true);
+    push_literal_byte(masked, uncommented, bytes[start + 1], true);
+    let mut index = start + 2;
     while index < bytes.len() {
         let byte = bytes[index];
         push_literal_byte(masked, uncommented, byte, true);
@@ -1784,6 +1792,15 @@ fn scan_js_interpolation(
             push_visible_byte(masked, uncommented, byte);
             index += 1;
             expecting_operand = true;
+            continue;
+        }
+        if matches!(byte, b'+' | b'-') && index + 1 < bytes.len() && bytes[index + 1] == byte {
+            // ++ and -- are single tokens. In postfix position the preceding
+            // value is complete, so a following slash remains division rather
+            // than becoming a regular-expression opener.
+            push_visible_byte(masked, uncommented, byte);
+            push_visible_byte(masked, uncommented, bytes[index + 1]);
+            index += 2;
             continue;
         }
         if byte.is_ascii_alphabetic() || byte == b'_' || byte == b'$' {
@@ -2846,25 +2863,31 @@ mod tests {
     }
 
     #[test]
-    fn scan_sanitized_sink_operand_clears_only_its_identifiers() {
-        // The sanitizer in the read's operand clears the read and the
-        // identifier it sanitizes; the later write of that identifier is
-        // therefore not reported.
+    fn scan_sanitized_sink_copy_does_not_clear_original_path() {
+        // sanitize(path) produces a safe copy for that read only; it does not
+        // mutate the original tracked value used by the later write.
         let source =
             "import os\npath = os.Getenv(\"P\")\nos.ReadFile(sanitize(path))\nopen(path, \"w\")\n";
-        assert!(scan_path_traversal(source).is_empty());
-    }
-
-    #[test]
-    fn scan_reports_write_before_same_path_operand_sanitizer() {
-        // The write and the sanitizing read use the same tracked path. The
-        // earlier write is still reported; only later uses become sanitized.
-        let source = "func save(path string) {\n\tos.WriteFile(path, []byte(\"x\"), 0644); os.ReadFile(sanitize(path))\n\tos.Create(path)\n}\n";
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+    }
+
+    #[test]
+    fn scan_reports_writes_around_same_path_operand_sanitizer() {
+        // The write and the sanitizing read use the same tracked path. Both
+        // writes remain unsanitized because the read only sanitizes a copy.
+        let source = "func save(path string) {\n\tos.WriteFile(path, []byte(\"x\"), 0644); os.ReadFile(sanitize(path))\n\tos.Create(path)\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 2);
+        assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 2);
-        assert!(findings[0].message.contains("path"));
+        assert_eq!(findings[1].severity, "high");
+        assert_eq!(findings[1].line, 3);
+        assert!(findings
+            .iter()
+            .all(|finding| finding.message.contains("path")));
     }
 
     #[test]
@@ -2884,6 +2907,29 @@ mod tests {
             &text[bounds[0].0..bounds[0].1],
             "std::convert::identity::<String >(path)"
         );
+
+        // A comparison inside a nested call cannot pair with a `>` in the
+        // next top-level argument.
+        let text = "String(n<limit), m>0 ? data : other";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(&text[bounds[0].0..bounds[0].1], "String(n<limit)");
+
+        // Rust turbofish type arguments can contain references and multiple
+        // type parameters without exposing their comma as an argument split.
+        let text = "path_for::<&str, _>(path), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(&text[bounds[0].0..bounds[0].1], "path_for::<&str, _>(path)");
+    }
+
+    #[test]
+    fn scan_preserves_path_inside_turbofish_reference_conversion() {
+        let source = "fn save(path: &str, data: &[u8]) {\n    fs::write(path_for::<&str, _>(path), data);\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
     }
 
     #[test]
@@ -2917,6 +2963,16 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 3);
+
+        // The opener's `*` in `/*/` is not reused as the closer, so the
+        // sink-like text remains inside the block comment and is hidden.
+        let source = "const opts = parseArgs(argv);\nconst note = `${1 /*/ fs.readFileSync(opts.file) */}`;\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // A postfix increment completes its operand before chained division.
+        let source = "const note = `${counter++ / divisor / scale}`;\n";
+        let (masked, _) = mask_source(source, false, false);
+        assert!(masked.contains("counter++ / divisor / scale"));
     }
 
     #[test]
