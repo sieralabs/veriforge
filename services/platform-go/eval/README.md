@@ -178,6 +178,19 @@ To feed the bug bank from a canary repository:
    comparator finding on a Veriforge-passed head flows into the dataset
    automatically as a candidate.
 
+Recording gates on a reviewed report for the head, so the canary's reviews
+must carry source. A `pull_request` webhook delivery submits its review job
+without source contents, and the standard AI pipeline marks an
+empty-contents job as `skipped`; the recorder treats that as no baseline
+and acknowledges the
+comparator comment as ignored, so a webhook-only canary stays healthy on
+the outside while recording nothing. Submit the canary's PR reviews with
+source excerpts through the authenticated review API (`POST /v1/reviews`,
+which carries `contents` with the job) instead, and after setup verify
+capture by checking that a comparator comment actually produced a candidate
+entry file — webhook subscription and event volume alone do not validate
+capture.
+
 A tiny first canary repo (one small tool, CI, and the comparator installed)
 is a straightforward follow-up; the core record/confirm/replay flow does not
 depend on it.
