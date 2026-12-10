@@ -529,8 +529,8 @@ struct TrackedPath {
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // Probe with non-Python masking first so prose inside comments or string
     // literals cannot select the language rules used for the real pass.
-    let (probed, _) = mask_source(source, false, false, true);
-    let python = looks_like_python(&probed);
+    let (probed, probe_uncommented) = mask_source(source, false, false, true);
+    let python = looks_like_python(&probed, &probe_uncommented);
     let go = !python && looks_like_go(&probed);
     let javascript = !python && !go && looks_like_javascript(&probed);
     let (masked, uncommented) = mask_source(source, python, go, javascript);
@@ -2200,33 +2200,53 @@ fn is_identifier_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
 
-fn looks_like_python(source: &str) -> bool {
+fn python_plain_import(rest: &str) -> bool {
+    if rest.contains(['\"', '\'']) || rest.contains(['(', ')']) {
+        return false;
+    }
+    rest.split(',').any(|part| {
+        let words: Vec<&str> = part.split_whitespace().collect();
+        let module = words.first().copied().unwrap_or("");
+        !module.is_empty()
+            && module
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.'))
+            && (words.len() == 1
+                || (words.len() == 3
+                    && words[1] == "as"
+                    && !words[2].is_empty()
+                    && words[2]
+                        .chars()
+                        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')))
+    })
+}
+
+fn looks_like_python(masked: &str, uncommented: &str) -> bool {
     [
         "def ", "elif ", "lambda ", "self.", "print(", "raise ", "with ",
     ]
     .iter()
-    .any(|signal| source.contains(signal))
-        || source.lines().any(|line| {
-            let trimmed = line.trim_start();
-            if let Some(rest) = trimmed.strip_prefix("import ") {
-                return !rest.contains(" from ")
-                    && !rest.contains(['\"', '\''])
-                    && !rest.trim().is_empty()
-                    && rest.chars().all(|ch| {
-                        ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | ',' | ' ' | '\t')
-                    });
-            }
-            let Some(rest) = trimmed.strip_prefix("from ") else {
-                return false;
-            };
-            rest.split_once(" import").is_some_and(|(module, names)| {
-                !module.trim().is_empty()
-                    && (names.starts_with('(')
-                        || names
-                            .strip_prefix(|ch: char| ch.is_whitespace())
-                            .is_some_and(|names| !names.trim().is_empty()))
+    .any(|signal| masked.contains(signal))
+        || masked
+            .lines()
+            .zip(uncommented.lines())
+            .any(|(masked_line, uncommented_line)| {
+                let trimmed = masked_line.trim_start();
+                if trimmed.starts_with("import ") {
+                    let raw = uncommented_line.trim_start();
+                    return raw.strip_prefix("import ").is_some_and(python_plain_import);
+                }
+                let Some(rest) = trimmed.strip_prefix("from ") else {
+                    return false;
+                };
+                rest.split_once(" import").is_some_and(|(module, names)| {
+                    !module.trim().is_empty()
+                        && (names.starts_with('(')
+                            || names
+                                .strip_prefix(|ch: char| ch.is_whitespace())
+                                .is_some_and(|names| !names.trim().is_empty()))
+                })
             })
-        })
 }
 
 // Backticks in Go are raw string delimiters, never JavaScript templates, so
@@ -4638,6 +4658,11 @@ mod tests {
         // text on the continuation line remains literal rather than code.
         let source = "const opts = parseArgs(argv);\nconst help = 'abc\\\r\nfs.writeFileSync(opts.output, data)';\n";
         assert!(scan_path_traversal(source).is_empty());
+
+        // An aliased Go import is not a plain Python import merely because
+        // the probe masks its module string.
+        let source = "package main\nimport os \"os\"\nvar docs = `${os.Create(os.Getenv(\"P\"))}`\nfunc main() { _ = os.Args }\n";
+        assert!(scan_path_traversal(source).is_empty());
     }
 
     #[test]
@@ -4756,9 +4781,25 @@ mod tests {
         assert_eq!(findings[0].line, 4);
         assert!(findings[0].message.contains("output"));
 
-        assert!(looks_like_python("from pathlib import(\n    Path,\n)\n"));
-        assert!(looks_like_python("from pathlib import Path\n"));
-        assert!(!looks_like_python("import fs from \"node:fs\";\n"));
+        assert!(looks_like_python(
+            "from pathlib import(\n    Path,\n)\n",
+            "from pathlib import(\n    Path,\n)\n"
+        ));
+        assert!(looks_like_python(
+            "from pathlib import Path\n",
+            "from pathlib import Path\n"
+        ));
+        assert!(!looks_like_python(
+            "import fs from \"node:fs\";\n",
+            "import fs from \"node:fs\";\n"
+        ));
+
+        // A JavaScript import split after `from` is still not a Python
+        // import, so regex masking remains active.
+        let source = "import fs from\n\"node:fs\";\nconst opts = parseArgs(argv);\nconst value = /\"/; fs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
     }
 
     #[test]
