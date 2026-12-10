@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -579,14 +580,14 @@ func writeReplayReport(path string, report ReplayReport) error {
 	if err != nil {
 		return fmt.Errorf("encode replay report: %w", err)
 	}
+	// A reused report path can carry a looser mode from an earlier run;
+	// restrict it before new finding evidence is written, since the 0600
+	// in the write below only applies to files this call creates.
+	if err := os.Chmod(path, 0o600); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("protect replay report: %w", err)
+	}
 	if err := os.WriteFile(path, append(data, '\n'), 0o600); err != nil {
 		return fmt.Errorf("write replay report: %w", err)
-	}
-	// The 0600 above only applies to a newly created file; tighten a
-	// reused report path too, so a pre-existing report with a looser
-	// mode never widens access to new finding evidence.
-	if err := os.Chmod(path, 0o600); err != nil {
-		return fmt.Errorf("protect replay report: %w", err)
 	}
 	return nil
 }

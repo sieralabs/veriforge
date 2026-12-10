@@ -736,6 +736,11 @@ func TestReplayReportTightensExistingFileMode(t *testing.T) {
 	if err := os.WriteFile(reportPath, []byte("stale report\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// WriteFile applies the umask, so set the loose starting mode
+	// explicitly: the test must verify that replay tightens it.
+	if err := os.Chmod(reportPath, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
 		t.Fatalf("replay exit = %d", status)
 	}
