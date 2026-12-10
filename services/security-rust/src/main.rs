@@ -936,34 +936,90 @@ fn callee_call_open(bytes: &[u8], callee_end: usize, end: usize) -> Option<usize
     (open < end && bytes[open] == b'(').then_some(open)
 }
 
+fn opening_parenthesis_before(bytes: &[u8], start: usize, close: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut index = close;
+    while index > start {
+        index -= 1;
+        match bytes[index] {
+            b')' => depth += 1,
+            b'(' => {
+                if depth == 0 {
+                    return Some(index);
+                }
+                depth -= 1;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 fn transform_call_covers_expression(expression: &str, start: usize, end: usize) -> bool {
     if start >= end {
         return false;
     }
     let bytes = expression.as_bytes();
     let closes = parenthesis_close_table(expression);
-    let Some(callee_expression) = callee_expression_at(expression, start, end, &closes) else {
+    if let Some(callee_expression) = callee_expression_at(expression, start, end, &closes) {
+        let callee = expression[callee_expression.name_start..callee_expression.name_end]
+            .to_ascii_lowercase();
+        if PATH_SANITIZER_TRANSFORM_MARKERS
+            .iter()
+            .any(|marker| callee.contains(marker))
+        {
+            if let Some(open) = callee_call_open(bytes, callee_expression.chain_end, end) {
+                if let Some((_, close)) = group_bounds(expression, open) {
+                    let mut after = close + 1;
+                    while after < end && bytes[after].is_ascii_whitespace() {
+                        after += 1;
+                    }
+                    if after >= end {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    // Method receivers can themselves be calls, as in
+    // Path::new(path).canonicalize(). Recognize only a transform method that
+    // produces the complete expression; a transform earlier in a comma or
+    // conditional expression is discarded with the rest of its branch.
+    let mut finish = end;
+    while finish > start && bytes[finish - 1].is_ascii_whitespace() {
+        finish -= 1;
+    }
+    if finish <= start || bytes[finish - 1] != b')' {
+        return false;
+    }
+    let Some(open) = opening_parenthesis_before(bytes, start, finish - 1) else {
         return false;
     };
-    let callee =
-        expression[callee_expression.name_start..callee_expression.name_end].to_ascii_lowercase();
+    let mut callee_end = open;
+    while callee_end > start && bytes[callee_end - 1].is_ascii_whitespace() {
+        callee_end -= 1;
+    }
+    if callee_end <= start || !is_identifier_byte(bytes[callee_end - 1]) {
+        return false;
+    }
+    let mut callee_start = callee_end;
+    while callee_start > start && is_identifier_byte(bytes[callee_start - 1]) {
+        callee_start -= 1;
+    }
+    let method = expression[callee_start..callee_end].to_ascii_lowercase();
     if !PATH_SANITIZER_TRANSFORM_MARKERS
         .iter()
-        .any(|marker| callee.contains(marker))
+        .any(|marker| method.contains(marker))
     {
         return false;
     }
-    let Some(open) = callee_call_open(bytes, callee_expression.chain_end, end) else {
-        return false;
-    };
-    let Some((_, close)) = group_bounds(expression, open) else {
-        return false;
-    };
-    let mut after = close + 1;
-    while after < end && bytes[after].is_ascii_whitespace() {
-        after += 1;
+    let (chain_start, _) = receiver_bounds(expression, callee_start);
+    let mut expression_start = start;
+    while expression_start < end && bytes[expression_start].is_ascii_whitespace() {
+        expression_start += 1;
     }
-    after >= end
+    chain_start == expression_start
 }
 
 fn transform_call_spans(code: &str) -> Vec<(usize, usize)> {
@@ -3590,7 +3646,34 @@ mod tests {
         assert!(assignment_result_transformed(
             "std::fs::canonicalize::<&str>(path)?;"
         ));
+        assert!(assignment_result_transformed(
+            "Path::new(path).canonicalize()?;"
+        ));
+        assert!(!assignment_result_transformed(
+            "(Path::new(path).canonicalize()?, path);"
+        ));
         assert!(!assignment_result_transformed("(sanitize(other), path);"));
+
+        // A successful canonicalization extracted with the try operator is a
+        // transformed assignment result even when its receiver is a constructor
+        // call.
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst clean = Path::new(path).canonicalize()?;\nfs.writeFileSync(clean, data);\n";
+        let findings = scan_path_traversal(source);
+        assert!(
+            !findings
+                .iter()
+                .any(|finding| finding.line == 4 && finding.severity == "high"),
+            "{findings:?}"
+        );
+
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst result = (Path::new(path).canonicalize()?, path);\nfs.writeFileSync(result, data);\n";
+        let findings = scan_path_traversal(source);
+        let write_findings: Vec<_> = findings
+            .iter()
+            .filter(|finding| finding.line == 4 && finding.severity == "high")
+            .collect();
+        assert_eq!(write_findings.len(), 1, "{findings:?}");
+        assert!(write_findings[0].message.contains("result"));
     }
 
     #[test]
