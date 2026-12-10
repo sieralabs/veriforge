@@ -1517,6 +1517,9 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
     let mut state = MaskState::Normal;
     let mut index = 0;
     let mut fstring_stack: Vec<(u8, bool, usize)> = Vec::new();
+    // One (in_format_spec, bracket_depth) frame per open replacement field;
+    // shared across nested f-strings because their fields nest.
+    let mut field_frames: Vec<(bool, usize)> = Vec::new();
     while index < bytes.len() {
         let byte = bytes[index];
         match state {
@@ -1766,14 +1769,46 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                         continue;
                     }
                     // Replacement-field expressions are executable code and
-                    // stay visible.
+                    // stay visible. Literal format-specification text is not
+                    // code and gets masked; replacement fields inside a
+                    // specification are code again.
+                    if field_frames.last().is_some_and(|frame| frame.0)
+                        && byte != b'{'
+                        && byte != b'}'
+                    {
+                        masked.push(if byte == b'\n' { byte } else { b' ' });
+                        uncommented.push(byte);
+                        index += 1;
+                        continue;
+                    }
                     if byte == b'{' {
                         expr_depth += 1;
+                        field_frames.push((false, 0));
                     } else if byte == b'}' {
                         expr_depth -= 1;
+                        field_frames.pop();
                         if expr_depth == 0 {
                             in_expr = false;
                         }
+                    } else if byte == b'(' || byte == b'[' {
+                        if let Some(frame) = field_frames.last_mut() {
+                            frame.1 += 1;
+                        }
+                    } else if byte == b')' || byte == b']' {
+                        if let Some(frame) = field_frames.last_mut() {
+                            frame.1 = frame.1.saturating_sub(1);
+                        }
+                    } else if byte == b':' && field_frames.last().is_some_and(|frame| frame.1 == 0)
+                    {
+                        // A colon outside brackets starts the format
+                        // specification of the innermost field.
+                        if let Some(frame) = field_frames.last_mut() {
+                            frame.0 = true;
+                        }
+                        masked.push(b' ');
+                        uncommented.push(byte);
+                        index += 1;
+                        continue;
                     }
                     state = MaskState::Fstring {
                         quote,
@@ -1816,6 +1851,7 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                 } else if byte == b'{' {
                     in_expr = true;
                     expr_depth = 1;
+                    field_frames.push((false, 0));
                     state = MaskState::Fstring {
                         quote,
                         triple,
@@ -2626,6 +2662,27 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 4);
+    }
+
+    #[test]
+    fn fstring_format_specifications_are_masked() {
+        // Format-specification text is literal, not code.
+        let source = "def f(path, value):\n    banner = f\"{f'{value:os.open(path)}'}\"\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let source = "def f(path, value):\n    banner = f\"{value:os.open(path)}\"\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // A replacement field inside the specification is executable code.
+        let source = "def f(path, value):\n    banner = f\"{f'{value:{open(path)}}'}\"\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 2);
+
+        // Colons inside brackets are expressions, not specifications.
+        let source = "def f(items):\n    banner = f\"{items[0:2]}\"\n";
+        assert!(scan_path_traversal(source).is_empty());
     }
 
     #[test]
