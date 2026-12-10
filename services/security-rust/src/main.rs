@@ -1569,10 +1569,19 @@ fn is_identifier_byte(byte: u8) -> bool {
 
 fn looks_like_python(source: &str) -> bool {
     [
-        "def ", "elif ", "lambda ", "self.", "print(", "raise ", "with ", "from ",
+        "def ", "elif ", "lambda ", "self.", "print(", "raise ", "with ",
     ]
     .iter()
     .any(|signal| source.contains(signal))
+        || source.lines().any(|line| {
+            let trimmed = line.trim_start();
+            let Some(rest) = trimmed.strip_prefix("from ") else {
+                return false;
+            };
+            rest.split_once(" import ").is_some_and(|(module, names)| {
+                !module.trim().is_empty() && !names.trim().is_empty()
+            })
+        })
 }
 
 // Backticks in Go are raw string delimiters, never JavaScript templates, so
@@ -1748,119 +1757,23 @@ fn js_regex_prefix_keyword(word: &[u8]) -> bool {
     KEYWORDS.contains(&word)
 }
 
-// Scans a JavaScript template interpolation after its opening `${`. Braces
-// count only in executable tokens; strings, comments, regular expressions,
-// and nested templates are tokenized so their braces cannot close the outer
-// interpolation. Literal text in nested templates is masked, while their own
-// interpolation expressions remain visible.
-fn scan_js_interpolation(
-    bytes: &[u8],
-    start: usize,
-    masked: &mut Vec<u8>,
-    uncommented: &mut Vec<u8>,
-) -> usize {
-    let mut index = start;
-    let mut depth = 1usize;
-    let mut expecting_operand = true;
-    while index < bytes.len() {
-        let byte = bytes[index];
-        if byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'/' {
-            index = mask_js_line_comment(bytes, index, masked, uncommented);
-            continue;
-        }
-        if byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'*' {
-            index = mask_js_block_comment(bytes, index, masked, uncommented);
-            continue;
-        }
-        if byte == b'"' || byte == b'\'' {
-            index = mask_js_string(bytes, index, masked, uncommented);
-            expecting_operand = false;
-            continue;
-        }
-        if byte == b'`' {
-            index = mask_js_template(bytes, index, masked, uncommented);
-            expecting_operand = false;
-            continue;
-        }
-        if byte == b'/' {
-            if expecting_operand {
-                if let Some(end) = js_regex_end(bytes, index) {
-                    while index < end {
-                        push_literal_byte(masked, uncommented, bytes[index], false);
-                        index += 1;
-                    }
-                    expecting_operand = false;
-                    continue;
-                }
-            }
-            push_visible_byte(masked, uncommented, byte);
-            index += 1;
-            expecting_operand = true;
-            continue;
-        }
-        if matches!(byte, b'+' | b'-') && index + 1 < bytes.len() && bytes[index + 1] == byte {
-            // ++ and -- are single tokens. In postfix position the preceding
-            // value is complete, so a following slash remains division rather
-            // than becoming a regular-expression opener.
-            push_visible_byte(masked, uncommented, byte);
-            push_visible_byte(masked, uncommented, bytes[index + 1]);
-            index += 2;
-            continue;
-        }
-        if byte.is_ascii_alphabetic() || byte == b'_' || byte == b'$' {
-            let word_start = index;
-            while index < bytes.len() && (is_identifier_byte(bytes[index]) || bytes[index] == b'$')
-            {
-                push_visible_byte(masked, uncommented, bytes[index]);
-                index += 1;
-            }
-            let mut before_word = word_start;
-            while before_word > 0 && matches!(bytes[before_word - 1], b' ' | b'\t' | b'\r' | b'\n')
-            {
-                before_word -= 1;
-            }
-            let property_name = before_word > 0 && bytes[before_word - 1] == b'.';
-            expecting_operand =
-                !property_name && js_regex_prefix_keyword(&bytes[word_start..index]);
-            continue;
-        }
-        if byte.is_ascii_digit() {
-            while index < bytes.len() && bytes[index].is_ascii_digit() {
-                push_visible_byte(masked, uncommented, bytes[index]);
-                index += 1;
-            }
-            expecting_operand = false;
-            continue;
-        }
-
-        let next_expecting = match byte {
-            b' ' | b'\t' | b'\r' | b'\n' => expecting_operand,
-            b'{' => {
-                depth += 1;
-                true
-            }
-            b'}' => {
-                depth = depth.saturating_sub(1);
-                false
-            }
-            b'(' | b'[' => true,
-            b')' | b']' | b'.' => false,
-            _ => true,
-        };
-        push_visible_byte(masked, uncommented, byte);
-        index += 1;
-        expecting_operand = next_expecting;
-        if byte == b'}' && depth == 0 {
-            return index;
-        }
-    }
-    index
+#[derive(Clone, Copy)]
+enum JsTemplateContext {
+    Template,
+    Interpolation {
+        depth: usize,
+        expecting_operand: bool,
+    },
 }
 
 // Masks a JavaScript template literal beginning at `start`. Literal template
-// text is not executable and stays hidden; interpolation expressions are
-// executable and remain visible through scan_js_interpolation. The return
-// value is the byte after the closing backtick, or EOF when unterminated.
+// text is not executable and stays hidden; interpolation expressions remain
+// visible. Templates and interpolations nest through an explicit heap stack,
+// so pathological nesting cannot exhaust the worker's call stack. Braces count
+// only in executable tokens; strings, comments, regular expressions, and
+// nested template text are tokenized so their braces cannot close an outer
+// interpolation. The return value is the byte after the closing backtick, or
+// EOF when unterminated.
 fn mask_js_template(
     bytes: &[u8],
     start: usize,
@@ -1869,23 +1782,145 @@ fn mask_js_template(
 ) -> usize {
     push_literal_byte(masked, uncommented, bytes[start], false);
     let mut index = start + 1;
+    let mut contexts = vec![JsTemplateContext::Template];
     while index < bytes.len() {
         let byte = bytes[index];
-        if byte == b'\\' && index + 1 < bytes.len() {
-            push_literal_byte(masked, uncommented, byte, false);
-            push_literal_byte(masked, uncommented, bytes[index + 1], false);
-            index += 2;
-        } else if byte == b'`' {
-            push_literal_byte(masked, uncommented, byte, false);
-            return index + 1;
-        } else if byte == b'$' && index + 1 < bytes.len() && bytes[index + 1] == b'{' {
-            masked.extend_from_slice(b"${");
-            uncommented.extend_from_slice(b"${");
-            index += 2;
-            index = scan_js_interpolation(bytes, index, masked, uncommented);
-        } else {
-            push_literal_byte(masked, uncommented, byte, false);
-            index += 1;
+        match contexts
+            .last()
+            .copied()
+            .unwrap_or(JsTemplateContext::Template)
+        {
+            JsTemplateContext::Template => {
+                if byte == b'\\' && index + 1 < bytes.len() {
+                    push_literal_byte(masked, uncommented, byte, false);
+                    push_literal_byte(masked, uncommented, bytes[index + 1], false);
+                    index += 2;
+                } else if byte == b'`' {
+                    push_literal_byte(masked, uncommented, byte, false);
+                    index += 1;
+                    contexts.pop();
+                    if contexts.is_empty() {
+                        return index;
+                    }
+                } else if byte == b'$' && index + 1 < bytes.len() && bytes[index + 1] == b'{' {
+                    masked.extend_from_slice(b"${");
+                    uncommented.extend_from_slice(b"${");
+                    index += 2;
+                    contexts.push(JsTemplateContext::Interpolation {
+                        depth: 1,
+                        expecting_operand: true,
+                    });
+                } else {
+                    push_literal_byte(masked, uncommented, byte, false);
+                    index += 1;
+                }
+            }
+            JsTemplateContext::Interpolation {
+                mut depth,
+                mut expecting_operand,
+            } => {
+                let mut push_nested_template = false;
+                let mut close_interpolation = false;
+                if byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'/' {
+                    index = mask_js_line_comment(bytes, index, masked, uncommented);
+                } else if byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'*' {
+                    index = mask_js_block_comment(bytes, index, masked, uncommented);
+                } else if byte == b'"' || byte == b'\'' {
+                    index = mask_js_string(bytes, index, masked, uncommented);
+                    expecting_operand = false;
+                } else if byte == b'`' {
+                    push_literal_byte(masked, uncommented, byte, false);
+                    index += 1;
+                    expecting_operand = false;
+                    push_nested_template = true;
+                } else if byte == b'/' {
+                    if expecting_operand {
+                        if let Some(end) = js_regex_end(bytes, index) {
+                            while index < end {
+                                push_literal_byte(masked, uncommented, bytes[index], false);
+                                index += 1;
+                            }
+                            expecting_operand = false;
+                        } else {
+                            push_visible_byte(masked, uncommented, byte);
+                            index += 1;
+                            expecting_operand = true;
+                        }
+                    } else {
+                        push_visible_byte(masked, uncommented, byte);
+                        index += 1;
+                        expecting_operand = true;
+                    }
+                } else if matches!(byte, b'+' | b'-')
+                    && index + 1 < bytes.len()
+                    && bytes[index + 1] == byte
+                {
+                    // ++ and -- are single tokens. In postfix position the
+                    // preceding value is complete, so a following slash remains
+                    // division rather than becoming a regular-expression opener.
+                    push_visible_byte(masked, uncommented, byte);
+                    push_visible_byte(masked, uncommented, bytes[index + 1]);
+                    index += 2;
+                } else if byte.is_ascii_alphabetic() || byte == b'_' || byte == b'$' {
+                    let word_start = index;
+                    while index < bytes.len()
+                        && (is_identifier_byte(bytes[index]) || bytes[index] == b'$')
+                    {
+                        push_visible_byte(masked, uncommented, bytes[index]);
+                        index += 1;
+                    }
+                    let mut before_word = word_start;
+                    while before_word > 0
+                        && matches!(bytes[before_word - 1], b' ' | b'\t' | b'\r' | b'\n')
+                    {
+                        before_word -= 1;
+                    }
+                    let property_name = before_word > 0 && bytes[before_word - 1] == b'.';
+                    expecting_operand =
+                        !property_name && js_regex_prefix_keyword(&bytes[word_start..index]);
+                } else if byte.is_ascii_digit() {
+                    while index < bytes.len() && bytes[index].is_ascii_digit() {
+                        push_visible_byte(masked, uncommented, bytes[index]);
+                        index += 1;
+                    }
+                    expecting_operand = false;
+                } else {
+                    let next_expecting = match byte {
+                        b' ' | b'\t' | b'\r' | b'\n' => expecting_operand,
+                        b'{' => {
+                            depth += 1;
+                            true
+                        }
+                        b'}' => {
+                            depth = depth.saturating_sub(1);
+                            false
+                        }
+                        b'(' | b'[' => true,
+                        b')' | b']' | b'.' => false,
+                        _ => true,
+                    };
+                    push_visible_byte(masked, uncommented, byte);
+                    index += 1;
+                    expecting_operand = next_expecting;
+                    close_interpolation = byte == b'}' && depth == 0;
+                }
+
+                if close_interpolation {
+                    contexts.pop();
+                } else {
+                    if let Some(JsTemplateContext::Interpolation {
+                        depth: depth_slot,
+                        expecting_operand: expecting_slot,
+                    }) = contexts.last_mut()
+                    {
+                        *depth_slot = depth;
+                        *expecting_slot = expecting_operand;
+                    }
+                    if push_nested_template {
+                        contexts.push(JsTemplateContext::Template);
+                    }
+                }
+            }
         }
     }
     index
@@ -3039,6 +3074,31 @@ mod tests {
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 5);
         assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn typescript_import_does_not_select_python_masking() {
+        // TypeScript's `import ... from` spelling is not Python's
+        // `from ... import ...` statement. Python rules would expose the
+        // line comment and disable generic angle parsing for the write.
+        let source = "import fs from \"node:fs\";\nconst opts = parseArgs(argv);\n// fs.writeFileSync(opts.output, data);\nfs.writeFileSync(convert<Box<string>, number>(opts.output), data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+        assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn deeply_nested_templates_do_not_use_call_stack() {
+        let mut nested = String::from("value");
+        for _ in 0..2000 {
+            nested = format!("`${{{}}}`", nested);
+        }
+        let source = format!("{}\nfs.writeFileSync(opts.output, data);\n", nested);
+        let (masked, _) = mask_source(&source, false, false);
+        assert_eq!(masked.len(), source.len());
+        assert!(masked.contains("fs.writeFileSync"));
     }
 
     #[test]
