@@ -506,7 +506,10 @@ struct TrackedPath {
 }
 
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
-    let python = looks_like_python(source);
+    // Probe with non-Python masking first so prose inside comments or string
+    // literals cannot select the language rules used for the real pass.
+    let (probed, _) = mask_source(source, false);
+    let python = looks_like_python(&probed);
     let (masked, uncommented) = mask_source(source, python);
     let mut tracked: Vec<TrackedPath> = Vec::new();
     let mut findings: Vec<ScanFinding> = Vec::new();
@@ -516,12 +519,10 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         if code.trim().is_empty() {
             continue;
         }
-        let sink = sink_operation(&code, &raw);
+        let sinks = sink_operation(&code, &raw, python);
         let has_sanitizer = rejects_parent_segments(&code, &raw)
             || (sanitizer_marked(&code) && is_guard_or_assignment(&code))
-            || sink
-                .as_ref()
-                .is_some_and(|call| sanitizer_marked(&call.operands));
+            || sinks.iter().any(|call| sanitizer_marked(&call.operands));
         if has_sanitizer {
             for variable in tracked.iter_mut() {
                 if mentions_word(&code, &variable.name) {
@@ -531,7 +532,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         }
         track_user_controlled_paths(&code, &raw, line_number, has_sanitizer, &mut tracked);
         if !has_sanitizer {
-            if let Some(call) = sink {
+            for call in sinks {
                 if let Some(finding) = describe_flow(
                     &call.operands,
                     &call.raw_operands,
@@ -540,7 +541,11 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                     call.operation,
                     &tracked,
                 ) {
-                    findings.push(finding);
+                    if !findings.iter().any(|existing| {
+                        existing.line == finding.line && existing.message == finding.message
+                    }) {
+                        findings.push(finding);
+                    }
                 }
             }
         }
@@ -585,62 +590,81 @@ struct SinkCall {
     raw_operands: String,
 }
 
-fn sink_operation(code: &str, raw: &str) -> Option<SinkCall> {
+fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
     for marker in PATH_SINK_WRITE_MARKERS {
         let Some(position) = code.find(marker) else {
             continue;
         };
         if !marker.ends_with('(') {
-            return Some(SinkCall {
+            return vec![SinkCall {
                 severity: "high",
                 operation: "write",
                 operands: code.to_owned(),
                 raw_operands: raw.to_owned(),
-            });
+            }];
         }
         let open_index = position + marker.len() - 1;
-        return Some(write_or_openfile_sink(code, raw, marker, open_index));
+        return vec![write_or_openfile_sink(
+            code, raw, marker, open_index, python,
+        )];
     }
-    if let Some(open_index) = word_open_position(code) {
-        return Some(open_sink(code, raw, open_index));
+    // Every open() call in the statement is evaluated so a fixed-path read
+    // cannot hide a user-controlled write later in the same statement.
+    let mut sinks = Vec::new();
+    let mut search = 0;
+    while let Some(open_index) = word_open_position_from(code, search) {
+        sinks.push(open_sink(code, raw, open_index, python));
+        search = open_index + 5;
+    }
+    if !sinks.is_empty() {
+        return sinks;
     }
     for marker in PATH_SINK_READ_MARKERS {
         let Some(position) = code.find(marker) else {
             continue;
         };
         let open_index = position + marker.len() - 1;
-        return Some(call_sink(code, raw, marker, open_index, "medium", "read"));
+        return vec![call_sink(
+            code, raw, marker, open_index, "medium", "read", python,
+        )];
     }
     for marker in PATH_SINK_CONSTRUCTION_MARKERS {
         let Some(position) = code.find(marker) else {
             continue;
         };
         let open_index = position + marker.len() - 1;
-        return Some(call_sink(
+        return vec![call_sink(
             code,
             raw,
             marker,
             open_index,
             "medium",
             "construction",
-        ));
+            python,
+        )];
     }
-    None
+    Vec::new()
 }
 
-fn write_or_openfile_sink(code: &str, raw: &str, marker: &str, open_index: usize) -> SinkCall {
+fn write_or_openfile_sink(
+    code: &str,
+    raw: &str,
+    marker: &str,
+    open_index: usize,
+    python: bool,
+) -> SinkCall {
     if marker == "os.OpenFile(" {
         if let Some((start, end)) = group_bounds(code, open_index) {
-            let flags = arg_bounds(code, start, end)
+            let flags = arg_bounds(code, start, end, !python)
                 .get(1)
                 .map(|&(argument_start, argument_end)| &raw[argument_start..argument_end])
                 .unwrap_or("");
             if !openfile_permits_write(flags) {
-                return call_sink(code, raw, marker, open_index, "medium", "read");
+                return call_sink(code, raw, marker, open_index, "medium", "read", python);
             }
         }
     }
-    call_sink(code, raw, marker, open_index, "high", "write")
+    call_sink(code, raw, marker, open_index, "high", "write", python)
 }
 
 fn openfile_permits_write(flags: &str) -> bool {
@@ -656,6 +680,7 @@ fn call_sink(
     open_index: usize,
     severity: &'static str,
     operation: &'static str,
+    python: bool,
 ) -> SinkCall {
     let Some((start, end)) = group_bounds(code, open_index) else {
         return SinkCall {
@@ -665,7 +690,7 @@ fn call_sink(
             raw_operands: raw.to_owned(),
         };
     };
-    let bounds = arg_bounds(code, start, end);
+    let bounds = arg_bounds(code, start, end, !python);
     let (first, count) = path_arg_range(marker, bounds.len(), operation == "construction");
     let Some((operand_start, operand_end)) = operand_span(&bounds, first, count) else {
         return SinkCall {
@@ -683,7 +708,7 @@ fn call_sink(
     }
 }
 
-fn open_sink(code: &str, raw: &str, open_index: usize) -> SinkCall {
+fn open_sink(code: &str, raw: &str, open_index: usize, python: bool) -> SinkCall {
     let Some((start, end)) = group_bounds(code, open_index + 4) else {
         return SinkCall {
             severity: "medium",
@@ -692,11 +717,35 @@ fn open_sink(code: &str, raw: &str, open_index: usize) -> SinkCall {
             raw_operands: raw.to_owned(),
         };
     };
-    let bounds = arg_bounds(code, start, end);
-    let mode = bounds
-        .get(1)
-        .and_then(|&(argument_start, argument_end)| {
-            quoted_value(raw[argument_start..argument_end].trim())
+    let bounds = arg_bounds(code, start, end, !python);
+    // Bind file= and mode= by keyword so argument order does not matter;
+    // positional defaults remain the first and second arguments.
+    let mut file_arg = bounds.first().copied();
+    let mut mode_arg = bounds.get(1).copied();
+    let mut mode_is_keyword = false;
+    for &(argument_start, argument_end) in &bounds {
+        let argument = code[argument_start..argument_end].trim_start();
+        let name = identifier_prefix(argument);
+        if name.is_empty() || !argument[name.len()..].trim_start().starts_with('=') {
+            continue;
+        }
+        if name == "file" {
+            file_arg = Some((argument_start, argument_end));
+        } else if name == "mode" {
+            mode_arg = Some((argument_start, argument_end));
+            mode_is_keyword = true;
+        }
+    }
+    let mode = mode_arg
+        .and_then(|(argument_start, argument_end)| {
+            let raw_argument = &raw[argument_start..argument_end];
+            let value = if mode_is_keyword {
+                let separator = raw_argument.find('=')?;
+                &raw_argument[separator + 1..]
+            } else {
+                raw_argument
+            };
+            quoted_value(value.trim())
         })
         .unwrap_or_default();
     let write_mode =
@@ -706,13 +755,11 @@ fn open_sink(code: &str, raw: &str, open_index: usize) -> SinkCall {
     } else {
         ("medium", "read")
     };
-    let operands = bounds
-        .first()
-        .map(|&(argument_start, argument_end)| code[argument_start..argument_end].to_owned())
+    let operands = file_arg
+        .map(|(argument_start, argument_end)| code[argument_start..argument_end].to_owned())
         .unwrap_or_default();
-    let raw_operands = bounds
-        .first()
-        .map(|&(argument_start, argument_end)| raw[argument_start..argument_end].to_owned())
+    let raw_operands = file_arg
+        .map(|(argument_start, argument_end)| raw[argument_start..argument_end].to_owned())
         .unwrap_or_default();
     SinkCall {
         severity,
@@ -773,7 +820,7 @@ fn group_bounds(code: &str, open: usize) -> Option<(usize, usize)> {
     None
 }
 
-fn arg_bounds(text: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
+fn arg_bounds(text: &str, start: usize, end: usize, angle_nests: bool) -> Vec<(usize, usize)> {
     let bytes = text.as_bytes();
     let mut bounds = Vec::new();
     let mut depth = 0usize;
@@ -782,8 +829,10 @@ fn arg_bounds(text: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
     while index <= end {
         let byte = if index == end { b',' } else { bytes[index] };
         match byte {
-            b'(' | b'[' | b'{' | b'<' => depth += 1,
-            b')' | b']' | b'}' | b'>' => depth = depth.saturating_sub(1),
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            b'<' if angle_nests => depth += 1,
+            b'>' if angle_nests => depth = depth.saturating_sub(1),
             b',' if depth == 0 => {
                 bounds.push((argument_start, index));
                 argument_start = index + 1;
@@ -798,9 +847,9 @@ fn arg_bounds(text: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
     bounds
 }
 
-fn word_open_position(code: &str) -> Option<usize> {
+fn word_open_position_from(code: &str, from: usize) -> Option<usize> {
     let bytes = code.as_bytes();
-    let mut search = 0;
+    let mut search = from;
     while let Some(offset) = code[search..].find("open(").map(|found| found + search) {
         let before = if offset == 0 { b' ' } else { bytes[offset - 1] };
         if !before.is_ascii_alphanumeric() && before != b'_' && before != b':' {
@@ -1324,7 +1373,12 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                         index += 1;
                     }
                 } else if byte == b'\\' && index + 1 < bytes.len() {
-                    masked.extend_from_slice(b"  ");
+                    masked.push(b' ');
+                    masked.push(if bytes[index + 1] == b'\n' {
+                        b'\n'
+                    } else {
+                        b' '
+                    });
                     uncommented.push(byte);
                     uncommented.push(bytes[index + 1]);
                     index += 2;
@@ -1346,7 +1400,12 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
             }
             MaskState::SingleQuoted => {
                 if byte == b'\\' && index + 1 < bytes.len() {
-                    masked.extend_from_slice(b"  ");
+                    masked.push(b' ');
+                    masked.push(if bytes[index + 1] == b'\n' {
+                        b'\n'
+                    } else {
+                        b' '
+                    });
                     uncommented.push(byte);
                     uncommented.push(bytes[index + 1]);
                     index += 2;
@@ -1931,6 +1990,60 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 2);
+    }
+
+    #[test]
+    fn scan_checks_each_open_call_in_statement() {
+        let source = "def render(path):\n    with open(\"template.txt\") as src, open(path, \"w\") as dst:\n        pass\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+    }
+
+    #[test]
+    fn open_binds_file_and_mode_keywords() {
+        let source = "def f(path):\n    handle = open(file=path, mode=\"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+
+        let source = "def f(path):\n    handle = open(mode=\"w\", file=path)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+
+        let source = "def f(path):\n    handle = open(file=path)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+    }
+
+    #[test]
+    fn python_comparisons_do_not_nest_arguments() {
+        let source = "def f(path, n):\n    handle = open(path if n < 2 else \"fixed\", \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+    }
+
+    #[test]
+    fn comments_do_not_select_the_language() {
+        let source = "func f(path string) {\n\t// copied from documentation: os.Create(path)\n\tos.Create(path)\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+    }
+
+    #[test]
+    fn escaped_newlines_preserve_line_numbers() {
+        let source =
+            "def f(path):\n    banner = \"line one, \\\nline two\"\n    os.makedirs(path)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
     }
 
     #[test]
