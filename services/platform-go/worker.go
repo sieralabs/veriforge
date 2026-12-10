@@ -27,7 +27,10 @@ const (
 	// attempts plus headroom, overridable with
 	// VERIFORGE_AI_ANALYZE_TIMEOUT.
 	defaultWorkerHTTPTimeout = 315 * time.Second
-	maxAIResponseBytes       = 1 << 20
+	// The Python AI service accepts provider responses up to 1 MiB, then
+	// re-encodes Unicode with ensure_ascii. That can expand two-byte
+	// characters roughly threefold, so keep a bounded 4 MiB consumer budget.
+	maxAIResponseBytes = 4 << 20
 	// maxAIForwardedBytes mirrors MAX_BODY_BYTES in the AI service
 	// (services/ai-python/server.py). The forwarded job must fit this
 	// limit after JSON encoding, using the same encoder at admission and
