@@ -329,3 +329,186 @@ func TestReplayErrorsWhenAnalyzeEndpointIsDown(t *testing.T) {
 		t.Fatalf("report = %#v", report)
 	}
 }
+
+func TestConfirmRejectsSiblingBranchCommits(t *testing.T) {
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "--initial-branch=trunk")
+	// Root commit, then the buggy commit on trunk (the entry's commit).
+	if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("root\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, dir, "add", "-A")
+	gitRun(t, dir, "commit", "-m", "root")
+	if err := os.WriteFile(filepath.Join(dir, "tool.go"), []byte("package main\n\nfunc dummy() {\n\tos.Chdir(name)\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, dir, "add", "-A")
+	gitRun(t, dir, "commit", "-m", "buggy")
+	buggy := strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
+	// A sibling branch from the root commit touches the same file and line,
+	// but never contained the recorded revision.
+	gitRun(t, dir, "checkout", "-b", "sibling", "HEAD~1")
+	if err := os.WriteFile(filepath.Join(dir, "tool.go"), []byte("package main\n\nfunc fixed() {\n\t_ = os.Chdir(name)\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, dir, "add", "-A")
+	gitRun(t, dir, "commit", "-m", "sibling change")
+	gitRun(t, dir, "checkout", "trunk")
+
+	entry := cliEntry("vb-confirm-sibling")
+	entry.CommitSHA = buggy
+	entry.FileContext = eval.FileContext{Path: "tool.go", Excerpt: "os.Chdir(name)"}
+	entry.ComparatorFinding.File = "tool.go"
+	entry.ComparatorFinding.Line = 4
+	store, datasetDir := confirmDataset(t, entry)
+	status := runConfirm([]string{"--id", "vb-confirm-sibling", "--git-dir", dir, "--dataset", datasetDir})
+	if status != 1 {
+		t.Fatalf("confirm exit = %d; want 1: a sibling branch must not confirm", status)
+	}
+	kept, err := store.Get("vb-confirm-sibling")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.Status != eval.StatusCandidate {
+		t.Fatalf("status = %q; want candidate", kept.Status)
+	}
+}
+
+func TestConfirmTracksLineThroughInterveningCommit(t *testing.T) {
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "--initial-branch=trunk")
+	write := func(content string) {
+		if err := os.WriteFile(filepath.Join(dir, "tool.go"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gitRun(t, dir, "add", "-A")
+		gitRun(t, dir, "commit", "-m", "step")
+	}
+	write("package main\n\nfunc dummy() {\n\tos.Chdir(name)\n}\n")
+	buggy := strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
+	// An intervening commit inserts two lines at the top; the defect moves
+	// from line 4 to line 6.
+	write("package main\n\nimport \"os\"\n\nfunc dummy() {\n\tos.Chdir(name)\n}\n")
+	// The fix touches the shifted line 6.
+	write("package main\n\nimport \"os\"\n\nfunc dummy() {\n\tif err := os.Chdir(name); err != nil {\n\t\treturn err\n\t}\n}\n")
+
+	entry := cliEntry("vb-confirm-shift")
+	entry.CommitSHA = buggy
+	entry.FileContext = eval.FileContext{Path: "tool.go", Excerpt: "os.Chdir(name)"}
+	entry.ComparatorFinding.File = "tool.go"
+	entry.ComparatorFinding.Line = 4
+	store, datasetDir := confirmDataset(t, entry)
+	status := runConfirm([]string{"--id", "vb-confirm-shift", "--git-dir", dir, "--dataset", datasetDir})
+	if status != 0 {
+		t.Fatalf("confirm exit = %d; want 0: the fix at the shifted line must confirm", status)
+	}
+	confirmed, err := store.Get("vb-confirm-shift")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if confirmed.Status != eval.StatusConfirmed {
+		t.Fatalf("status = %q; want confirmed", confirmed.Status)
+	}
+}
+
+func TestReplayTranslatesExcerptStartLine(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		// The pipeline numbers the excerpt from 1: excerpt line 11 is file
+		// line 100 when the excerpt starts at file line 90.
+		writeJSON(w, http.StatusOK, map[string]any{
+			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
+			"findings": []any{map[string]any{
+				"severity": "medium", "file": "tool/main.go", "line": 11,
+				"title": "dummy defect", "evidence": "e", "validated": false,
+			}},
+		})
+	}))
+	t.Cleanup(server.Close)
+
+	absolute := cliEntry("vb-replay-abs")
+	absolute.Status = eval.StatusConfirmed
+	absolute.ConfirmedAt = &time.Time{}
+	absolute.ConfirmedBy = "test"
+	absolute.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 90}
+	absolute.ComparatorFinding.Line = 100
+	relative := cliEntry("vb-replay-rel")
+	relative.Status = eval.StatusConfirmed
+	relative.ConfirmedAt = &time.Time{}
+	relative.ConfirmedBy = "test"
+	relative.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 0}
+	relative.ComparatorFinding.Line = 100
+
+	datasetDir := t.TempDir()
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range []eval.Entry{absolute, relative} {
+		if err := store.Put(entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report ReplayReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	verdicts := map[string]string{}
+	for _, verdict := range report.Entries {
+		verdicts[verdict.ID] = verdict.Verdict
+	}
+	if verdicts["vb-replay-abs"] != ReplayVerdictCaught {
+		t.Fatalf("start-line entry verdict = %q; want caught (excerpt line 11 = file line 100)", verdicts["vb-replay-abs"])
+	}
+	if verdicts["vb-replay-rel"] != ReplayVerdictMissed {
+		t.Fatalf("line-one entry verdict = %q; want missed (excerpt line 11 is nowhere near file line 100)", verdicts["vb-replay-rel"])
+	}
+}
+
+func TestReplayAdmissionFailureIsAnErrorNotAMiss(t *testing.T) {
+	server := analyzeFake(t, "tool/main.go", 3)
+	entry := cliEntry("vb-replay-admission")
+	entry.Status = eval.StatusConfirmed
+	confirmedAt := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
+	entry.ConfirmedAt = &confirmedAt
+	entry.ConfirmedBy = "test"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: strings.Repeat("x", 50_001)}
+	datasetDir := t.TempDir()
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put(entry); err != nil {
+		t.Fatal(err)
+	}
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report ReplayReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Errored != 1 || report.Missed != 0 {
+		t.Fatalf("errored = %d, missed = %d; want 1/0 (an entry that never reached analysis is not a miss)", report.Errored, report.Missed)
+	}
+	if !strings.Contains(report.Entries[0].Error, "admission failed") {
+		t.Fatalf("verdict = %#v", report.Entries[0])
+	}
+}

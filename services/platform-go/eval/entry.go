@@ -65,9 +65,12 @@ type Entry struct {
 
 // FileContext locates the bug: the file path plus the source lines around
 // the defect. The excerpt is the buggy version and is the replay input.
+// StartLine is the 1-based file line the excerpt starts at; 0 (or 1) means
+// the excerpt is numbered from the first line of the file.
 type FileContext struct {
-	Path    string `json:"path"`
-	Excerpt string `json:"excerpt"`
+	Path      string `json:"path"`
+	Excerpt   string `json:"excerpt"`
+	StartLine int    `json:"start_line,omitempty"`
 }
 
 // VeriforgeReport is the pipeline report for the head the comparator

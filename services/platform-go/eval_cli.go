@@ -126,32 +126,110 @@ func confirmBySuffix(by string) string {
 var diffHunkHeader = regexp.MustCompile(`(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
 
 // confirmingCommit implements confirm condition (a): it looks for a commit
-// after the entry's commit, reachable from any ref (so open PR branches
-// count), that changes the entry's file around the entry's line. It returns
-// the newest such commit, or "" when none exists.
+// with the entry's commit as an ancestor (a follow-up fix on the same line
+// of history; sibling branches that never contained the recorded revision
+// do not qualify) that changes the entry's file around the entry's line,
+// translated through any intervening commits. It returns the newest such
+// commit, or "" when none exists.
 func confirmingCommit(gitDir, entrySHA, path string, line int) (string, error) {
 	if _, err := os.Stat(gitDir); err != nil {
 		return "", fmt.Errorf("inspect git repository: %w", err)
 	}
-	out, err := gitOutput(gitDir, "rev-list", "--all", "--not", entrySHA, "--", path)
+	candidates, err := gitOutput(gitDir, "rev-list", "--all", "--not", entrySHA, "--", path)
 	if err != nil {
 		return "", err
 	}
-	commits := strings.Fields(out)
-	// Newest first: a later fix that also touches the line wins.
-	for _, commit := range commits {
-		if commit == entrySHA {
+	// rev-list returns newest first; walking newest first prefers the most
+	// recent confirming fix when several exist.
+	var confirmed string
+	for _, commit := range strings.Fields(candidates) {
+		descendant, err := isDescendant(gitDir, entrySHA, commit)
+		if err != nil {
+			return "", err
+		}
+		if !descendant {
 			continue
+		}
+		lineAtParent, err := translatedLine(gitDir, entrySHA, commit, path, line)
+		if err != nil {
+			return "", err
 		}
 		patch, err := gitOutput(gitDir, "show", "--format=%H", "--unified=0", commit, "--", path)
 		if err != nil {
 			return "", err
 		}
-		if patchTouchesLine(patch, line) {
-			return commit, nil
+		if patchTouchesLine(patch, lineAtParent) {
+			confirmed = commit
+			break
 		}
 	}
-	return "", nil
+	return confirmed, nil
+}
+
+// isDescendant reports whether entrySHA is an ancestor of commit, keeping
+// sibling branches (which never contained the recorded revision) from
+// confirming an entry.
+func isDescendant(gitDir, entrySHA, commit string) (bool, error) {
+	cmd := exec.Command("git", "-C", gitDir, "merge-base", "--is-ancestor", entrySHA, commit)
+	if err := cmd.Run(); err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
+			return false, nil
+		}
+		return false, fmt.Errorf("git merge-base --is-ancestor: %w", err)
+	}
+	return true, nil
+}
+
+// translatedLine maps the entry's defect line onto the parent of commit:
+// intervening commits between entrySHA and commit can insert or remove
+// lines above the defect, shifting it. Each intermediate commit's hunks on
+// the file move the tracked line by their net line delta.
+func translatedLine(gitDir, entrySHA, commit, path string, line int) (int, error) {
+	history, err := gitOutput(gitDir, "rev-list", "--ancestry-path", "--reverse", entrySHA+".."+commit)
+	if err != nil {
+		return line, err
+	}
+	commits := strings.Fields(history)
+	// The last element is commit itself; only earlier commits shift the line.
+	for _, intermediate := range commits[:max(0, len(commits)-1)] {
+		patch, err := gitOutput(gitDir, "show", "--format=", "--unified=0", intermediate, "--", path)
+		if err != nil {
+			return line, err
+		}
+		line = shiftLine(patch, line)
+	}
+	return line, nil
+}
+
+// shiftLine applies one commit's hunk line deltas to a tracked line.
+// Hunks entirely above the line move it by (new count - old count); a
+// zero-length old range is a pure insertion after its start line.
+func shiftLine(patch string, line int) int {
+	for _, header := range diffHunkHeader.FindAllStringSubmatch(patch, -1) {
+		oldStart, _ := strconv.Atoi(header[1])
+		oldCount := 1
+		if header[2] != "" {
+			oldCount, _ = strconv.Atoi(header[2])
+		}
+		newStart, _ := strconv.Atoi(header[3])
+		newCount := 1
+		if header[4] != "" {
+			newCount, _ = strconv.Atoi(header[4])
+		}
+		if oldCount == 0 {
+			// Insertion after oldStart moves the line only when it sits
+			// strictly below the insertion point.
+			if oldStart < line {
+				line += newCount
+			}
+			continue
+		}
+		if oldStart+oldCount <= line {
+			line += newCount - oldCount
+		}
+		_ = newStart
+	}
+	return line
 }
 
 // patchTouchesLine reports whether any hunk's old-side range covers line.
@@ -268,10 +346,9 @@ func replayTimeoutFromFlag(timeout time.Duration) time.Duration {
 
 // ReplayVerdicts are the per-entry outcomes of a replay run.
 const (
-	ReplayVerdictCaught  = "caught"
-	ReplayVerdictMissed  = "missed"
-	ReplayVerdictError   = "error"
-	ReplayVerdictSkipped = "skipped"
+	ReplayVerdictCaught = "caught"
+	ReplayVerdictMissed = "missed"
+	ReplayVerdictError  = "error"
 )
 
 // EntryVerdict is one replayed entry's outcome, including the finding that
@@ -336,6 +413,8 @@ func selectReplaySet(entries []eval.Entry, includeCandidates bool) ([]eval.Entry
 
 // replayEntry runs the real pipeline over one entry: the same worker code
 // path (encode, POST /v1/analyze, decode, mapping) the review queue uses.
+// A job-admission failure (for example an oversized excerpt) is an error
+// verdict, not a miss: the entry never reached analysis.
 func replayEntry(ctx context.Context, worker *reviewWorker, entry eval.Entry) EntryVerdict {
 	verdict := EntryVerdict{ID: entry.ID, Language: entry.Language, Pattern: entry.DefectPattern, Kind: entry.Kind, Status: entry.Status}
 	job := ReviewJob{
@@ -346,8 +425,8 @@ func replayEntry(ctx context.Context, worker *reviewWorker, entry eval.Entry) En
 		Contents:   []ReviewContentItem{{Path: entry.FileContext.Path, Content: entry.FileContext.Excerpt}},
 	}
 	if err := validateReviewJob(job); err != nil {
-		verdict.Verdict = ReplayVerdictSkipped
-		verdict.Error = err.Error()
+		verdict.Verdict = ReplayVerdictError
+		verdict.Error = "review job admission failed: " + err.Error()
 		return verdict
 	}
 	start := time.Now()
@@ -372,15 +451,25 @@ func replayEntry(ctx context.Context, worker *reviewWorker, entry eval.Entry) En
 const replayLineWindow = 5
 
 // matchFinding looks for a finding on the entry's file at (or near) the
-// recorded defect line. When the entry has no line, any finding on the file
-// counts.
+// recorded defect line. The pipeline numbers the excerpt from its own first
+// line, so an excerpt that starts mid-file (FileContext.StartLine > 1) is
+// translated back to absolute file coordinates before comparing. When the
+// entry has no line, any finding on the file counts.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
+	offset := entry.FileContext.StartLine - 1
+	if offset < 0 {
+		offset = 0
+	}
 	for _, f := range findings {
 		if !sameReviewFile(f.File, entry.FileContext.Path) {
 			continue
 		}
-		if line == 0 || f.Line == 0 || (f.Line >= line-replayLineWindow && f.Line <= line+replayLineWindow) {
+		absolute := f.Line
+		if absolute > 0 && offset > 0 {
+			absolute += offset
+		}
+		if line == 0 || absolute == 0 || (absolute >= line-replayLineWindow && absolute <= line+replayLineWindow) {
 			return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
 		}
 	}

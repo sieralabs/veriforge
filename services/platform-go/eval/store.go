@@ -59,8 +59,11 @@ func (s *Store) Exists(id string) bool {
 	return statErr == nil
 }
 
-// Put validates and durably writes a new entry. It fails when an entry with
-// the same id already exists, keeping webhook redeliveries idempotent.
+// Put validates and durably writes a new entry. Creation is atomic and
+// non-replacing: the entry file is linked into place only when it does not
+// exist yet, so a concurrent redelivery (or a confirm run in another
+// process) can never overwrite a later state with the freshly recorded
+// candidate. It fails when an entry with the same id already exists.
 func (s *Store) Put(entry Entry) error {
 	if err := entry.Validate(); err != nil {
 		return fmt.Errorf("validate entry %s: %w", entry.ID, err)
@@ -72,11 +75,48 @@ func (s *Store) Put(entry Entry) error {
 	if _, statErr := os.Stat(path); statErr == nil {
 		return fmt.Errorf("entry %s already exists", entry.ID)
 	}
-	return s.write(path, entry)
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return fmt.Errorf("create dataset directory: %w", err)
+	}
+	data, err := json.MarshalIndent(entry, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode dataset entry %s: %w", entry.ID, err)
+	}
+	tmp, err := os.CreateTemp(s.dir, ".entry-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create dataset temporary file: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return fmt.Errorf("protect dataset temporary file: %w", err)
+	}
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return fmt.Errorf("write dataset entry: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("sync dataset entry: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close dataset entry: %w", err)
+	}
+	// A hard link fails with EEXIST when the destination exists, which is
+	// the atomic no-replace create the recorder needs; renaming would
+	// silently overwrite a confirmed entry written by a concurrent process.
+	if err := os.Link(tmpName, path); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("entry %s already exists", entry.ID)
+		}
+		return fmt.Errorf("link dataset entry into place: %w", err)
+	}
+	return s.syncDir()
 }
 
 // Update rewrites an existing entry after a mutation (for example the
-// confirm step changing status).
+// confirm step changing status). Replacement is intentional here.
 func (s *Store) Update(entry Entry) error {
 	if err := entry.Validate(); err != nil {
 		return fmt.Errorf("validate entry %s: %w", entry.ID, err)
@@ -89,6 +129,25 @@ func (s *Store) Update(entry Entry) error {
 		return fmt.Errorf("entry %s does not exist", entry.ID)
 	}
 	return s.write(path, entry)
+}
+
+// Confirm makes the directory entry for a previously written entry durable.
+// It lets the recorder acknowledge a redelivered comment only after the
+// durability barrier the first write may have failed to complete.
+func (s *Store) Confirm() error {
+	return s.syncDir()
+}
+
+func (s *Store) syncDir() error {
+	dir, err := os.Open(s.dir)
+	if err != nil {
+		return fmt.Errorf("open dataset directory for sync: %w", err)
+	}
+	defer dir.Close()
+	if err := dir.Sync(); err != nil {
+		return fmt.Errorf("sync dataset directory: %w", err)
+	}
+	return nil
 }
 
 // Get loads and validates one entry by id.
@@ -151,7 +210,8 @@ func (s *Store) List() (ListResult, error) {
 
 // write atomically replaces one entry file: temp file in the dataset
 // directory, fsync, rename, then a directory fsync so the rename itself is
-// durable. This mirrors the lifecycle snapshot durability rules.
+// durable. This mirrors the lifecycle snapshot durability rules. Only
+// Update uses it; Put creates non-replacing via a hard link.
 func (s *Store) write(path string, entry Entry) error {
 	data, err := json.MarshalIndent(entry, "", "  ")
 	if err != nil {
@@ -184,13 +244,5 @@ func (s *Store) write(path string, entry Entry) error {
 	if err := os.Rename(tmpName, path); err != nil {
 		return fmt.Errorf("replace dataset entry: %w", err)
 	}
-	dir, err := os.Open(s.dir)
-	if err != nil {
-		return fmt.Errorf("open dataset directory for sync: %w", err)
-	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil {
-		return fmt.Errorf("sync dataset directory: %w", err)
-	}
-	return nil
+	return s.syncDir()
 }

@@ -35,8 +35,11 @@ these hold:
 
 Signature verification is unchanged and runs before comment routing.
 Comment events never enter the review queue and never consume tenant quota;
-the repository allowlist still applies. Recording failures return `503` so
-GitHub redelivers; ignored comments return `200`; a recorded comment returns
+the repository allowlist still applies. Recording failures return `503`;
+GitHub marks such a delivery as failed and does not retry it automatically,
+so an operator redelivers it manually from the repository's webhook delivery
+settings once the dataset store is available. Ignored comments return `200`;
+a recorded comment returns
 `202` with the entry id. A redelivery of the same comment is idempotent: entry
 ids derive from the comment identity, and an existing entry file is never
 duplicated.
@@ -70,21 +73,27 @@ host directory must be writable by that user
 
 ## Stage 2 — confirm
 
-`confirm` is a CLI subcommand of the platform binary:
+`confirm` is a CLI subcommand of the platform binary. The Go module is
+`services/platform-go` (the repository has no root `go.mod`), so run the
+command from that directory:
 
 ```
-go run ./services/platform-go confirm --id <entry-id> [--git-dir <path>] [--reproduced] [--by <identity>] [--dataset <dir>]
+cd services/platform-go
+go run . confirm --id <entry-id> [--git-dir <path>] [--reproduced] [--by <identity>] [--dataset <dir>]
 ```
 
 An entry becomes `confirmed` (with `confirmed_at` and `confirmed_by`) when
 either:
 
-- **(a)** a follow-up fix commit on the same branch touches the same file
-  at the recorded line. The check runs against a local git clone:
+- **(a)** a follow-up fix commit on the same line of history touches the
+  same file at the recorded line. The check runs against a local git clone:
   `--git-dir` (or `VERIFORGE_EVAL_GIT_DIR`) must contain the entry's
-  repository history, including the PR branch. It looks for commits after
-  the entry's commit (reachable from any ref) that change the entry's file
-  with a hunk covering the recorded line; or
+  repository history, including the PR branch. It looks for commits that
+  descend from the entry's commit (reachable from any ref, so open PR
+  branches count) and change the entry's file with a hunk covering the
+  recorded line; intervening commits that shift the line are tracked, so a
+  fix at the defect's moved location still confirms and an unrelated edit
+  at the old location does not; or
 - **(b)** `--reproduced` is passed: the failure was reproduced in a sandbox
   (a manual flag for now).
 
@@ -101,7 +110,8 @@ exists). The closed vocabulary is in
 `contracts/eval-dataset-entry.schema.json`.
 
 ```
-go run ./services/platform-go replay [--dataset <dir>] [--analyze-url <url>] [--include-candidates] [--out <file>] [--timeout <duration>]
+cd services/platform-go
+go run . replay [--dataset <dir>] [--analyze-url <url>] [--include-candidates] [--out <file>] [--timeout <duration>]
 ```
 
 Replay reads the dataset from `VERIFORGE_EVAL_DATASET_DIR` (default
@@ -121,7 +131,12 @@ usable excerpt (for example PR-level comments) are skipped and listed.
 - The verdict per entry is `caught` when the current pipeline returns a
   finding on the entry's file at (or within a few lines of) the recorded
   defect line, `missed` otherwise, and `error` when the analyze call fails
-  (the entry is reported as errored, not silently skipped).
+  or the job never reaches analysis, for example an entry whose excerpt
+  fails review job admission (the entry is reported as errored, not
+  silently skipped). The pipeline numbers the replayed excerpt from its
+  own first line; when the stored excerpt starts mid-file, its
+  `start_line` offset translates pipeline finding lines back to file
+  coordinates before matching.
 - The output is a human-readable summary (catch rate by language, by defect
   pattern, by entry kind, overall, plus per-entry verdicts with the matching
   finding) and a machine-readable JSON report (default `replay-report.json`,
@@ -142,9 +157,11 @@ To feed the bug bank from a canary repository:
    - Content type: `application/json`
    - Secret: set the same value as `VERIFORGE_GITHUB_WEBHOOK_SECRET` on the
      platform deployment
-   - Events: `Pull requests` (covers `pull_request` and
-     `pull_request_review_comment`), `Issue comments` (covers
-     `issue_comment`), and `Check runs` (optional).
+   - Events: `Pull requests` (covers `pull_request`), `Pull request review
+     comments` (covers `pull_request_review_comment`; GitHub lists it as a
+     separate subscription, so selecting `Pull requests` alone is not
+     enough), `Issue comments` (covers `issue_comment`), and `Check runs`
+     (optional).
 2. Add the canary repository to `VERIFORGE_GITHUB_ALLOWED_REPOSITORIES` and
    keep `VERIFORGE_GITHUB_WEBHOOK_TENANT` configured for job admission.
 3. Ensure the dataset volume mount is in place so recorded entries persist.

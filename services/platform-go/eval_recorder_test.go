@@ -297,3 +297,134 @@ func TestWebhookCommentOutsideAllowlistIsForbidden(t *testing.T) {
 		t.Fatalf("status = %d; want 403 for a repository outside the allowlist", rec.Code)
 	}
 }
+
+const leftSideCommentPayload = `{"repository":{"full_name":"org/repo"},"action":"created","pull_request":{"number":7,"head":{"sha":"abcdef1234567"}},"comment":{"id":9101,"path":"tool/main.go","line":3,"side":"LEFT","original_side":"LEFT","diff_hunk":"@@ -1,3 +1,3 @@\n func dummy() {\n-  os.Chdir(name)\n+  if err := os.Chdir(name); err != nil {\n","body":"The Chdir error is unchecked, so a missing directory is silently ignored.","user":{"login":"coderabbitai[bot]"}}}`
+
+func TestWebhookSkipsLeftSideComment(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n\nfunc dummy() {\n\tos.Chdir(\"x\")\n}\n"}}
+	o := reviewedHead(t, "org/repo", "abcdef1234567", 7, nil, contents)
+	recorder, _ := newTestRecorder(t, o)
+	handler := commentWebhookHandler(t, o, recorder)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, signedCommentRequest(t, "pull_request_review_comment", "delivery-left-1", leftSideCommentPayload))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	listing, err := recorder.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 0 {
+		t.Fatalf("entries = %d; want 0 (left-side lines cannot be mapped to the reviewed source)", len(listing.Entries))
+	}
+}
+
+func TestWebhookRecordsExcerptFromDiffHunkWhenJobHasNoContents(t *testing.T) {
+	// Native GitHub review jobs carry no contents, so the diff hunk is the
+	// only source for a replayable excerpt.
+	o := reviewedHead(t, "org/repo", "abcdef1234567", 7, nil, nil)
+	recorder, _ := newTestRecorder(t, o)
+	handler := commentWebhookHandler(t, o, recorder)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, signedCommentRequest(t, "pull_request_review_comment", "delivery-hunk-1", reviewCommentPayload))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var response map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := recorder.store.Get(response["id"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(entry.FileContext.Excerpt, "if err := os.Chdir(name)") {
+		t.Fatalf("excerpt not reconstructed from the diff hunk: %q", entry.FileContext.Excerpt)
+	}
+	if entry.FileContext.StartLine != 1 {
+		t.Fatalf("start line = %d; want 1 (hunk new-side start)", entry.FileContext.StartLine)
+	}
+}
+
+const originalCommitCommentPayload = `{"repository":{"full_name":"org/repo"},"action":"created","pull_request":{"number":7,"head":{"sha":"abcdef1234567"}},"comment":{"id":9301,"path":"tool/main.go","line":4,"original_line":3,"commit_id":"abcdef1234567","original_commit_id":"1111111234567","diff_hunk":"@@ -1,3 +1,3 @@\n func dummy() {\n-  os.Chdir(name)\n+  if err := os.Chdir(name); err != nil {\n","body":"The Chdir error is unchecked, so a missing directory is silently ignored.","user":{"login":"coderabbitai[bot]"}}}`
+
+func TestWebhookRecordsCommentOnOriginalCommitWhenHeadMovedOn(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n\nfunc dummy() {\n\tos.Chdir(\"x\")\n}\n"}}
+	// The report exists only for the commit the comment was made on; the PR
+	// head has already moved to a newer, unreviewed sha.
+	o := reviewedHead(t, "org/repo", "1111111234567", 7, nil, contents)
+	recorder, _ := newTestRecorder(t, o)
+	handler := commentWebhookHandler(t, o, recorder)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, signedCommentRequest(t, "pull_request_review_comment", "delivery-original-1", originalCommitCommentPayload))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var response map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := recorder.store.Get(response["id"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.CommitSHA != "1111111234567" {
+		t.Fatalf("entry commit = %q; want the comment's original commit", entry.CommitSHA)
+	}
+	if entry.ComparatorFinding.Line != 3 {
+		t.Fatalf("entry line = %d; want the comment's original line", entry.ComparatorFinding.Line)
+	}
+}
+
+func TestWebhookIssueCommentRedeliveryAfterLaterHeadStaysOneEntry(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n"}}
+	o := reviewedHead(t, "org/repo", "abcdef1234567", 7, nil, contents)
+	recorder, _ := newTestRecorder(t, o)
+	handler := commentWebhookHandler(t, o, recorder)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, signedCommentRequest(t, "issue_comment", "delivery-issue-3", issueCommentPayload))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	first, err := recorder.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Entries) != 1 {
+		t.Fatalf("entries = %d; want 1", len(first.Entries))
+	}
+	entryID := first.Entries[0].ID
+
+	// A newer head on the same PR also completes a report.
+	pr := 7
+	job := ReviewJob{JobID: "github:pull_request:delivery-2", Repository: "org/repo", CommitSHA: "bbbbbbb2345678", Mode: "review", PullRequest: &pr, Contents: contents}
+	if _, _, err := o.Submit(job, "key-2"); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("second job not claimed")
+	}
+	if err := o.completeClaimed(claimed, nil, "reviewed"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Redelivering the same comment must map to the same entry, not a new
+	// candidate against the newer head.
+	replay := httptest.NewRecorder()
+	handler.ServeHTTP(replay, signedCommentRequest(t, "issue_comment", "delivery-issue-3-redelivered", issueCommentPayload))
+	if replay.Code != http.StatusOK {
+		t.Fatalf("redelivery status = %d, body = %s", replay.Code, replay.Body.String())
+	}
+	listing, err := recorder.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 1 || listing.Entries[0].ID != entryID {
+		t.Fatalf("entries after redelivery = %#v; want the single original entry %s", listing.Entries, entryID)
+	}
+}

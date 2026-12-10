@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,33 +35,24 @@ func comparatorAuthorsFromEnv(getenv func(string) string) map[string]bool {
 	return authors
 }
 
-// evalWebhookConfigFromEnv builds the webhook config with the comparator
-// comment recorder attached. Recording is enabled whenever the dataset
-// directory resolves, which is always; a store that cannot be written
-// surfaces as a retryable 503 per delivery.
-func evalWebhookConfigFromEnv(o *Orchestrator) GitHubWebhookConfig {
-	config := githubWebhookConfigFromEnv()
-	config.Recorder = newEvalRecorderFromEnv(o)
-	return config
-}
-
 // evalRecorder turns comparator review comments on reviewed heads into
 // bug-bank candidate entries. It never submits review jobs and never
 // consumes tenant quota; its only effect is a dataset file write.
 type evalRecorder struct {
 	store        *eval.Store
 	orchestrator *Orchestrator
+	tenant       string
 	authors      map[string]bool
 	clock        func() time.Time
 }
 
-func newEvalRecorderFromEnv(o *Orchestrator) *evalRecorder {
+func newEvalRecorderFromEnv(o *Orchestrator, tenant string) *evalRecorder {
 	store, err := eval.NewStore(eval.DatasetDirFromEnv(os.Getenv))
 	if err != nil {
 		log.Printf("veriforge platform: eval dataset recording disabled: %s", sanitizeForLog(err.Error()))
 		return nil
 	}
-	return &evalRecorder{store: store, orchestrator: o, authors: comparatorAuthorsFromEnv(os.Getenv), clock: func() time.Time { return time.Now().UTC() }}
+	return &evalRecorder{store: store, orchestrator: o, tenant: strings.TrimSpace(tenant), authors: comparatorAuthorsFromEnv(os.Getenv), clock: func() time.Time { return time.Now().UTC() }}
 }
 
 // headReport is the pipeline outcome for one reviewed head, used both to
@@ -75,14 +68,19 @@ type headReport struct {
 	updatedAt   time.Time
 }
 
-// reportForHead returns the newest pipeline report for repository at
-// commitSHA. A queued or running job is not a report yet, so it does not
-// count: recording waits for the completed outcome.
-func (o *Orchestrator) reportForHead(repository, commitSHA string) (headReport, bool) {
+// reportForHead returns the newest pipeline report owned by tenant for
+// repository at commitSHA. A queued or running job is not a report yet, so
+// it does not count: recording waits for the completed outcome. The tenant
+// filter keeps one deployment's bug bank from mixing in reports submitted
+// under other tenants for the same repository and head.
+func (o *Orchestrator) reportForHead(tenant, repository, commitSHA string) (headReport, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	var best *reviewRecord
-	for _, r := range o.jobs {
+	for id, r := range o.jobs {
+		if tenant != "" && o.owners[id] != tenant {
+			continue
+		}
 		if r.job.Repository != repository || r.job.CommitSHA != commitSHA {
 			continue
 		}
@@ -107,14 +105,17 @@ func (o *Orchestrator) reportForHead(repository, commitSHA string) (headReport, 
 	}, true
 }
 
-// reportForPullRequest returns the newest pipeline report for the latest
-// head reviewed on a pull request. It backs issue_comment recording, where
-// the payload carries no head sha of its own.
-func (o *Orchestrator) reportForPullRequest(repository string, prNumber int) (headReport, bool) {
+// reportForPullRequest returns the newest tenant-owned pipeline report for
+// the latest head reviewed on a pull request. It backs issue_comment
+// recording, where the payload carries no head sha of its own.
+func (o *Orchestrator) reportForPullRequest(tenant, repository string, prNumber int) (headReport, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	var best *reviewRecord
-	for _, r := range o.jobs {
+	for id, r := range o.jobs {
+		if tenant != "" && o.owners[id] != tenant {
+			continue
+		}
 		if r.job.Repository != repository || r.job.PullRequest == nil || *r.job.PullRequest != prNumber {
 			continue
 		}
@@ -151,6 +152,9 @@ type githubCommentEvent struct {
 	Path       string
 	Line       int
 	DiffHunk   string
+	// Side is the diff side the comment anchors to: RIGHT lines exist in
+	// the reviewed (new) source, LEFT lines only in the pre-image.
+	Side string
 	// HasLocation is false for issue comments, which carry no file, line, or
 	// diff hunk.
 	HasLocation bool
@@ -168,12 +172,18 @@ type githubReviewCommentPayload struct {
 		} `json:"head"`
 	} `json:"pull_request"`
 	Comment *struct {
-		ID       int64  `json:"id"`
-		Path     string `json:"path"`
-		Line     *int   `json:"line"`
-		DiffHunk string `json:"diff_hunk"`
-		Body     string `json:"body"`
-		User     struct {
+		ID               int64  `json:"id"`
+		Path             string `json:"path"`
+		Line             *int   `json:"line"`
+		OriginalLine     *int   `json:"original_line"`
+		Side             string `json:"side"`
+		OriginalSide     string `json:"original_side"`
+		CommitID         string `json:"commit_id"`
+		OriginalCommitID string `json:"original_commit_id"`
+		DiffHunk         string `json:"diff_hunk"`
+		OriginalDiffHunk string `json:"original_diff_hunk"`
+		Body             string `json:"body"`
+		User             struct {
 			Login string `json:"login"`
 		} `json:"user"`
 	} `json:"comment"`
@@ -201,6 +211,8 @@ type githubIssueCommentPayload struct {
 
 // parseReviewCommentEvent maps a pull_request_review_comment delivery. Only
 // "created" comments carry a new finding; edits and deletes are ignored.
+// GitHub can re-anchor a comment to a newer commit, so the original
+// commit and line are authoritative for where the finding was made.
 func parseReviewCommentEvent(body []byte) (githubCommentEvent, error) {
 	var payload githubReviewCommentPayload
 	if err := json.Unmarshal(body, &payload); err != nil {
@@ -212,27 +224,49 @@ func parseReviewCommentEvent(body []byte) (githubCommentEvent, error) {
 	if payload.Action != "created" {
 		return githubCommentEvent{}, errors.New("unsupported review comment action")
 	}
-	if payload.PullRequest == nil || payload.PullRequest.Number < 1 || payload.PullRequest.Head.SHA == "" {
-		return githubCommentEvent{}, errors.New("review comment pull request and head sha are required")
+	if payload.PullRequest == nil || payload.PullRequest.Number < 1 {
+		return githubCommentEvent{}, errors.New("review comment pull request is required")
 	}
 	if payload.Comment == nil || payload.Comment.ID < 1 || strings.TrimSpace(payload.Comment.User.Login) == "" {
 		return githubCommentEvent{}, errors.New("review comment id and author are required")
 	}
-	event := githubCommentEvent{
+	sha := payload.Comment.OriginalCommitID
+	if sha == "" {
+		sha = payload.Comment.CommitID
+	}
+	if sha == "" && payload.PullRequest != nil {
+		sha = payload.PullRequest.Head.SHA
+	}
+	if sha == "" {
+		return githubCommentEvent{}, errors.New("review comment commit is required")
+	}
+	line := 0
+	if payload.Comment.OriginalLine != nil {
+		line = *payload.Comment.OriginalLine
+	} else if payload.Comment.Line != nil {
+		line = *payload.Comment.Line
+	}
+	hunk := payload.Comment.OriginalDiffHunk
+	if hunk == "" {
+		hunk = payload.Comment.DiffHunk
+	}
+	side := payload.Comment.OriginalSide
+	if side == "" {
+		side = payload.Comment.Side
+	}
+	return githubCommentEvent{
 		Repository:  payload.Repository.FullName,
 		PRNumber:    payload.PullRequest.Number,
-		HeadSHA:     payload.PullRequest.Head.SHA,
+		HeadSHA:     sha,
 		CommentID:   payload.Comment.ID,
 		Author:      payload.Comment.User.Login,
 		Body:        payload.Comment.Body,
 		Path:        payload.Comment.Path,
-		DiffHunk:    payload.Comment.DiffHunk,
+		Line:        line,
+		DiffHunk:    hunk,
+		Side:        side,
 		HasLocation: true,
-	}
-	if payload.Comment.Line != nil {
-		event.Line = *payload.Comment.Line
-	}
-	return event, nil
+	}, nil
 }
 
 // parseIssueCommentEvent maps an issue_comment delivery. Comments outside
@@ -276,25 +310,39 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 	if !r.authors[event.Author] {
 		return ignored("comment author is not a configured comparator")
 	}
+	// LEFT-side comments anchor pre-image lines, which the reviewed
+	// (new-side) source cannot map; recording them would store the wrong
+	// location, so they are skipped.
+	if event.Side == "LEFT" {
+		return ignored("comment is on the left side of the diff")
+	}
 	var report headReport
 	var headSHA string
+	var idHeadSHA string
 	if event.HasLocation {
-		reported, ok := r.orchestrator.reportForHead(event.Repository, event.HeadSHA)
+		reported, ok := r.orchestrator.reportForHead(r.tenant, event.Repository, event.HeadSHA)
 		if !ok {
 			return ignored("no pipeline report for this head")
 		}
 		report = reported
 		headSHA = event.HeadSHA
+		// The id derives from the comment's own identity, so a GitHub
+		// redelivery maps to the same entry.
+		idHeadSHA = event.HeadSHA
 		if findingCovers(report.findings, event.Path, event.Line) {
 			return ignored("pipeline reported a finding at this location")
 		}
 	} else {
-		reported, ok := r.orchestrator.reportForPullRequest(event.Repository, event.PRNumber)
+		reported, ok := r.orchestrator.reportForPullRequest(r.tenant, event.Repository, event.PRNumber)
 		if !ok {
 			return ignored("no pipeline report for this pull request")
 		}
 		report = reported
 		headSHA = reported.commitSHA
+		// Without a location there is no stable head in the payload; the id
+		// uses the immutable comment identity so a redelivery after a newer
+		// head cannot write a duplicate candidate.
+		idHeadSHA = ""
 		// Without file and line the overlap cannot be checked; a report with
 		// findings makes duplication plausible, so the comment is skipped.
 		if len(report.findings) > 0 {
@@ -305,19 +353,28 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 	if !ok {
 		return ignored("comment does not map to a supported language")
 	}
-	entry, err := r.buildEntry(event, report, headSHA, language)
+	entry, err := r.buildEntry(event, report, headSHA, idHeadSHA, language)
 	if err != nil {
 		log.Printf("veriforge platform: could not build eval entry for comment %d: %s", event.CommentID, sanitizeForLog(err.Error()))
 		return ignored("comment could not be recorded")
 	}
 	if r.store.Exists(entry.ID) {
+		// File existence alone does not prove the first write's directory
+		// sync completed; acknowledge the redelivery only after the
+		// durability barrier. GitHub does not retry failed deliveries
+		// automatically, so a lost sync would otherwise stay lost silently.
+		if err := r.store.Confirm(); err != nil {
+			log.Printf("veriforge platform: could not confirm dataset entry %s: %s", entry.ID, sanitizeForLog(err.Error()))
+			return recordOutcome{status: http.StatusServiceUnavailable, body: map[string]string{"status": "error", "reason": "eval dataset store is unavailable"}}
+		}
 		return recordOutcome{status: http.StatusOK, body: map[string]string{"status": "ignored", "reason": "entry already recorded", "id": entry.ID}}
 	}
 	if err := r.store.Put(entry); err != nil {
 		if strings.Contains(err.Error(), "already exists") {
 			return recordOutcome{status: http.StatusOK, body: map[string]string{"status": "ignored", "reason": "entry already recorded", "id": entry.ID}}
 		}
-		// A store failure is retryable: GitHub redelivers on 5xx.
+		// GitHub marks a 5xx delivery as failed and offers manual
+		// redelivery; it does not retry automatically.
 		log.Printf("veriforge platform: could not record eval entry for comment %d: %s", event.CommentID, sanitizeForLog(err.Error()))
 		return recordOutcome{status: http.StatusServiceUnavailable, body: map[string]string{"status": "error", "reason": "eval dataset store is unavailable"}}
 	}
@@ -330,7 +387,8 @@ func ignored(reason string) recordOutcome {
 }
 
 // languageFor resolves the entry language. Review comments carry a path; for
-// issue comments the language is inferred from the reviewed contents.
+// issue comments the language is inferred from the reviewed contents, which
+// requires a contents-bearing report.
 func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) (string, bool) {
 	if event.Path != "" {
 		return eval.LanguageFromPath(event.Path)
@@ -338,6 +396,15 @@ func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) 
 	counts := make(map[string]int)
 	for _, item := range report.contents {
 		if language, ok := eval.LanguageFromPath(item.Path); ok {
+			counts[language]++
+		}
+	}
+	// Webhook-created jobs carry no contents, so a PR-level comment on a
+	// webhook-reviewed head has no report paths to infer from. The comment
+	// body itself is the last language signal; the affected file is usually
+	// named there.
+	for _, path := range sourcePathInText.FindAllString(event.Body, -1) {
+		if language, ok := eval.LanguageFromPath(path); ok {
 			counts[language]++
 		}
 	}
@@ -353,15 +420,16 @@ func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) 
 	return best, true
 }
 
-func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, language string) (eval.Entry, error) {
+func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language string) (eval.Entry, error) {
 	if len(headSHA) < 7 {
 		return eval.Entry{}, errors.New("head sha is required")
 	}
-	id := eval.EntryID(event.Repository, headSHA, event.Path, event.Line, event.CommentID, event.Author)
+	id := eval.EntryID(event.Repository, idHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
 	findings := make([]eval.Finding, 0, len(report.findings))
 	for _, f := range report.findings {
 		findings = append(findings, eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence})
 	}
+	excerpt, startLine := excerptAround(report.contents, event)
 	entry := eval.Entry{
 		Version:       eval.EntryVersion,
 		ID:            id,
@@ -374,7 +442,7 @@ func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, h
 		DefectPattern: eval.InferDefectPattern(event.Body),
 		Status:        eval.StatusCandidate,
 		DiffHunk:      event.DiffHunk,
-		FileContext:   eval.FileContext{Path: event.Path, Excerpt: excerptAround(report.contents, event.Path, event.Line)},
+		FileContext:   eval.FileContext{Path: event.Path, Excerpt: excerpt, StartLine: startLine},
 		VeriforgeReport: eval.VeriforgeReport{
 			Reference:   report.jobID,
 			JobID:       report.jobID,
@@ -400,29 +468,35 @@ func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, h
 	return entry, nil
 }
 
-// excerptAround returns the source lines around a comment location from the
-// reviewed contents, so the entry carries the code the pipeline actually
-// saw. Contents may have been pruned by retention; the diff hunk keeps the
-// entry usable then.
-func excerptAround(contents []ReviewContentItem, path string, line int) string {
-	if path == "" {
-		return ""
+// excerptAround returns the replayable buggy code around the comment
+// location with the 1-based file line it starts at. The reviewed job
+// contents are the preferred source; webhook-created jobs carry no
+// contents, so the diff hunk's new side (the commented lines) reconstructs
+// the excerpt instead.
+func excerptAround(contents []ReviewContentItem, event githubCommentEvent) (string, int) {
+	if event.Path == "" {
+		return "", 0
 	}
 	for _, item := range contents {
-		if item.Path != path {
+		if item.Path != event.Path {
 			continue
 		}
-		return excerptFromContent(item.Content, line)
+		return excerptFromContent(item.Content, event.Line)
 	}
-	return ""
+	if event.DiffHunk != "" {
+		return excerptFromDiffHunk(event.DiffHunk)
+	}
+	return "", 0
 }
 
 // excerptFromContent returns up to 21 lines of content centred on line
-// (1-based); a non-positive line keeps the first 21 lines.
-func excerptFromContent(content string, line int) string {
+// (1-based) plus the file line the excerpt starts at. A non-positive line
+// keeps the first lines. A line past the end of the content keeps the last
+// lines, never slicing out of range.
+func excerptFromContent(content string, line int) (string, int) {
 	lines := strings.Split(content, "\n")
 	if len(lines) == 0 {
-		return ""
+		return "", 0
 	}
 	const window = 10
 	start := 0
@@ -430,13 +504,59 @@ func excerptFromContent(content string, line int) string {
 		if start = line - 1 - window; start < 0 {
 			start = 0
 		}
+		if start > len(lines)-1 {
+			start = len(lines) - 1
+		}
 	}
 	end := start + 2*window + 1
 	if end > len(lines) {
 		end = len(lines)
 	}
-	return strings.Join(lines[start:end], "\n")
+	return strings.Join(lines[start:end], "\n"), start + 1
 }
+
+// excerptFromDiffHunk reconstructs the commented (new-side) source from a
+// GitHub diff hunk: context lines and added lines, in order, skipping
+// removed lines. The hunk header's new-side start gives the file line the
+// excerpt starts at.
+func excerptFromDiffHunk(hunk string) (string, int) {
+	var out []string
+	startLine := 0
+	for i, raw := range strings.Split(strings.TrimSuffix(hunk, "\n"), "\n") {
+		if i == 0 {
+			if matches := diffHunkStart.FindStringSubmatch(raw); matches != nil {
+				startLine, _ = strconv.Atoi(matches[1])
+			}
+			continue
+		}
+		switch {
+		case strings.HasPrefix(raw, "+"):
+			out = append(out, strings.TrimPrefix(raw, "+"))
+		case strings.HasPrefix(raw, " "):
+			out = append(out, strings.TrimPrefix(raw, " "))
+		case strings.HasPrefix(raw, "-"):
+			// removed lines are not part of the commented revision
+		case strings.HasPrefix(raw, "\\"):
+			// "\ No newline at end of file" is hunk metadata, not source
+		default:
+			out = append(out, raw)
+		}
+	}
+	if len(out) == 0 {
+		return "", 0
+	}
+	if startLine < 1 {
+		startLine = 1
+	}
+	return strings.Join(out, "\n"), startLine
+}
+
+// diffHunkStart matches the new-side start of a GitHub diff hunk header.
+var diffHunkStart = regexp.MustCompile(`@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
+
+// sourcePathInText finds source file paths mentioned in comment text, for
+// example services/tool/main.go or src/lib.rs.
+var sourcePathInText = regexp.MustCompile(`[\w./-]+\.(?:go|rs|ts|tsx|py|gno)\b`)
 
 // findingCovers reports whether a pipeline finding already points at the
 // comment's file and line, meaning the comparator comment is not a miss.
@@ -457,7 +577,9 @@ func findingCovers(findings []ReviewFinding, path string, line int) bool {
 }
 
 // sameReviewFile matches a finding file against a comment path, accepting
-// the relative-path variations the model may produce.
+// the relative-path variations the model may produce. Basename-equal paths
+// in different directories are a deliberate leniency trade-off: rejecting
+// them would drop valid matches when the model reports a bare file name.
 func sameReviewFile(findingFile, commentPath string) bool {
 	findingFile = strings.TrimSpace(findingFile)
 	commentPath = strings.TrimSpace(commentPath)
@@ -468,4 +590,14 @@ func sameReviewFile(findingFile, commentPath string) bool {
 		return true
 	}
 	return strings.HasSuffix("/"+findingFile, "/"+commentPath) || strings.HasSuffix("/"+commentPath, "/"+findingFile)
+}
+
+// evalWebhookConfigFromEnv builds the webhook config with the comparator
+// comment recorder attached. Recording is enabled whenever the dataset
+// directory resolves, which is always; a store that cannot be written
+// surfaces as a retryable 503 per delivery.
+func evalWebhookConfigFromEnv(o *Orchestrator) GitHubWebhookConfig {
+	config := githubWebhookConfigFromEnv()
+	config.Recorder = newEvalRecorderFromEnv(o, config.TenantID)
+	return config
 }
