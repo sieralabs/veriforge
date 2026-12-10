@@ -1239,40 +1239,45 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
             search = position + marker.len();
         }
     }
-    for marker in PATH_SINK_CONSTRUCTION_MARKERS {
-        let Some(position) = code.find(marker) else {
-            continue;
-        };
-        // A constructor nested in another sink's selected path operand is
-        // already analyzed with that sink. Elsewhere in the statement it is an
-        // independent construction and must not disappear merely because an
-        // unrelated fixed-path write was also recognized.
-        if sinks
-            .iter()
-            .any(|sink| position >= sink.operand_start && position < sink.operand_end)
-        {
-            continue;
+    let transform_spans = transform_call_spans(code);
+    'construction_markers: for marker in PATH_SINK_CONSTRUCTION_MARKERS {
+        let mut search = 0;
+        while !truncated {
+            let Some(position) = code[search..].find(marker).map(|offset| offset + search) else {
+                break;
+            };
+            search = position + marker.len();
+            // A constructor nested in another sink's selected path operand is
+            // already analyzed with that sink. A constructor used as the
+            // receiver of a recognized canonicalization is represented by the
+            // transformed assignment result rather than as a separate concern.
+            if sinks
+                .iter()
+                .any(|sink| position >= sink.operand_start && position < sink.operand_end)
+                || transform_spans
+                    .iter()
+                    .any(|&(start, end)| position >= start && position < end)
+            {
+                continue;
+            }
+            if !sink_candidate_within_budget(&mut candidates) {
+                truncated = true;
+                break 'construction_markers;
+            }
+            let open_index = position + marker.len() - 1;
+            truncated |= !push_sink_limited(
+                &mut sinks,
+                call_sink(
+                    code,
+                    raw,
+                    marker,
+                    open_index,
+                    "medium",
+                    "construction",
+                    python,
+                ),
+            );
         }
-        if truncated {
-            break;
-        }
-        if !sink_candidate_within_budget(&mut candidates) {
-            truncated = true;
-            break;
-        }
-        let open_index = position + marker.len() - 1;
-        truncated |= !push_sink_limited(
-            &mut sinks,
-            call_sink(
-                code,
-                raw,
-                marker,
-                open_index,
-                "medium",
-                "construction",
-                python,
-            ),
-        );
     }
     (sinks, truncated)
 }
@@ -4385,6 +4390,28 @@ mod tests {
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
+
+        // Skipping a nested first constructor must not stop the search before
+        // a later independent constructor in the same statement.
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nfs.writeFileSync(Path::new(\"fixed\"), data), Path::new(path);\n";
+        let findings = scan_path_traversal(source);
+        assert!(
+            findings.iter().any(|finding| {
+                finding.line == 3
+                    && finding.severity == "medium"
+                    && finding.message.contains("construction")
+            }),
+            "{findings:?}"
+        );
+
+        // A constructor that is canonicalized in place is represented by the
+        // transformed assignment result rather than as a separate medium hit.
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst clean = Path::new(path).canonicalize()?;\nfs.writeFileSync(clean, data);\n";
+        let findings = scan_path_traversal(source);
+        assert!(
+            !findings.iter().any(|finding| finding.severity == "medium"),
+            "{findings:?}"
+        );
     }
 
     #[test]
