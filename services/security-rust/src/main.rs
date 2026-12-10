@@ -630,7 +630,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str());
         if opens_conditional_block {
             block_indent = Some(indent);
-            inline_suite_indent = code.trim_end().ends_with(';').then_some(indent);
+            inline_suite_indent = (python && code.trim_end().ends_with(';')).then_some(indent);
         } else if block_indent.is_some_and(|indentation| indent <= indentation) {
             block_indent = None;
         }
@@ -4682,6 +4682,12 @@ mod tests {
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].line, 2);
+
+        // JavaScript control statements do not use Python's inline-suite
+        // conditional ownership after a semicolon.
+        let source = "function save(path) {\n    if (ok) noop(); path = \"fixed\"\n    fs.writeFileSync(path, data);\n}\n";
+        let findings = scan_path_traversal(source);
+        assert!(findings.is_empty(), "{findings:?}");
     }
 
     #[test]
