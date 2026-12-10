@@ -1518,7 +1518,8 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
     let mut index = 0;
     let mut fstring_stack: Vec<(u8, bool, usize)> = Vec::new();
     // One (in_format_spec, bracket_depth) frame per open replacement field;
-    // shared across nested f-strings because their fields nest.
+    // shared across nested f-strings because their fields nest. Dict and
+    // set braces inside an expression count toward bracket_depth.
     let mut field_frames: Vec<(bool, usize)> = Vec::new();
     while index < bytes.len() {
         let byte = bytes[index];
@@ -1771,32 +1772,41 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     // Replacement-field expressions are executable code and
                     // stay visible. Literal format-specification text is not
                     // code and gets masked; replacement fields inside a
-                    // specification are code again.
-                    if field_frames.last().is_some_and(|frame| frame.0)
-                        && byte != b'{'
-                        && byte != b'}'
-                    {
-                        masked.push(if byte == b'\n' { byte } else { b' ' });
-                        uncommented.push(byte);
-                        index += 1;
-                        continue;
-                    }
-                    if byte == b'{' {
-                        expr_depth += 1;
-                        field_frames.push((false, 0));
-                    } else if byte == b'}' {
-                        expr_depth -= 1;
-                        field_frames.pop();
-                        if expr_depth == 0 {
-                            in_expr = false;
+                    // specification are code again. Braces inside an
+                    // expression belong to dict or set literals, so they
+                    // count as brackets and never open a field.
+                    if field_frames.last().is_some_and(|frame| frame.0) {
+                        if byte == b'{' {
+                            expr_depth += 1;
+                            field_frames.push((false, 0));
+                        } else if byte == b'}' {
+                            expr_depth -= 1;
+                            field_frames.pop();
+                            if expr_depth == 0 {
+                                in_expr = false;
+                            }
+                        } else {
+                            masked.push(if byte == b'\n' { byte } else { b' ' });
+                            uncommented.push(byte);
+                            index += 1;
+                            continue;
                         }
-                    } else if byte == b'(' || byte == b'[' {
+                    } else if byte == b'{' || byte == b'(' || byte == b'[' {
                         if let Some(frame) = field_frames.last_mut() {
                             frame.1 += 1;
                         }
-                    } else if byte == b')' || byte == b']' {
-                        if let Some(frame) = field_frames.last_mut() {
-                            frame.1 = frame.1.saturating_sub(1);
+                    } else if byte == b'}' || byte == b')' || byte == b']' {
+                        let closes_bracket = field_frames.last().is_some_and(|frame| frame.1 > 0);
+                        if closes_bracket {
+                            if let Some(frame) = field_frames.last_mut() {
+                                frame.1 -= 1;
+                            }
+                        } else {
+                            expr_depth -= 1;
+                            field_frames.pop();
+                            if expr_depth == 0 {
+                                in_expr = false;
+                            }
                         }
                     } else if byte == b':' && field_frames.last().is_some_and(|frame| frame.1 == 0)
                     {
@@ -2683,6 +2693,14 @@ mod tests {
         // Colons inside brackets are expressions, not specifications.
         let source = "def f(items):\n    banner = f\"{items[0:2]}\"\n";
         assert!(scan_path_traversal(source).is_empty());
+
+        // Dict braces in a field are expression brackets; the value
+        // expression stays visible.
+        let source = "def f(path):\n    banner = f\"{ {'x': open(path, 'w')} }\"\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
     }
 
     #[test]
