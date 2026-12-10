@@ -583,7 +583,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 continue;
             }
             let (flow_operands, flow_raw_operands) =
-                blank_transformed_values(&call.operands, &call.raw_operands);
+                blank_transformed_values(call.operands, call.raw_operands);
             let sink_line = line_number
                 + masked[start..start + call.marker_offset]
                     .bytes()
@@ -703,11 +703,11 @@ fn statement_kind(code: &str) -> StatementKind {
     StatementKind::Other
 }
 
-struct SinkCall {
+struct SinkCall<'a> {
     severity: &'static str,
     operation: &'static str,
-    operands: String,
-    raw_operands: String,
+    operands: &'a str,
+    raw_operands: &'a str,
     marker_offset: usize,
     operand_start: usize,
     operand_end: usize,
@@ -718,7 +718,7 @@ struct SinkCall {
 // offsets remain stable for nested sinks in the same statement. Merely using a
 // sanitizer elsewhere in the right-hand side is not enough: the returned value
 // itself must be produced by the transform.
-fn transform_marked_outside_sink_operands(code: &str, sinks: &[SinkCall]) -> bool {
+fn transform_marked_outside_sink_operands(code: &str, sinks: &[SinkCall<'_>]) -> bool {
     let mut outside = code.as_bytes().to_vec();
     for call in sinks {
         for byte in &mut outside[call.operand_start..call.operand_end] {
@@ -976,16 +976,8 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
         if finish <= start {
             return false;
         }
-        if let Some(close) = simple_transform_close {
-            if close < finish {
-                let mut after = close + 1;
-                while after < finish && bytes[after].is_ascii_whitespace() {
-                    after += 1;
-                }
-                if after >= finish {
-                    return true;
-                }
-            }
+        if simple_transform_close.is_some_and(|close| close + 1 == finish) {
+            return true;
         }
         if bytes[finish - 1] != b')' {
             return false;
@@ -1030,7 +1022,21 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
             return false;
         }
         let (chain_start, _) = receiver_bounds(expression, callee_start);
-        return chain_start == expression_start;
+        if chain_start == expression_start {
+            return true;
+        }
+        // Whitespace may separate a leading unary borrow or dereference from
+        // its receiver (`& path`). The receiver walk starts at the receiver,
+        // while the complete expression starts at that unary prefix.
+        let mut prefix = expression_start;
+        while prefix < chain_start {
+            if bytes[prefix].is_ascii_whitespace() || matches!(bytes[prefix], b'&' | b'*') {
+                prefix += 1;
+            } else {
+                return false;
+            }
+        }
+        return prefix == chain_start && chain_start > expression_start;
     }
     false
 }
@@ -1102,7 +1108,26 @@ fn blank_transformed_values(code: &str, aligned: &str) -> (String, String) {
     )
 }
 
-fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
+const MAX_SINK_CALLS_PER_STATEMENT: usize = 256;
+
+fn push_sink_limited<'a>(sinks: &mut Vec<SinkCall<'a>>, call: SinkCall<'a>) {
+    // Nested and repeated markers can overlap. Exact duplicates only repeat
+    // work. The count budget is checked before parsing a call and again here
+    // so adversarial nesting cannot add unbounded overlapping-operand work.
+    if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT
+        || sinks.iter().any(|existing| {
+            existing.severity == call.severity
+                && existing.operation == call.operation
+                && existing.operand_start == call.operand_start
+                && existing.operand_end == call.operand_end
+        })
+    {
+        return;
+    }
+    sinks.push(call);
+}
+
+fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> Vec<SinkCall<'a>> {
     // Every sink in the statement is evaluated, including calls nested inside
     // another sink's arguments, so a fixed-path write cannot hide a
     // user-controlled read (or vice versa) later in the same statement.
@@ -1110,24 +1135,34 @@ fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
     for marker in PATH_SINK_WRITE_MARKERS {
         let mut search = 0;
         while let Some(position) = code[search..].find(marker).map(|found| found + search) {
+            if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+                break;
+            }
             if !marker.ends_with('(') {
-                sinks.push(SinkCall {
-                    severity: "high",
-                    operation: "write",
-                    operands: code.to_owned(),
-                    raw_operands: raw.to_owned(),
-                    marker_offset: position,
-                    operand_start: 0,
-                    operand_end: code.len(),
-                });
+                push_sink_limited(
+                    &mut sinks,
+                    SinkCall {
+                        severity: "high",
+                        operation: "write",
+                        operands: code,
+                        raw_operands: raw,
+                        marker_offset: position,
+                        operand_start: 0,
+                        operand_end: code.len(),
+                    },
+                );
             } else {
                 let open_index = position + marker.len() - 1;
                 if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
-                    sinks.push(receiver_sink(code, raw, position, "high", "write"));
+                    push_sink_limited(
+                        &mut sinks,
+                        receiver_sink(code, raw, position, "high", "write"),
+                    );
                 } else {
-                    sinks.push(write_or_openfile_sink(
-                        code, raw, marker, open_index, python,
-                    ));
+                    push_sink_limited(
+                        &mut sinks,
+                        write_or_openfile_sink(code, raw, marker, open_index, python),
+                    );
                 }
             }
             search = position + marker.len();
@@ -1135,19 +1170,29 @@ fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
     }
     let mut search = 0;
     while let Some(open_index) = word_open_position_from(code, search) {
-        sinks.push(open_sink(code, raw, open_index, python));
+        if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+            break;
+        }
+        push_sink_limited(&mut sinks, open_sink(code, raw, open_index, python));
         search = open_index + 5;
     }
     for marker in PATH_SINK_READ_MARKERS {
         let mut search = 0;
         while let Some(position) = code[search..].find(marker).map(|found| found + search) {
+            if sinks.len() >= MAX_SINK_CALLS_PER_STATEMENT {
+                break;
+            }
             let open_index = position + marker.len() - 1;
             if METHOD_PATH_SINKS.contains(marker) && is_method_call(code, position) {
-                sinks.push(receiver_sink(code, raw, position, "medium", "read"));
+                push_sink_limited(
+                    &mut sinks,
+                    receiver_sink(code, raw, position, "medium", "read"),
+                );
             } else {
-                sinks.push(call_sink(
-                    code, raw, marker, open_index, "medium", "read", python,
-                ));
+                push_sink_limited(
+                    &mut sinks,
+                    call_sink(code, raw, marker, open_index, "medium", "read", python),
+                );
             }
             search = position + marker.len();
         }
@@ -1172,13 +1217,13 @@ fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
     sinks
 }
 
-fn write_or_openfile_sink(
-    code: &str,
-    raw: &str,
+fn write_or_openfile_sink<'a>(
+    code: &'a str,
+    raw: &'a str,
     marker: &str,
     open_index: usize,
     python: bool,
-) -> SinkCall {
+) -> SinkCall<'a> {
     if marker == "os.OpenFile(" {
         if let Some((start, end)) = group_bounds(code, open_index) {
             let flags = arg_bounds(code, start, end, !python)
@@ -1217,19 +1262,19 @@ fn is_method_call(code: &str, marker_start: usize) -> bool {
     index > 0 && bytes[index - 1] == b'.'
 }
 
-fn receiver_sink(
-    code: &str,
-    raw: &str,
+fn receiver_sink<'a>(
+    code: &'a str,
+    raw: &'a str,
     marker_start: usize,
     severity: &'static str,
     operation: &'static str,
-) -> SinkCall {
+) -> SinkCall<'a> {
     let (receiver_start, _) = receiver_bounds(code, marker_start);
     SinkCall {
         severity,
         operation,
-        operands: code[receiver_start..marker_start].to_owned(),
-        raw_operands: raw[receiver_start..marker_start].to_owned(),
+        operands: &code[receiver_start..marker_start],
+        raw_operands: &raw[receiver_start..marker_start],
         marker_offset: marker_start,
         operand_start: receiver_start,
         operand_end: marker_start,
@@ -1293,21 +1338,21 @@ fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
     (index, method_start)
 }
 
-fn call_sink(
-    code: &str,
-    raw: &str,
+fn call_sink<'a>(
+    code: &'a str,
+    raw: &'a str,
     marker: &str,
     open_index: usize,
     severity: &'static str,
     operation: &'static str,
     python: bool,
-) -> SinkCall {
+) -> SinkCall<'a> {
     let Some((start, end)) = group_bounds(code, open_index) else {
         return SinkCall {
             severity,
             operation,
-            operands: code.to_owned(),
-            raw_operands: raw.to_owned(),
+            operands: code,
+            raw_operands: raw,
             marker_offset: open_index + 1 - marker.len(),
             operand_start: 0,
             operand_end: code.len(),
@@ -1319,8 +1364,8 @@ fn call_sink(
         return SinkCall {
             severity,
             operation,
-            operands: String::new(),
-            raw_operands: String::new(),
+            operands: "",
+            raw_operands: "",
             marker_offset: open_index + 1 - marker.len(),
             operand_start: 0,
             operand_end: 0,
@@ -1329,21 +1374,21 @@ fn call_sink(
     SinkCall {
         severity,
         operation,
-        operands: code[operand_start..operand_end].to_owned(),
-        raw_operands: raw[operand_start..operand_end].to_owned(),
+        operands: &code[operand_start..operand_end],
+        raw_operands: &raw[operand_start..operand_end],
         marker_offset: open_index + 1 - marker.len(),
         operand_start,
         operand_end,
     }
 }
 
-fn open_sink(code: &str, raw: &str, open_index: usize, python: bool) -> SinkCall {
+fn open_sink<'a>(code: &'a str, raw: &'a str, open_index: usize, python: bool) -> SinkCall<'a> {
     let Some((start, end)) = group_bounds(code, open_index + 4) else {
         return SinkCall {
             severity: "medium",
             operation: "read",
-            operands: code.to_owned(),
-            raw_operands: raw.to_owned(),
+            operands: code,
+            raw_operands: raw,
             marker_offset: open_index,
             operand_start: 0,
             operand_end: code.len(),
@@ -1398,11 +1443,11 @@ fn open_sink(code: &str, raw: &str, open_index: usize, python: bool) -> SinkCall
         ("medium", "read")
     };
     let operands = file_arg
-        .map(|(argument_start, argument_end)| code[argument_start..argument_end].to_owned())
-        .unwrap_or_default();
+        .map(|(argument_start, argument_end)| &code[argument_start..argument_end])
+        .unwrap_or("");
     let raw_operands = file_arg
-        .map(|(argument_start, argument_end)| raw[argument_start..argument_end].to_owned())
-        .unwrap_or_default();
+        .map(|(argument_start, argument_end)| &raw[argument_start..argument_end])
+        .unwrap_or("");
     let (operand_start, operand_end) = file_arg.unwrap_or((0, 0));
     SinkCall {
         severity,
@@ -3681,6 +3726,9 @@ mod tests {
         assert!(assignment_result_transformed(
             " &std::path::Path::new(path).canonicalize()?;"
         ));
+        assert!(assignment_result_transformed(
+            " & std::path::Path::new(path).canonicalize()?;"
+        ));
         let repeated_extraction = format!("sanitize(path){};", ".unwrap()".repeat(1_600));
         assert!(assignment_result_transformed(&repeated_extraction));
         assert!(!assignment_result_transformed(
@@ -3730,7 +3778,7 @@ mod tests {
 
         // A unary reference at the start of the right-hand side still covers
         // the complete transformed receiver after whitespace is skipped.
-        let source = "fn save(path: &str) {\n    let clean = &std::path::Path::new(path).canonicalize()?;\n    std::fs::write(clean, b\"data\")?;\n}\n";
+        let source = "fn save(path: &str) {\n    let clean = & std::path::Path::new(path).canonicalize()?;\n    std::fs::write(clean, b\"data\")?;\n}\n";
         let findings = scan_path_traversal(source);
         assert!(
             !findings
@@ -4219,6 +4267,19 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("environment variable"));
+    }
+
+    #[test]
+    fn sink_collection_deduplicates_and_bounds_overlapping_work() {
+        let duplicate = "OpenOptions OpenOptions";
+        let sinks = sink_operation(duplicate, duplicate, false);
+        assert_eq!(sinks.len(), 1);
+
+        let nested = format!("{}path{}", "fs.readFileSync(".repeat(400), ")".repeat(400));
+        let sinks = sink_operation(&nested, &nested, false);
+        assert!(sinks.len() <= MAX_SINK_CALLS_PER_STATEMENT);
+        let operand_bytes: usize = sinks.iter().map(|sink| sink.operands.len()).sum();
+        assert!(operand_bytes <= MAX_SINK_CALLS_PER_STATEMENT * nested.len());
     }
 
     #[test]
