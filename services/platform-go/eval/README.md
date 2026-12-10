@@ -88,12 +88,14 @@ either:
 - **(a)** a follow-up fix commit on the same line of history touches the
   same file at the recorded line. The check runs against a local git clone:
   `--git-dir` (or `VERIFORGE_EVAL_GIT_DIR`) must contain the entry's
-  repository history, including the PR branch. It looks for commits that
-  descend from the entry's commit (reachable from any ref, so open PR
-  branches count) and change the entry's file with a hunk covering the
-  recorded line; intervening commits that shift the line are tracked, so a
-  fix at the defect's moved location still confirms and an unrelated edit
-  at the old location does not; or
+  repository history, including the PR branch. It looks for commits whose
+  first-parent history contains the entry's commit (reachable from any
+  ref, so open PR branches count; a commit related to the recorded
+  revision only through a merge's side branch cannot be translated
+  reliably and is skipped) and that change the entry's file with a hunk
+  covering the recorded line; intervening commits that shift the line are
+  tracked, so a fix at the defect's moved location still confirms and an
+  unrelated edit at the old location does not; or
 - **(b)** `--reproduced` is passed: the failure was reproduced in a sandbox
   (a manual flag for now).
 

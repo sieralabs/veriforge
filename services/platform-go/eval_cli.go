@@ -185,18 +185,30 @@ func patchFor(gitDir, path, commit string, cache map[string]string) (string, err
 	return patch, nil
 }
 
-// isDescendant reports whether entrySHA is an ancestor of commit, keeping
-// sibling branches (which never contained the recorded revision) from
-// confirming an entry.
+// isDescendant reports whether entrySHA is a first-parent ancestor of
+// commit, keeping sibling branches and merge-only relatives (whose
+// coordinates the first-parent translation cannot reconstruct) from
+// confirming an entry. The candidate must sit on the same first-parent
+// line of history as the recorded revision: a commit related only
+// through a merge's second parent would be translated along a file
+// version that never contained the defect.
 func isDescendant(gitDir, entrySHA, commit string) (bool, error) {
-	cmd := exec.Command("git", "-C", gitDir, "merge-base", "--is-ancestor", entrySHA, commit)
-	if err := cmd.Run(); err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
-			return false, nil
-		}
-		return false, fmt.Errorf("git merge-base --is-ancestor: %w", err)
+	history, err := gitOutput(gitDir, "rev-list", "--first-parent", "--reverse", entrySHA+".."+commit)
+	if err != nil {
+		return false, err
 	}
-	return true, nil
+	commits := strings.Fields(history)
+	if len(commits) == 0 {
+		return false, nil
+	}
+	// The walk stops where entrySHA's reachability begins; the oldest
+	// listed commit must sit directly on the recorded revision for the
+	// chain to describe one line of history.
+	parent, err := gitOutput(gitDir, "rev-parse", commits[0]+"^")
+	if err != nil {
+		return false, nil
+	}
+	return strings.TrimSpace(parent) == entrySHA, nil
 }
 
 // translatedLine maps the entry's defect line onto the parent of commit.

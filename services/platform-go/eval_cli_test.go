@@ -646,3 +646,45 @@ func TestConfirmTracksLineAcrossParallelBranchesAndMerge(t *testing.T) {
 		t.Fatalf("status = %q; want confirmed", confirmed.Status)
 	}
 }
+
+func TestConfirmSkipsCommitRelatedOnlyThroughMergeSideBranch(t *testing.T) {
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "--initial-branch=trunk")
+	write := func(content, message string) string {
+		if err := os.WriteFile(filepath.Join(dir, "tool.go"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gitRun(t, dir, "add", "-A")
+		gitRun(t, dir, "commit", "-m", message)
+		return strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
+	}
+	plain := ""
+	for i := 1; i <= 10; i++ {
+		plain += fmt.Sprintf("\tline%d\n", i)
+	}
+	write(plain, "root")
+	// The defect enters on a side branch.
+	gitRun(t, dir, "checkout", "-b", "feature")
+	buggy := write(strings.Replace(plain, "\tline5\n", "\tos.Chdir(name)\n", 1), "buggy")
+	// The trunk line never contains the defect; it inserts two lines on top.
+	gitRun(t, dir, "checkout", "trunk")
+	write("\tnew1\n\tnew2\n"+plain, "insertion on trunk")
+	// Merging the side branch into trunk makes the recorded revision
+	// reachable only through a merge's second parent.
+	gitRun(t, dir, "merge", "--no-edit", "feature")
+	// A commit on trunk touches the merged defect location.
+	lines := strings.Split("\tnew1\n\tnew2\n"+strings.Replace(plain, "\tline5\n", "\tos.Chdir(name)\n", 1), "\n")
+	lines[6] = "\tif err := os.Chdir(name); err != nil {\n\t\treturn err\n\t}"
+	write(strings.Join(lines, "\n"), "touch merged location")
+
+	entry := cliEntry("vb-confirm-merge-side")
+	entry.CommitSHA = buggy
+	entry.FileContext = eval.FileContext{Path: "tool.go", Excerpt: "os.Chdir(name)"}
+	entry.ComparatorFinding.File = "tool.go"
+	entry.ComparatorFinding.Line = 5
+	_, datasetDir := confirmDataset(t, entry)
+	status := runConfirm([]string{"--id", "vb-confirm-merge-side", "--git-dir", dir, "--dataset", datasetDir})
+	if status != 1 {
+		t.Fatalf("confirm exit = %d; want 1: a commit whose only relation is the merge's second parent must not confirm", status)
+	}
+}
