@@ -715,3 +715,35 @@ func TestConfirmAcceptsAbbreviatedEntryCommitSha(t *testing.T) {
 		t.Fatalf("confirm exit = %d; want 0: an abbreviated entry commit sha must resolve and confirm", status)
 	}
 }
+
+func TestReplayReportTightensExistingFileMode(t *testing.T) {
+	server := analyzeFake(t, "tool/main.go", 3)
+	entry := cliEntry("vb-replay-mode")
+	entry.Status = eval.StatusConfirmed
+	confirmedAt := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
+	entry.ConfirmedAt = &confirmedAt
+	entry.ConfirmedBy = "test"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}"}
+	datasetDir := t.TempDir()
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put(entry); err != nil {
+		t.Fatal(err)
+	}
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if err := os.WriteFile(reportPath, []byte("stale report\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	info, err := os.Stat(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("report mode = %o; want 600 (a reused report path must not keep a looser mode)", info.Mode().Perm())
+	}
+}
