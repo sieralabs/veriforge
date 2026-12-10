@@ -843,13 +843,36 @@ struct CalleeExpression {
     chain_end: usize,
 }
 
-fn callee_expression_at(code: &str, start: usize, end: usize) -> Option<CalleeExpression> {
+fn parenthesis_close_table(code: &str) -> Vec<Option<usize>> {
+    let bytes = code.as_bytes();
+    let mut closes = vec![None; bytes.len()];
+    let mut opens = Vec::new();
+    for (index, byte) in bytes.iter().enumerate() {
+        match byte {
+            b'(' => opens.push(index),
+            b')' => {
+                if let Some(open) = opens.pop() {
+                    closes[open] = Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    closes
+}
+
+fn callee_expression_at(
+    code: &str,
+    start: usize,
+    end: usize,
+    closes: &[Option<usize>],
+) -> Option<CalleeExpression> {
     let bytes = code.as_bytes();
     if start >= end {
         return None;
     }
     if bytes[start] == b'(' {
-        let (_, close) = group_bounds(code, start)?;
+        let close = closes.get(start).copied().flatten()?;
         let chain_end = close + 1;
         callee_call_open(bytes, chain_end, end)?;
         let mut inner_start = start + 1;
@@ -864,7 +887,7 @@ fn callee_expression_at(code: &str, start: usize, end: usize) -> Option<CalleeEx
             if inner_start >= inner_end || bytes[inner_start] != b'(' {
                 break;
             }
-            let Some((_, nested_close)) = group_bounds(code, inner_start) else {
+            let Some(Some(nested_close)) = closes.get(inner_start).copied() else {
                 break;
             };
             if nested_close + 1 != inner_end {
@@ -918,7 +941,8 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
         return false;
     }
     let bytes = expression.as_bytes();
-    let Some(callee_expression) = callee_expression_at(expression, start, end) else {
+    let closes = parenthesis_close_table(expression);
+    let Some(callee_expression) = callee_expression_at(expression, start, end, &closes) else {
         return false;
     };
     let callee =
@@ -944,6 +968,7 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
 
 fn transform_call_spans(code: &str) -> Vec<(usize, usize)> {
     let bytes = code.as_bytes();
+    let closes = parenthesis_close_table(code);
     let mut spans = Vec::new();
     let mut index = 0;
     while index < bytes.len() {
@@ -952,7 +977,8 @@ fn transform_call_spans(code: &str) -> Vec<(usize, usize)> {
             || matches!(bytes[index], b'_' | b'$')
             || (index + 1 < bytes.len() && bytes[index] == b':' && bytes[index + 1] == b':');
         if chain_start {
-            if let Some(callee_expression) = callee_expression_at(code, index, bytes.len()) {
+            if let Some(callee_expression) = callee_expression_at(code, index, bytes.len(), &closes)
+            {
                 let callee = code[callee_expression.name_start..callee_expression.name_end]
                     .to_ascii_lowercase();
                 if PATH_SANITIZER_TRANSFORM_MARKERS
@@ -962,7 +988,7 @@ fn transform_call_spans(code: &str) -> Vec<(usize, usize)> {
                     if let Some(open) =
                         callee_call_open(bytes, callee_expression.chain_end, bytes.len())
                     {
-                        if let Some((_, close)) = group_bounds(code, open) {
+                        if let Some(Some(close)) = closes.get(open).copied() {
                             // For a method transform, the receiver is part of
                             // the value being transformed. This matters when
                             // the receiver itself is a call chain such as
@@ -1168,15 +1194,20 @@ fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
                 break;
             }
             depth -= 1;
-        } else if depth == 0
-            && !(byte.is_ascii_alphanumeric()
+        } else if depth == 0 {
+            let position = index - 1;
+            let scope_colon = byte == b':'
+                && ((position > 0 && bytes[position - 1] == b':')
+                    || (position + 1 < bytes.len() && bytes[position + 1] == b':'));
+            if !(byte.is_ascii_alphanumeric()
                 || byte == b'_'
                 || byte == b'.'
                 || byte == b'&'
                 || byte == b'*'
-                || byte == b':')
-        {
-            break;
+                || scope_colon)
+            {
+                break;
+            }
         }
         index -= 1;
     }
@@ -3439,6 +3470,14 @@ mod tests {
         let source = "fn save(path: &str) {\n    fs::write(std::path::Path::new(path).canonicalize().unwrap(), b\"data\");\n}\n";
         assert!(scan_path_traversal(source).is_empty());
 
+        // A conditional branch before the method receiver is not part of that
+        // receiver even though Rust scope separators use doubled colons.
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(useRaw?opts.output:getPath().sanitize(), data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
+
         // Callee chains are classified once, while nested call arguments are
         // still scanned for transform calls.
         let long_callee = "a".repeat(12_000);
@@ -3446,6 +3485,13 @@ mod tests {
         let spans = transform_call_spans(&operand);
         assert_eq!(spans.len(), 1);
         assert_eq!(&operand[spans[0].0..spans[0].1], "sanitize(path)");
+
+        // Matching parentheses are reused instead of rescanning every nested
+        // group, while sanitizers inside those groups remain visible.
+        let nested = format!("{}opts.output{}", "(".repeat(6_000), ")".repeat(6_000));
+        assert!(transform_call_spans(&nested).is_empty());
+        let nested = format!("{}sanitize(path){}", "(".repeat(100), ")".repeat(100));
+        assert_eq!(transform_call_spans(&nested).len(), 1);
     }
 
     #[test]
