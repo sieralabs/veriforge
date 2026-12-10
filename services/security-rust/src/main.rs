@@ -836,6 +836,61 @@ fn callee_chain_end(bytes: &[u8], mut cursor: usize, end: usize) -> usize {
     cursor
 }
 
+#[derive(Clone, Copy)]
+struct CalleeExpression {
+    name_start: usize,
+    name_end: usize,
+    chain_end: usize,
+}
+
+fn callee_expression_at(code: &str, start: usize, end: usize) -> Option<CalleeExpression> {
+    let bytes = code.as_bytes();
+    if start >= end {
+        return None;
+    }
+    if bytes[start] == b'(' {
+        let (_, close) = group_bounds(code, start)?;
+        let chain_end = close + 1;
+        callee_call_open(bytes, chain_end, end)?;
+        let mut inner_start = start + 1;
+        let mut inner_end = close;
+        loop {
+            while inner_start < inner_end && bytes[inner_start].is_ascii_whitespace() {
+                inner_start += 1;
+            }
+            while inner_end > inner_start && bytes[inner_end - 1].is_ascii_whitespace() {
+                inner_end -= 1;
+            }
+            if inner_start >= inner_end || bytes[inner_start] != b'(' {
+                break;
+            }
+            let Some((_, nested_close)) = group_bounds(code, inner_start) else {
+                break;
+            };
+            if nested_close + 1 != inner_end {
+                break;
+            }
+            inner_start += 1;
+            inner_end = nested_close;
+        }
+        let name_end = callee_chain_end(bytes, inner_start, inner_end);
+        if name_end == inner_start || name_end != inner_end {
+            return None;
+        }
+        return Some(CalleeExpression {
+            name_start: inner_start,
+            name_end,
+            chain_end,
+        });
+    }
+    let name_end = callee_chain_end(bytes, start, end);
+    (name_end > start).then_some(CalleeExpression {
+        name_start: start,
+        name_end,
+        chain_end: name_end,
+    })
+}
+
 fn callee_call_open(bytes: &[u8], callee_end: usize, end: usize) -> Option<usize> {
     let mut open = callee_end;
     while open < end && bytes[open].is_ascii_whitespace() {
@@ -863,18 +918,18 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
         return false;
     }
     let bytes = expression.as_bytes();
-    let callee_end = callee_chain_end(bytes, start, end);
-    if callee_end == start {
+    let Some(callee_expression) = callee_expression_at(expression, start, end) else {
         return false;
-    }
-    let callee = expression[start..callee_end].to_ascii_lowercase();
+    };
+    let callee =
+        expression[callee_expression.name_start..callee_expression.name_end].to_ascii_lowercase();
     if !PATH_SANITIZER_TRANSFORM_MARKERS
         .iter()
         .any(|marker| callee.contains(marker))
     {
         return false;
     }
-    let Some(open) = callee_call_open(bytes, callee_end, end) else {
+    let Some(open) = callee_call_open(bytes, callee_expression.chain_end, end) else {
         return false;
     };
     let Some((_, close)) = group_bounds(expression, open) else {
@@ -892,25 +947,42 @@ fn transform_call_spans(code: &str) -> Vec<(usize, usize)> {
     let mut spans = Vec::new();
     let mut index = 0;
     while index < bytes.len() {
-        let chain_start = bytes[index].is_ascii_alphabetic()
+        let chain_start = bytes[index] == b'('
+            || bytes[index].is_ascii_alphabetic()
             || matches!(bytes[index], b'_' | b'$')
             || (index + 1 < bytes.len() && bytes[index] == b':' && bytes[index + 1] == b':');
         if chain_start {
-            let callee_end = callee_chain_end(bytes, index, bytes.len());
-            if callee_end > index {
-                let callee = code[index..callee_end].to_ascii_lowercase();
+            if let Some(callee_expression) = callee_expression_at(code, index, bytes.len()) {
+                let callee = code[callee_expression.name_start..callee_expression.name_end]
+                    .to_ascii_lowercase();
                 if PATH_SANITIZER_TRANSFORM_MARKERS
                     .iter()
                     .any(|marker| callee.contains(marker))
                 {
-                    if let Some(open) = callee_call_open(bytes, callee_end, bytes.len()) {
+                    if let Some(open) =
+                        callee_call_open(bytes, callee_expression.chain_end, bytes.len())
+                    {
                         if let Some((_, close)) = group_bounds(code, open) {
-                            spans.push((index, close + 1));
+                            // For a method transform, the receiver is part of
+                            // the value being transformed. This matters when
+                            // the receiver itself is a call chain such as
+                            // Path::new(path).canonicalize().
+                            let span_start = if bytes[index] == b'(' {
+                                index
+                            } else {
+                                receiver_bounds(code, index).0
+                            };
+                            spans.push((span_start, close + 1));
                             index = close + 1;
                             continue;
                         }
                     }
                 }
+                // Classify each callee chain once. Arguments are still scanned
+                // because the cursor stops before the call opener rather than
+                // skipping the call body.
+                index = callee_expression.chain_end.max(index + 1);
+                continue;
             }
         }
         index += 1;
@@ -3356,6 +3428,24 @@ mod tests {
         // component is fixed, no controlled path reaches the write.
         let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nfs.writeFileSync(`${sanitize(path)}/${other}`, data);\n";
         assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn sanitizer_spans_include_parenthesized_callees_and_method_receivers() {
+        let source =
+            "const opts = parseArgs(argv);\nfs.writeFileSync((sanitize)(opts.output), data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let source = "fn save(path: &str) {\n    fs::write(std::path::Path::new(path).canonicalize().unwrap(), b\"data\");\n}\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // Callee chains are classified once, while nested call arguments are
+        // still scanned for transform calls.
+        let long_callee = "a".repeat(12_000);
+        let operand = format!("{long_callee}(sanitize(path))");
+        let spans = transform_call_spans(&operand);
+        assert_eq!(spans.len(), 1);
+        assert_eq!(&operand[spans[0].0..spans[0].1], "sanitize(path)");
     }
 
     #[test]
