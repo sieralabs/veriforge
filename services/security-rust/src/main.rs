@@ -529,7 +529,7 @@ struct TrackedPath {
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // Probe with non-Python masking first so prose inside comments or string
     // literals cannot select the language rules used for the real pass.
-    let (probed, _) = mask_source(source, false, false, false);
+    let (probed, _) = mask_source(source, false, false, true);
     let python = looks_like_python(&probed);
     let go = !python && looks_like_go(&probed);
     let javascript = !python && !go && looks_like_javascript(&probed);
@@ -567,14 +567,6 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 }
             }
         }
-        track_user_controlled_paths(
-            &code,
-            &raw,
-            line_number,
-            assignment_transform,
-            conditional,
-            &mut tracked,
-        );
         for call in sinks {
             // A sanitizer that only appears in one sink's own operand clears
             // that sink alone. Within the operand, blank only the values
@@ -605,6 +597,16 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 }
             }
         }
+        // File calls on the right-hand side read the incoming value. Record
+        // assignment provenance only after those calls have been checked.
+        track_user_controlled_paths(
+            &code,
+            &raw,
+            line_number,
+            assignment_transform,
+            conditional,
+            &mut tracked,
+        );
         if sinks_truncated {
             findings.push(ScanFinding {
                 severity: "medium",
@@ -701,8 +703,8 @@ fn statement_kind(code: &str) -> StatementKind {
         .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
         .collect();
     const GUARD_WORDS: &[&str] = &[
-        "if", "elif", "while", "unless", "guard", "assert", "return", "raise", "panic", "match",
-        "switch", "else",
+        "if", "elif", "while", "unless", "guard", "assert", "raise", "panic", "match", "switch",
+        "else",
     ];
     if GUARD_WORDS.contains(&first_word.as_str()) {
         return StatementKind::Guard;
@@ -2220,9 +2222,13 @@ fn looks_like_go(source: &str) -> bool {
 // string lexing. Keep those rules away from Rust, where the same apostrophe
 // syntax represents lifetimes and labels.
 fn looks_like_javascript(source: &str) -> bool {
-    if ["fn ", "impl ", "pub ", "::", "&'", "let mut"]
+    if ["fn ", "pub ", "::", "&'", "let mut"]
         .iter()
         .any(|signal| source.contains(signal))
+        || source.lines().any(|line| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("impl ") || trimmed.starts_with("impl<")
+        })
     {
         return false;
     }
@@ -2235,6 +2241,10 @@ fn looks_like_javascript(source: &str) -> bool {
         "process.argv",
         "writeFileSync(",
         "readFileSync(",
+        "writeFile(",
+        "readFile(",
+        "promises.writeFile(",
+        "promises.readFile(",
         "createWriteStream(",
         "createReadStream(",
     ]
@@ -2428,7 +2438,12 @@ fn js_single_string_len(bytes: &[u8], start: usize) -> Option<usize> {
     let mut index = start + 1;
     while index < bytes.len() {
         match bytes[index] {
-            b'\\' if index + 1 < bytes.len() => index += 2,
+            b'\\' if index + 1 < bytes.len() => {
+                index += 2;
+                if bytes[index - 1] == b'\r' && index < bytes.len() && bytes[index] == b'\n' {
+                    index += 1;
+                }
+            }
             b'\n' => return None,
             b'\'' => return Some(index + 1 - start),
             _ => index += 1,
@@ -2440,7 +2455,7 @@ fn js_single_string_len(bytes: &[u8], start: usize) -> Option<usize> {
 fn js_control_paren_keyword(word: &[u8]) -> bool {
     matches!(
         word,
-        b"if" | b"for" | b"while" | b"switch" | b"catch" | b"with"
+        b"if" | b"for" | b"while" | b"switch" | b"catch" | b"with" | b"function"
     )
 }
 
@@ -2738,6 +2753,7 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
     let mut js_expecting_operand = true;
     let mut js_after_dot = false;
     let mut js_control_before_paren = false;
+    let mut js_function_pending = false;
     let mut js_block_expected = false;
     let mut js_paren_stack: Vec<bool> = Vec::new();
     let mut js_brace_stack: Vec<bool> = Vec::new();
@@ -2876,7 +2892,12 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                     let control_keyword = js_control_paren_keyword(&bytes[word_start..index]);
                     let for_await =
                         js_control_before_paren && &bytes[word_start..index] == b"await";
-                    js_control_before_paren = !property_name && (control_keyword || for_await);
+                    let function_name = js_function_pending && !control_keyword;
+                    js_control_before_paren =
+                        !property_name && (control_keyword || for_await || function_name);
+                    if &bytes[word_start..index] == b"function" {
+                        js_function_pending = true;
+                    }
                     js_block_expected =
                         !property_name && js_block_prefix_keyword(&bytes[word_start..index]);
                     js_expecting_operand =
@@ -2938,6 +2959,7 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                             }
                             b'(' => {
                                 js_paren_stack.push(js_control_before_paren);
+                                js_function_pending = false;
                                 js_after_dot = false;
                                 js_control_before_paren = false;
                                 js_block_expected = false;
@@ -2967,6 +2989,16 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                                 js_control_before_paren = false;
                                 js_block_expected = false;
                                 false
+                            }
+                            b'!' => {
+                                // Prefix negation still expects an operand,
+                                // while TypeScript's postfix non-null assertion
+                                // completes one. The prior operand state
+                                // distinguishes the two uses.
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
+                                js_expecting_operand
                             }
                             _ => {
                                 js_after_dot = false;
@@ -4495,6 +4527,70 @@ mod tests {
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("path"));
+    }
+
+    #[test]
+    fn javascript_language_probe_ignores_literals_and_recognizes_node_fragments() {
+        // A Go-like token inside a JavaScript string cannot select Go masking.
+        let source = "const opts = parseArgs(argv);\nconst label = ':=';\nfs.writeFileSync(`${opts.output}`, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+
+        // An identifier named `impl` is not a Rust implementation block.
+        let source = "const impl = 1;\nfs.writeFileSync('opts.output', data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // Asynchronous and promise-based Node spellings are JavaScript evidence.
+        let source = "fs.writeFile('opts.output', data, done);\n";
+        assert!(scan_path_traversal(source).is_empty());
+        let source = "fs.promises.writeFile('opts.output', data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // Backslash-CRLF continues a top-level single-quoted string, so sink
+        // text on the continuation line remains literal rather than code.
+        let source = "const opts = parseArgs(argv);\nconst help = 'abc\\\r\nfs.writeFileSync(opts.output, data)';\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn normal_source_tracks_statement_and_assertion_context() {
+        // A function declaration body is a block, so a following slash starts
+        // a regex statement rather than division.
+        let source = "const opts = parseArgs(argv);\nfunction f() {} /\"/; fs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
+
+        // A postfix non-null assertion completes its operand; the following
+        // slash is division and the read remains visible.
+        let source = "const opts = parseArgs(argv);\nconst value = input! / fs.readFileSync(opts.file) / scale;\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("file"));
+    }
+
+    #[test]
+    fn return_payload_sanitizer_and_assignment_rhs_do_not_hide_file_calls() {
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nreturn fs.writeFileSync(path, sanitize(data));\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
+
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\npath = sanitize(fs.readFileSync(path, \"utf8\"));\n";
+        let findings = scan_path_traversal(source);
+        assert!(
+            findings.iter().any(|finding| {
+                finding.severity == "medium"
+                    && finding.line == 3
+                    && finding.message.contains("path")
+            }),
+            "{findings:?}"
+        );
     }
 
     #[test]
