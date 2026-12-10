@@ -529,9 +529,10 @@ struct TrackedPath {
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // Probe with non-Python masking first so prose inside comments or string
     // literals cannot select the language rules used for the real pass.
-    let (probed, _) = mask_source(source, false);
+    let (probed, _) = mask_source(source, false, false);
     let python = looks_like_python(&probed);
-    let (masked, uncommented) = mask_source(source, python);
+    let go = !python && looks_like_go(&probed);
+    let (masked, uncommented) = mask_source(source, python, go);
     let mut tracked: Vec<TrackedPath> = Vec::new();
     let mut findings: Vec<ScanFinding> = Vec::new();
     // Indentation of the block opener (if/else/for/...) whose body the
@@ -561,6 +562,18 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             for variable in tracked.iter_mut() {
                 if mentions_word(&code, &variable.name) {
                     variable.sanitized = true;
+                }
+            }
+        }
+        for call in &sinks {
+            // A sanitizer in a single sink's operand clears that sink and
+            // marks the identifiers that operand actually sanitizes, but not
+            // unrelated identifiers elsewhere in the statement.
+            if sanitizer_marked(&call.operands) {
+                for variable in tracked.iter_mut() {
+                    if mentions_word(&call.operands, &variable.name) {
+                        variable.sanitized = true;
+                    }
                 }
             }
         }
@@ -1500,6 +1513,14 @@ fn looks_like_python(source: &str) -> bool {
     .any(|signal| source.contains(signal))
 }
 
+// Backticks in Go are raw string delimiters, never JavaScript templates, so
+// ${...} inside them stays masked literal text.
+fn looks_like_go(source: &str) -> bool {
+    [":=", "func ", "package ", "import ("]
+        .iter()
+        .any(|signal| source.contains(signal))
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum MaskState {
     Normal,
@@ -1537,7 +1558,7 @@ enum MaskState {
 // statement assembly remain stable. Single quotes follow the detected
 // language: Python treats them as string delimiters, Rust and Go only mask
 // short character literals, leaving lifetimes and labels visible.
-fn mask_source(source: &str, python: bool) -> (String, String) {
+fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
     let bytes = source.as_bytes();
     let mut masked: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut uncommented: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -1944,6 +1965,27 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                             expr_depth,
                             expr_quote: byte,
                         };
+                    } else if byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'*' {
+                        // Block comment inside the interpolation: masked
+                        // like comments elsewhere, never scanned as code.
+                        masked.extend_from_slice(b"  ");
+                        uncommented.extend_from_slice(b"  ");
+                        index += 2;
+                        while index < bytes.len()
+                            && !(bytes[index] == b'*'
+                                && index + 1 < bytes.len()
+                                && bytes[index + 1] == b'/')
+                        {
+                            let blank = if bytes[index] == b'\n' { b'\n' } else { b' ' };
+                            masked.push(blank);
+                            uncommented.push(blank);
+                            index += 1;
+                        }
+                        if index < bytes.len() {
+                            masked.extend_from_slice(b"  ");
+                            uncommented.extend_from_slice(b"  ");
+                            index += 2;
+                        }
                     } else if byte == b'}' && expr_depth == 0 {
                         masked.push(byte);
                         uncommented.push(byte);
@@ -1972,18 +2014,22 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                             expr_quote: 0,
                         };
                     }
-                } else if byte == b'\\'
+                } else if !go
+                    && byte == b'\\'
                     && index + 1 < bytes.len()
                     && matches!(bytes[index + 1], b'`' | b'$' | b'\\')
                 {
                     // Escaped backtick or dollar sign: literal text in a
-                    // JavaScript template, not a delimiter.
+                    // JavaScript template, not a delimiter. Go raw strings
+                    // have no escapes, so there the backtick always ends the
+                    // span.
                     masked.push(b' ');
                     masked.push(b' ');
                     uncommented.push(byte);
                     uncommented.push(bytes[index + 1]);
                     index += 2;
-                } else if byte == b'$' && index + 1 < bytes.len() && bytes[index + 1] == b'{' {
+                } else if !go && byte == b'$' && index + 1 < bytes.len() && bytes[index + 1] == b'{'
+                {
                     masked.extend_from_slice(b"${");
                     uncommented.extend_from_slice(b"${");
                     index += 2;
@@ -2440,6 +2486,25 @@ mod tests {
         // Quoted text inside an interpolation is literal, never scanned as
         // a sink call.
         let source = "const note = `${label(\"fs.createWriteStream(opts.output)\")}`;\nfs.writeFileSync(\"fixed.txt\", data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // A block comment inside an interpolation is not scanned as code.
+        let source = "const opts = parseArgs(argv);\nconst out = fs.createWriteStream(`${data /* fs.createWriteStream(opts.output) */}`);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // Go raw strings are never templates: ${...} stays masked literal
+        // text even when it spells a sink call.
+        let source = "package main\n\nvar docs = `${os.Create(os.Getenv(\"P\"))}`\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn scan_sanitized_sink_operand_clears_only_its_identifiers() {
+        // The sanitizer in the read's operand clears the read and the
+        // identifier it sanitizes; the later write of that identifier is
+        // therefore not reported.
+        let source =
+            "import os\npath = os.Getenv(\"P\")\nos.ReadFile(sanitize(path))\nopen(path, \"w\")\n";
         assert!(scan_path_traversal(source).is_empty());
     }
 
