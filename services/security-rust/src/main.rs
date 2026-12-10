@@ -529,9 +529,15 @@ struct TrackedPath {
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // Probe with non-Python masking first so prose inside comments or string
     // literals cannot select the language rules used for the real pass.
-    let (probed, probe_uncommented) = mask_source(source, false, false, true);
-    let python = looks_like_python(&probed, &probe_uncommented);
-    let go = !python && looks_like_go(&probed);
+    let (probed, _) = mask_source(source, false, false, true);
+    // Probe Python and Go with backtick contents fully masked. JavaScript
+    // template interpolations are executable, but treating them as language
+    // evidence before language selection would let literal text in a Go raw
+    // string choose the wrong lexer. JavaScript-specific probing still uses
+    // the interpolation-aware pass after Python and Go are excluded.
+    let (structural, structural_uncommented) = mask_source(source, false, true, true);
+    let python = looks_like_python(&structural, &structural_uncommented);
+    let go = !python && looks_like_go(&structural);
     let javascript = !python && !go && looks_like_javascript(&probed);
     let (masked, uncommented) = mask_source(source, python, go, javascript);
     let mut tracked: Vec<TrackedPath> = Vec::new();
@@ -2221,16 +2227,25 @@ fn python_plain_import(rest: &str) -> bool {
     })
 }
 
-fn javascript_split_import_continuation(uncommented: &str, import_line: usize) -> bool {
-    uncommented
-        .lines()
+fn javascript_split_import_continuation(lines: &[&str], import_line: usize) -> bool {
+    let Some(mut line_index) = lines
+        .iter()
+        .enumerate()
         .skip(import_line + 1)
-        .map(str::trim_start)
-        .find(|line| !line.trim().is_empty())
-        .is_some_and(|line| {
-            line.strip_prefix("from ")
-                .is_some_and(|rest| !rest.contains(" import"))
-        })
+        .find(|(_, line)| !line.trim().is_empty())
+        .map(|(index, _)| index)
+    else {
+        return false;
+    };
+    let mut statement = lines[line_index].trim().to_owned();
+    while statement.ends_with('\\') && line_index + 1 < lines.len() {
+        statement.pop();
+        line_index += 1;
+        statement.push_str(lines[line_index].trim());
+    }
+    statement
+        .strip_prefix("from ")
+        .is_some_and(|rest| !rest.contains(" import"))
 }
 
 fn looks_like_python(masked: &str, uncommented: &str) -> bool {
@@ -2239,26 +2254,34 @@ fn looks_like_python(masked: &str, uncommented: &str) -> bool {
     ]
     .iter()
     .any(|signal| masked.contains(signal))
-        || masked.lines().enumerate().zip(uncommented.lines()).any(
-            |((line_index, masked_line), uncommented_line)| {
-                let trimmed = masked_line.trim_start();
-                if trimmed.starts_with("import ") {
-                    let raw = uncommented_line.trim_start();
-                    return raw.strip_prefix("import ").is_some_and(python_plain_import)
-                        && !javascript_split_import_continuation(uncommented, line_index);
-                }
-                let Some(rest) = trimmed.strip_prefix("from ") else {
-                    return false;
-                };
-                rest.split_once(" import").is_some_and(|(module, names)| {
-                    !module.trim().is_empty()
-                        && (names.starts_with('(')
-                            || names
-                                .strip_prefix(|ch: char| ch.is_whitespace())
-                                .is_some_and(|names| !names.trim().is_empty()))
+        || {
+            let uncommented_lines: Vec<&str> = uncommented.lines().collect();
+            masked
+                .lines()
+                .enumerate()
+                .zip(uncommented_lines.iter().copied())
+                .any(|((line_index, masked_line), uncommented_line)| {
+                    let trimmed = masked_line.trim_start();
+                    if trimmed.starts_with("import ") {
+                        let raw = uncommented_line.trim_start();
+                        return raw.strip_prefix("import ").is_some_and(python_plain_import)
+                            && !javascript_split_import_continuation(
+                                &uncommented_lines,
+                                line_index,
+                            );
+                    }
+                    let Some(rest) = trimmed.strip_prefix("from ") else {
+                        return false;
+                    };
+                    rest.split_once(" import").is_some_and(|(module, names)| {
+                        !module.trim().is_empty()
+                            && (names.starts_with('(')
+                                || names
+                                    .strip_prefix(|ch: char| ch.is_whitespace())
+                                    .is_some_and(|names| !names.trim().is_empty()))
+                    })
                 })
-            },
-        )
+        }
 }
 
 // Backticks in Go are raw string delimiters, never JavaScript templates, so
@@ -4675,6 +4698,13 @@ mod tests {
         // the probe masks its module string.
         let source = "package main\nimport os \"os\"\nvar docs = `${os.Create(os.Getenv(\"P\"))}`\nfunc main() { _ = os.Args }\n";
         assert!(scan_path_traversal(source).is_empty());
+
+        // Python-shaped text inside interpolation-looking text of a Go raw
+        // string is still literal and cannot suppress the real operation.
+        let source = "package main\nimport \"os\"\nvar docs = `${def check(path): if \"..\" in path: raise ValueError()}`\nfunc main() { os.Create(os.Getenv(\"P\")) }\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
     }
 
     #[test]
@@ -5125,6 +5155,14 @@ mod tests {
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].line, 4);
+        assert!(findings[0].message.contains("path"));
+
+        // A continued Python from-import is classified as a complete
+        // statement before it can veto a separate plain import.
+        let source = "import sys\nfrom pathlib \\\n    import (Path)\npath = sys.argv[1]\nif False: pass; path = \"fixed\"\nopen(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].line, 6);
         assert!(findings[0].message.contains("path"));
     }
 
