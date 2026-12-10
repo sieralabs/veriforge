@@ -1198,6 +1198,28 @@ func TestReviewWorkerAcceptsTrailingWhitespace(t *testing.T) {
 	waitForStatus(t, o, "job-1", StateCompleted)
 }
 
+func TestDecodeAIAnalysisResponseAcceptsEscapedUnicodeWithinProviderBudget(t *testing.T) {
+	// A provider response containing 200,000 literal é characters is about
+	// 400 KiB, within the AI adapter's 1 MiB provider-response cap. The AI
+	// service emits them as \u00e9 JSON escapes, expanding the analysis
+	// response beyond the former 1 MiB worker limit.
+	body := `{"job_id":"job-1","status":"completed","model_status":"reviewed","findings":[` +
+		`{"severity":"high","file":"main.go","line":12,"title":"Unicode evidence","evidence":"` +
+		strings.Repeat(`\u00e9`, 200_000) +
+		`","validated":false}]}`
+	if len(body) <= 1<<20 {
+		t.Fatalf("regression fixture length = %d; want above the former 1 MiB limit", len(body))
+	}
+
+	analysis, err := decodeAIAnalysisResponse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("decode escaped Unicode response within the bounded budget: %v", err)
+	}
+	if len(analysis.Findings) != 1 || analysis.Findings[0].Evidence != strings.Repeat("é", 200_000) {
+		t.Fatalf("findings count = %d; want one finding with 200,000 decoded evidence characters", len(analysis.Findings))
+	}
+}
+
 func TestReviewWorkerRejectsOversizedResponse(t *testing.T) {
 	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
