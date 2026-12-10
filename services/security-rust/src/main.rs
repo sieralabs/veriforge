@@ -786,18 +786,53 @@ fn assignment_result_transformed(expression: &str) -> bool {
     transform_call_covers_expression(expression, start, end)
 }
 
+fn callee_chain_end(bytes: &[u8], mut cursor: usize, end: usize) -> usize {
+    if cursor >= end
+        || !(bytes[cursor].is_ascii_alphabetic() || matches!(bytes[cursor], b'_' | b'$'))
+    {
+        return cursor;
+    }
+    while cursor < end && (is_identifier_byte(bytes[cursor]) || bytes[cursor] == b'$') {
+        cursor += 1;
+    }
+    loop {
+        let mut separator = cursor;
+        while separator < end && bytes[separator].is_ascii_whitespace() {
+            separator += 1;
+        }
+        let separator_len = if separator < end && bytes[separator] == b'.' {
+            1
+        } else if separator + 1 < end
+            && ((bytes[separator] == b':' && bytes[separator + 1] == b':')
+                || (bytes[separator] == b'?' && bytes[separator + 1] == b'.'))
+        {
+            2
+        } else {
+            break;
+        };
+        let mut member = separator + separator_len;
+        while member < end && bytes[member].is_ascii_whitespace() {
+            member += 1;
+        }
+        if member >= end
+            || !(bytes[member].is_ascii_alphabetic() || matches!(bytes[member], b'_' | b'$'))
+        {
+            break;
+        }
+        cursor = member;
+        while cursor < end && (is_identifier_byte(bytes[cursor]) || bytes[cursor] == b'$') {
+            cursor += 1;
+        }
+    }
+    cursor
+}
+
 fn transform_call_covers_expression(expression: &str, start: usize, end: usize) -> bool {
     if start >= end {
         return false;
     }
     let bytes = expression.as_bytes();
-    let mut callee_end = start;
-    while callee_end < end
-        && (bytes[callee_end].is_ascii_alphanumeric()
-            || matches!(bytes[callee_end], b'_' | b'$' | b'.' | b':'))
-    {
-        callee_end += 1;
-    }
+    let callee_end = callee_chain_end(bytes, start, end);
     if callee_end == start {
         return false;
     }
@@ -3315,6 +3350,9 @@ mod tests {
         assert!(scan_path_traversal(source).is_empty());
 
         let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst clean = fs.realpathSync(path);\nfs.writeFileSync(clean, data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst clean = await fs.promises . realpath(path);\nfs.writeFileSync(clean, data);\n";
         assert!(scan_path_traversal(source).is_empty());
 
         assert!(assignment_result_transformed("sanitize(path);"));
