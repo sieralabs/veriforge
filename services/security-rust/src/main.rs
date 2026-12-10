@@ -2221,20 +2221,31 @@ fn python_plain_import(rest: &str) -> bool {
     })
 }
 
+fn javascript_split_import_continuation(uncommented: &str, import_line: usize) -> bool {
+    uncommented
+        .lines()
+        .skip(import_line + 1)
+        .map(str::trim_start)
+        .find(|line| !line.trim().is_empty())
+        .is_some_and(|line| {
+            line.strip_prefix("from ")
+                .is_some_and(|rest| !rest.contains(" import"))
+        })
+}
+
 fn looks_like_python(masked: &str, uncommented: &str) -> bool {
     [
         "def ", "elif ", "lambda ", "self.", "print(", "raise ", "with ",
     ]
     .iter()
     .any(|signal| masked.contains(signal))
-        || masked
-            .lines()
-            .zip(uncommented.lines())
-            .any(|(masked_line, uncommented_line)| {
+        || masked.lines().enumerate().zip(uncommented.lines()).any(
+            |((line_index, masked_line), uncommented_line)| {
                 let trimmed = masked_line.trim_start();
                 if trimmed.starts_with("import ") {
                     let raw = uncommented_line.trim_start();
-                    return raw.strip_prefix("import ").is_some_and(python_plain_import);
+                    return raw.strip_prefix("import ").is_some_and(python_plain_import)
+                        && !javascript_split_import_continuation(uncommented, line_index);
                 }
                 let Some(rest) = trimmed.strip_prefix("from ") else {
                     return false;
@@ -2246,7 +2257,8 @@ fn looks_like_python(masked: &str, uncommented: &str) -> bool {
                                 .strip_prefix(|ch: char| ch.is_whitespace())
                                 .is_some_and(|names| !names.trim().is_empty()))
                 })
-            })
+            },
+        )
 }
 
 // Backticks in Go are raw string delimiters, never JavaScript templates, so
@@ -4800,6 +4812,17 @@ mod tests {
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
+
+        // The complete import is classified across the line break before
+        // `from`, while adjacent Python import forms remain valid evidence.
+        let source = "import fs\nfrom \"node:fs\";\nconst opts = parseArgs(argv);\nconst value = /\"/; fs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(looks_like_python(
+            "import sys\nfrom pathlib import Path\n",
+            "import sys\nfrom pathlib import Path\n"
+        ));
     }
 
     #[test]
