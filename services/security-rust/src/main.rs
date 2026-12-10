@@ -371,7 +371,10 @@ fn validate_command(command: &str) -> Option<&'static str> {
 // create sinks, and validation steps (canonicalization, allowlist, or
 // traversal rejection). A source that reaches a sink with no intervening
 // validation is reported as a finding; hardcoded literals and validated
-// paths are not reported.
+// paths are not reported. Statements are assembled across line breaks and
+// string literals and comments are masked with language-aware rules, but
+// the scan remains a heuristic pattern check rather than a dataflow
+// analysis.
 
 const PATH_LIKE_NAMES: &[&str] = &["path", "file", "output", "filename", "dest", "target"];
 const PATH_SOURCE_ENV_MARKERS: &[&str] = &[
@@ -453,9 +456,6 @@ const PATH_SINK_CONSTRUCTION_MARKERS: &[&str] = &[
     "path.Join(",
     ".join(",
 ];
-const PATH_OPEN_WRITE_MODE_MARKERS: &[&str] = &[
-    "\"w", "'w", "\"a", "'a", "\"x", "'x", "O_WRONLY", "O_RDWR", "O_CREAT",
-];
 const PATH_SANITIZER_MARKERS: &[&str] = &[
     "canonicalize",
     "canonicalise",
@@ -478,7 +478,6 @@ const PATH_SANITIZER_MARKERS: &[&str] = &[
     "safepath",
     "validatepath",
     "validate_path",
-    "valid",
 ];
 const PATH_DOTDOT_REJECTION_HINTS: &[&str] = &[
     "contains", " in ", "find", "index", "any(", "match", "split", "==",
@@ -507,57 +506,40 @@ struct TrackedPath {
 }
 
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
+    let python = looks_like_python(source);
+    let (masked, uncommented) = mask_source(source, python);
     let mut tracked: Vec<TrackedPath> = Vec::new();
     let mut findings: Vec<ScanFinding> = Vec::new();
-    let mut in_block_comment = false;
-    for (index, raw_line) in source.split('\n').enumerate() {
-        let line_number = index + 1;
-        let mut text = strip_string_literals(raw_line);
-        if in_block_comment {
-            match text.find("*/") {
-                Some(end) => {
-                    text = text[end + 2..].to_owned();
-                    in_block_comment = false;
-                }
-                None => continue,
-            }
-        }
-        while let Some(start) = text.find("/*") {
-            match text[start..].find("*/") {
-                Some(offset) => {
-                    let end = start + offset + 2;
-                    text = format!("{}{}", &text[..start], &text[end..]);
-                }
-                None => {
-                    text = text[..start].to_owned();
-                    in_block_comment = true;
-                    break;
-                }
-            }
-        }
-        let code = strip_line_comments(&text);
-        let trimmed = code.trim();
-        if trimmed.is_empty() {
+    for (line_number, start, end) in logical_statements(&masked) {
+        let code = masked[start..end].replace('\n', " ");
+        let raw = uncommented[start..end].replace('\n', " ");
+        if code.trim().is_empty() {
             continue;
         }
-        let lower = trimmed.to_ascii_lowercase();
-        let has_sanitizer = PATH_SANITIZER_MARKERS
-            .iter()
-            .any(|marker| lower.contains(marker))
-            || rejects_parent_segments(trimmed);
+        let sink = sink_operation(&code, &raw);
+        let has_sanitizer = rejects_parent_segments(&code, &raw)
+            || (sanitizer_marked(&code) && is_guard_or_assignment(&code))
+            || sink
+                .as_ref()
+                .is_some_and(|call| sanitizer_marked(&call.operands));
         if has_sanitizer {
             for variable in tracked.iter_mut() {
-                if mentions_word(trimmed, &variable.name) {
+                if mentions_word(&code, &variable.name) {
                     variable.sanitized = true;
                 }
             }
         }
-        track_user_controlled_paths(trimmed, raw_line, line_number, has_sanitizer, &mut tracked);
-        if let Some((severity, operation)) = sink_operation(trimmed, raw_line) {
-            if !has_sanitizer {
-                if let Some(finding) =
-                    describe_flow(trimmed, line_number, severity, operation, &tracked)
-                {
+        track_user_controlled_paths(&code, &raw, line_number, has_sanitizer, &mut tracked);
+        if !has_sanitizer {
+            if let Some(call) = sink {
+                if let Some(finding) = describe_flow(
+                    &call.operands,
+                    &call.raw_operands,
+                    line_number,
+                    call.severity,
+                    call.operation,
+                    &tracked,
+                ) {
                     findings.push(finding);
                 }
             }
@@ -566,66 +548,278 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     findings
 }
 
-fn rejects_parent_segments(code: &str) -> bool {
-    code.contains("..")
+fn sanitizer_marked(code: &str) -> bool {
+    let lower = code.to_ascii_lowercase();
+    PATH_SANITIZER_MARKERS
+        .iter()
+        .any(|marker| lower.contains(marker))
+}
+
+fn rejects_parent_segments(code: &str, raw: &str) -> bool {
+    (raw.contains("\"..\"") || raw.contains("'..'"))
         && PATH_DOTDOT_REJECTION_HINTS
             .iter()
             .any(|hint| code.contains(hint))
 }
 
-fn sink_operation(code: &str, raw: &str) -> Option<(&'static str, &'static str)> {
-    if PATH_SINK_WRITE_MARKERS
-        .iter()
-        .any(|marker| code.contains(marker))
-    {
-        return Some(("high", "write"));
+fn is_guard_or_assignment(code: &str) -> bool {
+    let trimmed = code.trim();
+    let first_word: String = trimmed
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    const GUARD_WORDS: &[&str] = &[
+        "if", "elif", "while", "unless", "guard", "assert", "return", "raise", "panic", "match",
+        "switch", "else",
+    ];
+    if GUARD_WORDS.contains(&first_word.as_str()) {
+        return true;
     }
-    if contains_word_open(code) {
-        let write_mode = PATH_OPEN_WRITE_MODE_MARKERS
-            .iter()
-            .any(|marker| raw.contains(marker));
-        return Some(if write_mode {
-            ("high", "write")
-        } else {
-            ("medium", "read")
-        });
+    parse_assignment(code).is_some()
+}
+
+struct SinkCall {
+    severity: &'static str,
+    operation: &'static str,
+    operands: String,
+    raw_operands: String,
+}
+
+fn sink_operation(code: &str, raw: &str) -> Option<SinkCall> {
+    for marker in PATH_SINK_WRITE_MARKERS {
+        let Some(position) = code.find(marker) else {
+            continue;
+        };
+        if !marker.ends_with('(') {
+            return Some(SinkCall {
+                severity: "high",
+                operation: "write",
+                operands: code.to_owned(),
+                raw_operands: raw.to_owned(),
+            });
+        }
+        let open_index = position + marker.len() - 1;
+        return Some(write_or_openfile_sink(code, raw, marker, open_index));
     }
-    if PATH_SINK_READ_MARKERS
-        .iter()
-        .any(|marker| code.contains(marker))
-    {
-        return Some(("medium", "read"));
+    if let Some(open_index) = word_open_position(code) {
+        return Some(open_sink(code, raw, open_index));
     }
-    if PATH_SINK_CONSTRUCTION_MARKERS
-        .iter()
-        .any(|marker| code.contains(marker))
-    {
-        return Some(("medium", "construction"));
+    for marker in PATH_SINK_READ_MARKERS {
+        let Some(position) = code.find(marker) else {
+            continue;
+        };
+        let open_index = position + marker.len() - 1;
+        return Some(call_sink(code, raw, marker, open_index, "medium", "read"));
+    }
+    for marker in PATH_SINK_CONSTRUCTION_MARKERS {
+        let Some(position) = code.find(marker) else {
+            continue;
+        };
+        let open_index = position + marker.len() - 1;
+        return Some(call_sink(
+            code,
+            raw,
+            marker,
+            open_index,
+            "medium",
+            "construction",
+        ));
     }
     None
 }
 
-fn contains_word_open(code: &str) -> bool {
+fn write_or_openfile_sink(code: &str, raw: &str, marker: &str, open_index: usize) -> SinkCall {
+    if marker == "os.OpenFile(" {
+        if let Some((start, end)) = group_bounds(code, open_index) {
+            let flags = arg_bounds(code, start, end)
+                .get(1)
+                .map(|&(argument_start, argument_end)| &raw[argument_start..argument_end])
+                .unwrap_or("");
+            if !openfile_permits_write(flags) {
+                return call_sink(code, raw, marker, open_index, "medium", "read");
+            }
+        }
+    }
+    call_sink(code, raw, marker, open_index, "high", "write")
+}
+
+fn openfile_permits_write(flags: &str) -> bool {
+    ["O_WRONLY", "O_RDWR", "O_APPEND", "O_CREAT", "O_TRUNC"]
+        .iter()
+        .any(|flag| flags.contains(flag))
+}
+
+fn call_sink(
+    code: &str,
+    raw: &str,
+    marker: &str,
+    open_index: usize,
+    severity: &'static str,
+    operation: &'static str,
+) -> SinkCall {
+    let Some((start, end)) = group_bounds(code, open_index) else {
+        return SinkCall {
+            severity,
+            operation,
+            operands: code.to_owned(),
+            raw_operands: raw.to_owned(),
+        };
+    };
+    let bounds = arg_bounds(code, start, end);
+    let (first, count) = path_arg_range(marker, bounds.len(), operation == "construction");
+    let Some((operand_start, operand_end)) = operand_span(&bounds, first, count) else {
+        return SinkCall {
+            severity,
+            operation,
+            operands: String::new(),
+            raw_operands: String::new(),
+        };
+    };
+    SinkCall {
+        severity,
+        operation,
+        operands: code[operand_start..operand_end].to_owned(),
+        raw_operands: raw[operand_start..operand_end].to_owned(),
+    }
+}
+
+fn open_sink(code: &str, raw: &str, open_index: usize) -> SinkCall {
+    let Some((start, end)) = group_bounds(code, open_index + 4) else {
+        return SinkCall {
+            severity: "medium",
+            operation: "read",
+            operands: code.to_owned(),
+            raw_operands: raw.to_owned(),
+        };
+    };
+    let bounds = arg_bounds(code, start, end);
+    let mode = bounds
+        .get(1)
+        .and_then(|&(argument_start, argument_end)| {
+            quoted_value(raw[argument_start..argument_end].trim())
+        })
+        .unwrap_or_default();
+    let write_mode =
+        mode.contains('w') || mode.contains('a') || mode.contains('x') || mode.contains('+');
+    let (severity, operation) = if write_mode {
+        ("high", "write")
+    } else {
+        ("medium", "read")
+    };
+    let operands = bounds
+        .first()
+        .map(|&(argument_start, argument_end)| code[argument_start..argument_end].to_owned())
+        .unwrap_or_default();
+    let raw_operands = bounds
+        .first()
+        .map(|&(argument_start, argument_end)| raw[argument_start..argument_end].to_owned())
+        .unwrap_or_default();
+    SinkCall {
+        severity,
+        operation,
+        operands,
+        raw_operands,
+    }
+}
+
+fn path_arg_range(marker: &str, arg_count: usize, all: bool) -> (usize, usize) {
+    const TWO_PATH: &[&str] = &[
+        "os.Rename(",
+        "os.rename(",
+        "os.replace(",
+        "shutil.move(",
+        "shutil.copy(",
+        "shutil.copyfile(",
+        "os.link(",
+        "os.symlink(",
+    ];
+    if all {
+        return (0, arg_count);
+    }
+    if marker == "ServeFile(" {
+        return (2, 1);
+    }
+    if TWO_PATH.contains(&marker) {
+        return (0, 2.min(arg_count));
+    }
+    (0, 1.min(arg_count))
+}
+
+fn operand_span(bounds: &[(usize, usize)], first: usize, count: usize) -> Option<(usize, usize)> {
+    if count == 0 || bounds.len() <= first {
+        return None;
+    }
+    let last = (first + count - 1).min(bounds.len() - 1);
+    Some((bounds[first].0, bounds[last].1))
+}
+
+fn group_bounds(code: &str, open: usize) -> Option<(usize, usize)> {
+    let bytes = code.as_bytes();
+    let mut depth = 0usize;
+    let mut index = open;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some((open + 1, index));
+                }
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    None
+}
+
+fn arg_bounds(text: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut bounds = Vec::new();
+    let mut depth = 0usize;
+    let mut argument_start = start;
+    let mut index = start;
+    while index <= end {
+        let byte = if index == end { b',' } else { bytes[index] };
+        match byte {
+            b'(' | b'[' | b'{' | b'<' => depth += 1,
+            b')' | b']' | b'}' | b'>' => depth = depth.saturating_sub(1),
+            b',' if depth == 0 => {
+                bounds.push((argument_start, index));
+                argument_start = index + 1;
+            }
+            _ => {}
+        }
+        if index == end {
+            break;
+        }
+        index += 1;
+    }
+    bounds
+}
+
+fn word_open_position(code: &str) -> Option<usize> {
     let bytes = code.as_bytes();
     let mut search = 0;
     while let Some(offset) = code[search..].find("open(").map(|found| found + search) {
         let before = if offset == 0 { b' ' } else { bytes[offset - 1] };
         if !before.is_ascii_alphanumeric() && before != b'_' && before != b':' {
-            return true;
+            return Some(offset);
         }
         search = offset + 4;
     }
-    false
+    None
 }
 
 fn describe_flow(
-    code: &str,
+    operands: &str,
+    raw_operands: &str,
     line: usize,
     severity: &'static str,
     operation: &str,
     tracked: &[TrackedPath],
 ) -> Option<ScanFinding> {
-    if let Some(kind) = direct_source_kind(code) {
+    if let Some(kind) = direct_source_kind(operands) {
         return Some(ScanFinding {
             severity,
             line,
@@ -635,7 +829,7 @@ fn describe_flow(
             ),
         });
     }
-    if let Some(name) = dotted_cli_mention(code) {
+    if let Some(name) = dotted_cli_mention(operands, raw_operands) {
         return Some(ScanFinding {
             severity,
             line,
@@ -648,7 +842,7 @@ fn describe_flow(
     }
     if let Some(variable) = tracked
         .iter()
-        .find(|variable| !variable.sanitized && mentions_word(code, &variable.name))
+        .find(|variable| !variable.sanitized && mentions_word(operands, &variable.name))
     {
         return Some(ScanFinding {
             severity,
@@ -687,15 +881,27 @@ fn direct_source_kind(code: &str) -> Option<&'static str> {
 
 fn track_user_controlled_paths(
     code: &str,
-    raw_line: &str,
+    raw: &str,
     line_number: usize,
     sanitized_line: bool,
     tracked: &mut Vec<TrackedPath>,
 ) {
-    let assignment = parse_assignment_targets(code);
-    if let (Some(attr), Some(targets)) = (dotted_cli_mention(code), assignment.as_ref()) {
-        for target in targets {
-            if *target == attr {
+    if let Some((targets, rhs_offset)) = parse_assignment(code) {
+        let rhs = &code[rhs_offset..];
+        let raw_rhs = &raw[rhs_offset..];
+        for (markers, kind) in [
+            (PATH_SOURCE_ENV_MARKERS, "environment variable"),
+            (PATH_SOURCE_CLI_MARKERS, "command-line argument"),
+            (PATH_SOURCE_REQUEST_MARKERS, "request parameter"),
+        ] {
+            if markers.iter().any(|marker| rhs.contains(*marker)) {
+                for target in &targets {
+                    push_tracked(target, kind, line_number, sanitized_line, tracked);
+                }
+            }
+        }
+        if dotted_cli_mention(rhs, raw_rhs).is_some() {
+            for target in &targets {
                 push_tracked(
                     target,
                     "command-line argument",
@@ -705,34 +911,24 @@ fn track_user_controlled_paths(
                 );
             }
         }
-    }
-    for (markers, kind) in [
-        (PATH_SOURCE_ENV_MARKERS, "environment variable"),
-        (PATH_SOURCE_CLI_MARKERS, "command-line argument"),
-        (PATH_SOURCE_REQUEST_MARKERS, "request parameter"),
-    ] {
-        let Some(marker) = markers.iter().find(|marker| code.contains(*marker)) else {
-            continue;
-        };
-        let unconditional = *marker == "os.Args" || *marker == "argv";
-        if let Some(targets) = &assignment {
-            let literal_path_like = first_quoted_value(raw_line, marker)
-                .map(|value| is_path_like(&value))
-                .unwrap_or(false);
-            for target in targets {
-                if is_path_like(target) || literal_path_like || unconditional {
-                    push_tracked(target, kind, line_number, sanitized_line, tracked);
-                }
+        for target in &targets {
+            if let Some((kind, sanitized)) = tracked
+                .iter()
+                .find(|variable| mentions_word(rhs, &variable.name))
+                .map(|variable| (variable.source_kind, variable.sanitized))
+            {
+                push_tracked(target, kind, line_number, sanitized, tracked);
             }
-        } else if code.contains("StringVar") {
-            if let Some(name) = identifier_after_ampersand(code) {
-                let literal_path_like = first_quoted_value(raw_line, "StringVar")
-                    .map(|value| is_path_like(&value))
-                    .unwrap_or(false);
-                if is_path_like(&name) || literal_path_like {
-                    push_tracked(&name, kind, line_number, sanitized_line, tracked);
-                }
-            }
+        }
+    } else if code.contains("StringVar") {
+        if let Some(name) = identifier_after_ampersand(code) {
+            push_tracked(
+                &name,
+                "command-line argument",
+                line_number,
+                sanitized_line,
+                tracked,
+            );
         }
     }
     track_function_parameters(code, line_number, sanitized_line, tracked);
@@ -745,7 +941,10 @@ fn push_tracked(
     sanitized: bool,
     tracked: &mut Vec<TrackedPath>,
 ) {
-    if tracked.iter().any(|variable| variable.name == name) {
+    if let Some(variable) = tracked.iter_mut().find(|variable| variable.name == name) {
+        variable.source_kind = source_kind;
+        variable.declared_at = line_number;
+        variable.sanitized = sanitized;
         return;
     }
     tracked.push(TrackedPath {
@@ -801,14 +1000,19 @@ fn track_function_parameters(
     }
 }
 
-fn parse_assignment_targets(code: &str) -> Option<Vec<String>> {
-    let mut text = code.trim();
+fn parse_assignment(code: &str) -> Option<(Vec<String>, usize)> {
+    let mut base = code.len() - code.trim_start().len();
+    let mut text = code.trim_start();
     const PREFIXES: &[&str] = &["let ", "var ", "const ", "static ", "mut ", "pub "];
     loop {
         let mut changed = false;
         for prefix in PREFIXES {
             if text.starts_with(prefix) {
-                text = text[prefix.len()..].trim_start();
+                base += prefix.len();
+                text = &text[prefix.len()..];
+                let skipped = text.len() - text.trim_start().len();
+                base += skipped;
+                text = text.trim_start();
                 changed = true;
             }
         }
@@ -817,18 +1021,18 @@ fn parse_assignment_targets(code: &str) -> Option<Vec<String>> {
         }
     }
     let separator = if let Some(position) = text.find(":=") {
-        position
+        base + position
     } else {
         let position = text.find('=')?;
-        let bytes = text.as_bytes();
-        let before = bytes[position.saturating_sub(1)];
-        let after = bytes.get(position + 1).copied().unwrap_or(b' ');
+        let bytes = code.as_bytes();
+        let before = bytes[(base + position).saturating_sub(1)];
+        let after = bytes.get(base + position + 1).copied().unwrap_or(b' ');
         if matches!(before, b'=' | b'!' | b'<' | b'>' | b':') || after == b'=' {
             return None;
         }
-        position
+        base + position
     };
-    let mut lhs = &text[..separator];
+    let mut lhs = &code[base..separator];
     if let Some(colon) = lhs.find(':') {
         lhs = &lhs[..colon];
     }
@@ -848,13 +1052,17 @@ fn parse_assignment_targets(code: &str) -> Option<Vec<String>> {
         .map(ToOwned::to_owned)
         .collect();
     if targets.is_empty() {
-        None
-    } else {
-        Some(targets)
+        return None;
     }
+    let rhs_offset = if code[separator..].starts_with(":=") {
+        separator + 2
+    } else {
+        separator + 1
+    };
+    Some((targets, rhs_offset))
 }
 
-fn dotted_cli_mention(code: &str) -> Option<String> {
+fn dotted_cli_mention(code: &str, raw: &str) -> Option<String> {
     let bytes = code.as_bytes();
     for receiver in PATH_DOTTED_RECEIVERS {
         let mut search = 0;
@@ -862,15 +1070,15 @@ fn dotted_cli_mention(code: &str) -> Option<String> {
             let boundary_ok = offset == 0 || !is_identifier_byte(bytes[offset - 1]);
             let rest = &code[offset + receiver.len()..];
             let attr = rest.strip_prefix('.').map(identifier_prefix).or_else(|| {
-                rest.strip_prefix('[').and_then(|inner| {
-                    quoted_value(inner).or_else(|| Some(identifier_prefix(inner)))
+                rest.strip_prefix('[').and_then(|_| {
+                    let inner = offset + receiver.len() + 1;
+                    quoted_value(raw[inner..].trim_start())
+                        .or_else(|| Some(identifier_prefix(&code[inner..])))
                 })
             });
             if boundary_ok {
                 if let Some(name) = attr {
-                    if is_path_like(&name) {
-                        return Some(name);
-                    }
+                    return Some(name);
                 }
             }
             search = offset + receiver.len();
@@ -908,19 +1116,6 @@ fn quoted_value(text: &str) -> Option<String> {
             return if value.is_empty() { None } else { Some(value) };
         }
         value.push(character);
-    }
-    None
-}
-
-fn first_quoted_value(raw: &str, marker: &str) -> Option<String> {
-    let start = raw.find(marker)? + marker.len();
-    let rest = &raw[start..];
-    let mut search = 0;
-    while let Some(offset) = rest[search..].find(['"', '\'']).map(|found| found + search) {
-        if let Some(value) = quoted_value(&rest[offset..]) {
-            return Some(value);
-        }
-        search = offset + 1;
     }
     None
 }
@@ -1001,66 +1196,237 @@ fn is_identifier_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
 
-fn strip_string_literals(line: &str) -> String {
-    let bytes = line.as_bytes();
-    let mut output = Vec::with_capacity(bytes.len());
+fn looks_like_python(source: &str) -> bool {
+    [
+        "def ", "elif ", "lambda ", "self.", "print(", "raise ", "with ", "from ",
+    ]
+    .iter()
+    .any(|signal| source.contains(signal))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum MaskState {
+    Normal,
+    LineComment,
+    BlockComment,
+    DoubleQuoted { triple: bool },
+    SingleQuoted,
+    Backticked,
+}
+
+// Masks string literals and comments to spaces in `masked` and only comments
+// in the second output, preserving byte offsets so both views stay aligned
+// with the original source. Newlines are preserved so line numbers and
+// statement assembly remain stable. Single quotes follow the detected
+// language: Python treats them as string delimiters, Rust and Go only mask
+// short character literals, leaving lifetimes and labels visible.
+fn mask_source(source: &str, python: bool) -> (String, String) {
+    let bytes = source.as_bytes();
+    let mut masked: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut uncommented: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut state = MaskState::Normal;
     let mut index = 0;
     while index < bytes.len() {
         let byte = bytes[index];
-        if byte == b'"' || byte == b'`' {
-            output.push(b' ');
-            index += 1;
-            while index < bytes.len() && bytes[index] != byte {
-                if bytes[index] == b'\\' && index + 1 < bytes.len() {
-                    output.push(b' ');
-                    output.push(b' ');
+        match state {
+            MaskState::Normal => {
+                if !python && byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'/' {
+                    masked.extend_from_slice(b"  ");
+                    uncommented.extend_from_slice(b"  ");
                     index += 2;
+                    state = MaskState::LineComment;
+                } else if !python
+                    && byte == b'/'
+                    && index + 1 < bytes.len()
+                    && bytes[index + 1] == b'*'
+                {
+                    masked.extend_from_slice(b"  ");
+                    uncommented.extend_from_slice(b"  ");
+                    index += 2;
+                    state = MaskState::BlockComment;
+                } else if byte == b'#' {
+                    masked.push(b' ');
+                    uncommented.push(b' ');
+                    index += 1;
+                    state = MaskState::LineComment;
+                } else if byte == b'"' {
+                    let triple = python && bytes[index..].starts_with(b"\"\"\"");
+                    let width = if triple { 3 } else { 1 };
+                    masked.extend(std::iter::repeat_n(b' ', width));
+                    uncommented.extend_from_slice(&bytes[index..index + width]);
+                    index += width;
+                    state = MaskState::DoubleQuoted { triple };
+                } else if byte == b'\'' {
+                    if python {
+                        masked.push(b' ');
+                        uncommented.push(byte);
+                        index += 1;
+                        state = MaskState::SingleQuoted;
+                    } else {
+                        match char_literal_len(&bytes[index..]) {
+                            Some(width) => {
+                                masked.extend(std::iter::repeat_n(b' ', width));
+                                uncommented.extend_from_slice(&bytes[index..index + width]);
+                                index += width;
+                            }
+                            None => {
+                                masked.push(byte);
+                                uncommented.push(byte);
+                                index += 1;
+                            }
+                        }
+                    }
+                } else if byte == b'`' {
+                    masked.push(b' ');
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Backticked;
                 } else {
-                    output.push(b' ');
+                    masked.push(byte);
+                    uncommented.push(byte);
                     index += 1;
                 }
             }
-            if index < bytes.len() {
-                output.push(b' ');
+            MaskState::LineComment => {
+                if byte == b'\n' {
+                    masked.push(byte);
+                    uncommented.push(byte);
+                    state = MaskState::Normal;
+                } else {
+                    masked.push(b' ');
+                    uncommented.push(b' ');
+                }
                 index += 1;
             }
-        } else if byte == b'\'' {
-            // A short quoted span ('x', '\n', '..') is a literal; a longer
-            // one ('a str) is a lifetime annotation and stays visible.
-            let mut closed = None;
-            for offset in 1..=4 {
-                if index + offset < bytes.len() && bytes[index + offset] == b'\'' {
-                    closed = Some(offset);
-                    break;
-                }
-            }
-            match closed {
-                Some(offset) => {
-                    output.extend(std::iter::repeat_n(b' ', offset + 1));
-                    index += offset + 1;
-                }
-                None => {
-                    output.push(byte);
+            MaskState::BlockComment => {
+                if byte == b'*' && index + 1 < bytes.len() && bytes[index + 1] == b'/' {
+                    masked.extend_from_slice(b"  ");
+                    uncommented.extend_from_slice(b"  ");
+                    index += 2;
+                    state = MaskState::Normal;
+                } else {
+                    let blank = if byte == b'\n' { byte } else { b' ' };
+                    masked.push(blank);
+                    uncommented.push(blank);
                     index += 1;
                 }
             }
-        } else {
-            output.push(byte);
-            index += 1;
+            MaskState::DoubleQuoted { triple } => {
+                if triple {
+                    if bytes[index..].starts_with(b"\"\"\"") {
+                        masked.extend_from_slice(b"   ");
+                        uncommented.extend_from_slice(b"   ");
+                        index += 3;
+                        state = MaskState::Normal;
+                    } else {
+                        masked.push(if byte == b'\n' { byte } else { b' ' });
+                        uncommented.push(byte);
+                        index += 1;
+                    }
+                } else if byte == b'\\' && index + 1 < bytes.len() {
+                    masked.extend_from_slice(b"  ");
+                    uncommented.push(byte);
+                    uncommented.push(bytes[index + 1]);
+                    index += 2;
+                } else if byte == b'"' {
+                    masked.push(b' ');
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Normal;
+                } else if byte == b'\n' {
+                    masked.push(byte);
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Normal;
+                } else {
+                    masked.push(b' ');
+                    uncommented.push(byte);
+                    index += 1;
+                }
+            }
+            MaskState::SingleQuoted => {
+                if byte == b'\\' && index + 1 < bytes.len() {
+                    masked.extend_from_slice(b"  ");
+                    uncommented.push(byte);
+                    uncommented.push(bytes[index + 1]);
+                    index += 2;
+                } else if byte == b'\'' {
+                    masked.push(b' ');
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Normal;
+                } else if byte == b'\n' {
+                    masked.push(byte);
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Normal;
+                } else {
+                    masked.push(b' ');
+                    uncommented.push(byte);
+                    index += 1;
+                }
+            }
+            MaskState::Backticked => {
+                if byte == b'`' {
+                    masked.push(b' ');
+                    uncommented.push(byte);
+                    index += 1;
+                    state = MaskState::Normal;
+                } else {
+                    masked.push(if byte == b'\n' { byte } else { b' ' });
+                    uncommented.push(byte);
+                    index += 1;
+                }
+            }
         }
     }
-    String::from_utf8_lossy(&output).into_owned()
+    (
+        String::from_utf8_lossy(&masked).into_owned(),
+        String::from_utf8_lossy(&uncommented).into_owned(),
+    )
 }
 
-fn strip_line_comments(stripped: &str) -> &str {
-    let mut cut = stripped.len();
-    if let Some(position) = stripped.find("//") {
-        cut = cut.min(position);
+fn char_literal_len(bytes: &[u8]) -> Option<usize> {
+    if bytes.len() >= 3 && bytes[1] != b'\\' && bytes[2] == b'\'' {
+        return Some(3);
     }
-    if let Some(position) = stripped.find('#') {
-        cut = cut.min(position);
+    if bytes.len() >= 4 && bytes[1] == b'\\' && bytes[3] == b'\'' {
+        return Some(4);
     }
-    &stripped[..cut]
+    None
+}
+
+// Groups physical lines into logical statements: a line ending inside an
+// open parenthesis or bracket is joined with the following lines so calls
+// and signatures split across line breaks are analyzed whole. Findings use
+// the first line of the statement.
+fn logical_statements(masked: &str) -> Vec<(usize, usize, usize)> {
+    let bytes = masked.as_bytes();
+    let mut statements = Vec::new();
+    let mut start = 0usize;
+    let mut start_line = 1usize;
+    let mut line = 1usize;
+    let mut depth = 0i64;
+    for (offset, &byte) in bytes.iter().enumerate() {
+        match byte {
+            b'\n' => {
+                if depth <= 0 {
+                    statements.push((start_line, start, offset + 1));
+                    start = offset + 1;
+                    start_line = line + 1;
+                    depth = 0;
+                }
+                line += 1;
+            }
+            b'(' | b'[' => depth += 1,
+            b')' | b']' => depth -= 1,
+            _ => {}
+        }
+    }
+    if start < bytes.len() {
+        statements.push((start_line, start, bytes.len()));
+    }
+    statements
 }
 
 async fn request_id_middleware(
@@ -1403,6 +1769,183 @@ mod tests {
     fn scan_ignores_comments_and_string_literals() {
         let source = "func example(path string) {\n\t// os.Create(path) in a comment must not be flagged.\n\tprintln(\"os.Create(path)\")\n\tos.Create(\"fixed.txt\")\n}\n";
         assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn scan_assembles_calls_and_signatures_across_lines() {
+        let source =
+            "def render(path):\n    with open(\n        path, \"w\"\n    ) as handle:\n        handle.write(data)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("function parameter"));
+
+        let source = "def render(\n    path,\n):\n    return open(path).read()\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 4);
+    }
+
+    #[test]
+    fn scan_follows_sources_through_assignments() {
+        let source =
+            "import os\npath = os.getenv(\"EXPORT_PATH\")\ndest = path\nopen(dest, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+        assert!(findings[0].message.contains("environment variable"));
+        assert!(findings[0].message.contains("dest"));
+
+        let source = "import argparse\nparser = argparse.ArgumentParser()\nparser.add_argument(\"--output\", required=True)\nargs = parser.parse_args()\ndest = args.output\nopen(dest, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 6);
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("dest"));
+
+        // Provenance is kept even when the target name is not path-like:
+        // the sink decides whether the value is used as a path.
+        let source = "import os\np = os.getenv(\"EXPORT\")\nopen(p)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("environment variable"));
+    }
+
+    #[test]
+    fn sink_checks_path_operand_not_payload() {
+        // An environment value used as file contents is not a destination.
+        let source = "func writeReport(path string) error {\n\treturn os.WriteFile(\"report.txt\", []byte(os.Getenv(\"TITLE\")), 0o644)\n}\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // The same source supplying the destination is still reported.
+        let source = "func writeReport(path string) error {\n\treturn os.WriteFile(os.Getenv(\"TARGET\"), []byte(path), 0o644)\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("environment variable"));
+    }
+
+    #[test]
+    fn openfile_and_open_modes_classified_from_call() {
+        let source =
+            "func read(path string) {\n\tf, _ := os.OpenFile(path, os.O_RDONLY, 0)\n\t_ = f\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 2);
+
+        // r+ permits writes, so the call is a write sink.
+        let source = "def f(path):\n    handle = open(path, \"r+\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+
+        // A mode mentioned only in a comment does not turn a read into a write.
+        let source = "def f(path):\n    open(path)  # use \"w\" for writes\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+    }
+
+    #[test]
+    fn log_only_checks_do_not_mark_paths_safe() {
+        // Logging the result of a check does not constrain the path.
+        let source = "import os\ndef f(path):\n    logger.info(os.path.isabs(path))\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+
+        // An unrelated identifier containing a sanitizer-like word on the
+        // same line no longer suppresses the finding.
+        let source = "def f(path, valid_data):\n    total = valid_data\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].line, 3);
+    }
+
+    #[test]
+    fn source_reassignment_resets_validation_state() {
+        let source = "def save(path, allowed_paths):\n    if path not in allowed_paths:\n        raise ValueError(\"bad path\")\n    path = os.getenv(\"EXPORT_PATH\")\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].line, 5);
+        assert!(findings[0].message.contains("environment variable"));
+    }
+
+    #[test]
+    fn indexed_cli_arguments_are_tracked() {
+        let source = "args = vars(parser.parse_args())\nopen(args[\"output\"], \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn multiline_strings_are_masked_across_lines() {
+        // Python triple-quoted docstring containing a code example.
+        let source = "def render(path):\n    \"\"\"\n    Example: open(path, \"w\")\n    \"\"\"\n    return open(path).read()\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 5);
+
+        // Go multiline backtick string.
+        let source = "var path = os.Getenv(\"P\")\ndocs := `example:\nopen(path, \"w\")\n`\nos.Create(path)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 5);
+    }
+
+    #[test]
+    fn line_comments_do_not_start_block_comments() {
+        let source = "func f(path string) {\n\t// example: /*\n\tos.Create(path)\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+    }
+
+    #[test]
+    fn single_quotes_follow_language_rules() {
+        // Python single-quoted strings mask their full contents.
+        let source =
+            "def render(path):\n    snippet = 'open(path, \"w\")'\n    return open(path).read()\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 3);
+
+        // Rust labels stay visible and char literals are masked, so a '#'
+        // literal no longer hides the rest of the line.
+        let source = "fn f(path: &str) {\n    let _ = 'a:{'#';}; fs::write(path, b\"data\");\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+    }
+
+    #[test]
+    fn parent_segment_rejection_requires_quoted_literal() {
+        // The quoted ".." literal survives masking for the rejection check.
+        let source = "import os\ndef f(path):\n    if \"..\" in path.split(os.sep):\n        raise ValueError(\"traversal\")\n    open(path, \"w\")\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // A slice range like [..1] is not traversal rejection.
+        let source =
+            "fn f(path: &str) {\n    let first = &path[..1];\n    fs::write(path, b\"data\")\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
     }
 
     #[tokio::test]
