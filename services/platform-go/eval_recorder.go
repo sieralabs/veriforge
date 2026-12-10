@@ -43,7 +43,28 @@ type evalRecorder struct {
 	orchestrator *Orchestrator
 	tenant       string
 	authors      map[string]bool
-	clock        func() time.Time
+	// maxEntries bounds the durable dataset: sustained eligible
+	// comparator volume can otherwise fill the mounted filesystem.
+	maxEntries int
+	clock      func() time.Time
+}
+
+// defaultDatasetMaxEntries caps recorded entries when
+// VERIFORGE_EVAL_DATASET_MAX_ENTRIES is unset or invalid.
+const defaultDatasetMaxEntries = 10000
+
+// datasetMaxEntriesFromEnv bounds the durable dataset size. Zero disables
+// the cap; a negative or unparsable value falls back to the default.
+func datasetMaxEntriesFromEnv(getenv func(string) string) int {
+	raw := strings.TrimSpace(getenv("VERIFORGE_EVAL_DATASET_MAX_ENTRIES"))
+	if raw == "" {
+		return defaultDatasetMaxEntries
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return defaultDatasetMaxEntries
+	}
+	return n
 }
 
 func newEvalRecorderFromEnv(o *Orchestrator, tenant string) *evalRecorder {
@@ -52,7 +73,7 @@ func newEvalRecorderFromEnv(o *Orchestrator, tenant string) *evalRecorder {
 		log.Printf("veriforge platform: eval dataset recording disabled: %s", sanitizeForLog(err.Error()))
 		return nil
 	}
-	return &evalRecorder{store: store, orchestrator: o, tenant: strings.TrimSpace(tenant), authors: comparatorAuthorsFromEnv(os.Getenv), clock: func() time.Time { return time.Now().UTC() }}
+	return &evalRecorder{store: store, orchestrator: o, tenant: strings.TrimSpace(tenant), authors: comparatorAuthorsFromEnv(os.Getenv), maxEntries: datasetMaxEntriesFromEnv(os.Getenv), clock: func() time.Time { return time.Now().UTC() }}
 }
 
 // headReport is the pipeline outcome for one reviewed head, used both to
@@ -68,11 +89,21 @@ type headReport struct {
 	updatedAt   time.Time
 }
 
+// isReviewedReport reports whether the record carries a real analyzer
+// verdict: the job completed and the model actually reviewed the change.
+// A failed or model-skipped analysis produced no verdict, so its empty
+// findings are no baseline for a false-negative candidate.
+func isReviewedReport(r *reviewRecord) bool {
+	return r.state == StateCompleted && r.modelStatus == "reviewed"
+}
+
 // reportForHead returns the newest pipeline report owned by tenant for
 // repository at commitSHA. A queued or running job is not a report yet, so
-// it does not count: recording waits for the completed outcome. The tenant
-// filter keeps one deployment's bug bank from mixing in reports submitted
-// under other tenants for the same repository and head.
+// it does not count; neither does a job whose analysis never returned a
+// verdict (failed or model-skipped): an absent finding then is no evidence
+// that the pipeline missed the defect, so recording waits for a reviewed
+// outcome. The tenant filter keeps one deployment's bug bank from mixing
+// in reports submitted under other tenants for the same repository and head.
 func (o *Orchestrator) reportForHead(tenant, repository, commitSHA string) (headReport, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
@@ -84,7 +115,7 @@ func (o *Orchestrator) reportForHead(tenant, repository, commitSHA string) (head
 		if r.job.Repository != repository || r.job.CommitSHA != commitSHA {
 			continue
 		}
-		if r.state != StateCompleted && r.state != StateFailed {
+		if !isReviewedReport(r) {
 			continue
 		}
 		if best == nil || r.updatedAt.After(best.updatedAt) {
@@ -107,7 +138,9 @@ func (o *Orchestrator) reportForHead(tenant, repository, commitSHA string) (head
 
 // reportForPullRequest returns the newest tenant-owned pipeline report for
 // the latest head reviewed on a pull request. It backs issue_comment
-// recording, where the payload carries no head sha of its own.
+// recording, where the payload carries no head sha of its own. Only a
+// reviewed outcome counts as a report: a failed or model-skipped analysis
+// is no baseline for a false negative.
 func (o *Orchestrator) reportForPullRequest(tenant, repository string, prNumber int) (headReport, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
@@ -119,7 +152,7 @@ func (o *Orchestrator) reportForPullRequest(tenant, repository string, prNumber 
 		if r.job.Repository != repository || r.job.PullRequest == nil || *r.job.PullRequest != prNumber {
 			continue
 		}
-		if r.state != StateCompleted && r.state != StateFailed {
+		if !isReviewedReport(r) {
 			continue
 		}
 		if best == nil || r.updatedAt.After(best.updatedAt) {
@@ -368,6 +401,19 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 			return recordOutcome{status: http.StatusServiceUnavailable, body: map[string]string{"status": "error", "reason": "eval dataset store is unavailable"}}
 		}
 		return recordOutcome{status: http.StatusOK, body: map[string]string{"status": "ignored", "reason": "entry already recorded", "id": entry.ID}}
+	}
+	// Each new comment becomes a durable file; without a cap, sustained
+	// eligible comparator volume could fill the mounted filesystem.
+	if r.maxEntries > 0 {
+		count, err := r.store.Count()
+		if err != nil {
+			log.Printf("veriforge platform: could not count dataset entries for comment %d: %s", event.CommentID, sanitizeForLog(err.Error()))
+			return recordOutcome{status: http.StatusServiceUnavailable, body: map[string]string{"status": "error", "reason": "eval dataset store is unavailable"}}
+		}
+		if count >= r.maxEntries {
+			log.Printf("veriforge platform: eval dataset at capacity (%d entries); comment %d not recorded", count, event.CommentID)
+			return recordOutcome{status: http.StatusServiceUnavailable, body: map[string]string{"status": "error", "reason": "eval dataset is at capacity"}}
+		}
 	}
 	if err := r.store.Put(entry); err != nil {
 		if strings.Contains(err.Error(), "already exists") {

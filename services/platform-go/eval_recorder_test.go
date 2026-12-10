@@ -428,3 +428,82 @@ func TestWebhookIssueCommentRedeliveryAfterLaterHeadStaysOneEntry(t *testing.T) 
 		t.Fatalf("entries after redelivery = %#v; want the single original entry %s", listing.Entries, entryID)
 	}
 }
+
+func TestWebhookSkipsCommentWhenAnalysisNeverReviewed(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n\nfunc dummy() {\n\tos.Chdir(\"x\")\n}\n"}}
+	tests := []struct {
+		name string
+		fail func(t *testing.T, o *Orchestrator, claimed claimedJob)
+	}{
+		{
+			name: "analysis failed after retries",
+			fail: func(t *testing.T, o *Orchestrator, claimed claimedJob) {
+				if err := o.completeClaimed(claimed, nil, "failed"); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "job failed",
+			fail: func(t *testing.T, o *Orchestrator, claimed claimedJob) {
+				if err := o.failClaimed(claimed); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+			pr := 7
+			job := ReviewJob{JobID: "github:pull_request:delivery-1", Repository: "org/repo", CommitSHA: "abcdef1234567", Mode: "review", PullRequest: &pr, Contents: contents}
+			if _, _, err := o.Submit(job, "key-1"); err != nil {
+				t.Fatal(err)
+			}
+			claimed, ok := o.claimNextQueued()
+			if !ok {
+				t.Fatal("job not claimed")
+			}
+			tc.fail(t, o, claimed)
+
+			recorder, _ := newTestRecorder(t, o)
+			handler := commentWebhookHandler(t, o, recorder)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, signedCommentRequest(t, "pull_request_review_comment", "delivery-unreviewed-1", reviewCommentPayload))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+			}
+			listing, err := recorder.store.List()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(listing.Entries) != 0 {
+				t.Fatalf("entries = %d; want 0 (an analysis that never returned a verdict is no false-negative baseline)", len(listing.Entries))
+			}
+		})
+	}
+}
+
+func TestWebhookRejectsRecordingWhenDatasetAtCapacity(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n\nfunc dummy() {\n\tos.Chdir(\"x\")\n}\n"}}
+	o := reviewedHead(t, "org/repo", "abcdef1234567", 7, nil, contents)
+	recorder, _ := newTestRecorder(t, o)
+	recorder.maxEntries = 1
+	if err := recorder.store.Put(cliEntry("vb-capacity-existing")); err != nil {
+		t.Fatal(err)
+	}
+	handler := commentWebhookHandler(t, o, recorder)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, signedCommentRequest(t, "pull_request_review_comment", "delivery-capacity-1", reviewCommentPayload))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	listing, err := recorder.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 1 {
+		t.Fatalf("entries = %d; want 1 (the dataset stays capped)", len(listing.Entries))
+	}
+}

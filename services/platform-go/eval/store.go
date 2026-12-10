@@ -31,6 +31,27 @@ func NewStore(dir string) (*Store, error) {
 // Dir returns the dataset directory path.
 func (s *Store) Dir() string { return s.dir }
 
+// Count returns the number of dataset entry files without loading or
+// validating them. It backs the recorder's capacity check.
+func (s *Store) Count() (int, error) {
+	dir, err := os.Open(s.dir)
+	if err != nil {
+		return 0, fmt.Errorf("open dataset directory: %w", err)
+	}
+	defer dir.Close()
+	names, err := dir.Readdirnames(0)
+	if err != nil {
+		return 0, fmt.Errorf("list dataset directory: %w", err)
+	}
+	count := 0
+	for _, name := range names {
+		if strings.HasSuffix(name, ".json") {
+			count++
+		}
+	}
+	return count, nil
+}
+
 func (s *Store) pathFor(id string) (string, error) {
 	if strings.TrimSpace(id) == "" {
 		return "", errors.New("entry id is required")

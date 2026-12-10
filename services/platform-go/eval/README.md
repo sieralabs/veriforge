@@ -27,7 +27,9 @@ these hold:
 - the pipeline already produced a report for the comment's head (`pull_request_review_comment`)
   or for the latest reviewed head of that pull request (`issue_comment`) —
   comments on heads Veriforge never reviewed are not false negatives and are
-  ignored;
+  ignored; a job whose analysis never returned a verdict (failed or
+  model-skipped) is not a report either: its empty findings are no baseline
+  for a false negative;
 - for review comments, no finding in that report covers the same file and
   line; for PR-level issue comments, the report has no findings at all
   (without a file and line, overlap cannot be checked, so a non-empty report
@@ -38,7 +40,11 @@ Comment events never enter the review queue and never consume tenant quota;
 the repository allowlist still applies. Recording failures return `503`;
 GitHub marks such a delivery as failed and does not retry it automatically,
 so an operator redelivers it manually from the repository's webhook delivery
-settings once the dataset store is available. Ignored comments return `200`;
+settings once the dataset store is available. The same applies when the
+dataset is at capacity: recording is capped at
+`VERIFORGE_EVAL_DATASET_MAX_ENTRIES` entries (default 10000, `0` disables
+the cap), and a comment past the cap returns `503` until entries are
+archived or the cap is raised. Ignored comments return `200`;
 a recorded comment returns
 `202` with the entry id. A redelivery of the same comment is idempotent: entry
 ids derive from the comment identity, and an existing entry file is never
