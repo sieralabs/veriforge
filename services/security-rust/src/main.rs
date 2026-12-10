@@ -629,15 +629,6 @@ fn sanitizer_marked(code: &str) -> bool {
         .any(|marker| lower.contains(marker))
 }
 
-// Only value-producing sanitizers count in plain assignments; a predicate
-// whose result is stored and ignored must not mark a path safe.
-fn transform_marked(code: &str) -> bool {
-    let lower = code.to_ascii_lowercase();
-    PATH_SANITIZER_TRANSFORM_MARKERS
-        .iter()
-        .any(|marker| lower.contains(marker))
-}
-
 fn rejects_parent_segments(code: &str, raw: &str) -> bool {
     // At least one ".." literal must be compared positively; a negated
     // membership check permits parent segments instead of rejecting them.
@@ -721,7 +712,9 @@ struct SinkCall {
 
 // Finds assignment-result transforms while ignoring transform calls that are
 // part of a sink's own path operand. Operand text is blanked in place so byte
-// offsets remain stable for nested sinks in the same statement.
+// offsets remain stable for nested sinks in the same statement. Merely using a
+// sanitizer elsewhere in the right-hand side is not enough: the returned value
+// itself must be produced by the transform.
 fn transform_marked_outside_sink_operands(code: &str, sinks: &[SinkCall]) -> bool {
     let mut outside = code.as_bytes().to_vec();
     for call in sinks {
@@ -730,7 +723,114 @@ fn transform_marked_outside_sink_operands(code: &str, sinks: &[SinkCall]) -> boo
         }
     }
     let outside = std::str::from_utf8(&outside).unwrap_or(code);
-    transform_marked(outside)
+    let Some((_, rhs_offset)) = parse_assignment(code) else {
+        return false;
+    };
+    assignment_result_transformed(&outside[rhs_offset..])
+}
+
+fn assignment_result_transformed(expression: &str) -> bool {
+    let bytes = expression.as_bytes();
+    let mut start = 0;
+    let mut end = bytes.len();
+    while end > start && bytes[end - 1].is_ascii_whitespace() {
+        end -= 1;
+    }
+    while end > start && bytes[end - 1] == b';' {
+        end -= 1;
+        while end > start && bytes[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+    }
+    // Rust's try operator and TypeScript's non-null assertion do not change
+    // the value produced by the transform.
+    while end > start && matches!(bytes[end - 1], b'?' | b'!') {
+        end -= 1;
+        while end > start && bytes[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+    }
+    loop {
+        while start < end && bytes[start].is_ascii_whitespace() {
+            start += 1;
+        }
+        while end > start && bytes[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+        if start >= end || bytes[start] != b'(' {
+            break;
+        }
+        let Some((_, close)) = group_bounds(expression, start) else {
+            break;
+        };
+        let mut after = close + 1;
+        while after < end && bytes[after].is_ascii_whitespace() {
+            after += 1;
+        }
+        if after < end {
+            break;
+        }
+        start += 1;
+        end = close;
+    }
+    loop {
+        while start < end && bytes[start].is_ascii_whitespace() {
+            start += 1;
+        }
+        let lowered = expression[start..end].to_ascii_lowercase();
+        if let Some(after_await) = lowered.strip_prefix("await") {
+            if after_await
+                .chars()
+                .next()
+                .is_none_or(|character| character.is_whitespace())
+            {
+                start += 5;
+                continue;
+            }
+        }
+        break;
+    }
+    transform_call_covers_expression(expression, start, end)
+}
+
+fn transform_call_covers_expression(expression: &str, start: usize, end: usize) -> bool {
+    if start >= end {
+        return false;
+    }
+    let bytes = expression.as_bytes();
+    let lowered = expression.to_ascii_lowercase();
+    for marker in PATH_SANITIZER_TRANSFORM_MARKERS {
+        let mut search = start;
+        while let Some(position) = lowered[search..end]
+            .find(marker)
+            .map(|found| found + search)
+        {
+            let marker_end = position + marker.len();
+            let mut open = marker_end;
+            while open < end && bytes[open].is_ascii_whitespace() {
+                open += 1;
+            }
+            let boundary =
+                position == start || matches!(bytes[position - 1], b'.' | b':' | b' ' | b'\t');
+            let callee_prefix = expression[start..position].bytes().all(|byte| {
+                byte.is_ascii_alphanumeric()
+                    || matches!(byte, b'_' | b'$' | b'.' | b':' | b' ' | b'\t')
+            });
+            if boundary && callee_prefix && open < end && bytes[open] == b'(' {
+                if let Some((_, close)) = group_bounds(expression, open) {
+                    let mut after = close + 1;
+                    while after < end && bytes[after].is_ascii_whitespace() {
+                        after += 1;
+                    }
+                    if after >= end {
+                        return true;
+                    }
+                }
+            }
+            search = marker_end;
+        }
+    }
+    false
 }
 
 fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
@@ -3202,6 +3302,21 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("clean"));
+
+        // A sanitizer in a discarded comma-expression operand does not
+        // transform the path value actually returned by that expression.
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst result = (sanitize(other), fs.readFileSync(sanitize(path)), path);\nfs.writeFileSync(result, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("result"));
+
+        assert!(assignment_result_transformed("sanitize(path);"));
+        assert!(assignment_result_transformed("(sanitize(path));"));
+        assert!(assignment_result_transformed(
+            "fs::canonicalize(filename)?;"
+        ));
+        assert!(!assignment_result_transformed("(sanitize(other), path);"));
     }
 
     #[test]
