@@ -76,6 +76,24 @@ struct ValidateResponse {
     reason: &'static str,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScanRequest {
+    source: String,
+}
+
+#[derive(Serialize)]
+struct ScanResponse {
+    findings: Vec<ScanFinding>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+struct ScanFinding {
+    severity: &'static str,
+    line: usize,
+    message: String,
+}
+
 #[derive(Serialize)]
 struct AdminResponse {
     status: &'static str,
@@ -164,6 +182,23 @@ async fn validate(
     Ok(Json(ValidateResponse {
         allowed: reason.is_none(),
         reason: reason.unwrap_or("command passed security policy"),
+    }))
+}
+
+async fn scan(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    json: Result<Json<ScanRequest>, JsonRejection>,
+) -> Result<Json<ScanResponse>, ApiError> {
+    let authorization_id = authenticate_with_failure_limit(&headers, &state)?;
+    check_validation_rate_limits(
+        &state.validation_aggregate_rate_limit,
+        &state.validation_rate_limit,
+        authorization_id,
+    )?;
+    let Json(request) = json.map_err(map_json_rejection)?;
+    Ok(Json(ScanResponse {
+        findings: scan_path_traversal(&request.source),
     }))
 }
 
@@ -330,6 +365,704 @@ fn validate_command(command: &str) -> Option<&'static str> {
     }
 }
 
+// Deterministic path-traversal review check. It recognizes user-controlled
+// path sources (CLI arguments, environment variables, request parameters,
+// and function parameters whose name suggests a path), file open/write/
+// create sinks, and validation steps (canonicalization, allowlist, or
+// traversal rejection). A source that reaches a sink with no intervening
+// validation is reported as a finding; hardcoded literals and validated
+// paths are not reported.
+
+const PATH_LIKE_NAMES: &[&str] = &["path", "file", "output", "filename", "dest", "target"];
+const PATH_SOURCE_ENV_MARKERS: &[&str] = &[
+    "os.Getenv(",
+    "env::var(",
+    "env::var_os(",
+    "std::env::var(",
+    "os.environ",
+    "environ.get(",
+    "getenv(",
+    "process.env",
+];
+const PATH_SOURCE_CLI_MARKERS: &[&str] = &[
+    "os.Args",
+    "argv",
+    "flag.String(",
+    "StringVar(",
+    "add_argument(",
+];
+const PATH_SOURCE_REQUEST_MARKERS: &[&str] = &[
+    "Query().Get(",
+    "FormValue(",
+    "PostFormValue(",
+    "PathValue(",
+    "PathParam(",
+    "request.args",
+    "request.values",
+    "request.form",
+    "params.get(",
+    "args.get(",
+    "payload.get(",
+    "input.get(",
+    "query_params",
+];
+const PATH_SINK_WRITE_MARKERS: &[&str] = &[
+    "os.Create(",
+    "os.OpenFile(",
+    "os.WriteFile(",
+    "ioutil.WriteFile(",
+    "fs::write(",
+    "File::create(",
+    "write_text(",
+    "write_bytes(",
+    "OpenOptions",
+    "os.Mkdir(",
+    "os.MkdirAll(",
+    "os.Rename(",
+    "os.Remove(",
+    "os.Truncate(",
+    "os.makedirs(",
+    "os.mkdir(",
+    "os.rename(",
+    "os.replace(",
+    "os.remove(",
+    "os.symlink(",
+    "os.link(",
+    "shutil.move(",
+    "shutil.copy(",
+    "shutil.copyfile(",
+];
+const PATH_SINK_READ_MARKERS: &[&str] = &[
+    "os.Open(",
+    "os.ReadFile(",
+    "ioutil.ReadFile(",
+    "fs::read(",
+    "fs::read_to_string(",
+    "File::open(",
+    "read_text(",
+    "read_to_string(",
+    "os.Stat(",
+    "os.Lstat(",
+    "fs::metadata(",
+    "ServeFile(",
+];
+const PATH_SINK_CONSTRUCTION_MARKERS: &[&str] = &[
+    "Path::new(",
+    "PathBuf::from(",
+    "filepath.Join(",
+    "path.Join(",
+    ".join(",
+];
+const PATH_OPEN_WRITE_MODE_MARKERS: &[&str] = &[
+    "\"w", "'w", "\"a", "'a", "\"x", "'x", "O_WRONLY", "O_RDWR", "O_CREAT",
+];
+const PATH_SANITIZER_MARKERS: &[&str] = &[
+    "canonicalize",
+    "canonicalise",
+    "evalsymlinks",
+    "realpath",
+    "starts_with",
+    "startswith",
+    "hasprefix",
+    "has_prefix",
+    "isabs",
+    "is_absolute",
+    "isabsolute",
+    "allowlist",
+    "allow_list",
+    "allowed",
+    "whitelist",
+    "white_list",
+    "sanitize",
+    "safe_path",
+    "safepath",
+    "validatepath",
+    "validate_path",
+    "valid",
+];
+const PATH_DOTDOT_REJECTION_HINTS: &[&str] = &[
+    "contains", " in ", "find", "index", "any(", "match", "split", "==",
+];
+const PATH_ASSIGNMENT_KEYWORDS: &[&str] = &[
+    "for", "if", "while", "range", "var", "let", "const", "mut", "pub", "return", "go", "defer",
+    "func", "fn", "def", "in", "of", "err", "ok", "_", "self", "None", "True", "False",
+];
+const PATH_DEFINITION_KEYWORDS: &[&str] = &["fn ", "func ", "def ", "function "];
+const PATH_DEFINITION_PREFIXES: &[&str] = &[
+    "pub ",
+    "pub(crate) ",
+    "async ",
+    "unsafe ",
+    "extern ",
+    "static ",
+];
+const PATH_DOTTED_RECEIVERS: &[&str] = &["args", "arg", "opts", "options", "flags"];
+
+#[derive(Clone)]
+struct TrackedPath {
+    name: String,
+    source_kind: &'static str,
+    declared_at: usize,
+    sanitized: bool,
+}
+
+fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
+    let mut tracked: Vec<TrackedPath> = Vec::new();
+    let mut findings: Vec<ScanFinding> = Vec::new();
+    let mut in_block_comment = false;
+    for (index, raw_line) in source.split('\n').enumerate() {
+        let line_number = index + 1;
+        let mut text = strip_string_literals(raw_line);
+        if in_block_comment {
+            match text.find("*/") {
+                Some(end) => {
+                    text = text[end + 2..].to_owned();
+                    in_block_comment = false;
+                }
+                None => continue,
+            }
+        }
+        while let Some(start) = text.find("/*") {
+            match text[start..].find("*/") {
+                Some(offset) => {
+                    let end = start + offset + 2;
+                    text = format!("{}{}", &text[..start], &text[end..]);
+                }
+                None => {
+                    text = text[..start].to_owned();
+                    in_block_comment = true;
+                    break;
+                }
+            }
+        }
+        let code = strip_line_comments(&text);
+        let trimmed = code.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        let has_sanitizer = PATH_SANITIZER_MARKERS
+            .iter()
+            .any(|marker| lower.contains(marker))
+            || rejects_parent_segments(trimmed);
+        if has_sanitizer {
+            for variable in tracked.iter_mut() {
+                if mentions_word(trimmed, &variable.name) {
+                    variable.sanitized = true;
+                }
+            }
+        }
+        track_user_controlled_paths(trimmed, raw_line, line_number, has_sanitizer, &mut tracked);
+        if let Some((severity, operation)) = sink_operation(trimmed, raw_line) {
+            if !has_sanitizer {
+                if let Some(finding) =
+                    describe_flow(trimmed, line_number, severity, operation, &tracked)
+                {
+                    findings.push(finding);
+                }
+            }
+        }
+    }
+    findings
+}
+
+fn rejects_parent_segments(code: &str) -> bool {
+    code.contains("..")
+        && PATH_DOTDOT_REJECTION_HINTS
+            .iter()
+            .any(|hint| code.contains(hint))
+}
+
+fn sink_operation(code: &str, raw: &str) -> Option<(&'static str, &'static str)> {
+    if PATH_SINK_WRITE_MARKERS
+        .iter()
+        .any(|marker| code.contains(marker))
+    {
+        return Some(("high", "write"));
+    }
+    if contains_word_open(code) {
+        let write_mode = PATH_OPEN_WRITE_MODE_MARKERS
+            .iter()
+            .any(|marker| raw.contains(marker));
+        return Some(if write_mode {
+            ("high", "write")
+        } else {
+            ("medium", "read")
+        });
+    }
+    if PATH_SINK_READ_MARKERS
+        .iter()
+        .any(|marker| code.contains(marker))
+    {
+        return Some(("medium", "read"));
+    }
+    if PATH_SINK_CONSTRUCTION_MARKERS
+        .iter()
+        .any(|marker| code.contains(marker))
+    {
+        return Some(("medium", "construction"));
+    }
+    None
+}
+
+fn contains_word_open(code: &str) -> bool {
+    let bytes = code.as_bytes();
+    let mut search = 0;
+    while let Some(offset) = code[search..].find("open(").map(|found| found + search) {
+        let before = if offset == 0 { b' ' } else { bytes[offset - 1] };
+        if !before.is_ascii_alphanumeric() && before != b'_' && before != b':' {
+            return true;
+        }
+        search = offset + 4;
+    }
+    false
+}
+
+fn describe_flow(
+    code: &str,
+    line: usize,
+    severity: &'static str,
+    operation: &str,
+    tracked: &[TrackedPath],
+) -> Option<ScanFinding> {
+    if let Some(kind) = direct_source_kind(code) {
+        return Some(ScanFinding {
+            severity,
+            line,
+            message: format!(
+                "path traversal: an unsanitized {kind} value reaches a file {operation} \
+                 at line {line} without validation, canonicalization, or an allowlist check"
+            ),
+        });
+    }
+    if let Some(name) = dotted_cli_mention(code) {
+        return Some(ScanFinding {
+            severity,
+            line,
+            message: format!(
+                "path traversal: unsanitized command-line argument '{name}' reaches a file \
+                 {operation} at line {line} without validation, canonicalization, or an \
+                 allowlist check"
+            ),
+        });
+    }
+    if let Some(variable) = tracked
+        .iter()
+        .find(|variable| !variable.sanitized && mentions_word(code, &variable.name))
+    {
+        return Some(ScanFinding {
+            severity,
+            line,
+            message: format!(
+                "path traversal: unsanitized {} '{}' from line {} reaches a file {operation} \
+                 at line {line} without validation, canonicalization, or an allowlist check",
+                variable.source_kind, variable.name, variable.declared_at
+            ),
+        });
+    }
+    None
+}
+
+fn direct_source_kind(code: &str) -> Option<&'static str> {
+    if PATH_SOURCE_ENV_MARKERS
+        .iter()
+        .any(|marker| code.contains(marker))
+    {
+        return Some("environment variable");
+    }
+    if PATH_SOURCE_CLI_MARKERS
+        .iter()
+        .any(|marker| code.contains(marker))
+    {
+        return Some("command-line argument");
+    }
+    if PATH_SOURCE_REQUEST_MARKERS
+        .iter()
+        .any(|marker| code.contains(marker))
+    {
+        return Some("request parameter");
+    }
+    None
+}
+
+fn track_user_controlled_paths(
+    code: &str,
+    raw_line: &str,
+    line_number: usize,
+    sanitized_line: bool,
+    tracked: &mut Vec<TrackedPath>,
+) {
+    let assignment = parse_assignment_targets(code);
+    if let (Some(attr), Some(targets)) = (dotted_cli_mention(code), assignment.as_ref()) {
+        for target in targets {
+            if *target == attr {
+                push_tracked(
+                    target,
+                    "command-line argument",
+                    line_number,
+                    sanitized_line,
+                    tracked,
+                );
+            }
+        }
+    }
+    for (markers, kind) in [
+        (PATH_SOURCE_ENV_MARKERS, "environment variable"),
+        (PATH_SOURCE_CLI_MARKERS, "command-line argument"),
+        (PATH_SOURCE_REQUEST_MARKERS, "request parameter"),
+    ] {
+        let Some(marker) = markers.iter().find(|marker| code.contains(*marker)) else {
+            continue;
+        };
+        let unconditional = *marker == "os.Args" || *marker == "argv";
+        if let Some(targets) = &assignment {
+            let literal_path_like = first_quoted_value(raw_line, marker)
+                .map(|value| is_path_like(&value))
+                .unwrap_or(false);
+            for target in targets {
+                if is_path_like(target) || literal_path_like || unconditional {
+                    push_tracked(target, kind, line_number, sanitized_line, tracked);
+                }
+            }
+        } else if code.contains("StringVar") {
+            if let Some(name) = identifier_after_ampersand(code) {
+                let literal_path_like = first_quoted_value(raw_line, "StringVar")
+                    .map(|value| is_path_like(&value))
+                    .unwrap_or(false);
+                if is_path_like(&name) || literal_path_like {
+                    push_tracked(&name, kind, line_number, sanitized_line, tracked);
+                }
+            }
+        }
+    }
+    track_function_parameters(code, line_number, sanitized_line, tracked);
+}
+
+fn push_tracked(
+    name: &str,
+    source_kind: &'static str,
+    line_number: usize,
+    sanitized: bool,
+    tracked: &mut Vec<TrackedPath>,
+) {
+    if tracked.iter().any(|variable| variable.name == name) {
+        return;
+    }
+    tracked.push(TrackedPath {
+        name: name.to_owned(),
+        source_kind,
+        declared_at: line_number,
+        sanitized,
+    });
+}
+
+fn track_function_parameters(
+    code: &str,
+    line_number: usize,
+    sanitized_line: bool,
+    tracked: &mut Vec<TrackedPath>,
+) {
+    let mut text = code.trim();
+    loop {
+        let mut changed = false;
+        for prefix in PATH_DEFINITION_PREFIXES {
+            if text.starts_with(prefix) {
+                text = text[prefix.len()..].trim_start();
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    if !PATH_DEFINITION_KEYWORDS
+        .iter()
+        .any(|keyword| text.starts_with(keyword))
+    {
+        return;
+    }
+    for group in paren_groups(text) {
+        for part in split_top_level(group) {
+            let name: String = part
+                .trim()
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if !name.is_empty() && is_path_like(&name) {
+                push_tracked(
+                    &name,
+                    "function parameter",
+                    line_number,
+                    sanitized_line,
+                    tracked,
+                );
+            }
+        }
+    }
+}
+
+fn parse_assignment_targets(code: &str) -> Option<Vec<String>> {
+    let mut text = code.trim();
+    const PREFIXES: &[&str] = &["let ", "var ", "const ", "static ", "mut ", "pub "];
+    loop {
+        let mut changed = false;
+        for prefix in PREFIXES {
+            if text.starts_with(prefix) {
+                text = text[prefix.len()..].trim_start();
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let separator = if let Some(position) = text.find(":=") {
+        position
+    } else {
+        let position = text.find('=')?;
+        let bytes = text.as_bytes();
+        let before = bytes[position.saturating_sub(1)];
+        let after = bytes.get(position + 1).copied().unwrap_or(b' ');
+        if matches!(before, b'=' | b'!' | b'<' | b'>' | b':') || after == b'=' {
+            return None;
+        }
+        position
+    };
+    let mut lhs = &text[..separator];
+    if let Some(colon) = lhs.find(':') {
+        lhs = &lhs[..colon];
+    }
+    if lhs
+        .chars()
+        .any(|c| !(c.is_ascii_alphanumeric() || c == '_' || c == ',' || c == ' '))
+    {
+        return None;
+    }
+    let targets: Vec<String> = lhs
+        .split([',', ' '])
+        .filter(|token| {
+            !token.is_empty()
+                && !token.chars().all(|c| c.is_ascii_digit())
+                && !PATH_ASSIGNMENT_KEYWORDS.contains(token)
+        })
+        .map(ToOwned::to_owned)
+        .collect();
+    if targets.is_empty() {
+        None
+    } else {
+        Some(targets)
+    }
+}
+
+fn dotted_cli_mention(code: &str) -> Option<String> {
+    let bytes = code.as_bytes();
+    for receiver in PATH_DOTTED_RECEIVERS {
+        let mut search = 0;
+        while let Some(offset) = code[search..].find(receiver).map(|found| found + search) {
+            let boundary_ok = offset == 0 || !is_identifier_byte(bytes[offset - 1]);
+            let rest = &code[offset + receiver.len()..];
+            let attr = rest.strip_prefix('.').map(identifier_prefix).or_else(|| {
+                rest.strip_prefix('[').and_then(|inner| {
+                    quoted_value(inner).or_else(|| Some(identifier_prefix(inner)))
+                })
+            });
+            if boundary_ok {
+                if let Some(name) = attr {
+                    if is_path_like(&name) {
+                        return Some(name);
+                    }
+                }
+            }
+            search = offset + receiver.len();
+        }
+    }
+    None
+}
+
+fn identifier_prefix(text: &str) -> String {
+    text.chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect()
+}
+
+fn identifier_after_ampersand(code: &str) -> Option<String> {
+    let position = code.find('&')?;
+    let rest = code[position + 1..].trim_start();
+    let name = identifier_prefix(rest);
+    if name.is_empty() {
+        None
+    } else {
+        Some(name)
+    }
+}
+
+fn quoted_value(text: &str) -> Option<String> {
+    let mut chars = text.chars();
+    let quote = chars.next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
+    }
+    let mut value = String::new();
+    for character in chars {
+        if character == quote {
+            return if value.is_empty() { None } else { Some(value) };
+        }
+        value.push(character);
+    }
+    None
+}
+
+fn first_quoted_value(raw: &str, marker: &str) -> Option<String> {
+    let start = raw.find(marker)? + marker.len();
+    let rest = &raw[start..];
+    let mut search = 0;
+    while let Some(offset) = rest[search..].find(['"', '\'']).map(|found| found + search) {
+        if let Some(value) = quoted_value(&rest[offset..]) {
+            return Some(value);
+        }
+        search = offset + 1;
+    }
+    None
+}
+
+fn paren_groups(code: &str) -> Vec<&str> {
+    let mut groups = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    for (position, character) in code.char_indices() {
+        match character {
+            '(' => {
+                if depth == 0 {
+                    start = position;
+                }
+                depth += 1;
+            }
+            ')' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    groups.push(&code[start + 1..position]);
+                }
+            }
+            _ => {}
+        }
+    }
+    groups
+}
+
+fn split_top_level(group: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    let mut depth = 0usize;
+    for character in group.chars() {
+        match character {
+            '(' | '[' | '<' | '{' => {
+                depth += 1;
+                current.push(character);
+            }
+            ')' | ']' | '>' | '}' => {
+                depth = depth.saturating_sub(1);
+                current.push(character);
+            }
+            ',' if depth == 0 => {
+                parts.push(current.clone());
+                current.clear();
+            }
+            _ => current.push(character),
+        }
+    }
+    parts.push(current);
+    parts
+}
+
+fn is_path_like(name: &str) -> bool {
+    name.split(['_', '-', '.', '/', ' '])
+        .any(|segment| PATH_LIKE_NAMES.contains(&segment))
+}
+
+fn mentions_word(code: &str, name: &str) -> bool {
+    if name.is_empty() {
+        return false;
+    }
+    let bytes = code.as_bytes();
+    let mut search = 0;
+    while let Some(offset) = code[search..].find(name).map(|found| found + search) {
+        let end = offset + name.len();
+        let before_ok = offset == 0 || !is_identifier_byte(bytes[offset - 1]);
+        let after_ok = end == code.len() || !is_identifier_byte(bytes[end]);
+        if before_ok && after_ok {
+            return true;
+        }
+        search = offset + 1;
+    }
+    false
+}
+
+fn is_identifier_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+fn strip_string_literals(line: &str) -> String {
+    let bytes = line.as_bytes();
+    let mut output = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'"' || byte == b'`' {
+            output.push(b' ');
+            index += 1;
+            while index < bytes.len() && bytes[index] != byte {
+                if bytes[index] == b'\\' && index + 1 < bytes.len() {
+                    output.push(b' ');
+                    output.push(b' ');
+                    index += 2;
+                } else {
+                    output.push(b' ');
+                    index += 1;
+                }
+            }
+            if index < bytes.len() {
+                output.push(b' ');
+                index += 1;
+            }
+        } else if byte == b'\'' {
+            // A short quoted span ('x', '\n', '..') is a literal; a longer
+            // one ('a str) is a lifetime annotation and stays visible.
+            let mut closed = None;
+            for offset in 1..=4 {
+                if index + offset < bytes.len() && bytes[index + offset] == b'\'' {
+                    closed = Some(offset);
+                    break;
+                }
+            }
+            match closed {
+                Some(offset) => {
+                    output.extend(std::iter::repeat_n(b' ', offset + 1));
+                    index += offset + 1;
+                }
+                None => {
+                    output.push(byte);
+                    index += 1;
+                }
+            }
+        } else {
+            output.push(byte);
+            index += 1;
+        }
+    }
+    String::from_utf8_lossy(&output).into_owned()
+}
+
+fn strip_line_comments(stripped: &str) -> &str {
+    let mut cut = stripped.len();
+    if let Some(position) = stripped.find("//") {
+        cut = cut.min(position);
+    }
+    if let Some(position) = stripped.find('#') {
+        cut = cut.min(position);
+    }
+    &stripped[..cut]
+}
+
 async fn request_id_middleware(
     State(state): State<AppState>,
     mut request: Request<axum::body::Body>,
@@ -446,6 +1179,7 @@ fn app(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(health))
         .route("/v1/validate", post(validate))
+        .route("/v1/scan", post(scan))
         .route("/v1/admin/token/rotate", post(rotate))
         .route("/v1/admin/token/revoke", post(revoke))
         .route("/v1/admin/token/reload", post(reload))
@@ -590,6 +1324,130 @@ mod tests {
         assert!(validate_command("curl https://example.com").is_some());
         assert!(validate_command("cargo test --locked\nblocked").is_some());
         assert!(validate_command(&"a".repeat(MAX_COMMAND_BYTES + 1)).is_some());
+    }
+
+    #[test]
+    fn scan_flags_unsanitized_cli_output_write() {
+        let source = "package main\n\nimport (\n\t\"flag\"\n\t\"os\"\n)\n\nfunc main() {\n\toutput := flag.String(\"output\", \"out.txt\", \"output file\")\n\tdata := []byte(\"sorted\")\n\tif err := os.WriteFile(*output, data, 0o644); err != nil {\n\t\tpanic(err)\n\t}\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 11);
+        assert!(findings[0].message.contains("path traversal"));
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn scan_flags_python_argparse_output_write() {
+        let source = "import argparse\n\nparser = argparse.ArgumentParser()\nparser.add_argument(\"--output\", required=True)\nargs = parser.parse_args()\n\nwith open(args.output, \"w\") as f:\n    f.write(html)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 7);
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn scan_flags_unsanitized_environment_and_request_paths() {
+        let source = "import os\npath = os.environ[\"EXPORT_PATH\"]\nos.makedirs(path)\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("environment variable"));
+        assert!(findings[0].message.contains("path traversal"));
+
+        let source = "func handler(w http.ResponseWriter, r *http.Request) {\n\tfile := r.URL.Query().Get(\"file\")\n\thttp.ServeFile(w, r, file)\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("request parameter"));
+        assert!(findings[0].message.contains("file"));
+    }
+
+    #[test]
+    fn scan_flags_unsanitized_function_parameter_read() {
+        let source = "def render(path):\n    with open(path) as f:\n        return f.read()\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("function parameter"));
+        assert!(findings[0].message.contains("path"));
+    }
+
+    #[test]
+    fn scan_allows_canonicalized_prefix_checked_paths() {
+        let source = "func writeFile(path string, data []byte) error {\n\tclean, err := filepath.EvalSymlinks(path)\n\tif err != nil {\n\t\treturn err\n\t}\n\tif !strings.HasPrefix(clean, allowedRoot) {\n\t\treturn errors.New(\"path escapes the store\")\n\t}\n\treturn os.WriteFile(clean, data, 0o644)\n}\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let source = "fn save(filename: &str, data: &[u8]) -> std::io::Result<()> {\n    let canonical = fs::canonicalize(filename)?;\n    if !canonical.starts_with(STORE_ROOT) {\n        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, \"outside store\"));\n    }\n    fs::write(canonical, data)\n}\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let source = "def save(path, data):\n    if not path.startswith(ROOT):\n        raise ValueError(\"outside root\")\n    with open(path, \"w\") as handle:\n        handle.write(data)\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn scan_allows_hardcoded_literal_paths() {
+        let source = "func writeFixed(data []byte) error {\n\treturn os.WriteFile(\"result.txt\", data, 0o644)\n}\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let source =
+            "with open(\"data.csv\", newline=\"\") as f:\n    rows = list(csv.reader(f))\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn scan_ignores_comments_and_string_literals() {
+        let source = "func example(path string) {\n\t// os.Create(path) in a comment must not be flagged.\n\tprintln(\"os.Create(path)\")\n\tos.Create(\"fixed.txt\")\n}\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[tokio::test]
+    async fn scan_endpoint_requires_auth_and_reports_findings() {
+        let response = app(test_state())
+            .oneshot(request("/v1/scan", None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+        let response = app(test_state())
+            .oneshot(
+                axum::http::Request::post("/v1/scan")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        r#"{"source":"path = os.Getenv(\"EXPORT_PATH\")\nos.WriteFile(path, data, 0o644)\n"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let parsed: serde_json::Value = serde_json::from_slice(body.as_ref()).unwrap();
+        assert_eq!(parsed["findings"][0]["severity"], "high");
+        assert_eq!(parsed["findings"][0]["line"], 2);
+        assert!(parsed["findings"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("path traversal"));
+
+        let response = app(test_state())
+            .oneshot(
+                axum::http::Request::post("/v1/scan")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"source":""}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(body.as_ref(), br#"{"findings":[]}"#);
     }
 
     #[tokio::test]
