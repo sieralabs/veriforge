@@ -576,19 +576,22 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         );
         for call in sinks {
             // A sanitizer that only appears in one sink's own operand clears
-            // that sink alone: a sanitized nested read must not clear an
-            // unsanitized destination in another sink of the same statement.
-            if guard_sanitizer || sanitizer_marked(&call.operands) {
+            // that sink alone. Within the operand, blank only the values
+            // produced by transform calls so an unrelated sanitized component
+            // cannot hide a separately tracked component of the same path.
+            if guard_sanitizer {
                 continue;
             }
+            let (flow_operands, flow_raw_operands) =
+                blank_transformed_values(&call.operands, &call.raw_operands);
             let sink_line = line_number
                 + masked[start..start + call.marker_offset]
                     .bytes()
                     .filter(|byte| *byte == b'\n')
                     .count();
             if let Some(finding) = describe_flow(
-                &call.operands,
-                &call.raw_operands,
+                &flow_operands,
+                &flow_raw_operands,
                 sink_line,
                 call.severity,
                 call.operation,
@@ -787,6 +790,12 @@ fn assignment_result_transformed(expression: &str) -> bool {
 }
 
 fn callee_chain_end(bytes: &[u8], mut cursor: usize, end: usize) -> usize {
+    if cursor + 1 < end && bytes[cursor] == b':' && bytes[cursor + 1] == b':' {
+        cursor += 2;
+        while cursor < end && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+    }
     if cursor >= end
         || !(bytes[cursor].is_ascii_alphabetic() || matches!(bytes[cursor], b'_' | b'$'))
     {
@@ -827,6 +836,28 @@ fn callee_chain_end(bytes: &[u8], mut cursor: usize, end: usize) -> usize {
     cursor
 }
 
+fn callee_call_open(bytes: &[u8], callee_end: usize, end: usize) -> Option<usize> {
+    let mut open = callee_end;
+    while open < end && bytes[open].is_ascii_whitespace() {
+        open += 1;
+    }
+    if open + 1 < end && bytes[open] == b':' && bytes[open + 1] == b':' {
+        open += 2;
+        while open < end && bytes[open].is_ascii_whitespace() {
+            open += 1;
+        }
+    }
+    if open < end && bytes[open] == b'<' {
+        if let Some(close) = generic_angle_end(bytes, open, end) {
+            open = close + 1;
+            while open < end && bytes[open].is_ascii_whitespace() {
+                open += 1;
+            }
+        }
+    }
+    (open < end && bytes[open] == b'(').then_some(open)
+}
+
 fn transform_call_covers_expression(expression: &str, start: usize, end: usize) -> bool {
     if start >= end {
         return false;
@@ -843,21 +874,9 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
     {
         return false;
     }
-    let mut open = callee_end;
-    while open < end && bytes[open].is_ascii_whitespace() {
-        open += 1;
-    }
-    if open < end && bytes[open] == b'<' {
-        if let Some(close) = generic_angle_end(bytes, open, end) {
-            open = close + 1;
-            while open < end && bytes[open].is_ascii_whitespace() {
-                open += 1;
-            }
-        }
-    }
-    if open >= end || bytes[open] != b'(' {
+    let Some(open) = callee_call_open(bytes, callee_end, end) else {
         return false;
-    }
+    };
     let Some((_, close)) = group_bounds(expression, open) else {
         return false;
     };
@@ -866,6 +885,54 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
         after += 1;
     }
     after >= end
+}
+
+fn transform_call_spans(code: &str) -> Vec<(usize, usize)> {
+    let bytes = code.as_bytes();
+    let mut spans = Vec::new();
+    let mut index = 0;
+    while index < bytes.len() {
+        let chain_start = bytes[index].is_ascii_alphabetic()
+            || matches!(bytes[index], b'_' | b'$')
+            || (index + 1 < bytes.len() && bytes[index] == b':' && bytes[index + 1] == b':');
+        if chain_start {
+            let callee_end = callee_chain_end(bytes, index, bytes.len());
+            if callee_end > index {
+                let callee = code[index..callee_end].to_ascii_lowercase();
+                if PATH_SANITIZER_TRANSFORM_MARKERS
+                    .iter()
+                    .any(|marker| callee.contains(marker))
+                {
+                    if let Some(open) = callee_call_open(bytes, callee_end, bytes.len()) {
+                        if let Some((_, close)) = group_bounds(code, open) {
+                            spans.push((index, close + 1));
+                            index = close + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+        index += 1;
+    }
+    spans
+}
+
+fn blank_transformed_values(code: &str, aligned: &str) -> (String, String) {
+    let mut blanked_code = code.as_bytes().to_vec();
+    let mut blanked_aligned = aligned.as_bytes().to_vec();
+    for (start, end) in transform_call_spans(code) {
+        for index in start..end.min(blanked_code.len()) {
+            blanked_code[index] = b' ';
+        }
+        for index in start..end.min(blanked_aligned.len()) {
+            blanked_aligned[index] = b' ';
+        }
+    }
+    (
+        String::from_utf8_lossy(&blanked_code).into_owned(),
+        String::from_utf8_lossy(&blanked_aligned).into_owned(),
+    )
 }
 
 fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
@@ -3276,6 +3343,22 @@ mod tests {
     }
 
     #[test]
+    fn unrelated_template_sanitizer_does_not_hide_tracked_component() {
+        // sanitize(other) only covers that interpolation. The separately
+        // tracked path component remains an unsanitized write destination.
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nfs.writeFileSync(`${sanitize(other)}/${path}`, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
+
+        // When the tracked component itself is transformed and the remaining
+        // component is fixed, no controlled path reaches the write.
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nfs.writeFileSync(`${sanitize(path)}/${other}`, data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
     fn scan_sanitized_sink_copy_does_not_clear_original_path() {
         // sanitize(path) produces a safe copy for that read only; it does not
         // mutate the original tracked value used by the later write.
@@ -3365,6 +3448,12 @@ mod tests {
             "(fs::canonicalize(filename)?);"
         ));
         assert!(assignment_result_transformed("fs.realpathSync(path);"));
+        assert!(assignment_result_transformed(
+            "::std::fs::canonicalize(path)?;"
+        ));
+        assert!(assignment_result_transformed(
+            "std::fs::canonicalize::<&str>(path)?;"
+        ));
         assert!(!assignment_result_transformed("(sanitize(other), path);"));
     }
 
