@@ -567,6 +567,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 }
             }
         }
+        track_function_parameters(&code, line_number, assignment_transform, &mut tracked);
         for call in sinks {
             // A sanitizer that only appears in one sink's own operand clears
             // that sink alone. Within the operand, blank only the values
@@ -1920,7 +1921,6 @@ fn track_user_controlled_paths(
             );
         }
     }
-    track_function_parameters(code, line_number, sanitized_line, tracked);
 }
 
 fn push_tracked(
@@ -2452,6 +2452,54 @@ fn js_single_string_len(bytes: &[u8], start: usize) -> Option<usize> {
     None
 }
 
+fn js_function_declaration_context(bytes: &[u8], word_start: usize) -> bool {
+    let mut before = word_start;
+    let mut crossed_newline = false;
+    while before > 0 && bytes[before - 1].is_ascii_whitespace() {
+        crossed_newline |= bytes[before - 1] == b'\n';
+        before -= 1;
+    }
+    if before == 0 {
+        return true;
+    }
+    let previous = bytes[before - 1];
+    if matches!(previous, b';' | b'{' | b'}') {
+        return true;
+    }
+    if is_identifier_byte(previous) {
+        let mut prior_start = before - 1;
+        while prior_start > 0 && is_identifier_byte(bytes[prior_start - 1]) {
+            prior_start -= 1;
+        }
+        if matches!(&bytes[prior_start..before], b"export" | b"default") {
+            return true;
+        }
+    }
+    if crossed_newline {
+        return !matches!(
+            previous,
+            b'=' | b'('
+                | b'['
+                | b','
+                | b':'
+                | b'?'
+                | b'+'
+                | b'-'
+                | b'*'
+                | b'/'
+                | b'%'
+                | b'&'
+                | b'|'
+                | b'^'
+                | b'!'
+                | b'<'
+                | b'>'
+                | b'.'
+        );
+    }
+    false
+}
+
 fn js_control_paren_keyword(word: &[u8]) -> bool {
     matches!(
         word,
@@ -2754,8 +2802,9 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
     let mut js_after_dot = false;
     let mut js_control_before_paren = false;
     let mut js_function_pending = false;
+    let mut js_function_pending_declaration = false;
     let mut js_block_expected = false;
-    let mut js_paren_stack: Vec<bool> = Vec::new();
+    let mut js_paren_stack: Vec<(bool, Option<bool>)> = Vec::new();
     let mut js_brace_stack: Vec<bool> = Vec::new();
     while index < bytes.len() {
         let byte = bytes[index];
@@ -2897,6 +2946,8 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                         !property_name && (control_keyword || for_await || function_name);
                     if &bytes[word_start..index] == b"function" {
                         js_function_pending = true;
+                        js_function_pending_declaration =
+                            js_function_declaration_context(bytes, word_start);
                     }
                     js_block_expected =
                         !property_name && js_block_prefix_keyword(&bytes[word_start..index]);
@@ -2958,7 +3009,10 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                                 closed_block
                             }
                             b'(' => {
-                                js_paren_stack.push(js_control_before_paren);
+                                let function_declaration =
+                                    js_function_pending.then_some(js_function_pending_declaration);
+                                js_paren_stack
+                                    .push((js_control_before_paren, function_declaration));
                                 js_function_pending = false;
                                 js_after_dot = false;
                                 js_control_before_paren = false;
@@ -2966,10 +3020,11 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                                 true
                             }
                             b')' => {
-                                let control_close = js_paren_stack.pop().unwrap_or(false);
+                                let (control_close, function_declaration) =
+                                    js_paren_stack.pop().unwrap_or((false, None));
                                 js_after_dot = false;
                                 js_control_before_paren = false;
-                                js_block_expected = control_close;
+                                js_block_expected = function_declaration.unwrap_or(control_close);
                                 control_close
                             }
                             b'[' => {
@@ -3495,6 +3550,10 @@ fn logical_statements(masked: &str) -> Vec<(usize, usize, usize)> {
                     depth = 0;
                 }
                 line += 1;
+            }
+            b';' if depth <= 0 => {
+                statements.push((start_line, start, offset + 1));
+                start = offset + 1;
             }
             b'(' | b'[' => depth += 1,
             b')' | b']' => depth -= 1,
@@ -4571,6 +4630,14 @@ mod tests {
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "medium");
         assert!(findings[0].message.contains("file"));
+
+        // A function expression is a value; division after its closing body
+        // remains executable syntax rather than a regex opener.
+        let source = "const opts = parseArgs(argv);\nconst value = function() {} / fs.readFileSync(opts.file) / scale;\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("file"));
     }
 
     #[test]
@@ -4591,6 +4658,22 @@ mod tests {
             }),
             "{findings:?}"
         );
+
+        // Semicolon-separated statements on one physical line are processed
+        // in source order.
+        let source = "const opts = parseArgs(argv); const path = opts.output; fs.writeFileSync(path, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
+
+        // Parameters in a one-line function body are registered before the
+        // body sink is checked.
+        let source = "function save(path) { fs.writeFileSync(path, data); }\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
     }
 
     #[test]
