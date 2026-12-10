@@ -638,7 +638,11 @@ fn rejects_parent_segments(code: &str, raw: &str) -> bool {
             seen = true;
             let after = raw[position + literal.len()..].trim_start();
             let before = raw[..position].trim_end();
-            let window = &raw[position.saturating_sub(32)..position];
+            let mut window_start = position.saturating_sub(32);
+            while !raw.is_char_boundary(window_start) {
+                window_start += 1;
+            }
+            let window = &raw[window_start..position];
             let lowered_window = window.to_ascii_lowercase();
             let word_before_not = before
                 .strip_suffix("not")
@@ -825,11 +829,22 @@ fn receiver_sink(
 }
 
 // Walks backwards over an identifier and call chain to find the start of the
-// receiver expression that precedes a method call. Whitespace around the
-// attribute dot is part of the chain.
+// receiver expression that precedes a method call. Whitespace is allowed
+// only around the attribute dot so the walk never crosses expression
+// operators such as `and` or `+`.
 fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
     let bytes = code.as_bytes();
     let mut index = method_start;
+    while index > 0 && (bytes[index - 1] == b' ' || bytes[index - 1] == b'\t') {
+        index -= 1;
+    }
+    if index == 0 || bytes[index - 1] != b'.' {
+        return (method_start, method_start);
+    }
+    index -= 1;
+    while index > 0 && (bytes[index - 1] == b' ' || bytes[index - 1] == b'\t') {
+        index -= 1;
+    }
     let mut depth = 0usize;
     while index > 0 {
         let byte = bytes[index - 1];
@@ -846,9 +861,7 @@ fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
                 || byte == b'.'
                 || byte == b'&'
                 || byte == b'*'
-                || byte == b':'
-                || byte == b' '
-                || byte == b'\t')
+                || byte == b':')
         {
             break;
         }
@@ -1691,9 +1704,33 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                 mut expr_depth,
             } => {
                 if in_expr {
+                    if byte == b'\'' || byte == b'"' {
+                        // A quoted string inside the expression is a
+                        // constant, not code; mask it whole and ignore any
+                        // braces it contains.
+                        let mut close = index + 1;
+                        while close < bytes.len() {
+                            if bytes[close] == b'\\' && close + 1 < bytes.len() {
+                                close += 2;
+                                continue;
+                            }
+                            if bytes[close] == byte {
+                                break;
+                            }
+                            close += 1;
+                        }
+                        let end = if close < bytes.len() {
+                            close + 1
+                        } else {
+                            bytes.len()
+                        };
+                        masked.extend(std::iter::repeat_n(b' ', end - index));
+                        uncommented.extend_from_slice(&bytes[index..end]);
+                        index = end;
+                        continue;
+                    }
                     // Replacement-field expressions are executable code and
-                    // stay visible; quotes inside them are part of the
-                    // expression.
+                    // stay visible.
                     if byte == b'{' {
                         expr_depth += 1;
                     } else if byte == b'}' {
@@ -2482,6 +2519,39 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 4);
+    }
+
+    #[test]
+    fn dotdot_window_handles_multibyte_characters() {
+        let source = "def f(path):\n    if \"é\" == \"xxxxxxxxxxxxxxxxxxx\" and \"..\" in path:\n        raise ValueError()\n    open(path, \"w\")\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn receiver_walk_does_not_cross_operators() {
+        // `path` only controls whether the call runs; `fixed` is the receiver.
+        let source = "def f(path, fixed):\n    path and fixed.write_text(\"data\")\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // Whitespace around the dot is still accepted.
+        let source = "def f(path):\n    path .write_text(\"data\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+    }
+
+    #[test]
+    fn fstring_inner_strings_are_masked() {
+        // A string constant inside the replacement expression is not code.
+        let source = "def f(path):\n    banner = f\"{'open(path)'}\"\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        // A quoted brace no longer terminates the expression early.
+        let source = "def f(path):\n    banner = f\"{'}' + open(path, 'w').name}\"\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
     }
 
     #[test]
