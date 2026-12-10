@@ -558,8 +558,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         // assignment, not every sink in the right-hand side. A transform that
         // appears only inside a sink operand is handled with that operand.
         let assignment_transform = matches!(kind, StatementKind::Assignment)
-            && transform_marked(&code)
-            && !sinks.iter().any(|call| transform_marked(&call.operands));
+            && transform_marked_outside_sink_operands(&code, &sinks);
         if guard_sanitizer {
             for variable in tracked.iter_mut() {
                 if mentions_word(&code, &variable.name) {
@@ -716,6 +715,22 @@ struct SinkCall {
     operands: String,
     raw_operands: String,
     marker_offset: usize,
+    operand_start: usize,
+    operand_end: usize,
+}
+
+// Finds assignment-result transforms while ignoring transform calls that are
+// part of a sink's own path operand. Operand text is blanked in place so byte
+// offsets remain stable for nested sinks in the same statement.
+fn transform_marked_outside_sink_operands(code: &str, sinks: &[SinkCall]) -> bool {
+    let mut outside = code.as_bytes().to_vec();
+    for call in sinks {
+        for byte in &mut outside[call.operand_start..call.operand_end] {
+            *byte = b' ';
+        }
+    }
+    let outside = std::str::from_utf8(&outside).unwrap_or(code);
+    transform_marked(outside)
 }
 
 fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
@@ -733,6 +748,8 @@ fn sink_operation(code: &str, raw: &str, python: bool) -> Vec<SinkCall> {
                     operands: code.to_owned(),
                     raw_operands: raw.to_owned(),
                     marker_offset: position,
+                    operand_start: 0,
+                    operand_end: code.len(),
                 });
             } else {
                 let open_index = position + marker.len() - 1;
@@ -845,6 +862,8 @@ fn receiver_sink(
         operands: code[receiver_start..marker_start].to_owned(),
         raw_operands: raw[receiver_start..marker_start].to_owned(),
         marker_offset: marker_start,
+        operand_start: receiver_start,
+        operand_end: marker_start,
     }
 }
 
@@ -906,6 +925,8 @@ fn call_sink(
             operands: code.to_owned(),
             raw_operands: raw.to_owned(),
             marker_offset: open_index + 1 - marker.len(),
+            operand_start: 0,
+            operand_end: code.len(),
         };
     };
     let bounds = arg_bounds(code, start, end, !python);
@@ -917,6 +938,8 @@ fn call_sink(
             operands: String::new(),
             raw_operands: String::new(),
             marker_offset: open_index + 1 - marker.len(),
+            operand_start: 0,
+            operand_end: 0,
         };
     };
     SinkCall {
@@ -925,6 +948,8 @@ fn call_sink(
         operands: code[operand_start..operand_end].to_owned(),
         raw_operands: raw[operand_start..operand_end].to_owned(),
         marker_offset: open_index + 1 - marker.len(),
+        operand_start,
+        operand_end,
     }
 }
 
@@ -936,6 +961,8 @@ fn open_sink(code: &str, raw: &str, open_index: usize, python: bool) -> SinkCall
             operands: code.to_owned(),
             raw_operands: raw.to_owned(),
             marker_offset: open_index,
+            operand_start: 0,
+            operand_end: code.len(),
         };
     };
     let bounds = arg_bounds(code, start, end, !python);
@@ -992,12 +1019,15 @@ fn open_sink(code: &str, raw: &str, open_index: usize, python: bool) -> SinkCall
     let raw_operands = file_arg
         .map(|(argument_start, argument_end)| raw[argument_start..argument_end].to_owned())
         .unwrap_or_default();
+    let (operand_start, operand_end) = file_arg.unwrap_or((0, 0));
     SinkCall {
         severity,
         operation,
         operands,
         raw_operands,
         marker_offset: open_index,
+        operand_start,
+        operand_end,
     }
 }
 
@@ -1057,11 +1087,22 @@ fn group_bounds(code: &str, open: usize) -> Option<(usize, usize)> {
 // same structural group and the outer close must be followed by a call
 // opener; otherwise compact JavaScript comparisons can either strand the
 // parser or pair with a `>` in a later argument.
-fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
-    if index == 0 || !(is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b':') {
-        return None;
+fn generic_angle_callee_end(bytes: &[u8], index: usize) -> Option<usize> {
+    let mut callee_end = index;
+    while callee_end > 0 && matches!(bytes[callee_end - 1], b' ' | b'\t') {
+        callee_end -= 1;
     }
-    let turbofish = index > 1 && bytes[index - 1] == b':' && bytes[index - 2] == b':';
+    (callee_end > 0 && (is_identifier_byte(bytes[callee_end - 1]) || bytes[callee_end - 1] == b':'))
+        .then_some(callee_end)
+}
+
+fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
+    // TypeScript permits whitespace between a callee and its type argument
+    // list. Skip that whitespace for the callee check without skipping the
+    // comparison validation performed on the list contents.
+    let callee_end = generic_angle_callee_end(bytes, index)?;
+    let turbofish =
+        callee_end > 1 && bytes[callee_end - 1] == b':' && bytes[callee_end - 2] == b':';
     let mut probe = index + 1;
     while probe < end && matches!(bytes[probe], b' ' | b'\t') {
         probe += 1;
@@ -1099,6 +1140,24 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
             }
             continue;
         }
+        if !turbofish && bytes[scan] == b'-' {
+            // Negative numeric literal types are unary constants when they
+            // start a type argument or grouped type. A minus after another
+            // type token remains subtraction-like syntax and is rejected.
+            let mut before = scan;
+            while before > 0 && matches!(bytes[before - 1], b' ' | b'\t') {
+                before -= 1;
+            }
+            let unary_literal_context = before == 0
+                || matches!(
+                    bytes[before - 1],
+                    b'<' | b',' | b'(' | b'[' | b':' | b'|' | b'&'
+                );
+            if unary_literal_context && scan + 1 < end && bytes[scan + 1].is_ascii_digit() {
+                scan += 1;
+                continue;
+            }
+        }
         match bytes[scan] {
             b'(' | b'[' | b'{' => group_depth += 1,
             b')' | b']' | b'}' => {
@@ -1107,9 +1166,7 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
                 }
                 group_depth -= 1;
             }
-            b'<' if scan > 0
-                && (is_identifier_byte(bytes[scan - 1]) || bytes[scan - 1] == b':') =>
-            {
+            b'<' if generic_angle_callee_end(bytes, scan).is_some() => {
                 // Nested type delimiters are part of the outer list; only the
                 // outer close needs the call-opener check.
                 angle_depth += 1;
@@ -3134,6 +3191,17 @@ mod tests {
         let source =
             "import os\npath = os.Getenv(\"P\")\npath = sanitize(path)\nopen(path, \"w\")\n";
         assert!(scan_path_traversal(source).is_empty());
+
+        // A transform wrapping the complete assignment result still applies
+        // even when a sink nested inside it has its own sanitized operand.
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst clean = sanitize(fs.readFileSync(sanitize(path), \"utf8\"));\nfs.writeFileSync(clean, data);\n";
+        assert!(scan_path_traversal(source).is_empty());
+
+        let source = "const opts = parseArgs(argv);\nconst path = opts.output;\nconst clean = fs.readFileSync(sanitize(path), \"utf8\");\nfs.writeFileSync(clean, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("clean"));
     }
 
     #[test]
@@ -3220,6 +3288,40 @@ mod tests {
             &text[bounds[0].0..bounds[0].1],
             "convert<{ output?: string }, number>(opts.output)"
         );
+
+        // Whitespace before the type list and negative numeric literal types
+        // remain part of the conversion operand.
+        let text = "convert <string, number>(opts.output), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "convert <string, number>(opts.output)"
+        );
+
+        let text = "convert<-1, number>(opts.output), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "convert<-1, number>(opts.output)"
+        );
+
+        let text = "convert<Box <string>, number>(opts.output), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "convert<Box <string>, number>(opts.output)"
+        );
+
+        // Subtraction-like expressions still are not type arguments.
+        let text = "convert<number - 1, string>(opts.output), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_ne!(
+            bounds.first().map(|&(start, end)| &text[start..end]),
+            Some("convert<number - 1, string>(opts.output)")
+        );
     }
 
     #[test]
@@ -3251,6 +3353,18 @@ mod tests {
         // A property named `extends` inside the checked type does not clear
         // the conditional type introduced by the leading `extends` keyword.
         let source = "const opts = parseArgs(argv);\nfs.writeFileSync(convert<T extends typeof obj.extends ? X : Y, number>(opts.output), data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
+
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(convert <string, number>(opts.output), data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
+
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(convert<-1, number>(opts.output), data);\n";
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
