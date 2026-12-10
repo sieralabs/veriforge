@@ -792,7 +792,7 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
-	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, githubWebhookConfigFromEnv()))
+	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, evalWebhookConfigFromEnv(o)))
 	return observeMiddleware(platformMetrics, mux)
 }
 
@@ -836,6 +836,9 @@ func newHandler() http.Handler {
 	})
 }
 func main() {
+	if status, handled := runEvalCLI(os.Args[1:]); handled {
+		os.Exit(status)
+	}
 	port := 8080
 	if configuredPort := os.Getenv("VERIFORGE_PLATFORM_PORT"); configuredPort != "" {
 		parsedPort, err := strconv.Atoi(configuredPort)

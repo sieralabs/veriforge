@@ -47,6 +47,103 @@ class ContractFixtureTests(unittest.TestCase):
             {"job_id": "é", "status": "failed", "findings": []},
         )
 
+    def test_eval_dataset_entry_schema_accepts_synthetic_minimal_entry(self):
+        # Synthetic placeholder only: the bug bank never stores real dataset
+        # entries in the repository, so the instance is a one-line dummy.
+        validate_instance(
+            "eval-dataset-entry.schema.json",
+            {
+                "version": 1,
+                "id": "vb-dummy0001",
+                "purpose": "eval-fixture-intentionally-buggy",
+                "origin": "test",
+                "kind": "false-negative",
+                "repository": "org/repo",
+                "commit_sha": "abcdef1234567",
+                "language": "Go",
+                "defect_pattern": "other",
+                "status": "candidate",
+                "diff_hunk": "@@ -1 +1 @@\n- dummy",
+                "file_context": {"path": "tool/main.go", "excerpt": "func dummy() {}"},
+                "veriforge_report": {"reference": "job-1", "findings": []},
+                "comparator_finding": {
+                    "author": "some-bot[bot]",
+                    "file": "tool/main.go",
+                    "line": 1,
+                    "text": "dummy finding",
+                },
+                "created_at": "2026-12-10T00:00:00Z",
+            },
+        )
+
+    def test_eval_dataset_entry_schema_rejects_broken_entries(self):
+        def base() -> dict:
+            return {
+                "version": 1,
+                "id": "vb-dummy0001",
+                "purpose": "eval-fixture-intentionally-buggy",
+                "origin": "test",
+                "kind": "false-negative",
+                "repository": "org/repo",
+                "commit_sha": "abcdef1234567",
+                "language": "Go",
+                "defect_pattern": "other",
+                "status": "candidate",
+                "diff_hunk": "",
+                "file_context": {"path": "tool/main.go", "excerpt": "func dummy() {}"},
+                "veriforge_report": {"reference": "job-1", "findings": []},
+                "comparator_finding": {"author": "some-bot[bot]", "text": "dummy finding"},
+                "created_at": "2026-12-10T00:00:00Z",
+            }
+
+        broken = {
+            "wrong purpose marker": lambda e: e.update({"purpose": "unknown-marker"}),
+            "unknown language": lambda e: e.update({"language": "Perl"}),
+            "unknown status": lambda e: e.update({"status": "done"}),
+            "unknown kind": lambda e: e.update({"kind": "mystery"}),
+            "missing comparator text": lambda e: e["comparator_finding"].pop("text"),
+            "extra field": lambda e: e.update({"unexpected": True}),
+            "report missing findings": lambda e: e["veriforge_report"].pop("findings"),
+            "confirmed without metadata": lambda e: e.update({"status": "confirmed"}),
+        }
+        for name, mutate in broken.items():
+            with self.subTest(case=name):
+                entry = base()
+                mutate(entry)
+                self.assertFalse(
+                    is_valid("eval-dataset-entry.schema.json", entry), name
+                )
+
+    def test_eval_dataset_entry_schema_allows_confirmed_with_metadata(self):
+        self.assertTrue(
+            is_valid(
+                "eval-dataset-entry.schema.json",
+                {
+                    "version": 1,
+                    "id": "vb-dummy0002",
+                    "purpose": "eval-fixture-intentionally-buggy",
+                    "origin": "test",
+                    "kind": "seed-fixture",
+                    "repository": "org/repo",
+                    "commit_sha": "abcdef1234567",
+                    "language": "Go",
+                    "defect_pattern": "other",
+                    "status": "confirmed",
+                    "diff_hunk": "",
+                    "file_context": {
+                        "path": "tool/main.go",
+                        "excerpt": "func dummy() {}",
+                        "start_line": 0,
+                    },
+                    "veriforge_report": {"reference": "job-1", "findings": []},
+                    "comparator_finding": {"text": "dummy finding"},
+                    "created_at": "2026-12-10T00:00:00Z",
+                    "confirmed_at": "2026-12-11T00:00:00Z",
+                    "confirmed_by": "test",
+                },
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
