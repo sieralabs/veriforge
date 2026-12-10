@@ -540,6 +540,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // current statement is in; a statement inside such a block may be
     // skipped at runtime, so an assignment there cannot be assumed to run.
     let mut block_indent: Option<usize> = None;
+    let mut inline_suite_indent: Option<usize> = None;
     for (line_number, start, end) in logical_statements(&masked) {
         let code = masked[start..end].replace('\n', " ");
         let raw = uncommented[start..end].replace('\n', " ");
@@ -554,7 +555,11 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             .bytes()
             .take_while(|byte| *byte == b' ' || *byte == b'\t')
             .count();
-        let conditional = block_indent.is_some_and(|indentation| indent > indentation);
+        let split_after_semicolon = start > 0 && masked.as_bytes()[start - 1] == b';';
+        let mut conditional = block_indent.is_some_and(|indentation| indent > indentation);
+        if split_after_semicolon && inline_suite_indent == Some(indent) {
+            conditional = true;
+        }
         let (sinks, sinks_truncated) = sink_operation(&code, &raw, python);
         let kind = statement_kind(&code);
         let guard_sanitizer = rejects_parent_segments(&code, &raw)
@@ -621,10 +626,16 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                     .to_owned(),
             });
         }
-        if CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str()) {
+        let opens_conditional_block =
+            CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str());
+        if opens_conditional_block {
             block_indent = Some(indent);
+            inline_suite_indent = code.trim_end().ends_with(';').then_some(indent);
         } else if block_indent.is_some_and(|indentation| indent <= indentation) {
             block_indent = None;
+        }
+        if !split_after_semicolon && !opens_conditional_block {
+            inline_suite_indent = None;
         }
     }
     findings
@@ -2477,6 +2488,7 @@ fn js_function_declaration_context(bytes: &[u8], word_start: usize) -> bool {
         }
         match &bytes[prior_start..before] {
             b"export" | b"default" => return true,
+            b"async" if crossed_newline => return true,
             b"async" => return js_function_declaration_context(bytes, prior_start),
             _ => {}
         }
@@ -2953,7 +2965,7 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                     if &bytes[word_start..index] == b"function" {
                         js_function_pending = true;
                         js_function_pending_declaration =
-                            js_function_declaration_context(&masked, word_start);
+                            js_function_declaration_context(&uncommented, word_start);
                     }
                     js_block_expected =
                         !property_name && js_block_prefix_keyword(&bytes[word_start..index]);
@@ -4651,6 +4663,8 @@ mod tests {
         for source in [
             "const opts = parseArgs(argv);\n/* note */ function f() {} /\"/; fs.writeFileSync(opts.output, data);\n",
             "const opts = parseArgs(argv);\nasync function f() {} /\"/; fs.writeFileSync(opts.output, data);\n",
+            "const opts = parseArgs(argv);\nconst label = \"x\"\nfunction f() {} /\"/; fs.writeFileSync(opts.output, data);\n",
+            "const opts = parseArgs(argv);\nconst async = 1;\nconst value = async\nfunction f() {} /\"/; fs.writeFileSync(opts.output, data);\n",
         ] {
             let findings = scan_path_traversal(source);
             assert_eq!(findings.len(), 1, "{findings:?}");
@@ -5018,6 +5032,12 @@ mod tests {
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].line, 4);
+        assert!(findings[0].message.contains("path"));
+
+        let source = "def save(path):\n    if ok: pass; path = \"fixed\"\n    open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].line, 3);
         assert!(findings[0].message.contains("path"));
     }
 
