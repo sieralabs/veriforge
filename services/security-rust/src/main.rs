@@ -529,10 +529,11 @@ struct TrackedPath {
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // Probe with non-Python masking first so prose inside comments or string
     // literals cannot select the language rules used for the real pass.
-    let (probed, _) = mask_source(source, false, false);
+    let (probed, _) = mask_source(source, false, false, false);
     let python = looks_like_python(&probed);
     let go = !python && looks_like_go(&probed);
-    let (masked, uncommented) = mask_source(source, python, go);
+    let javascript = !python && !go && looks_like_javascript(&probed);
+    let (masked, uncommented) = mask_source(source, python, go, javascript);
     let mut tracked: Vec<TrackedPath> = Vec::new();
     let mut findings: Vec<ScanFinding> = Vec::new();
     // Indentation of the block opener (if/else/for/...) whose body the
@@ -2215,6 +2216,39 @@ fn looks_like_go(source: &str) -> bool {
         })
 }
 
+// JavaScript and TypeScript need regular-expression and full single-quoted
+// string lexing. Keep those rules away from Rust, where the same apostrophe
+// syntax represents lifetimes and labels.
+fn looks_like_javascript(source: &str) -> bool {
+    if ["fn ", "impl ", "pub ", "::", "&'", "let mut"]
+        .iter()
+        .any(|signal| source.contains(signal))
+    {
+        return false;
+    }
+    [
+        "=>",
+        "function ",
+        "require(",
+        "export ",
+        "node:",
+        "process.argv",
+        "writeFileSync(",
+        "readFileSync(",
+        "createWriteStream(",
+        "createReadStream(",
+    ]
+    .iter()
+    .any(|signal| source.contains(signal))
+        || source.lines().any(|line| {
+            let trimmed = line.trim_start();
+            (trimmed.starts_with("import ") && trimmed.contains(" from "))
+                || ["const ", "let ", "var "]
+                    .iter()
+                    .any(|prefix| trimmed.starts_with(prefix) && trimmed.contains('='))
+        })
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum MaskState {
     Normal,
@@ -2335,16 +2369,18 @@ fn mask_js_block_comment(
 }
 
 fn js_regex_end(bytes: &[u8], start: usize) -> Option<usize> {
-    const MAX_REGEX_SCAN_LEN: usize = 1024;
-
+    // In a position where JavaScript grammar expects an operand, a slash can
+    // only start a regex in valid source. Consume through its closing slash;
+    // malformed input is conservatively treated as literal text through the
+    // line end so the caller always advances instead of retrying overlapping
+    // lookahead at later slashes.
     let mut index = start + 1;
     let mut escaped = false;
     let mut in_class = false;
-    let scan_end = bytes.len().min(start + MAX_REGEX_SCAN_LEN);
-    while index < scan_end {
+    while index < bytes.len() {
         let byte = bytes[index];
         if byte == b'\n' {
-            return None;
+            return Some(index);
         }
         if escaped {
             escaped = false;
@@ -2363,7 +2399,7 @@ fn js_regex_end(bytes: &[u8], start: usize) -> Option<usize> {
         }
         index += 1;
     }
-    None
+    Some(bytes.len())
 }
 
 fn js_regex_prefix_keyword(word: &[u8]) -> bool {
@@ -2385,71 +2421,8 @@ fn js_regex_prefix_keyword(word: &[u8]) -> bool {
     KEYWORDS.contains(&word)
 }
 
-fn js_regex_open_context(bytes: &[u8], start: usize) -> bool {
-    let mut before = start;
-    while before > 0 && bytes[before - 1].is_ascii_whitespace() {
-        before -= 1;
-    }
-    if before == 0 {
-        return true;
-    }
-    let previous = bytes[before - 1];
-    if matches!(
-        previous,
-        b'(' | b'['
-            | b'{'
-            | b'}'
-            | b','
-            | b';'
-            | b'='
-            | b':'
-            | b'?'
-            | b'!'
-            | b'&'
-            | b'|'
-            | b'+'
-            | b'-'
-            | b'*'
-            | b'/'
-            | b'%'
-            | b'^'
-            | b'~'
-            | b'<'
-            | b'>'
-    ) {
-        return true;
-    }
-    if !is_identifier_byte(previous) && previous != b'$' {
-        return false;
-    }
-    let mut word_start = before - 1;
-    while word_start > 0
-        && (is_identifier_byte(bytes[word_start - 1]) || bytes[word_start - 1] == b'$')
-    {
-        word_start -= 1;
-    }
-    js_regex_prefix_keyword(&bytes[word_start..before])
-}
-
 fn js_single_string_len(bytes: &[u8], start: usize) -> Option<usize> {
     if bytes.get(start).copied() != Some(b'\'') {
-        return None;
-    }
-    // Rust lifetime syntax commonly follows a reference or a generic opener.
-    // A single quote in those positions is not a JavaScript string even if the
-    // same lifetime name happens to recur later on the line.
-    let mut before = start;
-    while before > 0 && bytes[before - 1].is_ascii_whitespace() {
-        before -= 1;
-    }
-    if before > 0 && matches!(bytes[before - 1], b'&' | b'<') {
-        return None;
-    }
-    let mut label_end = start + 1;
-    while label_end < bytes.len() && is_identifier_byte(bytes[label_end]) {
-        label_end += 1;
-    }
-    if label_end > start + 1 && bytes.get(label_end).copied() == Some(b':') {
         return None;
     }
     let mut index = start + 1;
@@ -2751,7 +2724,7 @@ fn mask_js_template(
 // statement assembly remain stable. Single quotes follow the detected
 // language: Python treats them as string delimiters, Rust and Go only mask
 // short character literals, leaving lifetimes and labels visible.
-fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
+fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (String, String) {
     let bytes = source.as_bytes();
     let mut masked: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut uncommented: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -2762,6 +2735,12 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
     // shared across nested f-strings because their fields nest. Dict and
     // set braces inside an expression count toward bracket_depth.
     let mut field_frames: Vec<(bool, usize)> = Vec::new();
+    let mut js_expecting_operand = true;
+    let mut js_after_dot = false;
+    let mut js_control_before_paren = false;
+    let mut js_block_expected = false;
+    let mut js_paren_stack: Vec<bool> = Vec::new();
+    let mut js_brace_stack: Vec<bool> = Vec::new();
     while index < bytes.len() {
         let byte = bytes[index];
         match state {
@@ -2780,7 +2759,7 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                     uncommented.extend_from_slice(b"  ");
                     index += 2;
                     state = MaskState::BlockComment;
-                } else if !python && byte == b'/' && js_regex_open_context(bytes, index) {
+                } else if javascript && byte == b'/' && js_expecting_operand {
                     if let Some(end) = js_regex_end(bytes, index) {
                         while index < end {
                             push_literal_byte(&mut masked, &mut uncommented, bytes[index], false);
@@ -2791,6 +2770,10 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                         uncommented.push(byte);
                         index += 1;
                     }
+                    js_expecting_operand = false;
+                    js_after_dot = false;
+                    js_control_before_paren = false;
+                    js_block_expected = false;
                 } else if byte == b'#' {
                     masked.push(b' ');
                     uncommented.push(b' ');
@@ -2802,6 +2785,10 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                     masked.extend(std::iter::repeat_n(b' ', width));
                     uncommented.extend_from_slice(&bytes[index..index + width]);
                     index += width;
+                    js_expecting_operand = false;
+                    js_after_dot = false;
+                    js_control_before_paren = false;
+                    js_block_expected = false;
                     state = if python && fstring_prefixed(bytes, index - width) {
                         MaskState::Fstring {
                             quote: b'"',
@@ -2830,13 +2817,26 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                             MaskState::SingleQuoted { triple }
                         };
                     } else {
-                        let width = char_literal_len(&bytes[index..])
-                            .or_else(|| js_single_string_len(bytes, index));
+                        let width = char_literal_len(&bytes[index..]).or_else(|| {
+                            javascript
+                                .then(|| js_single_string_len(bytes, index))
+                                .flatten()
+                        });
                         match width {
                             Some(width) => {
-                                masked.extend(std::iter::repeat_n(b' ', width));
+                                for offset in 0..width {
+                                    masked.push(if bytes[index + offset] == b'\n' {
+                                        b'\n'
+                                    } else {
+                                        b' '
+                                    });
+                                }
                                 uncommented.extend_from_slice(&bytes[index..index + width]);
                                 index += width;
+                                js_expecting_operand = false;
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
                             }
                             None => {
                                 masked.push(byte);
@@ -2857,11 +2857,126 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                         };
                     } else {
                         index = mask_js_template(bytes, index, &mut masked, &mut uncommented);
+                        js_expecting_operand = false;
+                        js_after_dot = false;
+                        js_control_before_paren = false;
+                        js_block_expected = false;
                     }
+                } else if javascript && (byte.is_ascii_alphabetic() || byte == b'_' || byte == b'$')
+                {
+                    let word_start = index;
+                    while index < bytes.len()
+                        && (is_identifier_byte(bytes[index]) || bytes[index] == b'$')
+                    {
+                        push_visible_byte(&mut masked, &mut uncommented, bytes[index]);
+                        index += 1;
+                    }
+                    let property_name = js_after_dot;
+                    js_after_dot = false;
+                    let control_keyword = js_control_paren_keyword(&bytes[word_start..index]);
+                    let for_await =
+                        js_control_before_paren && &bytes[word_start..index] == b"await";
+                    js_control_before_paren = !property_name && (control_keyword || for_await);
+                    js_block_expected =
+                        !property_name && js_block_prefix_keyword(&bytes[word_start..index]);
+                    js_expecting_operand =
+                        !property_name && js_regex_prefix_keyword(&bytes[word_start..index]);
+                } else if javascript && byte.is_ascii_digit() {
+                    while index < bytes.len() && bytes[index].is_ascii_digit() {
+                        push_visible_byte(&mut masked, &mut uncommented, bytes[index]);
+                        index += 1;
+                    }
+                    js_expecting_operand = false;
+                    js_after_dot = false;
+                    js_control_before_paren = false;
+                    js_block_expected = false;
+                } else if javascript
+                    && matches!(byte, b'+' | b'-')
+                    && index + 1 < bytes.len()
+                    && bytes[index + 1] == byte
+                {
+                    // Preserve the prior operand state: prefix ++/-- still
+                    // expects its operand, while postfix ++/-- completes one.
+                    push_visible_byte(&mut masked, &mut uncommented, byte);
+                    push_visible_byte(&mut masked, &mut uncommented, bytes[index + 1]);
+                    index += 2;
+                    js_after_dot = false;
+                    js_control_before_paren = false;
+                    js_block_expected = false;
+                } else if javascript
+                    && byte == b'='
+                    && index + 1 < bytes.len()
+                    && bytes[index + 1] == b'>'
+                {
+                    push_visible_byte(&mut masked, &mut uncommented, byte);
+                    push_visible_byte(&mut masked, &mut uncommented, bytes[index + 1]);
+                    index += 2;
+                    js_expecting_operand = true;
+                    js_after_dot = false;
+                    js_control_before_paren = false;
+                    js_block_expected = true;
                 } else {
                     masked.push(byte);
                     uncommented.push(byte);
                     index += 1;
+                    if javascript {
+                        let next_expecting = match byte {
+                            b' ' | b'\t' | b'\r' | b'\n' => js_expecting_operand,
+                            b'{' => {
+                                js_brace_stack.push(js_block_expected);
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
+                                true
+                            }
+                            b'}' => {
+                                let closed_block = js_brace_stack.pop().unwrap_or(false);
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
+                                closed_block
+                            }
+                            b'(' => {
+                                js_paren_stack.push(js_control_before_paren);
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
+                                true
+                            }
+                            b')' => {
+                                let control_close = js_paren_stack.pop().unwrap_or(false);
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = control_close;
+                                control_close
+                            }
+                            b'[' => {
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
+                                true
+                            }
+                            b']' => {
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
+                                false
+                            }
+                            b'.' => {
+                                js_after_dot = true;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
+                                false
+                            }
+                            _ => {
+                                js_after_dot = false;
+                                js_control_before_paren = false;
+                                js_block_expected = false;
+                                true
+                            }
+                        };
+                        js_expecting_operand = next_expecting;
+                    }
                 }
             }
             MaskState::LineComment => {
@@ -4227,7 +4342,7 @@ mod tests {
 
         // A postfix increment completes its operand before chained division.
         let source = "const note = `${counter++ / divisor / scale}`;\n";
-        let (masked, _) = mask_source(source, false, false);
+        let (masked, _) = mask_source(source, false, false, false);
         assert!(masked.contains("counter++ / divisor / scale"));
 
         // A property named like a keyword is still a value, not a regex
@@ -4264,7 +4379,7 @@ mod tests {
         assert_eq!(findings[0].line, 3);
 
         let source = "const note = `${foo() / divisor / scale}`;\n";
-        let (masked, _) = mask_source(source, false, false);
+        let (masked, _) = mask_source(source, false, false, false);
         assert!(masked.contains("foo() / divisor / scale"));
 
         let source = "const opts = parseArgs(argv);\nconst note = `${(async () => { for await (const s of xs) /[{]/.test(s); })()}`;\nfs.writeFileSync(opts.output, data);\n";
@@ -4282,7 +4397,7 @@ mod tests {
         assert_eq!(findings[0].line, 3);
 
         let source = "const note = `${({ key: value }) / divisor / scale}`;\n";
-        let (masked, _) = mask_source(source, false, false);
+        let (masked, _) = mask_source(source, false, false, false);
         assert!(masked.contains("}) / divisor / scale"));
 
         // Backslash-CRLF is one string line continuation, so the closing quote
@@ -4331,8 +4446,55 @@ mod tests {
         assert!(scan_path_traversal(source).is_empty());
 
         let rust = "fn demo<'a>(path: &'a str) {\n    fs::write(path, b\"data\");\n}\n";
-        let (masked, _) = mask_source(rust, false, false);
+        let (masked, _) = mask_source(rust, false, false, false);
         assert!(masked.contains("'a"), "{masked}");
+
+        // Division after a keyword-like property or postfix update remains
+        // visible, so the read between the slashes is still scanned.
+        let source = "const opts = parseArgs(argv);\nconst value = obj.return / fs.readFileSync(opts.file) / scale;\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("file"));
+
+        let source = "const opts = parseArgs(argv);\nconst value = counter++ / fs.readFileSync(opts.file) / scale;\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("file"));
+
+        // Escaped newlines inside JavaScript strings stay physical newlines
+        // in the masked source, preserving later line numbers.
+        let source = "const opts = parseArgs(argv);\nconst banner = 'a\\\nb';\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].line, 4);
+
+        // Regex parsing consumes malformed overlong text as one literal rather
+        // than retrying later slashes or exposing its quotes as string delimiters.
+        let long = "a".repeat(1_024);
+        let source = format!(
+            "const opts = parseArgs(argv);\nconst note = `${{/{long}\"/}}`; fs.writeFileSync(opts.output, data);\n"
+        );
+        let findings = scan_path_traversal(&source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn rust_lifetimes_and_labels_do_not_use_javascript_string_rules() {
+        let source = "fn save<'a, 'b>(path: &'a str, other: &'b str) {\n    std::fs::write(path, b\"data\");\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
+
+        let source = "fn save<'a>(path: &'a str) {\n    'outer: loop { break 'outer; continue 'outer; std::fs::write(path, b\"data\"); }\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
     }
 
     #[test]
@@ -4369,7 +4531,7 @@ mod tests {
             nested = format!("`${{{}}}`", nested);
         }
         let source = format!("{}\nfs.writeFileSync(opts.output, data);\n", nested);
-        let (masked, _) = mask_source(&source, false, false);
+        let (masked, _) = mask_source(&source, false, false, false);
         assert_eq!(masked.len(), source.len());
         assert!(masked.contains("fs.writeFileSync"));
     }
