@@ -1072,8 +1072,22 @@ fn arg_bounds(text: &str, start: usize, end: usize, angle_nests: bool) -> Vec<(u
         match byte {
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            b'<' if angle_nests => depth += 1,
-            b'>' if angle_nests => depth = depth.saturating_sub(1),
+            // Angle brackets nest only in generic-type position (an
+            // identifier, or :: for the turbofish form, opens the bracket),
+            // so a JavaScript comparison such as `n < 2` cannot strand the
+            // depth and hide the arguments that follow it.
+            b'<' if angle_nests
+                && index > 0
+                && (is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b':') =>
+            {
+                depth += 1;
+            }
+            b'>' if angle_nests
+                && index > 0
+                && (is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b'>') =>
+            {
+                depth = depth.saturating_sub(1);
+            }
             b',' if depth == 0 => {
                 bounds.push((argument_start, index));
                 argument_start = index + 1;
@@ -1514,11 +1528,17 @@ fn looks_like_python(source: &str) -> bool {
 }
 
 // Backticks in Go are raw string delimiters, never JavaScript templates, so
-// ${...} inside them stays masked literal text.
+// ${...} inside them stays masked literal text. Detection matches Go
+// declaration syntax rather than bare substrings so a JavaScript identifier
+// such as `func` cannot select Go rules.
 fn looks_like_go(source: &str) -> bool {
-    [":=", "func ", "package ", "import ("]
-        .iter()
-        .any(|signal| source.contains(signal))
+    source.contains(":=")
+        || source.lines().any(|line| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("func ")
+                || trimmed.starts_with("package ")
+                || trimmed.starts_with("import (")
+        })
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1937,17 +1957,24 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                 if in_expr {
                     if expr_quote != 0 {
                         // Quoted string inside the interpolation: literal
-                        // text, masked so it is never scanned as code.
+                        // text, masked so it is never scanned as code. An
+                        // escaped newline keeps the line break so later
+                        // findings report the correct physical line.
                         if byte == b'\\' && index + 1 < bytes.len() {
                             masked.push(b' ');
-                            masked.push(b' ');
+                            masked.push(if bytes[index + 1] == b'\n' {
+                                b'\n'
+                            } else {
+                                b' '
+                            });
                             uncommented.push(byte);
                             uncommented.push(bytes[index + 1]);
                             index += 2;
                         } else {
                             let quote = expr_quote;
                             let closing = byte == quote;
-                            masked.push(b' ');
+                            let blank = if byte == b'\n' { byte } else { b' ' };
+                            masked.push(blank);
                             uncommented.push(byte);
                             index += 1;
                             state = MaskState::Backticked {
@@ -2496,6 +2523,29 @@ mod tests {
         // text even when it spells a sink call.
         let source = "package main\n\nvar docs = `${os.Create(os.Getenv(\"P\"))}`\n";
         assert!(scan_path_traversal(source).is_empty());
+
+        // A JavaScript identifier named `func` must not select Go rules and
+        // mask the template.
+        let source = "const func = () => 1;\nfs.writeFileSync(`${opts.output}`, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
+
+        // An escaped newline inside a quoted interpolation string keeps the
+        // line break, so a later finding reports the correct physical line.
+        let source = "const s = `${\"a\\\nb\"}`;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].line, 3);
+
+        // A comparison in the sink's arguments does not strand the angle
+        // depth and hide the path operand.
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(n < 2 ? \"fixed\" : opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("output"));
     }
 
     #[test]
