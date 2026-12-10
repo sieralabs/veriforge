@@ -565,18 +565,6 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 }
             }
         }
-        for call in &sinks {
-            // A sanitizer in a single sink's operand clears that sink and
-            // marks the identifiers that operand actually sanitizes, but not
-            // unrelated identifiers elsewhere in the statement.
-            if sanitizer_marked(&call.operands) {
-                for variable in tracked.iter_mut() {
-                    if mentions_word(&call.operands, &variable.name) {
-                        variable.sanitized = true;
-                    }
-                }
-            }
-        }
         track_user_controlled_paths(
             &code,
             &raw,
@@ -585,6 +573,20 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             conditional,
             &mut tracked,
         );
+        // Evaluate every sink before operand-level sanitizers mutate tracked
+        // state: an unsanitized write earlier in the statement must still be
+        // reported when a later read sanitizes the same path.
+        let operand_sanitized_names: Vec<String> = sinks
+            .iter()
+            .filter(|call| sanitizer_marked(&call.operands))
+            .flat_map(|call| {
+                tracked
+                    .iter()
+                    .filter(|variable| mentions_word(&call.operands, &variable.name))
+                    .map(|variable| variable.name.clone())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
         for call in sinks {
             // A sanitizer that only appears in one sink's own operand clears
             // that sink alone: a sanitized nested read must not clear an
@@ -610,6 +612,11 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 }) {
                     findings.push(finding);
                 }
+            }
+        }
+        for name in operand_sanitized_names {
+            if let Some(variable) = tracked.iter_mut().find(|variable| variable.name == name) {
+                variable.sanitized = true;
             }
         }
         if CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str()) {
@@ -1061,10 +1068,51 @@ fn group_bounds(code: &str, open: usize) -> Option<(usize, usize)> {
     None
 }
 
+// True when a `<` after an identifier or turbofish `::` plausibly opens a
+// generic argument list. A comparison has no matching type-list close before
+// expression operators such as `?`; requiring that close keeps compact
+// JavaScript comparisons such as `n<total` from stranding argument parsing.
+fn generic_angle_open(bytes: &[u8], index: usize, end: usize) -> bool {
+    if index == 0 || !(is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b':') {
+        return false;
+    }
+    let mut probe = index + 1;
+    while probe < end && matches!(bytes[probe], b' ' | b'\t') {
+        probe += 1;
+    }
+    if probe >= end || bytes[probe].is_ascii_digit() || matches!(bytes[probe], b'"' | b'\'' | b'`')
+    {
+        return false;
+    }
+    let mut depth = 1usize;
+    let mut scan = index + 1;
+    while scan < end {
+        match bytes[scan] {
+            b'<' if scan > 0
+                && (is_identifier_byte(bytes[scan - 1]) || bytes[scan - 1] == b':') =>
+            {
+                depth += 1;
+            }
+            b'>' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return true;
+                }
+            }
+            b'?' | b';' | b'\n' | b'+' | b'-' | b'*' | b'/' | b'%' | b'=' | b'!' | b'&' | b'|'
+            | b'^' | b'~' => return false,
+            _ => {}
+        }
+        scan += 1;
+    }
+    false
+}
+
 fn arg_bounds(text: &str, start: usize, end: usize, angle_nests: bool) -> Vec<(usize, usize)> {
     let bytes = text.as_bytes();
     let mut bounds = Vec::new();
     let mut depth = 0usize;
+    let mut angle_depth = 0usize;
     let mut argument_start = start;
     let mut index = start;
     while index <= end {
@@ -1072,23 +1120,13 @@ fn arg_bounds(text: &str, start: usize, end: usize, angle_nests: bool) -> Vec<(u
         match byte {
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            // Angle brackets nest only in generic-type position (an
-            // identifier, or :: for the turbofish form, opens the bracket),
-            // so a JavaScript comparison such as `n < 2` cannot strand the
-            // depth and hide the arguments that follow it.
-            b'<' if angle_nests
-                && index > 0
-                && (is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b':') =>
-            {
-                depth += 1;
+            b'<' if angle_nests && generic_angle_open(bytes, index, end) => {
+                angle_depth += 1;
             }
-            b'>' if angle_nests
-                && index > 0
-                && (is_identifier_byte(bytes[index - 1]) || bytes[index - 1] == b'>') =>
-            {
-                depth = depth.saturating_sub(1);
+            b'>' if angle_nests && angle_depth > 0 => {
+                angle_depth -= 1;
             }
-            b',' if depth == 0 => {
+            b',' if depth == 0 && angle_depth == 0 => {
                 bounds.push((argument_start, index));
                 argument_start = index + 1;
             }
@@ -1528,16 +1566,14 @@ fn looks_like_python(source: &str) -> bool {
 }
 
 // Backticks in Go are raw string delimiters, never JavaScript templates, so
-// ${...} inside them stays masked literal text. Detection matches Go
-// declaration syntax rather than bare substrings so a JavaScript identifier
-// such as `func` cannot select Go rules.
+// ${...} inside them stays masked literal text. Detection requires Go-specific
+// declaration or assignment syntax: JavaScript dynamic imports can use the
+// same import-plus-parenthesis spelling as a Go import declaration.
 fn looks_like_go(source: &str) -> bool {
     source.contains(":=")
         || source.lines().any(|line| {
             let trimmed = line.trim_start();
-            trimmed.starts_with("func ")
-                || trimmed.starts_with("package ")
-                || trimmed.starts_with("import (")
+            trimmed.starts_with("func ") || trimmed.starts_with("package ")
         })
 }
 
@@ -1570,6 +1606,263 @@ enum MaskState {
         expr_depth: usize,
         expr_quote: u8,
     },
+}
+
+fn push_literal_byte(
+    masked: &mut Vec<u8>,
+    uncommented: &mut Vec<u8>,
+    byte: u8,
+    hide_uncommented: bool,
+) {
+    let blank = if byte == b'\n' { byte } else { b' ' };
+    masked.push(blank);
+    uncommented.push(if hide_uncommented { blank } else { byte });
+}
+
+fn push_visible_byte(masked: &mut Vec<u8>, uncommented: &mut Vec<u8>, byte: u8) {
+    masked.push(byte);
+    uncommented.push(byte);
+}
+
+fn mask_js_string(
+    bytes: &[u8],
+    start: usize,
+    masked: &mut Vec<u8>,
+    uncommented: &mut Vec<u8>,
+) -> usize {
+    let quote = bytes[start];
+    push_literal_byte(masked, uncommented, quote, false);
+    let mut index = start + 1;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'\\' && index + 1 < bytes.len() {
+            push_literal_byte(masked, uncommented, byte, false);
+            push_literal_byte(masked, uncommented, bytes[index + 1], false);
+            index += 2;
+            continue;
+        }
+        push_literal_byte(masked, uncommented, byte, false);
+        index += 1;
+        if byte == quote || byte == b'\n' {
+            break;
+        }
+    }
+    index
+}
+
+fn mask_js_line_comment(
+    bytes: &[u8],
+    start: usize,
+    masked: &mut Vec<u8>,
+    uncommented: &mut Vec<u8>,
+) -> usize {
+    let mut index = start;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        push_literal_byte(masked, uncommented, byte, true);
+        index += 1;
+        if byte == b'\n' {
+            break;
+        }
+    }
+    index
+}
+
+fn mask_js_block_comment(
+    bytes: &[u8],
+    start: usize,
+    masked: &mut Vec<u8>,
+    uncommented: &mut Vec<u8>,
+) -> usize {
+    let mut index = start;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        push_literal_byte(masked, uncommented, byte, true);
+        index += 1;
+        if byte == b'*' && index < bytes.len() && bytes[index] == b'/' {
+            push_literal_byte(masked, uncommented, bytes[index], true);
+            index += 1;
+            break;
+        }
+    }
+    index
+}
+
+fn js_regex_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut index = start + 1;
+    let mut escaped = false;
+    let mut in_class = false;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'\n' {
+            return None;
+        }
+        if escaped {
+            escaped = false;
+        } else if byte == b'\\' {
+            escaped = true;
+        } else if byte == b'[' {
+            in_class = true;
+        } else if byte == b']' {
+            in_class = false;
+        } else if byte == b'/' && !in_class {
+            index += 1;
+            while index < bytes.len() && is_identifier_byte(bytes[index]) {
+                index += 1;
+            }
+            return Some(index);
+        }
+        index += 1;
+    }
+    None
+}
+
+fn js_regex_prefix_keyword(word: &[u8]) -> bool {
+    const KEYWORDS: &[&[u8]] = &[
+        b"await",
+        b"case",
+        b"delete",
+        b"do",
+        b"else",
+        b"in",
+        b"instanceof",
+        b"new",
+        b"return",
+        b"throw",
+        b"typeof",
+        b"void",
+        b"yield",
+    ];
+    KEYWORDS.contains(&word)
+}
+
+// Scans a JavaScript template interpolation after its opening `${`. Braces
+// count only in executable tokens; strings, comments, regular expressions,
+// and nested templates are tokenized so their braces cannot close the outer
+// interpolation. Literal text in nested templates is masked, while their own
+// interpolation expressions remain visible.
+fn scan_js_interpolation(
+    bytes: &[u8],
+    start: usize,
+    masked: &mut Vec<u8>,
+    uncommented: &mut Vec<u8>,
+) -> usize {
+    let mut index = start;
+    let mut depth = 1usize;
+    let mut expecting_operand = true;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'/' {
+            index = mask_js_line_comment(bytes, index, masked, uncommented);
+            continue;
+        }
+        if byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'*' {
+            index = mask_js_block_comment(bytes, index, masked, uncommented);
+            continue;
+        }
+        if byte == b'"' || byte == b'\'' {
+            index = mask_js_string(bytes, index, masked, uncommented);
+            expecting_operand = false;
+            continue;
+        }
+        if byte == b'`' {
+            index = mask_js_template(bytes, index, masked, uncommented);
+            expecting_operand = false;
+            continue;
+        }
+        if byte == b'/' {
+            if expecting_operand {
+                if let Some(end) = js_regex_end(bytes, index) {
+                    while index < end {
+                        push_literal_byte(masked, uncommented, bytes[index], false);
+                        index += 1;
+                    }
+                    expecting_operand = false;
+                    continue;
+                }
+            }
+            push_visible_byte(masked, uncommented, byte);
+            index += 1;
+            expecting_operand = true;
+            continue;
+        }
+        if byte.is_ascii_alphabetic() || byte == b'_' || byte == b'$' {
+            let word_start = index;
+            while index < bytes.len() && (is_identifier_byte(bytes[index]) || bytes[index] == b'$')
+            {
+                push_visible_byte(masked, uncommented, bytes[index]);
+                index += 1;
+            }
+            expecting_operand = js_regex_prefix_keyword(&bytes[word_start..index]);
+            continue;
+        }
+        if byte.is_ascii_digit() {
+            while index < bytes.len() && bytes[index].is_ascii_digit() {
+                push_visible_byte(masked, uncommented, bytes[index]);
+                index += 1;
+            }
+            expecting_operand = false;
+            continue;
+        }
+
+        let next_expecting = match byte {
+            b' ' | b'\t' | b'\r' | b'\n' => expecting_operand,
+            b'{' => {
+                depth += 1;
+                true
+            }
+            b'}' => {
+                depth = depth.saturating_sub(1);
+                push_visible_byte(masked, uncommented, byte);
+                index += 1;
+                if depth == 0 {
+                    return index;
+                }
+                false
+            }
+            b'(' | b'[' => true,
+            b')' | b']' | b'.' => false,
+            _ => true,
+        };
+        push_visible_byte(masked, uncommented, byte);
+        index += 1;
+        expecting_operand = next_expecting;
+    }
+    index
+}
+
+// Masks a JavaScript template literal beginning at `start`. Literal template
+// text is not executable and stays hidden; interpolation expressions are
+// executable and remain visible through scan_js_interpolation. The return
+// value is the byte after the closing backtick, or EOF when unterminated.
+fn mask_js_template(
+    bytes: &[u8],
+    start: usize,
+    masked: &mut Vec<u8>,
+    uncommented: &mut Vec<u8>,
+) -> usize {
+    push_literal_byte(masked, uncommented, bytes[start], false);
+    let mut index = start + 1;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'\\' && index + 1 < bytes.len() {
+            push_literal_byte(masked, uncommented, byte, false);
+            push_literal_byte(masked, uncommented, bytes[index + 1], false);
+            index += 2;
+        } else if byte == b'`' {
+            push_literal_byte(masked, uncommented, byte, false);
+            return index + 1;
+        } else if byte == b'$' && index + 1 < bytes.len() && bytes[index + 1] == b'{' {
+            masked.extend_from_slice(b"${");
+            uncommented.extend_from_slice(b"${");
+            index += 2;
+            index = scan_js_interpolation(bytes, index, masked, uncommented);
+        } else {
+            push_literal_byte(masked, uncommented, byte, false);
+            index += 1;
+        }
+    }
+    index
 }
 
 // Masks string literals and comments to spaces in `masked` and only comments
@@ -1660,14 +1953,18 @@ fn mask_source(source: &str, python: bool, go: bool) -> (String, String) {
                         }
                     }
                 } else if byte == b'`' {
-                    masked.push(b' ');
-                    uncommented.push(byte);
-                    index += 1;
-                    state = MaskState::Backticked {
-                        in_expr: false,
-                        expr_depth: 0,
-                        expr_quote: 0,
-                    };
+                    if go {
+                        masked.push(b' ');
+                        uncommented.push(byte);
+                        index += 1;
+                        state = MaskState::Backticked {
+                            in_expr: false,
+                            expr_depth: 0,
+                            expr_quote: 0,
+                        };
+                    } else {
+                        index = mask_js_template(bytes, index, &mut masked, &mut uncommented);
+                    }
                 } else {
                     masked.push(byte);
                     uncommented.push(byte);
@@ -2556,6 +2853,80 @@ mod tests {
         let source =
             "import os\npath = os.Getenv(\"P\")\nos.ReadFile(sanitize(path))\nopen(path, \"w\")\n";
         assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn scan_reports_write_before_same_path_operand_sanitizer() {
+        // The write and the sanitizing read use the same tracked path. The
+        // earlier write is still reported; only later uses become sanitized.
+        let source = "func save(path string) {\n\tos.WriteFile(path, []byte(\"x\"), 0644); os.ReadFile(sanitize(path))\n\tos.Create(path)\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("path"));
+    }
+
+    #[test]
+    fn angle_brackets_distinguish_generics_and_comparisons() {
+        let text = "n<2 ? \"fixed\" : opts.output, data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "n<2 ? \"fixed\" : opts.output"
+        );
+
+        let text = "std::convert::identity::<String >(path), data";
+        let bounds = arg_bounds(text, 0, text.len(), true);
+        assert_eq!(bounds.len(), 2);
+        assert_eq!(
+            &text[bounds[0].0..bounds[0].1],
+            "std::convert::identity::<String >(path)"
+        );
+    }
+
+    #[test]
+    fn scan_template_comments_nested_templates_and_regexes() {
+        // A line comment inside an interpolation cannot close it early.
+        let source = "const opts = parseArgs(argv);\nconst note = `${1 // }\n  + fs.readFileSync(opts.file)}`;\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "medium");
+        assert!(findings[0].message.contains("file"));
+
+        // A brace inside a nested template's literal text does not close the
+        // outer interpolation or hide the following write.
+        let source = "const opts = parseArgs(argv);\nconst s = `${`}`}`;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+        assert!(findings[0].message.contains("output"));
+
+        // Quotes inside a regular-expression literal do not become string
+        // delimiters, while division remains visible executable syntax.
+        let source = "const opts = parseArgs(argv);\nconst note = `${/\"/.test(label)}`;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+
+        let source = "const opts = parseArgs(argv);\nconst note = `${a / b / c}`;\nfs.writeFileSync(opts.output, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
+    }
+
+    #[test]
+    fn javascript_dynamic_import_does_not_select_go_masking() {
+        let source = "const opts = parseArgs(argv);\nconst s = `${\nimport (\"./m\")\n}`;\nfs.writeFileSync(`${opts.output}`, data);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 5);
+        assert!(findings[0].message.contains("output"));
     }
 
     #[test]
