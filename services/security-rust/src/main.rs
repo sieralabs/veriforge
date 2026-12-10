@@ -1008,6 +1008,20 @@ fn transform_call_covers_expression(expression: &str, start: usize, end: usize) 
         callee_start -= 1;
     }
     let method = expression[callee_start..callee_end].to_ascii_lowercase();
+    if matches!(method.as_str(), "unwrap" | "expect") {
+        let mut receiver_end = callee_start;
+        while receiver_end > start && bytes[receiver_end - 1].is_ascii_whitespace() {
+            receiver_end -= 1;
+        }
+        if receiver_end <= start || bytes[receiver_end - 1] != b'.' {
+            return false;
+        }
+        receiver_end -= 1;
+        while receiver_end > start && bytes[receiver_end - 1].is_ascii_whitespace() {
+            receiver_end -= 1;
+        }
+        return transform_call_covers_expression(expression, start, receiver_end);
+    }
     if !PATH_SANITIZER_TRANSFORM_MARKERS
         .iter()
         .any(|marker| method.contains(marker))
@@ -1255,11 +1269,16 @@ fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
             let scope_colon = byte == b':'
                 && ((position > 0 && bytes[position - 1] == b':')
                     || (position + 1 < bytes.len() && bytes[position + 1] == b':'));
+            let unary_prefix = matches!(byte, b'&' | b'*')
+                && (position == 0
+                    || matches!(
+                        bytes[position - 1],
+                        b'(' | b'[' | b'{' | b',' | b';' | b'=' | b'&' | b'*'
+                    ));
             if !(byte.is_ascii_alphanumeric()
                 || byte == b'_'
                 || byte == b'.'
-                || byte == b'&'
-                || byte == b'*'
+                || unary_prefix
                 || scope_colon)
             {
                 break;
@@ -3649,9 +3668,23 @@ mod tests {
         assert!(assignment_result_transformed(
             "Path::new(path).canonicalize()?;"
         ));
+        assert!(assignment_result_transformed(
+            "std::path::Path::new(path).canonicalize().unwrap();"
+        ));
+        assert!(assignment_result_transformed(
+            "std::path::Path::new(path).canonicalize().expect(msg);"
+        ));
         assert!(!assignment_result_transformed(
             "(Path::new(path).canonicalize()?, path);"
         ));
+        assert!(!assignment_result_transformed("path*copies().sanitize();"));
+
+        let unary = "*copies().sanitize()";
+        let method = unary.find("sanitize").unwrap();
+        assert_eq!(receiver_bounds(unary, method).0, 0);
+        let binary = "path*copies().sanitize()";
+        let method = binary.find("sanitize").unwrap();
+        assert_ne!(receiver_bounds(binary, method).0, 0);
         assert!(!assignment_result_transformed("(sanitize(other), path);"));
 
         // A successful canonicalization extracted with the try operator is a
@@ -3674,6 +3707,29 @@ mod tests {
             .collect();
         assert_eq!(write_findings.len(), 1, "{findings:?}");
         assert!(write_findings[0].message.contains("result"));
+
+        // Result extraction preserves the canonicalized value for a later
+        // write.
+        let source = "fn save(path: &str) {\n    let clean = std::path::Path::new(path).canonicalize().unwrap();\n    std::fs::write(clean, b\"data\");\n}\n";
+        let findings = scan_path_traversal(source);
+        assert!(
+            !findings
+                .iter()
+                .any(|finding| finding.line == 3 && finding.severity == "high"),
+            "{findings:?}"
+        );
+
+        // Binary multiplication is not unary receiver syntax even without
+        // whitespace around the operator.
+        let source =
+            "def save(path):\n    clean = path*copies().sanitize()\n    open(clean, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.line == 3 && finding.severity == "high"),
+            "{findings:?}"
+        );
     }
 
     #[test]
