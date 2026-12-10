@@ -556,8 +556,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                 StatementKind::Guard => sanitizer_marked(&code),
                 StatementKind::Assignment => transform_marked(&code),
                 StatementKind::Other => false,
-            }
-            || sinks.iter().any(|call| sanitizer_marked(&call.operands));
+            };
         if has_sanitizer {
             for variable in tracked.iter_mut() {
                 if mentions_word(&code, &variable.name) {
@@ -573,26 +572,30 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             conditional,
             &mut tracked,
         );
-        if !has_sanitizer {
-            for call in sinks {
-                let sink_line = line_number
-                    + masked[start..start + call.marker_offset]
-                        .bytes()
-                        .filter(|byte| *byte == b'\n')
-                        .count();
-                if let Some(finding) = describe_flow(
-                    &call.operands,
-                    &call.raw_operands,
-                    sink_line,
-                    call.severity,
-                    call.operation,
-                    &tracked,
-                ) {
-                    if !findings.iter().any(|existing| {
-                        existing.line == finding.line && existing.message == finding.message
-                    }) {
-                        findings.push(finding);
-                    }
+        for call in sinks {
+            // A sanitizer that only appears in one sink's own operand clears
+            // that sink alone: a sanitized nested read must not clear an
+            // unsanitized destination in another sink of the same statement.
+            if has_sanitizer || sanitizer_marked(&call.operands) {
+                continue;
+            }
+            let sink_line = line_number
+                + masked[start..start + call.marker_offset]
+                    .bytes()
+                    .filter(|byte| *byte == b'\n')
+                    .count();
+            if let Some(finding) = describe_flow(
+                &call.operands,
+                &call.raw_operands,
+                sink_line,
+                call.severity,
+                call.operation,
+                &tracked,
+            ) {
+                if !findings.iter().any(|existing| {
+                    existing.line == finding.line && existing.message == finding.message
+                }) {
+                    findings.push(finding);
                 }
             }
         }
@@ -1517,10 +1520,14 @@ enum MaskState {
     // Backtick span. Literal text stays masked (Go raw strings and the
     // literal parts of JavaScript templates), but ${...} interpolation
     // expressions are kept visible because they are executable code whose
-    // value can reach a sink.
+    // value can reach a sink. Escaped backticks and dollar signs stay
+    // literal, and quoted strings inside an interpolation are masked so a
+    // quoted brace cannot end the expression early and quoted text is never
+    // scanned as code.
     Backticked {
         in_expr: bool,
         expr_depth: usize,
+        expr_quote: u8,
     },
 }
 
@@ -1618,6 +1625,7 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     state = MaskState::Backticked {
                         in_expr: false,
                         expr_depth: 0,
+                        expr_quote: 0,
                     };
                 } else {
                     masked.push(byte);
@@ -1903,32 +1911,78 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
             MaskState::Backticked {
                 in_expr,
                 expr_depth,
+                expr_quote,
             } => {
                 if in_expr {
-                    // Interpolation expression: executable code, kept visible.
-                    let mut depth = expr_depth;
-                    if byte == b'{' {
-                        depth += 1;
-                    } else if byte == b'}' {
-                        if depth == 0 {
-                            masked.push(byte);
+                    if expr_quote != 0 {
+                        // Quoted string inside the interpolation: literal
+                        // text, masked so it is never scanned as code.
+                        if byte == b'\\' && index + 1 < bytes.len() {
+                            masked.push(b' ');
+                            masked.push(b' ');
+                            uncommented.push(byte);
+                            uncommented.push(bytes[index + 1]);
+                            index += 2;
+                        } else {
+                            let quote = expr_quote;
+                            let closing = byte == quote;
+                            masked.push(b' ');
                             uncommented.push(byte);
                             index += 1;
                             state = MaskState::Backticked {
-                                in_expr: false,
-                                expr_depth: 0,
+                                in_expr: true,
+                                expr_depth,
+                                expr_quote: if closing { 0 } else { quote },
                             };
-                            continue;
                         }
-                        depth -= 1;
+                    } else if byte == b'"' || byte == b'\'' {
+                        masked.push(b' ');
+                        uncommented.push(byte);
+                        index += 1;
+                        state = MaskState::Backticked {
+                            in_expr: true,
+                            expr_depth,
+                            expr_quote: byte,
+                        };
+                    } else if byte == b'}' && expr_depth == 0 {
+                        masked.push(byte);
+                        uncommented.push(byte);
+                        index += 1;
+                        state = MaskState::Backticked {
+                            in_expr: false,
+                            expr_depth: 0,
+                            expr_quote: 0,
+                        };
+                    } else {
+                        // Interpolation expression: executable code, kept
+                        // visible; braces nest so inner blocks do not end
+                        // the substitution.
+                        let mut depth = expr_depth;
+                        if byte == b'{' {
+                            depth += 1;
+                        } else if byte == b'}' {
+                            depth -= 1;
+                        }
+                        masked.push(byte);
+                        uncommented.push(byte);
+                        index += 1;
+                        state = MaskState::Backticked {
+                            in_expr: true,
+                            expr_depth: depth,
+                            expr_quote: 0,
+                        };
                     }
-                    masked.push(byte);
+                } else if byte == b'\\'
+                    && index + 1 < bytes.len()
+                    && matches!(bytes[index + 1], b'`' | b'$' | b'\\')
+                {
+                    // Escaped backtick or dollar sign: literal text in a
+                    // JavaScript template, not a delimiter.
+                    masked.push(b' ');
+                    masked.push(b' ');
                     uncommented.push(byte);
-                    index += 1;
-                    state = MaskState::Backticked {
-                        in_expr: true,
-                        expr_depth: depth,
-                    };
+                    uncommented.push(bytes[index + 1]);
+                    index += 2;
                 } else if byte == b'$' && index + 1 < bytes.len() && bytes[index + 1] == b'{' {
                     masked.extend_from_slice(b"${");
                     uncommented.extend_from_slice(b"${");
@@ -1936,6 +1990,7 @@ fn mask_source(source: &str, python: bool) -> (String, String) {
                     state = MaskState::Backticked {
                         in_expr: true,
                         expr_depth: 0,
+                        expr_quote: 0,
                     };
                 } else if byte == b'`' {
                     masked.push(b' ');
@@ -2340,6 +2395,51 @@ mod tests {
     #[test]
     fn scan_allows_typescript_output_confined_to_root() {
         let source = "const resolved = path.resolve(opts.output);\nif (!resolved.startsWith(STORE_ROOT)) {\n  throw new Error(\"path escapes the store\");\n}\nfs.createWriteStream(resolved);\n";
+        assert!(scan_path_traversal(source).is_empty());
+    }
+
+    #[test]
+    fn scan_sanitized_nested_read_does_not_clear_unsafe_write() {
+        // The sanitizer in the nested read's operand clears that read only;
+        // the unsanitized destination of the outer write is still reported.
+        let source = "const opts = parseArgs(argv);\nfs.writeFileSync(opts.output, fs.readFileSync(allowed_path));\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("command-line argument"));
+        assert!(findings[0].message.contains("output"));
+    }
+
+    #[test]
+    fn scan_template_escapes_and_quoted_braces() {
+        // An escaped backtick stays literal text instead of ending the
+        // template and swallowing the code that follows it.
+        let source = "const help = `usage \\`--output\\` path`;\nconst out = fs.createWriteStream(opts.output);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("output"));
+
+        // An escaped ${ is literal text, not an interpolation.
+        let source = "const banner = `copy \\${opts.output} here`;\nconst out = fs.createWriteStream(opts.output);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].line, 2);
+
+        // A quoted brace inside an interpolation does not end the
+        // substitution, so the path value behind it stays visible.
+        let source = "const opts = parseArgs(argv);\nconst out = fs.createWriteStream(`${\"}\" + opts.output}`);\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 2);
+        assert!(findings[0].message.contains("output"));
+
+        // Quoted text inside an interpolation is literal, never scanned as
+        // a sink call.
+        let source = "const note = `${label(\"fs.createWriteStream(opts.output)\")}`;\nfs.writeFileSync(\"fixed.txt\", data);\n";
         assert!(scan_path_traversal(source).is_empty());
     }
 
