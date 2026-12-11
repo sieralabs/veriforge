@@ -395,3 +395,42 @@ architecture minors; both were real and are fixed here.
   map (full-file excerpt) and stays a sampling flip that re-catches at its
   comparator line; best evidence 54/58. Neither fix cost a catch.
 - `go test ./...` green in all three packages (signing off); Python 135 OK.
+
+## Entry 10 — Round 2f: a verified start line and info findings
+
+### Baseline
+
+53/58 (Entry 9). CodeRabbit reviewed `f0e1d510` at 19:19 UTC with two
+functional-correctness minors; both were real and are fixed here.
+
+### Changes
+
+1. `eval/entry.go` and `eval_cli.go` — the start line now carries whether it
+   was recovered or defaulted. `ExcerptStartLineVerified` returns `(1, false)`
+   when recovery fails (a first hunk with fewer than three old-side lines), and
+   the excerpt matcher trusts raw excerpt lines past a partial map only for a
+   verified start at file line 1. A fallback start is a placeholder, so its
+   suffix stays unmatched. A hunk whose old side itself starts at line 1 is no
+   longer rejected by the "hunk sits at its absolute position" ambiguity check:
+   both a fragment cut at that hunk and the full file begin at line 1, so that
+   case is verified. `TestMatchFindingDoesNotCreditUnverifiedSuffixLines` pins
+   the fallback (fails before this change by crediting an anchor five lines
+   away) and `TestMatchFindingKeepsAbsoluteExcerptLinesPastTheMap` still passes.
+2. `eval_recorder.go` — coverage counts only stated defects: `medium`, `high`
+   and `critical`. `info` findings pass adapter validation but assert nothing,
+   so like `low` they no longer suppress an inline or location-less comparator
+   comment. Both recorder tests now run `low` and `info` subtests; the `info`
+   subtests fail on the previous recorder.
+
+### Verification
+
+- Full 58-entry replay on this tree, one report per entry, four at a time:
+  **54/58 caught, 4 missed, 0 errored**.
+- By kind: caught-reference 11/11, false-negative 14/17, seed-fixture 29/30.
+- By language: Go 18/21, Python 8/8, Rust 9/10, TypeScript 19/19.
+- The four misses are the stable ones: three Go log-analyzer entries (the model
+  reports an adjacent defect just outside the five-line window) and
+  `vb-import-rs-05` (a help-string fragment with no defect inside it).
+  `summary-write-errors` caught in this run, so the measured score now equals
+  the best evidence and neither fix cost a catch.
+- `go test ./...` green in all three packages (signing off); Python 135 OK.

@@ -509,7 +509,8 @@ const replayLineWindow = 5
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
 	hunkMap := entry.ExcerptLineMap()
-	offset := entry.ExcerptStartLine() - 1
+	startLine, startVerified := entry.ExcerptStartLineVerified()
+	offset := startLine - 1
 	if offset < 0 {
 		offset = 0
 	}
@@ -527,16 +528,17 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		case hunkMap != nil:
 			// A map exists, so excerpt coordinates are trusted exactly as far
 			// as it goes. A finding past the aligned prefix sits after lines
-			// the map never validated. When the excerpt starts past line 1
-			// (offset > 0) its suffix has no trustworthy file coordinate:
-			// comparing the raw excerpt line could let line 100 of a 100-line
-			// excerpt collide with comparator line 100 by accident, so the
-			// finding stays unmatched. When the excerpt starts at file line 1
-			// its raw lines already are file coordinates, and the map only
-			// covers the opening hunk; those findings must still be compared.
+			// the map never validated. Raw excerpt lines may be compared only
+			// when the excerpt provably starts at file line 1 (a verified
+			// absolute excerpt): then they already are file coordinates and
+			// the map just covers the opening hunk. A verified start past
+			// line 1 leaves a suffix with no trustworthy coordinate, and a
+			// fallback start of 1 only means recovery failed, so excerpt line
+			// numbers must not be trusted either; comparing them raw could
+			// let line 100 collide with comparator line 100 by accident.
 			// File-only entries (comparator 0) always match any finding below.
 			if absolute > len(hunkMap) {
-				if offset > 0 && line != 0 {
+				if line != 0 && !(startVerified && offset == 0) {
 					continue
 				}
 			} else {

@@ -645,13 +645,17 @@ func findingCovers(findings []ReviewFinding, path string, line int) bool {
 	return false
 }
 
-// isSpeculative reports whether a finding is a low-severity suspicion rather
-// than a stated defect. The review prompt requires a low-severity finding for
-// any excerpt that contains logic, so such a finding is routine and cannot
-// prove the pipeline covered a comparator's defect; treating it as coverage
+// isSpeculative reports whether a finding is a suspicion rather than a stated
+// defect. The review prompt requires a low-severity finding for any excerpt
+// that contains logic, and info findings carry no claim at all, so neither can
+// prove the pipeline covered a comparator's defect; treating them as coverage
 // would silently drop the comparator feedback the dataset is built from.
 func isSpeculative(f ReviewFinding) bool {
-	return strings.EqualFold(f.Severity, "low")
+	switch strings.ToLower(strings.TrimSpace(f.Severity)) {
+	case "medium", "high", "critical":
+		return false
+	}
+	return true
 }
 
 // statedDefectCount counts the findings the pipeline stated as defects,

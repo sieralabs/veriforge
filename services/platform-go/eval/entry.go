@@ -85,13 +85,22 @@ type FileContext struct {
 // only when the excerpt's leading lines are that hunk's old side, which
 // leaves a full-file excerpt numbered from line 1.
 func (e Entry) ExcerptStartLine() int {
+	line, _ := e.ExcerptStartLineVerified()
+	return line
+}
+
+// ExcerptStartLineVerified reports the excerpt's first file line and whether
+// it was recovered or given explicitly, rather than defaulted. A false second
+// result means the start is unknown and 1 is only a placeholder: excerpt lines
+// are not file coordinates in that case.
+func (e Entry) ExcerptStartLineVerified() (int, bool) {
 	if e.FileContext.StartLine > 0 {
-		return e.FileContext.StartLine
+		return e.FileContext.StartLine, true
 	}
 	if line, ok := recoveredExcerptStartLine(e.DiffHunk, e.FileContext.Excerpt); ok {
-		return line
+		return line, true
 	}
-	return 1
+	return 1, false
 }
 
 // excerptMatchLines is how many leading excerpt lines must equal the first
@@ -149,8 +158,10 @@ func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
 	// The hunk can also sit at its absolute position in the excerpt, as it
 	// does when a full-file excerpt repeats its opening lines there. The
 	// prefix then proves nothing about where the excerpt starts, so the
-	// excerpt keeps its numbering from line 1.
-	if start-1+len(oldSide) <= len(lines) && sameLines(lines[start-1:start-1+len(oldSide)], oldSide) {
+	// excerpt keeps its numbering from line 1. A hunk whose own old side
+	// starts at line 1 is not ambiguous: a fragment cut at that hunk and the
+	// full file both begin at the same coordinate.
+	if start > 1 && start-1+len(oldSide) <= len(lines) && sameLines(lines[start-1:start-1+len(oldSide)], oldSide) {
 		return 0, false
 	}
 	return start, true

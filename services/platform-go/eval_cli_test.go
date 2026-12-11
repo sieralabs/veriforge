@@ -936,6 +936,27 @@ func TestMatchFindingDoesNotSlideFindingsPastTheLineMap(t *testing.T) {
 	}
 }
 
+func TestMatchFindingDoesNotCreditUnverifiedSuffixLines(t *testing.T) {
+	// A start line of 1 is also the fallback when recovery fails (a first hunk
+	// with fewer than three old-side lines), so the excerpt's raw line numbers
+	// are not file coordinates. A finding past the two-line map must not be
+	// credited against an anchor five lines away.
+	entry := cliEntry("vb-replay-unverified-suffix")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,2 +10,2 @@\n alpha\n-beta\n+BETA\n"
+	entry.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10\n",
+	}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 11, Text: "defect"}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 10, Title: "raw suffix"},
+	}, entry); matchedOK {
+		t.Fatalf("matchFinding(unverified suffix) = (%v, %v); want no match", matched, matchedOK)
+	}
+}
+
 func TestMatchFindingKeepsAbsoluteExcerptLinesPastTheMap(t *testing.T) {
 	// The excerpt starts at file line 1, so its lines already are file
 	// coordinates; the opening hunk maps only the first three lines. A
