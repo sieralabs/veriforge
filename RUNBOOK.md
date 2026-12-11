@@ -57,3 +57,33 @@ entry when a change affects how the system is run, evaluated, or operated.
 - Rollback: revert this commit and redeploy ai-python; prompt text, matcher
   and tests only, with no schema, fixture or contract changes. The 42/58
   replay is the recorded before-state of this code.
+
+## 2026-12-11 — PR #49 review follow-up: matcher edge cases and prompt wording
+
+- Review findings (CodeRabbit on `fe769c5`): three actionable minors, all in
+  the seed-fixture matcher's edge cases. Fixed in `eval_cli.go`: a blank
+  excerpt separator now keeps a placeholder position so finding indexes stay
+  aligned across hunks; a hunk-body line that begins with `---` is read as a
+  removed source line instead of a second file header; and a finding whose
+  excerpt line maps to a placeholder no longer matches an anchor. Each has a
+  regression test in `eval_cli_test.go` (all three fail on the parent commit
+  and pass with the fix).
+- The fourth finding (the prompt asked for "real bugs only" while the recall
+  rule requires a finding for every logic fragment) is reconciled in
+  `model_adapter.py`: the defects-only sentence now defers to severity —
+  report it and put the uncertainty in its severity — so the two rules no
+  longer contradict. `test_prompt_requires_a_finding_for_logic_fragments`
+  asserts both halves.
+- After replay over the same 58 confirmed entries (local service, errored 0):
+  56/58 caught — Go 21/21, Python 7/8, TypeScript 19/19, Rust 9/10; seed
+  fixtures 29/30, caught-reference 11/11, false-negative 16/17. Round 4 on
+  the parent commit measured 57/58; the one extra miss
+  (`vb-eval-r1-pr1-csv-oversized-field`) is model sampling noise, not a
+  regression: three direct probes of that entry returned its line-70
+  `csv.Error` finding twice. `vb-import-rs-05` remains the known miss.
+- Checks: `gofmt -l` clean, `go vet ./...` clean, `go test ./...` green
+  except the pre-existing root-only `TestPersistentStartupIgnoresUnremovableOrphan`,
+  `python3 -m unittest discover -s tests` 141 tests OK.
+- Rollback: revert this commit and redeploy ai-python; matcher, prompt and
+  tests only, no schema, fixture or contract changes. The 57/58 round-4
+  tree is the recorded before-state.

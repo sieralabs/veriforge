@@ -403,6 +403,12 @@ class ReviewPromptCoverageTests(unittest.TestCase):
         prompt = self.system_prompt()
         self.assertIn("carries any logic must come back with at least one finding", prompt)
         self.assertIn("logic-free text", prompt)
+        # The recall rule and the defects-only rule must not contradict: a
+        # construct the fragment cannot settle is reported at low severity, not
+        # dropped, and the prompt says so where it sets the defects-only rule.
+        self.assertIn("Report only defects you can justify from the lines shown", prompt)
+        self.assertIn("put the uncertainty in its severity", prompt)
+        self.assertNotIn("Report real bugs only", prompt)
 
 
 if __name__ == "__main__":

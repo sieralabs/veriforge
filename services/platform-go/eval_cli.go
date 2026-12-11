@@ -582,10 +582,6 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, b
 				break
 			}
 			i++
-			if f, ok := diffHeaderPath(nextRaw); ok {
-				file = f
-				continue
-			}
 			if strings.HasPrefix(nextRaw, `\`) {
 				continue
 			}
@@ -604,8 +600,10 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, b
 			content := nextRaw[1:]
 			if aligned {
 				// Joined hunks can leave a blank line in the excerpt; skip it
-				// when the hunk's own line is not blank.
+				// when the hunk's own line is not blank, keeping one
+				// placeholder per excerpt line so indexes stay aligned.
 				for next < len(excerptLines) && strings.TrimSpace(excerptLines[next]) == "" && strings.TrimSpace(content) != "" {
+					positions = append(positions, excerptLine{})
 					next++
 				}
 				if next >= len(excerptLines) || strings.TrimSpace(excerptLines[next]) != strings.TrimSpace(content) {
@@ -668,6 +666,9 @@ func matchSeedFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding,
 		matched := f.Line == 0
 		if f.Line > 0 && f.Line <= len(mapped) {
 			target := mapped[f.Line-1]
+			if target.line == 0 {
+				continue
+			}
 			if target.file == "" || sameReviewFile(target.file, entry.FileContext.Path) {
 				for _, anchor := range changed {
 					if target.file != "" && anchor.file != "" && !sameReviewFile(target.file, anchor.file) {

@@ -940,3 +940,112 @@ func TestReplayCatchesSeedFindingThroughTheHunkMap(t *testing.T) {
 		t.Fatalf("reported finding line = %d; want 2", report.Entries[0].Finding.Line)
 	}
 }
+
+func TestSeedExcerptLinesKeepsBlankSeparatorPositions(t *testing.T) {
+	diff := strings.Join([]string{
+		"diff --git a/svc/join.go b/svc/join.go",
+		"index 1111111..2222222 100644",
+		"--- a/svc/join.go",
+		"+++ b/svc/join.go",
+		"@@ -10,4 +10,5 @@ func join() {",
+		" alpha",
+		"-beta",
+		"+betaTwo",
+		" gamma",
+		" delta",
+	}, "\n")
+	excerpt := strings.Join([]string{"alpha", "", "beta", "gamma", "delta"}, "\n")
+
+	positions, changed, ok := seedExcerptLines(diff, excerpt)
+	if !ok {
+		t.Fatal("a hunk whose excerpt carries a blank separator line must still map")
+	}
+	wantPositions := []excerptLine{
+		{line: 10, file: "svc/join.go"},
+		{},
+		{line: 11, file: "svc/join.go"},
+		{line: 12, file: "svc/join.go"},
+		{line: 13, file: "svc/join.go"},
+	}
+	if len(positions) != len(wantPositions) {
+		t.Fatalf("mapped = %v; want %v (one entry per excerpt line keeps finding indexes aligned)", positions, wantPositions)
+	}
+	for i, want := range wantPositions {
+		if positions[i] != want {
+			t.Fatalf("mapped[%d] = %v; want %v", i, positions[i], want)
+		}
+	}
+	if len(changed) != 2 || changed[0].line != 11 || changed[1].line != 12 {
+		t.Fatalf("changed = %v; want the removed line 11 and the insertion point 12", changed)
+	}
+}
+
+func TestSeedExcerptLinesTreatsHunkHeaderLikeRemovedLine(t *testing.T) {
+	diff := strings.Join([]string{
+		"diff --git a/svc/shout.go b/svc/shout.go",
+		"index 3333333..4444444 100644",
+		"--- a/svc/shout.go",
+		"+++ b/svc/shout.go",
+		"@@ -40,3 +40,3 @@ func shout() {",
+		" keep",
+		"--- header like line",
+		"+++ replaced",
+		" tail",
+	}, "\n")
+	excerpt := strings.Join([]string{"keep", "-- header like line", "tail"}, "\n")
+
+	positions, changed, ok := seedExcerptLines(diff, excerpt)
+	if !ok {
+		t.Fatal("a removed line whose text starts with -- must still map")
+	}
+	wantPositions := []excerptLine{
+		{line: 40, file: "svc/shout.go"},
+		{line: 41, file: "svc/shout.go"},
+		{line: 42, file: "svc/shout.go"},
+	}
+	if len(positions) != len(wantPositions) {
+		t.Fatalf("mapped = %v; want %v", positions, wantPositions)
+	}
+	for i, want := range wantPositions {
+		if positions[i] != want {
+			t.Fatalf("mapped[%d] = %v; want %v (a body line that starts with --- is a removed line, not a file header)", i, positions[i], want)
+		}
+	}
+	if len(changed) != 2 || changed[0].line != 41 || changed[1].line != 42 {
+		t.Fatalf("changed = %v; want the removed line 41 and the insertion point 42", changed)
+	}
+}
+
+func TestMatchSeedFindingIgnoresUnmappedExcerptLines(t *testing.T) {
+	diff := strings.Join([]string{
+		"diff --git a/svc/split.go b/svc/split.go",
+		"index 5555555..6666666 100644",
+		"--- a/svc/split.go",
+		"+++ b/svc/split.go",
+		"@@ -25,1 +25,1 @@",
+		"-oldA",
+		"+newA",
+		"@@ -80,1 +80,1 @@",
+		"-oldB",
+		"+newB",
+	}, "\n")
+	excerpt := strings.Join([]string{"oldA", "", "oldB"}, "\n")
+
+	entry := cliEntry("vb-seed-unmapped")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/split.go", Excerpt: excerpt}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/split.go", Line: 25, Text: "split subject"}
+
+	finding := func(line int) ReviewFinding {
+		return ReviewFinding{Severity: "medium", File: "svc/split.go", Line: line, Title: "spliced", Evidence: "oldA"}
+	}
+	if _, ok := matchSeedFinding([]ReviewFinding{finding(2)}, entry); ok {
+		t.Fatal("a finding on the blank separator line has no file line and must not match")
+	}
+	for _, line := range []int{1, 3} {
+		if _, ok := matchSeedFinding([]ReviewFinding{finding(line)}, entry); !ok {
+			t.Fatalf("a finding on excerpt line %d maps to a changed line and must match", line)
+		}
+	}
+}
