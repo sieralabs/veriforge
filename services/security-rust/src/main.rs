@@ -526,6 +526,23 @@ struct TrackedPath {
     sanitized: bool,
 }
 
+fn common_visible_source(first: &str, second: &str) -> String {
+    first
+        .bytes()
+        .zip(second.bytes())
+        .map(|(left, right)| {
+            if left == right {
+                left
+            } else if left == b'\n' || right == b'\n' {
+                b'\n'
+            } else {
+                b' '
+            }
+        })
+        .map(char::from)
+        .collect()
+}
+
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // Probe with non-Python masking first so prose inside comments or string
     // literals cannot select the language rules used for the real pass.
@@ -536,8 +553,14 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // string choose the wrong lexer. JavaScript-specific probing still uses
     // the interpolation-aware pass after Python and Go are excluded.
     let (structural, structural_uncommented) = mask_source(source, false, true, true);
-    let python = looks_like_python(&structural, &structural_uncommented);
-    let go = !python && looks_like_go(&structural);
+    // Neither probe alone is authoritative for backtick contents: the
+    // JavaScript-aware pass can expose executable interpolations in Go raw
+    // strings, while the Go-aware pass can end a JavaScript template early at
+    // an escaped backtick. Keep only source visible in both passes before
+    // choosing between Python and Go.
+    let structural_common = common_visible_source(&structural, &probed);
+    let python = looks_like_python(&structural_common, &structural_uncommented);
+    let go = !python && looks_like_go(&structural_common);
     let javascript = !python && !go && looks_like_javascript(&probed);
     let (masked, uncommented) = mask_source(source, python, go, javascript);
     let mut tracked: Vec<TrackedPath> = Vec::new();
@@ -4702,6 +4725,13 @@ mod tests {
         // Python-shaped text inside interpolation-looking text of a Go raw
         // string is still literal and cannot suppress the real operation.
         let source = "package main\nimport \"os\"\nvar docs = `${def check(path): if \"..\" in path: raise ValueError()}`\nfunc main() { os.Create(os.Getenv(\"P\")) }\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+
+        // An escaped JavaScript template backtick does not expose literal
+        // template text as Go evidence in the structural probe.
+        let source = "const opts = parseArgs(argv);\nconst s = `abc\\` tail :=`;\nfs.writeFileSync(`${opts.output}`, data);\n";
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
