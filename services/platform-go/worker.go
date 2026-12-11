@@ -26,7 +26,7 @@ const (
 	// coordinated deadline for the whole HTTP call: two 150-second
 	// attempts plus headroom, overridable with
 	// VERIFORGE_AI_ANALYZE_TIMEOUT.
-	defaultWorkerHTTPTimeout = 315 * time.Second
+	defaultWorkerHTTPTimeout = 690 * time.Second
 	// The Python AI service accepts provider responses up to 1 MiB, then
 	// re-encodes Unicode with ensure_ascii. That can expand two-byte
 	// characters roughly threefold, so keep a bounded 4 MiB consumer budget.

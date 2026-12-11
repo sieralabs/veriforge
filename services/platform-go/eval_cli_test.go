@@ -752,3 +752,191 @@ func TestReplayReportTightensExistingFileMode(t *testing.T) {
 		t.Fatalf("report mode = %o; want 600 (a reused report path must not keep a looser mode)", info.Mode().Perm())
 	}
 }
+
+// seedFixtureDiff builds a two-hunk, two-file unidiff whose pre-fix side is
+// what a seed fixture's excerpt stores.
+var seedFixtureDiff = strings.Join([]string{
+	"diff --git a/svc/handler.go b/svc/handler.go",
+	"index 111..222 100644",
+	"--- a/svc/handler.go",
+	"+++ b/svc/handler.go",
+	"@@ -25,4 +25,5 @@ func handler() {",
+	" \tbefore()",
+	"-\tignored := doWork()",
+	"+\tgot, err := doWork()",
+	" \tafter()",
+	" }",
+	"diff --git a/other/util.go b/other/util.go",
+	"index 333..444 100644",
+	"--- a/other/util.go",
+	"+++ b/other/util.go",
+	"@@ -60,3 +61,4 @@ func other() {",
+	" \talpha()",
+	"+\tbeta()",
+	" \tgamma()",
+	" }",
+}, "\n")
+
+var seedFixtureExcerpt = strings.Join([]string{
+	"\tbefore()",
+	"\tignored := doWork()",
+	"\tafter()",
+	"}",
+	"\talpha()",
+	"\tgamma()",
+	"}",
+}, "\n")
+
+func TestSeedExcerptLinesMapsPreFixHunksAcrossFiles(t *testing.T) {
+	positions, changed, ok := seedExcerptLines(seedFixtureDiff, seedFixtureExcerpt)
+	if !ok {
+		t.Fatal("a diff with hunks and a matching excerpt must map")
+	}
+	want := []excerptLine{
+		{line: 25, file: "svc/handler.go"},
+		{line: 26, file: "svc/handler.go"},
+		{line: 27, file: "svc/handler.go"},
+		{line: 28, file: "svc/handler.go"},
+		{line: 60, file: "other/util.go"},
+		{line: 61, file: "other/util.go"},
+		{line: 62, file: "other/util.go"},
+	}
+	if len(positions) != len(want) {
+		t.Fatalf("mapped = %v; want %v", positions, want)
+	}
+	for i, p := range want {
+		if positions[i] != p {
+			t.Fatalf("mapped[%d] = %v; want %v", i, positions[i], p)
+		}
+	}
+	// The removed line, the old line the replacement sits before, and the
+	// second file's inserted line are the three anchors.
+	wantChanged := map[excerptLine]bool{
+		{line: 26, file: "svc/handler.go"}: true,
+		{line: 27, file: "svc/handler.go"}: true,
+		{line: 61, file: "other/util.go"}:  true,
+	}
+	if len(changed) != len(wantChanged) {
+		t.Fatalf("changed = %v; want %v", changed, wantChanged)
+	}
+	for _, anchor := range changed {
+		if !wantChanged[anchor] {
+			t.Fatalf("changed = %v; unexpected anchor %v", changed, anchor)
+		}
+	}
+}
+
+func TestSeedExcerptLinesKeepsPartialMapWhenExcerptTruncates(t *testing.T) {
+	positions, changed, ok := seedExcerptLines(seedFixtureDiff, seedFixtureExcerpt[:20])
+	if !ok {
+		t.Fatal("a truncated excerpt still maps its aligned prefix")
+	}
+	if len(positions) != 1 || positions[0] != (excerptLine{line: 25, file: "svc/handler.go"}) {
+		t.Fatalf("partial map = %v; want only the first aligned line", positions)
+	}
+	if len(changed) != 3 {
+		t.Fatalf("changed = %v; the anchors do not depend on how much of the excerpt arrived", changed)
+	}
+	if _, _, ok := seedExcerptLines("", seedFixtureExcerpt); ok {
+		t.Fatal("an empty diff must not map")
+	}
+	if _, _, ok := seedExcerptLines(seedFixtureDiff, ""); ok {
+		t.Fatal("an empty excerpt must not map")
+	}
+	if _, _, ok := seedExcerptLines(seedFixtureDiff, "different text\n"); ok {
+		t.Fatal("an excerpt that does not align with the diff must not map")
+	}
+}
+
+func TestMatchSeedFindingMatchesThroughTheHunkMap(t *testing.T) {
+	entry := cliEntry("vb-seed-1")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = seedFixtureDiff
+	entry.FileContext = eval.FileContext{Path: "svc/handler.go", Excerpt: seedFixtureExcerpt}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/handler.go", Line: 27, Text: "rls-style subject"}
+
+	finding := func(line int) ReviewFinding {
+		return ReviewFinding{Severity: "medium", File: "svc/handler.go", Line: line, Title: "discarded error", Evidence: "ignored := doWork()"}
+	}
+	matched, ok := matchSeedFinding([]ReviewFinding{finding(2)}, entry)
+	if !ok {
+		t.Fatal("finding on excerpt line 2 (file line 26, a line the fix removed) must match")
+	}
+	if matched.Line != 2 {
+		t.Fatalf("matched.Line = %d; want 2 (the excerpt line the model saw)", matched.Line)
+	}
+	if _, ok := matchSeedFinding([]ReviewFinding{finding(99)}, entry); ok {
+		t.Fatal("a finding past the mapped excerpt must not match")
+	}
+	if _, ok := matchSeedFinding([]ReviewFinding{finding(0)}, entry); !ok {
+		t.Fatal("a finding without a line number still points at the excerpt's file")
+	}
+	otherFile := finding(2)
+	otherFile.File = "elsewhere/other.go"
+	if _, ok := matchSeedFinding([]ReviewFinding{otherFile}, entry); ok {
+		t.Fatal("a finding on another file must not match")
+	}
+
+	// A finding whose mapped line belongs to the diff's other file does not
+	// match an entry that claims the first file.
+	crossFile := finding(6)
+	crossFile.File = "other/util.go"
+	if _, ok := matchSeedFinding([]ReviewFinding{crossFile}, entry); ok {
+		t.Fatal("a finding on the second hunk's file must not match the first file's entry")
+	}
+}
+
+func TestReplayCatchesSeedFindingThroughTheHunkMap(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
+			"findings": []any{map[string]any{
+				"severity": "medium", "file": "svc/handler.go", "line": 2,
+				"title": "discarded error", "evidence": "e", "validated": false,
+			}},
+		})
+	}))
+	t.Cleanup(server.Close)
+
+	entry := cliEntry("vb-replay-seed")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	confirmedAt := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
+	entry.ConfirmedAt = &confirmedAt
+	entry.ConfirmedBy = "test"
+	entry.DiffHunk = seedFixtureDiff
+	entry.FileContext = eval.FileContext{Path: "svc/handler.go", Excerpt: seedFixtureExcerpt}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/handler.go", Line: 27, Text: "subject"}
+
+	datasetDir := t.TempDir()
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put(entry); err != nil {
+		t.Fatal(err)
+	}
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report ReplayReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Entries) != 1 || report.Entries[0].Verdict != ReplayVerdictCaught {
+		t.Fatalf("seed verdict = %#v; want caught through the hunk map", report.Entries)
+	}
+	if report.Entries[0].Finding.Line != 2 {
+		t.Fatalf("reported finding line = %d; want 2", report.Entries[0].Finding.Line)
+	}
+}

@@ -33,7 +33,7 @@ def _build_pipeline() -> ReviewPipeline:
     adapter = build_adapter_from_env()
     if adapter is None:
         return ReviewPipeline()
-    return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=150.0, max_retries=1))
+    return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=330.0, max_retries=1))
 
 
 PIPELINE = _build_pipeline()

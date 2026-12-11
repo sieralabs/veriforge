@@ -499,6 +499,11 @@ const replayLineWindow = 5
 // translated back to absolute file coordinates before comparing. When the
 // entry has no line, any finding on the file counts.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
+	if entry.Kind == eval.KindSeedFixture {
+		if matched, ok := matchSeedFinding(findings, entry); ok {
+			return matched, true
+		}
+	}
 	line := entry.ComparatorFinding.Line
 	offset := entry.FileContext.StartLine - 1
 	if offset < 0 {
@@ -513,6 +518,169 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 			absolute += offset
 		}
 		if line == 0 || absolute == 0 || (absolute >= line-replayLineWindow && absolute <= line+replayLineWindow) {
+			return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
+		}
+	}
+	return eval.Finding{}, false
+}
+
+// excerptLine ties one excerpt position to the file line it came from. Seed
+// fixtures can splice several files into one excerpt, so the file travels
+// with the line.
+type excerptLine struct {
+	line int
+	file string
+}
+
+// seedExcerptLines maps a seed fixture's excerpt back to file lines. Seed
+// entries store the pre-fix side of every hunk in one excerpt and leave
+// FileContext.StartLine unset, so the excerpt's own numbering is not file
+// numbering: line 9 of the blob may be line 27 of the file. It walks the
+// diff hunks reading the old side (context and removed lines) to place each
+// excerpt line back on its file line, and reports the regions the fix changed:
+// removed lines and the insertion point of each added line.
+//
+// The excerpt may stop early (truncated) or splice several files together.
+// When the walk runs out of matching lines, the positions mapped so far are
+// still returned: they agree with the excerpt, so a partial map still places
+// findings correctly. The mapping fails only when nothing aligned or the diff
+// changes nothing.
+func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, bool) {
+	if strings.TrimSpace(diffHunk) == "" || excerpt == "" {
+		return nil, nil, false
+	}
+	excerptLines := strings.Split(strings.TrimSuffix(excerpt, "\n"), "\n")
+	positions := make([]excerptLine, 0, len(excerptLines))
+	changed := make([]excerptLine, 0, len(excerptLines))
+	aligned := true
+	next := 0
+	file := ""
+	line := 0
+
+	diffLines := strings.Split(diffHunk, "\n")
+	for i := 0; i < len(diffLines); i++ {
+		raw := diffLines[i]
+		if f, ok := diffHeaderPath(raw); ok {
+			file = f
+			continue
+		}
+		if !strings.HasPrefix(raw, "@@ ") {
+			continue
+		}
+		m := diffHunkHeader.FindStringSubmatch(raw)
+		if m == nil {
+			continue
+		}
+		start, err := strconv.Atoi(m[1])
+		if err != nil || start < 1 {
+			start = 1
+		}
+		line = start
+		for i+1 < len(diffLines) {
+			nextRaw := diffLines[i+1]
+			if strings.HasPrefix(nextRaw, "@@ ") || strings.HasPrefix(nextRaw, "diff --git ") {
+				break
+			}
+			i++
+			if f, ok := diffHeaderPath(nextRaw); ok {
+				file = f
+				continue
+			}
+			if strings.HasPrefix(nextRaw, `\`) {
+				continue
+			}
+			switch {
+			case strings.HasPrefix(nextRaw, "+"):
+				// An added line has no pre-fix line of its own; the code it
+				// replaced starts at the current position, which is where the
+				// excerpt shows the old side.
+				changed = append(changed, excerptLine{line: line, file: file})
+				continue
+			case strings.HasPrefix(nextRaw, "-"):
+				changed = append(changed, excerptLine{line: line, file: file})
+			case !strings.HasPrefix(nextRaw, " "):
+				continue
+			}
+			content := nextRaw[1:]
+			if aligned {
+				// Joined hunks can leave a blank line in the excerpt; skip it
+				// when the hunk's own line is not blank.
+				for next < len(excerptLines) && strings.TrimSpace(excerptLines[next]) == "" && strings.TrimSpace(content) != "" {
+					next++
+				}
+				if next >= len(excerptLines) || strings.TrimSpace(excerptLines[next]) != strings.TrimSpace(content) {
+					aligned = false
+				} else {
+					positions = append(positions, excerptLine{line: line, file: file})
+					next++
+				}
+			}
+			line++
+		}
+	}
+	if len(positions) == 0 || len(changed) == 0 {
+		return nil, nil, false
+	}
+	return positions, changed, true
+}
+
+// diffHeaderPath reads the file a unidiff header line names: the b/ side of a
+// "diff --git" line, or the path after "+++ "/"--- ". It reports false for
+// /dev/null and for lines that are not file headers.
+func diffHeaderPath(raw string) (string, bool) {
+	switch {
+	case strings.HasPrefix(raw, "diff --git "):
+		rest := strings.TrimPrefix(raw, "diff --git ")
+		if i := strings.LastIndex(rest, " b/"); i >= 0 {
+			return trimDiffSide(rest[i+3:], "b/")
+		}
+	case strings.HasPrefix(raw, "+++ "):
+		return trimDiffSide(strings.TrimPrefix(raw, "+++ "), "b/")
+	case strings.HasPrefix(raw, "--- "):
+		return trimDiffSide(strings.TrimPrefix(raw, "--- "), "a/")
+	}
+	return "", false
+}
+
+func trimDiffSide(path, prefix string) (string, bool) {
+	path = strings.TrimSpace(path)
+	if path == "" || path == "/dev/null" {
+		return "", false
+	}
+	path = strings.TrimPrefix(path, prefix)
+	return path, path != ""
+}
+
+// matchSeedFinding matches a finding through the excerpt line map. A seed
+// fixture is a fix commit: its comparator line is only the first hunk's start,
+// so the defect can sit anywhere the commit touched. A finding counts when the
+// excerpt line it names maps back into one of those changed regions, in the
+// file the hunk came from.
+func matchSeedFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
+	mapped, changed, ok := seedExcerptLines(entry.DiffHunk, entry.FileContext.Excerpt)
+	if !ok {
+		return eval.Finding{}, false
+	}
+	for _, f := range findings {
+		if !sameReviewFile(f.File, entry.FileContext.Path) {
+			continue
+		}
+		matched := f.Line == 0
+		if f.Line > 0 && f.Line <= len(mapped) {
+			target := mapped[f.Line-1]
+			if target.file == "" || sameReviewFile(target.file, entry.FileContext.Path) {
+				for _, anchor := range changed {
+					if target.file != "" && anchor.file != "" && !sameReviewFile(target.file, anchor.file) {
+						continue
+					}
+					if anchor.line >= target.line-replayLineWindow && anchor.line <= target.line+replayLineWindow {
+						matched = true
+						break
+					}
+				}
+			}
+		}
+		if matched {
 			return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
 		}
 	}

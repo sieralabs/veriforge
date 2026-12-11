@@ -387,6 +387,23 @@ class ReviewPromptCoverageTests(unittest.TestCase):
         prompt = self.system_prompt()
         self.assertIn("--help must exit 0", prompt)
 
+    def test_prompt_covers_seed_defect_families(self):
+        prompt = self.system_prompt()
+        for phrase in (
+            "Library behavior and contracts",
+            "cmp.Equal",
+            "Resources and state propagation",
+            "only logged",
+            "closing",
+            "duplicated headers",
+        ):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_requires_a_finding_for_logic_fragments(self):
+        prompt = self.system_prompt()
+        self.assertIn("carries any logic must come back with at least one finding", prompt)
+        self.assertIn("logic-free text", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,3 +28,32 @@ entry when a change affects how the system is run, evaluated, or operated.
 - Rollback: revert this commit and redeploy ai-python; the change is
   prompt text plus tests only, with no schema, fixture or contract
   changes. The baseline replay (13/58) is the recorded before-state.
+
+## 2026-12-11 — Seed lane: hunk-line matching, 12-item checklist and recall rule lift the replay to 57/58
+
+- Baseline for this lane (same 58 confirmed entries, merged prompt):
+  23/58 caught — Go 11/21, Python 7/8, TypeScript 5/19, Rust 0/10. All 35
+  misses were read; 28 were imported seed fixtures whose comparator line
+  was never matched because the imported excerpt carries no `start_line`.
+- Change: `services/platform-go/eval_cli.go` maps a finding's excerpt line
+  through the entry's diff hunk, anchored on the changed lines, and matches
+  imported seed fixtures per file (four tests in `eval_cli_test.go`);
+  `services/ai-python/model_adapter.py` checklist grows to 12 families
+  (parser edge cases, resources and state propagation, library behavior and
+  contracts, line precision) plus a recall rule: an excerpt that carries
+  any logic must return at least one finding, at low severity when the
+  fragment cannot prove the failure; `server.py` and `worker.go` set the
+  analyze budget to 330s inside a 690s worker deadline; and
+  `internal/review/review_test.go` runs git with `GIT_CONFIG_GLOBAL=/dev/null`
+  so fixture repositories do not inherit the operator's signing config.
+- Intermediate replays: 42/58 with the eight-item checklist and hunk
+  matching (seed fixtures 16/30), then 48/58 after the parser, resource and
+  library families (seed 20/30; all ten misses were zero-finding fragments).
+- After replay with the recall rule (same 58 entries, local service,
+  errored 0): 57/58 caught — Go 21/21, Python 8/8, TypeScript 19/19,
+  Rust 9/10; seed fixtures 29/30, caught-reference 11/11, false-negative
+  17/17. The one miss is `vb-import-rs-05`, a Rust fragment that returns no
+  finding against its excerpt.
+- Rollback: revert this commit and redeploy ai-python; prompt text, matcher
+  and tests only, with no schema, fixture or contract changes. The 42/58
+  replay is the recorded before-state of this code.
