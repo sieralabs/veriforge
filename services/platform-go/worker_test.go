@@ -1444,4 +1444,10 @@ func TestWorkerTimeoutCoversTheProviderBudget(t *testing.T) {
 	if got := workerHTTPTimeoutFromEnv(); got != 330*time.Second {
 		t.Fatalf("provider timeout 1s gives %s; want the 150s per-attempt floor: 330s", got)
 	}
+	// Python's float() rejects hexadecimal forms, so the AI service runs its
+	// default budget; the worker must derive the same 690s, not 330s.
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "0x1p-2")
+	if got := workerHTTPTimeoutFromEnv(); got != 690*time.Second {
+		t.Fatalf("hexadecimal provider timeout gives %s; want the default 690s", got)
+	}
 }

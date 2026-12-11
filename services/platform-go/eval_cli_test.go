@@ -1085,6 +1085,26 @@ func TestReplayExcerptStartIgnoresTerminalNewline(t *testing.T) {
 	}
 }
 
+func TestReplayPrefersUniqueCompletePlacement(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-complete-placement")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	// The excerpt appears in full in the second hunk; the first hunk shares
+	// only its first three lines. The complete placement is the real
+	// position and must not be dragged to Line 80 by the coincidence.
+	entry.DiffHunk = "@@ -80,14 +80,14 @@\n a\n b\n c\n q\n r\n s\n t\n u\n v\n w\n x\n y\n z\n-old\n+new\n" +
+		"@@ -500,6 +500,6 @@\n-a\n+b\n b\n c\n d\n e\n f"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\nc\nd\ne\nf"}
+	entry.ComparatorFinding.Line = 500
+	if start, ok := completeExcerptStart(entry.DiffHunk, entry.FileContext.Excerpt); !ok || start != 500 {
+		t.Fatalf("complete placement = %d (ok=%v); want 500", start, ok)
+	}
+	findings := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "high", Title: "dropped check"}}
+	if _, ok := matchFinding(findings, entry); !ok {
+		t.Fatal("the unique complete placement must place excerpt line 1 at file line 500")
+	}
+}
+
 func TestReplaySplicedMapScalesOnRepeatedLines(t *testing.T) {
 	// A long run of identical lines made the longest-run scan quadratic
 	// once the break-on-first-match was removed: 20,000 lines took about
@@ -1102,6 +1122,17 @@ func TestReplaySplicedMapScalesOnRepeatedLines(t *testing.T) {
 	}
 	if lineMap[0] != 1 || lineMap[n-1] != n {
 		t.Fatalf("map ends = %d..%d; want 1..%d", lineMap[0], lineMap[n-1], n)
+	}
+	// The complete-placement scan must stop once the excerpt is ambiguous:
+	// two overlapping placements settle it, and scanning the rest of a long
+	// repeated hunk would be quadratic.
+	longHunk := fmt.Sprintf("@@ -1,%d +1,%d @@\n ", 2*n, 2*n) + strings.Join(append(append([]string{}, lines...), lines...), "\n ")
+	started = time.Now()
+	if _, ok := completeExcerptStart(longHunk, strings.Join(lines, "\n")); ok {
+		t.Fatal("a repeated excerpt has no unique complete placement")
+	}
+	if elapsed := time.Since(started); elapsed > time.Second {
+		t.Fatalf("complete-placement scan over %d repeated lines took %s; it must stop at the second placement", 2*n, elapsed)
 	}
 }
 

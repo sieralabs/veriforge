@@ -517,7 +517,14 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 	// explicit start line already places the excerpt in file coordinates,
 	// and applying the hunk map on top would translate it twice.
 	if entry.Kind == eval.KindSeedFixture && entry.FileContext.StartLine <= 0 {
-		lineMap, changed, spans = seedExcerptLineMapSpans(entry.DiffHunk, entry.FileContext.Excerpt)
+		// A unique complete placement is the excerpt's real position and
+		// outranks any partial run: a three-line coincidence in an earlier
+		// hunk must not drag the excerpt's head away from it.
+		if complete, ok := completeExcerptStart(entry.DiffHunk, entry.FileContext.Excerpt); ok {
+			start = complete
+		} else {
+			lineMap, changed, spans = seedExcerptLineMapSpans(entry.DiffHunk, entry.FileContext.Excerpt)
+		}
 	}
 	matched := eval.Finding{}
 	for _, f := range findings {
@@ -727,6 +734,53 @@ const seedLineMapRun = 3
 func seedExcerptLineMap(diff, excerpt string) (map[int]int, map[int]bool) {
 	lineMap, changed, _ := seedExcerptLineMapSpans(diff, excerpt)
 	return lineMap, changed
+}
+
+// completeExcerptStart returns the file line where the whole excerpt sits
+// contiguously in one hunk, but only when exactly one such placement exists.
+// A repeated excerpt is ambiguous and stays with the per-line map, and an
+// excerpt with no complete placement is spliced by definition.
+func completeExcerptStart(diff, excerpt string) (int, bool) {
+	hunks := diffHunks(diff)
+	lines := strings.Split(excerpt, "\n")
+	if n := len(lines); n > 1 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	first := 0
+	for first < len(lines) && strings.TrimSpace(lines[first]) == "" {
+		first++
+	}
+	needle := lines[first:]
+	if len(hunks) == 0 || len(needle) == 0 {
+		return 0, false
+	}
+	placements := 0
+	found := 0
+	for _, h := range hunks {
+		for i := 0; i+len(needle) <= len(h.lines); i++ {
+			match := true
+			for k := range needle {
+				if strings.TrimSpace(h.lines[i+k]) != strings.TrimSpace(needle[k]) {
+					match = false
+					break
+				}
+			}
+			if match {
+				placements++
+				found = h.start + i - first
+				if placements > 1 {
+					// Two placements already settle the ambiguity, and
+					// stopping here keeps the scan linear on repeated
+					// lines.
+					return 0, false
+				}
+			}
+		}
+	}
+	if placements != 1 || found <= 0 {
+		return 0, false
+	}
+	return found, true
 }
 
 // seedExcerptLineMapSpans is seedExcerptLineMap plus the number of hunks that

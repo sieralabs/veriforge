@@ -150,7 +150,11 @@ func workerHTTPTimeoutFromEnv() time.Duration {
 // together when the provider budget changes.
 func derivedWorkerHTTPTimeout() time.Duration {
 	provider := defaultAIProviderTimeout
-	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS")); raw != "" {
+	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS")); raw != "" && !strings.ContainsAny(raw, "xX") {
+		// Python's float grammar rejects hexadecimal forms such as 0x1p-2,
+		// so the AI service falls back to its default for them; Go's
+		// ParseFloat would accept the value and derive a deadline the
+		// service never honours.
 		if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds > 0 {
 			provider = time.Duration(seconds * float64(time.Second))
 		}
