@@ -603,6 +603,9 @@ func hunkOldStart(header string) (int, bool) {
 func excerptStartLine(diff, excerpt string) (int, bool) {
 	hunks := diffHunks(diff)
 	lines := strings.Split(excerpt, "\n")
+	if n := len(lines); n > 1 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
 	first := 0
 	for first < len(lines) && strings.TrimSpace(lines[first]) == "" {
 		first++

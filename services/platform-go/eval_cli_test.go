@@ -558,6 +558,34 @@ func TestReplayCountsRemovedStatementLinesInHunkBody(t *testing.T) {
 	}
 }
 
+func TestReplayIgnoresTerminalNewlineInExcerpt(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-trailing-newline")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,2 +80,3 @@\n const a = 1\n const b = 2"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2\n"}
+	if got := replayStartLine(entry); got != 80 {
+		t.Fatalf("a two-line excerpt with a terminal newline must resolve to 80, got %d", got)
+	}
+	entry.ComparatorFinding.Line = 81
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 2, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("excerpt line 2 must translate to file line 81")
+	}
+}
+
+func TestReplayKeepsInteriorBlankExcerptLine(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-blank-line")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,3 +80,4 @@\n const a = 1\n \n const b = 2"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\n\nconst b = 2\n"}
+	if got := replayStartLine(entry); got != 80 {
+		t.Fatalf("an interior blank line must still count as an excerpt line, want 80, got %d", got)
+	}
+}
+
 func TestReplayResolvesUniqueExcerptAnchor(t *testing.T) {
 	entry := cliEntry("vb-replay-seed-anchor")
 	entry.Kind = eval.KindSeedFixture
