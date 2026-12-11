@@ -107,15 +107,20 @@ func (e Entry) ExcerptStartLineVerified() (int, bool) {
 // hunk's old side before the recovered start line is trusted.
 const excerptMatchLines = 3
 
+// excerptShortOpeningMatchLines is the threshold for a hunk anchored at the
+// file's first line, where no earlier position can compete with it.
+const excerptShortOpeningMatchLines = 2
+
 var firstHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
 
 // recoveredExcerptStartLine reads the old-side start line of the first diff
 // hunk and reports it when the excerpt provably begins there. The excerpt is
 // cut from the pre-image, so its first line is the first hunk's first
-// context or removed line.
+// context or removed line. A hunk anchored at the file's first line is
+// proven by two matching lines; a hunk further down needs three.
 func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
 	lines := splitExcerptLines(excerpt)
-	if len(lines) < excerptMatchLines {
+	if len(lines) == 0 {
 		return 0, false
 	}
 	start := 0
@@ -136,6 +141,8 @@ func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
 			continue
 		}
 		switch {
+		case line == "":
+			// A trailing newline leaves an empty line after the hunk body.
 		case strings.HasPrefix(line, "+"):
 			// Added lines belong to the post-image, not the excerpt.
 		case strings.HasPrefix(line, "\\"):
@@ -149,7 +156,13 @@ func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
 			break
 		}
 	}
-	if start == 0 || len(oldSide) < excerptMatchLines {
+	minMatch := excerptMatchLines
+	if start == 1 {
+		// A hunk on the file's first line has no earlier position to be
+		// confused with, so its own opening lines prove a full-file start.
+		minMatch = excerptShortOpeningMatchLines
+	}
+	if start == 0 || len(oldSide) < minMatch || len(lines) < len(oldSide) {
 		return 0, false
 	}
 	if !sameLines(lines[:len(oldSide)], oldSide) {

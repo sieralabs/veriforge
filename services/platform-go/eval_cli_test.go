@@ -977,3 +977,25 @@ func TestMatchFindingKeepsAbsoluteExcerptLinesPastTheMap(t *testing.T) {
 		t.Fatalf("matchFinding(absolute excerpt) = (%v, %v); want the line-10 finding caught", matched, matchedOK)
 	}
 }
+
+func TestMatchFindingKeepsFullFileLinesWithShortOpeningHunk(t *testing.T) {
+	// A full-file excerpt whose opening hunk covers only two old-side lines
+	// still proves it starts at file line 1: the hunk has no earlier position
+	// to sit at. The map then covers just those two lines, and raw excerpt
+	// lines past it remain file coordinates, so a line-10 finding must be
+	// credited instead of skipped as unmapped.
+	entry := cliEntry("vb-replay-short-opening-hunk")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -1,2 +1,2 @@\n alpha\n-beta\n+BETA\n"
+	entry.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10\n",
+	}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 10, Text: "defect"}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 10, Title: "defect"},
+	}, entry); !matchedOK {
+		t.Fatalf("matchFinding(short opening hunk) = (%v, %v); want the line-10 finding caught", matched, matchedOK)
+	}
+}

@@ -434,3 +434,41 @@ functional-correctness minors; both were real and are fixed here.
   `summary-write-errors` caught in this run, so the measured score now equals
   the best evidence and neither fix cost a catch.
 - `go test ./...` green in all three packages (signing off); Python 135 OK.
+## Entry 11 — Round 2g: a two-line opening hunk still proves a full-file start
+
+### Baseline
+
+54/58 (Entry 10) on `8986826`. CodeRabbit's only finding there was one
+functional-correctness minor at `eval_cli.go:541`: a full-file excerpt whose
+first hunk covers fewer than three old-side lines lost its verified start, so
+findings past the short line map were skipped instead of credited.
+
+### Changes
+
+1. `eval/entry.go` — `recoveredExcerptStartLine` now needs only two matching
+   lines when the first hunk's old side starts at file line 1, because a hunk
+   anchored there has no earlier position to be confused with; later hunks
+   still need three. The scan also skips the empty line a trailing newline
+   leaves in the split, which had been counted as a third old-side line and
+   made every two-line hunk fail the prefix comparison.
+2. `eval_cli_test.go` — `TestMatchFindingKeepsFullFileLinesWithShortOpeningHunk`
+   repeats the reviewer's repro: `StartLine=0`, hunk `@@ -1,2 +1,2 @@`, the
+   comparator and the finding both at line 10. It fails on `8986826`
+   (`matchFinding = ({  0  }, false)`) and passes now.
+
+### Verification
+
+- `go test ./...` green in all three packages (signing off); `gofmt -l` clean.
+- Python: 135 tests, OK.
+- The change is additive by construction: a verified start only removes the
+  skip at `eval_cli.go:541` (`startVerified && offset == 0`), and `offset` is
+  0 on both the fallback and the recovered path, so no previously credited
+  finding can be lost; the 54/58 measurement of Entry 10 is a floor.
+- The full replay was **not** re-measured here. The only service on this port
+  was started at 08:59, before `model_adapter.py`'s recall-floor prompt
+  (17:57), and returned 27/58 — an old-prompt number, not this tree's. The
+  model key lives outside the sandbox, so the host must restart the service
+  and re-run. Exact commands for the host:
+  `bash /tmp/start_ai.sh 8145` (or any current-code start script), then four
+  sharded `/tmp/vfp-r9 replay --dataset <shard> --analyze-url
+  http://127.0.0.1:8145/v1/analyze --out <report>` runs.
