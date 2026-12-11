@@ -558,28 +558,57 @@ func TestReplayCountsRemovedStatementLinesInHunkBody(t *testing.T) {
 	}
 }
 
-func TestReplayRejectsAmbiguousExcerptAnchors(t *testing.T) {
+func TestReplayResolvesUniqueExcerptAnchor(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-anchor")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,4 +80,5 @@\n const a = 1\n const b = 2\n const c = 3\n const d = 4\n@@ -200,3 +200,4 @@\n const x = 1\n const y = 2\n const z = 3"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2\nconst c = 3\nconst d = 4"}
+	if got := replayStartLine(entry); got != 80 {
+		t.Fatalf("the four-line excerpt only fits the first hunk, want start 80, got %d", got)
+	}
+	entry.ComparatorFinding.Line = 80
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("excerpt line 1 must translate to file line 80")
+	}
+}
+
+func TestReplayLeavesAmbiguousExcerptAtLineOne(t *testing.T) {
 	entry := cliEntry("vb-replay-seed-ambiguous")
 	entry.Kind = eval.KindSeedFixture
 	entry.Status = eval.StatusConfirmed
-	entry.DiffHunk = "@@ -80,3 +80,4 @@\n const a = 1\n const b = 2\n const c = 3\n const d = 4\n@@ -200,2 +200,4 @@\n const a = 1\n const b = 2"
-	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2\nconst c = 3\nconst d = 4"}
-	entry.ComparatorFinding.Line = 80
-
-	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 80, Severity: "medium", Title: "unchecked parse"}}
-	if _, ok := matchFinding(hit, entry); !ok {
-		t.Fatal("the four-line excerpt only fits the first hunk, so line 80 must resolve")
+	entry.DiffHunk = "@@ -80,4 +80,5 @@\n const a = 1\n const b = 2\n const c = 3\n const d = 4\n@@ -200,3 +200,4 @@\n const a = 1\n const b = 2\n const z = 3"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2"}
+	if start, ok := excerptStartLine(entry.DiffHunk, entry.FileContext.Excerpt); ok {
+		t.Fatalf("a two-line excerpt matching two hunks is ambiguous, want no start, got %d", start)
 	}
-	short := cliEntry("vb-replay-seed-ambiguous-short")
-	short.Kind = eval.KindSeedFixture
-	short.Status = eval.StatusConfirmed
-	short.DiffHunk = entry.DiffHunk
-	short.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2"}
-	short.ComparatorFinding.Line = 200
+	if got := replayStartLine(entry); got != 0 {
+		t.Fatalf("an ambiguous anchor must keep line-one numbering, got %d", got)
+	}
+	entry.ComparatorFinding.Line = 2
 
-	tie := []ReviewFinding{{File: "ts-tool/main.ts", Line: 80, Severity: "medium", Title: "unchecked parse"}}
-	if _, ok := matchFinding(tie, short); ok {
-		t.Fatal("a two-line excerpt matching two hunks is ambiguous and must keep line-one numbering")
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 2, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("with line-one numbering, excerpt line 2 is file line 2")
+	}
+}
+
+func TestReplayRejectsOneLinePrefixFromLongerExcerpt(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-one-line-prefix")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,1 +80,2 @@\n-import os\n+import os as operating_system"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "import os\nimport sys\nconst a = 1\nconst b = 2"}
+	if got := replayStartLine(entry); got != 0 {
+		t.Fatalf("a one-line hunk cannot place a four-line excerpt, want line-one numbering, got %d", got)
+	}
+	entry.ComparatorFinding.Line = 4
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 4, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("with line-one numbering, excerpt line 4 is file line 4")
 	}
 }
 

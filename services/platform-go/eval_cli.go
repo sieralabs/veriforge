@@ -538,10 +538,6 @@ func replayStartLine(entry eval.Entry) int {
 	return start
 }
 
-// replayExcerptRun is how many excerpt lines must line up with the diff before
-// the excerpt is treated as starting at that file line.
-const replayExcerptRun = 3
-
 // diffHunk is one unified-diff hunk in old-side coordinates.
 type diffHunk struct {
 	start int
@@ -632,16 +628,26 @@ func excerptStartLine(diff, excerpt string) (int, bool) {
 	return starts[0], true
 }
 
+// replayExcerptRun is how many excerpt lines a hunk must hold before its
+// match may set the offset; a one-line coincidence cannot place a longer
+// excerpt. Shorter excerpts are matched in full.
+const replayExcerptRun = 3
+
 // hunkExcerptStart returns the file line the excerpt starts at when every
 // excerpt line the hunk can hold matches, so a hunk sharing only a prefix
-// with the excerpt is not accepted on its first lines alone.
+// with the excerpt is not accepted on its first lines alone. A hunk too
+// short to reach replayExcerptRun cannot establish the offset.
 func hunkExcerptStart(h diffHunk, needle []string, first int) (int, bool) {
+	need := replayExcerptRun
+	if len(needle) < need {
+		need = len(needle)
+	}
 	for i := 0; i < len(h.lines); i++ {
 		avail := len(needle)
 		if rest := len(h.lines) - i; rest < avail {
 			avail = rest
 		}
-		if !hunkMatches(h.lines[i:], needle, avail) {
+		if avail < need || !hunkMatches(h.lines[i:], needle, avail) {
 			continue
 		}
 		start := h.start + i - first
