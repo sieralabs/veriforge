@@ -284,3 +284,49 @@ func TestExcerptStartLineKeepsFullFileExcerptAtLineOne(t *testing.T) {
 		t.Fatalf("ExcerptStartLine() = %d; want 1 (the hunk repeats the excerpt's opening lines)", got)
 	}
 }
+
+func TestExcerptLineMapStopsAtFirstDivergence(t *testing.T) {
+	// The excerpt holds the pre-image side of the first hunk and then diverges,
+	// so its aligned prefix is still numbered and the rest is left unmapped
+	// rather than the whole map being dropped.
+	entry := Entry{
+		DiffHunk: "@@ -10,3 +10,3 @@\n" +
+			" alpha\n" +
+			"-beta\n" +
+			"+gamma\n" +
+			" delta\n" +
+			"@@ -30,2 +30,2 @@\n" +
+			"-old\n" +
+			"+new\n",
+		FileContext: FileContext{Excerpt: "alpha\nbeta\ndelta\nrewritten\n"},
+	}
+	got := entry.ExcerptLineMap()
+	if len(got) != 3 || got[0] != 10 || got[1] != 11 || got[2] != 12 {
+		t.Fatalf("ExcerptLineMap() = %v; want [10 11 12]", got)
+	}
+}
+
+func TestExcerptLineMapWithoutMatchingPrefixIsNil(t *testing.T) {
+	entry := Entry{
+		DiffHunk:    "@@ -10,2 +10,2 @@\n alpha\n-beta\n+gamma\n",
+		FileContext: FileContext{Excerpt: "unrelated first line\nbeta\n"},
+	}
+	if got := entry.ExcerptLineMap(); got != nil {
+		t.Fatalf("ExcerptLineMap() = %v; want nil (nothing aligned)", got)
+	}
+}
+
+func TestAnchorLinesIncludesInsertionPoint(t *testing.T) {
+	// A guard added without removing anything has no removed line, so the
+	// insertion point is the only pre-image coordinate the diff offers.
+	entry := Entry{
+		DiffHunk: "@@ -20,2 +20,4 @@\n" +
+			" context\n" +
+			"+if input is None:\n" +
+			"+    return None\n",
+	}
+	got := entry.AnchorLines()
+	if len(got) != 1 || got[0] != 21 {
+		t.Fatalf("AnchorLines() = %v; want [21]", got)
+	}
+}

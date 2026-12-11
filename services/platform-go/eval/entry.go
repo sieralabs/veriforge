@@ -68,7 +68,10 @@ type Entry struct {
 // FileContext locates the bug: the file path plus the source lines around
 // the defect. The excerpt is the buggy version and is the replay input.
 // StartLine is the 1-based file line the excerpt starts at; 0 (or 1) means
-// the excerpt is numbered from the first line of the file.
+// the excerpt is numbered from the first line of the file. Seed fixtures are
+// the exception: their excerpt is the pre-fix side of every hunk in DiffHunk,
+// concatenated, so StartLine stays 0 and the replay derives the file lines
+// from the hunks instead.
 type FileContext struct {
 	Path      string `json:"path"`
 	Excerpt   string `json:"excerpt"`
@@ -102,10 +105,7 @@ var firstHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @
 // cut from the pre-image, so its first line is the first hunk's first
 // context or removed line.
 func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
-	lines := strings.Split(excerpt, "\n")
-	if n := len(lines); n > 0 && lines[n-1] == "" {
-		lines = lines[:n-1]
-	}
+	lines := splitExcerptLines(excerpt)
 	if len(lines) < excerptMatchLines {
 		return 0, false
 	}
@@ -165,6 +165,109 @@ func sameLines(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// splitExcerptLines splits an excerpt into its lines, dropping the trailing
+// empty line the final newline produces.
+func splitExcerptLines(excerpt string) []string {
+	lines := strings.Split(excerpt, "\n")
+	if n := len(lines); n > 0 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	return lines
+}
+
+// ExcerptLineMap returns, for each excerpt line, the absolute pre-image file
+// line it holds, for as far as the excerpt matches the pre-fix side of the
+// diff hunks in order. Seed imports store that concatenation, so one start
+// line cannot number the excerpt past its first hunk; walking the hunks gives
+// every line its file line. Alignment stops at the first line that does not
+// match, so a truncated or rewritten excerpt still numbers its aligned prefix
+// and never maps a line past the point where it diverged.
+func (e Entry) ExcerptLineMap() []int {
+	if e.FileContext.StartLine > 0 {
+		return nil
+	}
+	lines := splitExcerptLines(e.FileContext.Excerpt)
+	if len(lines) == 0 {
+		return nil
+	}
+	mapped := make([]int, 0, len(lines))
+	old := 0
+	for _, line := range strings.Split(e.DiffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			start, err := strconv.Atoi(match[1])
+			if err != nil || start < 1 {
+				return nil
+			}
+			old = start
+			continue
+		}
+		if old == 0 || line == "" {
+			continue
+		}
+		var text string
+		switch {
+		case strings.HasPrefix(line, "+"), strings.HasPrefix(line, "\\"):
+			continue
+		case strings.HasPrefix(line, "-"):
+			text = line[1:]
+		default:
+			text = strings.TrimPrefix(line, " ")
+		}
+		if len(mapped) >= len(lines) || strings.TrimRight(lines[len(mapped)], "\r") != strings.TrimRight(text, "\r") {
+			break
+		}
+		mapped = append(mapped, old)
+		old++
+	}
+	if len(mapped) == 0 {
+		return nil
+	}
+	return mapped
+}
+
+// AnchorLines returns the pre-image file lines the entry's diff touches: the
+// lines it removes, and the insertion point of every line it adds, where the
+// changed code sits in the pre-image. A fix that only adds a guard has no
+// removed line, so an anchor list built from removals alone would leave the
+// entry with nothing to match against.
+func (e Entry) AnchorLines() []int {
+	lines := make([]int, 0, 8)
+	seen := make(map[int]bool, 8)
+	add := func(line int) {
+		if seen[line] {
+			return
+		}
+		seen[line] = true
+		lines = append(lines, line)
+	}
+	old := 0
+	for _, line := range strings.Split(e.DiffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			start, err := strconv.Atoi(match[1])
+			if err != nil || start < 1 {
+				old = 0
+				continue
+			}
+			old = start
+			continue
+		}
+		if old == 0 {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "+"):
+			add(old)
+		case strings.HasPrefix(line, "\\"):
+		case strings.HasPrefix(line, "-"):
+			add(old)
+			old++
+		default:
+			old++
+		}
+	}
+	return lines
 }
 
 // ChangedLines returns the pre-image file lines the entry's diff marks as

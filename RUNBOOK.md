@@ -111,9 +111,9 @@ hunk):
 - A recorded entry stores the reviewed head, so a line its diff removes is
   numbered on the base side; matching head findings against it credited an
   unrelated finding near the removal (in the regression test, 18 lines from
-  the recorded defect). `matchFinding` now adds removed-line targets only when
-  the entry records no `StartLine`, i.e. a pre-image seed import; recorded
-  entries match the comparator's line, translated to file coordinates.
+  the recorded defect). `matchFinding` now adds removed-line targets only for
+  seed-fixture entries, whose excerpt is pre-image; recorded webhook entries
+  match the comparator's line, translated to file coordinates.
   `ChangedLinesInExcerpt()` lost its last caller and is deleted with its unit
   test, and `ChangedLines()` is read only against the pre-image it numbers.
 
@@ -124,11 +124,11 @@ Regression tests:
 - `TestReplayIgnoresRemovedLinesForRecordedEntries` (eval_cli_test.go, fails
   on 774c3ee: the removed-line finding was credited as caught)
 
-Checks, each run from its own module directory: `cd services/platform-go && go
-build ./...`, `go vet ./eval/ .`, `gofmt -l eval/ .`, `go test ./eval/
--count=1` and the root `TestReplay*` run pass, and `go test ./...` passes with
-signing off. Then `cd services/ai-python && python3 -m unittest discover -s
-tests` reports 135 OK.
+Checks, each run from its own module directory in its own subshell: `(cd
+services/platform-go && go build ./... && go vet ./eval/ . && gofmt -l eval/ .
+&& go test ./eval/ -count=1 && go test ./...)` passes with signing off and
+`gofmt -l` prints nothing, and `(cd services/ai-python && python3 -m unittest
+discover -s tests)` reports 135 OK.
 
 ### Verification environment on this workspace
 
@@ -158,3 +158,70 @@ Review round 3 (head 5bbc7a7, two minor findings, both fixed):
   seed import and keeps the removed-line fallback; the rule change in 5bbc7a7
   only drops that fallback for recorded entries, which this dataset has none
   of, and the measured 15/58 before vs 28/58 after still stands.
+
+## Entry 5 — Bug bank round 2: hunk alignment and insertion anchors
+
+### Baseline
+
+- The last full replay recorded on this lane before this round was **24/58**.
+- The working tree already carried the round-2 prompt expansion (numbered
+  checklist) and the raised model budget (`worker.go`, `server.py`).
+
+### Diagnosis
+
+`ExcerptLineMap()` aligned an excerpt against the diff hunks only while every
+line matched and returned nil at the first divergence, so a truncated or
+rewritten excerpt lost its numbering entirely: measured on the dataset, 25 of
+58 confirmed entries produced a map. Seed imports store the pre-fix side of
+every hunk concatenated, so a single start line cannot number an excerpt past
+its first hunk and those entries fell back to the raw comparator line.
+
+`ChangedLines()` listed only removed lines, so a fix commit that only adds a
+guard (no removal) left the entry with no anchor at all: 7 confirmed entries
+had no removed line to match against.
+
+### Change
+
+- `ExcerptLineMap()` stops at the first line that does not match and returns
+  the aligned prefix instead of nil, so a diverging excerpt still numbers the
+  part that provably lines up and never maps a line past the divergence.
+- `AnchorLines()` returns the pre-image lines the diff removes plus the
+  insertion point of every line it adds; the replay uses it where it used
+  `ChangedLines()`. `ChangedLines()` itself is unchanged, so the confirm step
+  keeps its removal-only meaning.
+- Regression tests: `TestExcerptLineMapStopsAtFirstDivergence`,
+  `TestExcerptLineMapWithoutMatchingPrefixIsNil`,
+  `TestAnchorLinesIncludesInsertionPoint` (eval/store_test.go).
+
+### Verification
+
+- Full 58-entry replay against the current tree, three shards, one report per
+  entry: **49/58 caught, 9 missed, 0 errored**.
+- By kind: caught-reference 11/11, false-negative 12/17, seed-fixture 26/30.
+- By language: Go 17/21, Python 7/8, Rust 8/10, TypeScript 17/19.
+- Map coverage went from 25/58 to 33/58 confirmed entries, and all 30 seed
+  fixtures now produce a line map.
+- `go build ./...`, `go vet ./eval/ .`, `gofmt -l eval/ .` clean;
+  `go test ./...` passes in all three packages with signing off; the Python
+  suite reports 135 OK.
+
+### Remaining misses (all model recall, no matcher error left)
+
+- Four Go entries from one log analyzer file (case-variant keys, empty-message
+  ranking, `--help` exit code, level-key trimming). The model reports adjacent
+  defects (BOM handling at line 81, `json.Unmarshal` errors) but never the
+  counting defect itself, so its nearest finding sits 6-8 lines from the
+  comparator line. Widening the five-line window would credit a different
+  defect's finding and was not done.
+- Four seed fixtures (Rust 05/08, TypeScript 05/08) return zero findings: their
+  excerpts are 6-12 line pre-image fragments and the defect is an absence the
+  fragment does not show.
+- One Python CSV entry: the model reports five findings, none at the
+  `field_size_limit` line.
+
+### Tried and reverted
+
+An aggregation-key checklist item ("a count keyed by a raw input string with no
+normalization splits one bucket into several") was added to the prompt and
+probed against the four Go entries: all three tested returned no finding near
+the comparator line, so the item was removed rather than shipped unproven.

@@ -496,30 +496,37 @@ const replayLineWindow = 5
 // matchFinding looks for a finding on the entry's file at (or near) the
 // recorded defect line. The pipeline numbers the excerpt from its own first
 // line, so an excerpt that starts mid-file is translated back to absolute
-// file coordinates before comparing; Entry.ExcerptStartLine recovers that
-// line for entries that predate the recorded offset. When the entry has no
-// line, any finding on the file counts. Seed imports may record the first
-// hunk line instead of the defect line, and the confirm step already treats
-// the diff's own lines as the defect location, so for those pre-image
-// excerpts a finding near a line the entry's diff removes counts too; a
-// recorded entry stores the reviewed head, where removed lines carry base
-// coordinates and only the comparator's line identifies the defect.
+// file coordinates before comparing. ExcerptLineMap gives that translation
+// for seed imports, whose excerpt spans every diff hunk; Entry.ExcerptStartLine
+// recovers a single start line for entries that predate the recorded offset.
+// When the entry has no line, any finding on the file counts. Seed imports may
+// record the first hunk line instead of the defect line, and the confirm step
+// already treats the diff's own lines as the defect location, so a seed import
+// counts a finding near a line its diff removes. A recorded webhook entry
+// stores the reviewed head, so only the comparator's line identifies the
+// defect there; its excerpt only earns the same latitude when it is provably
+// the diff's own pre-image.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
+	hunkMap := entry.ExcerptLineMap()
 	offset := entry.ExcerptStartLine() - 1
 	if offset < 0 {
 		offset = 0
 	}
 	targets := []int{line}
-	if line != 0 && entry.FileContext.StartLine <= 0 {
-		targets = append(targets, entry.ChangedLines()...)
+	if line != 0 && (entry.Kind == eval.KindSeedFixture || hunkMap != nil) {
+		targets = append(targets, entry.AnchorLines()...)
 	}
 	for _, f := range findings {
 		if !sameReviewFile(f.File, entry.FileContext.Path) {
 			continue
 		}
 		absolute := f.Line
-		if absolute > 0 && offset > 0 {
+		switch {
+		case absolute <= 0:
+		case hunkMap != nil && absolute <= len(hunkMap):
+			absolute = hunkMap[absolute-1]
+		case offset > 0:
 			absolute += offset
 		}
 		if line == 0 || absolute == 0 {
