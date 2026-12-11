@@ -765,9 +765,12 @@ func seedExcerptLineMapSpans(diff, excerpt string) (map[int]int, map[int]bool, i
 				strings.TrimSpace(lines[cursor+n]) == strings.TrimSpace(h.lines[i+n]) {
 				n++
 			}
-			if n >= run {
+			// The longest eligible run is the best evidence: an excerpt's
+			// head can appear twice in one hunk, and taking the shorter,
+			// earlier occurrence places every later line at the wrong
+			// coordinate. Ties keep the earliest position.
+			if n >= run && n > matched {
 				at, matched = i, n
-				break
 			}
 		}
 		if at < 0 {

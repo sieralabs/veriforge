@@ -1085,6 +1085,43 @@ func TestReplayExcerptStartIgnoresTerminalNewline(t *testing.T) {
 	}
 }
 
+func TestReplaySplicedMapPrefersLongestRun(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-longest-run")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	// The excerpt's head appears twice in the first hunk: once as a bare
+	// three-line coincidence and once as the real six-line fragment. The
+	// mapper must take the longer run or every later line lands one hunk
+	// too early.
+	entry.DiffHunk = "@@ -1,11 +1,12 @@\n a\n b\n c\n q\n a\n b\n c\n-d\n+e\n e\n f\n tail\n" +
+		"@@ -500,11 +500,11 @@\n d\n e\n f\n g\n h\n i\n j\n k\n l\n m\n-n\n+o"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\nc\nd\ne\nf\ng\nh\ni"}
+	entry.ComparatorFinding.Line = 8
+	lineMap, _, spans := seedExcerptLineMapSpans(entry.DiffHunk, entry.FileContext.Excerpt)
+	if spans != 2 {
+		t.Fatalf("map spans = %d; want 2 hunks", spans)
+	}
+	if got := lineMap[3]; got != 8 {
+		t.Fatalf("excerpt line 4 = %d; want 8 from the longest run, not 500 from the first three-line coincidence", got)
+	}
+	if got := lineMap[8]; got != 505 {
+		t.Fatalf("excerpt line 9 = %d; want 505", got)
+	}
+	findings := []ReviewFinding{{File: "ts-tool/main.ts", Line: 4, Severity: "high", Title: "dropped close"}}
+	if _, ok := matchFinding(findings, entry); !ok {
+		t.Fatal("the longest run must place the finding at the removed line")
+	}
+}
+
+func TestReplayExcerptStartRejectsOneLineHunkInLongExcerpt(t *testing.T) {
+	// A full-file seed can open with a common line; one such line in a hunk
+	// is not enough to place the whole excerpt at that hunk.
+	diff := "@@ -80 +80 @@\n-import os"
+	if start, ok := excerptStartLine(diff, "import os\nimport sys\ndef main():\n    pass"); ok {
+		t.Fatalf("a one-line hunk placed a four-line excerpt at %d; want rejection", start)
+	}
+}
+
 func TestReplayHunkStartRejectsOneLineShortExcerpt(t *testing.T) {
 	// need = min(replayExcerptRun, total) must still be two for a two-line
 	// excerpt: a hunk holding one of its lines cannot place it.
