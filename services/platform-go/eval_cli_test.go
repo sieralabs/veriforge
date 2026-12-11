@@ -449,15 +449,22 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	seed.Status = eval.StatusConfirmed
 	seed.ConfirmedAt = &time.Time{}
 	seed.ConfirmedBy = "test"
-	seed.DiffHunk = "@@ -700,7 +700,8 @@ impl ArgMatches {\n" +
-		"         let res = if self.is_present(\"fixed-strings\") {\n" +
-		"             builder.build_literals(patterns)\n" +
-		"-            builder.build(&patterns.join(\"|\"))\n" +
-		"+            builder.build(&patterns.join(\"(?:|)\"))\n" +
-		"         };\n"
+	seed.DiffHunk = "@@ -700,11 +700,12 @@ impl ArgMatches {\n" +
+		" let res = self.is_present();\n" +
+		" let fixed = res;\n" +
+		" let patterns = [];\n" +
+		" let builder = Builder::new();\n" +
+		" let joined = patterns.join(\"|\");\n" +
+		" let joined2 = joined.clone();\n" +
+		" let joined3 = joined2.clone();\n" +
+		" let joined4 = joined3.clone();\n" +
+		" let joined5 = joined4.clone();\n" +
+		" let joined6 = joined5.clone();\n" +
+		"-let built = builder.build(&joined6);\n" +
+		"+let built = builder.build(&joined6)?;\n"
 	seed.FileContext = eval.FileContext{
 		Path:    "tool/main.go",
-		Excerpt: "        let res = if self.is_present(\"fixed-strings\") {\n            builder.build_literals(patterns)\n            builder.build(&patterns.join(\"|\"))\n        };\n",
+		Excerpt: "let res = self.is_present();\nlet fixed = res;\nlet patterns = [];\nlet builder = Builder::new();\nlet joined = patterns.join(\"|\");\nlet joined2 = joined.clone();\nlet joined3 = joined2.clone();\nlet joined4 = joined3.clone();\nlet joined5 = joined4.clone();\nlet joined6 = joined5.clone();\nlet built = builder.build(&joined6);\n",
 	}
 	seed.ComparatorFinding.Line = 710
 	// A seed entry may record the first hunk line while the defect sits on a
@@ -466,12 +473,12 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	changed.Status = eval.StatusConfirmed
 	changed.ConfirmedAt = &time.Time{}
 	changed.ConfirmedBy = "test"
-	changed.DiffHunk = "@@ -492,7 +492,8 @@\n" +
-		" alpha\n beta\n gamma\n eps\n zeta\n eta\n" +
+	changed.DiffHunk = "@@ -492,11 +492,12 @@\n" +
+		" alpha\n beta\n gamma\n eps\n zeta\n eta\n theta\n iota\n kappa\n lambda\n" +
 		"-delta\n+delta2\n"
 	changed.FileContext = eval.FileContext{
 		Path:    "tool/main.go",
-		Excerpt: "alpha\nbeta\ngamma\neps\nzeta\neta\ndelta\n",
+		Excerpt: "alpha\nbeta\ngamma\neps\nzeta\neta\ntheta\niota\nkappa\nlambda\ndelta\n",
 	}
 	changed.ComparatorFinding.Line = 492
 
@@ -858,5 +865,39 @@ func TestReplayIgnoresRemovedLinesForRecordedEntries(t *testing.T) {
 	}
 	if verdicts["vb-replay-comparator"] != ReplayVerdictCaught {
 		t.Fatalf("comparator entry verdict = %q; want caught (excerpt line 19 = head line 118)", verdicts["vb-replay-comparator"])
+	}
+}
+
+func TestMatchFindingDoesNotSlideFindingsPastTheLineMap(t *testing.T) {
+	// When the excerpt maps to the diff hunks, coordinates are trusted exactly
+	// as far as the map goes. A finding past its end sits in lines the map
+	// never validated, so it must not be slid onto the first-hunk offset: with
+	// the hunk at line 100, excerpt line 5 would land on 104 and match the
+	// comparator at 100, though excerpt line 5 is past the three mapped lines
+	// and its own coordinate (5) is nowhere near the defect.
+	entry := cliEntry("vb-replay-past-map")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -100,3 +100,3 @@\n" +
+		" alpha\n" +
+		"-beta\n" +
+		"+BETA\n" +
+		" gamma\n"
+	entry.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\ngamma\n",
+	}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 100, Text: "defect"}
+
+	mapped, ok := matchFinding([]ReviewFinding{
+		{Severity: "high", File: "tool/main.go", Line: 1, Title: "mapped"},
+	}, entry)
+	if !ok || mapped.Title != "mapped" {
+		t.Fatalf("matchFinding(mapped) = (%v, %v); want the mapped finding caught", mapped, ok)
+	}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 5, Title: "past the map"},
+	}, entry); matchedOK {
+		t.Fatalf("matchFinding(past the map) = (%v, %v); want no match", matched, matchedOK)
 	}
 }

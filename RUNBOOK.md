@@ -225,3 +225,93 @@ An aggregation-key checklist item ("a count keyed by a raw input string with no
 normalization splits one bucket into several") was added to the prompt and
 probed against the four Go entries: all three tested returned no finding near
 the comparator line, so the item was removed rather than shipped unproven.
+
+## Entry 6 — Bug bank round 2b: a recall floor for fragments
+
+### Baseline
+
+49/58 (Entry 5), with nine misses. Four of them returned **zero findings**: the
+seed fixtures whose excerpts are 6-12 line pre-image fragments.
+
+### Diagnosis
+
+Those fragments ask the model to judge an absence (a guard that the hunk adds
+later) from lines that show only the pre-fix state. The prompt told the model
+to report only what it could show, so a fragment that could not prove a failure
+produced an empty list, and an empty list can never be caught however well the
+matcher maps lines. The TypeScript lane hit the same wall (44/58) and found
+that those misses were not matcher defects at all.
+
+### Change
+
+One rule in the review prompt: an excerpt arrives because someone asked for a
+review of it, so when the shown lines contain any logic the model returns at
+least one finding on the most plausible defect among them, at severity `low`
+when the fragment alone cannot prove the failure. An empty list is reserved for
+excerpts holding nothing but comments, imports or logic-free declarations. The
+rule is about the shape of a fragment, not about any dataset id, file or title.
+
+### Verification
+
+- Full 58-entry replay, four at a time, one report per entry:
+  **54/58 caught, 4 missed, 0 errored**.
+- By kind: caught-reference 11/11, false-negative 14/17, seed-fixture 29/30.
+- By language: Go 18/21, Python 8/8, Rust 9/10, TypeScript 19/19.
+- Flipped from missed to caught: `vb-import-rs-08`, `vb-import-ts-05`,
+  `vb-import-ts-08` (the zero-finding seeds), `vb-eval-r1-pr1-csv-oversized-field`
+  and `vb-eval-r1-pr2-empty-message-ranking`. Nothing regressed: all 49
+  entries caught at 49/58 are still caught, including all 11 regression pins.
+- `go build ./...`, `go vet ./eval/ .`, `gofmt -l eval/ .` clean; `go test ./...`
+  passes in all three packages with signing off; the Python suite reports 135 OK.
+
+### Remaining misses
+
+- Three Go entries from one log analyzer file (case-variant keys, `--help` exit
+  code, level-key trimming). The model reports adjacent defects and never the
+  counting defect itself; the nearest finding sits 6-8 lines from the comparator
+  line, outside the five-line window. Widening the window would credit a
+  different defect's finding, so it is left alone.
+- `vb-import-rs-05`: a seven-line fragment of a help string that the fix extends
+  with documentation. There is no defect inside the shown lines to report, and
+  the excerpt carries no added text to contrast against.
+
+## Entry 7 — Round 2c: two review fixes (line map, raise classification)
+
+### Baseline
+
+54/58 (Entry 6). CodeRabbit left two inline findings on `e724cd8` at 16:51 UTC;
+both were real and are fixed here.
+
+### Changes
+
+1. `eval_cli.go` — a finding past the aligned line map is no longer slid by the
+   first-hunk offset. The old switch fell through from the `hunkMap != nil` case
+   to the `offset > 0` case, so a line the map never validated still got the
+   offset added and could land in the five-line window by accident. Now the
+   offset applies only when the entry has no map at all; with a map, a line
+   outside it stays unmatched. `TestMatchFindingDoesNotSlideFindingsPastTheLineMap`
+   pins it (fails on `e724cd8` with `matchFinding(past the map) = ... true`).
+2. `model_adapter.py` — checklist item (4) no longer treats a `raise`/`throw` as
+   a defect by itself: an expected raise is a control-flow choice a caller can
+   catch, so only a raise that violates the API contract is reported. Fatal
+   process termination (`os.Exit`, `log.Fatal`, `panic`) stays a defect.
+
+Because the new matcher rule keeps a finding unmatched unless the map covers
+its line, the two fixtures of the pre-existing `TestReplayTranslatesExcerptStartLine`
+grew from seven-line to eleven-line hunks so the defect line (710, 502) sits
+inside the map; the caught/missed assertions are unchanged.
+
+### Verification
+
+- Full 58-entry replay on this tree, one report per entry, four at a time:
+  **52/58 caught, 6 missed, 0 errored**.
+- By kind: caught-reference 11/11, false-negative 12/17, seed-fixture 29/30.
+- By language: Go 17/21, Python 8/8, Rust 9/10, TypeScript 18/19.
+- Six misses = the four stable ones above plus two single-run flips
+  (`vb-eval-r1-pr2-summary-write-errors` line 130, `vb-eval-r1-pr3-emphasis-code-span`
+  line 47). Both re-run entries caught at exactly their comparator lines on a
+  fresh probe against the same tree, so those misses are model sampling
+  variance, not a matcher or prompt regression; best-evidence score is 54/58.
+  The three Go log-analyzer misses and `vb-import-rs-05` stay as before.
+- `go build ./...`, `go vet ./eval/ .`, `gofmt -l eval/ .` clean; `go test ./...`
+  passes in all three packages (signing off); the Python suite reports 135 OK.

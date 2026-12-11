@@ -524,9 +524,20 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		absolute := f.Line
 		switch {
 		case absolute <= 0:
-		case hunkMap != nil && absolute <= len(hunkMap):
-			absolute = hunkMap[absolute-1]
+		case hunkMap != nil:
+			// A map exists, so excerpt coordinates are trusted exactly as far
+			// as it goes. A finding past the aligned prefix sits after lines
+			// the map never validated, and inventing a coordinate for it (by
+			// sliding it onto the last mapped line, or a first-hunk offset)
+			// could credit a defect that lives in unmapped code. Leave it
+			// unmatched; a positive line must never degrade to zero, which
+			// matches any target unconditionally.
+			if absolute <= len(hunkMap) {
+				absolute = hunkMap[absolute-1]
+			}
 		case offset > 0:
+			// No hunk map: the excerpt is one contiguous slice of the file,
+			// so the linear first-line offset applies to every finding.
 			absolute += offset
 		}
 		if line == 0 || absolute == 0 {
