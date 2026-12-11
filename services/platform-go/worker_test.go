@@ -1450,4 +1450,13 @@ func TestWorkerTimeoutCoversTheProviderBudget(t *testing.T) {
 	if got := workerHTTPTimeoutFromEnv(); got != 690*time.Second {
 		t.Fatalf("hexadecimal provider timeout gives %s; want the default 690s", got)
 	}
+	// The AI service caps the provider budget at one hour and falls back to its
+	// default for anything outside (0, 3600], so the worker must read the same
+	// effective value or it would wait hours for a service that already gave up.
+	for _, raw := range []string{"inf", "Infinity", "7200"} {
+		t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", raw)
+		if got := workerHTTPTimeoutFromEnv(); got != 690*time.Second {
+			t.Fatalf("provider timeout %q gives %s; want the default 690s", raw, got)
+		}
+	}
 }

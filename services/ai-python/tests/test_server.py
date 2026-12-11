@@ -535,6 +535,9 @@ class PipelineBudgetTests(unittest.TestCase):
             "VERIFORGE_AI_MODEL_BASE_URL": "https://api.meta.ai/v1",
             "VERIFORGE_AI_MODEL_NAME": "muse-ember-1.1",
             "VERIFORGE_AI_MODEL_API_KEY": "test-key",
+            # Pin the provider budget so an operator setting cannot move the
+            # assertion away from the 300 s default.
+            "VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": "300",
         }
         with mock.patch.dict(os.environ, env, clear=False):
             from server import _build_pipeline
