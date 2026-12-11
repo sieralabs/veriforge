@@ -2319,16 +2319,31 @@ fn looks_like_python(masked: &str, uncommented: &str) -> bool {
 }
 
 fn looks_like_rust(source: &str) -> bool {
-    source.contains("::")
+    source
+        .as_bytes()
+        .windows(2)
+        .enumerate()
+        .any(|(index, bytes)| {
+            bytes == b"::" && index > 0 && is_identifier_byte(source.as_bytes()[index - 1])
+        })
         || source.contains("&'")
         || source.contains("let mut")
         || source.lines().any(|line| {
             let trimmed = line.trim_start();
             trimmed.starts_with("impl ")
                 || trimmed.starts_with("impl<")
-                || trimmed.starts_with("pub fn ")
                 || trimmed.starts_with("pub(crate)")
-                || trimmed.strip_prefix("fn ").is_some_and(|rest| {
+                || [
+                    "fn ",
+                    "async fn ",
+                    "pub fn ",
+                    "pub async fn ",
+                    "pub(crate) fn ",
+                    "pub(crate) async fn ",
+                ]
+                .iter()
+                .filter_map(|prefix| trimmed.strip_prefix(prefix))
+                .any(|rest| {
                     let mut chars = rest.chars();
                     chars
                         .next()
@@ -4113,6 +4128,14 @@ mod tests {
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 3);
+
+        // Python slice steps are not Rust path evidence, so they cannot
+        // disable f-string replacement-field scanning.
+        let source = "import sys\nvalues = [1, 2, 3][::2]\nf\"{open(sys.argv[1], 'w')}\"\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
     }
 
     #[test]
@@ -4867,6 +4890,18 @@ mod tests {
             assert_eq!(findings[0].severity, "high");
             assert!(findings[0].message.contains("path"));
         }
+
+        // Async Rust declarations are strong Rust evidence before an
+        // ambiguous zero-hash raw string, so later Python-looking strings do
+        // not select Python escaping rules.
+        let source = r#"async fn save(path: &str) {
+    let a = r"x\"; let b = "print(1)"; std::fs::write(path, b"data");
+}
+"#;
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
     }
 
     #[test]
