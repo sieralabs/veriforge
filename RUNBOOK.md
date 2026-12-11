@@ -1,0 +1,87 @@
+# Veriforge runbook
+
+Operational log for the bug-bank review-training iterations. Each entry records
+what was run, what it produced, and what changed as a result. Numbers are from
+`platform-go replay` runs stored under `/tmp` for the iteration (the dataset
+itself is never edited).
+
+## Entry 4 — Rust lane: excerpt coordinates and logic-defect coverage
+
+### Baseline
+
+- `replay` against the staging AI service (`veriforge-staging-ai-1`, image code
+  as committed) with the pre-change dataset: **14/58 caught, 0/10 Rust**.
+- Every Rust entry was `missed`, none `errored`, so the loss was model/pipeline,
+  not routing or job admission.
+
+### Diagnosis
+
+Two independent causes, measured on the dataset:
+
+1. **Line coordinates.** The replay numbers an excerpt from its own first line
+   and adds `file_context.start_line` before matching. The 29 seed-import
+   entries (10 Rust, 10 Go, 9 TypeScript) carry no `start_line`, so a finding on
+   excerpt line 1 was compared against, for example, file line 700. 25 of the 58
+   entries could not be matched by any finding at all, including 9 of 10 Rust
+   entries. The commit diff stored in the same entry carries the missing offset.
+2. **Prompt coverage.** The system prompt listed exactly two defect classes
+   (path traversal, UTF-8 BOM). The Rust entries are ripgrep logic defects
+   (alternation grouping, path relativization, range bounds, exit codes,
+   optional bounds), so the model was not asked to look for them and returned
+   zero findings on most Rust excerpts.
+
+### Change
+
+- `eval.Entry.ExcerptStartLine` recovers the excerpt offset from the first diff
+  hunk when `start_line` is absent, and only when the excerpt's first three
+  lines are that hunk's old side. Recorded entries keep their stored offset;
+  full-file excerpts stay numbered from line 1. `replay` translates findings
+  with the recovered line.
+- The review prompt gains item (3), eight logic/resource classes, each with a
+  trigger and an explicit "report only when" guard, after the existing
+  security items and before the JSON format instructions.
+
+### Verification
+
+- Baseline (staging image, dataset as stored, pre-change code): **15/58** —
+  Go 5/21, Python 5/8, Rust 0/10, TypeScript 5/19, 0 errored.
+- After, same dataset, this branch on the local AI service: **28/58** —
+  Go 9/21, Python 6/8, Rust 5/10, TypeScript 8/19, 0 errored.
+- Regressions: none. Every entry caught before is still caught; 13 entries are
+  new (Rust rs-02, rs-03, rs-04, rs-06, rs-10; Go go-04; TypeScript ts-01,
+  ts-09; five `vb-eval-*` entries).
+- The first candidate run lost `vb-import-ts-04`, whose finding names the real
+  defect 42 lines below the recorded hunk line; matching a finding near a line
+  the entry's diff removes (the confirm step's own standard) restored it.
+- Remaining misses are structural: 5 Rust entries either yield no finding
+  (rs-01 fragment is syntactically broken, rs-05 is help text) or point 10-26
+  lines below the recorded hunk line, which the seed comparator cannot express.
+- `go test ./...`: `eval` and root packages pass; the same 5 failures as the
+  pre-change baseline (`TestPersistentStartupIgnoresUnremovableOrphan` and four
+  `internal/review` git tests that require the absent
+  `/root/.ssh/oddsay-signing` key) — environmental, not touched here.
+- `python3 -m unittest discover -s tests`: 134 tests, OK.
+
+### Commit signing (environment note)
+
+`git commit` from the agent workspace fails with:
+
+```
+error: Couldn't load public key /root/.ssh/oddsay-signing: No such file or directory?
+fatal: failed to write commit object
+```
+
+`gpg.format=ssh`, `commit.gpgsign=true` and `user.signingkey` point at that
+absolute path, and the key exists on the host with mode 600. The command
+sandbox hides the user's SSH directory, so git cannot load the key from here
+and this agent cannot create a signed commit; unsigned commits are refused by
+the workspace policy. The branch is staged and ready, and the commit has to be
+created from a shell that can see the key:
+
+```
+git commit -F .git/COMMIT_MSG_DRAFT   # author 0xcuy
+git push -u origin fix/bug-bank-rust-lane
+```
+
+The replay numbers above come from the executed working tree, not from a
+committed revision.

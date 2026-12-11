@@ -443,13 +443,44 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	relative.ConfirmedBy = "test"
 	relative.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 0}
 	relative.ComparatorFinding.Line = 100
+	// Seed imports keep the commit diff but drop start_line: the excerpt is
+	// cut from the pre-image, so the first hunk recovers its file offset.
+	seed := cliEntry("vb-replay-hunk")
+	seed.Status = eval.StatusConfirmed
+	seed.ConfirmedAt = &time.Time{}
+	seed.ConfirmedBy = "test"
+	seed.DiffHunk = "@@ -700,7 +700,8 @@ impl ArgMatches {\n" +
+		"         let res = if self.is_present(\"fixed-strings\") {\n" +
+		"             builder.build_literals(patterns)\n" +
+		"-            builder.build(&patterns.join(\"|\"))\n" +
+		"+            builder.build(&patterns.join(\"(?:|)\"))\n" +
+		"         };\n"
+	seed.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "        let res = if self.is_present(\"fixed-strings\") {\n            builder.build_literals(patterns)\n            builder.build(&patterns.join(\"|\"))\n        };\n",
+	}
+	seed.ComparatorFinding.Line = 710
+	// A seed entry may record the first hunk line while the defect sits on a
+	// later line the diff changes; a finding there is still a hit.
+	changed := cliEntry("vb-replay-diff")
+	changed.Status = eval.StatusConfirmed
+	changed.ConfirmedAt = &time.Time{}
+	changed.ConfirmedBy = "test"
+	changed.DiffHunk = "@@ -492,7 +492,8 @@\n" +
+		" alpha\n beta\n gamma\n eps\n zeta\n eta\n" +
+		"-delta\n+delta2\n"
+	changed.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\ngamma\neps\nzeta\neta\ndelta\n",
+	}
+	changed.ComparatorFinding.Line = 492
 
 	datasetDir := t.TempDir()
 	store, err := eval.NewStore(datasetDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range []eval.Entry{absolute, relative} {
+	for _, entry := range []eval.Entry{absolute, relative, seed, changed} {
 		if err := store.Put(entry); err != nil {
 			t.Fatal(err)
 		}
@@ -472,6 +503,12 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	}
 	if verdicts["vb-replay-abs"] != ReplayVerdictCaught {
 		t.Fatalf("start-line entry verdict = %q; want caught (excerpt line 11 = file line 100)", verdicts["vb-replay-abs"])
+	}
+	if verdicts["vb-replay-hunk"] != ReplayVerdictCaught {
+		t.Fatalf("hunk-recovered entry verdict = %q; want caught (excerpt line 11 = file line 710)", verdicts["vb-replay-hunk"])
+	}
+	if verdicts["vb-replay-diff"] != ReplayVerdictCaught {
+		t.Fatalf("changed-line entry verdict = %q; want caught (excerpt line 11 = file line 502, diff removes line 498)", verdicts["vb-replay-diff"])
 	}
 	if verdicts["vb-replay-rel"] != ReplayVerdictMissed {
 		t.Fatalf("line-one entry verdict = %q; want missed (excerpt line 11 is nowhere near file line 100)", verdicts["vb-replay-rel"])

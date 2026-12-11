@@ -144,7 +144,11 @@ usable excerpt (for example PR-level comments) are skipped and listed.
   silently skipped). The pipeline numbers the replayed excerpt from its
   own first line; when the stored excerpt starts mid-file, its
   `start_line` offset translates pipeline finding lines back to file
-  coordinates before matching.
+  coordinates before matching. Seed imports record the commit diff but
+  omit `start_line`, so the entry store recovers the offset from the first
+  diff hunk when the excerpt provably begins there (see
+  `Entry.ExcerptStartLine`); an excerpt that does not start at that hunk
+  stays numbered from line 1.
 - The output is a human-readable summary (catch rate by language, by defect
   pattern, by entry kind, overall, plus per-entry verdicts with the matching
   finding) and a machine-readable JSON report (default `replay-report.json`,

@@ -197,3 +197,63 @@ func TestStoreCountAbsentDirectoryIsZero(t *testing.T) {
 		t.Fatalf("count on absent directory = %d; want 0", count)
 	}
 }
+
+func TestExcerptStartLineRecoversHunkStartForSeedEntries(t *testing.T) {
+	entry := Entry{
+		DiffHunk: "@@ -700,7 +700,8 @@ impl ArgMatches {\n" +
+			"         let res = if self.is_present(\"fixed-strings\") {\n" +
+			"             builder.build_literals(patterns)\n" +
+			"-            builder.build(&patterns.join(\"|\"))\n" +
+			"@@ -720,6 +721,6 @@ fn other() {\n" +
+			"         unrelated();",
+		FileContext: FileContext{
+			Path:    "crates/args.rs",
+			Excerpt: "        let res = if self.is_present(\"fixed-strings\") {\n            builder.build_literals(patterns)\n            builder.build(&patterns.join(\"|\"))\n        };\n",
+		},
+	}
+	if got := entry.ExcerptStartLine(); got != 700 {
+		t.Fatalf("ExcerptStartLine() = %d; want the first hunk start 700", got)
+	}
+}
+
+func TestExcerptStartLineKeepsUncorroboratedExcerptAtLineOne(t *testing.T) {
+	entry := Entry{
+		DiffHunk: "@@ -39,8 +42,8 @@ def read_records(input_path):\n" +
+			"     records = []\n" +
+			"-    with open(input_path, encoding=\"utf-8\") as f:\n" +
+			"         pass\n",
+		FileContext: FileContext{
+			Path:    "tools/csv2json.py",
+			Excerpt: "\"\"\"Convert a CSV file to JSON.\n\nThe first row is the header row.\n\"\"\"\n",
+		},
+	}
+	if got := entry.ExcerptStartLine(); got != 1 {
+		t.Fatalf("ExcerptStartLine() = %d; want 1 (the excerpt does not start at the hunk)", got)
+	}
+	recorded := entry
+	recorded.FileContext.StartLine = 90
+	if got := recorded.ExcerptStartLine(); got != 90 {
+		t.Fatalf("ExcerptStartLine() = %d; want the recorded 90", got)
+	}
+}
+
+func TestChangedLinesFromDiffHunk(t *testing.T) {
+	entry := Entry{
+		DiffHunk: "@@ -47,6 +47,7 @@ export const arrayInstrumentations = {\n" +
+			"     fn: (item: unknown, index: number, array: unknown[]) => unknown,\n" +
+			"-    return apply(this, 'every', fn, thisArg, undefined, arguments)\n" +
+			"+    return apply(this, 'every', fn, thisArg)\n" +
+			"@@ -89,3 +90,4 @@ export function other() {\n" +
+			"-    return dropped()\n",
+	}
+	got := entry.ChangedLines()
+	if len(got) != 2 || got[0] != 48 || got[1] != 89 {
+		t.Fatalf("ChangedLines() = %v; want [48 89]", got)
+	}
+}
+
+func TestChangedLinesWithoutDiffIsEmpty(t *testing.T) {
+	if got := (Entry{}).ChangedLines(); len(got) != 0 {
+		t.Fatalf("ChangedLines() = %v; want empty", got)
+	}
+}

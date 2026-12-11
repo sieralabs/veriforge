@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -71,6 +73,116 @@ type FileContext struct {
 	Path      string `json:"path"`
 	Excerpt   string `json:"excerpt"`
 	StartLine int    `json:"start_line,omitempty"`
+}
+
+// ExcerptStartLine returns the 1-based file line the stored excerpt starts
+// at. Recorded entries carry StartLine; seed imports keep the commit diff
+// but drop the optional field, so the line the excerpt was cut from is
+// recovered from the first hunk of DiffHunk. A recovered line is trusted
+// only when the excerpt's leading lines are that hunk's old side, which
+// leaves a full-file excerpt numbered from line 1.
+func (e Entry) ExcerptStartLine() int {
+	if e.FileContext.StartLine > 0 {
+		return e.FileContext.StartLine
+	}
+	if line, ok := recoveredExcerptStartLine(e.DiffHunk, e.FileContext.Excerpt); ok {
+		return line
+	}
+	return 1
+}
+
+// excerptMatchLines is how many leading excerpt lines must equal the first
+// hunk's old side before the recovered start line is trusted.
+const excerptMatchLines = 3
+
+var firstHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@`)
+
+// recoveredExcerptStartLine reads the old-side start line of the first diff
+// hunk and reports it when the excerpt provably begins there. The excerpt is
+// cut from the pre-image, so its first line is the first hunk's first
+// context or removed line.
+func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
+	lines := strings.Split(excerpt, "\n")
+	if n := len(lines); n > 0 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	if len(lines) < excerptMatchLines {
+		return 0, false
+	}
+	start := 0
+	oldSide := make([]string, 0, excerptMatchLines)
+	for _, line := range strings.Split(diffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			if start > 0 {
+				break // the first hunk's body ended
+			}
+			lineNumber, err := strconv.Atoi(match[1])
+			if err != nil || lineNumber < 1 {
+				return 0, false
+			}
+			start = lineNumber
+			continue
+		}
+		if start == 0 {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "+"):
+			// Added lines belong to the post-image, not the excerpt.
+		case strings.HasPrefix(line, "\\"):
+			// "\ No newline at end of file" annotates the previous line.
+		case strings.HasPrefix(line, "-"):
+			oldSide = append(oldSide, line[1:])
+		default:
+			oldSide = append(oldSide, strings.TrimPrefix(line, " "))
+		}
+		if len(oldSide) == excerptMatchLines {
+			break
+		}
+	}
+	if start == 0 || len(oldSide) < excerptMatchLines {
+		return 0, false
+	}
+	for i := range oldSide {
+		if strings.TrimRight(lines[i], "\r") != strings.TrimRight(oldSide[i], "\r") {
+			return 0, false
+		}
+	}
+	return start, true
+}
+
+// ChangedLines returns the pre-image file lines the entry's diff marks as
+// removed, in file coordinates. Seed imports may record the first hunk line
+// as the comparator instead of the defect line, and the confirm step treats
+// a fix commit touching these lines as confirming the entry, so replay
+// accepts a finding near them as well.
+func (e Entry) ChangedLines() []int {
+	lines := make([]int, 0, 8)
+	old := 0
+	for _, line := range strings.Split(e.DiffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			line, err := strconv.Atoi(match[1])
+			if err != nil {
+				old = 0
+				continue
+			}
+			old = line
+			continue
+		}
+		if old == 0 {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "+"):
+		case strings.HasPrefix(line, "\\"):
+		case strings.HasPrefix(line, "-"):
+			lines = append(lines, old)
+			old++
+		default:
+			old++
+		}
+	}
+	return lines
 }
 
 // VeriforgeReport is the pipeline report for the head the comparator

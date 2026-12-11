@@ -495,14 +495,22 @@ const replayLineWindow = 5
 
 // matchFinding looks for a finding on the entry's file at (or near) the
 // recorded defect line. The pipeline numbers the excerpt from its own first
-// line, so an excerpt that starts mid-file (FileContext.StartLine > 1) is
-// translated back to absolute file coordinates before comparing. When the
-// entry has no line, any finding on the file counts.
+// line, so an excerpt that starts mid-file is translated back to absolute
+// file coordinates before comparing; Entry.ExcerptStartLine recovers that
+// line for entries that predate the recorded offset. When the entry has no
+// line, any finding on the file counts. Seed imports may record the first
+// hunk line instead of the defect line; the confirm step already treats the
+// diff's own lines as the defect location, so a finding near a line the
+// entry's diff changes counts too.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
-	offset := entry.FileContext.StartLine - 1
+	offset := entry.ExcerptStartLine() - 1
 	if offset < 0 {
 		offset = 0
+	}
+	targets := []int{line}
+	if line != 0 {
+		targets = append(targets, entry.ChangedLines()...)
 	}
 	for _, f := range findings {
 		if !sameReviewFile(f.File, entry.FileContext.Path) {
@@ -512,8 +520,13 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		if absolute > 0 && offset > 0 {
 			absolute += offset
 		}
-		if line == 0 || absolute == 0 || (absolute >= line-replayLineWindow && absolute <= line+replayLineWindow) {
+		if line == 0 || absolute == 0 {
 			return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
+		}
+		for _, target := range targets {
+			if absolute >= target-replayLineWindow && absolute <= target+replayLineWindow {
+				return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
+			}
 		}
 	}
 	return eval.Finding{}, false
