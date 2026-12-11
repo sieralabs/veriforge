@@ -2900,7 +2900,9 @@ fn rust_raw_string_len(bytes: &[u8], start: usize) -> Option<usize> {
         return None;
     }
     let mut prefix = start;
-    if bytes.get(prefix) == Some(&b'b') && bytes.get(prefix + 1) == Some(&b'r') {
+    if matches!(bytes.get(prefix), Some(&b'b') | Some(&b'c'))
+        && bytes.get(prefix + 1) == Some(&b'r')
+    {
         prefix += 2;
     } else if bytes.get(prefix) == Some(&b'r') {
         prefix += 1;
@@ -2964,7 +2966,10 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
         let byte = bytes[index];
         match state {
             MaskState::Normal => {
-                if let Some(width) = rust_raw_string_len(bytes, index) {
+                let rust_raw_width = (!python)
+                    .then(|| rust_raw_string_len(bytes, index))
+                    .flatten();
+                if let Some(width) = rust_raw_width {
                     // Rust raw strings have no escapes and end at a quote
                     // followed by their opening number of `#` delimiters.
                     for offset in 0..width {
@@ -4058,6 +4063,14 @@ mod tests {
             assert_eq!(findings[0].severity, "high");
             assert_eq!(findings[0].line, 2);
         }
+
+        // After Python is selected, Rust raw-string rules cannot close a
+        // Python raw string early at its escaped quote.
+        let source = "import sys\npath = sys.argv[1]\ntext = r\"abc \\\"\"; open(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
     }
 
     #[test]
@@ -4797,11 +4810,13 @@ mod tests {
 
         // Rust raw strings end at their hash delimiter, so triple quotes in
         // their contents cannot mask the rest of the file.
-        let source = "fn save(path: &str) {\n    let quote = r#\"\n\"\"\"\n\"#;\n    std::fs::write(path, b\"data\");\n}\n";
-        let findings = scan_path_traversal(source);
-        assert_eq!(findings.len(), 1, "{findings:?}");
-        assert_eq!(findings[0].severity, "high");
-        assert!(findings[0].message.contains("path"));
+        for prefix in ["r", "cr"] {
+            let source = format!("fn save(path: &str) {{\n    let quote = {prefix}#\\\"\n\\\"\\\"\\\"\n\\\"#;\n    std::fs::write(path, b\\\"data\\\");\n}}\n");
+            let findings = scan_path_traversal(&source);
+            assert_eq!(findings.len(), 1, "{findings:?}");
+            assert_eq!(findings[0].severity, "high");
+            assert!(findings[0].message.contains("path"));
+        }
     }
 
     #[test]
