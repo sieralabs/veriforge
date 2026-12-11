@@ -527,15 +527,16 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		case hunkMap != nil:
 			// A map exists, so excerpt coordinates are trusted exactly as far
 			// as it goes. A finding past the aligned prefix sits after lines
-			// the map never validated, and inventing a coordinate for it (by
-			// sliding it onto the last mapped line, or a first-hunk offset)
-			// could credit a defect that lives in unmapped code. It must stay
-			// unmatched: even keeping its raw excerpt line would let line 100
-			// of a 100-line excerpt collide with comparator line 100 by
-			// accident. File-only entries (comparator 0) still match any
-			// finding in the file below.
+			// the map never validated. When the excerpt starts past line 1
+			// (offset > 0) its suffix has no trustworthy file coordinate:
+			// comparing the raw excerpt line could let line 100 of a 100-line
+			// excerpt collide with comparator line 100 by accident, so the
+			// finding stays unmatched. When the excerpt starts at file line 1
+			// its raw lines already are file coordinates, and the map only
+			// covers the opening hunk; those findings must still be compared.
+			// File-only entries (comparator 0) always match any finding below.
 			if absolute > len(hunkMap) {
-				if line != 0 {
+				if offset > 0 && line != 0 {
 					continue
 				}
 			} else {

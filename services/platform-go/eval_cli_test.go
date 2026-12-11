@@ -935,3 +935,24 @@ func TestMatchFindingDoesNotSlideFindingsPastTheLineMap(t *testing.T) {
 		t.Fatalf("matchFinding(file-only) = (%v, %v); want the unmapped finding caught", matched, matchedOK)
 	}
 }
+
+func TestMatchFindingKeepsAbsoluteExcerptLinesPastTheMap(t *testing.T) {
+	// The excerpt starts at file line 1, so its lines already are file
+	// coordinates; the opening hunk maps only the first three lines. A
+	// finding farther down the intact excerpt must still be compared against
+	// its comparator line instead of being skipped for sitting past the map.
+	entry := cliEntry("vb-replay-absolute-past-map")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -1,3 +1,4 @@\n alpha\n beta\n gamma\n+delta\n"
+	entry.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\ngamma\nline4\nline5\nline6\nline7\nline8\nline9\nline10\n",
+	}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 10, Text: "defect"}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 10, Title: "defect"},
+	}, entry); !matchedOK {
+		t.Fatalf("matchFinding(absolute excerpt) = (%v, %v); want the line-10 finding caught", matched, matchedOK)
+	}
+}

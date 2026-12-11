@@ -355,3 +355,43 @@ at 18:05 UTC and left two minors.
   catch: no entry lost a verdict against the previous run.
 - `go test ./...` green in all three packages (signing off), including the
   extended collision test; Python 135 OK.
+
+## Entry 9 — Round 2e: absolute excerpts and speculative coverage
+
+### Baseline
+
+53/58 (Entry 8). CodeRabbit reviewed `e39d96a6` at 18:34 UTC with two
+architecture minors; both were real and are fixed here.
+
+### Changes
+
+1. `eval_cli.go` — the partial-map cutoff applies only to hunk-anchored
+   excerpts (`offset > 0`). A record whose excerpt starts at file line 1 keeps
+   absolute coordinates: its first hunk may map only the file's opening, and a
+   finding farther down the intact excerpt must still be compared against its
+   comparator line instead of being skipped for sitting past the map. A
+   100-line excerpt whose map covers three lines still cannot collide with
+   comparator line 100, because that case is anchored (offset > 0).
+   `TestMatchFindingKeepsAbsoluteExcerptLinesPastTheMap` pins it (fails before
+   this change: `matchFinding(absolute excerpt) = ({  0  }, false)`).
+2. `eval_recorder.go` — a low-severity finding is a suspicion, not coverage.
+   The recall floor guarantees one for any excerpt with logic, so counting it
+   as coverage silently dropped every comparator comment: location-less
+   comments were skipped on any nonempty report and inline comments on any
+   same-line finding, whatever its severity. Inline coverage now ignores low
+   findings, and the location-less gate counts only stated defects (medium or
+   higher). `TestWebhookRecordsComparatorCommentWhenOnlyLowFindings` and
+   `TestWebhookRecordsIssueCommentWhenReportHasOnlyLowFindings` fail on the
+   previous recorder and pass now; the medium-severity gates keep passing.
+
+### Verification
+
+- Full 58-entry replay on this tree, one report per entry, four at a time:
+  **53/58 caught, 5 missed, 0 errored**.
+- By kind: caught-reference 11/11, false-negative 13/17, seed-fixture 29/30.
+- By language: Go 17/21, Python 8/8, Rust 9/10, TypeScript 19/19.
+- Five misses = the four stable ones (three Go log-analyzer entries,
+  `vb-import-rs-05`) plus `vb-eval-r1-pr2-summary-write-errors`, which has no
+  map (full-file excerpt) and stays a sampling flip that re-catches at its
+  comparator line; best evidence 54/58. Neither fix cost a catch.
+- `go test ./...` green in all three packages (signing off); Python 135 OK.
