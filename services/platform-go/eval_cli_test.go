@@ -900,4 +900,38 @@ func TestMatchFindingDoesNotSlideFindingsPastTheLineMap(t *testing.T) {
 	}, entry); matchedOK {
 		t.Fatalf("matchFinding(past the map) = (%v, %v); want no match", matched, matchedOK)
 	}
+
+	// An unmapped finding keeps a raw excerpt line that can collide with the
+	// comparator by accident: in a 100-line excerpt whose map covers only the
+	// first three lines, excerpt line 100 names different file content than
+	// comparator line 100 and must not be credited.
+	collision := cliEntry("vb-replay-raw-collision")
+	collision.Kind = eval.KindSeedFixture
+	collision.Status = eval.StatusConfirmed
+	collision.DiffHunk = entry.DiffHunk
+	filler := make([]string, 0, 100)
+	filler = append(filler, "alpha", "beta", "gamma")
+	for i := 4; i <= 100; i++ {
+		filler = append(filler, fmt.Sprintf("filler-%d", i))
+	}
+	collision.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: strings.Join(filler, "\n") + "\n",
+	}
+	collision.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 100, Text: "defect"}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 100, Title: "raw collision"},
+	}, collision); matchedOK {
+		t.Fatalf("matchFinding(raw collision) = (%v, %v); want no match", matched, matchedOK)
+	}
+
+	// A comparator of zero means the defect is not line-anchored, so any
+	// finding in the file still matches even when its line is unmapped.
+	fileOnly := collision
+	fileOnly.ComparatorFinding.Line = 0
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 100, Title: "file-only"},
+	}, fileOnly); !matchedOK {
+		t.Fatalf("matchFinding(file-only) = (%v, %v); want the unmapped finding caught", matched, matchedOK)
+	}
 }

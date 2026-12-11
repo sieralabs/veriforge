@@ -315,3 +315,43 @@ inside the map; the caught/missed assertions are unchanged.
   The three Go log-analyzer misses and `vb-import-rs-05` stay as before.
 - `go build ./...`, `go vet ./eval/ .`, `gofmt -l eval/ .` clean; `go test ./...`
   passes in all three packages (signing off); the Python suite reports 135 OK.
+
+## Entry 8 — Round 2d: unmapped findings stay unmatched
+
+### Baseline
+
+52/58 (Entry 7), with best evidence 54/58. CodeRabbit reviewed `ed59c304`
+at 18:05 UTC and left two minors.
+
+### Changes
+
+1. `eval_cli.go` — an unmapped positive finding is now skipped instead of
+   compared in raw excerpt coordinates. When a `hunkMap` exists and covers only
+   the aligned prefix, a finding past its end previously kept its raw excerpt
+   line; a finding at line 100 of a 100-line excerpt whose map covered three
+   lines could then collide with comparator line 100 and be credited by
+   accident. Now it is skipped before target comparison; file-only entries
+   (comparator 0) still match any finding in the file.
+   `TestMatchFindingDoesNotSlideFindingsPastTheLineMap` gained the exact
+   100-line collision case (fails before this fix with
+   `matchFinding(raw collision) = ({medium tool/main.go 100 raw collision}, true)`)
+   and a file-only case that must still match.
+2. `model_adapter.py` — **not changed**. CodeRabbit also asked that the recall
+   floor not require a finding for any excerpt with logic. That floor is the
+   explicit requirement of this round (any logic fragment returns at least one
+   finding on its most plausible defect, `low` when unprovable), and it is what
+   took the seed lane from zero-finding misses to 29/30; removing it would drop
+   the score below 52. The remaining minor stands intentionally.
+
+### Verification
+
+- Full 58-entry replay on this tree, one report per entry, four at a time:
+  **53/58 caught, 5 missed, 0 errored**.
+- By kind: caught-reference 11/11, false-negative 13/17, seed-fixture 29/30.
+- By language: Go 17/21, Python 8/8, Rust 9/10, TypeScript 19/19.
+- Five misses = the four stable ones (three Go log-analyzer entries,
+  `vb-import-rs-05`) plus `vb-eval-r1-pr2-summary-write-errors`, caught at line
+  130 on both probe re-runs; best evidence 54/58. The collision fix cost no
+  catch: no entry lost a verdict against the previous run.
+- `go test ./...` green in all three packages (signing off), including the
+  extended collision test; Python 135 OK.
