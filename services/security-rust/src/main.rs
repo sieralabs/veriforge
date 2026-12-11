@@ -546,23 +546,24 @@ fn common_visible_source(first: &str, second: &str) -> String {
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // Probe with non-Python masking first so prose inside comments or string
     // literals cannot select the language rules used for the real pass.
-    let (probed, _) = mask_source(source, false, false, true);
+    let (probed, _) = mask_source(source, false, false, true, false);
     // Probe Python and Go with backtick contents fully masked. JavaScript
     // template interpolations are executable, but treating them as language
     // evidence before language selection would let literal text in a Go raw
     // string choose the wrong lexer. JavaScript-specific probing still uses
     // the interpolation-aware pass after Python and Go are excluded.
-    let (structural, structural_uncommented) = mask_source(source, false, true, true);
+    let (structural, structural_uncommented) = mask_source(source, false, true, true, false);
     // Neither probe alone is authoritative for backtick contents: the
     // JavaScript-aware pass can expose executable interpolations in Go raw
     // strings, while the Go-aware pass can end a JavaScript template early at
     // an escaped backtick. Keep only source visible in both passes before
     // choosing between Python and Go.
     let structural_common = common_visible_source(&structural, &probed);
-    let python = looks_like_python(&structural_common, &structural_uncommented);
+    let rust = looks_like_rust(&structural_common);
+    let python = !rust && looks_like_python(&structural_common, &structural_uncommented);
     let go = !python && looks_like_go(&structural_common);
     let javascript = !python && !go && looks_like_javascript(&probed);
-    let (masked, uncommented) = mask_source(source, python, go, javascript);
+    let (masked, uncommented) = mask_source(source, python, go, javascript, true);
     let mut tracked: Vec<TrackedPath> = Vec::new();
     let mut findings: Vec<ScanFinding> = Vec::new();
     // Indentation of the block opener (if/else/for/...) whose body the
@@ -2317,6 +2318,29 @@ fn looks_like_python(masked: &str, uncommented: &str) -> bool {
         }
 }
 
+fn looks_like_rust(source: &str) -> bool {
+    source.contains("::")
+        || source.contains("&'")
+        || source.contains("let mut")
+        || source.lines().any(|line| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("impl ")
+                || trimmed.starts_with("impl<")
+                || trimmed.starts_with("pub fn ")
+                || trimmed.starts_with("pub(crate)")
+                || trimmed.strip_prefix("fn ").is_some_and(|rest| {
+                    let mut chars = rest.chars();
+                    chars
+                        .next()
+                        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+                        && rest
+                            .chars()
+                            .find(|ch| !(ch.is_ascii_alphanumeric() || *ch == '_'))
+                            .is_some_and(|next| next == '(' || next == '<')
+                })
+        })
+}
+
 // Backticks in Go are raw string delimiters, never JavaScript templates, so
 // ${...} inside them stays masked literal text. Detection requires Go-specific
 // declaration or assignment syntax: JavaScript dynamic imports can use the
@@ -2895,7 +2919,7 @@ fn mask_js_template(
     index
 }
 
-fn rust_raw_string_len(bytes: &[u8], start: usize) -> Option<usize> {
+fn rust_raw_string_len(bytes: &[u8], start: usize, zero_hash: bool) -> Option<usize> {
     if start > 0 && is_identifier_byte(bytes[start - 1]) {
         return None;
     }
@@ -2913,6 +2937,9 @@ fn rust_raw_string_len(bytes: &[u8], start: usize) -> Option<usize> {
     while bytes.get(prefix) == Some(&b'#') {
         hashes += 1;
         prefix += 1;
+    }
+    if hashes == 0 && !zero_hash {
+        return None;
     }
     if bytes.get(prefix) != Some(&b'\"') {
         return None;
@@ -2943,7 +2970,13 @@ fn rust_raw_string_len(bytes: &[u8], start: usize) -> Option<usize> {
 // statement assembly remain stable. Single quotes follow the detected
 // language: Python treats them as string delimiters, Rust and Go only mask
 // short character literals, leaving lifetimes and labels visible.
-fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (String, String) {
+fn mask_source(
+    source: &str,
+    python: bool,
+    go: bool,
+    javascript: bool,
+    zero_hash_raw_strings: bool,
+) -> (String, String) {
     let bytes = source.as_bytes();
     let mut masked: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut uncommented: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -2967,7 +3000,7 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
         match state {
             MaskState::Normal => {
                 let rust_raw_width = (!python)
-                    .then(|| rust_raw_string_len(bytes, index))
+                    .then(|| rust_raw_string_len(bytes, index, zero_hash_raw_strings))
                     .flatten();
                 if let Some(width) = rust_raw_width {
                     // Rust raw strings have no escapes and end at a quote
@@ -4071,6 +4104,15 @@ mod tests {
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 3);
+
+        // Preliminary probes use Python string rules for ambiguous zero-hash
+        // raw strings, so even a Python cue after the escaped quote can
+        // select the final Python pass.
+        let source = "text = r\"abc \\\"\"; import sys\npath = sys.argv[1]\nopen(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 3);
     }
 
     #[test]
@@ -4654,7 +4696,7 @@ mod tests {
 
         // A postfix increment completes its operand before chained division.
         let source = "const note = `${counter++ / divisor / scale}`;\n";
-        let (masked, _) = mask_source(source, false, false, false);
+        let (masked, _) = mask_source(source, false, false, false, true);
         assert!(masked.contains("counter++ / divisor / scale"));
 
         // A property named like a keyword is still a value, not a regex
@@ -4691,7 +4733,7 @@ mod tests {
         assert_eq!(findings[0].line, 3);
 
         let source = "const note = `${foo() / divisor / scale}`;\n";
-        let (masked, _) = mask_source(source, false, false, false);
+        let (masked, _) = mask_source(source, false, false, false, true);
         assert!(masked.contains("foo() / divisor / scale"));
 
         let source = "const opts = parseArgs(argv);\nconst note = `${(async () => { for await (const s of xs) /[{]/.test(s); })()}`;\nfs.writeFileSync(opts.output, data);\n";
@@ -4709,7 +4751,7 @@ mod tests {
         assert_eq!(findings[0].line, 3);
 
         let source = "const note = `${({ key: value }) / divisor / scale}`;\n";
-        let (masked, _) = mask_source(source, false, false, false);
+        let (masked, _) = mask_source(source, false, false, false, true);
         assert!(masked.contains("}) / divisor / scale"));
 
         // Backslash-CRLF is one string line continuation, so the closing quote
@@ -4758,7 +4800,7 @@ mod tests {
         assert!(scan_path_traversal(source).is_empty());
 
         let rust = "fn demo<'a>(path: &'a str) {\n    fs::write(path, b\"data\");\n}\n";
-        let (masked, _) = mask_source(rust, false, false, false);
+        let (masked, _) = mask_source(rust, false, false, false, true);
         assert!(masked.contains("'a"), "{masked}");
 
         // Division after a keyword-like property or postfix update remains
@@ -4811,7 +4853,15 @@ mod tests {
         // Rust raw strings end at their hash delimiter, so triple quotes in
         // their contents cannot mask the rest of the file.
         for prefix in ["r", "cr"] {
-            let source = format!("fn save(path: &str) {{\n    let quote = {prefix}#\\\"\n\\\"\\\"\\\"\n\\\"#;\n    std::fs::write(path, b\\\"data\\\");\n}}\n");
+            let source = format!(
+                r##"fn print(path: &str) {{
+    let quote = {prefix}#"
+"""
+"#;
+    std::fs::write(path, b"data");
+}}
+"##
+            );
             let findings = scan_path_traversal(&source);
             assert_eq!(findings.len(), 1, "{findings:?}");
             assert_eq!(findings[0].severity, "high");
@@ -5018,7 +5068,7 @@ mod tests {
             nested = format!("`${{{}}}`", nested);
         }
         let source = format!("{}\nfs.writeFileSync(opts.output, data);\n", nested);
-        let (masked, _) = mask_source(&source, false, false, false);
+        let (masked, _) = mask_source(&source, false, false, false, true);
         assert_eq!(masked.len(), source.len());
         assert!(masked.contains("fs.writeFileSync"));
     }
