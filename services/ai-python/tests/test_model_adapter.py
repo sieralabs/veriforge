@@ -387,8 +387,9 @@ class SystemPromptCoverageTests(unittest.TestCase):
     def test_prompt_requires_a_finding_for_every_logic_excerpt(self):
         from model_adapter import _SYSTEM_PROMPT
 
-        self.assertIn("return at least one finding", _SYSTEM_PROMPT)
+        self.assertIn("name the most plausible defect", _SYSTEM_PROMPT)
         self.assertIn("logic-free declarations", _SYSTEM_PROMPT)
+        self.assertIn("weaker", _SYSTEM_PROMPT)
 
     def test_prompt_stays_within_size_budget(self):
         from model_adapter import _SYSTEM_PROMPT

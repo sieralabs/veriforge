@@ -1415,3 +1415,24 @@ func TestPersistentExhaustedFailuresExpireWithRetention(t *testing.T) {
 		t.Fatal("exhausted failed job retained past retention in the durable store")
 	}
 }
+
+func TestWorkerTimeoutCoversTheProviderBudget(t *testing.T) {
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "")
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "")
+	if got := workerHTTPTimeoutFromEnv(); got != 690*time.Second {
+		t.Fatalf("default worker deadline = %s; want 690s", got)
+	}
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "315s")
+	if got := workerHTTPTimeoutFromEnv(); got != 315*time.Second {
+		t.Fatalf("an explicit deadline = %s; want the operator value 315s kept", got)
+	}
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "900s")
+	if got := workerHTTPTimeoutFromEnv(); got != 900*time.Second {
+		t.Fatalf("an explicit deadline = %s; want 900s kept", got)
+	}
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "")
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "400")
+	if got := workerHTTPTimeoutFromEnv(); got != 890*time.Second {
+		t.Fatalf("provider timeout 400s gives %s; want 2*(400+30)+30 = 890s", got)
+	}
+}

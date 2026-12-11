@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,13 +19,17 @@ const defaultAIAnalyzeURL = "http://ai:8090/v1/analyze"
 
 const (
 	defaultWorkerPollInterval = time.Second
+	// Provider socket timeout the AI service uses when
+	// VERIFORGE_AI_MODEL_TIMEOUT_SECONDS is unset; mirrors
+	// DEFAULT_TIMEOUT_SECONDS in model_adapter.py.
+	defaultAIProviderTimeout = 300 * time.Second
 	// End-to-end budget for one analyze call. The AI service gives each
-	// adapter attempt a 330-second budget (server.py keeps the pipeline
-	// timeout 30s above the 300s provider socket timeout in
-	// model_adapter.py) with one provider retry (max_retries=1). The
-	// worker timeout is the coordinated deadline for the whole HTTP
-	// call: two 330-second attempts plus response headroom, overridable
-	// with VERIFORGE_AI_ANALYZE_TIMEOUT.
+	// adapter attempt a 330-second pipeline budget (server.py keeps it 30s
+	// above the provider socket timeout) with one provider retry
+	// (max_retries=1). The worker deadline is the coordinated worst case:
+	// two 330-second attempts plus response headroom, derived from the same
+	// provider timeout the AI service reads and overridable upward with
+	// VERIFORGE_AI_ANALYZE_TIMEOUT.
 	defaultWorkerHTTPTimeout = 690 * time.Second
 	// The Python AI service accepts provider responses up to 1 MiB, then
 	// re-encodes Unicode with ensure_ascii. That can expand two-byte
@@ -117,19 +122,37 @@ func aiAnalyzeURLFromEnv() string {
 }
 
 // workerHTTPTimeoutFromEnv returns the coordinated end-to-end analyze
-// deadline (VERIFORGE_AI_ANALYZE_TIMEOUT), falling back to the default when
-// unset or invalid. The default covers the AI service's per-attempt budget
-// (60s) multiplied by its retry count (one retry) plus headroom.
+// deadline (VERIFORGE_AI_ANALYZE_TIMEOUT). An explicit value is the
+// operator's own deadline and is honoured as given; the default is derived
+// from the provider socket timeout the AI service reads, so raising that
+// budget moves both sides together instead of leaving a fixed worker deadline
+// cutting off an answer that is still inside its budget.
 func workerHTTPTimeoutFromEnv() time.Duration {
 	raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_ANALYZE_TIMEOUT"))
 	if raw == "" {
-		return defaultWorkerHTTPTimeout
+		return derivedWorkerHTTPTimeout()
 	}
 	parsed, err := time.ParseDuration(raw)
 	if err != nil || parsed <= 0 {
-		return defaultWorkerHTTPTimeout
+		return derivedWorkerHTTPTimeout()
 	}
 	return parsed
+}
+
+// derivedWorkerHTTPTimeout is the worst case one analyze call can take: the AI
+// service runs two provider attempts (max_retries=1), each inside a pipeline
+// budget of the provider socket timeout plus 30s of headroom (server.py), plus
+// 30s for transport. It reads the same VERIFORGE_AI_MODEL_TIMEOUT_SECONDS the
+// AI service reads, so both sides move together when the provider budget
+// changes.
+func derivedWorkerHTTPTimeout() time.Duration {
+	provider := defaultAIProviderTimeout
+	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS")); raw != "" {
+		if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds > 0 {
+			provider = time.Duration(seconds * float64(time.Second))
+		}
+	}
+	return 2*(provider+30*time.Second) + 30*time.Second
 }
 
 // newReviewWorkerFromEnv builds the production worker from the environment.

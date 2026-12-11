@@ -505,7 +505,8 @@ const replayLineWindow = 5
 // after the map translates it to absolute coordinates.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
-	offset := replayStartLine(entry) - 1
+	start := replayStartLine(entry)
+	offset := start - 1
 	if offset < 0 {
 		offset = 0
 	}
@@ -522,23 +523,29 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		if !sameReviewFile(f.File, entry.FileContext.Path) {
 			continue
 		}
+		matched = eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}
+		if line == 0 {
+			return matched, true
+		}
+		// A spliced excerpt has one offset only for its first fragment, so a
+		// line the map places is compared at its mapped coordinate and never
+		// at the linear estimate: the linear estimate can sit near the defect
+		// while the mapped line is in another hunk entirely.
+		if start > 0 && lineMap != nil && f.Line > 0 {
+			if mapped, ok := lineMap[f.Line-1]; ok {
+				if nearChangedLine(mapped, changed, line) {
+					return matched, true
+				}
+				continue
+			}
+		}
 		absolute := f.Line
 		if absolute > 0 && offset > 0 {
 			absolute += offset
 		}
-		if line == 0 || absolute == 0 || (absolute >= line-replayLineWindow && absolute <= line+replayLineWindow) {
-			return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
+		if absolute == 0 || (absolute >= line-replayLineWindow && absolute <= line+replayLineWindow) {
+			return matched, true
 		}
-		if lineMap != nil {
-			if mapped, ok := lineMap[f.Line-1]; ok && nearChangedLine(mapped, changed, line) {
-				if matched == (eval.Finding{}) {
-					matched = eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}
-				}
-			}
-		}
-	}
-	if matched != (eval.Finding{}) {
-		return matched, true
 	}
 	return eval.Finding{}, false
 }
@@ -684,7 +691,7 @@ func excerptStartLine(diff, excerpt string) (int, bool) {
 	needle := lines[first:]
 	var starts []int
 	for _, h := range hunks {
-		if start, ok := hunkExcerptStart(h, needle, first); ok {
+		if start, ok := hunkExcerptStart(h, needle, first, len(lines)); ok {
 			starts = append(starts, start)
 		}
 	}
@@ -700,9 +707,10 @@ func excerptStartLine(diff, excerpt string) (int, bool) {
 }
 
 // seedLineMapRun is the shortest run of excerpt lines a hunk must hold
-// contiguously before the map trusts it as that hunk's fragment; a one-line
-// coincidence cannot place a longer excerpt.
-const seedLineMapRun = 2
+// contiguously before the map trusts it as that hunk's fragment; a two-line
+// coincidence cannot place a longer excerpt. An excerpt too short to reach
+// the run is mapped in full.
+const seedLineMapRun = 3
 
 // seedExcerptLineMap maps each 0-based excerpt line of a seed fixture to the
 // absolute file line it came from. Imported fixtures splice a few context
@@ -730,19 +738,23 @@ func seedExcerptLineMap(diff, excerpt string) (map[int]int, map[int]bool) {
 	}
 	lineMap := map[int]int{}
 	cursor := 0
+	run := seedLineMapRun
+	if len(lines) < run {
+		run = len(lines)
+	}
 	for _, h := range hunks {
 		if cursor >= len(lines) {
 			break
 		}
-		at, run := -1, 0
+		at, matched := -1, 0
 		for i := 0; i < len(h.lines); i++ {
 			n := 0
 			for cursor+n < len(lines) && i+n < len(h.lines) &&
 				strings.TrimSpace(lines[cursor+n]) == strings.TrimSpace(h.lines[i+n]) {
 				n++
 			}
-			if n >= seedLineMapRun {
-				at, run = i, n
+			if n >= run {
+				at, matched = i, n
 				break
 			}
 		}
@@ -752,10 +764,10 @@ func seedExcerptLineMap(diff, excerpt string) (map[int]int, map[int]bool) {
 			// than guess.
 			break
 		}
-		for k := 0; k < run; k++ {
+		for k := 0; k < matched; k++ {
 			lineMap[cursor+k] = h.start + at + k
 		}
-		cursor += run
+		cursor += matched
 	}
 	if len(lineMap) == 0 {
 		return nil, nil
@@ -770,12 +782,15 @@ const replayExcerptRun = 3
 
 // hunkExcerptStart returns the file line the excerpt starts at when every
 // excerpt line the hunk can hold matches, so a hunk sharing only a prefix
-// with the excerpt is not accepted on its first lines alone. A hunk too
-// short to reach replayExcerptRun cannot establish the offset.
-func hunkExcerptStart(h diffHunk, needle []string, first int) (int, bool) {
+// with the excerpt is not accepted on its first lines alone. The run required
+// comes from the whole excerpt, not from the remaining needle: a finding on
+// the last line of a long excerpt must not turn a one-line coincidence into
+// the excerpt's position. An excerpt too short to reach replayExcerptRun is
+// matched in full.
+func hunkExcerptStart(h diffHunk, needle []string, first, total int) (int, bool) {
 	need := replayExcerptRun
-	if len(needle) < need {
-		need = len(needle)
+	if total < need {
+		need = total
 	}
 	for i := 0; i < len(h.lines); i++ {
 		avail := len(needle)

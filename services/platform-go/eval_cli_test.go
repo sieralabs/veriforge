@@ -1001,3 +1001,54 @@ func TestReplayReportTightensExistingFileMode(t *testing.T) {
 		t.Fatalf("report mode = %o; want 600 (a reused report path must not keep a looser mode)", info.Mode().Perm())
 	}
 }
+
+func TestReplayMappedLineOutranksLinearOffset(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-mapped-first")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,3 +10,3 @@\n alpha\n beta\n gamma\n" +
+		"@@ -500,4 +500,4 @@\n ctx1\n ctx2\n ctx3\n ctx4"
+	entry.FileContext = eval.FileContext{
+		Path:    "ts-tool/main.ts",
+		Excerpt: "alpha\nbeta\ngamma\nctx1\nctx2\nctx3\nctx4",
+	}
+	entry.ComparatorFinding.Line = 10
+
+	lineMap, _ := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt)
+	if got := lineMap[5]; got != 502 {
+		t.Fatalf("excerpt line 6 must map to file line 502, got %d", got)
+	}
+	// The linear offset (excerpt starts at 10) puts this finding on line 14,
+	// inside the window around line 10; its mapped line is 502, far away.
+	spliced := []ReviewFinding{{File: "ts-tool/main.ts", Line: 6, Severity: "medium", Title: "unrelated context"}}
+	if _, ok := matchFinding(spliced, entry); ok {
+		t.Fatal("a mapped line must be compared at its mapped coordinate, never at the linear estimate")
+	}
+	onChange := []ReviewFinding{{File: "ts-tool/main.ts", Line: 6, Severity: "medium", Title: "same line, near the real change"}, {File: "ts-tool/main.ts", Line: 2, Severity: "medium", Title: "first hunk change"}}
+	if _, ok := matchFinding(onChange, entry); !ok {
+		t.Fatal("the second finding sits on the first hunk's change and must count")
+	}
+}
+
+func TestReplaySeedMapRequiresAThreeLineRun(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-short-run")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -40,4 +40,4 @@\n x\n y\n q\n r"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "x\ny\nz\nw\nv"}
+	entry.ComparatorFinding.Line = 40
+
+	if lineMap, _ := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt); lineMap != nil {
+		t.Fatalf("a two-line coincidence must not place a longer excerpt, got map %v", lineMap)
+	}
+}
+
+func TestReplayHunkStartIgnoresShortSuffixCoincidence(t *testing.T) {
+	hunk := diffHunk{start: 80, lines: []string{"import os"}}
+	if start, ok := hunkExcerptStart(hunk, []string{"import os"}, 3, 4); ok {
+		t.Fatalf("a one-line coincidence cannot place a four-line excerpt, got start %d", start)
+	}
+	if _, ok := hunkExcerptStart(hunk, []string{"import os"}, 0, 1); !ok {
+		t.Fatal("a one-line excerpt must still be placed by its only line")
+	}
+}
