@@ -2896,6 +2896,9 @@ fn mask_js_template(
 }
 
 fn rust_raw_string_len(bytes: &[u8], start: usize) -> Option<usize> {
+    if start > 0 && is_identifier_byte(bytes[start - 1]) {
+        return None;
+    }
     let mut prefix = start;
     if bytes.get(prefix) == Some(&b'b') && bytes.get(prefix + 1) == Some(&b'r') {
         prefix += 2;
@@ -4040,6 +4043,16 @@ mod tests {
         // field is the only executable code in the probe output.
         for quote in ["\"\"\"", "'''"] {
             let source = format!("f{quote}\n{{open(sys.argv[1], 'w')}}\n{quote}\n");
+            let findings = scan_path_traversal(&source);
+            assert_eq!(findings.len(), 1, "{findings:?}");
+            assert_eq!(findings[0].severity, "high");
+            assert_eq!(findings[0].line, 2);
+        }
+
+        // Either Python raw-f-string prefix order stays under Python string
+        // rules rather than Rust raw-string masking.
+        for prefix in ["fr", "rf"] {
+            let source = format!("import sys\n{prefix}\"{{open(sys.argv[1], 'w')}}\"\n");
             let findings = scan_path_traversal(&source);
             assert_eq!(findings.len(), 1, "{findings:?}");
             assert_eq!(findings[0].severity, "high");
