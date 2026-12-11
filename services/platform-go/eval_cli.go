@@ -550,11 +550,17 @@ type diffHunk struct {
 
 // diffHunks parses every hunk of a diff, keeping the old-side lines (context
 // and removed) so a hunk body can be indexed by file line. The excerpt is the
-// buggy revision, which is the side the diff removes from.
+// buggy revision, which is the side the diff removes from. File headers are
+// only skipped outside hunk bodies: inside one, a removed statement such as
+// "--counter;" renders as "---counter;" and counts as a removed line.
 func diffHunks(diff string) []diffHunk {
 	var hunks []diffHunk
 	var cur *diffHunk
 	for _, line := range strings.Split(diff, "\n") {
+		if strings.HasPrefix(line, "diff --git") {
+			cur = nil
+			continue
+		}
 		if strings.HasPrefix(line, "@@") {
 			cur = nil
 			if start, ok := hunkOldStart(line); ok {
@@ -568,9 +574,7 @@ func diffHunks(diff string) []diffHunk {
 		}
 		switch {
 		case strings.HasPrefix(line, "-"):
-			if !strings.HasPrefix(line, "---") {
-				cur.lines = append(cur.lines, line[1:])
-			}
+			cur.lines = append(cur.lines, line[1:])
 		case strings.HasPrefix(line, "+"), strings.HasPrefix(line, "\\"):
 		case strings.HasPrefix(line, " "):
 			cur.lines = append(cur.lines, line[1:])
@@ -611,20 +615,40 @@ func excerptStartLine(diff, excerpt string) (int, bool) {
 		return 0, false
 	}
 	needle := lines[first:]
-	run := replayExcerptRun
-	if len(needle) < run {
-		run = len(needle)
-	}
+	var starts []int
 	for _, h := range hunks {
-		for i := 0; i+run <= len(h.lines); i++ {
-			if !hunkMatches(h.lines[i:], needle, run) {
-				continue
-			}
-			if start := h.start + i - first; start > 0 {
-				return start, true
-			}
+		if start, ok := hunkExcerptStart(h, needle, first); ok {
+			starts = append(starts, start)
+		}
+	}
+	if len(starts) == 0 || starts[0] <= 0 {
+		return 0, false
+	}
+	for _, s := range starts[1:] {
+		if s != starts[0] {
 			return 0, false
 		}
+	}
+	return starts[0], true
+}
+
+// hunkExcerptStart returns the file line the excerpt starts at when every
+// excerpt line the hunk can hold matches, so a hunk sharing only a prefix
+// with the excerpt is not accepted on its first lines alone.
+func hunkExcerptStart(h diffHunk, needle []string, first int) (int, bool) {
+	for i := 0; i < len(h.lines); i++ {
+		avail := len(needle)
+		if rest := len(h.lines) - i; rest < avail {
+			avail = rest
+		}
+		if !hunkMatches(h.lines[i:], needle, avail) {
+			continue
+		}
+		start := h.start + i - first
+		if start <= 0 {
+			return 0, false
+		}
+		return start, true
 	}
 	return 0, false
 }
