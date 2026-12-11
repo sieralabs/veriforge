@@ -85,3 +85,52 @@ git push -u origin fix/bug-bank-rust-lane
 
 The replay numbers above come from the executed working tree, not from a
 committed revision.
+
+## PR #46 review round (2026-12-11, commit 2d1145c)
+
+CodeRabbit and Devin both flagged the replay matcher and the prompt; two
+distinct real defects, both fixed.
+
+- `eval_cli.go` matched a finding near any line the entry's diff removes, but
+  `ChangedLines()` counts in the hunk's pre-image while a recorded entry keeps
+  the reviewed head. When an earlier hunk shifts the numbering, a finding is
+  accepted at the stale base coordinate and rejected at the real one.
+  `ChangedLinesInExcerpt()` derives the removed lines from the hunk's new-side
+  counters when the entry records `StartLine` (the excerpt's revision), and
+  falls back to the pre-image only when it does not.
+- `ExcerptStartLine()` trusted a leading-excerpt match even when the hunk
+  itself sits inside a full-file excerpt, where the same lines occur twice and
+  the position proves nothing; such an excerpt now keeps its numbering from
+  line 1.
+- `model_adapter.py` prompt item (3a) asked the model to report unchecked
+  failures "reported as a successful empty result"; providers that return
+  error-free responses with partial data were excluded. It now names the
+  concrete outcomes: panic or abort, partial or empty result reported as
+  success, silently wrong value.
+
+Regression tests (fail on 2d1145c, pass after the fix):
+
+- `TestExcerptStartLineKeepsFullFileExcerptAtLineOne` (eval/store_test.go)
+- `TestReplayNumbersChangedLinesInExcerptRevision` (eval_cli_test.go)
+
+Checks: `go test ./eval/ -count=1` and the root `TestReplay*` run pass;
+`go test ./...` keeps the same 5 pre-existing environmental failures as the
+baseline; `python3 -m unittest discover -s tests` 134 OK.
+
+### Verification environment on this workspace
+
+- The worktree git config signs commits with `/root/.ssh/oddsay-signing`, which
+  the agent sandbox hides, so tests that build a git fixture fail with
+  `Couldn't load public key`. Run them with signing off:
+  `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false go test ./...`
+  GitHub Actions has no signing config, so CI is unaffected.
+- `TestPersistentStartupIgnoresUnremovableOrphan` needs a non-root user: the
+  directory it makes unremovable is removable by root, and this workspace runs
+  as uid 0, so it is the one test left red on this machine. GitHub Actions
+  runs as a non-root user, where the fixture holds.
+- The replay score could not be re-measured after the review fixes: the local
+  AI service on :8095 answers in about 3 ms with no findings because its model
+  backend is disabled. The fixes cannot move this dataset's verdicts in any
+  case: all 64 entries leave `file_context.start_line` unset, so
+  `ChangedLinesInExcerpt` falls through to `ChangedLines`, and the new
+  ambiguity guard changes no recovered start line (checked entry by entry).

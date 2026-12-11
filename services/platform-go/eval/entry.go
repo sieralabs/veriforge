@@ -95,7 +95,7 @@ func (e Entry) ExcerptStartLine() int {
 // hunk's old side before the recovered start line is trusted.
 const excerptMatchLines = 3
 
-var firstHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@`)
+var firstHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
 
 // recoveredExcerptStartLine reads the old-side start line of the first diff
 // hunk and reports it when the excerpt provably begins there. The excerpt is
@@ -143,12 +143,28 @@ func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
 	if start == 0 || len(oldSide) < excerptMatchLines {
 		return 0, false
 	}
-	for i := range oldSide {
-		if strings.TrimRight(lines[i], "\r") != strings.TrimRight(oldSide[i], "\r") {
-			return 0, false
-		}
+	if !sameLines(lines[:len(oldSide)], oldSide) {
+		return 0, false
+	}
+	// The hunk can also sit at its absolute position in the excerpt, as it
+	// does when a full-file excerpt repeats its opening lines there. The
+	// prefix then proves nothing about where the excerpt starts, so the
+	// excerpt keeps its numbering from line 1.
+	if start-1+len(oldSide) <= len(lines) && sameLines(lines[start-1:start-1+len(oldSide)], oldSide) {
+		return 0, false
 	}
 	return start, true
+}
+
+// sameLines reports whether two slices hold the same lines, ignoring the
+// carriage returns of a CRLF excerpt.
+func sameLines(a, b []string) bool {
+	for i := range b {
+		if strings.TrimRight(a[i], "\r") != strings.TrimRight(b[i], "\r") {
+			return false
+		}
+	}
+	return true
 }
 
 // ChangedLines returns the pre-image file lines the entry's diff marks as
@@ -177,6 +193,46 @@ func (e Entry) ChangedLines() []int {
 		case strings.HasPrefix(line, "\\"):
 		case strings.HasPrefix(line, "-"):
 			lines = append(lines, old)
+			old++
+		default:
+			old++
+		}
+	}
+	return lines
+}
+
+// ChangedLinesInExcerpt returns the removed lines in the revision the stored
+// excerpt was cut from. A recorded entry keeps the reviewed head, where a
+// removal sits at the new-side position its hunk's counters give; a seed
+// import keeps the pre-image, so the two agree unless an earlier hunk
+// shifted the numbering.
+func (e Entry) ChangedLinesInExcerpt() []int {
+	if e.FileContext.StartLine <= 0 {
+		return e.ChangedLines()
+	}
+	lines := make([]int, 0, 8)
+	old, shift := 0, 0
+	for _, line := range strings.Split(e.DiffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			lineNumber, err := strconv.Atoi(match[1])
+			if err != nil {
+				old = 0
+				continue
+			}
+			old, shift = lineNumber, 0
+			if newNumber, err := strconv.Atoi(match[2]); err == nil {
+				shift = newNumber - lineNumber
+			}
+			continue
+		}
+		if old == 0 {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "+"):
+		case strings.HasPrefix(line, "\\"):
+		case strings.HasPrefix(line, "-"):
+			lines = append(lines, old+shift)
 			old++
 		default:
 			old++

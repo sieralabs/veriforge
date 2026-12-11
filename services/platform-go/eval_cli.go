@@ -510,7 +510,7 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 	}
 	targets := []int{line}
 	if line != 0 {
-		targets = append(targets, entry.ChangedLines()...)
+		targets = append(targets, entry.ChangedLinesInExcerpt()...)
 	}
 	for _, f := range findings {
 		if !sameReviewFile(f.File, entry.FileContext.Path) {

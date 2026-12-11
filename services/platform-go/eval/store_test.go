@@ -257,3 +257,30 @@ func TestChangedLinesWithoutDiffIsEmpty(t *testing.T) {
 		t.Fatalf("ChangedLines() = %v; want empty", got)
 	}
 }
+
+func TestExcerptStartLineKeepsFullFileExcerptAtLineOne(t *testing.T) {
+	// A full-file excerpt can repeat its opening lines where the first hunk
+	// sits further down the file, so the prefix match alone does not say where
+	// the excerpt starts and the excerpt keeps its numbering from line 1.
+	oldSide := []string{
+		"    handle(&readme_path)?",
+		"    let entries = walk(&readme_path)",
+		"    Ok(entries)",
+	}
+	lines := append([]string{}, oldSide...)
+	for i := 0; i < 96; i++ {
+		lines = append(lines, "    let total = count(entries)")
+	}
+	lines = append(lines, oldSide...)
+	lines = append(lines, "    let total = count(entries)", "    Ok(total)")
+	entry := Entry{
+		DiffHunk: "@@ -100,4 +100,5 @@\n" +
+			" " + oldSide[0] + "\n" + " " + oldSide[1] + "\n" + " " + oldSide[2] + "\n" +
+			"+    let total = count(entries)\n" +
+			"     Ok(total)\n",
+		FileContext: FileContext{Excerpt: strings.Join(lines, "\n") + "\n"},
+	}
+	if got := entry.ExcerptStartLine(); got != 1 {
+		t.Fatalf("ExcerptStartLine() = %d; want 1 (the hunk repeats the excerpt's opening lines)", got)
+	}
+}

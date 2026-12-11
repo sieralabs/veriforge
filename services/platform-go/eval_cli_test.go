@@ -789,3 +789,73 @@ func TestReplayReportTightensExistingFileMode(t *testing.T) {
 		t.Fatalf("report mode = %o; want 600 (a reused report path must not keep a looser mode)", info.Mode().Perm())
 	}
 }
+
+func TestReplayNumbersChangedLinesInExcerptRevision(t *testing.T) {
+	// A recorded entry keeps the reviewed head: its hunk starts at head line
+	// 106 while the removal it carries is base line 100, so the removal sits
+	// at head line 106. A finding there is a hit, and a finding still quoting
+	// the stale base coordinate is not.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		line := 7 // excerpt line 7 = head line 106 at start_line 100
+		if strings.Contains(job.JobID, "stale") {
+			line = 1 // excerpt line 1 = stale base line 100
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
+			"findings": []any{map[string]any{
+				"severity": "high", "file": "tool/main.go", "line": line,
+				"title": "dummy defect", "evidence": "e", "validated": false,
+			}},
+		})
+	}))
+	t.Cleanup(server.Close)
+
+	hunk := "@@ -100,20 +106,20 @@\n" +
+		"-    handle(&readme_path)?\n" +
+		"+    handle(&readme_entry)?\n" +
+		strings.Repeat("    context\n", 19)
+	datasetDir := t.TempDir()
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"vb-replay-head", "vb-replay-stale"} {
+		entry := cliEntry(id)
+		entry.Status = eval.StatusConfirmed
+		entry.ConfirmedAt = &time.Time{}
+		entry.ConfirmedBy = "test"
+		entry.DiffHunk = hunk
+		entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 100}
+		entry.ComparatorFinding.Line = 118
+		if err := store.Put(entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report ReplayReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	verdicts := map[string]string{}
+	for _, verdict := range report.Entries {
+		verdicts[verdict.ID] = verdict.Verdict
+	}
+	if verdicts["vb-replay-head"] != ReplayVerdictCaught {
+		t.Fatalf("head-coordinate entry verdict = %q; want caught (base line 100 is head line 106)", verdicts["vb-replay-head"])
+	}
+	if verdicts["vb-replay-stale"] != ReplayVerdictMissed {
+		t.Fatalf("stale-coordinate entry verdict = %q; want missed (nothing sits at base line 100 in the head excerpt)", verdicts["vb-replay-stale"])
+	}
+}
