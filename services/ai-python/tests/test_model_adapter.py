@@ -352,5 +352,41 @@ class ModelAdapterTests(unittest.TestCase):
         self.assertFalse(ctx.exception.retryable)
 
 
+class ReviewPromptCoverageTests(unittest.TestCase):
+    """The system prompt must teach the defect classes the replay scores."""
+
+    def system_prompt(self):
+        captured = []
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(JOB)
+        body = json.loads(captured[0].data.decode("utf-8"))
+        return body["messages"][0]["content"]
+
+    def test_prompt_covers_discarded_error_sites(self):
+        prompt = self.system_prompt()
+        for phrase in ("os.Open", "io.ReadAll", "fmt.Fprintf", "discarded error"):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_covers_untrusted_terminal_output(self):
+        prompt = self.system_prompt()
+        for phrase in ("stdout/stderr", "control characters", "HTML"):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_covers_measurement_semantics(self):
+        prompt = self.system_prompt()
+        for phrase in ("bytes vs runes", "trailing newline"):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_covers_aggregation_and_empty_input(self):
+        prompt = self.system_prompt()
+        for phrase in ("TrimSpace", "case variants", "empty collection"):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_covers_exit_status_contract(self):
+        prompt = self.system_prompt()
+        self.assertIn("--help must exit 0", prompt)
+
+
 if __name__ == "__main__":
     unittest.main()
