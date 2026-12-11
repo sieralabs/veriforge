@@ -559,6 +559,34 @@ func TestSeedExcerptLinesAttributesHunksToFiles(t *testing.T) {
 	}
 }
 
+func TestSeedExcerptLinesDecodesQuotedPaths(t *testing.T) {
+	// Git quotes paths that are not plain ASCII and escapes them C-style, so
+	// the header reads +++ "b/tool/caf\303\251.go".
+	const quoted = `"b/tool/caf\303\251.go"`
+	const want = "tool/café.go"
+	diff := `diff --git "a/tool/caf\303\251.go" ` + quoted + "\n" +
+		`--- "a/tool/caf\303\251.go"` + "\n" +
+		"+++ " + quoted + "\n" +
+		"@@ -10,2 +10,2 @@\n" +
+		" keep\n" +
+		"-old\n" +
+		"+new\n"
+	mapped, changed, ok := seedExcerptLines(diff, "keep\nold")
+	if !ok {
+		t.Fatal("seedExcerptLines = not ok; want a mapping")
+	}
+	if mapped[1].file != want {
+		t.Fatalf("mapped[1].file = %q; want %q", mapped[1].file, want)
+	}
+	if changed[0].file != want {
+		t.Fatalf("changed[0].file = %q; want %q", changed[0].file, want)
+	}
+	findings := []ReviewFinding{{File: want, Line: 2, Title: "quoted"}}
+	if _, matched := matchSeedFinding(findings, want, mapped, changed); !matched {
+		t.Fatal("finding on the quoted non-ASCII path did not match; want credit")
+	}
+}
+
 func TestMatchSeedFindingRejectsCompanionFileHunk(t *testing.T) {
 	const excerpt = "keep\noldMain\nkeepTest\noldTest"
 	diff := "diff --git a/tool/main.go b/tool/main.go\n" +

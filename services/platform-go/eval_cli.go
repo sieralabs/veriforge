@@ -591,6 +591,12 @@ func diffFileHeader(raw string) (string, bool) {
 		return path, path != ""
 	case strings.HasPrefix(raw, "diff --git "):
 		rest := strings.TrimPrefix(raw, "diff --git ")
+		// A quoted header separates the two paths with `" "`, and a quoted
+		// path can itself contain spaces, so split on the last separator.
+		if i := strings.LastIndex(rest, `" "`); i >= 0 {
+			path := cleanDiffPath(rest[i+2:])
+			return path, path != ""
+		}
 		if i := strings.LastIndex(rest, " b/"); i >= 0 {
 			path := cleanDiffPath(rest[i+1:])
 			return path, path != ""
@@ -600,11 +606,15 @@ func diffFileHeader(raw string) (string, bool) {
 }
 
 // cleanDiffPath drops the a/ or b/ prefix and any trailing timestamp from a
-// diff header path.
+// diff header path, decoding the C-style quoting Git applies to paths with
+// non-ASCII or special characters (+++ "b/tool/caf\303\251.go").
 func cleanDiffPath(path string) string {
 	path = strings.TrimSpace(path)
 	if i := strings.IndexByte(path, '\t'); i >= 0 {
 		path = path[:i]
+	}
+	if decoded, ok := unquoteDiffPath(path); ok {
+		path = decoded
 	}
 	if path == "/dev/null" {
 		return ""
@@ -612,6 +622,20 @@ func cleanDiffPath(path string) string {
 	path = strings.TrimPrefix(path, "a/")
 	path = strings.TrimPrefix(path, "b/")
 	return path
+}
+
+// unquoteDiffPath decodes the quoted form Git uses for paths that are not
+// plain ASCII. The escapes are Go's (\303 octal, \" and \\), so Unquote reads
+// them directly.
+func unquoteDiffPath(path string) (string, bool) {
+	if len(path) < 2 || path[0] != '"' || path[len(path)-1] != '"' {
+		return "", false
+	}
+	decoded, err := strconv.Unquote(path)
+	if err != nil {
+		return "", false
+	}
+	return decoded, true
 }
 
 // matchSeedFinding checks a seed fixture's findings against the lines its fix
