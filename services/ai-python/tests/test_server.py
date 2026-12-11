@@ -9,6 +9,7 @@ from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
+from review_pipeline import MAX_TIMEOUT_SECONDS
 from server import Handler, MAX_BODY_BYTES, RequestTimeoutHTTPServer, validate_review_job
 
 
@@ -560,6 +561,20 @@ class PipelineBudgetTests(unittest.TestCase):
         # queue.Queue.get(timeout=inf) raises OverflowError, so an unbounded
         # provider setting must not become the review wait.
         self.assertTrue(math.isfinite(pipeline.config.timeout_seconds))
+
+    def test_pipeline_budget_is_capped_for_a_huge_provider_timeout(self):
+        class HugeAdapter:
+            request_timeout_seconds = 10**9
+
+            def review(self, job):  # pragma: no cover - never called
+                return []
+
+        with mock.patch("server.build_adapter_from_env", return_value=HugeAdapter()):
+            from server import _build_pipeline
+
+            pipeline = _build_pipeline()
+        # A huge but finite value is still outside CPython's timed-wait range.
+        self.assertEqual(pipeline.config.timeout_seconds, MAX_TIMEOUT_SECONDS)
 
 
 if __name__ == "__main__":

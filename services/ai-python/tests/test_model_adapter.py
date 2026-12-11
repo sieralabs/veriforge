@@ -77,6 +77,13 @@ class ModelAdapterTests(unittest.TestCase):
                 config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": raw})
                 self.assertEqual(config.timeout_seconds, DEFAULT_TIMEOUT_SECONDS)
 
+    def test_env_timeout_above_the_operational_maximum_falls_back_to_the_default(self):
+        from model_adapter import DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ModelConfig
+
+        raw = str(MAX_TIMEOUT_SECONDS + 60)
+        config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": raw})
+        self.assertEqual(config.timeout_seconds, DEFAULT_TIMEOUT_SECONDS)
+
     def test_disabled_without_api_key(self):
         self.assertIsNone(build_adapter_from_env({}))
         with self.assertRaises(ValueError):

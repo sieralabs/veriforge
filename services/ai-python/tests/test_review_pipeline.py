@@ -3,6 +3,7 @@ import time
 import unittest
 
 from review_pipeline import (
+    MAX_TIMEOUT_SECONDS,
     ModelAdapterError,
     PipelineConfig,
     ReviewPipeline,
@@ -32,6 +33,11 @@ class ReviewPipelineTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     PipelineConfig(timeout_seconds=value)
+
+    def test_timeout_above_the_operational_maximum_is_rejected(self):
+        with self.assertRaises(ValueError):
+            PipelineConfig(timeout_seconds=MAX_TIMEOUT_SECONDS + 1)
+        self.assertEqual(PipelineConfig(timeout_seconds=MAX_TIMEOUT_SECONDS).timeout_seconds, MAX_TIMEOUT_SECONDS)
 
     def test_success_is_review_result_contract_compatible(self):
         result = ReviewPipeline(CountingAdapter()).run(JOB)

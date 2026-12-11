@@ -10,6 +10,12 @@ import threading
 from collections.abc import Mapping
 from typing import Any, Protocol
 
+# One provider attempt may not wait longer than an hour. Beyond that the value
+# stops describing an operational timeout, and CPython cannot represent very
+# large timed waits at all, so a misconfiguration would fail the review instead
+# of bounding it.
+MAX_TIMEOUT_SECONDS = 3600.0
+
 
 class ReviewModelAdapter(Protocol):
     # Adapters that perform blocking network I/O expose the socket timeout
@@ -57,6 +63,8 @@ class PipelineConfig:
     def __post_init__(self) -> None:
         if not (self.timeout_seconds > 0 and math.isfinite(self.timeout_seconds)):
             raise ValueError("timeout_seconds must be positive and finite")
+        if self.timeout_seconds > MAX_TIMEOUT_SECONDS:
+            raise ValueError("timeout_seconds must be at most one hour")
         if self.max_retries < 0 or self.max_retries > 3:
             raise ValueError("max_retries must be between 0 and 3")
 
