@@ -142,9 +142,12 @@ func workerHTTPTimeoutFromEnv() time.Duration {
 // derivedWorkerHTTPTimeout is the worst case one analyze call can take: the AI
 // service runs two provider attempts (max_retries=1), each inside a pipeline
 // budget of the provider socket timeout plus 30s of headroom (server.py), plus
-// 30s for transport. It reads the same VERIFORGE_AI_MODEL_TIMEOUT_SECONDS the
-// AI service reads, so both sides move together when the provider budget
-// changes.
+// 30s for transport. Each attempt is also floored at 150s, the AI pipeline's
+// own per-attempt minimum: a very small provider budget still leaves the
+// service free to spend up to 150s per attempt, so the worker deadline must
+// not shrink below two of those. It reads the same
+// VERIFORGE_AI_MODEL_TIMEOUT_SECONDS the AI service reads, so both sides move
+// together when the provider budget changes.
 func derivedWorkerHTTPTimeout() time.Duration {
 	provider := defaultAIProviderTimeout
 	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS")); raw != "" {
@@ -152,8 +155,16 @@ func derivedWorkerHTTPTimeout() time.Duration {
 			provider = time.Duration(seconds * float64(time.Second))
 		}
 	}
-	return 2*(provider+30*time.Second) + 30*time.Second
+	attempt := provider + 30*time.Second
+	if attempt < aiMinAttemptBudget {
+		attempt = aiMinAttemptBudget
+	}
+	return 2*attempt + 30*time.Second
 }
+
+// aiMinAttemptBudget mirrors the AI service's per-attempt floor
+// (max(150.0, provider + 30.0) in server.py).
+const aiMinAttemptBudget = 150 * time.Second
 
 // newReviewWorkerFromEnv builds the production worker from the environment.
 func newReviewWorkerFromEnv(o *Orchestrator) *reviewWorker {

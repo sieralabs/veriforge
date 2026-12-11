@@ -736,6 +736,9 @@ func TestReviewWorkerCompletesSlowProviderResponse(t *testing.T) {
 }
 
 func TestDefaultWorkerTimeoutCoversAIBudgets(t *testing.T) {
+	// An inherited provider budget must not move this test's expectation:
+	// it pins the defaults of both sides.
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "")
 	// AI service: server.py keeps its pipeline timeout 30s above the
 	// provider socket timeout (DEFAULT_TIMEOUT_SECONDS = 300s in
 	// model_adapter.py) with one retry, so two 330-second attempts must
@@ -1434,5 +1437,11 @@ func TestWorkerTimeoutCoversTheProviderBudget(t *testing.T) {
 	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "400")
 	if got := workerHTTPTimeoutFromEnv(); got != 890*time.Second {
 		t.Fatalf("provider timeout 400s gives %s; want 2*(400+30)+30 = 890s", got)
+	}
+	// server.py floors each attempt at 150s, so a tiny provider budget still
+	// leaves two 150-second attempts to cover: 2*150+30 = 330s.
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "1")
+	if got := workerHTTPTimeoutFromEnv(); got != 330*time.Second {
+		t.Fatalf("provider timeout 1s gives %s; want the 150s per-attempt floor: 330s", got)
 	}
 }

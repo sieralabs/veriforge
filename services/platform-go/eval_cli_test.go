@@ -1043,6 +1043,57 @@ func TestReplaySeedMapRequiresAThreeLineRun(t *testing.T) {
 	}
 }
 
+func TestReplayTrustsSplicedMapWithoutLinearStart(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-spliced-no-start")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	// The first hunk holds the excerpt's head but diverges on its fourth
+	// line, so no single offset can place the excerpt; the continuation in
+	// the second hunk is reachable through the per-line map alone.
+	entry.DiffHunk = "@@ -10,4 +10,4 @@\n x\n y\n z\n q\n" +
+		"@@ -500,8 +500,8 @@\n w\n a\n b\n-ccc\n+ddd\n e\n f\n g\n h"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "x\ny\nz\nw\na\nb\nccc\ne\nf\ng\nh"}
+	entry.ComparatorFinding.Line = 503
+	if got := replayStartLine(entry); got != 0 {
+		t.Fatalf("a spliced excerpt with a divergent first fragment has no linear start, got %d", got)
+	}
+	lineMap, changed, spans := seedExcerptLineMapSpans(entry.DiffHunk, entry.FileContext.Excerpt)
+	if spans != 2 {
+		t.Fatalf("map spans = %d; want 2 hunks", spans)
+	}
+	if got := lineMap[6]; got != 503 || !changed[503] {
+		t.Fatalf("excerpt line 7 = %d changed=%v; want file line 503 marked changed", got, changed[503])
+	}
+
+	onRemovedLine := []ReviewFinding{{File: "ts-tool/main.ts", Line: 7, Severity: "high", Title: "dropped validation"}}
+	if _, ok := matchFinding(onRemovedLine, entry); !ok {
+		t.Fatal("a map spanning two hunks must be trusted even when the excerpt has no linear start")
+	}
+	unmapped := []ReviewFinding{{File: "ts-tool/main.ts", Line: 19, Severity: "medium", Title: "past the excerpt"}}
+	if _, ok := matchFinding(unmapped, entry); ok {
+		t.Fatal("a finding past the excerpt's last mapped line must miss")
+	}
+}
+
+func TestReplayExcerptStartIgnoresTerminalNewline(t *testing.T) {
+	// The pipeline's excerpt ends with a newline; the empty element it leaves
+	// after Split must not count towards the run a hunk has to hold.
+	diff := "@@ -80,3 +80,4 @@\n import os\n+import sys\n def main():\n     pass"
+	start, ok := excerptStartLine(diff, "import os\ndef main():\n")
+	if !ok || start != 80 {
+		t.Fatalf("start = %d (ok=%v); want 80 with the terminal newline ignored", start, ok)
+	}
+}
+
+func TestReplayHunkStartRejectsOneLineShortExcerpt(t *testing.T) {
+	// need = min(replayExcerptRun, total) must still be two for a two-line
+	// excerpt: a hunk holding one of its lines cannot place it.
+	hunk := diffHunk{start: 80, lines: []string{"import os"}}
+	if start, ok := hunkExcerptStart(hunk, []string{"import os", "import sys"}, 0, 2); ok {
+		t.Fatalf("a one-line hunk placed a two-line excerpt at %d; want rejection", start)
+	}
+}
+
 func TestReplayHunkStartIgnoresShortSuffixCoincidence(t *testing.T) {
 	hunk := diffHunk{start: 80, lines: []string{"import os"}}
 	if start, ok := hunkExcerptStart(hunk, []string{"import os"}, 3, 4); ok {

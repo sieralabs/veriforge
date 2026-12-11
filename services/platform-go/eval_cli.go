@@ -512,11 +512,12 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 	}
 	var lineMap map[int]int
 	var changed map[int]bool
+	spans := 0
 	// The map is only for imported fixtures, which have no start line. An
 	// explicit start line already places the excerpt in file coordinates,
 	// and applying the hunk map on top would translate it twice.
 	if entry.Kind == eval.KindSeedFixture && entry.FileContext.StartLine <= 0 {
-		lineMap, changed = seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt)
+		lineMap, changed, spans = seedExcerptLineMapSpans(entry.DiffHunk, entry.FileContext.Excerpt)
 	}
 	matched := eval.Finding{}
 	for _, f := range findings {
@@ -530,8 +531,10 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		// A spliced excerpt has one offset only for its first fragment, so a
 		// line the map places is compared at its mapped coordinate and never
 		// at the linear estimate: the linear estimate can sit near the defect
-		// while the mapped line is in another hunk entirely.
-		if start > 0 && lineMap != nil && f.Line > 0 {
+		// while the mapped line is in another hunk entirely. A map covering
+		// two or more hunks is always trusted, even when the excerpt has no
+		// linear start line: the linear estimate would place it at line one.
+		if (start > 0 || spans > 1) && lineMap != nil && f.Line > 0 {
 			if mapped, ok := lineMap[f.Line-1]; ok {
 				if nearChangedLine(mapped, changed, line) {
 					return matched, true
@@ -722,9 +725,17 @@ const seedLineMapRun = 3
 // guessing. The second return value holds the absolute old-side lines the
 // diff changes, so a finding anywhere the fix touched can count.
 func seedExcerptLineMap(diff, excerpt string) (map[int]int, map[int]bool) {
+	lineMap, changed, _ := seedExcerptLineMapSpans(diff, excerpt)
+	return lineMap, changed
+}
+
+// seedExcerptLineMapSpans is seedExcerptLineMap plus the number of hunks that
+// contributed a mapped run, which tells a spliced excerpt (two or more hunks)
+// from one that merely repeated itself inside a single hunk.
+func seedExcerptLineMapSpans(diff, excerpt string) (map[int]int, map[int]bool, int) {
 	hunks := diffHunks(diff)
 	if len(hunks) == 0 {
-		return nil, nil
+		return nil, nil, 0
 	}
 	lines := strings.Split(excerpt, "\n")
 	if n := len(lines); n > 1 && lines[n-1] == "" {
@@ -738,6 +749,7 @@ func seedExcerptLineMap(diff, excerpt string) (map[int]int, map[int]bool) {
 	}
 	lineMap := map[int]int{}
 	cursor := 0
+	spans := 0
 	run := seedLineMapRun
 	if len(lines) < run {
 		run = len(lines)
@@ -768,11 +780,12 @@ func seedExcerptLineMap(diff, excerpt string) (map[int]int, map[int]bool) {
 			lineMap[cursor+k] = h.start + at + k
 		}
 		cursor += matched
+		spans++
 	}
 	if len(lineMap) == 0 {
-		return nil, nil
+		return nil, nil, 0
 	}
-	return lineMap, changed
+	return lineMap, changed, spans
 }
 
 // replayExcerptRun is how many excerpt lines a hunk must hold before its
