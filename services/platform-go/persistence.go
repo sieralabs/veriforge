@@ -636,6 +636,11 @@ func unlockLifecycleDirectory(lock *os.File) {
 // snapshot replacement is durable. Temporary files and a legacy sidecar
 // owned by this migration are never referenced by a schema-3 snapshot and
 // are removed too.
+// removeContentsEntry discards one unreferenced excerpt. It is a variable so a
+// test can substitute a failing implementation and exercise the best-effort
+// path without depending on permission bits, which root ignores.
+var removeContentsEntry = os.Remove
+
 func (s *fileLifecycleStore) cleanupContentsLocked(referenced map[string]bool) error {
 	var firstErr error
 	remember := func(err error) {
@@ -652,7 +657,7 @@ func (s *fileLifecycleStore) cleanupContentsLocked(referenced map[string]bool) e
 			if entry.IsDir() || referenced[entry.Name()] {
 				continue
 			}
-			if err := os.Remove(filepath.Join(s.contentsDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := removeContentsEntry(filepath.Join(s.contentsDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
 				remember(fmt.Errorf("remove unreferenced lifecycle contents entry: %w", err))
 			}
 		}

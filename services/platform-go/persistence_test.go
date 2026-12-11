@@ -1272,6 +1272,15 @@ func TestPersistentStartupCleanupWaitsForSnapshotDirectorySync(t *testing.T) {
 }
 
 func TestPersistentStartupIgnoresUnremovableOrphan(t *testing.T) {
+	// Exercise the best-effort path by making the removal itself fail, instead
+	// of relying on a 0500 directory: root ignores mode bits, so the earlier
+	// premise held only for non-root runs.
+	original := removeContentsEntry
+	removeContentsEntry = func(name string) error {
+		return &os.PathError{Op: "remove", Path: name, Err: os.ErrPermission}
+	}
+	t.Cleanup(func() { removeContentsEntry = original })
+
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
 	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
@@ -1286,10 +1295,6 @@ func TestPersistentStartupIgnoresUnremovableOrphan(t *testing.T) {
 	if err := os.WriteFile(orphan, []byte(`{"orphan":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(o.store.contentsDir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chmod(o.store.contentsDir, 0o700)
 
 	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 	if err != nil {

@@ -192,3 +192,59 @@ entry when a change affects how the system is run, evaluated, or operated.
   `TestPersistentStartupIgnoresUnremovableOrphan`,
   `python3 -m unittest discover -s tests` 142 tests OK.
 - Rollback: revert this commit; matcher and tests only.
+
+## 2026-12-11 — PR #49 review follow-up 6: placement must be proven, not inferred
+
+- CodeRabbit on `4c519d8` (minor, functional correctness, two threads): the
+  first-line reading from follow-up 5 accepted placement evidence that does
+  not prove it. `seedExcerptStartsAtFirstLine` now requires one thing, and
+  only one: every excerpt line is mapped, one after another, from file line 1
+  in the entry's own file (`len(mapped) == lines` and `mapped[i] == i+1`).
+  - A map that jumps is not first-line numbering: it rejects a map that
+    leaves the file or crosses into another one (`vb-import-ts-02` maps 4
+    then 71), and a spliced excerpt whose separator is a blank or a
+    whitespace-only line, because the placeholder is not a file line.
+  - A first hunk that starts at line 1 is not evidence of placement. The
+    previous fallback read a zero `start_line` as first-line coordinates when
+    the map placed nothing and the first hunk began at line 1, so a stale
+    excerpt was compared against the comparator window and could match a line
+    it never covered. That branch is gone: without a map that places it, zero
+    keeps meaning "not provided", so the finding stays on the hunk-map path.
+    An explicit `StartLine` (1 or more) still locates the excerpt and still
+    selects the comparator window.
+  `TestSeedExcerptStartsAtFirstLineRejectsSplicedMap` and
+  `TestSeedExcerptStartsAtFirstLineRejectsWhitespaceSpliceSeparator` fail on
+  `4c519d8`. `TestMatchFindingTreatsUnplaceableExcerptAsUnnumbered` replaces
+  `TestMatchFindingTreatsUnplaceableFirstLineExcerptAsLocated` and fails on
+  `4c519d8` as well: it asserts the removed fallback no longer matches, and
+  that `StartLine` 1 on the same entry still does.
+- Score: 57/58 unchanged (58 replayed, 57 caught, 0 errored; Go 21/21,
+  Python 8/8, TypeScript 19/19, Rust 9/10; seed entries 29/30). The one miss
+  is the standing `vb-import-rs-05`. The run used four dataset shards
+  (`/tmp/vf-shard-r9/s1..s4`, 14-16 entries each) replayed in parallel against
+  the local service and merged into `.replay-round9.json`, so no entry was
+  caught only through the removed first-hunk branch. A probe over all 58
+  confirmed entries found exactly one whose verdict path changes through the
+  map branch, `vb-import-ts-02` (map 4→71, spliced), and a
+  one-entry replay of it under this tree still catches it through the hunk
+  map (`Unchecked n.nodes before .length access`), so no entry changes
+  classification.
+- Checks: matcher and path tests pass, `gofmt -l` lists nothing,
+  `go vet ./...` clean, `go build` ok, `go test ./eval ./internal/review` ok,
+  `go test ./...` all three packages ok,
+  `python3 -m unittest discover -s tests` 142 tests OK.
+- `TestPersistentStartupIgnoresUnremovableOrphan` no longer depends on a 0500
+  directory: `cleanupContentsLocked` removes through a `removeContentsEntry`
+  variable the test replaces with a failing call, so the best-effort path is
+  asserted for any uid, root included. Assertions unchanged.
+- Design record: `docs/adr/0001-seed-excerpt-placement.md` compares the three
+  readings of a zero `start_line` (explicit only, first-hunk inference,
+  proven placement), records the proof requirement chosen here and why the
+  failure direction is a miss rather than a false positive.
+- Rollback: revert this commit; matcher, tests and this section only.
+- Follow-up (architecture finding on `4c519d8`, not changed here): longer
+  attempts hold ai-python request slots longer, because the slot is acquired
+  before the attempt and released when the handler exits. The 32-slot
+  semaphore (`server.py:235`) and the separate health path bound the exposure;
+  reserving analysis capacity per caller is a pre-existing design question
+  that this PR does not change.

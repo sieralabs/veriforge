@@ -641,53 +641,36 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, b
 
 // seedExcerptStartsAtFirstLine reports whether a zero StartLine is the
 // dataset contract's "numbered from the file's first line", which it defines
-// as the same thing as StartLine 1. Only a contiguous excerpt that the hunk
-// map places at file line 1 qualifies; a spliced excerpt with blank
-// separators is not located, so zero keeps meaning "not provided" for it.
+// as the same thing as StartLine 1. Only an excerpt whose numbering is its
+// file numbering qualifies: the hunk map places every line one after another
+// from file line 1. An excerpt the map cannot place has no coordinates, so
+// zero keeps meaning "not provided" for it.
 func seedExcerptStartsAtFirstLine(entry eval.Entry) bool {
 	excerpt := entry.FileContext.Excerpt
 	if excerpt == "" {
 		return false
 	}
+	excerptLines := strings.Split(strings.TrimSuffix(excerpt, "\n"), "\n")
 	mapped, _, ok := seedExcerptLines(entry.DiffHunk, excerpt)
 	if ok && len(mapped) > 0 {
-		if mapped[0].line != 1 {
+		// The map has to place every excerpt line, one after another from the
+		// file's first line: a partial map, a spliced one whose positions jump,
+		// or one that crosses into another file leaves the excerpt unnumbered,
+		// so the hunk map stays its only placement.
+		if len(mapped) != len(excerptLines) {
 			return false
 		}
-		for _, line := range mapped {
-			if line.line == 0 {
+		for i, line := range mapped {
+			if line.line != i+1 || (line.file != "" && !sameReviewFile(line.file, entry.FileContext.Path)) {
 				return false
 			}
 		}
 		return true
 	}
-	// The hunk could not place the excerpt, so shape and the first hunk's
-	// start are the only evidence left that it is numbered from line 1. A
-	// spliced excerpt keeps zero meaning "not provided" either way.
-	if strings.Contains(excerpt, "\n\n") {
-		return false
-	}
-	return firstHunkOldStart(entry.DiffHunk) == 1
-}
-
-// firstHunkOldStart returns the old-file start line of the first hunk header,
-// or 0 when the diff has none.
-func firstHunkOldStart(diffHunk string) int {
-	for _, raw := range strings.Split(diffHunk, "\n") {
-		if !strings.HasPrefix(raw, "@@ ") {
-			continue
-		}
-		m := diffHunkHeader.FindStringSubmatch(raw)
-		if m == nil {
-			return 0
-		}
-		start, err := strconv.Atoi(m[1])
-		if err != nil {
-			return 0
-		}
-		return start
-	}
-	return 0
+	// The map placed nothing, so there is no evidence the excerpt's numbering
+	// is the file's, whatever the first hunk's start says: only an explicit
+	// StartLine may locate it.
+	return false
 }
 
 // diffHeaderPath reads the file a unidiff header line names: the b/ side of a

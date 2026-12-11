@@ -1240,10 +1240,12 @@ func TestMatchFindingTreatsFirstLineCoordinatesAlike(t *testing.T) {
 	}
 }
 
-func TestMatchFindingTreatsUnplaceableFirstLineExcerptAsLocated(t *testing.T) {
-	// The hunk text does not align with the excerpt, so the map cannot place
-	// it. The excerpt is still contiguous and the diff starts at file line 1,
-	// which the contract reads as StartLine 0 or 1: coordinates apply.
+func TestMatchFindingTreatsUnplaceableExcerptAsUnnumbered(t *testing.T) {
+	// The hunk text does not align with the excerpt, so nothing places it. A
+	// first hunk that starts at line 1 is not evidence that the excerpt's own
+	// numbering is file numbering: a stale excerpt would then be compared
+	// against the comparator window and match a line it never covered. Only a
+	// map that places the excerpt, or an explicit StartLine, may do that.
 	diff := strings.Join([]string{
 		"diff --git a/svc/first.go b/svc/first.go",
 		"--- a/svc/first.go",
@@ -1252,6 +1254,10 @@ func TestMatchFindingTreatsUnplaceableFirstLineExcerptAsLocated(t *testing.T) {
 		"-alpha := 1",
 		"+alpha := 2",
 		" beta := 3",
+		"@@ -50,2 +50,2 @@",
+		"-gamma := 5",
+		"+gamma := 6",
+		" delta := 7",
 	}, "\n")
 
 	entry := cliEntry("vb-seed-first-line-unplaced")
@@ -1260,12 +1266,90 @@ func TestMatchFindingTreatsUnplaceableFirstLineExcerptAsLocated(t *testing.T) {
 	entry.FileContext = eval.FileContext{Path: "svc/first.go", Excerpt: "oldA\noldB", StartLine: 0}
 	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/first.go", Line: 1, Text: "first subject"}
 
-	near := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 1, Title: "first", Evidence: "oldA"}
-	if _, ok := matchFinding([]ReviewFinding{near}, entry); !ok {
-		t.Fatal("a zero-valued contiguous first-line excerpt must match through its coordinates even when the hunk cannot place it")
+	if seedExcerptStartsAtFirstLine(entry) {
+		t.Fatal("an excerpt nothing places must not read as first-line coordinates")
 	}
-	far := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 9, Title: "first", Evidence: "oldB"}
-	if _, ok := matchFinding([]ReviewFinding{far}, entry); ok {
-		t.Fatal("a finding nine lines away is outside the replay window and must stay a miss")
+	near := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 2, Title: "first", Evidence: "oldA"}
+	if _, ok := matchFinding([]ReviewFinding{near}, entry); ok {
+		t.Fatal("an unplaceable excerpt must not match through the comparator window")
+	}
+	// StartLine 1 is the explicit form of the same coordinates and still places
+	// the excerpt, so the comparator window applies there.
+	located := entry
+	located.FileContext.StartLine = 1
+	if _, ok := matchFinding([]ReviewFinding{near}, located); !ok {
+		t.Fatal("an explicit StartLine 1 must still place the excerpt")
+	}
+}
+
+func TestSeedExcerptStartsAtFirstLineRejectsSplicedMap(t *testing.T) {
+	// Both excerpt lines map, but to file lines 1 and 80: the excerpt was cut
+	// from two places, so its own numbering is not the file's. Treating zero
+	// as first-line coordinates would compare the comparator line with line 80
+	// and lose the finding the hunk map places correctly.
+	diff := strings.Join([]string{
+		"diff --git a/svc/first.go b/svc/first.go",
+		"--- a/svc/first.go",
+		"+++ b/svc/first.go",
+		"@@ -1,1 +1,1 @@",
+		"-oldA",
+		"+newA",
+		"@@ -80,1 +80,1 @@",
+		"-oldB",
+		"+newB",
+	}, "\n")
+
+	entry := cliEntry("vb-seed-spliced-map")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/first.go", Excerpt: "oldA\noldB", StartLine: 0}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/first.go", Line: 1, Text: "spliced"}
+
+	if seedExcerptStartsAtFirstLine(entry) {
+		t.Fatal("a map that jumps from line 1 to line 80 must not read as first-line coordinates")
+	}
+	// The map still places the second excerpt line at file line 80, so a
+	// finding there keeps matching through the hunk map.
+	placed := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 2, Title: "spliced", Evidence: "oldB"}
+	if _, ok := matchFinding([]ReviewFinding{placed}, entry); !ok {
+		t.Fatal("a finding the hunk map places inside a changed region must still match")
+	}
+	// Line 3 is inside the comparator window around the first hunk start but
+	// outside the excerpt, so only the rejected first-line reading reaches it.
+	wrong := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 3, Title: "spliced", Evidence: "oldA"}
+	if _, ok := matchFinding([]ReviewFinding{wrong}, entry); ok {
+		t.Fatal("a spliced excerpt must not lend its coordinates to a line it does not cover")
+	}
+}
+
+func TestSeedExcerptStartsAtFirstLineRejectsWhitespaceSpliceSeparator(t *testing.T) {
+	// The excerpt splices two hunks with a whitespace-only separator line, so
+	// nothing aligns against the hunk text. Its first hunk happens to start at
+	// line 1, which is not evidence of first-line numbering.
+	diff := strings.Join([]string{
+		"diff --git a/svc/first.go b/svc/first.go",
+		"--- a/svc/first.go",
+		"+++ b/svc/first.go",
+		"@@ -1,2 +1,2 @@",
+		" header",
+		"-oldB",
+		"+newB",
+		"@@ -80,1 +80,1 @@",
+		"-oldC",
+		"+newC",
+	}, "\n")
+
+	entry := cliEntry("vb-seed-whitespace-splice")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/first.go", Excerpt: "oldB\n \noldC", StartLine: 0}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/first.go", Line: 2, Text: "spliced"}
+
+	if seedExcerptStartsAtFirstLine(entry) {
+		t.Fatal("a whitespace-only splice separator leaves the excerpt unnumbered")
+	}
+	wrong := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 2, Title: "spliced", Evidence: "oldB"}
+	if _, ok := matchFinding([]ReviewFinding{wrong}, entry); ok {
+		t.Fatal("an unplaceable spliced excerpt must not match through the comparator window")
 	}
 }
