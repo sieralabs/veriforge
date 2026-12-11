@@ -1142,6 +1142,39 @@ func TestReplayCompletePlacementRecomputesOffset(t *testing.T) {
 	}
 }
 
+func TestReplayAmbiguousPlacementIgnoresChangedLineAnchors(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-ambiguous-anchors")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	// The whole excerpt sits unchanged at line 10 and again at line 200 with
+	// the same line changed, so nothing says which placement is real. A
+	// finding numbered from the excerpt cannot borrow the absolute line 10
+	// from the changed-line set: the number means something different in each
+	// placement.
+	block := "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl"
+	entry.DiffHunk = "@@ -10,12 +10,12 @@\n-a\n+A\n b\n c\n d\n e\n f\n g\n h\n i\n j\n k\n l\n" +
+		"@@ -200,12 +200,12 @@\n-a\n+A\n b\n c\n d\n e\n f\n g\n h\n i\n j\n k\n l"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: block}
+	entry.ComparatorFinding.Line = 200
+	if _, ok := completeExcerptStart(entry.DiffHunk, entry.FileContext.Excerpt); ok {
+		t.Fatal("fixture must leave the excerpt ambiguous between two complete placements")
+	}
+	if got := replayStartLine(entry); got != 0 {
+		t.Fatalf("replayStartLine = %d; want 0 for two complete placements", got)
+	}
+	if _, _, spans := seedExcerptLineMapSpans(entry.DiffHunk, entry.FileContext.Excerpt); spans != 1 {
+		t.Fatalf("map spans = %d; want 1 so the linear fallback decides", spans)
+	}
+	findings := []ReviewFinding{{File: "ts-tool/main.ts", Line: 10, Severity: "high", Title: "dropped guard"}}
+	if _, ok := matchFinding(findings, entry); ok {
+		t.Fatal("an unplaced finding must not match a changed line borrowed from an absolute anchor")
+	}
+	recorded := []ReviewFinding{{File: "ts-tool/main.ts", Line: 200, Severity: "high", Title: "dropped guard"}}
+	if _, ok := matchFinding(recorded, entry); !ok {
+		t.Fatal("the recorded line stays authoritative when the placement is unknown")
+	}
+}
+
 func TestReplaySplicedMapScalesOnRepeatedLines(t *testing.T) {
 	// A long run of identical lines made the longest-run scan quadratic
 	// once the break-on-first-match was removed: 20,000 lines took about

@@ -555,7 +555,16 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		if absolute > 0 && offset > 0 {
 			absolute += offset
 		}
-		if absolute == 0 || nearChangedLine(absolute, changed, line) {
+		// Without a placement the finding's line still counts from the
+		// excerpt's first line, so the diff's absolute changed lines cannot
+		// widen it: the same number means a different file line in each
+		// possible placement. Only a known placement makes an anchor
+		// comparable, and the recorded line always stays authoritative.
+		anchors := changed
+		if start <= 0 {
+			anchors = nil
+		}
+		if absolute == 0 || nearChangedLine(absolute, anchors, line) {
 			return matched, true
 		}
 	}
