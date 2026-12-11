@@ -1085,6 +1085,26 @@ func TestReplayExcerptStartIgnoresTerminalNewline(t *testing.T) {
 	}
 }
 
+func TestReplaySplicedMapScalesOnRepeatedLines(t *testing.T) {
+	// A long run of identical lines made the longest-run scan quadratic
+	// once the break-on-first-match was removed: 20,000 lines took about
+	// 2.6s. The scan must stop as soon as no later run can be longer.
+	const n = 20000
+	lines := make([]string, n)
+	for i := range lines {
+		lines[i] = "x"
+	}
+	hunk := fmt.Sprintf("@@ -1,%d +1,%d @@\n ", n, n) + strings.Join(lines, "\n ")
+	started := time.Now()
+	lineMap, _, _ := seedExcerptLineMapSpans(hunk, strings.Join(lines, "\n"))
+	if elapsed := time.Since(started); elapsed > time.Second {
+		t.Fatalf("mapping %d identical lines took %s; the scan must stop when no longer run is possible", n, elapsed)
+	}
+	if lineMap[0] != 1 || lineMap[n-1] != n {
+		t.Fatalf("map ends = %d..%d; want 1..%d", lineMap[0], lineMap[n-1], n)
+	}
+}
+
 func TestReplaySplicedMapPrefersLongestRun(t *testing.T) {
 	entry := cliEntry("vb-replay-seed-longest-run")
 	entry.Kind = eval.KindSeedFixture

@@ -760,6 +760,11 @@ func seedExcerptLineMapSpans(diff, excerpt string) (map[int]int, map[int]bool, i
 		}
 		at, matched := -1, 0
 		for i := 0; i < len(h.lines); i++ {
+			// Once the hunk's remaining lines cannot hold a longer run,
+			// no later position can improve the match.
+			if len(h.lines)-i <= matched {
+				break
+			}
 			n := 0
 			for cursor+n < len(lines) && i+n < len(h.lines) &&
 				strings.TrimSpace(lines[cursor+n]) == strings.TrimSpace(h.lines[i+n]) {
@@ -771,6 +776,11 @@ func seedExcerptLineMapSpans(diff, excerpt string) (map[int]int, map[int]bool, i
 			// coordinate. Ties keep the earliest position.
 			if n >= run && n > matched {
 				at, matched = i, n
+				if matched == len(lines)-cursor {
+					// The whole remaining excerpt fits here, so no later
+					// run can be longer.
+					break
+				}
 			}
 		}
 		if at < 0 {
