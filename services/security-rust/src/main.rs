@@ -2949,7 +2949,11 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                     index += 1;
                     state = MaskState::LineComment;
                 } else if byte == b'"' {
-                    let triple = python && bytes[index..].starts_with(b"\"\"\"");
+                    // Adjacent triple quotes are not a valid string/token
+                    // sequence in JavaScript, Go, or Rust outside literal
+                    // content, so recognizing them here is safe even before
+                    // Python has been selected.
+                    let triple = bytes[index..].starts_with(b"\"\"\"");
                     let width = if triple { 3 } else { 1 };
                     masked.extend(std::iter::repeat_n(b' ', width));
                     uncommented.extend_from_slice(&bytes[index..index + width]);
@@ -2969,21 +2973,34 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
                         MaskState::DoubleQuoted { triple }
                     };
                 } else if byte == b'\'' {
-                    if python {
-                        let triple = bytes[index..].starts_with(b"'''");
-                        let width = if triple { 3 } else { 1 };
-                        masked.extend(std::iter::repeat_n(b' ', width));
-                        uncommented.extend_from_slice(&bytes[index..index + width]);
-                        index += width;
-                        state = if fstring_prefixed(bytes, index - width) {
+                    let triple = bytes[index..].starts_with(b"'''");
+                    if triple {
+                        masked.extend_from_slice(b"   ");
+                        uncommented.extend_from_slice(&bytes[index..index + 3]);
+                        index += 3;
+                        state = if python && fstring_prefixed(bytes, index - 3) {
                             MaskState::Fstring {
                                 quote: b'\'',
-                                triple,
+                                triple: true,
                                 in_expr: false,
                                 expr_depth: 0,
                             }
                         } else {
-                            MaskState::SingleQuoted { triple }
+                            MaskState::SingleQuoted { triple: true }
+                        };
+                    } else if python {
+                        masked.push(b' ');
+                        uncommented.push(byte);
+                        index += 1;
+                        state = if fstring_prefixed(bytes, index - 1) {
+                            MaskState::Fstring {
+                                quote: b'\'',
+                                triple: false,
+                                in_expr: false,
+                                expr_depth: 0,
+                            }
+                        } else {
+                            MaskState::SingleQuoted { triple: false }
                         };
                     } else {
                         let width = char_literal_len(&bytes[index..]).or_else(|| {
@@ -5355,6 +5372,16 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "medium");
         assert_eq!(findings[0].line, 5);
+
+        // Triple quotes are resolved before JavaScript template probing, so
+        // a backtick inside valid Python literal text cannot mask the rest
+        // of the file through EOF.
+        let source =
+            "r\"\"\"\n`example\\`\n\"\"\"\nimport sys\npath = sys.argv[1]\nopen(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 6);
     }
 
     #[test]
