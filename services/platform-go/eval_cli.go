@@ -506,10 +506,6 @@ const replayLineWindow = 5
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
 	start := replayStartLine(entry)
-	offset := start - 1
-	if offset < 0 {
-		offset = 0
-	}
 	var lineMap map[int]int
 	var changed map[int]bool
 	spans := 0
@@ -519,12 +515,18 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 	if entry.Kind == eval.KindSeedFixture && entry.FileContext.StartLine <= 0 {
 		// A unique complete placement is the excerpt's real position and
 		// outranks any partial run: a three-line coincidence in an earlier
-		// hunk must not drag the excerpt's head away from it.
+		// hunk must not drag the excerpt's head away from it. The diff's
+		// changes still widen where a seed finding may sit.
 		if complete, ok := completeExcerptStart(entry.DiffHunk, entry.FileContext.Excerpt); ok {
 			start = complete
+			changed = changedLines(entry.DiffHunk)
 		} else {
 			lineMap, changed, spans = seedExcerptLineMapSpans(entry.DiffHunk, entry.FileContext.Excerpt)
 		}
+	}
+	offset := start - 1
+	if offset < 0 {
+		offset = 0
 	}
 	matched := eval.Finding{}
 	for _, f := range findings {
@@ -553,7 +555,7 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		if absolute > 0 && offset > 0 {
 			absolute += offset
 		}
-		if absolute == 0 || (absolute >= line-replayLineWindow && absolute <= line+replayLineWindow) {
+		if absolute == 0 || nearChangedLine(absolute, changed, line) {
 			return matched, true
 		}
 	}
@@ -750,37 +752,59 @@ func completeExcerptStart(diff, excerpt string) (int, bool) {
 	for first < len(lines) && strings.TrimSpace(lines[first]) == "" {
 		first++
 	}
-	needle := lines[first:]
-	if len(hunks) == 0 || len(needle) == 0 {
+	needle := trimJoin(lines[first:])
+	if len(hunks) == 0 || strings.TrimSpace(needle) == "" {
 		return 0, false
 	}
 	placements := 0
 	found := 0
 	for _, h := range hunks {
-		for i := 0; i+len(needle) <= len(h.lines); i++ {
-			match := true
-			for k := range needle {
-				if strings.TrimSpace(h.lines[i+k]) != strings.TrimSpace(needle[k]) {
-					match = false
-					break
-				}
+		text := trimJoin(h.lines)
+		for from := 0; from+len(needle) <= len(text); {
+			idx := strings.Index(text[from:], needle)
+			if idx < 0 {
+				break
 			}
-			if match {
+			pos := from + idx
+			if (pos == 0 || text[pos-1] == '\n') &&
+				(pos+len(needle) == len(text) || text[pos+len(needle)] == '\n') {
 				placements++
-				found = h.start + i - first
+				found = h.start + strings.Count(text[:pos], "\n") - first
 				if placements > 1 {
-					// Two placements already settle the ambiguity, and
-					// stopping here keeps the scan linear on repeated
-					// lines.
+					// Two placements settle the ambiguity, and stopping
+					// here keeps a long repetitive hunk linear.
 					return 0, false
 				}
 			}
+			from = pos + 1
 		}
 	}
 	if placements != 1 || found <= 0 {
 		return 0, false
 	}
 	return found, true
+}
+
+// changedLines collects the old-side lines the diff removes or lands after,
+// in file coordinates.
+func changedLines(diff string) map[int]bool {
+	changed := map[int]bool{}
+	for _, h := range diffHunks(diff) {
+		for line := range h.changed {
+			changed[line] = true
+		}
+	}
+	return changed
+}
+
+// trimJoin trims the diff's indentation prefix from each line and joins the
+// result, so a complete placement is searched as one string.
+func trimJoin(lines []string) string {
+	trimmed := make([]string, len(lines))
+	for i, line := range lines {
+		trimmed[i] = strings.TrimSpace(line)
+	}
+	return strings.Join(trimmed, "\n")
 }
 
 // seedExcerptLineMapSpans is seedExcerptLineMap plus the number of hunks that

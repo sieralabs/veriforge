@@ -1105,6 +1105,43 @@ func TestReplayPrefersUniqueCompletePlacement(t *testing.T) {
 	}
 }
 
+func TestReplayCompletePlacementKeepsChangedLines(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-complete-changed")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	// The whole excerpt sits at 80 and the defect line at 89 is outside the
+	// replay window of the recorded line, so only the changed-line set can
+	// place the finding.
+	entry.DiffHunk = "@@ -80,20 +80,20 @@\n a\n b\n c\n d\n e\n f\n g\n h\n i\n-j\n+J\n k\n l\n m\n n\n o\n p\n q\n r\n s\n t"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\nn\no\np\nq\nr\ns\nt"}
+	entry.ComparatorFinding.Line = 80
+	findings := []ReviewFinding{{File: "ts-tool/main.ts", Line: 10, Severity: "high", Title: "dropped guard"}}
+	if _, ok := matchFinding(findings, entry); !ok {
+		t.Fatal("a complete placement must still count a finding on a changed line outside the window")
+	}
+}
+
+func TestReplayCompletePlacementRecomputesOffset(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-complete-offset")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	// Two hunks open with a three-line coincidence, so no linear start is
+	// agreed; the complete placement in the third hunk must set the offset
+	// to its own line, not leave it at line one.
+	entry.DiffHunk = "@@ -80,3 +80,3 @@\n a\n b\n c\n" +
+		"@@ -200,3 +200,3 @@\n a\n b\n c\n" +
+		"@@ -500,6 +500,6 @@\n a\n b\n c\n d\n e\n f"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\nc\nd\ne\nf"}
+	entry.ComparatorFinding.Line = 500
+	if got := replayStartLine(entry); got != 0 {
+		t.Fatalf("replayStartLine = %d; want 0 for ambiguous partial starts", got)
+	}
+	findings := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "high", Title: "dropped check"}}
+	if _, ok := matchFinding(findings, entry); !ok {
+		t.Fatal("the complete placement must set the offset to line 500")
+	}
+}
+
 func TestReplaySplicedMapScalesOnRepeatedLines(t *testing.T) {
 	// A long run of identical lines made the longest-run scan quadratic
 	// once the break-on-first-match was removed: 20,000 lines took about
