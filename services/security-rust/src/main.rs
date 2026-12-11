@@ -571,20 +571,12 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // skipped at runtime, so an assignment there cannot be assumed to run.
     let mut block_indent: Option<usize> = None;
     let mut inline_suite_indent: Option<usize> = None;
-    for (line_number, start, end) in logical_statements(&masked) {
+    for (line_number, start, end, _physical_start, indent) in logical_statements(&masked) {
         let code = masked[start..end].replace('\n', " ");
         let raw = uncommented[start..end].replace('\n', " ");
         if code.trim().is_empty() {
             continue;
         }
-        let physical_start = masked[..start]
-            .rfind('\n')
-            .map(|newline| newline + 1)
-            .unwrap_or(0);
-        let indent = masked[physical_start..end]
-            .bytes()
-            .take_while(|byte| *byte == b' ' || *byte == b'\t')
-            .count();
         let split_after_semicolon = start > 0 && masked.as_bytes()[start - 1] == b';';
         let mut conditional = block_indent.is_some_and(|indentation| indent > indentation);
         if split_after_semicolon && inline_suite_indent == Some(indent) {
@@ -2318,14 +2310,26 @@ fn looks_like_python(masked: &str, uncommented: &str) -> bool {
         }
 }
 
+fn has_rust_path_evidence(source: &str) -> bool {
+    let mut identifier_before_separator = false;
+    for (index, &byte) in source.as_bytes().iter().enumerate() {
+        if byte == b':'
+            && source.as_bytes().get(index + 1) == Some(&b':')
+            && identifier_before_separator
+        {
+            return true;
+        }
+        if is_identifier_byte(byte) {
+            identifier_before_separator = true;
+        } else if byte == b'\n' || !byte.is_ascii_whitespace() {
+            identifier_before_separator = false;
+        }
+    }
+    false
+}
+
 fn looks_like_rust(source: &str) -> bool {
-    source
-        .as_bytes()
-        .windows(2)
-        .enumerate()
-        .any(|(index, bytes)| {
-            bytes == b"::" && index > 0 && is_identifier_byte(source.as_bytes()[index - 1])
-        })
+    has_rust_path_evidence(source)
         || source.contains("&'")
         || source.contains("let mut")
         || source.lines().any(|line| {
@@ -3773,28 +3777,56 @@ fn pop_fstring(stack: &mut Vec<(u8, bool, usize)>) -> MaskState {
 // open parenthesis or bracket is joined with the following lines so calls
 // and signatures split across line breaks are analyzed whole. Findings use
 // the first line of the statement.
-fn logical_statements(masked: &str) -> Vec<(usize, usize, usize)> {
+fn logical_statements(masked: &str) -> Vec<(usize, usize, usize, usize, usize)> {
     let bytes = masked.as_bytes();
     let mut statements = Vec::new();
     let mut start = 0usize;
     let mut start_line = 1usize;
+    let mut statement_line_start = 0usize;
+    let mut statement_indent = 0usize;
+    let mut line_start = 0usize;
+    let mut line_indent = 0usize;
     let mut line = 1usize;
     let mut depth = 0i64;
     for (offset, &byte) in bytes.iter().enumerate() {
         match byte {
             b'\n' => {
                 if depth <= 0 {
-                    statements.push((start_line, start, offset + 1));
+                    statements.push((
+                        start_line,
+                        start,
+                        offset + 1,
+                        statement_line_start,
+                        statement_indent,
+                    ));
                     start = offset + 1;
                     start_line = line + 1;
+                    statement_line_start = offset + 1;
+                    statement_indent = 0;
                     depth = 0;
                 }
                 line += 1;
+                line_start = offset + 1;
+                line_indent = bytes[line_start..]
+                    .iter()
+                    .take_while(|byte| **byte == b' ' || **byte == b'\t')
+                    .count();
+                if depth <= 0 {
+                    statement_indent = line_indent;
+                }
             }
             b';' if depth <= 0 => {
-                statements.push((start_line, start, offset + 1));
+                statements.push((
+                    start_line,
+                    start,
+                    offset + 1,
+                    statement_line_start,
+                    statement_indent,
+                ));
                 start = offset + 1;
                 start_line = line;
+                statement_line_start = line_start;
+                statement_indent = line_indent;
             }
             b'(' | b'[' => depth += 1,
             b')' | b']' => depth -= 1,
@@ -3802,7 +3834,13 @@ fn logical_statements(masked: &str) -> Vec<(usize, usize, usize)> {
         }
     }
     if start < bytes.len() {
-        statements.push((start_line, start, bytes.len()));
+        statements.push((
+            start_line,
+            start,
+            bytes.len(),
+            statement_line_start,
+            statement_indent,
+        ));
     }
     statements
 }
@@ -4902,6 +4940,10 @@ mod tests {
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("path"));
+
+        assert!(has_rust_path_evidence("std :: fs :: write"));
+        assert!(!has_rust_path_evidence("[::2]"));
+        assert!(!has_rust_path_evidence("[ :: 2]"));
     }
 
     #[test]
