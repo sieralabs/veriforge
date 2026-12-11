@@ -170,10 +170,11 @@ func derivedWorkerHTTPTimeout() time.Duration {
 // (max(150.0, provider + 30.0) in server.py).
 const aiMinAttemptBudget = 150 * time.Second
 
-// aiMaxProviderSeconds mirrors MAX_TIMEOUT_SECONDS in review_pipeline.py: a
-// larger provider value is ignored there, so the worker must ignore it too
-// instead of holding the queue for hours behind a service that already gave up.
-const aiMaxProviderSeconds = 3600.0
+// aiMaxProviderSeconds mirrors MAX_PROVIDER_TIMEOUT_SECONDS in review_pipeline.py,
+// which keeps one pipeline headroom below the one-hour cap: a larger provider
+// value is ignored there, so the worker must ignore it too instead of holding
+// the queue for hours behind a service that already gave up.
+const aiMaxProviderSeconds = 3570.0
 
 // newReviewWorkerFromEnv builds the production worker from the environment.
 func newReviewWorkerFromEnv(o *Orchestrator) *reviewWorker {

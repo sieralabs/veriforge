@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from model_adapter import build_adapter_from_env, DEFAULT_TIMEOUT_SECONDS
-from review_pipeline import MAX_TIMEOUT_SECONDS, PipelineConfig, ReviewPipeline
+from review_pipeline import MAX_TIMEOUT_SECONDS, PIPELINE_HEADROOM_SECONDS, PipelineConfig, ReviewPipeline
 
 MAX_BODY_BYTES = 1_048_576
 # Per-file and aggregate excerpt limits for contents. The aggregate
@@ -40,7 +40,7 @@ def _build_pipeline() -> ReviewPipeline:
     request_timeout = adapter.request_timeout_seconds
     if not math.isfinite(request_timeout):
         request_timeout = DEFAULT_TIMEOUT_SECONDS
-    timeout_seconds = min(MAX_TIMEOUT_SECONDS, max(150.0, request_timeout + 30.0))
+    timeout_seconds = min(MAX_TIMEOUT_SECONDS, max(150.0, request_timeout + PIPELINE_HEADROOM_SECONDS))
     return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=timeout_seconds, max_retries=1))
 
 

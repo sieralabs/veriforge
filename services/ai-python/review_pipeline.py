@@ -16,6 +16,12 @@ from typing import Any, Protocol
 # of bounding it.
 MAX_TIMEOUT_SECONDS = 3600.0
 
+# The pipeline wait starts before the provider call, so it must stay above the
+# provider socket timeout by this margin; the provider value is capped that much
+# below the pipeline cap so the margin survives at the maximum.
+PIPELINE_HEADROOM_SECONDS = 30.0
+MAX_PROVIDER_TIMEOUT_SECONDS = MAX_TIMEOUT_SECONDS - PIPELINE_HEADROOM_SECONDS
+
 
 class ReviewModelAdapter(Protocol):
     # Adapters that perform blocking network I/O expose the socket timeout

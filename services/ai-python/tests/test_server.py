@@ -9,7 +9,7 @@ from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from review_pipeline import MAX_TIMEOUT_SECONDS
+from review_pipeline import MAX_PROVIDER_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS
 from server import Handler, MAX_BODY_BYTES, RequestTimeoutHTTPServer, validate_review_job
 
 
@@ -578,6 +578,22 @@ class PipelineBudgetTests(unittest.TestCase):
             pipeline = _build_pipeline()
         # A huge but finite value is still outside CPython's timed-wait range.
         self.assertEqual(pipeline.config.timeout_seconds, MAX_TIMEOUT_SECONDS)
+
+    def test_pipeline_budget_keeps_its_margin_at_the_provider_maximum(self):
+        class MaxAdapter:
+            request_timeout_seconds = MAX_PROVIDER_TIMEOUT_SECONDS
+
+            def review(self, job):  # pragma: no cover - never called
+                return []
+
+        with mock.patch("server.build_adapter_from_env", return_value=MaxAdapter()):
+            from server import _build_pipeline
+
+            pipeline = _build_pipeline()
+        # The wait starts before the provider call, so at the maximum provider
+        # value it must still be the larger of the two and stay within its cap.
+        self.assertGreater(pipeline.config.timeout_seconds, pipeline.adapter.request_timeout_seconds)
+        self.assertLessEqual(pipeline.config.timeout_seconds, MAX_TIMEOUT_SECONDS)
 
 
 if __name__ == "__main__":

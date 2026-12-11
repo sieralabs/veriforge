@@ -11,9 +11,10 @@ services:
       VERIFORGE_PLATFORM_AUTH_MODE: "enforced"
       VERIFORGE_PLATFORM_AUTH_IDENTITIES: "${VERIFORGE_PLATFORM_AUTH_IDENTITIES:?set VERIFORGE_PLATFORM_AUTH_IDENTITIES in the staging environment}"
       VERIFORGE_AI_ANALYZE_URL: "${VERIFORGE_AI_ANALYZE_URL:-http://ai:8090/v1/analyze}"
-      # The same provider budget the ai service runs with: the worker deadline
-      # is derived from it (two attempts plus transport), so a raised provider
-      # timeout has to reach this container too or the worker gives up first.
+      # The same provider budget the ai service runs with, accepted only in
+      # (0, 3570]: the worker deadline is derived from it (two attempts plus
+      # transport) and mirrors that bound, so a raised provider timeout has to
+      # reach this container too or the worker gives up first.
       VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
       # Bug-bank dataset directory (webhook-recorded entries, replay input).
       # The host path is mounted at the same in-container path so entries
@@ -50,10 +51,10 @@ services:
       VERIFORGE_AI_MODEL_BASE_URL: "${VERIFORGE_AI_MODEL_BASE_URL:-https://api.meta.ai/v1}"
       VERIFORGE_AI_MODEL_NAME: "${VERIFORGE_AI_MODEL_NAME:-muse-ember-1.1}"
       VERIFORGE_AI_MODEL_API_KEY: "${VERIFORGE_AI_MODEL_API_KEY:-}"
-      # Provider socket timeout. Declared here so the deployment states the
-      # value it runs with; the service rejects a non-finite one and keeps its
-      # own default, and the pipeline budget is derived from it (+30 s, floor
-      # 150 s).
+      # Provider socket timeout. The service accepts (0, 3570] seconds and
+      # ignores anything else (300 s default), because the pipeline wait is
+      # derived as provider + 30 s and capped at 3600 s; a larger value here
+      # would be silently replaced.
       VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
     expose: ["8090"]
     networks: [ai_net, egress_net]

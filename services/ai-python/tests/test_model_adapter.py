@@ -77,8 +77,19 @@ class ModelAdapterTests(unittest.TestCase):
                 config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": raw})
                 self.assertEqual(config.timeout_seconds, DEFAULT_TIMEOUT_SECONDS)
 
+    def test_env_timeout_at_the_pipeline_cap_falls_back_to_the_default(self):
+        from model_adapter import DEFAULT_TIMEOUT_SECONDS, ModelConfig
+        from review_pipeline import MAX_TIMEOUT_SECONDS
+
+        # The provider needs one pipeline headroom below the cap, so the cap
+        # itself is not an acceptable provider value.
+        raw = str(int(MAX_TIMEOUT_SECONDS))
+        config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": raw})
+        self.assertEqual(config.timeout_seconds, DEFAULT_TIMEOUT_SECONDS)
+
     def test_env_timeout_above_the_operational_maximum_falls_back_to_the_default(self):
-        from model_adapter import DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ModelConfig
+        from model_adapter import DEFAULT_TIMEOUT_SECONDS, ModelConfig
+        from review_pipeline import MAX_TIMEOUT_SECONDS
 
         raw = str(MAX_TIMEOUT_SECONDS + 60)
         config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": raw})

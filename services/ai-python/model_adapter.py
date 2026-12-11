@@ -38,7 +38,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from review_pipeline import MAX_TIMEOUT_SECONDS, ModelAdapterError, redact_sensitive
+from review_pipeline import MAX_PROVIDER_TIMEOUT_SECONDS, ModelAdapterError, redact_sensitive
 
 LOGGER = logging.getLogger("veriforge.ai.model")
 
@@ -290,10 +290,11 @@ class ModelConfig:
             timeout = float(timeout_raw) if timeout_raw else DEFAULT_TIMEOUT_SECONDS
         except ValueError:
             timeout = DEFAULT_TIMEOUT_SECONDS
-        if not (timeout > 0 and math.isfinite(timeout) and timeout <= MAX_TIMEOUT_SECONDS):
+        if not (timeout > 0 and math.isfinite(timeout) and timeout <= MAX_PROVIDER_TIMEOUT_SECONDS):
             # An unbounded or oversized value would reach the review wait,
             # where queue.get refuses it (OverflowError for inf and for values
-            # beyond CPython's timed-wait range), so use the documented default.
+            # beyond CPython's timed-wait range), and the provider must stay one
+            # pipeline headroom below the pipeline cap, so use the default.
             timeout = DEFAULT_TIMEOUT_SECONDS
         return cls(
             base_url=env.get("VERIFORGE_AI_MODEL_BASE_URL", DEFAULT_BASE_URL).strip()
