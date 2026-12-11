@@ -526,6 +526,26 @@ struct TrackedPath {
     sanitized: bool,
 }
 
+struct ConditionalFrame {
+    indent: usize,
+    incoming: Vec<TrackedPath>,
+}
+
+fn merge_conditional_frame(frame: ConditionalFrame, tracked: &mut Vec<TrackedPath>) {
+    for incoming in frame.incoming {
+        if let Some(active) = tracked
+            .iter_mut()
+            .find(|variable| variable.name == incoming.name)
+        {
+            // The branch may have been skipped, so a value is safe only when
+            // both the incoming and branch-local states are safe.
+            active.sanitized &= incoming.sanitized;
+        } else {
+            tracked.push(incoming);
+        }
+    }
+}
+
 fn common_visible_source(first: &str, second: &str) -> String {
     first
         .bytes()
@@ -568,11 +588,10 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     let (masked, uncommented) = mask_source(source, python, go, javascript, true);
     let mut tracked: Vec<TrackedPath> = Vec::new();
     let mut findings: Vec<ScanFinding> = Vec::new();
-    // Indentation of the block opener (if/else/for/...) whose body the
-    // current statement is in; a statement inside such a block may be
-    // skipped at runtime, so an assignment there cannot be assumed to run.
-    let mut block_indent: Option<usize> = None;
-    let mut inline_suite_indent: Option<usize> = None;
+    // Each conditional opener snapshots incoming provenance. Statements in
+    // its body use the active branch-local value; when indentation leaves
+    // the body, the active and incoming states are joined conservatively.
+    let mut conditional_frames: Vec<ConditionalFrame> = Vec::new();
     for (line_number, start, end, _physical_start, indent) in logical_statements(&masked) {
         let code = masked[start..end].replace('\n', " ");
         let raw = uncommented[start..end].replace('\n', " ");
@@ -580,9 +599,14 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             continue;
         }
         let split_after_semicolon = start > 0 && masked.as_bytes()[start - 1] == b';';
-        let mut conditional = block_indent.is_some_and(|indentation| indent > indentation);
-        if split_after_semicolon && inline_suite_indent == Some(indent) {
-            conditional = true;
+        while let Some(frame) = conditional_frames.last() {
+            if split_after_semicolon || indent > frame.indent {
+                break;
+            }
+            merge_conditional_frame(
+                conditional_frames.pop().expect("frame checked"),
+                &mut tracked,
+            );
         }
         let (sinks, sinks_truncated) = sink_operation(&code, &raw, python);
         let kind = statement_kind(&code);
@@ -633,14 +657,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         }
         // File calls on the right-hand side read the incoming value. Record
         // assignment provenance only after those calls have been checked.
-        track_user_controlled_paths(
-            &code,
-            &raw,
-            line_number,
-            assignment_transform,
-            conditional,
-            &mut tracked,
-        );
+        track_user_controlled_paths(&code, &raw, line_number, assignment_transform, &mut tracked);
         if sinks_truncated {
             findings.push(ScanFinding {
                 severity: "medium",
@@ -652,14 +669,11 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
         }
         let opens_conditional_block =
             CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str());
-        if opens_conditional_block {
-            block_indent = Some(indent);
-            inline_suite_indent = (python && code.trim_end().ends_with(';')).then_some(indent);
-        } else if block_indent.is_some_and(|indentation| indent <= indentation) {
-            block_indent = None;
-        }
-        if !split_after_semicolon && !opens_conditional_block {
-            inline_suite_indent = None;
+        if python && opens_conditional_block {
+            conditional_frames.push(ConditionalFrame {
+                indent,
+                incoming: tracked.clone(),
+            });
         }
     }
     findings
@@ -1888,7 +1902,6 @@ fn track_user_controlled_paths(
     raw: &str,
     line_number: usize,
     sanitized_line: bool,
-    conditional: bool,
     tracked: &mut Vec<TrackedPath>,
 ) {
     if let Some((targets, rhs_offset)) = parse_assignment(code) {
@@ -1896,11 +1909,8 @@ fn track_user_controlled_paths(
         let raw_rhs = &raw[rhs_offset..];
         if rhs.trim().is_empty() {
             // A literal-only right-hand side replaces any user-controlled
-            // value the target previously held, unless the assignment sits
-            // in a block that may be skipped at runtime.
-            if !conditional {
-                tracked.retain(|variable| !targets.contains(&variable.name));
-            }
+            // value the target previously held on the active control-flow path.
+            tracked.retain(|variable| !targets.contains(&variable.name));
         } else {
             let mut pushed: Vec<String> = Vec::new();
             for (markers, kind) in [
@@ -1910,26 +1920,18 @@ fn track_user_controlled_paths(
             ] {
                 if markers.iter().any(|marker| rhs.contains(*marker)) {
                     for target in &targets {
-                        push_tracked_conditional(
-                            target,
-                            kind,
-                            line_number,
-                            sanitized_line,
-                            conditional,
-                            tracked,
-                        );
+                        push_tracked(target, kind, line_number, sanitized_line, tracked);
                         pushed.push(target.clone());
                     }
                 }
             }
             if dotted_cli_mention(rhs, raw_rhs).is_some() {
                 for target in &targets {
-                    push_tracked_conditional(
+                    push_tracked(
                         target,
                         "command-line argument",
                         line_number,
                         sanitized_line,
-                        conditional,
                         tracked,
                     );
                     pushed.push(target.clone());
@@ -1947,12 +1949,11 @@ fn track_user_controlled_paths(
                     .find(|variable| mentions_word(rhs, &variable.name))
                     .map(|variable| (variable.source_kind, variable.sanitized))
                 {
-                    push_tracked_conditional(
+                    push_tracked(
                         target,
                         kind,
                         line_number,
                         sanitized || sanitized_line,
-                        conditional,
                         tracked,
                     );
                 }
@@ -1960,36 +1961,15 @@ fn track_user_controlled_paths(
         }
     } else if code.contains("StringVar") {
         if let Some(name) = identifier_after_ampersand(code) {
-            push_tracked_conditional(
+            push_tracked(
                 &name,
                 "command-line argument",
                 line_number,
                 sanitized_line,
-                conditional,
                 tracked,
             );
         }
     }
-}
-
-fn push_tracked_conditional(
-    name: &str,
-    source_kind: &'static str,
-    line_number: usize,
-    sanitized: bool,
-    conditional: bool,
-    tracked: &mut Vec<TrackedPath>,
-) {
-    if conditional {
-        if let Some(variable) = tracked.iter_mut().find(|variable| variable.name == name) {
-            // At a branch join the assignment may or may not have run. Keep
-            // the less safe provenance state rather than letting a conditional
-            // sanitizer overwrite an unsanitized incoming value.
-            variable.sanitized &= sanitized;
-            return;
-        }
-    }
-    push_tracked(name, source_kind, line_number, sanitized, tracked);
 }
 
 fn push_tracked(
@@ -2309,10 +2289,22 @@ fn looks_like_python_with_weak_signals(
     uncommented: &str,
     include_weak: bool,
 ) -> bool {
-    (["def ", "elif ", "lambda ", "self.", "raise ", "with "]
+    (masked.lines().any(|line| {
+        let trimmed = line.trim_start();
+        [
+            "def ",
+            "async def ",
+            "elif ",
+            "raise ",
+            "with ",
+            "async with ",
+        ]
         .iter()
-        .any(|signal| masked.contains(signal))
-        || (include_weak && masked.contains("print(")))
+        .any(|keyword| trimmed.starts_with(keyword))
+    }) || (include_weak
+        && ["print(", "self.", "lambda "]
+            .iter()
+            .any(|signal| masked.contains(signal))))
         || masked
             .lines()
             .zip(uncommented.lines())
@@ -2396,10 +2388,16 @@ fn has_rust_declaration_evidence(source: &str) -> bool {
                 || [
                     "fn ",
                     "async fn ",
+                    "unsafe fn ",
+                    "async unsafe fn ",
                     "pub fn ",
                     "pub async fn ",
+                    "pub unsafe fn ",
+                    "pub async unsafe fn ",
                     "pub(crate) fn ",
                     "pub(crate) async fn ",
+                    "pub(crate) unsafe fn ",
+                    "pub(crate) async unsafe fn ",
                 ]
                 .iter()
                 .filter_map(|prefix| trimmed.strip_prefix(prefix))
@@ -5006,6 +5004,22 @@ mod tests {
         assert!(has_rust_path_evidence("std :: fs :: write"));
         assert!(!has_rust_path_evidence("[::2]"));
         assert!(!has_rust_path_evidence("[ :: 2]"));
+        assert!(!has_rust_path_evidence("[start :: 2]"));
+
+        // `with` is an ordinary identifier in Rust, not evidence that
+        // overrides visible Rust paths when selecting string rules.
+        let source = r##"use std::fs;
+let with = 1;
+let path = std::env::var("PATH").unwrap();
+let quote = r#"
+"""
+"#;
+fs::write(path, b"data");
+"##;
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
     }
 
     #[test]
@@ -5722,6 +5736,11 @@ mod tests {
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 4);
+
+        // Within the branch itself the assignment definitely precedes the
+        // file call, so the active branch-local value is sanitized.
+        let source = "def save(path):\n    if preview:\n        path = sanitize(path)\n        open(path, \"w\")\n";
+        assert!(scan_path_traversal(source).is_empty());
     }
 
     #[test]
