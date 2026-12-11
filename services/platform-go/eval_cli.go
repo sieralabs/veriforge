@@ -500,7 +500,7 @@ const replayLineWindow = 5
 // entry has no line, any finding on the file counts.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
-	offset := entry.FileContext.StartLine - 1
+	offset := replayStartLine(entry) - 1
 	if offset < 0 {
 		offset = 0
 	}
@@ -517,6 +517,46 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		}
 	}
 	return eval.Finding{}, false
+}
+
+// replayStartLine returns the 1-based file line the excerpt starts at.
+// Recorded entries store it in FileContext. Imported seed fixtures keep the
+// excerpt taken from the comment's diff hunk and carry no start line, so the
+// hunk's new-side start is the excerpt's first line.
+func replayStartLine(entry eval.Entry) int {
+	if entry.FileContext.StartLine > 0 {
+		return entry.FileContext.StartLine
+	}
+	if entry.Kind == eval.KindSeedFixture {
+		if start, ok := diffHunkNewStart(entry.DiffHunk); ok {
+			return start
+		}
+	}
+	return 0
+}
+
+// diffHunkNewStart parses the new-side start line out of the first unified
+// diff hunk header ("@@ -old,count +new,count @@ section"), ignoring the
+// file header lines a full diff may carry before it.
+func diffHunkNewStart(hunk string) (int, bool) {
+	for _, line := range strings.Split(hunk, "\n") {
+		if !strings.HasPrefix(line, "@@") {
+			continue
+		}
+		for _, field := range strings.Fields(line) {
+			if !strings.HasPrefix(field, "+") {
+				continue
+			}
+			start, _, _ := strings.Cut(field[1:], ",")
+			n, err := strconv.Atoi(start)
+			if err != nil || n <= 0 {
+				return 0, false
+			}
+			return n, true
+		}
+		return 0, false
+	}
+	return 0, false
 }
 
 func compileSummary(report *ReplayReport) {

@@ -352,5 +352,40 @@ class ModelAdapterTests(unittest.TestCase):
         self.assertFalse(ctx.exception.retryable)
 
 
+class SystemPromptCoverageTests(unittest.TestCase):
+    """The prompt decides which defect classes the reviewer can find."""
+
+    def test_prompt_covers_every_audit_class(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        for heading in (
+            "Unguarded input",
+            "Unicode and text corruption",
+            "Sanitization and escaping",
+            "Parser and delimiter state",
+            "Resource, error, and bound handling",
+            "Path traversal",
+            "UTF-8 BOM",
+        ):
+            self.assertIn(heading, _SYSTEM_PROMPT)
+
+    def test_prompt_is_not_a_closed_checklist(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertIn("not a closed list", _SYSTEM_PROMPT)
+        self.assertIn("any other real defect", _SYSTEM_PROMPT)
+
+    def test_prompt_asks_for_line_precision(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertIn("line that holds the defective code", _SYSTEM_PROMPT)
+        self.assertIn("missing guard", _SYSTEM_PROMPT)
+
+    def test_prompt_stays_within_size_budget(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertLess(len(_SYSTEM_PROMPT.split()), 1200)
+
+
 if __name__ == "__main__":
     unittest.main()

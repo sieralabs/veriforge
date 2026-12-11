@@ -478,6 +478,46 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	}
 }
 
+func TestReplayDerivesSeedFixtureStartLineFromDiffHunk(t *testing.T) {
+	entry := cliEntry("vb-replay-seed")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,6 +80,9 @@ func run() {"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\nc\nd\ne\nf"}
+	entry.ComparatorFinding.Line = 80
+
+	near := []ReviewFinding{{File: "ts-tool/main.ts", Line: 3, Severity: "medium", Title: "unguarded index"}}
+	if _, ok := matchFinding(near, entry); !ok {
+		t.Fatal("excerpt line 3 should translate to file line 82 and match")
+	}
+	far := []ReviewFinding{{File: "ts-tool/main.ts", Line: 8, Severity: "medium", Title: "unrelated"}}
+	if _, ok := matchFinding(far, entry); ok {
+		t.Fatal("excerpt line 8 translates to file line 87, outside the five-line window")
+	}
+
+	recorded := entry
+	recorded.FileContext.StartLine = 1
+	if _, ok := matchFinding(near, recorded); ok {
+		t.Fatal("an explicit start line of 1 must win over the diff hunk")
+	}
+
+	unparsable := entry
+	unparsable.DiffHunk = ""
+	if _, ok := matchFinding(near, unparsable); ok {
+		t.Fatal("a seed fixture without a diff hunk keeps offset 0 and must miss")
+	}
+
+	fullDiff := entry
+	fullDiff.DiffHunk = "diff --git a/ts-tool/main.ts b/ts-tool/main.ts\n" +
+		"index 1111111..2222222 100644\n" +
+		"--- a/ts-tool/main.ts\n" +
+		"+++ b/ts-tool/main.ts\n" +
+		"@@ -80,6 +80,9 @@ func run() {\n"
+	if _, ok := matchFinding(near, fullDiff); !ok {
+		t.Fatal("a full diff header before the hunk must still resolve the new-side start")
+	}
+}
+
 func TestReplayAdmissionFailureIsAnErrorNotAMiss(t *testing.T) {
 	server := analyzeFake(t, "tool/main.go", 3)
 	entry := cliEntry("vb-replay-admission")
