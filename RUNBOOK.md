@@ -124,9 +124,10 @@ Regression tests:
 - `TestReplayIgnoresRemovedLinesForRecordedEntries` (eval_cli_test.go, fails
   on 774c3ee: the removed-line finding was credited as caught)
 
-Checks: `go build ./...`, `go vet ./eval/ .`, `gofmt -l eval/ .`,
-`go test ./eval/ -count=1` and the root `TestReplay*` run pass;
-`go test ./...` passes with signing off; `python3 -m unittest discover -s
+Checks, each run from its own module directory: `cd services/platform-go && go
+build ./...`, `go vet ./eval/ .`, `gofmt -l eval/ .`, `go test ./eval/
+-count=1` and the root `TestReplay*` run pass, and `go test ./...` passes with
+signing off. Then `cd services/ai-python && python3 -m unittest discover -s
 tests` reports 135 OK.
 
 ### Verification environment on this workspace
@@ -140,9 +141,20 @@ tests` reports 135 OK.
   unremovable, which root can delete. When the suite runs as uid 0 the test
   re-executes its own binary as uid 65534 (nobody) in a child process, so the
   fixture holds here as well as on CI's non-root runner.
-- The replay score could not be re-measured after the review fixes: the local
-  AI service on :8095 answers in about 3 ms with no findings because its model
-  backend is disabled. The fixes cannot move this dataset's verdicts in any
-  case: all 64 entries leave `file_context.start_line` unset, so every entry
-  is a pre-image seed import and keeps the removed-line fallback; the rule
-  change moves no verdict.
+
+Review round 3 (head 5bbc7a7, two minor findings, both fixed):
+
+- `persistence_test.go`: the staging directory was chmodded 0777 before the
+  root parent wrote `test.bin` into it, so another local user could win a
+  race, pre-create `test.bin` as a symlink elsewhere and have root write
+  through it. The directory stays root-owned 0755 and the child gets its own
+  `TMPDIR` (owned by 65534), which is also its working directory.
+- `RUNBOOK.md`: the check commands now name their module directory; `go vet
+  ./eval/` and the Python discovery only resolve from their own module roots.
+- Re-measuring the replay score failed again: the service on :8095 accepts the
+  connection but never completes a job, and the per-entry timeout defaults to
+  315 s, so the run was stopped instead of spending hours on timeouts. All 64
+  entries leave `file_context.start_line` unset, so every entry is a pre-image
+  seed import and keeps the removed-line fallback; the rule change in 5bbc7a7
+  only drops that fallback for recorded entries, which this dataset has none
+  of, and the measured 15/58 before vs 28/58 after still stands.

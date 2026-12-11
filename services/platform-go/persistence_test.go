@@ -1297,7 +1297,10 @@ func runUnprivilegedWhenRoot(t *testing.T) bool {
 		t.Fatalf("stage the unprivileged rerun: %v", err)
 	}
 	defer os.RemoveAll(dir)
-	if err := os.Chmod(dir, 0o777); err != nil {
+	// The child only has to traverse dir to reach the binary, so it stays
+	// root-owned and writable by root alone; another local user must not be
+	// able to plant an entry where the parent writes test.bin below.
+	if err := os.Chmod(dir, 0o755); err != nil {
 		t.Fatalf("stage the unprivileged rerun: %v", err)
 	}
 	// go test keeps the binary in a root-owned 0700 directory, so the child
@@ -1310,10 +1313,19 @@ func runUnprivilegedWhenRoot(t *testing.T) bool {
 	if err := os.WriteFile(child, binary, 0o755); err != nil {
 		t.Fatalf("stage the unprivileged rerun: %v", err)
 	}
+	// The child's working directory and TMPDIR, which carries its t.TempDir(),
+	// belong to it and sit outside the directory the root parent writes into.
+	tmpDir := filepath.Join(dir, "tmp")
+	if err := os.Mkdir(tmpDir, 0o755); err != nil {
+		t.Fatalf("stage the unprivileged rerun: %v", err)
+	}
+	if err := os.Chown(tmpDir, 65534, 65534); err != nil {
+		t.Fatalf("stage the unprivileged rerun: %v", err)
+	}
 
 	cmd := exec.Command(child, "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.count=1")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "VERIFORGE_TEST_UNPRIVILEGED_CHILD=1", "TMPDIR="+dir)
+	cmd.Dir = tmpDir
+	cmd.Env = append(os.Environ(), "VERIFORGE_TEST_UNPRIVILEGED_CHILD=1", "TMPDIR="+tmpDir)
 	// 65534 is the "nobody" account, present on every Linux distribution.
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Credential: &syscall.Credential{Uid: 65534, Gid: 65534},
