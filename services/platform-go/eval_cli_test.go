@@ -1049,3 +1049,40 @@ func TestMatchSeedFindingIgnoresUnmappedExcerptLines(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchFindingDoesNotFallBackToComparatorWindowForSeedPlaceholders(t *testing.T) {
+	diff := strings.Join([]string{
+		"diff --git a/svc/split.go b/svc/split.go",
+		"index 5555555..6666666 100644",
+		"--- a/svc/split.go",
+		"+++ b/svc/split.go",
+		"@@ -1,1 +1,1 @@",
+		"-oldA",
+		"+newA",
+		"@@ -80,1 +80,1 @@",
+		"-oldB",
+		"+newB",
+	}, "\n")
+	excerpt := strings.Join([]string{"oldA", "", "oldB"}, "\n")
+
+	entry := cliEntry("vb-seed-placeholder-fallback")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/split.go", Excerpt: excerpt}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/split.go", Line: 1, Text: "split subject"}
+
+	finding := func(line int) ReviewFinding {
+		return ReviewFinding{Severity: "medium", File: "svc/split.go", Line: line, Title: "spliced", Evidence: "oldA"}
+	}
+	// Excerpt line 2 is the blank separator: it has no file line, and the
+	// comparator line (1) sits inside the replay window, so the generic
+	// comparison would wrongly accept it.
+	if _, ok := matchFinding([]ReviewFinding{finding(2)}, entry); ok {
+		t.Fatal("a finding on the blank separator must not reach the comparator window and count as caught")
+	}
+	for _, line := range []int{1, 3} {
+		if _, ok := matchFinding([]ReviewFinding{finding(line)}, entry); !ok {
+			t.Fatalf("a finding on excerpt line %d maps to a changed line and must be caught", line)
+		}
+	}
+}

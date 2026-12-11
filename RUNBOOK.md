@@ -87,3 +87,34 @@ entry when a change affects how the system is run, evaluated, or operated.
 - Rollback: revert this commit and redeploy ai-python; matcher, prompt and
   tests only, no schema, fixture or contract changes. The 57/58 round-4
   tree is the recorded before-state.
+
+## 2026-12-11 — PR #49 review follow-up 2: seed fallback and output/empty-input rules
+
+- Review finding (CodeRabbit on `a0d9dc7`): `matchFinding` fell through to
+  the +/-5-line comparator window for seed fixtures whenever the hunk map
+  rejected the finding, so a placeholder line (blank separator, unmapped
+  splice) could still be counted as caught. Fixed in `eval_cli.go`: seed
+  entries now return the map's verdict directly. The regression test
+  `TestMatchFindingDoesNotFallBackToComparatorWindowForSeedPlaceholders`
+  failed on the parent tree and passes with the fix.
+- Two minors from the 13:17Z review on `18a07d2`: rule (4) now defers to the
+  command's documented output contract (a stdin-to-stdout filter is not a
+  defect) while still requiring a finding for unescaped HTML or unvalidated
+  text in a report, column or log format; rule (7) now defers to the
+  function's documented contract, so a documented empty or zero result is
+  correct and only a panic, a disguised failure, a zero reported as success,
+  an ignored argument or a contract violation is reported.
+  `test_prompt_defers_output_and_empty_input_rules_to_the_contract` asserts
+  both halves and the absence of the old wording.
+- After replay over the same 58 confirmed entries (local service, errored 0):
+  57/58 caught — Go 21/21, Python 8/8, TypeScript 19/19, Rust 9/10; seed
+  fixtures 29/30, caught-reference 11/11, false-negative 17/17. The one miss
+  is `vb-import-rs-05` (Rust, null handling, seed fixture), the same known
+  miss as round 4. Dropping the comparator fallback did not lower the score,
+  so no recorded catch depended on it.
+- Checks: `gofmt -l` clean, `go vet ./...` clean, `go test ./...` green
+  except the pre-existing root-only `TestPersistentStartupIgnoresUnremovableOrphan`,
+  `python3 -m unittest discover -s tests` 142 tests OK.
+- Rollback: revert this commit and redeploy ai-python; matcher, prompt and
+  tests only, no schema, fixture or contract changes. The 56/58 measurement
+  on `a0d9dc7` is the recorded before-state.

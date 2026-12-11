@@ -410,6 +410,17 @@ class ReviewPromptCoverageTests(unittest.TestCase):
         self.assertIn("put the uncertainty in its severity", prompt)
         self.assertNotIn("Report real bugs only", prompt)
 
+    def test_prompt_defers_output_and_empty_input_rules_to_the_contract(self):
+        prompt = self.system_prompt()
+        # Copying stdin to stdout unchanged, and returning a documented empty
+        # or zero result, are correct code: the rules may only fire when the
+        # function's own contract or a trust boundary is broken.
+        self.assertIn("copy its input to stdout unchanged", prompt)
+        self.assertIn("output contract or trust boundary is broken", prompt)
+        self.assertIn("documented empty or zero result is correct", prompt)
+        self.assertNotIn("never a panic, a zero value reported as success", prompt)
+        self.assertNotIn("silently accepts an empty collection", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
