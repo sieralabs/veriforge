@@ -498,12 +498,26 @@ const replayLineWindow = 5
 // line, so an excerpt that starts mid-file (FileContext.StartLine > 1) is
 // translated back to absolute file coordinates before comparing. When the
 // entry has no line, any finding on the file counts.
+//
+// A seed fixture whose excerpt spans several hunks gets a second chance
+// through the per-line map: a single offset cannot place the later hunks,
+// so a finding there is compared against the lines the diff itself changes
+// after the map translates it to absolute coordinates.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
 	offset := replayStartLine(entry) - 1
 	if offset < 0 {
 		offset = 0
 	}
+	var lineMap map[int]int
+	var changed map[int]bool
+	// The map is only for imported fixtures, which have no start line. An
+	// explicit start line already places the excerpt in file coordinates,
+	// and applying the hunk map on top would translate it twice.
+	if entry.Kind == eval.KindSeedFixture && entry.FileContext.StartLine <= 0 {
+		lineMap, changed = seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt)
+	}
+	matched := eval.Finding{}
 	for _, f := range findings {
 		if !sameReviewFile(f.File, entry.FileContext.Path) {
 			continue
@@ -515,8 +529,35 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		if line == 0 || absolute == 0 || (absolute >= line-replayLineWindow && absolute <= line+replayLineWindow) {
 			return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
 		}
+		if lineMap != nil {
+			if mapped, ok := lineMap[f.Line-1]; ok && nearChangedLine(mapped, changed, line) {
+				if matched == (eval.Finding{}) {
+					matched = eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}
+				}
+			}
+		}
+	}
+	if matched != (eval.Finding{}) {
+		return matched, true
 	}
 	return eval.Finding{}, false
+}
+
+// nearChangedLine reports whether an absolute file line sits within the
+// replay window of the recorded defect line or of a line the diff changes
+// (a removed line, or the old-side line an insertion lands after). The
+// recorded line stays authoritative: the changed lines only widen where a
+// seed finding may sit, never shrink it.
+func nearChangedLine(mapped int, changed map[int]bool, recorded int) bool {
+	if recorded > 0 && mapped >= recorded-replayLineWindow && mapped <= recorded+replayLineWindow {
+		return true
+	}
+	for c := range changed {
+		if mapped >= c-replayLineWindow && mapped <= c+replayLineWindow {
+			return true
+		}
+	}
+	return false
 }
 
 // replayStartLine returns the 1-based file line the excerpt starts at.
@@ -542,6 +583,10 @@ func replayStartLine(entry eval.Entry) int {
 type diffHunk struct {
 	start int
 	lines []string
+	// changed holds the absolute old-side lines this hunk changes: every
+	// removed line, and the old-side line each run of added lines lands
+	// after. Clamped to the hunk's old-side range once the hunk is parsed.
+	changed map[int]bool
 }
 
 // diffHunks parses every hunk of a diff, keeping the old-side lines (context
@@ -552,15 +597,28 @@ type diffHunk struct {
 func diffHunks(diff string) []diffHunk {
 	var hunks []diffHunk
 	var cur *diffHunk
+	finish := func() {
+		if cur == nil {
+			return
+		}
+		last := cur.start + len(cur.lines) - 1
+		for line := range cur.changed {
+			if line < cur.start || line > last {
+				delete(cur.changed, line)
+			}
+		}
+	}
 	for _, line := range strings.Split(diff, "\n") {
 		if strings.HasPrefix(line, "diff --git") {
+			finish()
 			cur = nil
 			continue
 		}
 		if strings.HasPrefix(line, "@@") {
+			finish()
 			cur = nil
 			if start, ok := hunkOldStart(line); ok {
-				hunks = append(hunks, diffHunk{start: start})
+				hunks = append(hunks, diffHunk{start: start, changed: map[int]bool{}})
 				cur = &hunks[len(hunks)-1]
 			}
 			continue
@@ -570,12 +628,22 @@ func diffHunks(diff string) []diffHunk {
 		}
 		switch {
 		case strings.HasPrefix(line, "-"):
+			cur.changed[cur.start+len(cur.lines)] = true
 			cur.lines = append(cur.lines, line[1:])
-		case strings.HasPrefix(line, "+"), strings.HasPrefix(line, "\\"):
+		case strings.HasPrefix(line, "+"):
+			// Additions land between the old lines around them; both sides
+			// are anchors because the excerpt shows the context, not the
+			// added text.
+			if n := len(cur.lines); n > 0 {
+				cur.changed[cur.start+n-1] = true
+			}
+			cur.changed[cur.start+len(cur.lines)] = true
+		case strings.HasPrefix(line, "\\"):
 		case strings.HasPrefix(line, " "):
 			cur.lines = append(cur.lines, line[1:])
 		}
 	}
+	finish()
 	return hunks
 }
 
@@ -629,6 +697,70 @@ func excerptStartLine(diff, excerpt string) (int, bool) {
 		}
 	}
 	return starts[0], true
+}
+
+// seedLineMapRun is the shortest run of excerpt lines a hunk must hold
+// contiguously before the map trusts it as that hunk's fragment; a one-line
+// coincidence cannot place a longer excerpt.
+const seedLineMapRun = 2
+
+// seedExcerptLineMap maps each 0-based excerpt line of a seed fixture to the
+// absolute file line it came from. Imported fixtures splice a few context
+// lines from every hunk into one excerpt, so no single offset places the
+// later hunks. Each hunk is aligned in order: the longest run of the
+// remaining excerpt lines that appears contiguously in the hunk's old side is
+// mapped, the cursor moves past it, and a hunk that cannot place a run of
+// seedLineMapRun lines leaves the rest of the excerpt unmapped rather than
+// guessing. The second return value holds the absolute old-side lines the
+// diff changes, so a finding anywhere the fix touched can count.
+func seedExcerptLineMap(diff, excerpt string) (map[int]int, map[int]bool) {
+	hunks := diffHunks(diff)
+	if len(hunks) == 0 {
+		return nil, nil
+	}
+	lines := strings.Split(excerpt, "\n")
+	if n := len(lines); n > 1 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	changed := map[int]bool{}
+	for _, h := range hunks {
+		for line := range h.changed {
+			changed[line] = true
+		}
+	}
+	lineMap := map[int]int{}
+	cursor := 0
+	for _, h := range hunks {
+		if cursor >= len(lines) {
+			break
+		}
+		at, run := -1, 0
+		for i := 0; i < len(h.lines); i++ {
+			n := 0
+			for cursor+n < len(lines) && i+n < len(h.lines) &&
+				strings.TrimSpace(lines[cursor+n]) == strings.TrimSpace(h.lines[i+n]) {
+				n++
+			}
+			if n >= seedLineMapRun {
+				at, run = i, n
+				break
+			}
+		}
+		if at < 0 {
+			// The excerpt cannot be placed in this hunk, so every later
+			// hunk would be placed against an unknown cursor: stop rather
+			// than guess.
+			break
+		}
+		for k := 0; k < run; k++ {
+			lineMap[cursor+k] = h.start + at + k
+		}
+		cursor += run
+	}
+	if len(lineMap) == 0 {
+		return nil, nil
+	}
+	return lineMap, changed
 }
 
 // replayExcerptRun is how many excerpt lines a hunk must hold before its

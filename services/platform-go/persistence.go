@@ -643,6 +643,10 @@ func (s *fileLifecycleStore) cleanupContentsLocked(referenced map[string]bool) e
 			firstErr = err
 		}
 	}
+	removeFile := s.removeFile
+	if removeFile == nil {
+		removeFile = os.Remove
+	}
 	entries, err := os.ReadDir(s.contentsDir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		remember(fmt.Errorf("read lifecycle contents directory: %w", err))
@@ -652,7 +656,7 @@ func (s *fileLifecycleStore) cleanupContentsLocked(referenced map[string]bool) e
 			if entry.IsDir() || referenced[entry.Name()] {
 				continue
 			}
-			if err := os.Remove(filepath.Join(s.contentsDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := removeFile(filepath.Join(s.contentsDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
 				remember(fmt.Errorf("remove unreferenced lifecycle contents entry: %w", err))
 			}
 		}

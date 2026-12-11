@@ -366,6 +366,9 @@ class SystemPromptCoverageTests(unittest.TestCase):
             "Resource, error, and bound handling",
             "Path traversal",
             "UTF-8 BOM",
+            "Library and API semantics",
+            "Concurrency and shared state",
+            "CLI and process semantics",
         ):
             self.assertIn(heading, _SYSTEM_PROMPT)
 
@@ -380,6 +383,12 @@ class SystemPromptCoverageTests(unittest.TestCase):
 
         self.assertIn("line that holds the defective code", _SYSTEM_PROMPT)
         self.assertIn("missing guard", _SYSTEM_PROMPT)
+
+    def test_prompt_requires_a_finding_for_every_logic_excerpt(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertIn("return at least one finding", _SYSTEM_PROMPT)
+        self.assertIn("logic-free declarations", _SYSTEM_PROMPT)
 
     def test_prompt_stays_within_size_budget(self):
         from model_adapter import _SYSTEM_PROMPT

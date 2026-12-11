@@ -736,11 +736,12 @@ func TestReviewWorkerCompletesSlowProviderResponse(t *testing.T) {
 }
 
 func TestDefaultWorkerTimeoutCoversAIBudgets(t *testing.T) {
-	// AI service: PipelineConfig(timeout_seconds=60, max_retries=1) in
-	// server.py, provider timeout 45s default in model_adapter.py. The
-	// platform deadline must cover attempt(s) end to end.
-	if defaultWorkerHTTPTimeout < 120*time.Second {
-		t.Fatalf("defaultWorkerHTTPTimeout = %v; want >= 120s to cover 2 x 60s AI attempts", defaultWorkerHTTPTimeout)
+	// AI service: server.py keeps its pipeline timeout 30s above the
+	// provider socket timeout (DEFAULT_TIMEOUT_SECONDS = 300s in
+	// model_adapter.py) with one retry, so two 330-second attempts must
+	// fit inside the platform deadline.
+	if defaultWorkerHTTPTimeout < 660*time.Second {
+		t.Fatalf("defaultWorkerHTTPTimeout = %v; want >= 660s to cover 2 x 330s AI attempts", defaultWorkerHTTPTimeout)
 	}
 	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "90s")
 	if got := workerHTTPTimeoutFromEnv(); got != 90*time.Second {

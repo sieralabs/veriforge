@@ -1274,7 +1274,8 @@ func TestPersistentStartupCleanupWaitsForSnapshotDirectorySync(t *testing.T) {
 func TestPersistentStartupIgnoresUnremovableOrphan(t *testing.T) {
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	options := PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }}
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1286,14 +1287,23 @@ func TestPersistentStartupIgnoresUnremovableOrphan(t *testing.T) {
 	if err := os.WriteFile(orphan, []byte(`{"orphan":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(o.store.contentsDir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chmod(o.store.contentsDir, 0o700)
 
-	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
-	if err != nil {
+	store := &fileLifecycleStore{path: filepath.Clean(path), contentsPath: contentsPathFor(path), contentsDir: contentsDirFor(path), options: options}
+	refused := false
+	store.removeFile = func(name string) error {
+		if name == orphan {
+			refused = true
+			return errors.New("injected unremovable unreferenced entry")
+		}
+		return os.Remove(name)
+	}
+	restarted := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
+	restarted.store = store
+	if err := store.load(restarted); err != nil {
 		t.Fatalf("startup failed on an unremovable unreferenced entry: %v", err)
+	}
+	if !refused {
+		t.Fatal("test did not inject the unreferenced entry removal failure")
 	}
 	if _, err := os.Stat(orphan); err != nil {
 		t.Fatalf("unremovable orphan disappeared unexpectedly: %v", err)

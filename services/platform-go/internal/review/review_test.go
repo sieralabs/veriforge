@@ -325,6 +325,17 @@ func TestGetChangedFilesSkipsUnmergedEntriesButKeepsStageZero(t *testing.T) {
 func mustRunGit(t *testing.T, repo string, args ...string) {
 	t.Helper()
 	command := exec.Command("git", append([]string{"-C", repo}, args...)...)
+	// The fixture repository must not inherit the developer's global git
+	// configuration: a commit.gpgsign setting turns every fixture commit into
+	// a signing-key error, and the identity has to be supplied here so the
+	// fixtures do not depend on a machine-level user.name/user.email.
+	command.Env = append(os.Environ(),
+		"GIT_CONFIG_GLOBAL="+os.DevNull,
+		"GIT_AUTHOR_NAME=veriforge test",
+		"GIT_AUTHOR_EMAIL=test@example.com",
+		"GIT_COMMITTER_NAME=veriforge test",
+		"GIT_COMMITTER_EMAIL=test@example.com",
+	)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, output)
 	}

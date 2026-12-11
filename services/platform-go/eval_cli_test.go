@@ -658,6 +658,75 @@ func TestReplayLocatesSeedExcerptInLaterDiffHunk(t *testing.T) {
 	}
 }
 
+func TestReplayMapsSplicedSeedExcerptAcrossHunks(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-spliced")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,3 +10,3 @@\n alpha\n-removedOne\n+addedOne\n beta\n" +
+		"@@ -500,15 +500,15 @@\n ctx1\n ctx2\n-removedTwo\n+addedTwo\n" +
+		" ctx3\n ctx4\n ctx5\n ctx6\n ctx7\n ctx8\n ctx9\n ctx10\n ctx11\n ctx12\n ctx13\n ctx14"
+	entry.FileContext = eval.FileContext{
+		Path: "ts-tool/main.ts",
+		Excerpt: "alpha\nremovedOne\nbeta\n" +
+			"ctx1\nctx2\nremovedTwo\nctx3\nctx4\nctx5\nctx6\nctx7\nctx8\nctx9\nctx10\nctx11\nctx12\nctx13\nctx14",
+	}
+	entry.ComparatorFinding.Line = 10
+
+	lineMap, changed := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt)
+	if got := lineMap[5]; got != 502 {
+		t.Fatalf("excerpt line 6 must map to file line 502, got %d", got)
+	}
+	if !changed[502] {
+		t.Fatal("the removed line in the second hunk must be a changed line")
+	}
+
+	nearSecondHunk := []ReviewFinding{{File: "ts-tool/main.ts", Line: 7, Severity: "medium", Title: "removed guard"}}
+	if _, ok := matchFinding(nearSecondHunk, entry); !ok {
+		t.Fatal("excerpt line 7 maps to file line 503, one off the second hunk's change, and must count though the offset points at line 16")
+	}
+	farContext := []ReviewFinding{{File: "ts-tool/main.ts", Line: 17, Severity: "medium", Title: "unrelated context"}}
+	if _, ok := matchFinding(farContext, entry); ok {
+		t.Fatal("a finding ten lines past the second hunk's change must miss")
+	}
+}
+
+func TestReplaySeedMapStopsAtFirstUnplaceableHunk(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-map-stop")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,3 +10,3 @@\n alpha\n beta\n gamma\n" +
+		"@@ -30,4 +30,4 @@\n aaa\n bbb\n-ccc\n+ddd\n" +
+		"@@ -500,4 +500,4 @@\n ctx1\n-ctx2\n+ctx3\n ctx4"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "alpha\nbeta\ngamma\nctx1\nctx2\nctx3\nctx4"}
+	entry.ComparatorFinding.Line = 10
+
+	lineMap, _ := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt)
+	if _, ok := lineMap[3]; ok {
+		t.Fatal("once a hunk cannot place the cursor, later hunks must stay unmapped")
+	}
+	laterFragment := []ReviewFinding{{File: "ts-tool/main.ts", Line: 7, Severity: "medium", Title: "would fit the third hunk"}}
+	if _, ok := matchFinding(laterFragment, entry); ok {
+		t.Fatal("an unmapped excerpt line must not match a changed line by position alone")
+	}
+}
+
+func TestReplaySeedMapRejectsOneLineCoincidence(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-one-line-map")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -70,3 +70,4 @@\n x\n+q\n y\n z"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "x\nq\nr\ns"}
+	entry.ComparatorFinding.Line = 70
+
+	if lineMap, _ := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt); lineMap != nil {
+		t.Fatalf("a single matching line cannot anchor the excerpt, got map %v", lineMap)
+	}
+	coincidence := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "medium", Title: "unrelated"}}
+	if _, ok := matchFinding(coincidence, entry); ok {
+		t.Fatal("with line-one numbering, excerpt line 1 is file line 1, nowhere near line 70")
+	}
+}
+
 func TestReplayAdmissionFailureIsAnErrorNotAMiss(t *testing.T) {
 	server := analyzeFake(t, "tool/main.go", 3)
 	entry := cliEntry("vb-replay-admission")
