@@ -501,8 +501,11 @@ func TestSeedExcerptLinesMapsHunksToFileLines(t *testing.T) {
 		t.Fatalf("changed = %v; want %v", changed, wantChanged)
 	}
 	for i, want := range wantChanged {
-		if changed[i] != want {
-			t.Fatalf("changed[%d] = %d; want %d", i, changed[i], want)
+		if changed[i].line != want {
+			t.Fatalf("changed[%d].line = %d; want %d", i, changed[i].line, want)
+		}
+		if changed[i].file != "" {
+			t.Fatalf("changed[%d].file = %q; want no file without headers", i, changed[i].file)
 		}
 	}
 }
@@ -515,6 +518,76 @@ func TestSeedExcerptLinesStopsAtTruncatedDiff(t *testing.T) {
 	}
 	if len(mapped) != 3 {
 		t.Fatalf("mapped %d lines; want the 3 lines the excerpt and diff share", len(mapped))
+	}
+}
+
+func TestSeedExcerptLinesAttributesHunksToFiles(t *testing.T) {
+	diff := "diff --git a/tool/main.go b/tool/main.go\n" +
+		"--- a/tool/main.go\n" +
+		"+++ b/tool/main.go\n" +
+		"@@ -10,2 +10,2 @@\n" +
+		" keep\n" +
+		"-oldMain\n" +
+		"+newMain\n" +
+		"diff --git a/tool/main_test.go b/tool/main_test.go\n" +
+		"--- a/tool/main_test.go\n" +
+		"+++ b/tool/main_test.go\n" +
+		"@@ -20,2 +20,2 @@\n" +
+		" keepTest\n" +
+		"-oldTest\n" +
+		"+newTest\n"
+	mapped, changed, ok := seedExcerptLines(diff, "keep\noldMain\nkeepTest\noldTest")
+	if !ok {
+		t.Fatal("seedExcerptLines = not ok; want a mapping")
+	}
+	wantFiles := []string{"tool/main.go", "tool/main.go", "tool/main_test.go", "tool/main_test.go"}
+	if len(mapped) != len(wantFiles) {
+		t.Fatalf("mapped %d lines; want %d", len(mapped), len(wantFiles))
+	}
+	for i, want := range wantFiles {
+		if mapped[i].file != want {
+			t.Fatalf("mapped[%d].file = %q; want %q", i, mapped[i].file, want)
+		}
+	}
+	if len(changed) != len(wantFiles) {
+		t.Fatalf("changed = %v; want %d anchors", changed, len(wantFiles))
+	}
+	for i, want := range wantFiles {
+		if changed[i].file != want {
+			t.Fatalf("changed[%d].file = %q; want %q", i, changed[i].file, want)
+		}
+	}
+}
+
+func TestMatchSeedFindingRejectsCompanionFileHunk(t *testing.T) {
+	const excerpt = "keep\noldMain\nkeepTest\noldTest"
+	diff := "diff --git a/tool/main.go b/tool/main.go\n" +
+		"--- a/tool/main.go\n" +
+		"+++ b/tool/main.go\n" +
+		"@@ -10,2 +10,2 @@\n" +
+		" keep\n" +
+		"-oldMain\n" +
+		"+newMain\n" +
+		"diff --git a/tool/main_test.go b/tool/main_test.go\n" +
+		"--- a/tool/main_test.go\n" +
+		"+++ b/tool/main_test.go\n" +
+		"@@ -20,2 +20,2 @@\n" +
+		" keepTest\n" +
+		"-oldTest\n" +
+		"+newTest\n"
+	mapped, changed, ok := seedExcerptLines(diff, excerpt)
+	if !ok {
+		t.Fatal("seedExcerptLines = not ok; want a mapping")
+	}
+
+	companion := []ReviewFinding{{File: "tool/main.go", Line: 4, Title: "companion"}}
+	if _, matched := matchSeedFinding(companion, "tool/main.go", mapped, changed); matched {
+		t.Fatal("excerpt line 4 matched; want no credit for a companion-file hunk")
+	}
+
+	own := []ReviewFinding{{File: "tool/main.go", Line: 2, Title: "own"}}
+	if _, matched := matchSeedFinding(own, "tool/main.go", mapped, changed); !matched {
+		t.Fatal("excerpt line 2 did not match; want credit for the recorded file's changed line")
 	}
 }
 

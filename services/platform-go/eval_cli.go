@@ -500,12 +500,18 @@ var hunkHeaderRE = regexp.MustCompile(`^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? 
 // the file line it was taken from.
 type excerptLine struct {
 	line int
+	// file is the path the line belongs to when the diff carries file
+	// headers. Header-less fixtures leave it empty and keep the previous
+	// single-file behaviour.
+	file string
 }
 
-// oldLine is one pre-fix line of a diff hunk: its text and file line.
+// oldLine is one pre-fix line of a diff hunk: its text, file line and the
+// file it came from.
 type oldLine struct {
 	text string
 	line int
+	file string
 }
 
 // seedExcerptLines maps a seed fixture's excerpt back to file lines. Seed
@@ -514,15 +520,21 @@ type oldLine struct {
 // lines. Walking the hunks recovers both the mapping and the lines the fix
 // changed; alignment stops at the first line that does not match the excerpt,
 // which keeps a truncated diff from producing a wrong mapping.
-func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []int, bool) {
+//
+// A fix commit can touch more than one file and its hunks are concatenated
+// into the same excerpt. When the diff carries file headers, every mapped
+// line and changed anchor keeps the file it came from, so a finding is not
+// credited for the recorded file because a companion file changed nearby.
+func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, bool) {
 	if diffHunk == "" || excerpt == "" {
 		return nil, nil, false
 	}
 	excerptLines := strings.Split(excerpt, "\n")
 	var old []oldLine
-	var changed []int
+	var changed []excerptLine
 	inHunk := false
 	fileLine := 0
+	file := ""
 	for _, raw := range strings.Split(diffHunk, "\n") {
 		if m := hunkHeaderRE.FindStringSubmatch(raw); m != nil {
 			fileLine, _ = strconv.Atoi(m[1])
@@ -530,21 +542,26 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []int, bool) {
 			continue
 		}
 		if !inHunk {
+			// File headers sit between hunks; content lines inside a hunk
+			// start with a space, + or -, so a header is only read here.
+			if header, ok := diffFileHeader(raw); ok {
+				file = header
+			}
 			continue
 		}
 		switch {
 		case strings.HasPrefix(raw, `\`):
 			// "\ No newline at end of file" marker, not a content line.
 		case strings.HasPrefix(raw, "-"):
-			old = append(old, oldLine{text: raw[1:], line: fileLine})
-			changed = append(changed, fileLine)
+			old = append(old, oldLine{text: raw[1:], line: fileLine, file: file})
+			changed = append(changed, excerptLine{line: fileLine, file: file})
 			fileLine++
 		case strings.HasPrefix(raw, "+"):
 			// An added line has no pre-fix line; the hunk changed the code at
 			// the insertion point, so that position is an anchor.
-			changed = append(changed, fileLine)
+			changed = append(changed, excerptLine{line: fileLine, file: file})
 		case strings.HasPrefix(raw, " "):
-			old = append(old, oldLine{text: raw[1:], line: fileLine})
+			old = append(old, oldLine{text: raw[1:], line: fileLine, file: file})
 			fileLine++
 		default:
 			// Any other line (diff --git, index, ---, +++) ends the hunk.
@@ -556,7 +573,7 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []int, bool) {
 		if i >= len(excerptLines) || excerptLines[i] != entry.text {
 			break
 		}
-		mapped = append(mapped, excerptLine{line: entry.line})
+		mapped = append(mapped, excerptLine{line: entry.line, file: entry.file})
 	}
 	if len(mapped) == 0 || len(changed) == 0 {
 		return nil, nil, false
@@ -564,22 +581,62 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []int, bool) {
 	return mapped, changed, true
 }
 
+// diffFileHeader reads the file path from a unified-diff header line. It
+// reports false for every other line and for /dev/null, which keeps the path
+// declared by the preceding "diff --git" line.
+func diffFileHeader(raw string) (string, bool) {
+	switch {
+	case strings.HasPrefix(raw, "+++ "):
+		path := cleanDiffPath(strings.TrimPrefix(raw, "+++ "))
+		return path, path != ""
+	case strings.HasPrefix(raw, "diff --git "):
+		rest := strings.TrimPrefix(raw, "diff --git ")
+		if i := strings.LastIndex(rest, " b/"); i >= 0 {
+			path := cleanDiffPath(rest[i+1:])
+			return path, path != ""
+		}
+	}
+	return "", false
+}
+
+// cleanDiffPath drops the a/ or b/ prefix and any trailing timestamp from a
+// diff header path.
+func cleanDiffPath(path string) string {
+	path = strings.TrimSpace(path)
+	if i := strings.IndexByte(path, '\t'); i >= 0 {
+		path = path[:i]
+	}
+	if path == "/dev/null" {
+		return ""
+	}
+	path = strings.TrimPrefix(path, "a/")
+	path = strings.TrimPrefix(path, "b/")
+	return path
+}
+
 // matchSeedFinding checks a seed fixture's findings against the lines its fix
 // commit changed. A finding counts when the excerpt line it names maps to a
 // file line within replayLineWindow of a changed line, which is the same
-// tolerance the recorded-line match uses.
-func matchSeedFinding(findings []ReviewFinding, path string, mapped []excerptLine, changed []int) (eval.Finding, bool) {
+// tolerance the recorded-line match uses. A mapped line is only compared with
+// anchors from its own file, so a multi-file fix commit cannot credit a
+// finding on the recorded file for a change in a companion file.
+func matchSeedFinding(findings []ReviewFinding, path string, mapped []excerptLine, changed []excerptLine) (eval.Finding, bool) {
 	for _, f := range findings {
 		if !sameReviewFile(f.File, path) {
 			continue
 		}
 		matched := f.Line == 0
 		if f.Line > 0 && f.Line <= len(mapped) {
-			target := mapped[f.Line-1].line
-			for _, line := range changed {
-				if target >= line-replayLineWindow && target <= line+replayLineWindow {
-					matched = true
-					break
+			target := mapped[f.Line-1]
+			if seedLineMatchesPath(target.file, path) {
+				for _, anchor := range changed {
+					if target.file != "" && anchor.file != "" && target.file != anchor.file {
+						continue
+					}
+					if target.line >= anchor.line-replayLineWindow && target.line <= anchor.line+replayLineWindow {
+						matched = true
+						break
+					}
 				}
 			}
 		}
@@ -588,6 +645,16 @@ func matchSeedFinding(findings []ReviewFinding, path string, mapped []excerptLin
 		}
 	}
 	return eval.Finding{}, false
+}
+
+// seedLineMatchesPath reports whether a mapped excerpt line belongs to the
+// entry's recorded file. Header-less fixtures carry no file identity and keep
+// the previous single-file behaviour.
+func seedLineMatchesPath(file, path string) bool {
+	if file == "" || path == "" {
+		return true
+	}
+	return sameReviewFile(file, path)
 }
 
 // matchFinding looks for a finding on the entry's file at (or near) the
