@@ -93,8 +93,8 @@ entry when a change affects how the system is run, evaluated, or operated.
 - Review finding (CodeRabbit on `a0d9dc7`): `matchFinding` fell through to
   the +/-5-line comparator window for seed fixtures whenever the hunk map
   rejected the finding, so a placeholder line (blank separator, unmapped
-  splice) could still be counted as caught. Fixed in `eval_cli.go`: seed
-  entries now return the map's verdict directly. The regression test
+  splice) could still be counted as caught. Fixed in `eval_cli.go`. The
+  regression test
   `TestMatchFindingDoesNotFallBackToComparatorWindowForSeedPlaceholders`
   failed on the parent tree and passes with the fix.
 - Two minors from the 13:17Z review on `18a07d2`: rule (4) now defers to the
@@ -118,3 +118,25 @@ entry when a change affects how the system is run, evaluated, or operated.
 - Rollback: revert this commit and redeploy ai-python; matcher, prompt and
   tests only, no schema, fixture or contract changes. The 56/58 measurement
   on `a0d9dc7` is the recorded before-state.
+
+## 2026-12-11 — PR #49 review follow-up 3: keep the start_line translation for located excerpts
+
+- Review finding (CodeRabbit on `e0bfe97`): the seed branch dropped the
+  documented offset translation for seed entries that carry an explicit
+  `file_context.start_line`. Restored in `matchFinding`: a seed entry whose
+  hunk walk rejects the finding falls through to the comparator window only
+  when `start_line >= 1`; without it the excerpt is spliced or unnumbered and
+  the hunk map stays the only placement, so a blank separator or an unmapped
+  splice is still rejected. Both halves are pinned by
+  `TestMatchFindingKeepsOffsetTranslationForLocatedSeedExcerpt` (fails on
+  `e0bfe97`) and `TestMatchFindingDoesNotFallBackToComparatorWindowForSeedPlaceholders`.
+- Score: none of the 30 seed-fixture entries in the 58-entry corpus sets
+  `start_line` (checked with jq), so the new branch is unreachable for the
+  corpus and the 57/58 replay of round 7 still describes this tree. Prompt,
+  dataset, runner and contract are unchanged in this round.
+- Checks: `gofmt -l` clean, `go vet ./...` clean, eight matcher tests pass,
+  `go test ./...` green except the pre-existing root-only
+  `TestPersistentStartupIgnoresUnremovableOrphan`,
+  `python3 -m unittest discover -s tests` 142 tests OK.
+- Rollback: revert this commit; matcher and tests only. `e0bfe97` measured
+  57/58 and is the before-state.

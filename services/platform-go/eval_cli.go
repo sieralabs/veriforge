@@ -500,11 +500,18 @@ const replayLineWindow = 5
 // entry has no line, any finding on the file counts.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	if entry.Kind == eval.KindSeedFixture {
-		// A seed fixture's excerpt is not numbered like the file, so only the
-		// hunk map can place a finding. Falling back to the comparator window
-		// would accept findings on excerpt lines the map rejected (a blank
+		if matched, ok := matchSeedFinding(findings, entry); ok {
+			return matched, true
+		}
+		// An excerpt with an explicit StartLine is located in the file, and
+		// the documented translation below still places its findings when the
+		// hunk walk cannot align it. Without StartLine the excerpt is spliced
+		// or unnumbered, so falling back to the comparator window would
+		// accept findings on excerpt lines the map rejected (a blank
 		// separator, an unmapped splice) and report them as caught.
-		return matchSeedFinding(findings, entry)
+		if entry.FileContext.StartLine < 1 {
+			return eval.Finding{}, false
+		}
 	}
 	line := entry.ComparatorFinding.Line
 	offset := entry.FileContext.StartLine - 1

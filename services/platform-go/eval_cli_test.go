@@ -1086,3 +1086,50 @@ func TestMatchFindingDoesNotFallBackToComparatorWindowForSeedPlaceholders(t *tes
 		}
 	}
 }
+
+func TestMatchFindingKeepsOffsetTranslationForLocatedSeedExcerpt(t *testing.T) {
+	// The hunk text does not align with the excerpt, so the hunk walk fails
+	// and only FileContext.StartLine can place a finding. The documented
+	// contract translates excerpt line 12 of a start_line=90 excerpt to file
+	// line 101, which is the comparator line.
+	diff := strings.Join([]string{
+		"diff --git a/svc/located.go b/svc/located.go",
+		"index 7777777..8888888 100644",
+		"--- a/svc/located.go",
+		"+++ b/svc/located.go",
+		"@@ -25,2 +25,2 @@",
+		"-alpha := 1",
+		"+alpha := 2",
+		" beta := 3",
+	}, "\n")
+	excerpt := strings.Join([]string{
+		"oldA",
+		"oldB",
+		"oldC",
+		"oldD",
+		"oldE",
+		"oldF",
+		"oldG",
+		"oldH",
+		"oldI",
+		"oldJ",
+		"oldK",
+		"oldL",
+	}, "\n")
+
+	entry := cliEntry("vb-seed-located")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/located.go", Excerpt: excerpt, StartLine: 90}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/located.go", Line: 101, Text: "located subject"}
+
+	finding := ReviewFinding{Severity: "medium", File: "svc/located.go", Line: 12, Title: "located", Evidence: "oldL"}
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); !ok {
+		t.Fatal("a located seed excerpt must translate excerpt line 12 to file line 101 and be caught")
+	}
+
+	entry.FileContext.StartLine = 0
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); ok {
+		t.Fatal("without StartLine the same finding is unplaced and must not count as caught")
+	}
+}
