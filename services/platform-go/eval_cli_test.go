@@ -1133,3 +1133,78 @@ func TestMatchFindingKeepsOffsetTranslationForLocatedSeedExcerpt(t *testing.T) {
 		t.Fatal("without StartLine the same finding is unplaced and must not count as caught")
 	}
 }
+
+func TestMatchFindingPrefersStartLineOverTheHunkMap(t *testing.T) {
+	// The hunk aligns with the excerpt, so the map would accept excerpt line
+	// 1 through the changed region. The excerpt also carries StartLine 90, and
+	// explicit coordinates must decide: line 1 is file line 90, not 101.
+	diff := strings.Join([]string{
+		"diff --git a/svc/located.go b/svc/located.go",
+		"index 9999999..aaaaaaa 100644",
+		"--- a/svc/located.go",
+		"+++ b/svc/located.go",
+		"@@ -1,2 +1,2 @@",
+		"-oldA",
+		"-oldB",
+		"+newA",
+		"+newB",
+	}, "\n")
+	excerpt := strings.Join([]string{
+		"oldA", "oldB", "oldC", "oldD", "oldE", "oldF",
+		"oldG", "oldH", "oldI", "oldJ", "oldK", "oldL",
+	}, "\n")
+
+	entry := cliEntry("vb-seed-located-precedence")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/located.go", Excerpt: excerpt, StartLine: 90}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/located.go", Line: 101, Text: "located subject"}
+
+	finding := func(line int) ReviewFinding {
+		return ReviewFinding{Severity: "medium", File: "svc/located.go", Line: line, Title: "located", Evidence: "oldA"}
+	}
+	if _, ok := matchFinding([]ReviewFinding{finding(1)}, entry); ok {
+		t.Fatal("explicit coordinates must win over the hunk map: excerpt line 1 is file line 90, not the comparator line")
+	}
+	if _, ok := matchFinding([]ReviewFinding{finding(12)}, entry); !ok {
+		t.Fatal("excerpt line 12 is file line 101 and must be caught through the explicit coordinates")
+	}
+}
+
+func TestMatchSeedFindingDecodesQuotedDiffPaths(t *testing.T) {
+	// git quotes paths that hold non-ASCII bytes (core.quotePath defaults to
+	// true), so the header carries octal escapes inside quotes.
+	diff := strings.Join([]string{
+		`diff --git "a/caf\303\251.go" "b/caf\303\251.go"`,
+		`--- "a/caf\303\251.go"`,
+		`+++ "b/caf\303\251.go"`,
+		"@@ -1,1 +1,1 @@",
+		"-old",
+		"+new",
+	}, "\n")
+
+	entry := cliEntry("vb-seed-quoted-path")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "café.go", Excerpt: "old"}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "café.go", Line: 1, Text: "quoted subject"}
+
+	finding := ReviewFinding{Severity: "medium", File: "café.go", Line: 1, Title: "quoted", Evidence: "old"}
+	if _, ok := matchSeedFinding([]ReviewFinding{finding}, entry); !ok {
+		t.Fatal("a quoted non-ASCII path must decode to café.go and match the finding")
+	}
+}
+
+func TestTrimDiffSideDecodesQuotedPaths(t *testing.T) {
+	if got, ok := trimDiffSide(`"a/caf\303\251.go"`, "a/"); !ok || got != "café.go" {
+		t.Fatalf("quoted path decoded to %q (ok=%v), want café.go", got, ok)
+	}
+	if got, ok := trimDiffSide("a/svc/main.go", "a/"); !ok || got != "svc/main.go" {
+		t.Fatalf("unquoted path decoded to %q (ok=%v), want svc/main.go", got, ok)
+	}
+	for _, path := range []string{"/dev/null", `"/dev/null"`, ""} {
+		if got, ok := trimDiffSide(path, "a/"); ok {
+			t.Fatalf("%q resolved to %q, want no path", path, got)
+		}
+	}
+}

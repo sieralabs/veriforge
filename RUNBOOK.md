@@ -140,3 +140,29 @@ entry when a change affects how the system is run, evaluated, or operated.
   `python3 -m unittest discover -s tests` 142 tests OK.
 - Rollback: revert this commit; matcher and tests only. `e0bfe97` measured
   57/58 and is the before-state.
+
+## 2026-12-11 — PR #49 review follow-up 4: coordinate precedence and quoted diff paths
+
+- CodeRabbit on `b066713` raised two actionable comments, both fixed:
+  - `eval_cli.go:503` — a numbered excerpt must be placed by its
+    `StartLine`, not by the hunk map. `matchFinding` now splits into
+    `matchComparatorWindow` (translation plus window) for located entries and
+    `matchSeedFinding` for unnumbered ones, so a textual match cannot override
+    explicit coordinates and a placeholder line stays a miss.
+    `TestMatchFindingPrefersStartLineOverTheHunkMap` fails on `b066713`.
+  - `eval_cli.go:640` — `trimDiffSide` left git-quoted paths untouched, and
+    git quotes paths holding non-ASCII bytes (`core.quotePath` defaults on),
+    so such a path never equaled the entry path. It now unquotes the side with
+    `strconv.Unquote` before trimming `a/` or `b/`, and rejects `/dev/null`
+    after unquoting rather than before. `TestTrimDiffSideDecodesQuotedPaths`
+    and `TestMatchSeedFindingDecodesQuotedDiffPaths` fail on `b066713`.
+- Score: the corpus has no quoted path header and no seed entry sets
+  `start_line` (both checked with grep and jq over the 58 entries), so neither
+  change is reachable for it and the 57/58 replay of round 7 still describes
+  this tree.
+- Checks: 11 matcher and path tests pass, `gofmt -l` lists nothing,
+  `go vet ./...` clean, `go build` ok, `go test ./...` green except the
+  pre-existing root-only `TestPersistentStartupIgnoresUnremovableOrphan`,
+  `python3 -m unittest discover -s tests` 142 tests OK.
+- Rollback: revert this commit; matcher and tests only, prompt and corpus
+  unchanged.

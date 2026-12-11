@@ -500,19 +500,24 @@ const replayLineWindow = 5
 // entry has no line, any finding on the file counts.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	if entry.Kind == eval.KindSeedFixture {
-		if matched, ok := matchSeedFinding(findings, entry); ok {
-			return matched, true
+		// An explicit StartLine locates the excerpt in the file, so its
+		// coordinates decide and the hunk map must not override them for a
+		// numbered excerpt. Unnumbered excerpts (spliced or cut straight from
+		// the diff) have no coordinates, so the hunk map is their only
+		// placement and a line it rejects stays a miss.
+		if entry.FileContext.StartLine >= 1 {
+			return matchComparatorWindow(findings, entry)
 		}
-		// An excerpt with an explicit StartLine is located in the file, and
-		// the documented translation below still places its findings when the
-		// hunk walk cannot align it. Without StartLine the excerpt is spliced
-		// or unnumbered, so falling back to the comparator window would
-		// accept findings on excerpt lines the map rejected (a blank
-		// separator, an unmapped splice) and report them as caught.
-		if entry.FileContext.StartLine < 1 {
-			return eval.Finding{}, false
-		}
+		return matchSeedFinding(findings, entry)
 	}
+	return matchComparatorWindow(findings, entry)
+}
+
+// matchComparatorWindow matches a finding by translating its excerpt line to
+// file coordinates and comparing it with the comparator line, with
+// replayLineWindow lines of slack either way. An entry without a line matches
+// any finding on the file.
+func matchComparatorWindow(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
 	offset := entry.FileContext.StartLine - 1
 	if offset < 0 {
@@ -651,6 +656,9 @@ func diffHeaderPath(raw string) (string, bool) {
 
 func trimDiffSide(path, prefix string) (string, bool) {
 	path = strings.TrimSpace(path)
+	if unquoted, err := strconv.Unquote(path); err == nil {
+		path = unquoted
+	}
 	if path == "" || path == "/dev/null" {
 		return "", false
 	}
