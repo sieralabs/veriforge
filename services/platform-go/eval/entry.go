@@ -66,7 +66,10 @@ type Entry struct {
 // FileContext locates the bug: the file path plus the source lines around
 // the defect. The excerpt is the buggy version and is the replay input.
 // StartLine is the 1-based file line the excerpt starts at; 0 (or 1) means
-// the excerpt is numbered from the first line of the file.
+// the excerpt is numbered from the first line of the file. Seed fixtures are
+// the exception: their excerpt is the pre-fix side of every hunk in DiffHunk,
+// concatenated, so StartLine stays 0 and the replay derives the file lines
+// from the hunks instead.
 type FileContext struct {
 	Path      string `json:"path"`
 	Excerpt   string `json:"excerpt"`

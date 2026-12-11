@@ -33,7 +33,10 @@ def _build_pipeline() -> ReviewPipeline:
     adapter = build_adapter_from_env()
     if adapter is None:
         return ReviewPipeline()
-    return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=150.0, max_retries=1))
+    # The pipeline budget must stay above the provider socket timeout, or
+    # the guard refuses every attempt; keep a small margin above it.
+    timeout_seconds = max(150.0, adapter.request_timeout_seconds + 30.0)
+    return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=timeout_seconds, max_retries=1))
 
 
 PIPELINE = _build_pipeline()

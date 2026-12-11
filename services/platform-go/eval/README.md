@@ -145,6 +145,14 @@ usable excerpt (for example PR-level comments) are skipped and listed.
   own first line; when the stored excerpt starts mid-file, its
   `start_line` offset translates pipeline finding lines back to file
   coordinates before matching.
+- Seed fixtures are matched differently because their excerpt is not a file
+  window: it is the pre-fix side of every hunk of a fix commit,
+  concatenated, and `start_line` is unset while the recorded line is the
+  first hunk's start. The replay rebuilds the excerpt-to-file-line map from
+  the entry's `diff_hunk` and counts a finding when the line it names maps
+  within a few lines of a line the fix commit changed (a removed line, or
+  the insertion point of an added one). A finding on that file without a
+  line still counts, as for every other entry.
 - The output is a human-readable summary (catch rate by language, by defect
   pattern, by entry kind, overall, plus per-entry verdicts with the matching
   finding) and a machine-readable JSON report (default `replay-report.json`,

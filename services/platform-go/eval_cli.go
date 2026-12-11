@@ -493,12 +493,119 @@ func replayEntry(ctx context.Context, worker *reviewWorker, entry eval.Entry) En
 // defect line and still count as catching the same defect.
 const replayLineWindow = 5
 
+// hunkHeaderRE matches the hunk header that opens each section of a diff.
+var hunkHeaderRE = regexp.MustCompile(`^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
+
+// excerptLine is one line of a seed fixture's excerpt in file coordinates:
+// the file line it was taken from.
+type excerptLine struct {
+	line int
+}
+
+// oldLine is one pre-fix line of a diff hunk: its text and file line.
+type oldLine struct {
+	text string
+	line int
+}
+
+// seedExcerptLines maps a seed fixture's excerpt back to file lines. Seed
+// entries store the pre-fix side of every hunk in one excerpt and leave
+// StartLine unset, so their line numbers are excerpt positions, never file
+// lines. Walking the hunks recovers both the mapping and the lines the fix
+// changed; alignment stops at the first line that does not match the excerpt,
+// which keeps a truncated diff from producing a wrong mapping.
+func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []int, bool) {
+	if diffHunk == "" || excerpt == "" {
+		return nil, nil, false
+	}
+	excerptLines := strings.Split(excerpt, "\n")
+	var old []oldLine
+	var changed []int
+	inHunk := false
+	fileLine := 0
+	for _, raw := range strings.Split(diffHunk, "\n") {
+		if m := hunkHeaderRE.FindStringSubmatch(raw); m != nil {
+			fileLine, _ = strconv.Atoi(m[1])
+			inHunk = true
+			continue
+		}
+		if !inHunk {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(raw, `\`):
+			// "\ No newline at end of file" marker, not a content line.
+		case strings.HasPrefix(raw, "-"):
+			old = append(old, oldLine{text: raw[1:], line: fileLine})
+			changed = append(changed, fileLine)
+			fileLine++
+		case strings.HasPrefix(raw, "+"):
+			// An added line has no pre-fix line; the hunk changed the code at
+			// the insertion point, so that position is an anchor.
+			changed = append(changed, fileLine)
+		case strings.HasPrefix(raw, " "):
+			old = append(old, oldLine{text: raw[1:], line: fileLine})
+			fileLine++
+		default:
+			// Any other line (diff --git, index, ---, +++) ends the hunk.
+			inHunk = false
+		}
+	}
+	mapped := make([]excerptLine, 0, len(old))
+	for i, entry := range old {
+		if i >= len(excerptLines) || excerptLines[i] != entry.text {
+			break
+		}
+		mapped = append(mapped, excerptLine{line: entry.line})
+	}
+	if len(mapped) == 0 || len(changed) == 0 {
+		return nil, nil, false
+	}
+	return mapped, changed, true
+}
+
+// matchSeedFinding checks a seed fixture's findings against the lines its fix
+// commit changed. A finding counts when the excerpt line it names maps to a
+// file line within replayLineWindow of a changed line, which is the same
+// tolerance the recorded-line match uses.
+func matchSeedFinding(findings []ReviewFinding, path string, mapped []excerptLine, changed []int) (eval.Finding, bool) {
+	for _, f := range findings {
+		if !sameReviewFile(f.File, path) {
+			continue
+		}
+		matched := f.Line == 0
+		if f.Line > 0 && f.Line <= len(mapped) {
+			target := mapped[f.Line-1].line
+			for _, line := range changed {
+				if target >= line-replayLineWindow && target <= line+replayLineWindow {
+					matched = true
+					break
+				}
+			}
+		}
+		if matched {
+			return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
+		}
+	}
+	return eval.Finding{}, false
+}
+
 // matchFinding looks for a finding on the entry's file at (or near) the
 // recorded defect line. The pipeline numbers the excerpt from its own first
 // line, so an excerpt that starts mid-file (FileContext.StartLine > 1) is
 // translated back to absolute file coordinates before comparing. When the
 // entry has no line, any finding on the file counts.
+//
+// Seed fixtures are the exception: their excerpt is the pre-fix side of every
+// hunk of a fix commit, concatenated, and their recorded line is the first
+// hunk's start, so the excerpt numbering is not file numbering. For those the
+// hunk map decides whether a finding points at code the fix changed.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
+	if entry.Kind == eval.KindSeedFixture {
+		if mapped, changed, ok := seedExcerptLines(entry.DiffHunk, entry.FileContext.Excerpt); ok {
+			return matchSeedFinding(findings, entry.FileContext.Path, mapped, changed)
+		}
+	}
 	line := entry.ComparatorFinding.Line
 	offset := entry.FileContext.StartLine - 1
 	if offset < 0 {
