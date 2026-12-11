@@ -2277,6 +2277,16 @@ fn looks_like_python(masked: &str, uncommented: &str) -> bool {
     ]
     .iter()
     .any(|signal| masked.contains(signal))
+        || masked
+            .lines()
+            .zip(uncommented.lines())
+            .any(|(masked_line, uncommented_line)| {
+                let lower = uncommented_line.trim_start().to_ascii_lowercase();
+                !masked_line.trim_start().is_empty()
+                    && ["f\"\"\"", "f'''", "fr\"\"\"", "fr'''", "rf\"\"\"", "rf'''"]
+                        .iter()
+                        .any(|prefix| lower.starts_with(prefix))
+            })
         || {
             let uncommented_lines: Vec<&str> = uncommented.lines().collect();
             masked
@@ -2885,6 +2895,43 @@ fn mask_js_template(
     index
 }
 
+fn rust_raw_string_len(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut prefix = start;
+    if bytes.get(prefix) == Some(&b'b') && bytes.get(prefix + 1) == Some(&b'r') {
+        prefix += 2;
+    } else if bytes.get(prefix) == Some(&b'r') {
+        prefix += 1;
+    } else {
+        return None;
+    }
+    let mut hashes = 0usize;
+    while bytes.get(prefix) == Some(&b'#') {
+        hashes += 1;
+        prefix += 1;
+    }
+    if bytes.get(prefix) != Some(&b'\"') {
+        return None;
+    }
+    if bytes.get(prefix + 1) == Some(&b'\"') && bytes.get(prefix + 2) == Some(&b'\"') {
+        // A triple-quote opener is Python syntax; a zero-hash Rust raw
+        // string cannot use that spelling as one complete valid token.
+        return None;
+    }
+    let mut index = prefix + 1;
+    while index < bytes.len() {
+        if bytes[index] == b'\"'
+            && index + 1 + hashes <= bytes.len()
+            && bytes[index + 1..index + 1 + hashes]
+                .iter()
+                .all(|byte| *byte == b'#')
+        {
+            return Some(index + 1 + hashes - start);
+        }
+        index += 1;
+    }
+    Some(bytes.len() - start)
+}
+
 // Masks string literals and comments to spaces in `masked` and only comments
 // in the second output, preserving byte offsets so both views stay aligned
 // with the original source. Newlines are preserved so line numbers and
@@ -2914,7 +2961,23 @@ fn mask_source(source: &str, python: bool, go: bool, javascript: bool) -> (Strin
         let byte = bytes[index];
         match state {
             MaskState::Normal => {
-                if !python && byte == b'/' && index + 1 < bytes.len() && bytes[index + 1] == b'/' {
+                if let Some(width) = rust_raw_string_len(bytes, index) {
+                    // Rust raw strings have no escapes and end at a quote
+                    // followed by their opening number of `#` delimiters.
+                    for offset in 0..width {
+                        masked.push(if bytes[index + offset] == b'\n' {
+                            b'\n'
+                        } else {
+                            b' '
+                        });
+                    }
+                    uncommented.extend_from_slice(&bytes[index..index + width]);
+                    index += width;
+                } else if !python
+                    && byte == b'/'
+                    && index + 1 < bytes.len()
+                    && bytes[index + 1] == b'/'
+                {
                     masked.extend_from_slice(b"  ");
                     uncommented.extend_from_slice(b"  ");
                     index += 2;
@@ -3972,6 +4035,16 @@ mod tests {
         assert_eq!(findings[0].line, 7);
         assert!(findings[0].message.contains("command-line argument"));
         assert!(findings[0].message.contains("output"));
+
+        // F-string prefixes are Python evidence even when the replacement
+        // field is the only executable code in the probe output.
+        for quote in ["\"\"\"", "'''"] {
+            let source = format!("f{quote}\n{{open(sys.argv[1], 'w')}}\n{quote}\n");
+            let findings = scan_path_traversal(&source);
+            assert_eq!(findings.len(), 1, "{findings:?}");
+            assert_eq!(findings[0].severity, "high");
+            assert_eq!(findings[0].line, 2);
+        }
     }
 
     #[test]
@@ -4704,6 +4777,14 @@ mod tests {
         assert!(findings[0].message.contains("path"));
 
         let source = "fn save<'a>(path: &'a str) {\n    'outer: loop { break 'outer; continue 'outer; std::fs::write(path, b\"data\"); }\n}\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert!(findings[0].message.contains("path"));
+
+        // Rust raw strings end at their hash delimiter, so triple quotes in
+        // their contents cannot mask the rest of the file.
+        let source = "fn save(path: &str) {\n    let quote = r#\"\n\"\"\"\n\"#;\n    std::fs::write(path, b\"data\");\n}\n";
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
