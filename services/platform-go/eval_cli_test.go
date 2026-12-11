@@ -1208,3 +1208,64 @@ func TestTrimDiffSideDecodesQuotedPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchFindingTreatsFirstLineCoordinatesAlike(t *testing.T) {
+	// The dataset contract defines StartLine 0 and 1 the same way: numbered
+	// from the file's first line. A contiguous excerpt that the hunk map
+	// places at file line 1 must therefore match through the comparator
+	// window whether it carries 0 or 1.
+	diff := strings.Join([]string{
+		"diff --git a/svc/first.go b/svc/first.go",
+		"index bbbbbbb..ccccccc 100644",
+		"--- a/svc/first.go",
+		"+++ b/svc/first.go",
+		"@@ -1,2 +1,2 @@",
+		"-oldA",
+		"-oldB",
+		"+newA",
+		"+newB",
+	}, "\n")
+	excerpt := "oldA\noldB"
+	finding := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 5, Title: "first", Evidence: "oldB"}
+
+	for _, startLine := range []int{0, 1} {
+		entry := cliEntry("vb-seed-first-line")
+		entry.Kind = eval.KindSeedFixture
+		entry.DiffHunk = diff
+		entry.FileContext = eval.FileContext{Path: "svc/first.go", Excerpt: excerpt, StartLine: startLine}
+		entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/first.go", Line: 1, Text: "first subject"}
+		if _, ok := matchFinding([]ReviewFinding{finding}, entry); !ok {
+			t.Fatalf("StartLine %d must match through the comparator window like the other first-line form", startLine)
+		}
+	}
+}
+
+func TestMatchFindingTreatsUnplaceableFirstLineExcerptAsLocated(t *testing.T) {
+	// The hunk text does not align with the excerpt, so the map cannot place
+	// it. The excerpt is still contiguous and the diff starts at file line 1,
+	// which the contract reads as StartLine 0 or 1: coordinates apply.
+	diff := strings.Join([]string{
+		"diff --git a/svc/first.go b/svc/first.go",
+		"--- a/svc/first.go",
+		"+++ b/svc/first.go",
+		"@@ -1,2 +1,2 @@",
+		"-alpha := 1",
+		"+alpha := 2",
+		" beta := 3",
+	}, "\n")
+
+	entry := cliEntry("vb-seed-first-line-unplaced")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/first.go", Excerpt: "oldA\noldB", StartLine: 0}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/first.go", Line: 1, Text: "first subject"}
+
+	near := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 1, Title: "first", Evidence: "oldA"}
+	if _, ok := matchFinding([]ReviewFinding{near}, entry); !ok {
+		t.Fatal("a zero-valued contiguous first-line excerpt must match through its coordinates even when the hunk cannot place it")
+	}
+	far := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 9, Title: "first", Evidence: "oldB"}
+	if _, ok := matchFinding([]ReviewFinding{far}, entry); ok {
+		t.Fatal("a finding nine lines away is outside the replay window and must stay a miss")
+	}
+}

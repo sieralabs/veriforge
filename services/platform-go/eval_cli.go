@@ -502,10 +502,13 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 	if entry.Kind == eval.KindSeedFixture {
 		// An explicit StartLine locates the excerpt in the file, so its
 		// coordinates decide and the hunk map must not override them for a
-		// numbered excerpt. Unnumbered excerpts (spliced or cut straight from
-		// the diff) have no coordinates, so the hunk map is their only
-		// placement and a line it rejects stays a miss.
-		if entry.FileContext.StartLine >= 1 {
+		// numbered excerpt. A zero StartLine means the same thing as one when
+		// the map places the excerpt at the file's first line, because the
+		// dataset contract reads both as first-line coordinates. Unnumbered
+		// excerpts (spliced or cut straight from the diff) have no
+		// coordinates, so the hunk map is their only placement and a line it
+		// rejects stays a miss.
+		if entry.FileContext.StartLine >= 1 || seedExcerptStartsAtFirstLine(entry) {
 			return matchComparatorWindow(findings, entry)
 		}
 		return matchSeedFinding(findings, entry)
@@ -634,6 +637,57 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, b
 		return nil, nil, false
 	}
 	return positions, changed, true
+}
+
+// seedExcerptStartsAtFirstLine reports whether a zero StartLine is the
+// dataset contract's "numbered from the file's first line", which it defines
+// as the same thing as StartLine 1. Only a contiguous excerpt that the hunk
+// map places at file line 1 qualifies; a spliced excerpt with blank
+// separators is not located, so zero keeps meaning "not provided" for it.
+func seedExcerptStartsAtFirstLine(entry eval.Entry) bool {
+	excerpt := entry.FileContext.Excerpt
+	if excerpt == "" {
+		return false
+	}
+	mapped, _, ok := seedExcerptLines(entry.DiffHunk, excerpt)
+	if ok && len(mapped) > 0 {
+		if mapped[0].line != 1 {
+			return false
+		}
+		for _, line := range mapped {
+			if line.line == 0 {
+				return false
+			}
+		}
+		return true
+	}
+	// The hunk could not place the excerpt, so shape and the first hunk's
+	// start are the only evidence left that it is numbered from line 1. A
+	// spliced excerpt keeps zero meaning "not provided" either way.
+	if strings.Contains(excerpt, "\n\n") {
+		return false
+	}
+	return firstHunkOldStart(entry.DiffHunk) == 1
+}
+
+// firstHunkOldStart returns the old-file start line of the first hunk header,
+// or 0 when the diff has none.
+func firstHunkOldStart(diffHunk string) int {
+	for _, raw := range strings.Split(diffHunk, "\n") {
+		if !strings.HasPrefix(raw, "@@ ") {
+			continue
+		}
+		m := diffHunkHeader.FindStringSubmatch(raw)
+		if m == nil {
+			return 0
+		}
+		start, err := strconv.Atoi(m[1])
+		if err != nil {
+			return 0
+		}
+		return start
+	}
+	return 0
 }
 
 // diffHeaderPath reads the file a unidiff header line names: the b/ side of a

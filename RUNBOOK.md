@@ -166,3 +166,29 @@ entry when a change affects how the system is run, evaluated, or operated.
   `python3 -m unittest discover -s tests` 142 tests OK.
 - Rollback: revert this commit; matcher and tests only, prompt and corpus
   unchanged.
+
+## 2026-12-11 — PR #49 review follow-up 5: first-line coordinates are one form
+
+- CodeRabbit on `903a527` (trivial, architecture): the dataset contract reads
+  `start_line` 0 and 1 the same way, numbered from the file's first line, but
+  `matchFinding` sent 0 through the hunk map and 1 through the comparator
+  window, so two equivalent entries could score differently. A zero now takes
+  the comparator path when `seedExcerptStartsAtFirstLine` holds: the hunk map
+  places the excerpt at file line 1 with no placeholder line, or, when the map
+  cannot place it at all, the excerpt has no blank separator and the first
+  hunk starts at line 1. A spliced excerpt keeps 0 as "not provided" and
+  stays map-only, so placeholders are still rejected.
+  `TestMatchFindingTreatsFirstLineCoordinatesAlike` and
+  `TestMatchFindingTreatsUnplaceableFirstLineExcerptAsLocated` fail on
+  `903a527`; the second one is the case the review named, where the hunk
+  cannot place the finding, and it now matches through the coordinates.
+- Score: the only corpus entry whose first hunk starts at line 1 is
+  `vb-import-ts-02`, and its excerpt is spliced (`blank_sep=true`,
+  `start_line=0`), so the new branch is unreachable for the corpus and the
+  57/58 replay of round 7 still describes this tree.
+- Checks: 13 matcher and path tests pass, `gofmt -l` lists nothing,
+  `go vet ./...` clean, `go build` ok, `go test ./eval ./internal/review` ok,
+  `go test ./...` green except the pre-existing root-only
+  `TestPersistentStartupIgnoresUnremovableOrphan`,
+  `python3 -m unittest discover -s tests` 142 tests OK.
+- Rollback: revert this commit; matcher and tests only.
