@@ -520,43 +520,123 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 }
 
 // replayStartLine returns the 1-based file line the excerpt starts at.
-// Recorded entries store it in FileContext. Imported seed fixtures keep the
-// excerpt taken from the comment's diff hunk and carry no start line, so the
-// hunk's new-side start is the excerpt's first line.
+// Recorded entries store it in FileContext, and a stored zero keeps the
+// contract's line-one numbering. Imported seed fixtures omit it, so the
+// excerpt itself is located in the diff's old-side content; a fixture whose
+// excerpt is not in the diff keeps the line-one default.
 func replayStartLine(entry eval.Entry) int {
 	if entry.FileContext.StartLine > 0 {
 		return entry.FileContext.StartLine
 	}
-	if entry.Kind == eval.KindSeedFixture {
-		if start, ok := diffHunkNewStart(entry.DiffHunk); ok {
-			return start
-		}
+	if entry.Kind != eval.KindSeedFixture {
+		return 0
 	}
-	return 0
+	start, ok := excerptStartLine(entry.DiffHunk, entry.FileContext.Excerpt)
+	if !ok {
+		return 0
+	}
+	return start
 }
 
-// diffHunkNewStart parses the new-side start line out of the first unified
-// diff hunk header ("@@ -old,count +new,count @@ section"), ignoring the
-// file header lines a full diff may carry before it.
-func diffHunkNewStart(hunk string) (int, bool) {
-	for _, line := range strings.Split(hunk, "\n") {
-		if !strings.HasPrefix(line, "@@") {
+// replayExcerptRun is how many excerpt lines must line up with the diff before
+// the excerpt is treated as starting at that file line.
+const replayExcerptRun = 3
+
+// diffHunk is one unified-diff hunk in old-side coordinates.
+type diffHunk struct {
+	start int
+	lines []string
+}
+
+// diffHunks parses every hunk of a diff, keeping the old-side lines (context
+// and removed) so a hunk body can be indexed by file line. The excerpt is the
+// buggy revision, which is the side the diff removes from.
+func diffHunks(diff string) []diffHunk {
+	var hunks []diffHunk
+	var cur *diffHunk
+	for _, line := range strings.Split(diff, "\n") {
+		if strings.HasPrefix(line, "@@") {
+			cur = nil
+			if start, ok := hunkOldStart(line); ok {
+				hunks = append(hunks, diffHunk{start: start})
+				cur = &hunks[len(hunks)-1]
+			}
 			continue
 		}
-		for _, field := range strings.Fields(line) {
-			if !strings.HasPrefix(field, "+") {
-				continue
-			}
-			start, _, _ := strings.Cut(field[1:], ",")
-			n, err := strconv.Atoi(start)
-			if err != nil || n <= 0 {
-				return 0, false
-			}
-			return n, true
+		if cur == nil {
+			continue
 		}
-		return 0, false
+		switch {
+		case strings.HasPrefix(line, "-"):
+			if !strings.HasPrefix(line, "---") {
+				cur.lines = append(cur.lines, line[1:])
+			}
+		case strings.HasPrefix(line, "+"), strings.HasPrefix(line, "\\"):
+		case strings.HasPrefix(line, " "):
+			cur.lines = append(cur.lines, line[1:])
+		}
+	}
+	return hunks
+}
+
+// hunkOldStart parses the old-side start line out of a hunk header
+// ("@@ -old,count +new,count @@ section").
+func hunkOldStart(header string) (int, bool) {
+	for _, field := range strings.Fields(header) {
+		if !strings.HasPrefix(field, "-") {
+			continue
+		}
+		start, _, _ := strings.Cut(field[1:], ",")
+		n, err := strconv.Atoi(start)
+		if err != nil || n <= 0 {
+			return 0, false
+		}
+		return n, true
 	}
 	return 0, false
+}
+
+// excerptStartLine locates the excerpt in the diff's new-side content and
+// returns the file line its first line sits on. Leading blank excerpt lines
+// are counted back from the anchor line so the offset matches the excerpt the
+// pipeline numbered.
+func excerptStartLine(diff, excerpt string) (int, bool) {
+	hunks := diffHunks(diff)
+	lines := strings.Split(excerpt, "\n")
+	first := 0
+	for first < len(lines) && strings.TrimSpace(lines[first]) == "" {
+		first++
+	}
+	if len(hunks) == 0 || first == len(lines) {
+		return 0, false
+	}
+	needle := lines[first:]
+	run := replayExcerptRun
+	if len(needle) < run {
+		run = len(needle)
+	}
+	for _, h := range hunks {
+		for i := 0; i+run <= len(h.lines); i++ {
+			if !hunkMatches(h.lines[i:], needle, run) {
+				continue
+			}
+			if start := h.start + i - first; start > 0 {
+				return start, true
+			}
+			return 0, false
+		}
+	}
+	return 0, false
+}
+
+// hunkMatches reports whether the first run lines of hunk match the excerpt.
+func hunkMatches(hunk, excerpt []string, run int) bool {
+	for j := 0; j < run; j++ {
+		if strings.TrimSpace(hunk[j]) != strings.TrimSpace(excerpt[j]) {
+			return false
+		}
+	}
+	return true
 }
 
 func compileSummary(report *ReplayReport) {

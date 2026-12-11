@@ -482,7 +482,7 @@ func TestReplayDerivesSeedFixtureStartLineFromDiffHunk(t *testing.T) {
 	entry := cliEntry("vb-replay-seed")
 	entry.Kind = eval.KindSeedFixture
 	entry.Status = eval.StatusConfirmed
-	entry.DiffHunk = "@@ -80,6 +80,9 @@ func run() {"
+	entry.DiffHunk = "@@ -80,6 +80,6 @@ func run() {\n a\n b\n c\n d\n e\n f"
 	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\nc\nd\ne\nf"}
 	entry.ComparatorFinding.Line = 80
 
@@ -512,9 +512,46 @@ func TestReplayDerivesSeedFixtureStartLineFromDiffHunk(t *testing.T) {
 		"index 1111111..2222222 100644\n" +
 		"--- a/ts-tool/main.ts\n" +
 		"+++ b/ts-tool/main.ts\n" +
-		"@@ -80,6 +80,9 @@ func run() {\n"
+		"@@ -80,6 +80,9 @@ func run() {\n" +
+		" a\n b\n c\n d\n e\n f"
 	if _, ok := matchFinding(near, fullDiff); !ok {
 		t.Fatal("a full diff header before the hunk must still resolve the new-side start")
+	}
+}
+
+func TestReplayKeepsLineOneSeedExcerptWhenHunkStartsMidFile(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-line-one")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,2 +80,4 @@ func run() {\n const other = 0\n+const c = 3\n"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "import x from 'y'\nconst a = 1\nconst b = 2"}
+	entry.ComparatorFinding.Line = 84
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 84, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("a line-one excerpt must keep line-one numbering even when the diff hunk starts mid-file")
+	}
+	far := []ReviewFinding{{File: "ts-tool/main.ts", Line: 163, Severity: "medium", Title: "unrelated"}}
+	if _, ok := matchFinding(far, entry); ok {
+		t.Fatal("a line-one excerpt must not have the hunk start added to its findings")
+	}
+}
+
+func TestReplayLocatesSeedExcerptInLaterDiffHunk(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-second-hunk")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,2 +10,3 @@\n alpha\n beta\n@@ -200,5 +200,6 @@\n gamma\n theta\n const a = 1\n+added by the fix\n const b = 2\n delta"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2\ndelta"}
+	entry.ComparatorFinding.Line = 202
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "high", Title: "off by one"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("the excerpt located in the second hunk must translate excerpt line 1 to file line 202")
+	}
+	far := []ReviewFinding{{File: "ts-tool/main.ts", Line: 50, Severity: "high", Title: "unrelated"}}
+	if _, ok := matchFinding(far, entry); ok {
+		t.Fatal("a finding outside the five-line window of the resolved start must miss")
 	}
 }
 
