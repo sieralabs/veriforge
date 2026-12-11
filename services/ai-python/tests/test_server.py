@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import socket
 import threading
@@ -544,6 +545,21 @@ class PipelineBudgetTests(unittest.TestCase):
             pipeline.adapter.request_timeout_seconds,
             "the guard refuses every attempt whose socket timeout exceeds the pipeline budget",
         )
+
+    def test_pipeline_budget_stays_finite_when_the_provider_timeout_is_unbounded(self):
+        class UnboundedAdapter:
+            request_timeout_seconds = float("inf")
+
+            def review(self, job):  # pragma: no cover - never called
+                return []
+
+        with mock.patch("server.build_adapter_from_env", return_value=UnboundedAdapter()):
+            from server import _build_pipeline
+
+            pipeline = _build_pipeline()
+        # queue.Queue.get(timeout=inf) raises OverflowError, so an unbounded
+        # provider setting must not become the review wait.
+        self.assertTrue(math.isfinite(pipeline.config.timeout_seconds))
 
 
 if __name__ == "__main__":

@@ -27,6 +27,12 @@ class CountingAdapter:
 
 
 class ReviewPipelineTests(unittest.TestCase):
+    def test_non_finite_timeout_is_rejected(self):
+        for value in (float("inf"), float("nan")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    PipelineConfig(timeout_seconds=value)
+
     def test_success_is_review_result_contract_compatible(self):
         result = ReviewPipeline(CountingAdapter()).run(JOB)
         self.assertEqual(result["status"], "completed")

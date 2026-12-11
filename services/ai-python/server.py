@@ -15,7 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from model_adapter import build_adapter_from_env
+from model_adapter import build_adapter_from_env, DEFAULT_TIMEOUT_SECONDS
 from review_pipeline import PipelineConfig, ReviewPipeline
 
 MAX_BODY_BYTES = 1_048_576
@@ -34,8 +34,13 @@ def _build_pipeline() -> ReviewPipeline:
     if adapter is None:
         return ReviewPipeline()
     # The pipeline budget must stay above the provider socket timeout, or
-    # the guard refuses every attempt; keep a small margin above it.
-    timeout_seconds = max(150.0, adapter.request_timeout_seconds + 30.0)
+    # the guard refuses every attempt; keep a small margin above it. A
+    # non-finite provider setting cannot become the review wait: the queue
+    # cannot represent it, so fall back to the adapter default.
+    request_timeout = adapter.request_timeout_seconds
+    if not math.isfinite(request_timeout):
+        request_timeout = DEFAULT_TIMEOUT_SECONDS
+    timeout_seconds = max(150.0, request_timeout + 30.0)
     return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=timeout_seconds, max_retries=1))
 
 

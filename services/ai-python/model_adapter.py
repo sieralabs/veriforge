@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import time
 import urllib.error
@@ -289,7 +290,9 @@ class ModelConfig:
             timeout = float(timeout_raw) if timeout_raw else DEFAULT_TIMEOUT_SECONDS
         except ValueError:
             timeout = DEFAULT_TIMEOUT_SECONDS
-        if not timeout > 0:
+        if not (timeout > 0 and math.isfinite(timeout)):
+            # An unbounded or unrepresentable value would reach the review
+            # wait, where queue.get(timeout=inf) raises OverflowError.
             timeout = DEFAULT_TIMEOUT_SECONDS
         return cls(
             base_url=env.get("VERIFORGE_AI_MODEL_BASE_URL", DEFAULT_BASE_URL).strip()

@@ -46,6 +46,11 @@ services:
       VERIFORGE_AI_MODEL_BASE_URL: "${VERIFORGE_AI_MODEL_BASE_URL:-https://api.meta.ai/v1}"
       VERIFORGE_AI_MODEL_NAME: "${VERIFORGE_AI_MODEL_NAME:-muse-ember-1.1}"
       VERIFORGE_AI_MODEL_API_KEY: "${VERIFORGE_AI_MODEL_API_KEY:-}"
+      # Provider socket timeout. Declared here so the deployment states the
+      # value it runs with; the service rejects a non-finite one and keeps its
+      # own default, and the pipeline budget is derived from it (+30 s, floor
+      # 150 s).
+      VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
     expose: ["8090"]
     networks: [ai_net, egress_net]
     healthcheck:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 import queue
 import re
 import threading
@@ -54,8 +55,8 @@ class PipelineConfig:
     max_retries: int = 1
 
     def __post_init__(self) -> None:
-        if not self.timeout_seconds > 0:
-            raise ValueError("timeout_seconds must be positive")
+        if not (self.timeout_seconds > 0 and math.isfinite(self.timeout_seconds)):
+            raise ValueError("timeout_seconds must be positive and finite")
         if self.max_retries < 0 or self.max_retries > 3:
             raise ValueError("max_retries must be between 0 and 3")
 

@@ -69,6 +69,14 @@ def adapter_with(captured, payload=ENVELOPE):
 
 
 class ModelAdapterTests(unittest.TestCase):
+    def test_non_finite_env_timeout_falls_back_to_the_default(self):
+        from model_adapter import DEFAULT_TIMEOUT_SECONDS, ModelConfig
+
+        for raw in ("inf", "1e309"):
+            with self.subTest(raw=raw):
+                config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": raw})
+                self.assertEqual(config.timeout_seconds, DEFAULT_TIMEOUT_SECONDS)
+
     def test_disabled_without_api_key(self):
         self.assertIsNone(build_adapter_from_env({}))
         with self.assertRaises(ValueError):
