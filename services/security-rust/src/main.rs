@@ -559,7 +559,9 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     // an escaped backtick. Keep only source visible in both passes before
     // choosing between Python and Go.
     let structural_common = common_visible_source(&structural, &probed);
-    let rust = looks_like_rust(&structural_common);
+    let strong_rust = has_rust_declaration_evidence(&structural_common);
+    let strong_python = looks_like_python_strong(&structural_common, &structural_uncommented);
+    let rust = strong_rust || (has_rust_path_evidence(&structural_common) && !strong_python);
     let python = !rust && looks_like_python(&structural_common, &structural_uncommented);
     let go = !python && looks_like_go(&structural_common);
     let javascript = !python && !go && looks_like_javascript(&probed);
@@ -1908,18 +1910,26 @@ fn track_user_controlled_paths(
             ] {
                 if markers.iter().any(|marker| rhs.contains(*marker)) {
                     for target in &targets {
-                        push_tracked(target, kind, line_number, sanitized_line, tracked);
+                        push_tracked_conditional(
+                            target,
+                            kind,
+                            line_number,
+                            sanitized_line,
+                            conditional,
+                            tracked,
+                        );
                         pushed.push(target.clone());
                     }
                 }
             }
             if dotted_cli_mention(rhs, raw_rhs).is_some() {
                 for target in &targets {
-                    push_tracked(
+                    push_tracked_conditional(
                         target,
                         "command-line argument",
                         line_number,
                         sanitized_line,
+                        conditional,
                         tracked,
                     );
                     pushed.push(target.clone());
@@ -1937,11 +1947,12 @@ fn track_user_controlled_paths(
                     .find(|variable| mentions_word(rhs, &variable.name))
                     .map(|variable| (variable.source_kind, variable.sanitized))
                 {
-                    push_tracked(
+                    push_tracked_conditional(
                         target,
                         kind,
                         line_number,
                         sanitized || sanitized_line,
+                        conditional,
                         tracked,
                     );
                 }
@@ -1949,15 +1960,36 @@ fn track_user_controlled_paths(
         }
     } else if code.contains("StringVar") {
         if let Some(name) = identifier_after_ampersand(code) {
-            push_tracked(
+            push_tracked_conditional(
                 &name,
                 "command-line argument",
                 line_number,
                 sanitized_line,
+                conditional,
                 tracked,
             );
         }
     }
+}
+
+fn push_tracked_conditional(
+    name: &str,
+    source_kind: &'static str,
+    line_number: usize,
+    sanitized: bool,
+    conditional: bool,
+    tracked: &mut Vec<TrackedPath>,
+) {
+    if conditional {
+        if let Some(variable) = tracked.iter_mut().find(|variable| variable.name == name) {
+            // At a branch join the assignment may or may not have run. Keep
+            // the less safe provenance state rather than letting a conditional
+            // sanitizer overwrite an unsanitized incoming value.
+            variable.sanitized &= sanitized;
+            return;
+        }
+    }
+    push_tracked(name, source_kind, line_number, sanitized, tracked);
 }
 
 fn push_tracked(
@@ -2265,11 +2297,22 @@ fn javascript_split_import_continuation(lines: &[&str], import_line: usize) -> b
 }
 
 fn looks_like_python(masked: &str, uncommented: &str) -> bool {
-    [
-        "def ", "elif ", "lambda ", "self.", "print(", "raise ", "with ",
-    ]
-    .iter()
-    .any(|signal| masked.contains(signal))
+    looks_like_python_with_weak_signals(masked, uncommented, true)
+}
+
+fn looks_like_python_strong(masked: &str, uncommented: &str) -> bool {
+    looks_like_python_with_weak_signals(masked, uncommented, false)
+}
+
+fn looks_like_python_with_weak_signals(
+    masked: &str,
+    uncommented: &str,
+    include_weak: bool,
+) -> bool {
+    (["def ", "elif ", "lambda ", "self.", "raise ", "with "]
+        .iter()
+        .any(|signal| masked.contains(signal))
+        || (include_weak && masked.contains("print(")))
         || masked
             .lines()
             .zip(uncommented.lines())
@@ -2317,7 +2360,21 @@ fn has_rust_path_evidence(source: &str) -> bool {
             && source.as_bytes().get(index + 1) == Some(&b':')
             && identifier_before_separator
         {
-            return true;
+            let mut next = index + 2;
+            while source
+                .as_bytes()
+                .get(next)
+                .is_some_and(|byte| byte.is_ascii_whitespace())
+            {
+                next += 1;
+            }
+            if source
+                .as_bytes()
+                .get(next)
+                .is_some_and(|byte| byte.is_ascii_alphabetic() || *byte == b'_')
+            {
+                return true;
+            }
         }
         if is_identifier_byte(byte) {
             identifier_before_separator = true;
@@ -2328,9 +2385,8 @@ fn has_rust_path_evidence(source: &str) -> bool {
     false
 }
 
-fn looks_like_rust(source: &str) -> bool {
-    has_rust_path_evidence(source)
-        || source.contains("&'")
+fn has_rust_declaration_evidence(source: &str) -> bool {
+    source.contains("&'")
         || source.contains("let mut")
         || source.lines().any(|line| {
             let trimmed = line.trim_start();
@@ -4174,6 +4230,12 @@ mod tests {
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 3);
+
+        let source = "import sys\nstart = 0\nvalues = [1, 2, 3][start :: 2]\nf\"{open(sys.argv[1], 'w')}\"\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
     }
 
     #[test]
@@ -5650,6 +5712,14 @@ mod tests {
         let source = "def render(path):\n    if preview:\n        path = \"preview.txt\"\n    open(path, \"w\")\n";
         let findings = scan_path_traversal(source);
         assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, "high");
+        assert_eq!(findings[0].line, 4);
+
+        // A conditional transformed alias may not execute, so it cannot make
+        // every incoming path reaching the later file call sanitized.
+        let source = "import sys\npath = sys.argv[1]\nif preview: pass; path = os.path.normpath(path)\nopen(path, \"w\")\n";
+        let findings = scan_path_traversal(source);
+        assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].severity, "high");
         assert_eq!(findings[0].line, 4);
     }
