@@ -201,46 +201,6 @@ func (e Entry) ChangedLines() []int {
 	return lines
 }
 
-// ChangedLinesInExcerpt returns the removed lines in the revision the stored
-// excerpt was cut from. A recorded entry keeps the reviewed head, where a
-// removal sits at the new-side position its hunk's counters give; a seed
-// import keeps the pre-image, so the two agree unless an earlier hunk
-// shifted the numbering.
-func (e Entry) ChangedLinesInExcerpt() []int {
-	if e.FileContext.StartLine <= 0 {
-		return e.ChangedLines()
-	}
-	lines := make([]int, 0, 8)
-	old, shift := 0, 0
-	for _, line := range strings.Split(e.DiffHunk, "\n") {
-		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
-			lineNumber, err := strconv.Atoi(match[1])
-			if err != nil {
-				old = 0
-				continue
-			}
-			old, shift = lineNumber, 0
-			if newNumber, err := strconv.Atoi(match[2]); err == nil {
-				shift = newNumber - lineNumber
-			}
-			continue
-		}
-		if old == 0 {
-			continue
-		}
-		switch {
-		case strings.HasPrefix(line, "+"):
-		case strings.HasPrefix(line, "\\"):
-		case strings.HasPrefix(line, "-"):
-			lines = append(lines, old+shift)
-			old++
-		default:
-			old++
-		}
-	}
-	return lines
-}
-
 // VeriforgeReport is the pipeline report for the head the comparator
 // commented on. For imported seed fixtures no run exists; Reference then
 // explains that and Findings stays empty.

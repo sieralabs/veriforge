@@ -499,9 +499,11 @@ const replayLineWindow = 5
 // file coordinates before comparing; Entry.ExcerptStartLine recovers that
 // line for entries that predate the recorded offset. When the entry has no
 // line, any finding on the file counts. Seed imports may record the first
-// hunk line instead of the defect line; the confirm step already treats the
-// diff's own lines as the defect location, so a finding near a line the
-// entry's diff changes counts too.
+// hunk line instead of the defect line, and the confirm step already treats
+// the diff's own lines as the defect location, so for those pre-image
+// excerpts a finding near a line the entry's diff removes counts too; a
+// recorded entry stores the reviewed head, where removed lines carry base
+// coordinates and only the comparator's line identifies the defect.
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
 	offset := entry.ExcerptStartLine() - 1
@@ -509,8 +511,8 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		offset = 0
 	}
 	targets := []int{line}
-	if line != 0 {
-		targets = append(targets, entry.ChangedLinesInExcerpt()...)
+	if line != 0 && entry.FileContext.StartLine <= 0 {
+		targets = append(targets, entry.ChangedLines()...)
 	}
 	for _, f := range findings {
 		if !sameReviewFile(f.File, entry.FileContext.Path) {

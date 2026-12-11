@@ -5,6 +5,7 @@ import urllib.error
 from unittest import mock
 
 from model_adapter import (
+    _SYSTEM_PROMPT,
     EmberModelAdapter,
     ModelAdapterError,
     ModelConfig,
@@ -350,6 +351,11 @@ class ModelAdapterTests(unittest.TestCase):
         with self.assertRaises(ModelAdapterError) as ctx:
             adapter.review(big)
         self.assertFalse(ctx.exception.retryable)
+
+    def test_unchecked_failure_guard_names_leaked_resources(self):
+        # Ignoring a failed temporary-file removal leaks the file without a
+        # panic or a wrong value, so the guard has to name it.
+        self.assertIn("resource left behind", _SYSTEM_PROMPT)
 
 
 if __name__ == "__main__":

@@ -790,20 +790,21 @@ func TestReplayReportTightensExistingFileMode(t *testing.T) {
 	}
 }
 
-func TestReplayNumbersChangedLinesInExcerptRevision(t *testing.T) {
-	// A recorded entry keeps the reviewed head: its hunk starts at head line
-	// 106 while the removal it carries is base line 100, so the removal sits
-	// at head line 106. A finding there is a hit, and a finding still quoting
-	// the stale base coordinate is not.
+func TestReplayIgnoresRemovedLinesForRecordedEntries(t *testing.T) {
+	// A recorded entry stores the reviewed head, where the hunk's removed lines
+	// are numbered on the base side; the comparator's comment line is the
+	// defect. A finding on the removed line must not be credited from that
+	// fallback, which exists for seed imports whose comparator may be the hunk
+	// line. Findings near the comparator line still count.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var job ReviewJob
 		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		line := 7 // excerpt line 7 = head line 106 at start_line 100
-		if strings.Contains(job.JobID, "stale") {
-			line = 1 // excerpt line 1 = stale base line 100
+		line := 19 // excerpt line 19 = head line 118, the comparator's line
+		if strings.Contains(job.JobID, "removed") {
+			line = 1 // excerpt line 1 = head line 100, the removed base line
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
@@ -815,7 +816,7 @@ func TestReplayNumbersChangedLinesInExcerptRevision(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	hunk := "@@ -100,20 +106,20 @@\n" +
+	hunk := "@@ -100,20 +100,20 @@\n" +
 		"-    handle(&readme_path)?\n" +
 		"+    handle(&readme_entry)?\n" +
 		strings.Repeat("    context\n", 19)
@@ -824,7 +825,7 @@ func TestReplayNumbersChangedLinesInExcerptRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"vb-replay-head", "vb-replay-stale"} {
+	for _, id := range []string{"vb-replay-removed", "vb-replay-comparator"} {
 		entry := cliEntry(id)
 		entry.Status = eval.StatusConfirmed
 		entry.ConfirmedAt = &time.Time{}
@@ -852,10 +853,10 @@ func TestReplayNumbersChangedLinesInExcerptRevision(t *testing.T) {
 	for _, verdict := range report.Entries {
 		verdicts[verdict.ID] = verdict.Verdict
 	}
-	if verdicts["vb-replay-head"] != ReplayVerdictCaught {
-		t.Fatalf("head-coordinate entry verdict = %q; want caught (base line 100 is head line 106)", verdicts["vb-replay-head"])
+	if verdicts["vb-replay-removed"] != ReplayVerdictMissed {
+		t.Fatalf("removed-line entry verdict = %q; want missed (head line 100 is 18 lines from the recorded defect at 118)", verdicts["vb-replay-removed"])
 	}
-	if verdicts["vb-replay-stale"] != ReplayVerdictMissed {
-		t.Fatalf("stale-coordinate entry verdict = %q; want missed (nothing sits at base line 100 in the head excerpt)", verdicts["vb-replay-stale"])
+	if verdicts["vb-replay-comparator"] != ReplayVerdictCaught {
+		t.Fatalf("comparator entry verdict = %q; want caught (excerpt line 19 = head line 118)", verdicts["vb-replay-comparator"])
 	}
 }
