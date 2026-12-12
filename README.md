@@ -129,8 +129,11 @@ mode `0644` under a typical umask):
 ```bash
 sudo install -d -m 0750 -o root -g root /etc/veriforge
 # Create the env file only when missing; installing over it would erase
-# credentials an operator already provisioned.
+# credentials an operator already provisioned. Either way, enforce the
+# required owner and mode before editing.
 sudo test -e /etc/veriforge/staging.env || sudo install -m 0600 -o root -g root /dev/null /etc/veriforge/staging.env
+sudo chown root:root /etc/veriforge/staging.env
+sudo chmod 0600 /etc/veriforge/staging.env
 sudoedit /etc/veriforge/staging.env
 # Set the two required values (they have no defaults). See .env.example for
 # every key; use generated secrets and never commit or print this file:
