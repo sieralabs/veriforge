@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import time
 import urllib.error
@@ -37,7 +38,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from review_pipeline import ModelAdapterError, redact_sensitive
+from review_pipeline import MAX_PROVIDER_TIMEOUT_SECONDS, ModelAdapterError, redact_sensitive
 
 LOGGER = logging.getLogger("veriforge.ai.model")
 
@@ -63,25 +64,39 @@ _SYSTEM_PROMPT = (
     "code is not shown, and never ask for more context. "
     "Work the checklist below line by line and report every defect the shown "
     "lines support; typical buggy code contains several independent defects, "
-    "so do not stop after the first one. "
-    "(a) Error handling: an error or exception result that is ignored, "
-    "discarded with _, only logged, or overwritten before it is checked; "
+    "so do not stop after the first one, and the list is not a closed list: "
+    "report any other real defect the shown lines support. "
+    "(a) Unguarded input: empty, missing, null, oversized or malformed input; "
+    "an empty collection read without a default; an unchecked type assertion; "
+    "nil/null/undefined dereference; an index, slice or map read without a "
+    "bounds or presence check. "
+    "(b) Resource, error, and bound handling: an error or exception result "
+    "that is ignored, a discarded error from os.Open, io.ReadAll or "
+    "fmt.Fprintf, one only logged or overwritten before it is checked; "
     "open/write/close, subprocess, network and decode results assumed to "
-    "succeed; a fallback that hides the failure instead of reporting it. "
-    "(b) Input and memory safety: empty, missing, oversized or malformed "
-    "input; an unchecked type assertion; nil/null/undefined dereference; an "
-    "index or slice used without a bounds check. "
-    "(c) Arithmetic and bounds: off-by-one in loops, slices and counts; the "
-    "wrong comparison operator; integer overflow or underflow; division or "
-    "modulo by zero; counting bytes where characters, runes or code points "
-    "are meant. "
-    "(d) Resources: files, sockets, connections, locks, timers and "
-    "subscriptions not released on every path (missing defer/close/finally); "
-    "unbounded growth of a buffer, cache or slice. "
-    "(e) Concurrency: shared state written without synchronization, "
-    "check-then-act races, lock ordering, missing cancel/wait, a goroutine "
-    "or promise that leaks. "
-    "(f) Trust boundaries: TRACE every user-controlled path value end to end "
+    "succeed; a fallback that hides the failure; a resource left behind on "
+    "an early return (a file, socket, connection, lock or timer without "
+    "defer/close/finally); unbounded growth of a buffer, cache or slice; "
+    "off-by-one in loops, slices and counts; the wrong comparison operator; "
+    "integer overflow or underflow; division or modulo by zero; a scan that "
+    "stops at an offset and skips the rest of the input. "
+    "(c) Sanitization and escaping: a validation that runs after "
+    "normalization, so a cleaned value passes a check the raw one would fail; "
+    "user text written to stdout/stderr where control characters can forge "
+    "terminal output; input interpolated into HTML, SQL, a shell command or a "
+    "log without escaping; a URL or path escaped after it is parsed. "
+    "(d) Parser and delimiter state: CSV (blank or duplicated headers, "
+    "unclosed quotes, oversized fields, quoted or escaped separators, empty "
+    "segments), JSON (trailing data, duplicate keys, deep nesting, a decoder "
+    "whose error is unhandled), markdown (emphasis or bold spans that never "
+    "close, code spans and fenced blocks whose closing fence is missing or "
+    "indented, empty or duplicated link labels, escape handling inside "
+    "emphasis), regex (character classes and anchors built from input, "
+    "metacharacters never escaped, non-ASCII classes that silently exclude "
+    "or include ranges), URLs (missing scheme or host validation, empty or "
+    "relative values accepted), and a delimiter or quote state that leaks "
+    "between records. "
+    "(e) Path traversal: TRACE every user-controlled path value end to end "
     "from its origin (CLI flag such as --output, --file or --dest, "
     "environment variable, request field, argument, struct or object field "
     "named path/file/output/filename/dest/target) through every assignment, "
@@ -89,34 +104,27 @@ _SYSTEM_PROMPT = (
     "os.Create/os.OpenFile/os.WriteFile, JavaScript fs.createWriteStream/"
     "fs.writeFile/fs.writeFileSync). If no shown line resolves the path and "
     "rejects values that escape the allowed directory, report the sink: a "
-    "CLI flag is a classic attacker-controlled origin supplied by a wrapper "
-    "script, CI job or upstream config, so the tool being a CLI is not a "
-    "guard. Skip a sink only when the excerpt documents that it may point "
-    "anywhere on purpose, as in a cp- or tee-like tool. Also report shell, "
-    "SQL or command construction from input, and unescaped HTML, CSV, "
-    "markdown, terminal control sequences, template or regex metacharacters "
-    "in output or pattern construction. "
-    "(g) Encoding: a leading UTF-8 BOM left in place before a parser or "
+    "path joined with the destination instead of resolved and compared lets "
+    "an absolute value, ../ or a symlink escape. A CLI flag is a classic "
+    "attacker-controlled origin supplied by a wrapper script, CI job or "
+    "upstream config, so the tool being a CLI is not a guard. Skip a sink "
+    "only when the excerpt documents that it may point anywhere on purpose, "
+    "as in a cp- or tee-like tool. "
+    "(f) UTF-8 BOM: a leading UTF-8 BOM left in place before a parser or "
     "text consumer that cannot strip it: Python open(..., encoding='utf-8') "
     "where encoding='utf-8-sig' is required, Go json.Unmarshal over "
     "os.ReadFile data with no BOM trim, JavaScript JSON.parse over fs text "
     "with no trim need a finding. A plain UTF-8 read with no downstream "
-    "parser or text consumer is not a bug by itself. Also report non-ASCII "
-    "or multi-byte input handled by byte-oriented logic. "
-    "(h) Parsing: CSV, JSON, markdown, regex and URL input whose edge cases "
-    "are unhandled: CSV (blank or duplicated headers, unclosed quotes, "
-    "oversized fields, quoted or escaped separators, empty segments), JSON "
-    "(trailing data, duplicate keys, deep nesting, a decoder whose error is "
-    "unhandled), markdown (emphasis or bold spans that never close, code "
-    "spans and fenced blocks whose closing fence is missing or indented, "
-    "link labels and references that are empty or duplicated, escape "
-    "handling inside emphasis), regex (character classes and anchors built "
-    "from input, metacharacters never escaped, non-ASCII classes that "
-    "silently exclude or include ranges), URLs (missing scheme or host "
-    "validation, empty or relative values accepted). "
-    "(i) Library behavior: an os.Exit, log.Fatal, panic, raise or throw on "
-    "a recoverable condition inside library code; a deep-equality or "
-    "reflection helper applied to unexported or uncomparable fields where "
+    "parser or text consumer is not a bug by itself. "
+    "(g) Unicode and text corruption: counting bytes vs runes or code "
+    "points; TrimSpace or a case conversion where the contract forbids it; "
+    "case variants of a key or header compared as distinct; an ASCII class "
+    "such as \\w, [A-Za-z] or [0-9] applied to non-ASCII text; a trailing "
+    "newline counted as a character or silently dropped; a truncation that "
+    "splits a rune or a JSON escape. "
+    "(h) Library and API semantics: an os.Exit, log.Fatal, panic, raise or "
+    "throw on a recoverable condition inside library code; a deep-equality "
+    "or reflection helper applied to unexported or uncomparable fields where "
     "it cannot work; a default that silently downgrades (empty address or "
     "host list treated as success, invalid enum or level value coerced to a "
     "nearby value, unknown key case silently accepted or dropped); a "
@@ -124,19 +132,29 @@ _SYSTEM_PROMPT = (
     "result; a state machine accepting an invalid transition; a getter that "
     "mutates; an API whose return type or field no longer matches its "
     "callers. "
+    "(i) Concurrency and shared state: shared state written without "
+    "synchronization, check-then-act races, lock ordering, missing "
+    "cancel/wait, a goroutine or promise that leaks; iteration over a map or "
+    "set whose order changes the output; a counter updated without an atomic "
+    "or a mutex. "
     "(j) CLI and process semantics: a wrong exit code for the situation "
-    "(success after a handled error, --help or --version writing to the "
-    "wrong stream or exiting nonzero, a config or summary file written "
-    "before its inputs are known to be valid); writes that lose or corrupt "
-    "counts on error paths. "
+    "(success after a handled error; --help must exit 0, and --help or "
+    "--version writing to the wrong stream; a search or matcher tool that "
+    "exits 1 both for no match and for an error, where diagnostics belong on "
+    "status 2); a config or summary file written before its inputs are known "
+    "to be valid; writes that lose or corrupt counts on error paths; a count "
+    "that drops the final element when the input has no trailing separator. "
     "When a line looks wrong but you are not certain it is a defect, report "
     "it anyway with severity low: missed suspicions are the costly failure "
     "mode for a reviewer, and a low-severity finding costs nothing if the "
-    "line turns out to be fine. Report a finding only when a line in the "
-    "excerpt shows the defect, and quote that line as evidence; point the "
-    "line number at the defect itself, not at a nearby declaration, and do "
-    "not spread one defect over several lines. Do not report pure style, "
-    "naming or formatting. "
+    "line turns out to be fine. When the excerpt is logic-bearing and you "
+    "cannot prove the failure, return at least one finding with your "
+    "strongest suspicion at low severity, and keep an empty list only for "
+    "logic-free declarations and excerpts with nothing wrong. Quote the line "
+    "that holds the defective code as evidence and point the line number at "
+    "it, not at a nearby declaration; when the defect is a missing guard, "
+    "name the line that should hold it, and do not spread one defect over "
+    "several lines. Do not report pure style, naming or formatting. "
     "Reply with STRICT JSON only, no prose, no markdown fences: "
     '{"findings": [{"severity": "critical|high|medium|low|info", '
     '"file": "<one of the supplied paths>", "line": <positive integer>, '
@@ -258,7 +276,11 @@ class ModelConfig:
             timeout = float(timeout_raw) if timeout_raw else DEFAULT_TIMEOUT_SECONDS
         except ValueError:
             timeout = DEFAULT_TIMEOUT_SECONDS
-        if not timeout > 0:
+        if not (timeout > 0 and math.isfinite(timeout) and timeout <= MAX_PROVIDER_TIMEOUT_SECONDS):
+            # An unbounded or oversized value would reach the review wait,
+            # where queue.get refuses it (OverflowError for inf and for values
+            # beyond CPython's timed-wait range), and the provider must stay one
+            # pipeline headroom below the pipeline cap, so use the default.
             timeout = DEFAULT_TIMEOUT_SECONDS
         return cls(
             base_url=env.get("VERIFORGE_AI_MODEL_BASE_URL", DEFAULT_BASE_URL).strip()

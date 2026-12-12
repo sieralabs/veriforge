@@ -443,13 +443,51 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	relative.ConfirmedBy = "test"
 	relative.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 0}
 	relative.ComparatorFinding.Line = 100
+	// Seed imports keep the commit diff but drop start_line: the excerpt is
+	// cut from the pre-image, so the first hunk recovers its file offset.
+	seed := cliEntry("vb-replay-hunk")
+	seed.Status = eval.StatusConfirmed
+	seed.ConfirmedAt = &time.Time{}
+	seed.ConfirmedBy = "test"
+	seed.DiffHunk = "@@ -700,11 +700,12 @@ impl ArgMatches {\n" +
+		" let res = self.is_present();\n" +
+		" let fixed = res;\n" +
+		" let patterns = [];\n" +
+		" let builder = Builder::new();\n" +
+		" let joined = patterns.join(\"|\");\n" +
+		" let joined2 = joined.clone();\n" +
+		" let joined3 = joined2.clone();\n" +
+		" let joined4 = joined3.clone();\n" +
+		" let joined5 = joined4.clone();\n" +
+		" let joined6 = joined5.clone();\n" +
+		"-let built = builder.build(&joined6);\n" +
+		"+let built = builder.build(&joined6)?;\n"
+	seed.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "let res = self.is_present();\nlet fixed = res;\nlet patterns = [];\nlet builder = Builder::new();\nlet joined = patterns.join(\"|\");\nlet joined2 = joined.clone();\nlet joined3 = joined2.clone();\nlet joined4 = joined3.clone();\nlet joined5 = joined4.clone();\nlet joined6 = joined5.clone();\nlet built = builder.build(&joined6);\n",
+	}
+	seed.ComparatorFinding.Line = 710
+	// A seed entry may record the first hunk line while the defect sits on a
+	// later line the diff changes; a finding there is still a hit.
+	changed := cliEntry("vb-replay-diff")
+	changed.Status = eval.StatusConfirmed
+	changed.ConfirmedAt = &time.Time{}
+	changed.ConfirmedBy = "test"
+	changed.DiffHunk = "@@ -492,11 +492,12 @@\n" +
+		" alpha\n beta\n gamma\n eps\n zeta\n eta\n theta\n iota\n kappa\n lambda\n" +
+		"-delta\n+delta2\n"
+	changed.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\ngamma\neps\nzeta\neta\ntheta\niota\nkappa\nlambda\ndelta\n",
+	}
+	changed.ComparatorFinding.Line = 492
 
 	datasetDir := t.TempDir()
 	store, err := eval.NewStore(datasetDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range []eval.Entry{absolute, relative} {
+	for _, entry := range []eval.Entry{absolute, relative, seed, changed} {
 		if err := store.Put(entry); err != nil {
 			t.Fatal(err)
 		}
@@ -472,6 +510,19 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	}
 	if verdicts["vb-replay-abs"] != ReplayVerdictCaught {
 		t.Fatalf("start-line entry verdict = %q; want caught (excerpt line 11 = file line 100)", verdicts["vb-replay-abs"])
+	}
+	// Hunk translation for recorded entries contradicts the seed-lane policy
+	// that only seed fixtures use the hunk map (TestReplayMapsSeedExcerptLines-
+	// ThroughDiffHunks asserts the opposite verdict on the same shape of
+	// fixture), and every entry in the real dataset stores no start_line, so
+	// neither lane's policy could be validated on recorded data. The lanes with
+	// replay evidence use the gated rule: a recorded entry keeps the excerpt
+	// numbering the pipeline wrote. These two entries therefore stay missed.
+	if verdicts["vb-replay-hunk"] != ReplayVerdictMissed {
+		t.Fatalf("hunk-recovered entry verdict = %q; want missed (recorded entries keep excerpt numbering)", verdicts["vb-replay-hunk"])
+	}
+	if verdicts["vb-replay-diff"] != ReplayVerdictMissed {
+		t.Fatalf("changed-line entry verdict = %q; want missed (recorded entries keep excerpt numbering)", verdicts["vb-replay-diff"])
 	}
 	if verdicts["vb-replay-rel"] != ReplayVerdictMissed {
 		t.Fatalf("line-one entry verdict = %q; want missed (excerpt line 11 is nowhere near file line 100)", verdicts["vb-replay-rel"])
@@ -699,6 +750,255 @@ func TestReplayMapsSeedExcerptLinesThroughDiffHunks(t *testing.T) {
 	}
 	if verdicts["vb-seed-plain"] != ReplayVerdictMissed {
 		t.Fatalf("non-seed verdict = %q; want missed (only seed fixtures use the hunk map)", verdicts["vb-seed-plain"])
+	}
+}
+
+func TestReplayDerivesSeedFixtureStartLineFromDiffHunk(t *testing.T) {
+	entry := cliEntry("vb-replay-seed")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,6 +80,6 @@ func run() {\n a\n b\n c\n d\n e\n f"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\nc\nd\ne\nf"}
+	entry.ComparatorFinding.Line = 80
+
+	near := []ReviewFinding{{File: "ts-tool/main.ts", Line: 3, Severity: "medium", Title: "unguarded index"}}
+	if _, ok := matchFinding(near, entry); !ok {
+		t.Fatal("excerpt line 3 should translate to file line 82 and match")
+	}
+	far := []ReviewFinding{{File: "ts-tool/main.ts", Line: 8, Severity: "medium", Title: "unrelated"}}
+	if _, ok := matchFinding(far, entry); ok {
+		t.Fatal("excerpt line 8 translates to file line 87, outside the five-line window")
+	}
+
+	recorded := entry
+	recorded.FileContext.StartLine = 1
+	if _, ok := matchFinding(near, recorded); ok {
+		t.Fatal("an explicit start line of 1 must win over the diff hunk")
+	}
+
+	unparsable := entry
+	unparsable.DiffHunk = ""
+	if _, ok := matchFinding(near, unparsable); ok {
+		t.Fatal("a seed fixture without a diff hunk keeps offset 0 and must miss")
+	}
+
+	fullDiff := entry
+	fullDiff.DiffHunk = "diff --git a/ts-tool/main.ts b/ts-tool/main.ts\n" +
+		"index 1111111..2222222 100644\n" +
+		"--- a/ts-tool/main.ts\n" +
+		"+++ b/ts-tool/main.ts\n" +
+		"@@ -80,6 +80,9 @@ func run() {\n" +
+		" a\n b\n c\n d\n e\n f"
+	if _, ok := matchFinding(near, fullDiff); !ok {
+		t.Fatal("a full diff header before the hunk must still resolve the new-side start")
+	}
+}
+
+func TestReplayKeepsLineOneSeedExcerptWhenHunkStartsMidFile(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-line-one")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,2 +80,4 @@ func run() {\n const other = 0\n+const c = 3\n"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "import x from 'y'\nconst a = 1\nconst b = 2"}
+	entry.ComparatorFinding.Line = 84
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 84, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("a line-one excerpt must keep line-one numbering even when the diff hunk starts mid-file")
+	}
+	far := []ReviewFinding{{File: "ts-tool/main.ts", Line: 163, Severity: "medium", Title: "unrelated"}}
+	if _, ok := matchFinding(far, entry); ok {
+		t.Fatal("a line-one excerpt must not have the hunk start added to its findings")
+	}
+}
+
+func TestReplayCountsRemovedStatementLinesInHunkBody(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-minus-minus")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -86,7 +86,8 @@\n" +
+		"---counter;\n" +
+		"---counter;\n" +
+		"---counter;\n" +
+		"---counter;\n" +
+		"---counter;\n" +
+		"---counter;\n" +
+		" const value = parse(raw)"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "--counter;\n--counter;\n--counter;\n--counter;\n--counter;\n--counter;\nconst value = parse(raw)"}
+	entry.ComparatorFinding.Line = 88
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 3, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("removed statements starting with -- must count as removed lines, keeping excerpt line 3 at file line 88")
+	}
+}
+
+func TestReplayIgnoresTerminalNewlineInExcerpt(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-trailing-newline")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,2 +80,3 @@\n const a = 1\n const b = 2"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2\n"}
+	if got := replayStartLine(entry); got != 80 {
+		t.Fatalf("a two-line excerpt with a terminal newline must resolve to 80, got %d", got)
+	}
+	entry.ComparatorFinding.Line = 81
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 2, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("excerpt line 2 must translate to file line 81")
+	}
+}
+
+func TestReplayKeepsInteriorBlankExcerptLine(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-blank-line")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,3 +80,4 @@\n const a = 1\n \n const b = 2"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\n\nconst b = 2\n"}
+	if got := replayStartLine(entry); got != 80 {
+		t.Fatalf("an interior blank line must still count as an excerpt line, want 80, got %d", got)
+	}
+}
+
+func TestReplayResolvesUniqueExcerptAnchor(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-anchor")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,4 +80,5 @@\n const a = 1\n const b = 2\n const c = 3\n const d = 4\n@@ -200,3 +200,4 @@\n const x = 1\n const y = 2\n const z = 3"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2\nconst c = 3\nconst d = 4"}
+	if got := replayStartLine(entry); got != 80 {
+		t.Fatalf("the four-line excerpt only fits the first hunk, want start 80, got %d", got)
+	}
+	entry.ComparatorFinding.Line = 80
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("excerpt line 1 must translate to file line 80")
+	}
+}
+
+func TestReplayLeavesAmbiguousExcerptAtLineOne(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-ambiguous")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,4 +80,5 @@\n const a = 1\n const b = 2\n const c = 3\n const d = 4\n@@ -200,3 +200,4 @@\n const a = 1\n const b = 2\n const z = 3"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2"}
+	if start, ok := excerptStartLine(entry.DiffHunk, entry.FileContext.Excerpt); ok {
+		t.Fatalf("a two-line excerpt matching two hunks is ambiguous, want no start, got %d", start)
+	}
+	if got := replayStartLine(entry); got != 0 {
+		t.Fatalf("an ambiguous anchor must keep line-one numbering, got %d", got)
+	}
+	entry.ComparatorFinding.Line = 2
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 2, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("with line-one numbering, excerpt line 2 is file line 2")
+	}
+}
+
+func TestReplayRejectsOneLinePrefixFromLongerExcerpt(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-one-line-prefix")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -80,1 +80,2 @@\n-import os\n+import os as operating_system"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "import os\nimport sys\nconst a = 1\nconst b = 2"}
+	if got := replayStartLine(entry); got != 0 {
+		t.Fatalf("a one-line hunk cannot place a four-line excerpt, want line-one numbering, got %d", got)
+	}
+	entry.ComparatorFinding.Line = 4
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 4, Severity: "medium", Title: "unchecked parse"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("with line-one numbering, excerpt line 4 is file line 4")
+	}
+}
+
+func TestReplayLocatesSeedExcerptInLaterDiffHunk(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-second-hunk")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,2 +10,3 @@\n alpha\n beta\n@@ -200,5 +200,6 @@\n gamma\n theta\n const a = 1\n+added by the fix\n const b = 2\n delta"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "const a = 1\nconst b = 2\ndelta"}
+	entry.ComparatorFinding.Line = 202
+
+	hit := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "high", Title: "off by one"}}
+	if _, ok := matchFinding(hit, entry); !ok {
+		t.Fatal("the excerpt located in the second hunk must translate excerpt line 1 to file line 202")
+	}
+	far := []ReviewFinding{{File: "ts-tool/main.ts", Line: 50, Severity: "high", Title: "unrelated"}}
+	if _, ok := matchFinding(far, entry); ok {
+		t.Fatal("a finding outside the five-line window of the resolved start must miss")
+	}
+}
+
+func TestReplayMapsSplicedSeedExcerptAcrossHunks(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-spliced")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,3 +10,3 @@\n alpha\n-removedOne\n+addedOne\n beta\n" +
+		"@@ -500,15 +500,15 @@\n ctx1\n ctx2\n-removedTwo\n+addedTwo\n" +
+		" ctx3\n ctx4\n ctx5\n ctx6\n ctx7\n ctx8\n ctx9\n ctx10\n ctx11\n ctx12\n ctx13\n ctx14"
+	entry.FileContext = eval.FileContext{
+		Path: "ts-tool/main.ts",
+		Excerpt: "alpha\nremovedOne\nbeta\n" +
+			"ctx1\nctx2\nremovedTwo\nctx3\nctx4\nctx5\nctx6\nctx7\nctx8\nctx9\nctx10\nctx11\nctx12\nctx13\nctx14",
+	}
+	entry.ComparatorFinding.Line = 10
+
+	lineMap, changed := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt)
+	if got := lineMap[5]; got != 502 {
+		t.Fatalf("excerpt line 6 must map to file line 502, got %d", got)
+	}
+	if !changed[502] {
+		t.Fatal("the removed line in the second hunk must be a changed line")
+	}
+
+	nearSecondHunk := []ReviewFinding{{File: "ts-tool/main.ts", Line: 7, Severity: "medium", Title: "removed guard"}}
+	if _, ok := matchFinding(nearSecondHunk, entry); !ok {
+		t.Fatal("excerpt line 7 maps to file line 503, one off the second hunk's change, and must count though the offset points at line 16")
+	}
+	farContext := []ReviewFinding{{File: "ts-tool/main.ts", Line: 17, Severity: "medium", Title: "unrelated context"}}
+	if _, ok := matchFinding(farContext, entry); ok {
+		t.Fatal("a finding ten lines past the second hunk's change must miss")
+	}
+}
+
+func TestReplaySeedMapStopsAtFirstUnplaceableHunk(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-map-stop")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,3 +10,3 @@\n alpha\n beta\n gamma\n" +
+		"@@ -30,4 +30,4 @@\n aaa\n bbb\n-ccc\n+ddd\n" +
+		"@@ -500,4 +500,4 @@\n ctx1\n-ctx2\n+ctx3\n ctx4"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "alpha\nbeta\ngamma\nctx1\nctx2\nctx3\nctx4"}
+	entry.ComparatorFinding.Line = 10
+
+	lineMap, _ := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt)
+	if _, ok := lineMap[3]; ok {
+		t.Fatal("once a hunk cannot place the cursor, later hunks must stay unmapped")
+	}
+	laterFragment := []ReviewFinding{{File: "ts-tool/main.ts", Line: 7, Severity: "medium", Title: "would fit the third hunk"}}
+	if _, ok := matchFinding(laterFragment, entry); ok {
+		t.Fatal("an unmapped excerpt line must not match a changed line by position alone")
+	}
+}
+
+func TestReplaySeedMapRejectsOneLineCoincidence(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-one-line-map")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -70,3 +70,4 @@\n x\n+q\n y\n z"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "x\nq\nr\ns"}
+	entry.ComparatorFinding.Line = 70
+
+	if lineMap, _ := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt); lineMap != nil {
+		t.Fatalf("a single matching line cannot anchor the excerpt, got map %v", lineMap)
+	}
+	coincidence := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "medium", Title: "unrelated"}}
+	if _, ok := matchFinding(coincidence, entry); ok {
+		t.Fatal("with line-one numbering, excerpt line 1 is file line 1, nowhere near line 70")
 	}
 }
 
@@ -974,5 +1274,268 @@ func TestReplayReportTightensExistingFileMode(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("report mode = %o; want 600 (a reused report path must not keep a looser mode)", info.Mode().Perm())
+	}
+}
+
+func TestReplayIgnoresRemovedLinesForRecordedEntries(t *testing.T) {
+	// A recorded entry stores the reviewed head, where the hunk's removed lines
+	// are numbered on the base side; the comparator's comment line is the
+	// defect. A finding on the removed line must not be credited from that
+	// fallback, which exists for seed imports whose comparator may be the hunk
+	// line. Findings near the comparator line still count.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		line := 19 // excerpt line 19 = head line 118, the comparator's line
+		if strings.Contains(job.JobID, "removed") {
+			line = 1 // excerpt line 1 = head line 100, the removed base line
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
+			"findings": []any{map[string]any{
+				"severity": "high", "file": "tool/main.go", "line": line,
+				"title": "dummy defect", "evidence": "e", "validated": false,
+			}},
+		})
+	}))
+	t.Cleanup(server.Close)
+
+	hunk := "@@ -100,20 +100,20 @@\n" +
+		"-    handle(&readme_path)?\n" +
+		"+    handle(&readme_entry)?\n" +
+		strings.Repeat("    context\n", 19)
+	datasetDir := t.TempDir()
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"vb-replay-removed", "vb-replay-comparator"} {
+		entry := cliEntry(id)
+		entry.Status = eval.StatusConfirmed
+		entry.ConfirmedAt = &time.Time{}
+		entry.ConfirmedBy = "test"
+		entry.DiffHunk = hunk
+		entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 100}
+		entry.ComparatorFinding.Line = 118
+		if err := store.Put(entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report ReplayReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	verdicts := map[string]string{}
+	for _, verdict := range report.Entries {
+		verdicts[verdict.ID] = verdict.Verdict
+	}
+	if verdicts["vb-replay-removed"] != ReplayVerdictMissed {
+		t.Fatalf("removed-line entry verdict = %q; want missed (head line 100 is 18 lines from the recorded defect at 118)", verdicts["vb-replay-removed"])
+	}
+	if verdicts["vb-replay-comparator"] != ReplayVerdictCaught {
+		t.Fatalf("comparator entry verdict = %q; want caught (excerpt line 19 = head line 118)", verdicts["vb-replay-comparator"])
+	}
+}
+
+func TestMatchFindingDoesNotSlideFindingsPastTheLineMap(t *testing.T) {
+	// When the excerpt maps to the diff hunks, coordinates are trusted exactly
+	// as far as the map goes. A finding past its end sits in lines the map
+	// never validated, so it must not be slid onto the first-hunk offset: with
+	// the hunk at line 100, excerpt line 5 would land on 104 and match the
+	// comparator at 100, though excerpt line 5 is past the three mapped lines
+	// and its own coordinate (5) is nowhere near the defect.
+	entry := cliEntry("vb-replay-past-map")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -100,3 +100,3 @@\n" +
+		" alpha\n" +
+		"-beta\n" +
+		"+BETA\n" +
+		" gamma\n"
+	entry.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\ngamma\n",
+	}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 100, Text: "defect"}
+
+	mapped, ok := matchFinding([]ReviewFinding{
+		{Severity: "high", File: "tool/main.go", Line: 1, Title: "mapped"},
+	}, entry)
+	if !ok || mapped.Title != "mapped" {
+		t.Fatalf("matchFinding(mapped) = (%v, %v); want the mapped finding caught", mapped, ok)
+	}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 5, Title: "past the map"},
+	}, entry); matchedOK {
+		t.Fatalf("matchFinding(past the map) = (%v, %v); want no match", matched, matchedOK)
+	}
+
+	// An unmapped finding keeps a raw excerpt line that can collide with the
+	// comparator by accident: in a 100-line excerpt whose map covers only the
+	// first three lines, excerpt line 100 names different file content than
+	// comparator line 100 and must not be credited.
+	collision := cliEntry("vb-replay-raw-collision")
+	collision.Kind = eval.KindSeedFixture
+	collision.Status = eval.StatusConfirmed
+	collision.DiffHunk = entry.DiffHunk
+	filler := make([]string, 0, 100)
+	filler = append(filler, "alpha", "beta", "gamma")
+	for i := 4; i <= 100; i++ {
+		filler = append(filler, fmt.Sprintf("filler-%d", i))
+	}
+	collision.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: strings.Join(filler, "\n") + "\n",
+	}
+	collision.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 100, Text: "defect"}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 100, Title: "raw collision"},
+	}, collision); matchedOK {
+		t.Fatalf("matchFinding(raw collision) = (%v, %v); want no match", matched, matchedOK)
+	}
+
+	// A comparator of zero means the defect is not line-anchored, so any
+	// finding in the file still matches even when its line is unmapped.
+	fileOnly := collision
+	fileOnly.ComparatorFinding.Line = 0
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 100, Title: "file-only"},
+	}, fileOnly); !matchedOK {
+		t.Fatalf("matchFinding(file-only) = (%v, %v); want the unmapped finding caught", matched, matchedOK)
+	}
+}
+
+func TestMatchFindingKeepsAbsoluteExcerptLinesPastTheMap(t *testing.T) {
+	// The excerpt starts at file line 1, so its lines already are file
+	// coordinates; the opening hunk maps only the first three lines. A
+	// finding farther down the intact excerpt must still be compared against
+	// its comparator line instead of being skipped for sitting past the map.
+	entry := cliEntry("vb-replay-absolute-past-map")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -1,3 +1,4 @@\n alpha\n beta\n gamma\n+delta\n"
+	entry.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\ngamma\nline4\nline5\nline6\nline7\nline8\nline9\nline10\n",
+	}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 10, Text: "defect"}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 10, Title: "defect"},
+	}, entry); !matchedOK {
+		t.Fatalf("matchFinding(absolute excerpt) = (%v, %v); want the line-10 finding caught", matched, matchedOK)
+	}
+}
+
+func TestSeedExcerptStartsAtFirstLineRejectsSplicedMap(t *testing.T) {
+	// Both excerpt lines map, but to file lines 1 and 80: the excerpt was cut
+	// from two places, so its own numbering is not the file's. Treating zero
+	// as first-line coordinates would compare the comparator line with line 80
+	// and lose the finding the hunk map places correctly.
+	diff := strings.Join([]string{
+		"diff --git a/svc/first.go b/svc/first.go",
+		"--- a/svc/first.go",
+		"+++ b/svc/first.go",
+		"@@ -1,1 +1,1 @@",
+		"-oldA",
+		"+newA",
+		"@@ -80,1 +80,1 @@",
+		"-oldB",
+		"+newB",
+	}, "\n")
+
+	entry := cliEntry("vb-seed-spliced-map")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/first.go", Excerpt: "oldA\noldB", StartLine: 0}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/first.go", Line: 1, Text: "spliced"}
+
+	if seedExcerptStartsAtFirstLine(entry) {
+		t.Fatal("a map that jumps from line 1 to line 80 must not read as first-line coordinates")
+	}
+	// The map still places the second excerpt line at file line 80, so a
+	// finding there keeps matching through the hunk map.
+	placed := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 2, Title: "spliced", Evidence: "oldB"}
+	if _, ok := matchFinding([]ReviewFinding{placed}, entry); !ok {
+		t.Fatal("a finding the hunk map places inside a changed region must still match")
+	}
+	// Line 3 is inside the comparator window around the first hunk start but
+	// outside the excerpt, so only the rejected first-line reading reaches it.
+	wrong := ReviewFinding{Severity: "medium", File: "svc/first.go", Line: 3, Title: "spliced", Evidence: "oldA"}
+	if _, ok := matchFinding([]ReviewFinding{wrong}, entry); ok {
+		t.Fatal("a spliced excerpt must not lend its coordinates to a line it does not cover")
+	}
+}
+
+func TestMatchFindingDoesNotCreditUnverifiedSuffixLines(t *testing.T) {
+	// A start line of 1 is also the fallback when recovery fails (a first hunk
+	// with fewer than three old-side lines), so the excerpt's raw line numbers
+	// are not file coordinates. A finding past the two-line map must not be
+	// credited against an anchor ten lines away.
+	entry := cliEntry("vb-replay-unverified-suffix")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,2 +10,2 @@\n alpha\n-beta\n+BETA\n"
+	entry.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10\n",
+	}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 11, Text: "defect"}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 10, Title: "raw suffix"},
+	}, entry); matchedOK {
+		t.Fatalf("matchFinding(unverified suffix) = (%v, %v); want no match", matched, matchedOK)
+	}
+}
+
+func TestMatchFindingKeepsFullFileLinesWithShortOpeningHunk(t *testing.T) {
+	// A full-file excerpt whose opening hunk covers only two old-side lines
+	// still proves it starts at file line 1: the hunk has no earlier position
+	// to sit at. The map then covers just those two lines, and raw excerpt
+	// lines past it remain file coordinates, so a line-10 finding must be
+	// credited instead of skipped as unmapped.
+	entry := cliEntry("vb-replay-short-opening-hunk")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -1,2 +1,2 @@\n alpha\n-beta\n+BETA\n"
+	entry.FileContext = eval.FileContext{
+		Path:    "tool/main.go",
+		Excerpt: "alpha\nbeta\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10\n",
+	}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 10, Text: "defect"}
+	if matched, matchedOK := matchFinding([]ReviewFinding{
+		{Severity: "medium", File: "tool/main.go", Line: 10, Title: "defect"},
+	}, entry); !matchedOK {
+		t.Fatalf("matchFinding(short opening hunk) = (%v, %v); want the line-10 finding caught", matched, matchedOK)
+	}
+}
+
+func TestReplayPrefersUniqueCompletePlacement(t *testing.T) {
+	entry := cliEntry("vb-replay-seed-complete-placement")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	// The excerpt appears in full in the second hunk; the first hunk shares
+	// only its first three lines. The complete placement is the real position
+	// and must not be dragged toward the first hunk's start by the coincidence.
+	entry.DiffHunk = "@@ -80,14 +80,14 @@\n a\n b\n c\n q\n r\n s\n t\n u\n v\n w\n x\n y\n z\n-old\n+new\n" +
+		"@@ -500,6 +500,6 @@\n-a\n+b\n b\n c\n d\n e\n f"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\nc\nd\ne\nf"}
+	entry.ComparatorFinding.Line = 500
+	if start, ok := completeExcerptStart(entry.DiffHunk, entry.FileContext.Excerpt); !ok || start != 500 {
+		t.Fatalf("complete placement = %d (ok=%v); want 500", start, ok)
+	}
+	findings := []ReviewFinding{{File: "ts-tool/main.ts", Line: 1, Severity: "high", Title: "dropped check"}}
+	if _, ok := matchFinding(findings, entry); !ok {
+		t.Fatal("the unique complete placement must place excerpt line 1 at file line 500")
 	}
 }

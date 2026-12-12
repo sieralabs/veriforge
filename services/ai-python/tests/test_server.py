@@ -1,4 +1,5 @@
 import json
+import os
 import socket
 import threading
 import time
@@ -524,6 +525,25 @@ class HTTPTests(unittest.TestCase):
                 response += chunk
         self.assertIn(b"HTTP/1.0 404 Not Found", response)
         self.assertIn(b'{"error":"not found"}', response)
+
+
+class PipelineBudgetTests(unittest.TestCase):
+    def test_pipeline_budget_stays_above_the_adapter_socket_timeout(self):
+        env = {
+            "VERIFORGE_AI_MODEL_BASE_URL": "https://api.meta.ai/v1",
+            "VERIFORGE_AI_MODEL_NAME": "muse-ember-1.1",
+            "VERIFORGE_AI_MODEL_API_KEY": "test-key",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            from server import _build_pipeline
+
+            pipeline = _build_pipeline()
+        self.assertIsNotNone(pipeline.adapter)
+        self.assertGreater(
+            pipeline.config.timeout_seconds,
+            pipeline.adapter.request_timeout_seconds,
+            "the guard refuses every attempt whose socket timeout exceeds the pipeline budget",
+        )
 
 
 if __name__ == "__main__":

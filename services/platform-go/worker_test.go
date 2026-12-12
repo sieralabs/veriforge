@@ -736,11 +736,12 @@ func TestReviewWorkerCompletesSlowProviderResponse(t *testing.T) {
 }
 
 func TestDefaultWorkerTimeoutCoversAIBudgets(t *testing.T) {
-	// AI service: PipelineConfig(timeout_seconds=60, max_retries=1) in
-	// server.py, provider timeout 45s default in model_adapter.py. The
-	// platform deadline must cover attempt(s) end to end.
-	if defaultWorkerHTTPTimeout < 120*time.Second {
-		t.Fatalf("defaultWorkerHTTPTimeout = %v; want >= 120s to cover 2 x 60s AI attempts", defaultWorkerHTTPTimeout)
+	// AI service: server.py keeps its pipeline timeout 30s above the
+	// provider socket timeout (DEFAULT_TIMEOUT_SECONDS = 300s in
+	// model_adapter.py) with one retry, so two 330-second attempts must
+	// fit inside the platform deadline.
+	if defaultWorkerHTTPTimeout < 660*time.Second {
+		t.Fatalf("defaultWorkerHTTPTimeout = %v; want >= 660s to cover 2 x 330s AI attempts", defaultWorkerHTTPTimeout)
 	}
 	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "90s")
 	if got := workerHTTPTimeoutFromEnv(); got != 90*time.Second {
@@ -1433,5 +1434,22 @@ func TestWorkerHTTPTimeoutCoversModelRetryBudget(t *testing.T) {
 	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "45s")
 	if got := workerHTTPTimeoutFromEnv(); got != 45*time.Second {
 		t.Fatalf("workerHTTPTimeoutFromEnv() = %s; want the 45s override", got)
+	}
+
+	// The derived deadline moves with the provider budget the AI service
+	// reads, so a longer provider timeout cannot leave the worker giving up
+	// first: two attempts of provider+30s plus transport headroom.
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "")
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "600")
+	if want := 2*(600*time.Second+30*time.Second) + 30*time.Second; workerHTTPTimeoutFromEnv() != want {
+		t.Fatalf("workerHTTPTimeoutFromEnv() = %s; want %s derived from a 600s provider budget", workerHTTPTimeoutFromEnv(), want)
+	}
+
+	// A hexadecimal form is not in Python's float grammar, so the service
+	// ignores it and keeps its default; the worker must not derive a longer
+	// deadline from a value the service never honours.
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "0x1p-2")
+	if got := workerHTTPTimeoutFromEnv(); got != defaultWorkerHTTPTimeout {
+		t.Fatalf("workerHTTPTimeoutFromEnv() = %s; want the default %s for a hex value", got, defaultWorkerHTTPTimeout)
 	}
 }

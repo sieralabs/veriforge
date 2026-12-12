@@ -382,9 +382,12 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 		// uses the immutable comment identity so a redelivery after a newer
 		// head cannot write a duplicate candidate.
 		idHeadSHA = ""
-		// Without file and line the overlap cannot be checked; a report with
-		// findings makes duplication plausible, so the comment is skipped.
-		if len(report.findings) > 0 {
+		// Without file and line the overlap cannot be checked; a report that
+		// states a defect makes duplication plausible, so the comment is
+		// skipped. Low-severity suspicions are excluded: the review prompt
+		// requires one for any excerpt with logic, so counting them would drop
+		// every location-less comparator comment.
+		if statedDefectCount(report.findings) > 0 {
 			return ignored("pipeline reported findings on this head")
 		}
 	}
@@ -629,6 +632,9 @@ func findingCovers(findings []ReviewFinding, path string, line int) bool {
 		return false
 	}
 	for _, f := range findings {
+		if isSpeculative(f) {
+			continue
+		}
 		if !sameReviewFile(f.File, path) {
 			continue
 		}
@@ -637,6 +643,28 @@ func findingCovers(findings []ReviewFinding, path string, line int) bool {
 		}
 	}
 	return false
+}
+
+// isSpeculative reports whether a finding is a low-confidence suspicion rather
+// than a stated defect. The review prompt requires a low-severity finding for
+// any excerpt that contains logic, and the adapter accepts informational
+// findings that assert nothing; both are routine and cannot prove the
+// pipeline covered a comparator's defect, so treating them as coverage would
+// silently drop the comparator feedback the dataset is built from.
+func isSpeculative(f ReviewFinding) bool {
+	return strings.EqualFold(f.Severity, "low") || strings.EqualFold(f.Severity, "info")
+}
+
+// statedDefectCount counts the findings the pipeline stated as defects,
+// leaving out low-severity suspicions.
+func statedDefectCount(findings []ReviewFinding) int {
+	count := 0
+	for _, f := range findings {
+		if !isSpeculative(f) {
+			count++
+		}
+	}
+	return count
 }
 
 // sameReviewFile matches a finding file against a comment path, accepting

@@ -3,11 +3,19 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 import queue
 import re
 import threading
 from collections.abc import Mapping
 from typing import Any, Protocol
+
+# The review wait derived from the provider timeout is capped so a
+# misconfigured provider budget cannot hold a worker slot for an unbounded
+# time. The provider timeout itself is bounded the same way in the adapter.
+MAX_TIMEOUT_SECONDS = 3600.0
+PIPELINE_HEADROOM_SECONDS = 30.0
+MAX_PROVIDER_TIMEOUT_SECONDS = MAX_TIMEOUT_SECONDS - PIPELINE_HEADROOM_SECONDS
 
 
 class ReviewModelAdapter(Protocol):
@@ -54,8 +62,10 @@ class PipelineConfig:
     max_retries: int = 1
 
     def __post_init__(self) -> None:
-        if not self.timeout_seconds > 0:
-            raise ValueError("timeout_seconds must be positive")
+        if not (self.timeout_seconds > 0 and math.isfinite(self.timeout_seconds)):
+            raise ValueError("timeout_seconds must be positive and finite")
+        if self.timeout_seconds > MAX_TIMEOUT_SECONDS:
+            raise ValueError("timeout_seconds must be at most one hour")
         if self.max_retries < 0 or self.max_retries > 3:
             raise ValueError("max_retries must be between 0 and 3")
 

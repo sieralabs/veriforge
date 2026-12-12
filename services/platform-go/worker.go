@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,15 +19,19 @@ const defaultAIAnalyzeURL = "http://ai:8090/v1/analyze"
 
 const (
 	defaultWorkerPollInterval = time.Second
-	// End-to-end budget for one analyze call. A provider request allows 300
-	// seconds by default (model_adapter.py DEFAULT_TIMEOUT_SECONDS) and the
-	// AI service gives each adapter attempt a 330-second budget (server.py
-	// _build_pipeline: provider timeout plus a 30-second margin) with one
-	// retry (max_retries=1). The worker timeout is the coordinated deadline
-	// for the whole HTTP call: two 330-second attempts plus response
-	// headroom. Raising the provider timeout without raising this value or
-	// VERIFORGE_AI_ANALYZE_TIMEOUT drops the findings of a retry that
-	// succeeds after the client has given up.
+	// Provider socket timeout the AI service uses when
+	// VERIFORGE_AI_MODEL_TIMEOUT_SECONDS is unset; mirrors
+	// DEFAULT_TIMEOUT_SECONDS in model_adapter.py.
+	defaultAIProviderTimeout = 300 * time.Second
+	// End-to-end budget for one analyze call. The AI service gives each
+	// adapter attempt a 330-second pipeline budget (server.py keeps it 30s
+	// above the provider socket timeout) with one provider retry
+	// (max_retries=1). The worker deadline is the coordinated worst case:
+	// two 330-second attempts plus response headroom, derived from the same
+	// provider timeout the AI service reads (derivedWorkerHTTPTimeout) and
+	// overridable upward with VERIFORGE_AI_ANALYZE_TIMEOUT. Raising the
+	// provider timeout without raising the override drops the findings of a
+	// retry that succeeds after the client has given up.
 	defaultWorkerHTTPTimeout = 690 * time.Second
 	// The Python AI service accepts provider responses up to 1 MiB, then
 	// re-encodes Unicode with ensure_ascii. That can expand two-byte
@@ -125,14 +130,51 @@ func aiAnalyzeURLFromEnv() string {
 func workerHTTPTimeoutFromEnv() time.Duration {
 	raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_ANALYZE_TIMEOUT"))
 	if raw == "" {
-		return defaultWorkerHTTPTimeout
+		return derivedWorkerHTTPTimeout()
 	}
 	parsed, err := time.ParseDuration(raw)
 	if err != nil || parsed <= 0 {
-		return defaultWorkerHTTPTimeout
+		return derivedWorkerHTTPTimeout()
 	}
 	return parsed
 }
+
+// derivedWorkerHTTPTimeout is the worst case one analyze call can take: the AI
+// service runs two provider attempts (max_retries=1), each inside a pipeline
+// budget of the provider socket timeout plus 30s of headroom (server.py), plus
+// 30s for transport. Each attempt is also floored at 150s, the AI pipeline's
+// own per-attempt minimum: a very small provider budget still leaves the
+// service free to spend up to 150s per attempt, so the worker deadline must
+// not shrink below two of those. It reads the same
+// VERIFORGE_AI_MODEL_TIMEOUT_SECONDS the AI service reads, so both sides move
+// together when the provider budget changes.
+func derivedWorkerHTTPTimeout() time.Duration {
+	provider := defaultAIProviderTimeout
+	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS")); raw != "" && !strings.ContainsAny(raw, "xX") {
+		// Python's float grammar rejects hexadecimal forms such as 0x1p-2,
+		// so the AI service falls back to its default for them; Go's
+		// ParseFloat would accept the value and derive a deadline the
+		// service never honours.
+		if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds > 0 && seconds <= aiMaxProviderSeconds {
+			provider = time.Duration(seconds * float64(time.Second))
+		}
+	}
+	attempt := provider + 30*time.Second
+	if attempt < aiMinAttemptBudget {
+		attempt = aiMinAttemptBudget
+	}
+	return 2*attempt + 30*time.Second
+}
+
+// aiMinAttemptBudget mirrors the AI service's per-attempt floor
+// (max(150.0, provider + 30.0) in server.py).
+const aiMinAttemptBudget = 150 * time.Second
+
+// aiMaxProviderSeconds mirrors MAX_PROVIDER_TIMEOUT_SECONDS in review_pipeline.py,
+// which keeps one pipeline headroom below the one-hour cap: a larger provider
+// value is ignored there, so the worker must ignore it too instead of holding
+// the queue for hours behind a service that already gave up.
+const aiMaxProviderSeconds = 3570.0
 
 // newReviewWorkerFromEnv builds the production worker from the environment.
 func newReviewWorkerFromEnv(o *Orchestrator) *reviewWorker {

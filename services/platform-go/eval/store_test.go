@@ -197,3 +197,136 @@ func TestStoreCountAbsentDirectoryIsZero(t *testing.T) {
 		t.Fatalf("count on absent directory = %d; want 0", count)
 	}
 }
+
+func TestExcerptStartLineRecoversHunkStartForSeedEntries(t *testing.T) {
+	entry := Entry{
+		DiffHunk: "@@ -700,7 +700,8 @@ impl ArgMatches {\n" +
+			"         let res = if self.is_present(\"fixed-strings\") {\n" +
+			"             builder.build_literals(patterns)\n" +
+			"-            builder.build(&patterns.join(\"|\"))\n" +
+			"@@ -720,6 +721,6 @@ fn other() {\n" +
+			"         unrelated();",
+		FileContext: FileContext{
+			Path:    "crates/args.rs",
+			Excerpt: "        let res = if self.is_present(\"fixed-strings\") {\n            builder.build_literals(patterns)\n            builder.build(&patterns.join(\"|\"))\n        };\n",
+		},
+	}
+	if got := entry.ExcerptStartLine(); got != 700 {
+		t.Fatalf("ExcerptStartLine() = %d; want the first hunk start 700", got)
+	}
+}
+
+func TestExcerptStartLineKeepsUncorroboratedExcerptAtLineOne(t *testing.T) {
+	entry := Entry{
+		DiffHunk: "@@ -39,8 +42,8 @@ def read_records(input_path):\n" +
+			"     records = []\n" +
+			"-    with open(input_path, encoding=\"utf-8\") as f:\n" +
+			"         pass\n",
+		FileContext: FileContext{
+			Path:    "tools/csv2json.py",
+			Excerpt: "\"\"\"Convert a CSV file to JSON.\n\nThe first row is the header row.\n\"\"\"\n",
+		},
+	}
+	if got := entry.ExcerptStartLine(); got != 1 {
+		t.Fatalf("ExcerptStartLine() = %d; want 1 (the excerpt does not start at the hunk)", got)
+	}
+	recorded := entry
+	recorded.FileContext.StartLine = 90
+	if got := recorded.ExcerptStartLine(); got != 90 {
+		t.Fatalf("ExcerptStartLine() = %d; want the recorded 90", got)
+	}
+}
+
+func TestChangedLinesFromDiffHunk(t *testing.T) {
+	entry := Entry{
+		DiffHunk: "@@ -47,6 +47,7 @@ export const arrayInstrumentations = {\n" +
+			"     fn: (item: unknown, index: number, array: unknown[]) => unknown,\n" +
+			"-    return apply(this, 'every', fn, thisArg, undefined, arguments)\n" +
+			"+    return apply(this, 'every', fn, thisArg)\n" +
+			"@@ -89,3 +90,4 @@ export function other() {\n" +
+			"-    return dropped()\n",
+	}
+	got := entry.ChangedLines()
+	if len(got) != 2 || got[0] != 48 || got[1] != 89 {
+		t.Fatalf("ChangedLines() = %v; want [48 89]", got)
+	}
+}
+
+func TestChangedLinesWithoutDiffIsEmpty(t *testing.T) {
+	if got := (Entry{}).ChangedLines(); len(got) != 0 {
+		t.Fatalf("ChangedLines() = %v; want empty", got)
+	}
+}
+
+func TestExcerptStartLineKeepsFullFileExcerptAtLineOne(t *testing.T) {
+	// A full-file excerpt can repeat its opening lines where the first hunk
+	// sits further down the file, so the prefix match alone does not say where
+	// the excerpt starts and the excerpt keeps its numbering from line 1.
+	oldSide := []string{
+		"    handle(&readme_path)?",
+		"    let entries = walk(&readme_path)",
+		"    Ok(entries)",
+	}
+	lines := append([]string{}, oldSide...)
+	for i := 0; i < 96; i++ {
+		lines = append(lines, "    let total = count(entries)")
+	}
+	lines = append(lines, oldSide...)
+	lines = append(lines, "    let total = count(entries)", "    Ok(total)")
+	entry := Entry{
+		DiffHunk: "@@ -100,4 +100,5 @@\n" +
+			" " + oldSide[0] + "\n" + " " + oldSide[1] + "\n" + " " + oldSide[2] + "\n" +
+			"+    let total = count(entries)\n" +
+			"     Ok(total)\n",
+		FileContext: FileContext{Excerpt: strings.Join(lines, "\n") + "\n"},
+	}
+	if got := entry.ExcerptStartLine(); got != 1 {
+		t.Fatalf("ExcerptStartLine() = %d; want 1 (the hunk repeats the excerpt's opening lines)", got)
+	}
+}
+
+func TestExcerptLineMapStopsAtFirstDivergence(t *testing.T) {
+	// The excerpt holds the pre-image side of the first hunk and then diverges,
+	// so its aligned prefix is still numbered and the rest is left unmapped
+	// rather than the whole map being dropped.
+	entry := Entry{
+		DiffHunk: "@@ -10,3 +10,3 @@\n" +
+			" alpha\n" +
+			"-beta\n" +
+			"+gamma\n" +
+			" delta\n" +
+			"@@ -30,2 +30,2 @@\n" +
+			"-old\n" +
+			"+new\n",
+		FileContext: FileContext{Excerpt: "alpha\nbeta\ndelta\nrewritten\n"},
+	}
+	got := entry.ExcerptLineMap()
+	if len(got) != 3 || got[0] != 10 || got[1] != 11 || got[2] != 12 {
+		t.Fatalf("ExcerptLineMap() = %v; want [10 11 12]", got)
+	}
+}
+
+func TestExcerptLineMapWithoutMatchingPrefixIsNil(t *testing.T) {
+	entry := Entry{
+		DiffHunk:    "@@ -10,2 +10,2 @@\n alpha\n-beta\n+gamma\n",
+		FileContext: FileContext{Excerpt: "unrelated first line\nbeta\n"},
+	}
+	if got := entry.ExcerptLineMap(); got != nil {
+		t.Fatalf("ExcerptLineMap() = %v; want nil (nothing aligned)", got)
+	}
+}
+
+func TestAnchorLinesIncludesInsertionPoint(t *testing.T) {
+	// A guard added without removing anything has no removed line, so the
+	// insertion point is the only pre-image coordinate the diff offers.
+	entry := Entry{
+		DiffHunk: "@@ -20,2 +20,4 @@\n" +
+			" context\n" +
+			"+if input is None:\n" +
+			"+    return None\n",
+	}
+	got := entry.AnchorLines()
+	if len(got) != 1 || got[0] != 21 {
+		t.Fatalf("AnchorLines() = %v; want [21]", got)
+	}
+}

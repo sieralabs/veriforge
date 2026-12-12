@@ -144,7 +144,6 @@ usable excerpt (for example PR-level comments) are skipped and listed.
   silently skipped). The pipeline numbers the replayed excerpt from its
   own first line; when the stored excerpt starts mid-file, its
   `start_line` offset translates pipeline finding lines back to file
-  coordinates before matching.
 - Seed fixtures are matched differently because their excerpt is not a file
   window: it is the pre-fix side of every hunk of a fix commit,
   concatenated, and `start_line` is unset while the recorded line is the
@@ -152,7 +151,10 @@ usable excerpt (for example PR-level comments) are skipped and listed.
   the entry's `diff_hunk` and counts a finding when the line it names maps
   within a few lines of a line the fix commit changed (a removed line, or
   the insertion point of an added one). A finding on that file without a
-  line still counts, as for every other entry.
+  line still counts, as for every other entry. A single-hunk excerpt that
+  does not align with the walk is numbered from the first diff hunk when it
+  provably begins there (see `Entry.ExcerptStartLine`); otherwise it stays
+  numbered from line 1.
 - The output is a human-readable summary (catch rate by language, by defect
   pattern, by entry kind, overall, plus per-entry verdicts with the matching
   finding) and a machine-readable JSON report (default `replay-report.json`,

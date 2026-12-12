@@ -5,6 +5,7 @@ import urllib.error
 from unittest import mock
 
 from model_adapter import (
+    _SYSTEM_PROMPT,
     EmberModelAdapter,
     ModelAdapterError,
     ModelConfig,
@@ -350,6 +351,91 @@ class ModelAdapterTests(unittest.TestCase):
         with self.assertRaises(ModelAdapterError) as ctx:
             adapter.review(big)
         self.assertFalse(ctx.exception.retryable)
+
+    def test_unchecked_failure_guard_names_leaked_resources(self):
+        # Ignoring a failed temporary-file removal leaks the file without a
+        # panic or a wrong value, so the guard has to name it.
+        self.assertIn("resource left behind", _SYSTEM_PROMPT)
+
+
+class ReviewPromptCoverageTests(unittest.TestCase):
+    """The system prompt must teach the defect classes the replay scores."""
+
+    def system_prompt(self):
+        captured = []
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with(captured)):
+            adapter.review(JOB)
+        body = json.loads(captured[0].data.decode("utf-8"))
+        return body["messages"][0]["content"]
+
+    def test_prompt_covers_discarded_error_sites(self):
+        prompt = self.system_prompt()
+        for phrase in ("os.Open", "io.ReadAll", "fmt.Fprintf", "discarded error"):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_covers_untrusted_terminal_output(self):
+        prompt = self.system_prompt()
+        for phrase in ("stdout/stderr", "control characters", "HTML"):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_covers_measurement_semantics(self):
+        prompt = self.system_prompt()
+        for phrase in ("bytes vs runes", "trailing newline"):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_covers_aggregation_and_empty_input(self):
+        prompt = self.system_prompt()
+        for phrase in ("TrimSpace", "case variants", "empty collection"):
+            self.assertIn(phrase, prompt)
+
+    def test_prompt_covers_exit_status_contract(self):
+        prompt = self.system_prompt()
+        self.assertIn("--help must exit 0", prompt)
+
+
+class SystemPromptCoverageTests(unittest.TestCase):
+    """The prompt decides which defect classes the reviewer can find."""
+
+    def test_prompt_covers_every_audit_class(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        for heading in (
+            "Unguarded input",
+            "Unicode and text corruption",
+            "Sanitization and escaping",
+            "Parser and delimiter state",
+            "Resource, error, and bound handling",
+            "Path traversal",
+            "UTF-8 BOM",
+            "Library and API semantics",
+            "Concurrency and shared state",
+            "CLI and process semantics",
+        ):
+            self.assertIn(heading, _SYSTEM_PROMPT)
+
+    def test_prompt_is_not_a_closed_checklist(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertIn("not a closed list", _SYSTEM_PROMPT)
+        self.assertIn("any other real defect", _SYSTEM_PROMPT)
+
+    def test_prompt_asks_for_line_precision(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertIn("line that holds the defective code", _SYSTEM_PROMPT)
+        self.assertIn("missing guard", _SYSTEM_PROMPT)
+
+    def test_prompt_requires_a_finding_for_every_logic_excerpt(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertIn("return at least one finding", _SYSTEM_PROMPT)
+        self.assertIn("logic-free declarations", _SYSTEM_PROMPT)
+
+    def test_prompt_stays_within_size_budget(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertLess(len(_SYSTEM_PROMPT.split()), 1200)
 
 
 if __name__ == "__main__":

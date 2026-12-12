@@ -251,6 +251,54 @@ func TestWebhookIgnoresIssueCommentWhenReportHasFindings(t *testing.T) {
 	}
 }
 
+func TestWebhookRecordsComparatorCommentWhenOnlyLowFindings(t *testing.T) {
+	// The recall floor makes the pipeline return a low-severity suspicion for
+	// any excerpt with logic, and informational findings state nothing. Neither
+	// must count as coverage of the comparator's defect, or no comparator
+	// comment would ever be recorded.
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n\nfunc dummy() {\n\tos.Chdir(\"x\")\n}\n"}}
+	for _, severity := range []string{"low", "info"} {
+		findings := []ReviewFinding{{Severity: severity, File: "tool/main.go", Line: 3, Title: "possible ignored error"}}
+		o := reviewedHead(t, "org/repo", "abcdef1234567", 7, findings, contents)
+		recorder, _ := newTestRecorder(t, o)
+		handler := commentWebhookHandler(t, o, recorder)
+
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, signedCommentRequest(t, "pull_request_review_comment", "delivery-comment-"+severity, reviewCommentPayload))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+		listing, err := recorder.store.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(listing.Entries) != 1 {
+			t.Fatalf("entries = %d; want 1 (a %s finding must not suppress a comparator comment)", len(listing.Entries), severity)
+		}
+	}
+}
+
+func TestWebhookRecordsIssueCommentWhenReportHasOnlyLowFindings(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "tool/main.go", Content: "package main\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "tool/main.go", Line: 3, Title: "possible ignored error"}}
+	o := reviewedHead(t, "org/repo", "abcdef1234567", 7, findings, contents)
+	recorder, _ := newTestRecorder(t, o)
+	handler := commentWebhookHandler(t, o, recorder)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, signedCommentRequest(t, "issue_comment", "delivery-issue-low", issueCommentPayload))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	listing, err := recorder.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 1 {
+		t.Fatalf("entries = %d; want 1 (low-severity suspicions must not block a location-less comment)", len(listing.Entries))
+	}
+}
+
 func TestWebhookRejectsCommentEventsWithoutRecorder(t *testing.T) {
 	o := reviewedHead(t, "org/repo", "abcdef1234567", 7, nil, []ReviewContentItem{{Path: "tool/main.go", Content: "x"}})
 	handler := githubWebhookHandlerWith(o, GitHubWebhookConfig{
