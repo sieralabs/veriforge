@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -74,6 +76,257 @@ type FileContext struct {
 	Path      string `json:"path"`
 	Excerpt   string `json:"excerpt"`
 	StartLine int    `json:"start_line,omitempty"`
+}
+
+// ExcerptStartLine returns the 1-based file line the stored excerpt starts
+// at. Recorded entries carry StartLine; seed imports keep the commit diff
+// but drop the optional field, so the line the excerpt was cut from is
+// recovered from the first hunk of DiffHunk. A recovered line is trusted
+// only when the excerpt's leading lines are that hunk's old side, which
+// leaves a full-file excerpt numbered from line 1.
+func (e Entry) ExcerptStartLine() int {
+	line, _ := e.ExcerptStartLineVerified()
+	return line
+}
+
+// ExcerptStartLineVerified reports the excerpt's first file line and whether
+// it was recovered or given explicitly, rather than defaulted. A false second
+// result means the start is unknown and 1 is only a placeholder: excerpt lines
+// are not file coordinates in that case.
+func (e Entry) ExcerptStartLineVerified() (int, bool) {
+	if e.FileContext.StartLine > 0 {
+		return e.FileContext.StartLine, true
+	}
+	if line, ok := recoveredExcerptStartLine(e.DiffHunk, e.FileContext.Excerpt); ok {
+		return line, true
+	}
+	return 1, false
+}
+
+// excerptMatchLines is how many leading excerpt lines must equal the first
+// hunk's old side before the recovered start line is trusted.
+const excerptMatchLines = 3
+
+// excerptShortOpeningMatchLines is the threshold for a hunk anchored at the
+// file's first line, where no earlier position can compete with it.
+const excerptShortOpeningMatchLines = 2
+
+var firstHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
+
+// recoveredExcerptStartLine reads the old-side start line of the first diff
+// hunk and reports it when the excerpt provably begins there. The excerpt is
+// cut from the pre-image, so its first line is the first hunk's first
+// context or removed line. A hunk anchored at the file's first line is
+// proven by two matching lines; a hunk further down needs three.
+func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
+	lines := splitExcerptLines(excerpt)
+	if len(lines) == 0 {
+		return 0, false
+	}
+	start := 0
+	oldSide := make([]string, 0, excerptMatchLines)
+	for _, line := range strings.Split(diffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			if start > 0 {
+				break // the first hunk's body ended
+			}
+			lineNumber, err := strconv.Atoi(match[1])
+			if err != nil || lineNumber < 1 {
+				return 0, false
+			}
+			start = lineNumber
+			continue
+		}
+		if start == 0 {
+			continue
+		}
+		switch {
+		case line == "":
+			// A trailing newline leaves an empty line after the hunk body.
+		case strings.HasPrefix(line, "+"):
+			// Added lines belong to the post-image, not the excerpt.
+		case strings.HasPrefix(line, "\\"):
+			// "\ No newline at end of file" annotates the previous line.
+		case strings.HasPrefix(line, "-"):
+			oldSide = append(oldSide, line[1:])
+		default:
+			oldSide = append(oldSide, strings.TrimPrefix(line, " "))
+		}
+		if len(oldSide) == excerptMatchLines {
+			break
+		}
+	}
+	minMatch := excerptMatchLines
+	if start == 1 {
+		// A hunk on the file's first line has no earlier position to be
+		// confused with, so its own opening lines prove a full-file start.
+		minMatch = excerptShortOpeningMatchLines
+	}
+	if start == 0 || len(oldSide) < minMatch || len(lines) < len(oldSide) {
+		return 0, false
+	}
+	if !sameLines(lines[:len(oldSide)], oldSide) {
+		return 0, false
+	}
+	// The hunk can also sit at its absolute position in the excerpt, as it
+	// does when a full-file excerpt repeats its opening lines there. The
+	// prefix then proves nothing about where the excerpt starts, so the
+	// excerpt keeps its numbering from line 1. A hunk whose own old side
+	// starts at line 1 is not ambiguous: a fragment cut at that hunk and the
+	// full file both begin at the same coordinate. The subtraction keeps an
+	// admitted hunk start from wrapping the slice bound.
+	if start > 1 && start-1 <= len(lines)-len(oldSide) && sameLines(lines[start-1:start-1+len(oldSide)], oldSide) {
+		return 0, false
+	}
+	return start, true
+}
+
+// sameLines reports whether two slices hold the same lines, ignoring the
+// carriage returns of a CRLF excerpt.
+func sameLines(a, b []string) bool {
+	for i := range b {
+		if strings.TrimRight(a[i], "\r") != strings.TrimRight(b[i], "\r") {
+			return false
+		}
+	}
+	return true
+}
+
+// splitExcerptLines splits an excerpt into its lines, dropping the trailing
+// empty line the final newline produces.
+func splitExcerptLines(excerpt string) []string {
+	lines := strings.Split(excerpt, "\n")
+	if n := len(lines); n > 0 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	return lines
+}
+
+// ExcerptLineMap returns, for each excerpt line, the absolute pre-image file
+// line it holds, for as far as the excerpt matches the pre-fix side of the
+// diff hunks in order. Seed imports store that concatenation, so one start
+// line cannot number the excerpt past its first hunk; walking the hunks gives
+// every line its file line. Alignment stops at the first line that does not
+// match, so a truncated or rewritten excerpt still numbers its aligned prefix
+// and never maps a line past the point where it diverged.
+func (e Entry) ExcerptLineMap() []int {
+	if e.FileContext.StartLine > 0 {
+		return nil
+	}
+	lines := splitExcerptLines(e.FileContext.Excerpt)
+	if len(lines) == 0 {
+		return nil
+	}
+	mapped := make([]int, 0, len(lines))
+	old := 0
+	for _, line := range strings.Split(e.DiffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			start, err := strconv.Atoi(match[1])
+			if err != nil || start < 1 {
+				return nil
+			}
+			old = start
+			continue
+		}
+		if old == 0 || line == "" {
+			continue
+		}
+		var text string
+		switch {
+		case strings.HasPrefix(line, "+"), strings.HasPrefix(line, "\\"):
+			continue
+		case strings.HasPrefix(line, "-"):
+			text = line[1:]
+		default:
+			text = strings.TrimPrefix(line, " ")
+		}
+		if len(mapped) >= len(lines) || strings.TrimRight(lines[len(mapped)], "\r") != strings.TrimRight(text, "\r") {
+			break
+		}
+		mapped = append(mapped, old)
+		old++
+	}
+	if len(mapped) == 0 {
+		return nil
+	}
+	return mapped
+}
+
+// AnchorLines returns the pre-image file lines the entry's diff touches: the
+// lines it removes, and the insertion point of every line it adds, where the
+// changed code sits in the pre-image. A fix that only adds a guard has no
+// removed line, so an anchor list built from removals alone would leave the
+// entry with nothing to match against.
+func (e Entry) AnchorLines() []int {
+	lines := make([]int, 0, 8)
+	seen := make(map[int]bool, 8)
+	add := func(line int) {
+		if seen[line] {
+			return
+		}
+		seen[line] = true
+		lines = append(lines, line)
+	}
+	old := 0
+	for _, line := range strings.Split(e.DiffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			start, err := strconv.Atoi(match[1])
+			if err != nil || start < 1 {
+				old = 0
+				continue
+			}
+			old = start
+			continue
+		}
+		if old == 0 {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "+"):
+			add(old)
+		case strings.HasPrefix(line, "\\"):
+		case strings.HasPrefix(line, "-"):
+			add(old)
+			old++
+		default:
+			old++
+		}
+	}
+	return lines
+}
+
+// ChangedLines returns the pre-image file lines the entry's diff marks as
+// removed, in file coordinates. Seed imports may record the first hunk line
+// as the comparator instead of the defect line, and the confirm step treats
+// a fix commit touching these lines as confirming the entry, so replay
+// accepts a finding near them as well.
+func (e Entry) ChangedLines() []int {
+	lines := make([]int, 0, 8)
+	old := 0
+	for _, line := range strings.Split(e.DiffHunk, "\n") {
+		if match := firstHunkHeader.FindStringSubmatch(line); match != nil {
+			line, err := strconv.Atoi(match[1])
+			if err != nil {
+				old = 0
+				continue
+			}
+			old = line
+			continue
+		}
+		if old == 0 {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "+"):
+		case strings.HasPrefix(line, "\\"):
+		case strings.HasPrefix(line, "-"):
+			lines = append(lines, old)
+			old++
+		default:
+			old++
+		}
+	}
+	return lines
 }
 
 // VeriforgeReport is the pipeline report for the head the comparator

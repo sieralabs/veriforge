@@ -3,8 +3,11 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -1271,10 +1274,78 @@ func TestPersistentStartupCleanupWaitsForSnapshotDirectorySync(t *testing.T) {
 	}
 }
 
+// runUnprivilegedWhenRoot reports whether the caller may run a test body that
+// relies on file permissions denying write access. The kernel ignores those
+// bits for root, so when the suite runs as uid 0 the test is re-executed once
+// in a child process that switches to an unprivileged id at exec time; the
+// parent only relays the child's result and returns false.
+func runUnprivilegedWhenRoot(t *testing.T) bool {
+	t.Helper()
+	if os.Geteuid() != 0 {
+		return true
+	}
+	if os.Getenv("VERIFORGE_TEST_UNPRIVILEGED_CHILD") == "1" {
+		t.Fatalf("re-executed child for %s still runs as uid 0", t.Name())
+	}
+
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("locate the test binary: %v", err)
+	}
+	dir, err := os.MkdirTemp("", "veriforge-unprivileged-")
+	if err != nil {
+		t.Fatalf("stage the unprivileged rerun: %v", err)
+	}
+	defer os.RemoveAll(dir)
+	// The child only has to traverse dir to reach the binary, so it stays
+	// root-owned and writable by root alone; another local user must not be
+	// able to plant an entry where the parent writes test.bin below.
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatalf("stage the unprivileged rerun: %v", err)
+	}
+	// go test keeps the binary in a root-owned 0700 directory, so the child
+	// gets its own copy that it is allowed to execute.
+	binary, err := os.ReadFile(exe)
+	if err != nil {
+		t.Fatalf("read the test binary: %v", err)
+	}
+	child := filepath.Join(dir, "test.bin")
+	if err := os.WriteFile(child, binary, 0o755); err != nil {
+		t.Fatalf("stage the unprivileged rerun: %v", err)
+	}
+	// The child's working directory and TMPDIR, which carries its t.TempDir(),
+	// belong to it and sit outside the directory the root parent writes into.
+	tmpDir := filepath.Join(dir, "tmp")
+	if err := os.Mkdir(tmpDir, 0o755); err != nil {
+		t.Fatalf("stage the unprivileged rerun: %v", err)
+	}
+	if err := os.Chown(tmpDir, 65534, 65534); err != nil {
+		t.Fatalf("stage the unprivileged rerun: %v", err)
+	}
+
+	cmd := exec.Command(child, "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.count=1")
+	cmd.Dir = tmpDir
+	cmd.Env = append(os.Environ(), "VERIFORGE_TEST_UNPRIVILEGED_CHILD=1", "TMPDIR="+tmpDir)
+	// 65534 is the "nobody" account, present on every Linux distribution.
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		Credential: &syscall.Credential{Uid: 65534, Gid: 65534},
+	}
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("unprivileged rerun of %s failed: %v\n%s", t.Name(), err, output)
+	}
+	t.Logf("passed as uid 65534 in a re-executed child process")
+	return false
+}
+
 func TestPersistentStartupIgnoresUnremovableOrphan(t *testing.T) {
+	if !runUnprivilegedWhenRoot(t) {
+		return
+	}
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "lifecycle.json")
-	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	options := PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }}
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1286,14 +1357,23 @@ func TestPersistentStartupIgnoresUnremovableOrphan(t *testing.T) {
 	if err := os.WriteFile(orphan, []byte(`{"orphan":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(o.store.contentsDir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chmod(o.store.contentsDir, 0o700)
 
-	restarted, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
-	if err != nil {
+	store := &fileLifecycleStore{path: filepath.Clean(path), contentsPath: contentsPathFor(path), contentsDir: contentsDirFor(path), options: options}
+	refused := false
+	store.removeFile = func(name string) error {
+		if name == orphan {
+			refused = true
+			return errors.New("injected unremovable unreferenced entry")
+		}
+		return os.Remove(name)
+	}
+	restarted := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
+	restarted.store = store
+	if err := store.load(restarted); err != nil {
 		t.Fatalf("startup failed on an unremovable unreferenced entry: %v", err)
+	}
+	if !refused {
+		t.Fatal("test did not inject the unreferenced entry removal failure")
 	}
 	if _, err := os.Stat(orphan); err != nil {
 		t.Fatalf("unremovable orphan disappeared unexpectedly: %v", err)
