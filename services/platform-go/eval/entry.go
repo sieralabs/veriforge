@@ -173,8 +173,9 @@ func recoveredExcerptStartLine(diffHunk, excerpt string) (int, bool) {
 	// prefix then proves nothing about where the excerpt starts, so the
 	// excerpt keeps its numbering from line 1. A hunk whose own old side
 	// starts at line 1 is not ambiguous: a fragment cut at that hunk and the
-	// full file both begin at the same coordinate.
-	if start > 1 && start-1+len(oldSide) <= len(lines) && sameLines(lines[start-1:start-1+len(oldSide)], oldSide) {
+	// full file both begin at the same coordinate. The subtraction keeps an
+	// admitted hunk start from wrapping the slice bound.
+	if start > 1 && start-1 <= len(lines)-len(oldSide) && sameLines(lines[start-1:start-1+len(oldSide)], oldSide) {
 		return 0, false
 	}
 	return start, true

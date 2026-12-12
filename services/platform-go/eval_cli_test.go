@@ -1539,3 +1539,87 @@ func TestReplayPrefersUniqueCompletePlacement(t *testing.T) {
 		t.Fatal("the unique complete placement must place excerpt line 1 at file line 500")
 	}
 }
+
+func TestSeedExcerptLineMapPrefersUniqueLongestRun(t *testing.T) {
+	// The first hunk holds a two-line prefix of the excerpt before the real
+	// placement. Taking that prefix advances the cursor inside the fragment,
+	// so the defect line and the second hunk never map; the longest run is
+	// the real splice.
+	entry := cliEntry("vb-replay-seed-longest-run")
+	entry.DiffHunk = "@@ -10,6 +10,6 @@\n a\n b\n unrelated\n a\n b\n defect\n@@ -40,2 +40,2 @@\n c\n d"
+	entry.FileContext = eval.FileContext{Path: "ts-tool/main.ts", Excerpt: "a\nb\ndefect\nc\nd"}
+	lineMap, _ := seedExcerptLineMap(entry.DiffHunk, entry.FileContext.Excerpt)
+	if len(lineMap) != 5 || lineMap[2] != 15 || lineMap[4] != 41 {
+		t.Fatalf("lineMap = %v; want excerpt line 3 at 15 and line 5 at 41", lineMap)
+	}
+}
+
+func TestMatchFindingRejectsCompanionFileWithCollidingOpenings(t *testing.T) {
+	// Both files' hunks open with the same two lines, so the excerpt anchor is
+	// ambiguous. The fallback maps and anchors carry no file identity, and a
+	// finding that sits on the companion file's change must not be credited to
+	// the recorded file.
+	entry := cliEntry("vb-replay-seed-companion-openings")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "diff --git a/tool/main.go b/tool/main.go\n" +
+		"@@ -10,3 +10,3 @@\n alpha\n beta\n old\n+new\n" +
+		"diff --git a/tool/comp.go b/tool/comp.go\n" +
+		"@@ -50,3 +50,3 @@\n alpha\n beta\n comp\n-old2\n+new2\n"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "alpha\nbeta\ncomp"}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 12, Text: "defect"}
+	companion := ReviewFinding{Severity: "medium", File: "tool/main.go", Line: 2, Title: "companion-file change", Evidence: "comp"}
+	if _, ok := matchFinding([]ReviewFinding{companion}, entry); ok {
+		t.Fatal("a finding on the companion file's excerpt lines must not be credited")
+	}
+}
+
+func TestCompleteExcerptStartKeepsLeadingBlankLines(t *testing.T) {
+	// The excerpt's leading blank is a real line. Against a hunk whose old
+	// side starts with a non-blank line, dropping the blank lets the hunk's
+	// second line pass for the excerpt's first and shifts the placement.
+	if start, ok := completeExcerptStart("@@ -1,2 +1,2 @@\n x\n a", "\na"); ok || start != 0 {
+		t.Fatalf("completeExcerptStart = (%d, %v); want no placement for a blank that the hunk does not have", start, ok)
+	}
+	// The blank does place when the hunk's old side has it.
+	if start, ok := completeExcerptStart("@@ -10,2 +10,2 @@\n \n a", "\na"); !ok || start != 10 {
+		t.Fatalf("completeExcerptStart = (%d, %v); want (10, true)", start, ok)
+	}
+}
+
+func TestMatchFindingHonorsStoredStartLine(t *testing.T) {
+	// start_line is stored with the entry, so the excerpt's coordinates come
+	// from it. The strict walk always begins at the first hunk's opening line,
+	// which must not override them.
+	entry := cliEntry("vb-replay-seed-stored-start")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	hunk := "@@ -10,23 +10,23 @@\n a\n b\n c\n"
+	for i := 0; i < 19; i++ {
+		hunk += " ctx\n"
+	}
+	hunk += "+new\n"
+	entry.DiffHunk = hunk
+	entry.FileContext = eval.FileContext{Path: "go-tool/main.go", Excerpt: "a\nb\nc", StartLine: 100}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "go-tool/main.go", Line: 100, Text: "defect at the stored start"}
+	finding := ReviewFinding{Severity: "high", File: "go-tool/main.go", Line: 1, Title: "defect"}
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); !ok {
+		t.Fatal("a finding at the stored start line must be credited")
+	}
+}
+
+func TestMatchFindingRejectsLinePastSeedExcerpt(t *testing.T) {
+	// A seed excerpt is the whole model input. A line past its end cannot be
+	// one of its lines, so translating it must not let it collide with the
+	// comparator.
+	entry := cliEntry("vb-replay-seed-past-excerpt")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "@@ -10,3 +10,3 @@\n a\n b\n c\n+new\n"
+	entry.FileContext = eval.FileContext{Path: "go-tool/main.go", Excerpt: "a\nb\nc\nz"}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "go-tool/main.go", Line: 12, Text: "defect"}
+	finding := ReviewFinding{Severity: "high", File: "go-tool/main.go", Line: 5, Title: "hallucinated line"}
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); ok {
+		t.Fatal("a finding past the end of a seed excerpt must not be credited")
+	}
+}

@@ -330,3 +330,18 @@ func TestAnchorLinesIncludesInsertionPoint(t *testing.T) {
 		t.Fatalf("AnchorLines() = %v; want [21]", got)
 	}
 }
+
+func TestRecoveredExcerptStartLineDoesNotOverflow(t *testing.T) {
+	// A hunk header admits any decimal start, including one near MaxInt64.
+	// Checking the slice bound by adding the old-side length wrapped it
+	// negative, so the bounds check passed and the slice panicked.
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("recoveredExcerptStartLine panicked on an overflow boundary: %v", r)
+		}
+	}()
+	start, ok := recoveredExcerptStartLine("@@ -9223372036854775807,3 +1,3 @@\n a\n b\n c", "a\nb\nc")
+	if ok && start != 9223372036854775807 {
+		t.Fatalf("start = %d; want the hunk's own start or no placement", start)
+	}
+}

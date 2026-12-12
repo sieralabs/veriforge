@@ -797,11 +797,11 @@ func completeExcerptStart(diff, excerpt string) (int, bool) {
 	if n := len(lines); n > 1 && lines[n-1] == "" {
 		lines = lines[:n-1]
 	}
-	first := 0
-	for first < len(lines) && strings.TrimSpace(lines[first]) == "" {
-		first++
-	}
-	needle := trimJoin(lines[first:])
+	// Leading blank excerpt lines are real excerpt lines: a blank must match a
+	// blank old-side line at that position. Dropping them before the search
+	// lets a non-blank old line stand in for a blank one and shifts the
+	// placement, so only the synthetic line after a terminal newline goes.
+	needle := trimJoin(lines)
 	if len(hunks) == 0 || strings.TrimSpace(needle) == "" {
 		return 0, false
 	}
@@ -818,7 +818,7 @@ func completeExcerptStart(diff, excerpt string) (int, bool) {
 			if (pos == 0 || text[pos-1] == '\n') &&
 				(pos+len(needle) == len(text) || text[pos+len(needle)] == '\n') {
 				placements++
-				found = h.start + strings.Count(text[:pos], "\n") - first
+				found = h.start + strings.Count(text[:pos], "\n")
 				if placements > 1 {
 					// Two placements settle the ambiguity, and stopping
 					// here keeps a long repetitive hunk linear.
@@ -904,19 +904,29 @@ func seedExcerptLineMap(diff, excerpt string) (map[int]int, map[int]bool) {
 		if cursor >= len(lines) {
 			break
 		}
-		at, run := -1, 0
+		// A hunk can hold the fragment more than once. Taking the first
+		// qualifying run places a short prefix and can leave the cursor inside
+		// the fragment, so the rest of the splice is dropped; the longest run
+		// is the real placement. Two runs of the same length are ambiguous,
+		// and the hunk is then left unplaced rather than guessed.
+		at, run, ties := -1, 0, 0
 		for i := 0; i < len(h.lines); i++ {
 			n := 0
 			for cursor+n < len(lines) && i+n < len(h.lines) &&
 				strings.TrimSpace(lines[cursor+n]) == strings.TrimSpace(h.lines[i+n]) {
 				n++
 			}
-			if n >= seedLineMapRun {
-				at, run = i, n
-				break
+			if n < seedLineMapRun {
+				continue
+			}
+			switch {
+			case n > run:
+				at, run, ties = i, n, 1
+			case n == run:
+				ties++
 			}
 		}
-		if at < 0 {
+		if at < 0 || ties > 1 {
 			// The excerpt cannot be placed in this hunk, so every later
 			// hunk would be placed against an unknown cursor: stop rather
 			// than guess.
@@ -1039,17 +1049,26 @@ func replayStartLine(entry eval.Entry) int {
 func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, bool) {
 	line := entry.ComparatorFinding.Line
 	path := entry.FileContext.Path
+	multiFile := !singleFileDiff(entry.DiffHunk)
 	// A unique complete placement puts every excerpt line in one hunk, which
 	// is a known file coordinate for the whole excerpt: a partial hunk-map run
-	// must not shift it.
+	// must not shift it. A diff spanning several files lists their hunks
+	// together, so no position recovered from it is known to belong to the
+	// recorded file.
 	_, placedWhole := excerptStartLine(entry.DiffHunk, entry.FileContext.Excerpt)
+	if multiFile {
+		placedWhole = false
+	}
 	if entry.Kind == eval.KindSeedFixture {
 		// A verified alignment is authoritative: when the strict walk places
 		// the whole excerpt from an unambiguous anchor, its verdict decides,
 		// so a looser map cannot credit a finding the alignment puts
 		// elsewhere. An ambiguous anchor cannot place the excerpt at all, and
-		// then the recorded line keeps its line-one numbering.
-		if !ambiguousExcerptStart(entry.DiffHunk, entry.FileContext.Excerpt) {
+		// then the recorded line keeps its line-one numbering. A stored
+		// positive start_line already gives the excerpt its coordinates, so
+		// the walk, which always begins at the first hunk's opening line, must
+		// not override them.
+		if entry.FileContext.StartLine <= 0 && !ambiguousExcerptStart(entry.DiffHunk, entry.FileContext.Excerpt) {
 			if mapped, changed, ok := seedExcerptLines(entry.DiffHunk, entry.FileContext.Excerpt); ok &&
 				len(mapped) == excerptLineCount(entry.FileContext.Excerpt) {
 				return matchSeedFinding(findings, path, mapped, changed)
@@ -1067,7 +1086,16 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 			}
 		}
 	}
-	hunkMap := entry.ExcerptLineMap()
+	// The hunk map and anchors are built from every hunk in the diff without
+	// keeping the file each line came from, so a companion file's change could
+	// otherwise credit a finding for the recorded file. A multi-file diff may
+	// only use coordinates stored with the entry. A unique complete placement
+	// already fixes every excerpt line, so a prefix map must not credit a
+	// finding the placement puts elsewhere.
+	var hunkMap []int
+	if !multiFile {
+		hunkMap = entry.ExcerptLineMap()
+	}
 	// Only a seed fixture is numbered by its diff. A recorded entry stores the
 	// reviewed head, so its excerpt keeps line-one numbering unless start_line
 	// was stored with it; recovering an offset from the diff there would let a
@@ -1080,8 +1108,13 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 	} else if entry.FileContext.StartLine > 0 {
 		offset = entry.FileContext.StartLine - 1
 	}
-	if replayOffset := replayStartLine(entry) - 1; replayOffset > offset {
-		offset = replayOffset
+	if multiFile && entry.FileContext.StartLine <= 0 {
+		offset, startVerified = 0, false
+	}
+	if !multiFile {
+		if replayOffset := replayStartLine(entry) - 1; replayOffset > offset {
+			offset = replayOffset
+		}
 	}
 	if offset < 0 {
 		offset = 0
@@ -1092,7 +1125,7 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 	// when its excerpt is provably the diff's pre-image (the offset was
 	// recovered from the diff, not stored with the entry). Otherwise the
 	// excerpt may be the reviewed head, and only the comparator's line counts.
-	if line != 0 && (entry.Kind == eval.KindSeedFixture || (entry.FileContext.StartLine == 0 && offset > 0)) {
+	if line != 0 && !multiFile && (entry.Kind == eval.KindSeedFixture || (entry.FileContext.StartLine == 0 && offset > 0)) {
 		targets = append(targets, entry.AnchorLines()...)
 	}
 	for _, f := range findings {
@@ -1102,6 +1135,14 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		finding := eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}
 		if line == 0 || f.Line <= 0 {
 			return finding, true
+		}
+		// A seed excerpt is the whole input the model was given, so once its
+		// excerpt coordinates are offset onto the file, a line past its end
+		// cannot name one of its lines; translating it would only invite a
+		// collision with the comparator. With line-one numbering (offset 0)
+		// findings stay in file coordinates and the comparator match decides.
+		if entry.Kind == eval.KindSeedFixture && offset > 0 && excerptLines > 0 && f.Line > excerptLines {
+			continue
 		}
 		// Only a seed fixture is numbered by its diff. A recorded entry's
 		// excerpt is the reviewed head, so a finding inside it stays in
