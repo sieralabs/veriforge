@@ -397,15 +397,16 @@ const (
 // EntryVerdict is one replayed entry's outcome, including the finding that
 // matched when the current pipeline caught the defect.
 type EntryVerdict struct {
-	ID         string        `json:"id"`
-	Language   string        `json:"language"`
-	Pattern    string        `json:"defect_pattern"`
-	Kind       string        `json:"kind"`
-	Status     string        `json:"status"`
-	Verdict    string        `json:"verdict"`
-	Finding    *eval.Finding `json:"matched_finding,omitempty"`
-	Error      string        `json:"error,omitempty"`
-	DurationMs int64         `json:"duration_ms,omitempty"`
+	ID          string        `json:"id"`
+	Language    string        `json:"language"`
+	Pattern     string        `json:"defect_pattern"`
+	Kind        string        `json:"kind"`
+	Status      string        `json:"status"`
+	Verdict     string        `json:"verdict"`
+	ModelStatus string        `json:"model_status,omitempty"`
+	Finding     *eval.Finding `json:"matched_finding,omitempty"`
+	Error       string        `json:"error,omitempty"`
+	DurationMs  int64         `json:"duration_ms,omitempty"`
 }
 
 // GroupSummary aggregates catch rates for one language or pattern.
@@ -473,8 +474,9 @@ func replayEntry(ctx context.Context, worker *reviewWorker, entry eval.Entry) En
 		return verdict
 	}
 	start := time.Now()
-	findings, _, err := worker.analyze(ctx, job)
+	findings, modelStatus, err := worker.analyze(ctx, job)
 	verdict.DurationMs = time.Since(start).Milliseconds()
+	verdict.ModelStatus = modelStatus
 	if err != nil {
 		verdict.Verdict = ReplayVerdictError
 		verdict.Error = err.Error()

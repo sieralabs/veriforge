@@ -1733,3 +1733,63 @@ func TestMatchFindingKeepsAlignedMultiFileSeed(t *testing.T) {
 		t.Fatal("an excerpt the file-aware walk placed keeps its mapped file line")
 	}
 }
+
+func TestReplayRecordsModelStatusForUnperformedReview(t *testing.T) {
+	// A completed job whose model review was not performed carries
+	// model_status=failed and the deterministic fallback. The report must keep
+	// that apart from a measured miss, so an operator can tell a coverage gap
+	// from a review the model never ran.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"job_id": job.JobID, "status": "completed", "model_status": "failed",
+			"error": map[string]any{"code": "adapter_attempt_in_flight", "message": "attempt in flight"},
+			"findings": []any{map[string]any{
+				"severity": "low", "file": "tool/main.go", "line": 1,
+				"title": "fallback suspicion", "evidence": "e", "validated": false,
+			}},
+		})
+	}))
+	t.Cleanup(server.Close)
+
+	datasetDir := t.TempDir()
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := cliEntry("vb-replay-model-failed")
+	entry.Status = eval.StatusConfirmed
+	entry.ConfirmedAt = &time.Time{}
+	entry.ConfirmedBy = "test"
+	entry.DiffHunk = "@@ -100,3 +100,3 @@\n context\n-old\n+new\n"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "context\nold\n", StartLine: 100}
+	entry.ComparatorFinding.Line = 140
+	if err := store.Put(entry); err != nil {
+		t.Fatal(err)
+	}
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report ReplayReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Entries) != 1 {
+		t.Fatalf("report entries = %d; want 1", len(report.Entries))
+	}
+	if got := report.Entries[0].ModelStatus; got != "failed" {
+		t.Fatalf("model_status = %q; want failed recorded on the entry", got)
+	}
+	if got := report.Entries[0].Verdict; got != ReplayVerdictMissed {
+		t.Fatalf("verdict = %q; want missed (the fallback line is far from the comparator)", got)
+	}
+}
