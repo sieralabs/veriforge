@@ -456,7 +456,8 @@ command; run the block from the repository root):
 # Shared contracts and integration (repository root; CI sets the timeout
 # and installs the jsonschema validator the fixtures import. Use a venv:
 # stock Ubuntu Python is externally managed and rejects system-wide pip
-# installs.)
+# installs. Debian/Ubuntu: if venv creation fails because ensurepip is
+# missing, install the prerequisite first (sudo apt-get install python3-venv).
 python3 -m venv .venv
 .venv/bin/python -m pip install --disable-pip-version-check 'jsonschema>=4.23,<5'
 .venv/bin/python -m json.tool contracts/review-job.schema.json >/dev/null && \
