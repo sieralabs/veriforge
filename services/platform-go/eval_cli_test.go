@@ -1661,3 +1661,32 @@ func TestMatchFindingDropsTerminalNewlineInMultiFileDiff(t *testing.T) {
 		t.Fatal("an excerpt with a terminal newline must still align with the hunk")
 	}
 }
+
+func TestSingleFileDiffIgnoresMarkerInPatchText(t *testing.T) {
+	// A context line can hold the diff header marker as source text. Counting
+	// the raw substring classifies a single-file diff as multi-file, which
+	// drops the complete placement's offset, so a finding on a later hunk's
+	// excerpt line misses the comparator.
+	single := "diff --git a/tool/main.go b/tool/main.go\n" +
+		"@@ -5,2 +5,2 @@\n ctx\n diff --git note\n" +
+		"@@ -200,3 +200,3 @@\n alpha\n beta\n-gamma\n+delta\n"
+	if !singleFileDiff(single) {
+		t.Fatal("a marker inside patch text must not classify the diff as multi-file")
+	}
+	entry := cliEntry("vb-replay-seed-marker-in-text")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = single
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "alpha\nbeta\ngamma"}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 202, Text: "defect"}
+	finding := ReviewFinding{Severity: "medium", File: "tool/main.go", Line: 3, Title: "removed line", Evidence: "gamma"}
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); !ok {
+		t.Fatal("a finding on the placed excerpt line must be credited")
+	}
+	// Two real headers still mean a multi-file diff.
+	two := single + "diff --git a/tool/comp.go b/tool/comp.go\n" +
+		"@@ -50,2 +50,2 @@\n other\n-old\n+new\n"
+	if singleFileDiff(two) {
+		t.Fatal("two file headers must classify the diff as multi-file")
+	}
+}

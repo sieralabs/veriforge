@@ -1219,9 +1219,22 @@ func matchSeedLineMap(findings []ReviewFinding, path string, lineMap map[int]int
 }
 
 // singleFileDiff reports whether the diff changes at most one file, the only
-// shape in which a map that drops file identity can be trusted.
+// shape in which a map that drops file identity can be trusted. Only a line
+// that opens with the header prefix is a file header: the same text inside a
+// context, added or removed line is source, and counting it would classify a
+// single-file diff as multi-file and disable the coordinates it can offer.
 func singleFileDiff(diff string) bool {
-	return strings.Count(diff, "diff --git ") <= 1
+	headers := 0
+	for _, line := range strings.Split(diff, "\n") {
+		if !strings.HasPrefix(strings.TrimSuffix(line, "\r"), "diff --git ") {
+			continue
+		}
+		headers++
+		if headers > 1 {
+			return false
+		}
+	}
+	return true
 }
 
 // ambiguousExcerptStart reports whether the excerpt's opening line begins more
