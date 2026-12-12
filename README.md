@@ -104,8 +104,12 @@ Design rules enforced in code:
    shared implementation details.
 2. Only the Go platform creates review jobs and publishes final findings.
 3. Repository code and submitted excerpts are untrusted input: findings are
-   validated against the finding schema and secrets are redacted before
-   publication.
+   validated against the finding schema, and secret-shaped values are
+   redacted before publication. Redaction keys on sensitive field names and
+   credential-assignment patterns (for example `token = "..."` or an
+   `Authorization` value); a plain string literal such as
+   `const x = "s3cr3tvalue"` is not masked and would reach the model
+   provider unchanged. Never submit excerpts that contain secrets.
 4. Every service exposes `/healthz` and returns structured JSON errors.
 5. Resources are bounded: request-size caps, content limits (at most 20
    files, 50,000 characters each, 100,000 in total), timeouts, and a
@@ -446,7 +450,9 @@ command; run the block from the repository root):
 # TypeScript dashboard
 (cd apps/dashboard && npm ci && npm run build && npm test)
 
-# Shared contracts and integration (repository root; CI sets the timeout)
+# Shared contracts and integration (repository root; CI sets the timeout
+# and installs the jsonschema validator the fixtures import)
+python3 -m pip install --disable-pip-version-check 'jsonschema>=4.23,<5'
 python3 -m json.tool contracts/review-job.schema.json >/dev/null && \
 python3 -m json.tool contracts/review-result.schema.json >/dev/null && \
 python3 -m json.tool contracts/eval-dataset-entry.schema.json >/dev/null && \
