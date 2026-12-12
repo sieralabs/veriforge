@@ -514,6 +514,19 @@ type oldLine struct {
 	file string
 }
 
+// splitExcerptLines splits an excerpt the way the diff walk counts it: one
+// terminal newline ends the last line instead of opening an empty one, and a
+// carriage return left by CRLF endings is dropped so an excerpt stored with
+// Windows endings still aligns with the LF lines of a hunk.
+func splitExcerptLines(excerpt string) []string {
+	excerpt = strings.TrimSuffix(excerpt, "\n")
+	lines := strings.Split(excerpt, "\n")
+	for i := range lines {
+		lines[i] = strings.TrimSuffix(lines[i], "\r")
+	}
+	return lines
+}
+
 // seedExcerptLines maps a seed fixture's excerpt back to file lines. Seed
 // entries store the pre-fix side of every hunk in one excerpt and leave
 // StartLine unset, so their line numbers are excerpt positions, never file
@@ -529,7 +542,7 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, b
 	if diffHunk == "" || excerpt == "" {
 		return nil, nil, false
 	}
-	excerptLines := strings.Split(excerpt, "\n")
+	excerptLines := splitExcerptLines(excerpt)
 	var old []oldLine
 	var changed []excerptLine
 	inHunk := false
@@ -570,7 +583,7 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, b
 	}
 	mapped := make([]excerptLine, 0, len(old))
 	for i, entry := range old {
-		if i >= len(excerptLines) || excerptLines[i] != entry.text {
+		if i >= len(excerptLines) || excerptLines[i] != strings.TrimSuffix(entry.text, "\r") {
 			break
 		}
 		mapped = append(mapped, excerptLine{line: entry.line, file: entry.file})

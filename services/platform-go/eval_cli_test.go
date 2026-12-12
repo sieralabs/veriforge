@@ -1623,3 +1623,41 @@ func TestMatchFindingRejectsLinePastSeedExcerpt(t *testing.T) {
 		t.Fatal("a finding past the end of a seed excerpt must not be credited")
 	}
 }
+
+func TestMatchFindingAlignsCRLFExcerptInMultiFileDiff(t *testing.T) {
+	// A seed excerpt stored with CRLF endings still has to align with the LF
+	// lines of a diff hunk. The multi-file guard drops the map fallback, so
+	// the strict walk is the only path left and it normalizes the endings.
+	entry := cliEntry("vb-replay-seed-crlf-excerpt")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "diff --git a/tool/main.go b/tool/main.go\n" +
+		"@@ -10,2 +10,2 @@\n alpha\n-beta\n+gamma\n" +
+		"diff --git a/tool/comp.go b/tool/comp.go\n" +
+		"@@ -50,2 +50,2 @@\n other\n-old\n+new\n"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "alpha\r\nbeta"}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 10, Text: "defect"}
+	finding := ReviewFinding{Severity: "medium", File: "tool/main.go", Line: 1, Title: "removed line", Evidence: "beta"}
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); !ok {
+		t.Fatal("a CRLF excerpt must align with the diff's LF lines")
+	}
+}
+
+func TestMatchFindingDropsTerminalNewlineInMultiFileDiff(t *testing.T) {
+	// An excerpt that ends with a newline splits into one synthetic empty
+	// element. The strict walk must drop only that element; the multi-file
+	// guard leaves no fallback map to credit the finding otherwise.
+	entry := cliEntry("vb-replay-seed-terminal-newline")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "diff --git a/tool/main.go b/tool/main.go\n" +
+		"@@ -10,3 +10,3 @@\n alpha\n-beta\n+gamma\n \n" +
+		"diff --git a/tool/comp.go b/tool/comp.go\n" +
+		"@@ -50,2 +50,2 @@\n other\n-old\n+new\n"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "alpha\nbeta\n"}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 10, Text: "defect"}
+	finding := ReviewFinding{Severity: "medium", File: "tool/main.go", Line: 1, Title: "removed line", Evidence: "beta"}
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); !ok {
+		t.Fatal("an excerpt with a terminal newline must still align with the hunk")
+	}
+}
