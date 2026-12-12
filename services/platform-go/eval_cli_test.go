@@ -1690,3 +1690,46 @@ func TestSingleFileDiffIgnoresMarkerInPatchText(t *testing.T) {
 		t.Fatal("two file headers must classify the diff as multi-file")
 	}
 }
+
+func TestMatchFindingRejectsRawLineForUnplacedMultiFileSeed(t *testing.T) {
+	// A multi-file diff lists several files' hunks together. A seed excerpt the
+	// file-aware walk cannot place has no file coordinates, so its own line
+	// numbers only ever coincide with the comparator's.
+	entry := cliEntry("vb-replay-multi-file-seed-unnumbered")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "diff --git a/tool/main.go b/tool/main.go\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n" +
+		"diff --git a/tool/other.go b/tool/other.go\n@@ -1,2 +1,2 @@\n x\n-y\n+z\n"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "p\nq\nr\ns\nt"}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 3, Text: "defect"}
+
+	raw := ReviewFinding{Severity: "medium", File: "tool/main.go", Line: 3, Title: "raw line"}
+	if _, ok := matchFinding([]ReviewFinding{raw}, entry); ok {
+		t.Fatal("an unplaced multi-file seed cannot translate a raw excerpt line onto the recorded file")
+	}
+	located := ReviewFinding{Severity: "medium", File: "tool/main.go", Line: 0, Title: "no line"}
+	if _, ok := matchFinding([]ReviewFinding{located}, entry); !ok {
+		t.Fatal("a finding that names no line still covers the recorded file")
+	}
+	entry.FileContext.StartLine = 3
+	if _, ok := matchFinding([]ReviewFinding{raw}, entry); !ok {
+		t.Fatal("a stored start line gives the excerpt coordinates, so the comparator line still matches")
+	}
+}
+
+func TestMatchFindingKeepsAlignedMultiFileSeed(t *testing.T) {
+	// The raw-line guard covers only excerpts the file-aware walk could not
+	// place. When the walk does place the excerpt from the diff's first hunk,
+	// its mapped lines still credit the comparator.
+	entry := cliEntry("vb-replay-multi-file-seed-aligned")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = "diff --git a/tool/main.go b/tool/main.go\n@@ -40,3 +40,3 @@\n a\n b\n-old\n+new\n" +
+		"diff --git a/tool/other.go b/tool/other.go\n@@ -1,2 +1,2 @@\n z\n-y\n+w\n"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "a\nb\nold"}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 42, Text: "old"}
+	finding := ReviewFinding{Severity: "medium", File: "tool/main.go", Line: 3, Title: "old accepted", Evidence: "old"}
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); !ok {
+		t.Fatal("an excerpt the file-aware walk placed keeps its mapped file line")
+	}
+}

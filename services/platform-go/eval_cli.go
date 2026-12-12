@@ -1149,6 +1149,13 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 		if line == 0 || f.Line <= 0 {
 			return finding, true
 		}
+		// A diff spanning several files lists their hunks together, so a seed
+		// excerpt the file-aware walk could not place has no file coordinates
+		// of its own: its line numbers and the comparator's would only ever
+		// coincide, never agree.
+		if entry.Kind == eval.KindSeedFixture && multiFile && entry.FileContext.StartLine <= 0 {
+			continue
+		}
 		// A seed excerpt is the whole input the model was given, so once its
 		// excerpt coordinates are offset onto the file, a line past its end
 		// cannot name one of its lines; translating it would only invite a
