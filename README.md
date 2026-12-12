@@ -131,17 +131,19 @@ sudoedit /etc/veriforge/staging.env
 #   VERIFORGE_SECURITY_TOKEN
 #   VERIFORGE_PLATFORM_AUTH_IDENTITIES
 
+# Run Compose with sudo: the env file is root-owned and mode 0600, and the
+# Compose CLI reads --env-file itself before talking to the daemon.
 # Safe topology check (does not render secret values):
-docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml config --no-interpolate
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml config --no-interpolate
 
-docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml up -d --build
-docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml ps
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml up -d --build
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml ps
 
-dashboard_endpoint=$(docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml port dashboard 8080)
+dashboard_endpoint=$(sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml port dashboard 8080)
 curl --fail "http://${dashboard_endpoint}/healthz"
 # {"service":"dashboard","status":"ok"}
 
-docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml down
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml down
 ```
 
 `VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
