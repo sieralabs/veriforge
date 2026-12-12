@@ -276,12 +276,22 @@ class ModelConfig:
             timeout = float(timeout_raw) if timeout_raw else DEFAULT_TIMEOUT_SECONDS
         except ValueError:
             timeout = DEFAULT_TIMEOUT_SECONDS
-        if not (timeout > 0 and math.isfinite(timeout) and timeout <= MAX_PROVIDER_TIMEOUT_SECONDS):
-            # An unbounded or oversized value would reach the review wait,
+        if not (timeout > 0 and math.isfinite(timeout)):
+            # An unbounded or non-positive value would reach the review wait,
             # where queue.get refuses it (OverflowError for inf and for values
-            # beyond CPython's timed-wait range), and the provider must stay one
-            # pipeline headroom below the pipeline cap, so use the default.
+            # beyond CPython's timed-wait range), so use the default.
             timeout = DEFAULT_TIMEOUT_SECONDS
+        elif timeout > MAX_PROVIDER_TIMEOUT_SECONDS:
+            # The provider must stay one pipeline headroom below the pipeline
+            # cap. Clamp an oversized request rather than discarding the
+            # operator's intent and dropping back to the default, which can be
+            # an order of magnitude shorter than the value they asked for.
+            LOGGER.warning(
+                "model timeout %.1fs exceeds the provider cap %.1fs; clamping",
+                timeout,
+                MAX_PROVIDER_TIMEOUT_SECONDS,
+            )
+            timeout = MAX_PROVIDER_TIMEOUT_SECONDS
         return cls(
             base_url=env.get("VERIFORGE_AI_MODEL_BASE_URL", DEFAULT_BASE_URL).strip()
             or DEFAULT_BASE_URL,

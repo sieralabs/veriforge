@@ -438,5 +438,27 @@ class SystemPromptCoverageTests(unittest.TestCase):
         self.assertLess(len(_SYSTEM_PROMPT.split()), 1200)
 
 
+class ModelTimeoutConfigTests(unittest.TestCase):
+    def test_oversized_timeout_is_clamped_to_provider_cap(self):
+        from model_adapter import DEFAULT_TIMEOUT_SECONDS
+        from review_pipeline import MAX_PROVIDER_TIMEOUT_SECONDS
+
+        config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": "3580"})
+        self.assertEqual(config.timeout_seconds, MAX_PROVIDER_TIMEOUT_SECONDS)
+        self.assertGreater(MAX_PROVIDER_TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS)
+
+    def test_unusable_timeout_falls_back_to_default(self):
+        from model_adapter import DEFAULT_TIMEOUT_SECONDS
+
+        for raw in ("inf", "nan", "-1", "0", "not-a-number"):
+            with self.subTest(raw=raw):
+                config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": raw})
+                self.assertEqual(config.timeout_seconds, DEFAULT_TIMEOUT_SECONDS)
+
+    def test_timeout_within_cap_is_kept(self):
+        config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": "120"})
+        self.assertEqual(config.timeout_seconds, 120.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1065,6 +1065,17 @@ func matchFinding(findings []ReviewFinding, entry eval.Entry) (eval.Finding, boo
 	line := entry.ComparatorFinding.Line
 	path := entry.FileContext.Path
 	multiFile := !singleFileDiff(entry.DiffHunk)
+	// A comparator that names no line is file-level coverage: any finding in
+	// the recorded file proves it. The seed alignments below can only compare
+	// their own coordinates, so they must not turn that coverage into a miss.
+	if line == 0 {
+		for _, f := range findings {
+			if sameReviewFile(f.File, path) {
+				return eval.Finding{Severity: f.Severity, File: f.File, Line: f.Line, Title: f.Title, Evidence: f.Evidence}, true
+			}
+		}
+		return eval.Finding{}, false
+	}
 	// A unique complete placement puts every excerpt line in one hunk, which
 	// is a known file coordinate for the whole excerpt: a partial hunk-map run
 	// must not shift it. A diff spanning several files lists their hunks

@@ -1793,3 +1793,32 @@ func TestReplayRecordsModelStatusForUnperformedReview(t *testing.T) {
 		t.Fatalf("verdict = %q; want missed (the fallback line is far from the comparator)", got)
 	}
 }
+
+func TestMatchFindingKeepsFileOnlyCoverageWhenStrictWalkCompletes(t *testing.T) {
+	// A comparator that names no line is file-level coverage. A CRLF excerpt
+	// normalizes against an LF diff, so the strict walk now completes; that
+	// must not turn a finding elsewhere in the file into a miss.
+	lines := make([]string, 20)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("line%d", i+1)
+	}
+	excerpt := strings.Join(lines, "\r\n")
+	diff := "@@ -1,20 +1,20 @@\n"
+	for i, line := range lines {
+		if i == len(lines)-1 {
+			diff += "-line20\n+changed20\n"
+			continue
+		}
+		diff += " " + line + "\n"
+	}
+	entry := cliEntry("vb-replay-seed-file-only-crlf")
+	entry.Kind = eval.KindSeedFixture
+	entry.Status = eval.StatusConfirmed
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: excerpt}
+	entry.ComparatorFinding = eval.ComparatorFinding{Author: "bot", File: "tool/main.go", Line: 0, Text: "defect"}
+	finding := ReviewFinding{Severity: "medium", File: "tool/main.go", Line: 1, Title: "file-only"}
+	if _, ok := matchFinding([]ReviewFinding{finding}, entry); !ok {
+		t.Fatal("a zero-line comparator must accept a finding elsewhere in the file")
+	}
+}
