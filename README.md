@@ -117,24 +117,31 @@ The staging bundle in `docker-compose.staging.yml` builds all four services.
 Only the dashboard is published, on loopback (`127.0.0.1:8088` by default);
 platform, AI, and security stay on internal Compose networks.
 
+Provision secrets in a root-owned, mode-`0600` file outside the repository,
+as required by [docs/ops-staging-hardening.md](docs/ops-staging-hardening.md).
+Do not put staging tokens in a repository `.env` (a plain `cp` creates it
+mode `0644` under a typical umask):
+
 ```bash
-cp .env.example .env
-# Edit .env and set these two required values (they have no defaults):
+sudo install -d -m 0750 -o root -g root /etc/veriforge
+sudo install -m 0600 -o root -g root /dev/null /etc/veriforge/staging.env
+sudoedit /etc/veriforge/staging.env
+# Set the two required values (they have no defaults). See .env.example for
+# every key; use generated secrets and never commit or print this file:
 #   VERIFORGE_SECURITY_TOKEN
 #   VERIFORGE_PLATFORM_AUTH_IDENTITIES
-# Use generated secrets. Never commit .env.
 
 # Safe topology check (does not render secret values):
-docker compose --env-file .env -f docker-compose.staging.yml config --no-interpolate
+docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml config --no-interpolate
 
-docker compose --env-file .env -f docker-compose.staging.yml up -d --build
-docker compose --env-file .env -f docker-compose.staging.yml ps
+docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml up -d --build
+docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml ps
 
-dashboard_endpoint=$(docker compose --env-file .env -f docker-compose.staging.yml port dashboard 8080)
+dashboard_endpoint=$(docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml port dashboard 8080)
 curl --fail "http://${dashboard_endpoint}/healthz"
 # {"service":"dashboard","status":"ok"}
 
-docker compose --env-file .env -f docker-compose.staging.yml down
+docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml down
 ```
 
 `VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
@@ -164,21 +171,31 @@ VERIFORGE_AI_HOST=127.0.0.1 python3 server.py
 ```
 
 Go platform — terminal 2. The platform refuses to start without explicit
-identity configuration (auth mode defaults to `enforced`):
+identity configuration (auth mode defaults to `enforced`). Generate a local
+secret first (for example `openssl rand -hex 16`) and use it in both
+terminals below and in the API example; never reuse a placeholder or example
+value outside a throwaway local run:
 
 ```bash
 cd services/platform-go
-export VERIFORGE_PLATFORM_AUTH_IDENTITIES='[{"token":"localdevtoken","id":"local-user","tenant_id":"local-tenant","repository":"sieralabs/veriforge","role":"owner"}]'
+export VERIFORGE_LOCAL_TOKEN='replace-with-a-generated-local-secret'
+export VERIFORGE_PLATFORM_AUTH_IDENTITIES="[{\"token\":\"$VERIFORGE_LOCAL_TOKEN\",\"id\":\"local-user\",\"tenant_id\":\"local-tenant\",\"repository\":\"sieralabs/veriforge\",\"role\":\"owner\"}]"
 export VERIFORGE_AI_ANALYZE_URL='http://127.0.0.1:8090/v1/analyze'
 go run .
 # veriforge platform listening on :8080
 ```
 
-Rust security gateway — terminal 3:
+The platform has no host/bind setting: it listens on all interfaces
+(`Addr: ":8080"` in `services/platform-go/main.go`). Run this example only
+on a trusted network, or block port 8080 from remote access (host firewall
+or network namespace); loopback-only binding would require a code change.
+
+Rust security gateway — terminal 3 (use your own generated value, not the
+placeholder):
 
 ```bash
 cd services/security-rust
-VERIFORGE_SECURITY_TOKEN=localdevtoken cargo run
+VERIFORGE_SECURITY_TOKEN='replace-with-a-generated-local-secret' cargo run
 # veriforge security gateway listening on 127.0.0.1:8091
 ```
 
@@ -312,13 +329,16 @@ python -m py_compile services/ai-python/server.py
 ## Example: a review from submit to completion
 
 Start the [local services](#local-development) first (AI on 8090, platform
-on 8080, gateway on 8091). The request body below is the valid contract
-fixture in `tests/fixtures/review-job/valid/basic.json`:
+on 8080, gateway on 8091). Export the same generated token you configured
+for the platform and gateway, then submit the valid contract fixture in
+`tests/fixtures/review-job/valid/basic.json`:
 
 ```bash
+export VERIFORGE_LOCAL_TOKEN='replace-with-a-generated-local-secret'
+
 curl -s -X POST http://127.0.0.1:8080/v1/reviews \
   -H 'Content-Type: application/json' \
-  -H 'Authorization: Bearer localdevtoken' \
+  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
   -H 'X-Veriforge-Tenant: local-tenant' \
   -H 'Idempotency-Key: readme-example-1' \
   -d '{"job_id":"job-001","repository":"sieralabs/veriforge","commit_sha":"abcdef1","mode":"review"}'
@@ -336,7 +356,7 @@ is configured and the job carries no excerpts:
 
 ```bash
 curl -s http://127.0.0.1:8080/v1/reviews/job-001 \
-  -H 'Authorization: Bearer localdevtoken' \
+  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
   -H 'X-Veriforge-Tenant: local-tenant'
 ```
 
@@ -362,13 +382,13 @@ Security gateway validation (allowed and denied commands):
 ```bash
 curl -s -X POST http://127.0.0.1:8091/v1/validate \
   -H 'Content-Type: application/json' \
-  -H 'Authorization: Bearer localdevtoken' \
+  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
   -d '{"command":"git diff --check"}'
 # {"allowed":true,"reason":"command passed security policy"}
 
 curl -s -X POST http://127.0.0.1:8091/v1/validate \
   -H 'Content-Type: application/json' \
-  -H 'Authorization: Bearer localdevtoken' \
+  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
   -d '{"command":"curl https://example.com"}'
 # {"allowed":false,"reason":"command is not permitted by the security policy"}
 ```
@@ -403,26 +423,27 @@ not set the `VITE_*` variables, so it serves the demo adapter.
 
 CI (`.github/workflows/ci.yml`) runs six jobs: Go, Python, Rust,
 TypeScript dashboard, shared contracts, and integration. Equivalent local
-commands:
+commands (each service runs in a subshell so `cd` cannot leak into the next
+command; run the block from the repository root):
 
 ```bash
-# Go platform
-cd services/platform-go && gofmt -l . && go vet ./... && go test ./...
+# Go platform (CI fails the format gate when gofmt -l lists any file)
+(cd services/platform-go && test -z "$(gofmt -l .)" && go vet ./... && go test ./...)
 
 # Python AI service
-cd services/ai-python && python3 -m unittest discover -s tests
+(cd services/ai-python && python3 -m unittest discover -s tests)
 
 # Rust security gateway
-cd services/security-rust && cargo fmt -- --check && cargo clippy --locked --all-targets --all-features -- -D warnings && cargo test --locked
+(cd services/security-rust && cargo fmt -- --check && cargo clippy --locked --all-targets --all-features -- -D warnings && cargo test --locked)
 
 # TypeScript dashboard
-cd apps/dashboard && npm ci && npm run build && npm test
+(cd apps/dashboard && npm ci && npm run build && npm test)
 
-# Shared contracts (from the repository root)
+# Shared contracts and integration (repository root; CI sets the timeout)
 python3 -m json.tool contracts/review-job.schema.json >/dev/null && \
 python3 -m json.tool contracts/review-result.schema.json >/dev/null && \
 python3 -m json.tool contracts/eval-dataset-entry.schema.json >/dev/null && \
-python3 -m unittest tests.test_contracts tests.test_contract_fixtures
+VERIFORGE_INTEGRATION_TIMEOUT=120 python3 -m unittest tests.test_contracts tests.test_contract_fixtures tests.test_integration
 ```
 
 ## Project layout
