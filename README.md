@@ -124,7 +124,9 @@ mode `0644` under a typical umask):
 
 ```bash
 sudo install -d -m 0750 -o root -g root /etc/veriforge
-sudo install -m 0600 -o root -g root /dev/null /etc/veriforge/staging.env
+# Create the env file only when missing; installing over it would erase
+# credentials an operator already provisioned.
+sudo test -e /etc/veriforge/staging.env || sudo install -m 0600 -o root -g root /dev/null /etc/veriforge/staging.env
 sudoedit /etc/veriforge/staging.env
 # Set the two required values (they have no defaults). See .env.example for
 # every key; use generated secrets and never commit or print this file:
@@ -333,7 +335,10 @@ python -m py_compile services/ai-python/server.py
 Start the [local services](#local-development) first (AI on 8090, platform
 on 8080, gateway on 8091). Export the same generated token you configured
 for the platform and gateway, then submit the valid contract fixture in
-`tests/fixtures/review-job/valid/basic.json`:
+`tests/fixtures/review-job/valid/basic.json`. Note: the bearer token passed
+with `-H` is visible in the local process list while `curl` runs; on a
+shared machine, pass it through a private `curl --config` file instead (see
+the pattern in [`services/security-rust/README.md`](services/security-rust/README.md)):
 
 ```bash
 export VERIFORGE_LOCAL_TOKEN='replace-with-a-generated-local-secret'
