@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -155,7 +156,13 @@ func derivedWorkerHTTPTimeout() time.Duration {
 		// so the AI service falls back to its default for them; Go's
 		// ParseFloat would accept the value and derive a deadline the
 		// service never honours.
-		if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds > 0 && seconds <= aiMaxProviderSeconds {
+		if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds > 0 && !math.IsInf(seconds, 0) {
+			// Python clamps a finite budget above the cap to the cap rather
+			// than discarding it, so the deadline must follow the budget the
+			// service actually uses.
+			if seconds > aiMaxProviderSeconds {
+				seconds = aiMaxProviderSeconds
+			}
 			provider = time.Duration(seconds * float64(time.Second))
 		}
 	}
@@ -171,9 +178,10 @@ func derivedWorkerHTTPTimeout() time.Duration {
 const aiMinAttemptBudget = 150 * time.Second
 
 // aiMaxProviderSeconds mirrors MAX_PROVIDER_TIMEOUT_SECONDS in review_pipeline.py,
-// which keeps one pipeline headroom below the one-hour cap: a larger provider
-// value is ignored there, so the worker must ignore it too instead of holding
-// the queue for hours behind a service that already gave up.
+// which keeps one pipeline headroom below the one-hour cap: a finite provider
+// value above it is clamped to it there, so the worker must clamp to the same
+// budget instead of holding the queue past what the service is willing to
+// spend.
 const aiMaxProviderSeconds = 3570.0
 
 // newReviewWorkerFromEnv builds the production worker from the environment.

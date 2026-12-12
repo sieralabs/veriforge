@@ -1453,3 +1453,25 @@ func TestWorkerHTTPTimeoutCoversModelRetryBudget(t *testing.T) {
 		t.Fatalf("workerHTTPTimeoutFromEnv() = %s; want the default %s for a hex value", got, defaultWorkerHTTPTimeout)
 	}
 }
+
+func TestWorkerTimeoutClampsOversizedProviderBudget(t *testing.T) {
+	// Python clamps a finite provider budget above MAX_PROVIDER_TIMEOUT_SECONDS
+	// to the cap instead of discarding it, so a 3580-second request runs with a
+	// 3570-second provider budget on both sides. The worker deadline must
+	// follow that budget rather than the 300-second default, or it gives up
+	// while the service is still waiting on the provider.
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "")
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "3580")
+	if want := 2*(3570*time.Second+30*time.Second) + 30*time.Second; workerHTTPTimeoutFromEnv() != want {
+		t.Fatalf("workerHTTPTimeoutFromEnv() = %s; want %s derived from the clamped 3570s provider budget", workerHTTPTimeoutFromEnv(), want)
+	}
+
+	// Non-finite and non-positive values still fall back to the default, as
+	// Python does.
+	for _, raw := range []string{"inf", "-inf", "nan", "-1", "0"} {
+		t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", raw)
+		if got := workerHTTPTimeoutFromEnv(); got != defaultWorkerHTTPTimeout {
+			t.Fatalf("workerHTTPTimeoutFromEnv() = %s for %q; want the default %s", got, raw, defaultWorkerHTTPTimeout)
+		}
+	}
+}
