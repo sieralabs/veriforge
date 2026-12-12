@@ -478,6 +478,230 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	}
 }
 
+func TestSeedExcerptLinesMapsHunksToFileLines(t *testing.T) {
+	diff := "@@ -10,3 +10,4 @@\n" +
+		" a\n b\n-c\n+d\n" +
+		"@@ -40,2 +41,2 @@\n" +
+		" e\n-f\n+g\n"
+	mapped, changed, ok := seedExcerptLines(diff, "a\nb\nc\ne\nf")
+	if !ok {
+		t.Fatal("seedExcerptLines = not ok; want a mapping")
+	}
+	wantLines := []int{10, 11, 12, 40, 41}
+	if len(mapped) != len(wantLines) {
+		t.Fatalf("mapped %d lines; want %d", len(mapped), len(wantLines))
+	}
+	for i, want := range wantLines {
+		if mapped[i].line != want {
+			t.Fatalf("mapped[%d].line = %d; want %d", i, mapped[i].line, want)
+		}
+	}
+	wantChanged := []int{12, 13, 41, 42}
+	if len(changed) != len(wantChanged) {
+		t.Fatalf("changed = %v; want %v", changed, wantChanged)
+	}
+	for i, want := range wantChanged {
+		if changed[i].line != want {
+			t.Fatalf("changed[%d].line = %d; want %d", i, changed[i].line, want)
+		}
+		if changed[i].file != "" {
+			t.Fatalf("changed[%d].file = %q; want no file without headers", i, changed[i].file)
+		}
+	}
+}
+
+func TestSeedExcerptLinesStopsAtTruncatedDiff(t *testing.T) {
+	diff := "@@ -10,3 +10,4 @@\n a\n b\n-c\n+d\n"
+	mapped, _, ok := seedExcerptLines(diff, "a\nb\nc\ndrifted")
+	if !ok {
+		t.Fatal("seedExcerptLines = not ok; want the aligned prefix")
+	}
+	if len(mapped) != 3 {
+		t.Fatalf("mapped %d lines; want the 3 lines the excerpt and diff share", len(mapped))
+	}
+}
+
+func TestSeedExcerptLinesAttributesHunksToFiles(t *testing.T) {
+	diff := "diff --git a/tool/main.go b/tool/main.go\n" +
+		"--- a/tool/main.go\n" +
+		"+++ b/tool/main.go\n" +
+		"@@ -10,2 +10,2 @@\n" +
+		" keep\n" +
+		"-oldMain\n" +
+		"+newMain\n" +
+		"diff --git a/tool/main_test.go b/tool/main_test.go\n" +
+		"--- a/tool/main_test.go\n" +
+		"+++ b/tool/main_test.go\n" +
+		"@@ -20,2 +20,2 @@\n" +
+		" keepTest\n" +
+		"-oldTest\n" +
+		"+newTest\n"
+	mapped, changed, ok := seedExcerptLines(diff, "keep\noldMain\nkeepTest\noldTest")
+	if !ok {
+		t.Fatal("seedExcerptLines = not ok; want a mapping")
+	}
+	wantFiles := []string{"tool/main.go", "tool/main.go", "tool/main_test.go", "tool/main_test.go"}
+	if len(mapped) != len(wantFiles) {
+		t.Fatalf("mapped %d lines; want %d", len(mapped), len(wantFiles))
+	}
+	for i, want := range wantFiles {
+		if mapped[i].file != want {
+			t.Fatalf("mapped[%d].file = %q; want %q", i, mapped[i].file, want)
+		}
+	}
+	if len(changed) != len(wantFiles) {
+		t.Fatalf("changed = %v; want %d anchors", changed, len(wantFiles))
+	}
+	for i, want := range wantFiles {
+		if changed[i].file != want {
+			t.Fatalf("changed[%d].file = %q; want %q", i, changed[i].file, want)
+		}
+	}
+}
+
+func TestSeedExcerptLinesDecodesQuotedPaths(t *testing.T) {
+	// Git quotes paths that are not plain ASCII and escapes them C-style, so
+	// the header reads +++ "b/tool/caf\303\251.go".
+	const quoted = `"b/tool/caf\303\251.go"`
+	const want = "tool/café.go"
+	diff := `diff --git "a/tool/caf\303\251.go" ` + quoted + "\n" +
+		`--- "a/tool/caf\303\251.go"` + "\n" +
+		"+++ " + quoted + "\n" +
+		"@@ -10,2 +10,2 @@\n" +
+		" keep\n" +
+		"-old\n" +
+		"+new\n"
+	mapped, changed, ok := seedExcerptLines(diff, "keep\nold")
+	if !ok {
+		t.Fatal("seedExcerptLines = not ok; want a mapping")
+	}
+	if mapped[1].file != want {
+		t.Fatalf("mapped[1].file = %q; want %q", mapped[1].file, want)
+	}
+	if changed[0].file != want {
+		t.Fatalf("changed[0].file = %q; want %q", changed[0].file, want)
+	}
+	findings := []ReviewFinding{{File: want, Line: 2, Title: "quoted"}}
+	if _, matched := matchSeedFinding(findings, want, mapped, changed); !matched {
+		t.Fatal("finding on the quoted non-ASCII path did not match; want credit")
+	}
+}
+
+func TestMatchSeedFindingRejectsCompanionFileHunk(t *testing.T) {
+	const excerpt = "keep\noldMain\nkeepTest\noldTest"
+	diff := "diff --git a/tool/main.go b/tool/main.go\n" +
+		"--- a/tool/main.go\n" +
+		"+++ b/tool/main.go\n" +
+		"@@ -10,2 +10,2 @@\n" +
+		" keep\n" +
+		"-oldMain\n" +
+		"+newMain\n" +
+		"diff --git a/tool/main_test.go b/tool/main_test.go\n" +
+		"--- a/tool/main_test.go\n" +
+		"+++ b/tool/main_test.go\n" +
+		"@@ -20,2 +20,2 @@\n" +
+		" keepTest\n" +
+		"-oldTest\n" +
+		"+newTest\n"
+	mapped, changed, ok := seedExcerptLines(diff, excerpt)
+	if !ok {
+		t.Fatal("seedExcerptLines = not ok; want a mapping")
+	}
+
+	companion := []ReviewFinding{{File: "tool/main.go", Line: 4, Title: "companion"}}
+	if _, matched := matchSeedFinding(companion, "tool/main.go", mapped, changed); matched {
+		t.Fatal("excerpt line 4 matched; want no credit for a companion-file hunk")
+	}
+
+	own := []ReviewFinding{{File: "tool/main.go", Line: 2, Title: "own"}}
+	if _, matched := matchSeedFinding(own, "tool/main.go", mapped, changed); !matched {
+		t.Fatal("excerpt line 2 did not match; want credit for the recorded file's changed line")
+	}
+}
+
+func TestReplayMapsSeedExcerptLinesThroughDiffHunks(t *testing.T) {
+	const excerpt = "line50\nline51\nline52\nline53\nline54\nline55\nline56\nline57\n" +
+		"line58\nline59\nline60\nline61\nline62\nline63"
+	const diff = "@@ -50,14 +50,15 @@ func handler() {\n" +
+		" line50\n line51\n line52\n line53\n line54\n line55\n line56\n" +
+		"-line57\n+line57fixed\n+line57extra\n" +
+		" line58\n line59\n line60\n line61\n line62\n line63\n"
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		// Excerpt line 8 is file line 57, the line the fix commit changed;
+		// excerpt line 2 is file line 51, six lines away from it.
+		line := 8
+		if strings.HasSuffix(job.JobID, "seed-missed") {
+			line = 2
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
+			"findings": []any{map[string]any{
+				"severity": "high", "file": "tool/main.go", "line": line,
+				"title": "dummy defect", "evidence": "e", "validated": false,
+			}},
+		})
+	}))
+	t.Cleanup(server.Close)
+
+	entry := func(id string, kind string) eval.Entry {
+		e := cliEntry(id)
+		e.Kind = kind
+		e.Status = eval.StatusConfirmed
+		e.ConfirmedAt = &time.Time{}
+		e.ConfirmedBy = "test"
+		e.DiffHunk = diff
+		e.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: excerpt}
+		e.ComparatorFinding.Line = 50
+		return e
+	}
+	entries := []eval.Entry{
+		entry("vb-seed-caught", eval.KindSeedFixture),
+		entry("vb-seed-missed", eval.KindSeedFixture),
+		entry("vb-seed-plain", eval.KindFalseNegative),
+	}
+	datasetDir := t.TempDir()
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if err := store.Put(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", server.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report ReplayReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	verdicts := map[string]string{}
+	for _, verdict := range report.Entries {
+		verdicts[verdict.ID] = verdict.Verdict
+	}
+	if verdicts["vb-seed-caught"] != ReplayVerdictCaught {
+		t.Fatalf("seed verdict = %q; want caught (excerpt line 8 is file line 57, the changed line)", verdicts["vb-seed-caught"])
+	}
+	if verdicts["vb-seed-missed"] != ReplayVerdictMissed {
+		t.Fatalf("seed verdict = %q; want missed (excerpt line 2 is six lines from the change)", verdicts["vb-seed-missed"])
+	}
+	if verdicts["vb-seed-plain"] != ReplayVerdictMissed {
+		t.Fatalf("non-seed verdict = %q; want missed (only seed fixtures use the hunk map)", verdicts["vb-seed-plain"])
+	}
+}
+
 func TestReplayAdmissionFailureIsAnErrorNotAMiss(t *testing.T) {
 	server := analyzeFake(t, "tool/main.go", 3)
 	entry := cliEntry("vb-replay-admission")

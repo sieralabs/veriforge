@@ -1414,3 +1414,24 @@ func TestPersistentExhaustedFailuresExpireWithRetention(t *testing.T) {
 		t.Fatal("exhausted failed job retained past retention in the durable store")
 	}
 }
+
+func TestWorkerHTTPTimeoutCoversModelRetryBudget(t *testing.T) {
+	// server.py budgets each adapter attempt at the provider timeout plus a
+	// 30-second margin and retries once, so a client deadline shorter than
+	// two attempts drops the findings of a retry that eventually succeeds.
+	const perAttempt = 330 * time.Second
+	const headroom = 30 * time.Second
+	if want := 2*perAttempt + headroom; defaultWorkerHTTPTimeout < want {
+		t.Fatalf("defaultWorkerHTTPTimeout = %s; want at least %s for two adapter attempts plus headroom", defaultWorkerHTTPTimeout, want)
+	}
+
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "")
+	if got := workerHTTPTimeoutFromEnv(); got != defaultWorkerHTTPTimeout {
+		t.Fatalf("workerHTTPTimeoutFromEnv() = %s; want the default %s", got, defaultWorkerHTTPTimeout)
+	}
+
+	t.Setenv("VERIFORGE_AI_ANALYZE_TIMEOUT", "45s")
+	if got := workerHTTPTimeoutFromEnv(); got != 45*time.Second {
+		t.Fatalf("workerHTTPTimeoutFromEnv() = %s; want the 45s override", got)
+	}
+}
