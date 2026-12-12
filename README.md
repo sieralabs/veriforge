@@ -454,12 +454,15 @@ command; run the block from the repository root):
 (cd apps/dashboard && npm ci && npm run build && npm test)
 
 # Shared contracts and integration (repository root; CI sets the timeout
-# and installs the jsonschema validator the fixtures import)
-python3 -m pip install --disable-pip-version-check 'jsonschema>=4.23,<5'
-python3 -m json.tool contracts/review-job.schema.json >/dev/null && \
-python3 -m json.tool contracts/review-result.schema.json >/dev/null && \
-python3 -m json.tool contracts/eval-dataset-entry.schema.json >/dev/null && \
-VERIFORGE_INTEGRATION_TIMEOUT=120 python3 -m unittest tests.test_contracts tests.test_contract_fixtures tests.test_integration
+# and installs the jsonschema validator the fixtures import. Use a venv:
+# stock Ubuntu Python is externally managed and rejects system-wide pip
+# installs.)
+python3 -m venv .venv
+.venv/bin/python -m pip install --disable-pip-version-check 'jsonschema>=4.23,<5'
+.venv/bin/python -m json.tool contracts/review-job.schema.json >/dev/null && \
+.venv/bin/python -m json.tool contracts/review-result.schema.json >/dev/null && \
+.venv/bin/python -m json.tool contracts/eval-dataset-entry.schema.json >/dev/null && \
+VERIFORGE_INTEGRATION_TIMEOUT=120 .venv/bin/python -m unittest tests.test_contracts tests.test_contract_fixtures tests.test_integration
 ```
 
 ## Project layout
