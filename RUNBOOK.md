@@ -123,3 +123,4 @@ still caught.
 2026-12-14 05:06 WIB — [review-fix] — staging Compose now passes VERIFORGE_OPEN_PREPARATION_CONCURRENCY into the platform container — configuration validation passed.
 2026-12-14 05:26 WIB — [review-fix] — open review busy rejections no longer consume per-IP budget, and preparation concurrency fallback semantics are documented — Go, vet, race, and documentation validation passed.
 2026-12-14 05:29 WIB — [review-fix] — open review rate admission again gates decoding while preparation-busy rejections refund exact sequenced charges — Go, vet, and race validation passed.
+2026-12-14 05:41 WIB — [review-fix] — open review loopback allowlist exemption no longer applies to requests carrying untrusted forwarded headers, while direct owner localhost access remains unlimited — Go, vet, race, and documentation validation passed.
