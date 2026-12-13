@@ -126,8 +126,6 @@ still caught.
 2026-12-14 04:50 WIB — [review-fix] — open review recording now survives owned cancellations and restarts during delayed empty-comparator retries without recreating evicted records — Go, vet, race, and Python contract validation passed.
 2026-12-14 04:57 WIB — [review-fix] — open review comparator retries now preserve their original deadline across restart or resubmission instead of fetching early — Go, vet, race, and Python contract validation passed.
 2026-12-14 05:00 WIB — [review-fix] — open review comparator retry slots are scoped by admission so replacement reviews cannot be blocked by stale timers — Go, vet, and race validation passed.
-||||||| d1fa911
-||||||| a29a9b0
 2026-12-14 05:02 WIB — [review-fix] — persistence documentation now accurately accepts schema versions one through four and requires backup-pair rollback with externally reconciled post-checkpoint work — documentation validation passed.
 2026-12-14 05:04 WIB — [review-fix] — open review input preparation is bounded by a configurable worker pool so concurrent public GitHub downloads cannot exhaust memory — Go, vet, race, and documentation validation passed.
 2026-12-14 05:06 WIB — [review-fix] — staging Compose now passes VERIFORGE_OPEN_PREPARATION_CONCURRENCY into the platform container — configuration validation passed.
@@ -144,3 +142,6 @@ still caught.
 2026-12-14 05:49 WIB — [review-fix] — comparator promotion now requires a reviewer-visible nonblank line and retries eval write failures without refetching comments — Go, vet, race, and regression validation passed.
 2026-12-14 05:53 WIB — [review-fix] — open review admission identity now resumes above persisted recording identifiers after process-local lifecycle loss — Go, vet, race, and schema migration validation passed.
 2026-12-14 05:53 WIB — [review-fix] — eval candidate retry budgets now discard exhausted keys while preserving bounded no-refetch retries — Go regression validation passed.
+2026-12-14 05:56 WIB — [review-fix] — open review capacity now reserves authenticated lifecycle slots, refunded preparation admissions report corrected rate headers, and wait_seconds follows validated smaller-of semantics — Go vet and race validation passed.
+2026-12-14 05:58 WIB — [stack] — public review page PR absorbed authenticated-capacity, refunded-rate-header, and validated-wait fixes while removing stale runbook conflict markers — merge conflict resolution validated.
+2026-12-14 06:00 WIB — [stack] — open review recording PR absorbed authenticated-capacity, refunded-rate-header, and validated-wait fixes — merge conflict resolution validated.

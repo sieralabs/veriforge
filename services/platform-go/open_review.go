@@ -1060,6 +1060,31 @@ func clientIP(r *http.Request, trustForwarded bool) string {
 	return remote
 }
 
+func openReservedAuthenticatedJobs(limit int) int {
+	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_AUTH_RESERVED_JOBS")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed >= 0 {
+			if parsed >= limit {
+				if limit == 1 {
+					return 0
+				}
+				return limit - 1
+			}
+			return parsed
+		}
+	}
+	if limit == 1 {
+		return 0
+	}
+	reserved := limit / 10
+	if reserved < 1 {
+		reserved = 1
+	}
+	if reserved > 100 {
+		reserved = 100
+	}
+	return reserved
+}
+
 func trustForwardedHeaders() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR"))) {
 	case "1", "true", "yes":
@@ -1300,6 +1325,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		case s.preparationSlots <- struct{}{}:
 		default:
 			s.limiter.refund(ip, charge)
+			setRateHeaders(w, s.statusRate(ip, hasUntrustedForwardedHeaders(r, trustForwarded)))
 			writeError(w, http.StatusServiceUnavailable, "preparation_busy", "too many open reviews are being prepared; retry shortly")
 			return
 		}
@@ -1344,11 +1370,15 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		if wait {
 			defer s.orchestrator.unpinJobForWait(scopedJobID(job.JobID, openReviewTenant))
 		}
+		if request.WaitSeconds < 0 || request.WaitSeconds > int(maxOpenReviewWait/time.Second) {
+			writeError(w, http.StatusBadRequest, "invalid_open_review", "wait_seconds must be between 1 and 900")
+			return
+		}
 		waitTimeout := s.waitTimeout
 		if request.WaitSeconds > 0 {
-			waitTimeout = time.Duration(request.WaitSeconds) * time.Second
-			if waitTimeout > maxOpenReviewWait {
-				waitTimeout = maxOpenReviewWait
+			requestedWait := time.Duration(request.WaitSeconds) * time.Second
+			if requestedWait < waitTimeout {
+				waitTimeout = requestedWait
 			}
 		}
 		if wait && !terminalOpenState(result.Status) {
