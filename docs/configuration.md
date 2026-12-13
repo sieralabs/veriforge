@@ -1,0 +1,124 @@
+# Configuration
+
+Every service reads its settings from environment variables at startup and
+fails closed on an invalid value: an unknown auth mode, a port outside
+1–65535, or a missing required token stops the process instead of falling back
+to something permissive. This page lists every variable the services read and
+the defaults applied when it is unset; the staging bundle in
+`docker-compose.staging.yml` passes most of them through from the Compose
+environment file.
+
+## Platform (`services/platform-go`)
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `VERIFORGE_PLATFORM_AUTH_IDENTITIES` | Yes | — | JSON array of `{token, id, tenant_id, repository, role}` identities |
+| `VERIFORGE_PLATFORM_AUTH_MODE` | No | `enforced` | `enforced` or `dogfood`; other values are rejected |
+| `VERIFORGE_PLATFORM_PORT` | No | `8080` | Listen port (1–65535) |
+| `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` | No | `100` | Submissions per tenant |
+| `VERIFORGE_PLATFORM_STATE_PATH` | No | unset | Private JSON snapshot path for durable lifecycle state |
+| `VERIFORGE_PLATFORM_MAX_JOBS` | No | `1000` | Retained records when durable state is enabled |
+| `VERIFORGE_PLATFORM_RETENTION` | No | `0` (disabled) | Retention for completed/cancelled records, e.g. `24h` |
+| `VERIFORGE_AI_ANALYZE_URL` | No | `http://ai:8090/v1/analyze` | AI analyze endpoint used by the worker |
+| `VERIFORGE_AI_ANALYZE_TIMEOUT` | No | derived (690s at defaults) | End-to-end analyze deadline, e.g. `90s` |
+| `VERIFORGE_GITHUB_WEBHOOK_SECRET` | Webhook only | — | HMAC secret for `POST /v1/webhooks/github` |
+| `VERIFORGE_GITHUB_ALLOWED_REPOSITORIES` | Webhook only | — | Comma-separated `org/repo` allowlist |
+| `VERIFORGE_GITHUB_WEBHOOK_TENANT` | Webhook only | — | Tenant that owns webhook-accepted jobs |
+| `VERIFORGE_GITHUB_WEBHOOK_MAX_SKEW` | No | `5m` | Trusted-relay timestamp window |
+| `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp |
+
+`VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
+token to one principal, tenant, and repository:
+
+```json
+[{"token":"replace-with-a-generated-secret","id":"staging-user","tenant_id":"staging-tenant","repository":"org/repo","role":"owner"}]
+```
+
+Valid roles are `owner`, `operator`, `reviewer`, and `service`.
+
+Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
+jobs are retained for 30 minutes after their last update, capped at 10,000
+entries. With a state path, writes use a `0600` temporary file with atomic
+replacement, running jobs are re-queued on restart, and generation tokens
+reject stale workers. The platform has no host/bind setting: it listens on all
+interfaces (`Addr: ":8080"` in `services/platform-go/main.go`), so put it on a
+trusted network or block the port at the firewall.
+
+## AI service (`services/ai-python`)
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `VERIFORGE_AI_HOST` | No | all interfaces | Bind address; set `127.0.0.1` for local runs |
+| `VERIFORGE_AI_PORT` | No | `8090` | Listen port (1–65535) |
+| `VERIFORGE_LOG_LEVEL` | No | `INFO` | Python logging level |
+| `VERIFORGE_AI_MODEL_API_KEY` | For model reviews | empty | Empty means inert: deterministic fallback, `model_status: "skipped"` |
+| `VERIFORGE_AI_MODEL_BASE_URL` | No | `https://api.meta.ai/v1` | Model provider base URL |
+| `VERIFORGE_AI_MODEL_NAME` | No | `muse-ember-1.1` | Model name sent to the provider |
+| `VERIFORGE_AI_MODEL_TIMEOUT_SECONDS` | No | `300` | Provider socket timeout (clamped to the 3570s provider cap) |
+
+The AI service has no built-in authentication. Keep it on loopback or an
+internal network, as the Compose file does.
+
+## Security gateway (`services/security-rust`)
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `VERIFORGE_SECURITY_TOKEN` | Yes | — | Bearer token for `/v1/validate` and `/v1/scan` |
+| `VERIFORGE_SECURITY_ADMIN_TOKEN` | No | empty = disabled | Bearer token for `/v1/admin/token/*` |
+| `VERIFORGE_SECURITY_HOST` | No | `127.0.0.1` | Bind address (Compose sets `0.0.0.0` inside the network) |
+| `VERIFORGE_SECURITY_PORT` | No | `8091` | Listen port (1–65535) |
+
+Tokens must be non-empty visible ASCII without whitespace, at most 512
+bytes. The gateway fails closed at startup when the token is missing or
+invalid, compares tokens in constant time, and never logs or returns them.
+Leave `VERIFORGE_SECURITY_ADMIN_TOKEN` empty to disable the admin endpoints.
+
+## Dashboard and Compose
+
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `VITE_VERIFORGE_DASHBOARD_ADAPTER` | Dashboard build/dev | `live` selects the HTTP adapter; unset uses demo data |
+| `VITE_VERIFORGE_API_BASE_URL` | Dashboard build/dev | Base URL for the live adapter |
+| `VITE_VERIFORGE_REVIEWS_PATH`, `VITE_VERIFORGE_CANCEL_PATH`, `VITE_VERIFORGE_RETRY_PATH`, `VITE_VERIFORGE_LOGS_PATH`, `VITE_VERIFORGE_REPRODUCTION_PATH`, `VITE_VERIFORGE_PROVENANCE_PATH` | Dashboard build/dev | Adapter paths; `:jobId` is substituted per job |
+| `DASHBOARD_PORT` | Compose | Host loopback port for the dashboard (default `8088`) |
+| `COMPOSE_PROJECT_NAME` | Compose | Compose project name (default `veriforge-staging`) |
+| `VERIFORGE_EVAL_DATASET_DIR` | Compose | Host directory for the eval bug-bank dataset |
+| `VCS_REF` | Compose builds | Image revision label (`org.opencontainers.image.revision`) |
+
+Vite `VITE_*` variables are baked in at build time; the staging Compose
+service does not set them, so the staging dashboard serves demo data (see
+[Limitations](../README.md#limitations)).
+
+## Staging environment file
+
+Staging requires `VERIFORGE_SECURITY_TOKEN` and
+`VERIFORGE_PLATFORM_AUTH_IDENTITIES`; both fail the Compose render when unset.
+Provision secrets in a root-owned, mode-`0600` file outside the repository, as
+required by [ops-staging-hardening.md](ops-staging-hardening.md). Do not put
+staging tokens in a repository `.env` (a plain `cp` creates it mode `0644`
+under a typical umask):
+
+```bash
+sudo install -d -m 0750 -o root -g root /etc/veriforge
+# Create the env file only when missing; installing over it would erase
+# credentials an operator already provisioned. Either way, enforce the
+# required owner and mode before editing.
+sudo test -e /etc/veriforge/staging.env || sudo install -m 0600 -o root -g root /dev/null /etc/veriforge/staging.env
+sudo chown root:root /etc/veriforge/staging.env
+sudo chmod 0600 /etc/veriforge/staging.env
+sudoedit /etc/veriforge/staging.env
+# Set the two required values (they have no defaults). See .env.example for
+# every key; use generated secrets and never commit or print this file:
+#   VERIFORGE_SECURITY_TOKEN
+#   VERIFORGE_PLATFORM_AUTH_IDENTITIES
+```
+
+Run Compose with `sudo`: the env file is root-owned and mode `0600`, and the
+Compose CLI reads `--env-file` itself before talking to the daemon. A topology
+check renders the file without printing secret values:
+
+```bash
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml config --no-interpolate
+```
+
+See [`.env.example`](../.env.example) for the staging defaults.
