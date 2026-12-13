@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -382,5 +383,61 @@ func TestOpenReviewRecorderSkipsComparatorCommentsOnOmittedFiles(t *testing.T) {
 	}
 	if len(listed.Entries) != 0 {
 		t.Fatalf("comment on an omitted file was promoted: %#v", listed.Entries)
+	}
+}
+
+func TestOpenReviewReplayPreservesAdmittedMetadataInRecording(t *testing.T) {
+	sha := strings.Repeat("4", 40)
+	rawFails := true
+	github := newGitHubOpenClient()
+	github.client.Transport = openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(request.URL.Path, "/info/refs"):
+			return openTestResponse(openTestRefs(sha, 7)), nil
+		case strings.HasSuffix(request.URL.Path, ".diff"):
+			return openTestResponse(openTestDiff), nil
+		case request.URL.Host == "raw.githubusercontent.com":
+			if rawFails {
+				return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+			}
+			return openTestResponse("package main\n"), nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+		}
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := &openReviewService{orchestrator: orchestrator, github: github, limiter: newIPRateLimiter(10, time.Hour), allowlist: parseIPAllowlist(""), waitTimeout: time.Second, recorder: recorder}
+	handler := service.submitHandler()
+	body := `{"pull_request_url":"https://github.com/o/r/pull/7","wait":false}`
+	post := func() openReviewResponse {
+		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+		req.RemoteAddr = "192.0.2.20:1234"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("open submission status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+		var response openReviewResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		return response
+	}
+	first := post()
+	if len(first.Warnings) == 0 {
+		t.Fatalf("first submission did not use fallback excerpts: %#v", first)
+	}
+	rawFails = false
+	second := post()
+	if second.JobID != first.JobID {
+		t.Fatalf("replay did not resolve to the admitted job: %#v vs %#v", first, second)
+	}
+	record := readTestRecording(t, recorder.dir, first.JobID)
+	if len(record.Warnings) != len(first.Warnings) || record.Warnings[0] != first.Warnings[0] || record.Truncated != first.Truncated {
+		t.Fatalf("replay overwrote admitted metadata: first=%#v second=%#v record=%#v", first.Warnings, second.Warnings, record)
 	}
 }

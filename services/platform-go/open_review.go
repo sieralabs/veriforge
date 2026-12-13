@@ -1217,7 +1217,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		}
 		result, _, err := s.orchestrator.SubmitOwnedDeterministic(job, idempotencyKey, openReviewTenant, openReviewJobMetadata{Truncated: input.truncated, Warnings: append([]string(nil), input.warnings...)})
 		if err == nil {
-			s.recorder.recordSubmission(input, job, result)
+			s.recorder.recordSubmission(s.admittedInput(job.JobID, input), job, result)
 		}
 		if err != nil {
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
