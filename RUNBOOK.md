@@ -133,3 +133,6 @@ still caught.
 2026-12-14 05:06 WIB — [review-fix] — staging Compose now passes VERIFORGE_OPEN_PREPARATION_CONCURRENCY into the platform container — configuration validation passed.
 2026-12-14 05:13 WIB — [review-fix] — open review recovery now replaces complete recordings whose admission identity belongs to an expired reused job — Go, vet, and race validation passed.
 2026-12-14 05:14 WIB — [ci-fix] — reused-admission recovery regression coverage now waits for comparator completion before cleanup — repeated Go regression validation passed.
+||||||| 804dc82
+2026-12-14 05:26 WIB — [review-fix] — open review busy rejections no longer consume per-IP budget, and preparation concurrency fallback semantics are documented — Go, vet, race, and documentation validation passed.
+2026-12-14 05:29 WIB — [review-fix] — open review rate admission again gates decoding while preparation-busy rejections refund exact sequenced charges — Go, vet, and race validation passed.
