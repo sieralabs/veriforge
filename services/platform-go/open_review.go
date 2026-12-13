@@ -687,6 +687,9 @@ func postimageContent(file diffFile) string {
 	for lineNumber := 1; lineNumber < maxLine; lineNumber++ {
 		builder.WriteString(lines[lineNumber])
 		builder.WriteByte('\n')
+		if lineNumber > maxReviewContentChars {
+			break
+		}
 	}
 	return builder.String()
 }

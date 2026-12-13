@@ -59,23 +59,29 @@ type reviewRecordDTO struct {
 	HasContents bool `json:"has_contents,omitempty"`
 }
 
+const (
+	maxOpenInputWarnings          = 32
+	maxOpenInputWarningChars      = 1024
+	maxOpenInputWarningTotalChars = 24576
+)
+
 func validateOpenReviewJobMetadata(metadata *openReviewJobMetadata) error {
 	if metadata == nil {
 		return nil
 	}
-	if len(metadata.Warnings) > 64 {
-		return errors.New("open input warnings must contain at most 64 entries")
+	if len(metadata.Warnings) > maxOpenInputWarnings {
+		return errors.New("open input warnings contain too many entries")
 	}
 	total := 0
 	for _, warning := range metadata.Warnings {
 		chars := utf8.RuneCountInString(warning)
-		if chars > 512 {
-			return errors.New("open input warning must be at most 512 characters")
+		if chars > maxOpenInputWarningChars {
+			return errors.New("open input warning is too long")
 		}
 		total += chars
 	}
-	if total > 8192 {
-		return errors.New("open input warnings must be at most 8192 characters in total")
+	if total > maxOpenInputWarningTotalChars {
+		return errors.New("open input warnings are too long in total")
 	}
 	return nil
 }
