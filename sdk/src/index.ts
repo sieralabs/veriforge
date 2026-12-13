@@ -131,6 +131,7 @@ export class VeriforgeClient {
       submissionBody.wait_seconds = serverWaitSeconds;
     }
     const waitMs = options.wait === false ? 0 : serverWaitSeconds * 1000;
+    const deadline = Date.now() + waitSeconds * 1000;
     let result = await this.request<OpenReviewResult>("/v1/open/reviews", {
       method: "POST",
       body: JSON.stringify(submissionBody),
@@ -139,7 +140,6 @@ export class VeriforgeClient {
     if (options.wait === false || isTerminalStatus(result.status)) {
       return result;
     }
-    const deadline = Date.now() + waitSeconds * 1000;
     while (!isTerminalStatus(result.status) && Date.now() < deadline) {
       await sleep(Math.min(POLL_INTERVAL_MS, Math.max(0, deadline - Date.now())));
       result = await this.request<OpenReviewResult>(`/v1/open/reviews/${encodeURIComponent(result.job_id)}`, {

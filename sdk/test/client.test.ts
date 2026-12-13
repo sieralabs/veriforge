@@ -73,6 +73,24 @@ test("diff submission posts the unified diff", async () => {
   assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff --git a/a.go b/a.go\n", wait: true, wait_seconds: 240 });
 });
 
+test("requested wait includes the initial server wait", async () => {
+  const calls: FetchCall[] = [];
+  const fetchMock = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    calls.push({ url: String(input), init });
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    return new Response(JSON.stringify({ ...resultPayload(), status: "running", findings: [] }), {
+      status: 202,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
+
+  const result = await client.submitPullRequestReview("https://github.com/octo/repo/pull/7", { waitSeconds: 1 });
+
+  assert.equal(result.status, "running");
+  assert.equal(calls.length, 1);
+});
+
 test("the default base URL is the loopback staging dashboard", async () => {
   const previous = process.env.VERIFORGE_BASE_URL;
   delete process.env.VERIFORGE_BASE_URL;
