@@ -63,6 +63,10 @@ source text — all behind versioned JSON contracts.
   bind to a configured tenant/repository identity, and use the event plus a
   SHA-256 body digest for replay semantics. See
   [docs/github-webhooks.md](docs/github-webhooks.md).
+- **Offers open public PR review.** `POST /v1/open/reviews` accepts a public
+  GitHub pull request URL or a unified diff without accounts, signup, or API
+  keys. Abuse protection is per-IP rate limiting only. See
+  [docs/api.md](docs/api.md#open-public-review).
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo
   adapter by default; see [Dashboard](#dashboard-and-demo).
@@ -286,7 +290,7 @@ VERIFORGE_INTEGRATION_TIMEOUT=120 .venv/bin/python -m unittest tests.test_contra
 
 ```text
 apps/dashboard/            TypeScript operator dashboard (Vite + nginx image)
-contracts/                 Versioned JSON Schemas (review job/result, eval entry)
+contracts/                 Versioned JSON Schemas (authenticated and open review, eval entry)
 docs/                      Architecture, API, configuration, auth, webhooks, ops notes
 services/platform-go/      Go platform API, lifecycle store, worker, eval CLI
 services/ai-python/        Python analyze service, pipeline, model adapter
@@ -307,8 +311,8 @@ docker-compose.staging.yml Staging stack (dashboard on 127.0.0.1:8088 only)
 - **Dashboard live mode needs a `dashboard-adapter/v1` backend.** In this
   repository only the dashboard defines that contract; the Go platform
   returns the `review-result` contract instead. The staging dashboard image
-  has no API proxy and Compose sets no `VITE_*` variables, so staging shows
-  demo data.
+  proxies only the unauthenticated `/v1/open/*` review routes and Compose sets
+  no `VITE_*` variables, so the operator queue still shows demo data.
 - **Command validation is an exact-match allowlist** of nine strings. The
   gateway checks command intent only; it does not execute commands.
 - **Source scanning is heuristic.** `/v1/scan` is a line-oriented pattern

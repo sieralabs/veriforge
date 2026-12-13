@@ -13,8 +13,8 @@ read and the defaults applied when they are unset.
 
 The staging bundle in `docker-compose.staging.yml` passes through only a
 subset: platform auth identities, the AI analyze URL, the model base
-URL/name/API key/timeout, the security tokens, and the eval dataset
-directory. Other values are fixed literals in the Compose file — platform
+URL/name/API key/timeout, the security tokens, the eval dataset
+directory, and the open-review rate/wait settings. Other values are fixed literals in the Compose file — platform
 auth mode `enforced`, platform port `8080`, the service ports, and
 `VERIFORGE_LOG_LEVEL` `INFO` — so setting those in the staging env file
 does not change the containers; use a Compose override to change them. It
@@ -56,6 +56,10 @@ internal networks.
 | `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp; only `1`, `true`, or `yes` (case-insensitive) enable it |
 | `VERIFORGE_EVAL_DATASET_MAX_ENTRIES` | No | `10000` | Cap on recorded eval dataset entries (`0` disables; invalid values fall back to the default; at the cap, further recordings receive 503) |
 | `VERIFORGE_EVAL_COMPARATOR_AUTHORS` | No | `coderabbitai[bot],devin-ai-integration[bot]` | Comma-separated external reviewer bots whose PR comments feed the bug bank |
+| `VERIFORGE_OPEN_RATE_LIMIT_PER_IP` | No | `30` | Open review submissions admitted per client IP in each window |
+| `VERIFORGE_OPEN_RATE_WINDOW` | No | `1h` | Sliding per-IP open review rate-limit window, e.g. `10m` |
+| `VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT` | No | `10m` | Default synchronous wait for one open review, capped at `15m` |
+| `VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR` | No | `false` | Trust the first `X-Forwarded-For` address for open rate limiting; Compose sets this only because the platform port is not host-published |
 
 `VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
 token to one principal, tenant, and repository:

@@ -1,0 +1,936 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	maxOpenRateLimiterIPs    = 10000
+	openReviewPrepareTimeout = 90 * time.Second
+	openReviewTenant         = "open"
+	defaultOpenRateLimit     = 30
+	defaultOpenRateWindow    = time.Hour
+	defaultOpenReviewWait    = 10 * time.Minute
+	maxOpenReviewWait        = 15 * time.Minute
+	maxOpenReviewBodyBytes   = 1 << 20
+	maxGitHubRefsBytes       = 32 << 20
+	maxGitHubDiffBytes       = 8 << 20
+	maxGitHubRawFileBytes    = maxReviewContentChars*4 + 1
+	openReviewPollInterval   = 250 * time.Millisecond
+)
+
+var (
+	githubPullPathPattern = regexp.MustCompile(`^/([^/]+)/([^/]+)/pull/([1-9][0-9]*)/?$`)
+	githubNamePattern     = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,99})?$`)
+	diffHeaderPattern     = regexp.MustCompile(`^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@`)
+	hexSHAPattern         = regexp.MustCompile(`^[0-9a-f]{40}$`)
+)
+
+type openReviewRequest struct {
+	PullRequestURL string `json:"pull_request_url,omitempty"`
+	Diff           string `json:"diff,omitempty"`
+	Mode           string `json:"mode,omitempty"`
+	Wait           *bool  `json:"wait,omitempty"`
+	WaitSeconds    int    `json:"wait_seconds,omitempty"`
+}
+
+type openReviewResponse struct {
+	JobID          string          `json:"job_id"`
+	Status         JobState        `json:"status"`
+	Findings       []ReviewFinding `json:"findings"`
+	ModelStatus    string          `json:"model_status,omitempty"`
+	Repository     string          `json:"repository"`
+	PullRequest    *int            `json:"pull_request,omitempty"`
+	PullRequestURL string          `json:"pull_request_url,omitempty"`
+	CommitSHA      string          `json:"commit_sha"`
+	Mode           string          `json:"mode"`
+	FilesReviewed  int             `json:"files_reviewed"`
+	Truncated      bool            `json:"truncated"`
+	Warnings       []string        `json:"warnings,omitempty"`
+	RateLimit      openRateStatus  `json:"rate_limit"`
+}
+
+type openRateStatus struct {
+	Limit     int       `json:"limit"`
+	Remaining int       `json:"remaining"`
+	ResetAt   time.Time `json:"reset_at"`
+}
+
+type openPullRequest struct {
+	Owner  string
+	Repo   string
+	Number int
+	Full   string
+	URL    string
+}
+
+type openReviewInput struct {
+	repository     string
+	pullRequest    *int
+	pullRequestURL string
+	commitSHA      string
+	mode           string
+	contents       []ReviewContentItem
+	files          []string
+	truncated      bool
+	warnings       []string
+	identity       string
+}
+
+type openAPIError struct {
+	status  int
+	code    string
+	message string
+}
+
+func (e *openAPIError) Error() string { return e.message }
+
+func invalidOpenRequest(message string) *openAPIError {
+	return &openAPIError{status: http.StatusBadRequest, code: "invalid_open_review", message: message}
+}
+
+func upstreamOpenError(message string) *openAPIError {
+	return &openAPIError{status: http.StatusBadGateway, code: "github_unavailable", message: message}
+}
+
+// ipRateLimiter is a bounded in-memory sliding-window limiter. It is the
+// only abuse control on the open endpoints: no accounts, keys, or approvals.
+type ipRateLimiter struct {
+	mu       sync.Mutex
+	limit    int
+	window   time.Duration
+	requests map[string][]time.Time
+	now      func() time.Time
+}
+
+func newIPRateLimiter(limit int, window time.Duration) *ipRateLimiter {
+	if limit < 1 {
+		limit = defaultOpenRateLimit
+	}
+	if window <= 0 {
+		window = defaultOpenRateWindow
+	}
+	return &ipRateLimiter{limit: limit, window: window, requests: make(map[string][]time.Time), now: func() time.Time { return time.Now().UTC() }}
+}
+
+func (l *ipRateLimiter) pruneExpiredLocked(now time.Time) {
+	cutoff := now.Add(-l.window)
+	for ip, requests := range l.requests {
+		kept := requests[:0]
+		for _, at := range requests {
+			if at.After(cutoff) {
+				kept = append(kept, at)
+			}
+		}
+		if len(kept) == 0 {
+			delete(l.requests, ip)
+		} else {
+			l.requests[ip] = kept
+		}
+	}
+}
+
+func (l *ipRateLimiter) rateForLocked(ip string, now time.Time) openRateStatus {
+	requests := l.requests[ip]
+	resetAt := now.Add(l.window)
+	if len(requests) > 0 {
+		resetAt = requests[0].Add(l.window)
+	}
+	remaining := l.limit - len(requests)
+	if remaining < 0 {
+		remaining = 0
+	}
+	return openRateStatus{Limit: l.limit, Remaining: remaining, ResetAt: resetAt}
+}
+
+func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	l.pruneExpiredLocked(now)
+	if _, known := l.requests[ip]; !known && len(l.requests) >= maxOpenRateLimiterIPs {
+		rate := openRateStatus{Limit: l.limit, Remaining: 0, ResetAt: now.Add(l.window)}
+		return false, rate, l.window
+	}
+	rate := l.rateForLocked(ip, now)
+	if len(l.requests[ip]) >= l.limit {
+		retryAfter := rate.ResetAt.Sub(now)
+		if retryAfter < time.Second {
+			retryAfter = time.Second
+		}
+		rate.Remaining = 0
+		return false, rate, retryAfter
+	}
+	l.requests[ip] = append(l.requests[ip], now)
+	rate = l.rateForLocked(ip, now)
+	return true, rate, 0
+}
+
+func (l *ipRateLimiter) status(ip string) openRateStatus {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	l.pruneExpiredLocked(now)
+	return l.rateForLocked(ip, now)
+}
+
+func parseGitHubPullURL(raw string) (openPullRequest, error) {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Scheme != "https" || (parsed.Hostname() != "github.com" && parsed.Hostname() != "www.github.com") {
+		return openPullRequest{}, errors.New("pull_request_url must be an https github.com pull request URL")
+	}
+	if parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil || parsed.Port() != "" {
+		return openPullRequest{}, errors.New("pull_request_url must not include credentials, a port, a query, or a fragment")
+	}
+	match := githubPullPathPattern.FindStringSubmatch(parsed.EscapedPath())
+	if match == nil {
+		return openPullRequest{}, errors.New("pull_request_url must have the form https://github.com/owner/repo/pull/123")
+	}
+	owner, err := url.PathUnescape(match[1])
+	if err != nil || !githubNamePattern.MatchString(owner) {
+		return openPullRequest{}, errors.New("pull request owner is invalid")
+	}
+	repo, err := url.PathUnescape(match[2])
+	if err != nil || !githubNamePattern.MatchString(repo) || strings.HasSuffix(repo, ".git") {
+		return openPullRequest{}, errors.New("pull request repository is invalid")
+	}
+	number, err := strconv.Atoi(match[3])
+	if err != nil || number < 1 {
+		return openPullRequest{}, errors.New("pull request number is invalid")
+	}
+	canonical := fmt.Sprintf("https://github.com/%s/%s/pull/%d", owner, repo, number)
+	return openPullRequest{Owner: owner, Repo: repo, Number: number, Full: owner + "/" + repo, URL: canonical}, nil
+}
+
+type githubOpenClient struct {
+	client *http.Client
+}
+
+func newGitHubOpenClient() *githubOpenClient {
+	return &githubOpenClient{client: &http.Client{Timeout: 45 * time.Second}}
+}
+
+func (c *githubOpenClient) get(ctx context.Context, requestURL string, maxBytes int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "text/plain, application/octet-stream, */*")
+	req.Header.Set("User-Agent", "veriforge-open-review/1")
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusForbidden {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
+		return nil, &openAPIError{status: http.StatusTooManyRequests, code: "github_rate_limited", message: "GitHub public rate limit was reached; retry later"}
+	}
+	if resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
+		return nil, fmt.Errorf("github returned status %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(body)) > maxBytes {
+		return nil, errors.New("github response exceeds the maximum size")
+	}
+	return body, nil
+}
+
+func parsePullHeadSHA(body []byte, number int) (string, bool) {
+	needle := []byte(fmt.Sprintf(" refs/pull/%d/head\n", number))
+	index := bytes.Index(body, needle)
+	if index < 0 {
+		return "", false
+	}
+	lineStart := bytes.LastIndexByte(body[:index], '\n') + 1
+	line := body[lineStart : index+len(needle)]
+	if len(line) < 4+40+len(needle) {
+		return "", false
+	}
+	candidate := string(line[len(line)-len(needle)-40 : len(line)-len(needle)])
+	if !hexSHAPattern.MatchString(candidate) {
+		return "", false
+	}
+	return candidate, true
+}
+
+func (c *githubOpenClient) pullHeadSHA(ctx context.Context, pr openPullRequest) (string, error) {
+	requestURL := fmt.Sprintf("https://github.com/%s/%s.git/info/refs?service=git-upload-pack", pr.Owner, pr.Repo)
+	body, err := c.get(ctx, requestURL, maxGitHubRefsBytes)
+	if err != nil {
+		return "", upstreamOpenError("pull request head could not be resolved from GitHub")
+	}
+	candidate, ok := parsePullHeadSHA(body, pr.Number)
+	if !ok {
+		return "", invalidOpenRequest("pull request was not found or is not public")
+	}
+	return candidate, nil
+}
+
+func (c *githubOpenClient) pullDiff(ctx context.Context, pr openPullRequest) (string, error) {
+	requestURL := fmt.Sprintf("https://github.com/%s/%s/pull/%d.diff", pr.Owner, pr.Repo, pr.Number)
+	body, err := c.get(ctx, requestURL, maxGitHubDiffBytes)
+	if err != nil {
+		return "", upstreamOpenError("pull request diff could not be fetched from GitHub")
+	}
+	if !utf8.Valid(body) {
+		return "", upstreamOpenError("pull request diff is not valid UTF-8")
+	}
+	return string(body), nil
+}
+
+func escapeRawPath(path string) string {
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	return strings.Join(parts, "/")
+}
+
+func validGitHubFilePath(path string) bool {
+	if path == "" || strings.HasPrefix(path, "/") || strings.Contains(path, "\\") || utf8.RuneCountInString(path) > maxReviewContentPathChars {
+		return false
+	}
+	for _, part := range strings.Split(path, "/") {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *githubOpenClient) rawFile(ctx context.Context, pr openPullRequest, sha, path string) (string, error) {
+	if !validGitHubFilePath(path) {
+		return "", errors.New("invalid file path")
+	}
+	requestURL := fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s/%s", pr.Owner, pr.Repo, sha, escapeRawPath(path))
+	body, err := c.get(ctx, requestURL, maxGitHubRawFileBytes)
+	if err != nil {
+		return "", err
+	}
+	if len(body) > maxReviewContentChars || !utf8.Valid(body) {
+		return "", errors.New("file is binary or exceeds the review size limit")
+	}
+	return string(body), nil
+}
+
+type diffFile struct {
+	oldPath string
+	newPath string
+	deleted bool
+	binary  bool
+	hunks   []openDiffHunk
+}
+
+type openDiffHunk struct {
+	newStart int
+	lines    []string
+}
+
+func unquoteGitPath(path string) string {
+	if len(path) >= 2 && path[0] == '"' {
+		if unquoted, err := strconv.Unquote(path); err == nil {
+			return unquoted
+		}
+	}
+	return path
+}
+
+func splitDiffGitPaths(line string) (string, string, bool) {
+	if !strings.HasPrefix(line, "diff --git a/") {
+		return "", "", false
+	}
+	rest := strings.TrimPrefix(line, "diff --git a/")
+	index := strings.LastIndex(rest, " b/")
+	if index < 1 {
+		return "", "", false
+	}
+	return unquoteGitPath(rest[:index]), unquoteGitPath(rest[index+3:]), true
+}
+
+func parseUnifiedDiff(diff string) []diffFile {
+	var files []diffFile
+	var current *diffFile
+	var currentHunk *openDiffHunk
+	for _, line := range strings.Split(diff, "\n") {
+		if strings.HasPrefix(line, "diff --git ") {
+			oldPath, newPath, ok := splitDiffGitPaths(line)
+			if !ok {
+				current = nil
+				currentHunk = nil
+				continue
+			}
+			files = append(files, diffFile{oldPath: oldPath, newPath: newPath})
+			current = &files[len(files)-1]
+			currentHunk = nil
+			continue
+		}
+		if current == nil {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "deleted file mode"):
+			current.deleted = true
+		case strings.HasPrefix(line, "Binary files ") || line == "GIT binary patch":
+			current.binary = true
+		case strings.HasPrefix(line, "rename from "):
+			current.oldPath = strings.TrimPrefix(line, "rename from ")
+		case strings.HasPrefix(line, "rename to "):
+			current.newPath = strings.TrimPrefix(line, "rename to ")
+		case strings.HasPrefix(line, "@@ "):
+			match := diffHeaderPattern.FindStringSubmatch(line)
+			if match == nil {
+				continue
+			}
+			start, err := strconv.Atoi(match[3])
+			if err != nil || start < 1 {
+				continue
+			}
+			current.hunks = append(current.hunks, openDiffHunk{newStart: start})
+			currentHunk = &current.hunks[len(current.hunks)-1]
+		default:
+			if currentHunk != nil {
+				currentHunk.lines = append(currentHunk.lines, line)
+			}
+		}
+	}
+	return files
+}
+
+func postimageContent(file diffFile) string {
+	if file.deleted || file.binary {
+		return ""
+	}
+	lines := make(map[int]string)
+	maxLine := 0
+	for _, hunk := range file.hunks {
+		lineNumber := hunk.newStart
+		for _, line := range hunk.lines {
+			switch {
+			case strings.HasPrefix(line, "+"):
+				lines[lineNumber] = strings.TrimPrefix(line, "+")
+				lineNumber++
+			case strings.HasPrefix(line, "-"), strings.HasPrefix(line, "\\"):
+				// Removed lines and no-newline markers do not exist in the postimage.
+			case strings.HasPrefix(line, " "):
+				lines[lineNumber] = strings.TrimPrefix(line, " ")
+				lineNumber++
+			case line == "":
+				lines[lineNumber] = ""
+				lineNumber++
+			}
+			if lineNumber > maxLine {
+				maxLine = lineNumber
+			}
+		}
+	}
+	if maxLine == 0 {
+		return ""
+	}
+	var builder strings.Builder
+	for lineNumber := 1; lineNumber < maxLine; lineNumber++ {
+		builder.WriteString(lines[lineNumber])
+		builder.WriteByte('\n')
+		if builder.Len() > maxReviewContentChars {
+			break
+		}
+	}
+	return builder.String()
+}
+
+func diffContents(files []diffFile) ([]ReviewContentItem, []string, bool) {
+	contents := make([]ReviewContentItem, 0, len(files))
+	warnings := []string{}
+	truncated := false
+	total := 0
+	for _, file := range files {
+		if len(contents) >= maxReviewContents {
+			truncated = true
+			break
+		}
+		path := file.newPath
+		if file.deleted || file.binary || !validGitHubFilePath(path) {
+			continue
+		}
+		content := postimageContent(file)
+		if content == "" {
+			continue
+		}
+		if utf8.RuneCountInString(content) > maxReviewContentChars {
+			runes := []rune(content)
+			content = string(runes[:maxReviewContentChars])
+			truncated = true
+		}
+		contentChars := utf8.RuneCountInString(content)
+		if total+contentChars > maxReviewTotalContentChars {
+			remaining := maxReviewTotalContentChars - total
+			if remaining <= 0 {
+				truncated = true
+				break
+			}
+			runes := []rune(content)
+			if len(runes) > remaining {
+				content = string(runes[:remaining])
+				contentChars = remaining
+			}
+			truncated = true
+		}
+		contents = append(contents, ReviewContentItem{Path: path, Content: content})
+		total += contentChars
+	}
+	if truncated {
+		warnings = append(warnings, "diff input was truncated to the review content limits")
+	}
+	return contents, warnings, truncated
+}
+
+func diffHash(diff string) string {
+	sum := sha256.Sum256([]byte(diff))
+	return hex.EncodeToString(sum[:])
+}
+
+func inputFromDiff(diff, mode string) (openReviewInput, error) {
+	if strings.TrimSpace(diff) == "" {
+		return openReviewInput{}, invalidOpenRequest("diff must not be empty")
+	}
+	if !utf8.ValidString(diff) {
+		return openReviewInput{}, invalidOpenRequest("diff must be valid UTF-8")
+	}
+	files := parseUnifiedDiff(diff)
+	if len(files) == 0 {
+		return openReviewInput{}, invalidOpenRequest("diff must contain at least one unified diff file header")
+	}
+	contents, warnings, truncated := diffContents(files)
+	paths := make([]string, 0, len(contents))
+	for _, item := range contents {
+		paths = append(paths, item.Path)
+	}
+	sum := sha256.Sum256([]byte(diff))
+	commit := "diff-" + hex.EncodeToString(sum[:8])
+	return openReviewInput{
+		repository: "external/diff",
+		commitSHA:  commit,
+		mode:       mode,
+		contents:   contents,
+		files:      paths,
+		truncated:  truncated,
+		warnings:   warnings,
+		identity:   "diff\x00" + hex.EncodeToString(sum[:]),
+	}, nil
+}
+
+func (c *githubOpenClient) inputFromPullRequest(ctx context.Context, pr openPullRequest, mode string) (openReviewInput, error) {
+	headSHA, err := c.pullHeadSHA(ctx, pr)
+	if err != nil {
+		return openReviewInput{}, err
+	}
+	diff, err := c.pullDiff(ctx, pr)
+	if err != nil {
+		return openReviewInput{}, err
+	}
+	diffFiles := parseUnifiedDiff(diff)
+	fallbackContents, fallbackWarnings, fallbackTruncated := diffContents(diffFiles)
+	contents := make([]ReviewContentItem, 0, len(diffFiles))
+	paths := make([]string, 0, len(diffFiles))
+	warnings := []string{}
+	truncated := false
+	total := 0
+	fallbackByPath := make(map[string]ReviewContentItem, len(fallbackContents))
+	for _, item := range fallbackContents {
+		fallbackByPath[item.Path] = item
+	}
+	for _, file := range diffFiles {
+		if len(contents) >= maxReviewContents || total >= maxReviewTotalContentChars {
+			truncated = true
+			break
+		}
+		path := file.newPath
+		if file.deleted || file.binary || !validGitHubFilePath(path) {
+			continue
+		}
+		content, rawErr := c.rawFile(ctx, pr, headSHA, path)
+		if rawErr != nil || content == "" {
+			if fallback, ok := fallbackByPath[path]; ok {
+				content = fallback.Content
+				warnings = append(warnings, "used diff excerpts for "+path)
+			} else {
+				continue
+			}
+		}
+		contentChars := utf8.RuneCountInString(content)
+		if contentChars > maxReviewContentChars {
+			runes := []rune(content)
+			content = string(runes[:maxReviewContentChars])
+			contentChars = maxReviewContentChars
+			truncated = true
+		}
+		if total+contentChars > maxReviewTotalContentChars {
+			remaining := maxReviewTotalContentChars - total
+			if remaining <= 0 {
+				truncated = true
+				break
+			}
+			runes := []rune(content)
+			if len(runes) > remaining {
+				content = string(runes[:remaining])
+				contentChars = remaining
+			}
+			truncated = true
+		}
+		contents = append(contents, ReviewContentItem{Path: path, Content: content})
+		paths = append(paths, path)
+		total += contentChars
+	}
+	if truncated {
+		warnings = append(warnings, "pull request contents were truncated to the review content limits")
+	}
+	if len(contents) == 0 {
+		contents = fallbackContents
+		warnings = append(warnings, fallbackWarnings...)
+		truncated = truncated || fallbackTruncated
+		paths = paths[:0]
+		for _, item := range contents {
+			paths = append(paths, item.Path)
+		}
+	}
+	identity := fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", pr.Full, pr.Number, headSHA, diffHash(diff))
+	return openReviewInput{
+		repository:     pr.Full,
+		pullRequest:    &pr.Number,
+		pullRequestURL: pr.URL,
+		commitSHA:      headSHA,
+		mode:           mode,
+		contents:       contents,
+		files:          paths,
+		truncated:      truncated,
+		warnings:       warnings,
+		identity:       identity,
+	}, nil
+}
+
+type openReviewService struct {
+	orchestrator *Orchestrator
+	github       *githubOpenClient
+	limiter      *ipRateLimiter
+	waitTimeout  time.Duration
+}
+
+func openRateConfigFromEnv() (int, time.Duration) {
+	limit := defaultOpenRateLimit
+	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	window := defaultOpenRateWindow
+	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_RATE_WINDOW")); raw != "" {
+		if parsed, err := time.ParseDuration(raw); err == nil && parsed > 0 {
+			window = parsed
+		}
+	}
+	return limit, window
+}
+
+func openWaitTimeoutFromEnv() time.Duration {
+	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT")); raw != "" {
+		if parsed, err := time.ParseDuration(raw); err == nil && parsed > 0 && parsed <= maxOpenReviewWait {
+			return parsed
+		}
+	}
+	return defaultOpenReviewWait
+}
+
+func newOpenReviewService(o *Orchestrator) *openReviewService {
+	limit, window := openRateConfigFromEnv()
+	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), waitTimeout: openWaitTimeoutFromEnv()}
+}
+
+func clientIP(r *http.Request, trustForwarded bool) string {
+	if trustForwarded {
+		if forwarded := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); forwarded != "" {
+			if ip := net.ParseIP(forwarded); ip != nil {
+				return ip.String()
+			}
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil {
+		if ip := net.ParseIP(host); ip != nil {
+			return ip.String()
+		}
+	}
+	if ip := net.ParseIP(strings.TrimSpace(r.RemoteAddr)); ip != nil {
+		return ip.String()
+	}
+	return "unknown"
+}
+
+func trustForwardedHeaders() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR"))) {
+	case "1", "true", "yes":
+		return true
+	}
+	return false
+}
+
+func decodeOpenReviewRequest(w http.ResponseWriter, r *http.Request) (openReviewRequest, error) {
+	var request openReviewRequest
+	if r.ContentLength > maxOpenReviewBodyBytes {
+		return request, &http.MaxBytesError{Limit: maxOpenReviewBodyBytes}
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxOpenReviewBodyBytes))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil {
+		return request, err
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return request, errors.New("request body must contain exactly one JSON value")
+		}
+		return request, err
+	}
+	return request, nil
+}
+
+func validateOpenMode(mode string) (string, error) {
+	if strings.TrimSpace(mode) == "" {
+		return "review", nil
+	}
+	if mode != "review" && mode != "security" && mode != "qa" {
+		return "", errors.New("mode must be one of review, security, or qa")
+	}
+	return mode, nil
+}
+
+func openJobFor(input openReviewInput) (ReviewJob, string) {
+	identity := input.identity + "\x00" + input.mode
+	sum := sha256.Sum256([]byte(identity))
+	jobID := "open-" + hex.EncodeToString(sum[:12])
+	job := ReviewJob{
+		JobID:       jobID,
+		Repository:  input.repository,
+		PullRequest: input.pullRequest,
+		CommitSHA:   input.commitSHA,
+		Mode:        input.mode,
+		Files:       append([]string(nil), input.files...),
+		Contents:    append([]ReviewContentItem(nil), input.contents...),
+	}
+	return job, "open:" + hex.EncodeToString(sum[:])
+}
+
+func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {
+	findings := cloneFindings(result.Findings)
+	if findings == nil {
+		findings = []ReviewFinding{}
+	}
+	return openReviewResponse{
+		JobID:          result.JobID,
+		Status:         result.Status,
+		Findings:       findings,
+		ModelStatus:    result.ModelStatus,
+		Repository:     input.repository,
+		PullRequest:    input.pullRequest,
+		PullRequestURL: input.pullRequestURL,
+		CommitSHA:      input.commitSHA,
+		Mode:           input.mode,
+		FilesReviewed:  len(input.contents),
+		Truncated:      input.truncated,
+		Warnings:       append([]string(nil), input.warnings...),
+		RateLimit:      rate,
+	}
+}
+
+func (s *openReviewService) result(jobID string) (ReviewResult, bool) {
+	result, _, _, ok := s.orchestrator.snapshotOwned(jobID, openReviewTenant)
+	return result, ok
+}
+
+func terminalOpenState(state JobState) bool {
+	return state == StateCompleted || state == StateFailed || state == StateCancelled
+}
+
+func (s *openReviewService) waitForResult(ctx context.Context, jobID string, timeout time.Duration) ReviewResult {
+	deadline := time.Now().Add(timeout)
+	for {
+		result, ok := s.result(jobID)
+		if ok && terminalOpenState(result.Status) {
+			return result
+		}
+		if time.Now().After(deadline) {
+			if ok {
+				return result
+			}
+			return ReviewResult{JobID: jobID, Status: StateQueued, Findings: []ReviewFinding{}}
+		}
+		timer := time.NewTimer(openReviewPollInterval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			if result, ok := s.result(jobID); ok {
+				return result
+			}
+			return ReviewResult{JobID: jobID, Status: StateQueued, Findings: []ReviewFinding{}}
+		case <-timer.C:
+		}
+	}
+}
+
+func (s *openReviewService) loadInput(ctx context.Context, request openReviewRequest) (openReviewInput, error) {
+	mode, err := validateOpenMode(request.Mode)
+	if err != nil {
+		return openReviewInput{}, invalidOpenRequest(err.Error())
+	}
+	hasPR := strings.TrimSpace(request.PullRequestURL) != ""
+	hasDiff := request.Diff != ""
+	if hasPR == hasDiff {
+		return openReviewInput{}, invalidOpenRequest("exactly one of pull_request_url or diff is required")
+	}
+	if hasDiff {
+		input, err := inputFromDiff(request.Diff, mode)
+		if err != nil {
+			return openReviewInput{}, err
+		}
+		return input, nil
+	}
+	pr, err := parseGitHubPullURL(request.PullRequestURL)
+	if err != nil {
+		return openReviewInput{}, invalidOpenRequest(err.Error())
+	}
+	return s.github.inputFromPullRequest(ctx, pr, mode)
+}
+
+func writeOpenError(w http.ResponseWriter, err error) {
+	var openErr *openAPIError
+	if errors.As(err, &openErr) {
+		writeError(w, openErr.status, openErr.code, openErr.message)
+		return
+	}
+	writeError(w, http.StatusBadGateway, "open_review_unavailable", "review input could not be prepared")
+}
+
+func setRateHeaders(w http.ResponseWriter, rate openRateStatus) {
+	w.Header().Set("RateLimit-Limit", strconv.Itoa(rate.Limit))
+	w.Header().Set("RateLimit-Remaining", strconv.Itoa(rate.Remaining))
+	w.Header().Set("RateLimit-Reset", strconv.FormatInt(rate.ResetAt.Unix(), 10))
+}
+
+func (s *openReviewService) submitHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		allowed, rate, retryAfter := s.limiter.allow(clientIP(r, trustForwardedHeaders()))
+		setRateHeaders(w, rate)
+		if !allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
+			writeError(w, http.StatusTooManyRequests, "rate_limited", "open review rate limit exceeded for this IP")
+			return
+		}
+		request, err := decodeOpenReviewRequest(w, r)
+		if err != nil {
+			var maxBytesError *http.MaxBytesError
+			if errors.As(err, &maxBytesError) {
+				writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "open review body exceeds the maximum size")
+				return
+			}
+			writeError(w, http.StatusBadRequest, "invalid_open_review", "open review request is invalid")
+			return
+		}
+		prepareCtx, cancelPrepare := context.WithTimeout(r.Context(), openReviewPrepareTimeout)
+		input, err := s.loadInput(prepareCtx, request)
+		cancelPrepare()
+		if err != nil {
+			writeOpenError(w, err)
+			return
+		}
+		job, idempotencyKey := openJobFor(input)
+		if err := validateReviewJob(job); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_open_review", err.Error())
+			return
+		}
+		result, _, err := s.orchestrator.SubmitOwned(job, idempotencyKey, openReviewTenant)
+		if err != nil {
+			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
+				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
+				return
+			}
+			writeError(w, http.StatusServiceUnavailable, "review_unavailable", "review could not be durably queued")
+			return
+		}
+		wait := true
+		if request.Wait != nil {
+			wait = *request.Wait
+		}
+		waitTimeout := s.waitTimeout
+		if request.WaitSeconds > 0 {
+			waitTimeout = time.Duration(request.WaitSeconds) * time.Second
+			if waitTimeout > maxOpenReviewWait {
+				waitTimeout = maxOpenReviewWait
+			}
+		}
+		if wait && !terminalOpenState(result.Status) {
+			result = s.waitForResult(r.Context(), job.JobID, waitTimeout)
+		} else if current, ok := s.result(job.JobID); ok {
+			result = current
+		}
+		response := openResponseFor(input, result, rate)
+		status := http.StatusOK
+		if !terminalOpenState(result.Status) {
+			status = http.StatusAccepted
+			w.Header().Set("Location", "/v1/open/reviews/"+job.JobID)
+		}
+		writeJSON(w, status, response)
+	}
+}
+
+func (s *openReviewService) statusHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		jobID := r.PathValue("job_id")
+		if !regexp.MustCompile(`^open-[0-9a-f]{24}$`).MatchString(jobID) {
+			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
+			return
+		}
+		result, ok := s.result(jobID)
+		if !ok {
+			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
+			return
+		}
+		// The stored orchestrator job is authoritative for repository and PR
+		// metadata; source input metadata is reconstructed from it here.
+		job, jobOK := s.orchestrator.job(scopedJobID(jobID, openReviewTenant))
+		input := openReviewInput{}
+		if jobOK {
+			input.repository = job.Repository
+			input.pullRequest = job.PullRequest
+			input.commitSHA = job.CommitSHA
+			input.mode = job.Mode
+			input.files = job.Files
+			input.contents = job.Contents
+			if job.PullRequest != nil && strings.Count(job.Repository, "/") == 1 {
+				input.pullRequestURL = fmt.Sprintf("https://github.com/%s/pull/%d", job.Repository, *job.PullRequest)
+			}
+		}
+		rate := s.limiter.status(clientIP(r, trustForwardedHeaders()))
+		setRateHeaders(w, rate)
+		writeJSON(w, http.StatusOK, openResponseFor(input, result, rate))
+	}
+}

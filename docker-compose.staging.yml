@@ -23,12 +23,21 @@ services:
       # The host path is mounted at the same in-container path so entries
       # survive container restarts and the replay CLI reads the same files.
       VERIFORGE_EVAL_DATASET_DIR: "/var/lib/veriforge/eval-dataset"
+      # Open review admission is public and unauthenticated; these bounded
+      # per-IP limits are its only abuse control. The dashboard proxy is the
+      # public ingress, so X-Forwarded-For is trusted only inside this Compose
+      # topology where the platform itself is not host-published.
+      VERIFORGE_OPEN_RATE_LIMIT_PER_IP: "${VERIFORGE_OPEN_RATE_LIMIT_PER_IP:-30}"
+      VERIFORGE_OPEN_RATE_WINDOW: "${VERIFORGE_OPEN_RATE_WINDOW:-1h}"
+      VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT: "${VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT:-10m}"
+      VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR: "true"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     expose: ["8080"]
-    # platform_net stays internal; ai_net lets platform reach the ai service
-    # without giving platform internet egress (only ai joins the egress network).
-    networks: [platform_net, ai_net]
+    # platform_net stays internal; ai_net lets platform reach the ai service.
+    # egress_net is required for the open reviewer to fetch public GitHub pull
+    # requests from fixed github.com/raw.githubusercontent.com endpoints.
+    networks: [platform_net, ai_net, egress_net]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 10s
@@ -113,7 +122,9 @@ services:
       security: {condition: service_healthy}
     ports:
       - "127.0.0.1:${DASHBOARD_PORT:-8088}:8080"
-    networks: [dashboard_net]
+    # platform_net carries only the open-review proxy route from nginx to the
+    # platform; the platform remains unpublished on the host.
+    networks: [dashboard_net, platform_net]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 10s

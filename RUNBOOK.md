@@ -104,3 +104,5 @@ still caught.
   sample modules build, vet and gofmt clean.
 - Rollback: revert the prompt hunks; the gate is self-contained in
   `_SYSTEM_PROMPT`.
+
+2026-12-14 02:20 WIB — [implementation] — open public review API accepts a GitHub pull request URL or unified diff without credentials, with per-IP sliding-window admission and fixed-host GitHub retrieval — implemented with focused Go and contract coverage.

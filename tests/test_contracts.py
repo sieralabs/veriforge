@@ -39,6 +39,27 @@ class ContractTests(unittest.TestCase):
             set(finding["required"]), {"severity", "title", "validated"}
         )
 
+    def test_open_review_contracts_are_closed_and_bounded(self):
+        request = self.load("open-review-request.schema.json")
+        self.assertEqual(request["type"], "object")
+        self.assertFalse(request["additionalProperties"])
+        self.assertEqual(request["properties"]["mode"]["enum"], ["review", "security", "qa"])
+        self.assertEqual(request["properties"]["wait_seconds"]["maximum"], 900)
+        self.assertEqual(len(request["oneOf"]), 2)
+
+        result = self.load("open-review-result.schema.json")
+        self.assertEqual(result["type"], "object")
+        self.assertFalse(result["additionalProperties"])
+        self.assertEqual(
+            set(result["required"]),
+            {"job_id", "status", "findings", "repository", "commit_sha", "mode", "files_reviewed", "truncated", "rate_limit"},
+        )
+        self.assertEqual(
+            result["properties"]["status"]["enum"],
+            ["queued", "running", "completed", "failed", "cancelled"],
+        )
+        self.assertFalse(result["properties"]["rate_limit"]["additionalProperties"])
+
     def test_eval_dataset_entry_contract_is_closed_and_labels_fixtures(self):
         schema = self.load("eval-dataset-entry.schema.json")
         self.assertEqual(schema["type"], "object")
