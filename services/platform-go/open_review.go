@@ -394,23 +394,71 @@ func unquoteGitPath(path string) string {
 	return path
 }
 
+var diffGitHeaderPattern = regexp.MustCompile(`^diff --git ("a/(?:\\.|[^\\"])*"|a/[^\n]*) ("b/(?:\\.|[^\\"])*"|b/[^\n]*)$`)
+
+func stripDiffGitPrefix(token, prefix string) (string, bool) {
+	quotedPrefix := `"` + prefix
+	if strings.HasPrefix(token, quotedPrefix) {
+		return `"` + strings.TrimPrefix(token, quotedPrefix), true
+	}
+	if strings.HasPrefix(token, prefix) {
+		return strings.TrimPrefix(token, prefix), true
+	}
+	return "", false
+}
+
 func splitDiffGitPaths(line string) (string, string, bool) {
-	if !strings.HasPrefix(line, "diff --git a/") {
+	match := diffGitHeaderPattern.FindStringSubmatch(line)
+	if match == nil {
 		return "", "", false
 	}
-	rest := strings.TrimPrefix(line, "diff --git a/")
-	index := strings.LastIndex(rest, " b/")
-	if index < 1 {
+	oldToken, ok := stripDiffGitPrefix(match[1], "a/")
+	if !ok {
 		return "", "", false
 	}
-	return unquoteGitPath(rest[:index]), unquoteGitPath(rest[index+3:]), true
+	newToken, ok := stripDiffGitPrefix(match[2], "b/")
+	if !ok {
+		return "", "", false
+	}
+	return unquoteGitPath(oldToken), unquoteGitPath(newToken), true
+}
+
+func plainDiffPath(value, prefix string) string {
+	value = strings.TrimSpace(value)
+	if value == "/dev/null" {
+		return value
+	}
+	if strings.HasPrefix(value, `"`) {
+		end := 1
+		escaped := false
+		for end < len(value) {
+			if escaped {
+				escaped = false
+			} else if value[end] == '\\' {
+				escaped = true
+			} else if value[end] == '"' {
+				break
+			}
+			end++
+		}
+		if end < len(value) {
+			value = value[:end+1]
+		}
+	} else if index := strings.IndexByte(value, '\t'); index >= 0 {
+		value = value[:index]
+	}
+	value = unquoteGitPath(value)
+	return strings.TrimPrefix(value, prefix)
 }
 
 func parseUnifiedDiff(diff string) []diffFile {
 	var files []diffFile
 	var current *diffFile
 	var currentHunk *openDiffHunk
-	for _, line := range strings.Split(diff, "\n") {
+	inGitMetadata := false
+	lines := strings.Split(diff, "\n")
+	for index := 0; index < len(lines); index++ {
+		line := lines[index]
 		if strings.HasPrefix(line, "diff --git ") {
 			oldPath, newPath, ok := splitDiffGitPaths(line)
 			if !ok {
@@ -421,6 +469,21 @@ func parseUnifiedDiff(diff string) []diffFile {
 			files = append(files, diffFile{oldPath: oldPath, newPath: newPath})
 			current = &files[len(files)-1]
 			currentHunk = nil
+			inGitMetadata = true
+			continue
+		}
+		if currentHunk == nil && !inGitMetadata && strings.HasPrefix(line, "--- ") && index+1 < len(lines) && strings.HasPrefix(lines[index+1], "+++ ") {
+			oldPath := plainDiffPath(strings.TrimPrefix(line, "--- "), "a/")
+			newPath := plainDiffPath(strings.TrimPrefix(lines[index+1], "+++ "), "b/")
+			if oldPath == "" || newPath == "" {
+				current = nil
+				continue
+			}
+			files = append(files, diffFile{oldPath: oldPath, newPath: newPath, deleted: newPath == "/dev/null"})
+			current = &files[len(files)-1]
+			currentHunk = nil
+			inGitMetadata = false
+			index++
 			continue
 		}
 		if current == nil {
@@ -446,6 +509,7 @@ func parseUnifiedDiff(diff string) []diffFile {
 			}
 			current.hunks = append(current.hunks, openDiffHunk{newStart: start})
 			currentHunk = &current.hunks[len(current.hunks)-1]
+			inGitMetadata = false
 		default:
 			if currentHunk != nil {
 				currentHunk.lines = append(currentHunk.lines, line)

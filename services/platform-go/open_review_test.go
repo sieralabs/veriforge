@@ -176,6 +176,32 @@ func TestDeterministicOpenSubmissionReplaysChangedFetchedContents(t *testing.T) 
 	}
 }
 
+func TestParseUnifiedDiffAcceptsQuotedGitPaths(t *testing.T) {
+	diff := "diff --git \"a/foo bar.go\" \"b/foo bar.go\"\nindex 1111111..2222222 100644\n--- \"a/foo bar.go\"\n+++ \"b/foo bar.go\"\n@@ -1 +1 @@\n-println(\"old\")\n+println(\"new\")\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].newPath != "foo bar.go" {
+		t.Fatalf("quoted path was not decoded: %#v", files)
+	}
+	if !strings.Contains(postimageContent(files[0]), "println(\"new\")") {
+		t.Fatalf("quoted file content missing: %q", postimageContent(files[0]))
+	}
+}
+
+func TestParseUnifiedDiffAcceptsPlainPatchHeaders(t *testing.T) {
+	diff := "--- a/example.go\n+++ b/example.go\n@@ -1 +1 @@\n-old()\n+new()\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].oldPath != "example.go" || files[0].newPath != "example.go" {
+		t.Fatalf("plain patch headers were not decoded: %#v", files)
+	}
+	input, err := inputFromDiff(diff, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.contents) != 1 || !strings.Contains(input.contents[0].Content, "new()") {
+		t.Fatalf("plain patch input missing content: %#v", input.contents)
+	}
+}
+
 func TestInputFromDiffDerivesStableIdentity(t *testing.T) {
 	first, err := inputFromDiff(openTestDiff, "review")
 	if err != nil {
