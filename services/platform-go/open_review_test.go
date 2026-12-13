@@ -266,6 +266,22 @@ func TestParseUnifiedDiffUnquotesRenameMetadata(t *testing.T) {
 	}
 }
 
+func TestPostimageContentCapsSparseDiffReconstruction(t *testing.T) {
+	diff := "--- a/late.go\n+++ b/late.go\n@@ -0,0 +999999999,1 @@\n+x\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 {
+		t.Fatalf("unexpected files: %#v", files)
+	}
+	content := postimageContent(files[0])
+	if utf8.RuneCountInString(content) > maxReviewContentChars+2 {
+		t.Fatalf("sparse reconstruction was not capped: %d characters", utf8.RuneCountInString(content))
+	}
+	contents, _, truncated := diffContents(files)
+	if !truncated || len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != maxReviewContentChars {
+		t.Fatalf("sparse content did not truncate predictably: %v %#v", truncated, contents)
+	}
+}
+
 func TestDiffContentsTruncatesByCharactersNotBytes(t *testing.T) {
 	content := strings.Repeat("\U0001F600", maxReviewContentChars+1)
 	diff := "--- a/unicode.go\n+++ b/unicode.go\n@@ -0,0 +1 @@\n+" + content + "\n"
