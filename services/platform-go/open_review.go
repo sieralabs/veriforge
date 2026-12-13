@@ -366,7 +366,7 @@ func (c *githubOpenClient) rawFile(ctx context.Context, pr openPullRequest, sha,
 	if err != nil {
 		return "", err
 	}
-	if len(body) > maxReviewContentChars || !utf8.Valid(body) {
+	if utf8.RuneCount(body) > maxReviewContentChars || !utf8.Valid(body) {
 		return "", errors.New("file is binary or exceeds the review size limit")
 	}
 	return string(body), nil
