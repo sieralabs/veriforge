@@ -128,6 +128,25 @@ func TestOpenReviewRecorderRetriesEmptyComparatorFetchOnce(t *testing.T) {
 	t.Fatalf("late comparator comment was not recorded: %#v", record)
 }
 
+func TestOpenReviewComparatorRetrySlotsAreAdmissionScoped(t *testing.T) {
+	_, job, _ := testRecordingInput()
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.admissionID = 1
+	result := ReviewResult{JobID: job.JobID, Status: StateCompleted}
+	recorder.scheduleComparatorRetry(job, result, time.Hour)
+	replacement := cloneReviewJob(job)
+	replacement.admissionID = 2
+	recorder.scheduleComparatorRetry(replacement, result, time.Hour)
+	recorder.comparatorRetryMu.Lock()
+	defer recorder.comparatorRetryMu.Unlock()
+	if len(recorder.comparatorRetries) != 2 {
+		t.Fatalf("comparator retry slots = %#v, want one per admission", recorder.comparatorRetries)
+	}
+}
+
 func TestOpenReviewRecorderRecoveryWaitsForComparatorRetryDeadline(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	var requests atomic.Int32
