@@ -142,3 +142,5 @@ still caught.
 2026-12-14 05:44 WIB — [review-fix] — open review status now falls back to durable recordings after lifecycle eviction while preserving recorded metadata and findings — Go validation passed after the lower-stack cascade.
 2026-12-14 05:49 WIB — [review-fix] — unfinished recorded open reviews no longer resurrect as perpetual queued work after lifecycle loss, so polling clients terminate instead of waiting forever — Go, vet, and race validation passed.
 2026-12-14 05:49 WIB — [review-fix] — comparator promotion now requires a reviewer-visible nonblank line and retries eval write failures without refetching comments — Go, vet, race, and regression validation passed.
+2026-12-14 05:53 WIB — [review-fix] — open review admission identity now resumes above persisted recording identifiers after process-local lifecycle loss — Go, vet, race, and schema migration validation passed.
+2026-12-14 05:53 WIB — [review-fix] — eval candidate retry budgets now discard exhausted keys while preserving bounded no-refetch retries — Go regression validation passed.
