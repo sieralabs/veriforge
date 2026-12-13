@@ -172,3 +172,7 @@ still caught.
 2026-12-14 06:49 WIB — [stack] — public review page PR absorbed public-capacity accounting and preparation preflight fixes — merge conflict resolution validated.
 2026-12-14 06:51 WIB — [stack] — open review recording PR absorbed public-capacity accounting and preparation preflight fixes — merge conflict resolution validated.
 2026-12-14 06:53 WIB — [stack] — SDK and MCP PR absorbed public-capacity accounting, preparation preflight, and recording fixes — merge conflict resolution validated.
+2026-12-14 06:57 WIB — [review-fix] — capacity rejection no longer blocks deterministic replay because expensive preparation is attempted within the per-IP budget and capacity races remain metered — replay and race validation passed.
+2026-12-14 06:59 WIB — [stack] — public review page PR absorbed capacity replay preservation and metered preparation accounting — merge conflict resolution validated.
+2026-12-14 07:01 WIB — [stack] — open review recording PR absorbed capacity replay preservation and metered preparation accounting — merge conflict resolution validated.
+2026-12-14 07:03 WIB — [stack] — SDK and MCP PR absorbed capacity replay preservation, metered preparation accounting, and recording fixes — merge conflict resolution validated.

@@ -277,7 +277,7 @@ func TestOpenReviewWorkerAlternatesPublicAndAuthenticatedQueuedWork(t *testing.T
 	}
 }
 
-func TestOpenReviewCapacityRejectionRefundsSubmissionCharge(t *testing.T) {
+func TestOpenReviewCapacityRejectionRemainsMeteredAfterPreparation(t *testing.T) {
 	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
 	service := newOpenReviewService(orchestrator)
 	service.limiter = newIPRateLimiter(2, time.Hour)
@@ -294,8 +294,22 @@ func TestOpenReviewCapacityRejectionRefundsSubmissionCharge(t *testing.T) {
 	rec = httptest.NewRecorder()
 	service.submitHandler()(rec, req)
 	assertErrorResponse(t, rec, http.StatusServiceUnavailable)
-	if rec.Header().Get("RateLimit-Remaining") != "1" {
-		t.Fatalf("capacity rejection did not refund budget: remaining=%q", rec.Header().Get("RateLimit-Remaining"))
+	if rec.Header().Get("RateLimit-Remaining") != "0" {
+		t.Fatalf("post-preparation capacity rejection was not metered: remaining=%q", rec.Header().Get("RateLimit-Remaining"))
+	}
+}
+
+func TestOpenReviewReplayIsNotBlockedByCapacity(t *testing.T) {
+	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
+	service := newOpenReviewService(orchestrator)
+	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
+	for i := 0; i < 2; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		service.submitHandler()(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("replay %d status = %d, body = %s", i, rec.Code, rec.Body.String())
+		}
 	}
 }
 
