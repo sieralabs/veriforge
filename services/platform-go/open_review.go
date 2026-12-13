@@ -25,6 +25,7 @@ const (
 	maxOpenRateLimiterIPs    = 10000
 	openReviewPrepareTimeout = 90 * time.Second
 	openReviewTenant         = "open"
+	openReviewJobPrefix      = "open-"
 	defaultOpenRateLimit     = 30
 	defaultOpenRateWindow    = time.Hour
 	defaultOpenReviewWait    = 10 * time.Minute

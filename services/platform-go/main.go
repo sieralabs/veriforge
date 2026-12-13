@@ -595,6 +595,11 @@ func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFun
 			writeError(w, http.StatusBadRequest, "invalid_review_job", "review job request is invalid")
 			return
 		}
+		if strings.HasPrefix(job.JobID, openReviewJobPrefix) {
+			r.Body = http.NoBody
+			writeError(w, http.StatusBadRequest, "invalid_review_job", "job_id prefix open- is reserved for open reviews")
+			return
+		}
 		principal, ok := authorizer.Authenticate(r)
 		if !ok || !authorizer.Authorize(principal, "review_submit", r.Header.Get("X-Veriforge-Tenant"), job.Repository) {
 			writeDenied(w)

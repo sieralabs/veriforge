@@ -20,6 +20,17 @@ index 1111111..2222222 100644
  more()
 `
 
+func TestAuthenticatedReviewCannotUseOpenJobPrefix(t *testing.T) {
+	body := `{"job_id":"open-0123456789abcdef01234567","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+	if !strings.Contains(rec.Body.String(), "reserved") {
+		t.Fatalf("missing reserved-prefix error: %s", rec.Body.String())
+	}
+}
+
 func TestOpenReviewDiffRequiresNoCredentials(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "10")
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
