@@ -110,3 +110,4 @@ still caught.
 2026-12-14 02:50 WIB — [review-fix] — open review API and public page findings addressed, including redirect bounds, proxy-aware rate identity, deterministic replay, patch parsing, development proxying, and model-status display — validated locally.
 
 2026-12-14 03:18 WIB — [fix] — open review API added owner IP/CIDR allowlist, durable admitted-input metadata, stable-head pull preparation, character-safe truncation, multi-file diff parsing, and runtime nginx upstream resolution — local Go, race, Python contract, and nginx replacement validation passed.
+2026-12-14 03:20 WIB — [stack] — public review page PR absorbed the hardened open API base and retained the owner rate-limit allowlist documentation — Go, Python contract/integration, dashboard unit, typecheck, and build validation passed.
