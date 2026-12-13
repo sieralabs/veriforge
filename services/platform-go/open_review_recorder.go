@@ -97,6 +97,8 @@ type openReviewRecorder struct {
 	terminalRetryDelay   time.Duration
 	terminalRetryMu      sync.Mutex
 	terminalRetries      map[string]int
+	comparatorRetryMu    sync.Mutex
+	comparatorRetries    map[string]bool
 	orchestrator         *Orchestrator
 }
 
@@ -140,7 +142,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]int), comparatorRetries: make(map[string]bool), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -584,6 +586,44 @@ func comparatorCollectionFinished(fetch openComparatorFetch) bool {
 	return (fetch.Status == comparatorFetchSuccess || fetch.Status == comparatorFetchNotApplicable) && !fetch.RetryPending
 }
 
+func (r *openReviewRecorder) comparatorRetryWait(fetch openComparatorFetch) (time.Duration, bool) {
+	if !fetch.RetryPending {
+		return 0, false
+	}
+	if fetch.FetchedAt == nil || r.comparatorRetryDelay <= 0 {
+		return 0, true
+	}
+	remaining := fetch.FetchedAt.Add(r.comparatorRetryDelay).Sub(r.clock().UTC())
+	if remaining <= 0 {
+		return 0, true
+	}
+	return remaining, true
+}
+
+func (r *openReviewRecorder) scheduleComparatorRetry(job ReviewJob, result ReviewResult, delay time.Duration) {
+	if delay <= 0 {
+		return
+	}
+	r.comparatorRetryMu.Lock()
+	if r.comparatorRetries[job.JobID] {
+		r.comparatorRetryMu.Unlock()
+		return
+	}
+	r.comparatorRetries[job.JobID] = true
+	r.comparatorRetryMu.Unlock()
+	retryJob := cloneReviewJob(job)
+	retryResult := result
+	retryResult.Findings = cloneFindings(result.Findings)
+	go func() {
+		timer := time.NewTimer(delay)
+		<-timer.C
+		r.comparatorRetryMu.Lock()
+		delete(r.comparatorRetries, job.JobID)
+		r.comparatorRetryMu.Unlock()
+		r.recordTerminalAttemptWithCreate(retryJob, retryResult, 0, false)
+	}()
+}
+
 func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewResult, attempt int, create bool) {
 	if r.terminalRetryDelay <= 0 {
 		return
@@ -703,6 +743,12 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	if attempt == 0 && comparatorCollectionFinished(comparatorFetch) {
 		return
 	}
+	if wait, pending := r.comparatorRetryWait(comparatorFetch); pending {
+		if wait > 0 {
+			r.scheduleComparatorRetry(job, result, wait)
+			return
+		}
+	}
 	parts := strings.SplitN(job.Repository, "/", 2)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	comments, truncated, err := r.github.codeRabbitReviewComments(ctx, openPullRequest{Owner: parts[0], Repo: parts[1], Number: *job.PullRequest})
@@ -744,15 +790,8 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 	if err == nil {
 		r.recordComparatorCandidates(job, comments)
-		if retryPending && r.comparatorRetryDelay > 0 {
-			retryJob := cloneReviewJob(job)
-			retryResult := result
-			retryResult.Findings = cloneFindings(result.Findings)
-			go func() {
-				timer := time.NewTimer(r.comparatorRetryDelay)
-				<-timer.C
-				r.recordTerminalAttemptWithCreate(retryJob, retryResult, 0, false)
-			}()
+		if retryPending {
+			r.scheduleComparatorRetry(job, result, r.comparatorRetryDelay)
 		}
 	}
 }
