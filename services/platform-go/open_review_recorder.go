@@ -487,7 +487,7 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 				continue
 			}
 		}
-		complete := err == nil && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch)
+		complete := err == nil && sameOpenRecordingRun(record, snapshot.job) && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch)
 		if complete {
 			continue
 		}
