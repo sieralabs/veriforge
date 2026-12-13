@@ -34,6 +34,7 @@ services:
       # current local IP or CIDR; no residential IP belongs in the repo.
       VERIFORGE_RATE_LIMIT_ALLOWLIST: "${VERIFORGE_RATE_LIMIT_ALLOWLIST:-159.89.197.202,localhost}"
       VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT: "${VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT:-10m}"
+      VERIFORGE_OPEN_PREPARATION_CONCURRENCY: "${VERIFORGE_OPEN_PREPARATION_CONCURRENCY:-4}"
       VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR: "true"
       # The loopback-only dashboard is expected behind one trusted host/TLS
       # proxy for public access. Set this to the exact trusted hop count;
