@@ -60,6 +60,7 @@ func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
 	service.preparationSlots = make(chan struct{}, 1)
 	service.preparationSlots <- struct{}{}
+	service.limiter = newIPRateLimiter(1, time.Hour)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -69,6 +70,12 @@ func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "preparation_busy") {
 		t.Fatalf("missing preparation backpressure error: %s", rec.Body.String())
+	}
+	<-service.preparationSlots
+	rec = httptest.NewRecorder()
+	service.submitHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body)))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("busy rejection consumed the rate budget: status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -191,9 +198,12 @@ func TestDeterministicOpenSubmissionReplaysChangedFetchedContents(t *testing.T) 
 	}
 	reFetched := job
 	reFetched.Contents = ReviewContents{{Path: "a.go", Content: "fuller content"}}
-	result, duplicate, err := orchestrator.SubmitOwnedDeterministic(reFetched, "open:test", openReviewTenant)
+	result, admittedJob, _, duplicate, err := orchestrator.SubmitOwnedDeterministicSnapshot(reFetched, "open:test", openReviewTenant)
 	if err != nil || !duplicate || result.JobID != job.JobID {
 		t.Fatalf("deterministic replay duplicate=%v result=%#v err=%v", duplicate, result, err)
+	}
+	if len(admittedJob.Contents) != 1 || admittedJob.Contents[0].Content != "one" || admittedJob.admissionID == 0 {
+		t.Fatalf("snapshot did not retain the admitted job: %#v", admittedJob)
 	}
 }
 
@@ -535,8 +545,8 @@ func TestOpenRateLimiterStatusDoesNotNeedGlobalPrune(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	limiter := newIPRateLimiter(1, time.Minute)
 	limiter.now = func() time.Time { return now }
-	limiter.requests["192.0.2.99"] = []time.Time{now.Add(-2 * time.Minute)}
-	limiter.requests["192.0.2.1"] = []time.Time{now}
+	limiter.requests["192.0.2.99"] = []ipRateEntry{{at: now.Add(-2 * time.Minute), seq: 1}}
+	limiter.requests["192.0.2.1"] = []ipRateEntry{{at: now, seq: 2}}
 	rate := limiter.status("192.0.2.1")
 	if rate.Remaining != 0 {
 		t.Fatalf("active caller rate = %#v", rate)

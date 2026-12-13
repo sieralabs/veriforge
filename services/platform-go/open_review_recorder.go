@@ -153,11 +153,21 @@ func (r *openReviewRecorder) path(jobID string) (string, error) {
 }
 
 func clampRecordingText(value string, maxChars int) (string, bool) {
-	if utf8.RuneCountInString(value) <= maxChars {
-		return value, false
+	truncated := false
+	if utf8.RuneCountInString(value) > maxChars {
+		runes := []rune(value)
+		value = string(runes[:maxChars])
+		truncated = true
 	}
-	runes := []rune(value)
-	return string(runes[:maxChars]), true
+	if len(value) > maxChars {
+		cut := maxChars
+		for cut > 0 && !utf8.ValidString(value[:cut]) {
+			cut--
+		}
+		value = value[:cut]
+		truncated = true
+	}
+	return value, truncated
 }
 
 func (r *openReviewRecorder) readLocked(jobID string) (openReviewRecording, bool, error) {
@@ -417,15 +427,19 @@ func sameOpenRecordingRun(record openReviewRecording, job ReviewJob) bool {
 }
 
 func (r *openReviewRecorder) update(jobID string, mutate func(*openReviewRecording) error) error {
-	_, err := r.updateWithCreate(jobID, true, mutate)
+	_, err := r.updateWithCreate(jobID, true, false, mutate)
 	return err
 }
 
 func (r *openReviewRecorder) updateExisting(jobID string, mutate func(*openReviewRecording) error) (bool, error) {
-	return r.updateWithCreate(jobID, false, mutate)
+	return r.updateWithCreate(jobID, false, false, mutate)
 }
 
-func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, mutate func(*openReviewRecording) error) (bool, error) {
+func (r *openReviewRecorder) updateTerminal(jobID string, create bool, mutate func(*openReviewRecording) error) (bool, error) {
+	return r.updateWithCreate(jobID, create, true, mutate)
+}
+
+func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respectEviction bool, mutate func(*openReviewRecording) error) (bool, error) {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
 	record, exists, err := r.readLocked(jobID)
@@ -433,7 +447,7 @@ func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, mutate 
 		return false, err
 	}
 	if !exists {
-		if !create {
+		if !create || (respectEviction && r.evictedLocked()[jobID]) {
 			return false, nil
 		}
 		record = newOpenReviewRecording(jobID, 0, r.clock().UTC())
@@ -492,6 +506,53 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 			continue
 		}
 		go r.recordTerminalAttemptWithCreateAndTiming(snapshot.job, snapshot.result, 0, create, &openRecordingTiming{submittedAt: snapshot.createdAt, completedAt: snapshot.updatedAt})
+	}
+}
+
+func reviewJobForOpenRecording(record openReviewRecording) ReviewJob {
+	job := ReviewJob{JobID: record.JobID, Repository: record.Repository, CommitSHA: record.CommitSHA, Mode: record.Mode}
+	if record.PullRequest != nil {
+		pr := *record.PullRequest
+		job.PullRequest = &pr
+	}
+	job.admissionID = record.AdmissionID
+	return job
+}
+
+func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator) {
+	if r == nil {
+		return
+	}
+	entries, err := os.ReadDir(r.dir)
+	if err != nil {
+		log.Printf("veriforge platform: could not scan open review recordings for comparator retries: %s", sanitizeForLog(err.Error()))
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !openRecordingFilePattern.MatchString(entry.Name()) {
+			continue
+		}
+		jobID := strings.TrimSuffix(entry.Name(), ".json")
+		record, exists, readErr := r.snapshot(jobID)
+		if readErr != nil || !exists || !recordingTerminal(record.Status) || !record.ComparatorFetch.RetryPending {
+			continue
+		}
+		if orchestrator != nil && orchestrator.hasJobForTenant(jobID, openReviewTenant) {
+			continue
+		}
+		job := reviewJobForOpenRecording(record)
+		result := ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
+		if wait, pending := r.comparatorRetryWait(record.ComparatorFetch); pending {
+			if wait > 0 {
+				r.scheduleComparatorRetry(job, result, wait)
+				continue
+			}
+			completedAt := time.Time{}
+			if record.CompletedAt != nil {
+				completedAt = *record.CompletedAt
+			}
+			go r.recordTerminalAttemptWithCreateAndTiming(job, result, 0, false, &openRecordingTiming{submittedAt: record.SubmittedAt, completedAt: completedAt})
+		}
 	}
 }
 
@@ -625,11 +686,11 @@ func (r *openReviewRecorder) scheduleComparatorRetry(job ReviewJob, result Revie
 	}()
 }
 
-func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewResult, attempt int, create bool) {
+func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewResult, attempt int, create bool, timing *openRecordingTiming) {
 	if r.terminalRetryDelay <= 0 {
 		return
 	}
-	key := fmt.Sprintf("%s:%d:%t", job.JobID, attempt, create)
+	key := fmt.Sprintf("%s:%d:%d:%t", job.JobID, job.admissionID, attempt, create)
 	r.terminalRetryMu.Lock()
 	if r.terminalRetries[key] >= maxOpenTerminalWriteRetries {
 		r.terminalRetryMu.Unlock()
@@ -643,7 +704,7 @@ func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewR
 	go func() {
 		timer := time.NewTimer(r.terminalRetryDelay)
 		<-timer.C
-		r.recordTerminalAttemptWithCreate(retryJob, retryResult, attempt, create)
+		r.recordTerminalAttemptWithCreateAndTiming(retryJob, retryResult, attempt, create, timing)
 	}()
 }
 
@@ -711,13 +772,13 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	// snapshot, so the first terminal update may create the record. Retries are
 	// different: once their original record was evicted, recreating it would
 	// lose the admitted input metadata and can displace newer recordings.
-	exists, err := r.updateWithCreate(job.JobID, create, mutate)
+	exists, err := r.updateTerminal(job.JobID, create, mutate)
 	if errors.Is(err, errStaleOpenRecordingRun) {
 		return
 	}
 	if err != nil {
 		log.Printf("veriforge platform: could not record terminal open review %s: %s", sanitizeJobIDForLog(job.JobID), sanitizeForLog(err.Error()))
-		r.scheduleTerminalRetry(job, result, attempt, create)
+		r.scheduleTerminalRetry(job, result, attempt, create, timing)
 		return
 	}
 	if !exists {
@@ -737,7 +798,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		}
 		if updateErr != nil {
 			log.Printf("veriforge platform: could not finish comparator status for %s: %s", sanitizeJobIDForLog(job.JobID), sanitizeForLog(updateErr.Error()))
-			r.scheduleTerminalRetry(job, result, attempt, false)
+			r.scheduleTerminalRetry(job, result, attempt, false, timing)
 		}
 		return
 	}
@@ -783,7 +844,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 	if updateErr != nil {
 		log.Printf("veriforge platform: could not store comparator comments for %s: %s", sanitizeJobIDForLog(job.JobID), sanitizeForLog(updateErr.Error()))
-		r.scheduleTerminalRetry(job, result, attempt, false)
+		r.scheduleTerminalRetry(job, result, attempt, false, timing)
 		return
 	}
 	if !stored {
@@ -810,6 +871,9 @@ func reviewedLineCount(content string) int {
 
 func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, comments []openComparatorComment) {
 	if r == nil || r.evalRecorder == nil || job.PullRequest == nil {
+		return
+	}
+	if r.orchestrator != nil && !r.isCurrentAdmission(job) {
 		return
 	}
 	report, ok := r.evalRecorder.orchestrator.reportForJob(openReviewTenant, job)
