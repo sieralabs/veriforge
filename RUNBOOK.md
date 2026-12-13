@@ -107,3 +107,4 @@ still caught.
 
 2026-12-14 02:20 WIB — [implementation] — open public review API accepts a GitHub pull request URL or unified diff without credentials, with per-IP sliding-window admission and fixed-host GitHub retrieval — implemented with focused Go and contract coverage.
 2026-12-14 02:40 WIB — [implementation] — one-link public review page accepts a GitHub pull request URL at /review without credentials and polls the open review API — implemented with dashboard unit coverage.
+2026-12-14 02:50 WIB — [review-fix] — open review API and public page findings addressed, including redirect bounds, proxy-aware rate identity, deterministic replay, patch parsing, development proxying, and model-status display — validated locally.
