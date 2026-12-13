@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/open-review-recording.schema.json",
+  "title": "Veriforge open review recording",
+  "type": "object",
+  "required": [
+    "version",
+    "job_id",
+    "status",
+    "repository",
+    "commit_sha",
+    "mode",
+    "findings",
+    "files_reviewed",
+    "truncated",
+    "comparator_fetch",
+    "submitted_at",
+    "updated_at"
+  ],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "job_id": { "type": "string", "pattern": "^open-[0-9a-f]{24}$" },
+    "status": { "type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled"] },
+    "repository": { "type": "string", "maxLength": 300 },
+    "pull_request": { "type": "integer", "minimum": 1 },
+    "pull_request_url": { "type": "string", "maxLength": 2048 },
+    "commit_sha": { "type": "string", "minLength": 7, "maxLength": 64 },
+    "mode": { "type": "string", "enum": ["review", "security", "qa"] },
+    "model_status": { "type": "string", "enum": ["reviewed", "skipped", "failed"] },
+    "model": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "title", "validated"],
+        "properties": {
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "title": { "type": "string" },
+          "evidence": { "type": "string" },
+          "validated": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "files_reviewed": { "type": "integer", "minimum": 0, "maximum": 20 },
+    "truncated": { "type": "boolean" },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 1000 }
+    },
+    "comparator_fetch": {
+      "type": "object",
+      "required": ["status", "truncated"],
+      "properties": {
+        "status": { "type": "string", "enum": ["pending", "not_applicable", "success", "failed", "rate_limited"] },
+        "fetched_at": { "type": "string", "format": "date-time" },
+        "error": { "type": "string", "maxLength": 1000 },
+        "truncated": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "comparator_comments": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": ["id", "author", "body", "created_at"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1 },
+          "author": { "type": "string", "const": "coderabbitai[bot]" },
+          "path": { "type": "string", "maxLength": 512 },
+          "line": { "type": "integer", "minimum": 0 },
+          "side": { "type": "string", "enum": ["LEFT", "RIGHT"] },
+          "body": { "type": "string", "maxLength": 5000 },
+          "diff_hunk": { "type": "string", "maxLength": 5000 },
+          "html_url": { "type": "string", "maxLength": 2048 },
+          "commit_sha": { "type": "string", "maxLength": 64 },
+          "created_at": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "submitted_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "completed_at": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

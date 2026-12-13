@@ -1,0 +1,244 @@
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sieralabs/veriforge/services/platform-go/eval"
+)
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func testRecordingInput() (openReviewInput, ReviewJob, ReviewResult) {
+	input := openReviewInput{repository: "octo/repo", pullRequestURL: "https://github.com/octo/repo/pull/7", commitSHA: "0123456789abcdef0123456789abcdef01234567", mode: "review", contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n"}}, warnings: []string{"diff input was truncated to the review content limits"}, truncated: true}
+	pr := 7
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: input.repository, PullRequest: &pr, CommitSHA: input.commitSHA, Mode: input.mode, Contents: input.contents}
+	result := ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}}
+	return input, job, result
+}
+
+func readTestRecording(t *testing.T, dir, jobID string) openReviewRecording {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join(dir, jobID+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record openReviewRecording
+	if err := json.Unmarshal(body, &record); err != nil {
+		t.Fatal(err)
+	}
+	return record
+}
+
+func TestOpenReviewRecorderStoresSubmissionAndTerminalOutcome(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	recorder.recordSubmission(input, job, queued)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.Status != StateQueued || record.Repository != input.repository || record.PullRequestURL != input.pullRequestURL || !record.Truncated || len(record.Warnings) != 1 {
+		t.Fatalf("unexpected submission recording: %#v", record)
+	}
+	job.PullRequest = nil
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "high", File: "main.go", Line: 1, Title: "defect", Evidence: "evidence"}}}
+	recorder.recordTerminal(job, completed)
+	record = readTestRecording(t, dir, job.JobID)
+	if record.Status != StateCompleted || record.ModelStatus != "reviewed" || len(record.Findings) != 1 || record.CompletedAt == nil {
+		t.Fatalf("terminal outcome missing: %#v", record)
+	}
+	if record.PullRequestURL != input.pullRequestURL || !record.Truncated || len(record.Warnings) != 1 {
+		t.Fatalf("submission metadata was not preserved: %#v", record)
+	}
+	if record.ComparatorFetch.Status != comparatorFetchNotApplicable {
+		t.Fatalf("unexpected comparator status: %#v", record.ComparatorFetch)
+	}
+}
+
+func TestOpenReviewRecorderFetchesOnlyCodeRabbitComments(t *testing.T) {
+	dir := t.TempDir()
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Hostname() != "api.github.com" || !strings.Contains(req.URL.Path, "/pulls/7/comments") {
+			t.Fatalf("unexpected comparator request %s", req.URL)
+		}
+		body := `[{"id":1,"body":"coderabbit finding","path":"main.go","line":9,"diff_hunk":"@@ -1 +1 @@","html_url":"https://github.com/octo/repo/pull/7#discussion_r1","commit_id":"abc","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}},{"id":2,"body":"other","path":"main.go","line":10,"created_at":"2026-01-01T00:00:00Z","user":{"login":"other[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, job, _ := testRecordingInput()
+	result := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
+	recorder.recordTerminal(job, result)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.ComparatorFetch.Status != comparatorFetchSuccess || record.ComparatorFetch.FetchedAt == nil {
+		t.Fatalf("comparator fetch not recorded: %#v", record.ComparatorFetch)
+	}
+	if len(record.ComparatorComments) != 1 || record.ComparatorComments[0].Author != codeRabbitAuthor || record.ComparatorComments[0].Line != 9 {
+		t.Fatalf("unexpected comparator comments: %#v", record.ComparatorComments)
+	}
+}
+
+func TestOpenReviewRecorderRetriesEmptyComparatorFetchOnce(t *testing.T) {
+	dir := t.TempDir()
+	github := newGitHubOpenClient()
+	requests := 0
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requests++
+		body := `[]`
+		if requests > 1 {
+			body = `[{"id":21,"body":"late coderabbit finding","path":"main.go","line":9,"commit_id":"0123456789abcdef0123456789abcdef01234567","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.comparatorRetryDelay = time.Millisecond
+	_, job, _ := testRecordingInput()
+	result := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
+	recorder.recordTerminal(job, result)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		record := readTestRecording(t, dir, job.JobID)
+		if len(record.ComparatorComments) == 1 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	record := readTestRecording(t, dir, job.JobID)
+	t.Fatalf("late comparator comment was not recorded: %#v", record)
+}
+
+func TestOpenReviewRecordingDoesNotDowngradeTerminalState(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "low", Title: "done"}}}
+	recorder.recordTerminal(job, completed)
+	recorder.recordSubmission(input, job, queued)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.Status != StateCompleted || len(record.Findings) != 1 {
+		t.Fatalf("queued submission downgraded terminal record: %#v", record)
+	}
+	if record.SubmittedAt.After(time.Now().UTC()) {
+		t.Fatalf("invalid submission timestamp: %s", record.SubmittedAt)
+	}
+}
+
+func TestOrchestratorFinishListenerObservesTerminalOutcome(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	events := make(chan ReviewResult, 1)
+	o.addFinishListener(func(_ ReviewJob, result ReviewResult) { events <- result })
+	job := ReviewJob{JobID: "open-listener-test", Repository: "octo/repo", CommitSHA: "0123456789abcdef0123456789abcdef01234567", Mode: "review"}
+	if _, _, err := o.Submit(job, "listener-key"); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, []ReviewFinding{{Severity: "low", Title: "finding", Validated: true}}, "reviewed", "muse-ember-1.1"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-events:
+		if result.Status != StateCompleted || result.ModelStatus != "reviewed" || result.Model != "muse-ember-1.1" || len(result.Findings) != 1 {
+			t.Fatalf("unexpected listener result: %#v", result)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("finish listener was not invoked")
+	}
+}
+
+func TestOrchestratorFinishListenerObservesCancellation(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	events := make(chan ReviewResult, 1)
+	o.addFinishListener(func(_ ReviewJob, result ReviewResult) { events <- result })
+	job := ReviewJob{JobID: "open-listener-cancel", Repository: "octo/repo", CommitSHA: "0123456789abcdef0123456789abcdef01234567", Mode: "review"}
+	if _, _, err := o.Submit(job, "listener-cancel-key"); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Cancel(job.JobID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-events:
+		if result.Status != StateCancelled {
+			t.Fatalf("unexpected cancellation result: %#v", result)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("finish listener was not invoked for cancellation")
+	}
+}
+
+func TestOpenReviewRecorderPromotesCurrentHeadCodeRabbitComments(t *testing.T) {
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	recordingDir := t.TempDir()
+	input, job, _ := testRecordingInput()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}}
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "recording-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "muse-ember-1.1"); err != nil {
+		t.Fatal(err)
+	}
+	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
+	if comparatorRecorder == nil {
+		t.Fatal("eval recorder disabled")
+	}
+
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		body := `[
+			{"id":11,"body":"current head finding","path":"main.go","line":3,"side":"RIGHT","diff_hunk":"@@ -1,3 +1,3 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}},
+			{"id":12,"body":"old head finding","path":"main.go","line":3,"side":"RIGHT","diff_hunk":"@@ -1,3 +1,3 @@","commit_id":"9999999999999999999999999999999999999999","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}
+		]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(recordingDir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.evalRecorder = comparatorRecorder
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "muse-ember-1.1", Findings: []ReviewFinding{}})
+
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Entries) != 1 {
+		t.Fatalf("bug bank entries = %d, want exactly the current-head comment; invalid=%d errors=%v", len(listed.Entries), listed.InvalidFiles, listed.Errors)
+	}
+	entry := listed.Entries[0]
+	if entry.Origin != "open-review" || entry.ComparatorFinding.Line != 3 || entry.VeriforgeReport.ModelStatus != "reviewed" || entry.FileContext.Path != "main.go" {
+		t.Fatalf("unexpected promoted entry: %#v", entry)
+	}
+}

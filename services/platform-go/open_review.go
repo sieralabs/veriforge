@@ -337,6 +337,7 @@ var allowedGitHubOpenHosts = map[string]bool{
 	"www.github.com":                   true,
 	"patch-diff.githubusercontent.com": true,
 	"raw.githubusercontent.com":        true,
+	"api.github.com":                   true,
 }
 
 func allowedGitHubOpenRedirect(req *http.Request) bool {
@@ -916,6 +917,7 @@ type openReviewService struct {
 	limiter      *ipRateLimiter
 	allowlist    *ipAllowlist
 	waitTimeout  time.Duration
+	recorder     *openReviewRecorder
 }
 
 func openRateConfigFromEnv() (int, time.Duration) {
@@ -943,9 +945,18 @@ func openWaitTimeoutFromEnv() time.Duration {
 	return defaultOpenReviewWait
 }
 
-func newOpenReviewService(o *Orchestrator) *openReviewService {
+func newOpenReviewService(o *Orchestrator, comparatorRecorders ...*evalRecorder) *openReviewService {
 	limit, window := openRateConfigFromEnv()
-	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv()}
+	github := newGitHubOpenClient()
+	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github)}
+	if len(comparatorRecorders) > 0 && service.recorder != nil {
+		service.recorder.evalRecorder = comparatorRecorders[0]
+	}
+	if service.recorder != nil {
+		recorder := service.recorder
+		o.addFinishListener(func(job ReviewJob, result ReviewResult) { recorder.recordTerminal(job, result) })
+	}
+	return service
 }
 
 func remoteAddrIP(remoteAddr string) string {
@@ -1205,6 +1216,9 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			return
 		}
 		result, _, err := s.orchestrator.SubmitOwnedDeterministic(job, idempotencyKey, openReviewTenant, openReviewJobMetadata{Truncated: input.truncated, Warnings: append([]string(nil), input.warnings...)})
+		if err == nil {
+			s.recorder.recordSubmission(input, job, result)
+		}
 		if err != nil {
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())

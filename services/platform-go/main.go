@@ -133,6 +133,9 @@ type ReviewResult struct {
 	// It is empty for queued/running results submitted through the
 	// platform and omitted from the JSON then.
 	ModelStatus string `json:"model_status,omitempty"`
+	// Model is the configured provider model identifier reported by the AI
+	// service. It is internal provenance metadata only, not public result JSON.
+	Model string `json:"-"`
 }
 type ErrorDetail struct {
 	Code    string `json:"code"`
@@ -175,10 +178,12 @@ type reviewRecord struct {
 	pendingFindings    []ReviewFinding
 	pendingGeneration  uint64
 	pendingModelStatus string
+	pendingModel       string
 	// modelStatus records the AI model execution status stored when the
 	// job completes, so the platform result carries the same field the
 	// AI service returns. Empty until a worker finishes the job.
 	modelStatus string
+	model       string
 	// admissionID is the immutable identity of this admission, assigned
 	// once at submission and never changed by claim or retry. It is
 	// persisted in the snapshot record so the committed baseline can
@@ -187,6 +192,8 @@ type reviewRecord struct {
 	// separate per-attempt token.
 	admissionID uint64
 }
+type finishListener func(ReviewJob, ReviewResult)
+
 type Orchestrator struct {
 	mu               sync.RWMutex
 	jobs             map[string]*reviewRecord
@@ -200,6 +207,7 @@ type Orchestrator struct {
 	memoryMaxJobs    int
 	memoryRetention  time.Duration
 	clock            func() time.Time
+	finishListeners  []finishListener
 }
 
 const (
@@ -224,6 +232,15 @@ func NewBoundedOrchestrator(policy RetryPolicy, maxJobs int, retention time.Dura
 		retention = defaultMemoryRetention
 	}
 	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, nextAdmission: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention}
+}
+
+// addFinishListener registers a process-local terminal-job observer. The
+// listener is never part of durable lifecycle state and runs asynchronously
+// after the terminal state has been committed.
+func (o *Orchestrator) addFinishListener(listener finishListener) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.finishListeners = append(o.finishListeners, listener)
 }
 
 func (o *Orchestrator) now() time.Time {
@@ -259,6 +276,18 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 	}
 	return o, nil
 }
+
+func (o *Orchestrator) notifyFinishListenersLocked(r *reviewRecord) {
+	if r.state != StateCompleted && r.state != StateFailed && r.state != StateCancelled {
+		return
+	}
+	job := cloneReviewJob(r.job)
+	result := resultFor(r)
+	for _, listener := range o.finishListeners {
+		go listener(job, result)
+	}
+}
+
 func validTransition(from, to JobState) bool {
 	switch from {
 	case StateQueued:
@@ -301,6 +330,7 @@ func (o *Orchestrator) transition(jobID string, to JobState) error {
 		}
 		return err
 	}
+	o.notifyFinishListenersLocked(r)
 	return nil
 }
 
@@ -494,7 +524,7 @@ func resultFor(r *reviewRecord) ReviewResult {
 	if findings == nil {
 		findings = []ReviewFinding{}
 	}
-	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus}
+	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus, Model: r.model}
 }
 func jobFingerprint(job ReviewJob) string {
 	b, _ := json.Marshal(job)
@@ -840,13 +870,18 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ready"})
 	})
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, platformMetrics.Snapshot()) })
-	openReviews := newOpenReviewService(o)
+	webhookConfig := evalWebhookConfigFromEnv(o)
+	var comparatorRecorder *evalRecorder
+	if recorder, ok := webhookConfig.Recorder.(*evalRecorder); ok {
+		comparatorRecorder = recorder
+	}
+	openReviews := newOpenReviewService(o, comparatorRecorder)
 	mux.HandleFunc("POST /v1/open/reviews", openReviews.submitHandler())
 	mux.HandleFunc("GET /v1/open/reviews/{job_id}", openReviews.statusHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
-	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, evalWebhookConfigFromEnv(o)))
+	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, webhookConfig))
 	return observeMiddleware(platformMetrics, mux)
 }
 

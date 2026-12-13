@@ -345,7 +345,15 @@ type recordOutcome struct {
 // record turns one comparator comment into a candidate entry. A comment is
 // only a false-negative candidate when the pipeline already produced a
 // report for that head and reported no finding at the comment's location.
-func (r *evalRecorder) record(event githubCommentEvent, source string) recordOutcome {
+func (r *evalRecorder) record(event githubCommentEvent, _ string) recordOutcome {
+	return r.recordForTenant(event, r.tenant, "webhook")
+}
+
+// recordForTenant records a comparator comment against reports owned by the
+// supplied tenant. Webhook deliveries use the configured webhook tenant;
+// open reviews use the reserved open tenant while sharing the same store,
+// capacity check, dedupe identity, and durability barrier.
+func (r *evalRecorder) recordForTenant(event githubCommentEvent, tenant, origin string) recordOutcome {
 	if !r.authors[event.Author] {
 		return ignored("comment author is not a configured comparator")
 	}
@@ -359,7 +367,7 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 	var headSHA string
 	var idHeadSHA string
 	if event.HasLocation {
-		reported, ok := r.orchestrator.reportForHead(r.tenant, event.Repository, event.HeadSHA)
+		reported, ok := r.orchestrator.reportForHead(tenant, event.Repository, event.HeadSHA)
 		if !ok {
 			return ignored("no pipeline report for this head")
 		}
@@ -372,7 +380,7 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 			return ignored("pipeline reported a finding at this location")
 		}
 	} else {
-		reported, ok := r.orchestrator.reportForPullRequest(r.tenant, event.Repository, event.PRNumber)
+		reported, ok := r.orchestrator.reportForPullRequest(tenant, event.Repository, event.PRNumber)
 		if !ok {
 			return ignored("no pipeline report for this pull request")
 		}
@@ -395,7 +403,7 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 	if !ok {
 		return ignored("comment does not map to a supported language")
 	}
-	entry, err := r.buildEntry(event, report, headSHA, idHeadSHA, language)
+	entry, err := r.buildEntry(event, report, headSHA, idHeadSHA, language, origin)
 	if err != nil {
 		log.Printf("veriforge platform: could not build eval entry for comment %d: %s", event.CommentID, sanitizeForLog(err.Error()))
 		return ignored("comment could not be recorded")
@@ -480,7 +488,7 @@ func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) 
 	return best, true
 }
 
-func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language string) (eval.Entry, error) {
+func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language, source string) (eval.Entry, error) {
 	if len(headSHA) < 7 {
 		return eval.Entry{}, errors.New("head sha is required")
 	}
@@ -494,7 +502,7 @@ func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, h
 		Version:       eval.EntryVersion,
 		ID:            id,
 		Purpose:       eval.PurposeTag,
-		Origin:        "webhook",
+		Origin:        source,
 		Kind:          eval.KindFalseNegative,
 		Repository:    event.Repository,
 		CommitSHA:     headSHA,

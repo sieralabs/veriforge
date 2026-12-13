@@ -113,6 +113,7 @@ jobs:
           python -m json.tool contracts/eval-dataset-entry.schema.json >/dev/null
           python -m json.tool contracts/open-review-request.schema.json >/dev/null
           python -m json.tool contracts/open-review-result.schema.json >/dev/null
+          python -m json.tool contracts/open-review-recording.schema.json >/dev/null
       - name: Run contract fixtures
         run: python -m unittest tests.test_contracts tests.test_contract_fixtures -v
 
