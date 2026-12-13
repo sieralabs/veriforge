@@ -426,11 +426,15 @@ class SystemPromptCoverageTests(unittest.TestCase):
         self.assertIn("line that holds the defective code", _SYSTEM_PROMPT)
         self.assertIn("missing guard", _SYSTEM_PROMPT)
 
-    def test_prompt_requires_a_finding_for_every_logic_excerpt(self):
+    def test_prompt_allows_empty_findings_for_disproved_suspicions(self):
         from model_adapter import _SYSTEM_PROMPT
 
-        self.assertIn("return at least one finding", _SYSTEM_PROMPT)
-        self.assertIn("logic-free declarations", _SYSTEM_PROMPT)
+        self.assertIn("only if nothing shown disproves it", _SYSTEM_PROMPT)
+        self.assertIn("ends the suspicion", _SYSTEM_PROMPT)
+        self.assertIn("disproves every suspicion", _SYSTEM_PROMPT)
+        self.assertIn("logic-bearing", _SYSTEM_PROMPT)
+        self.assertNotIn("report it anyway", _SYSTEM_PROMPT)
+        self.assertNotIn("return at least one finding", _SYSTEM_PROMPT)
 
     def test_prompt_stays_within_size_budget(self):
         from model_adapter import _SYSTEM_PROMPT
