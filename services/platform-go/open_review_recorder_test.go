@@ -81,7 +81,8 @@ func TestOpenReviewRecorderFetchesOnlyCodeRabbitComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, job, _ := testRecordingInput()
+	input, job, queued := testRecordingInput()
+	recorder.recordSubmission(input, job, queued)
 	result := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
 	recorder.recordTerminal(job, result)
 	record := readTestRecording(t, dir, job.JobID)
@@ -110,7 +111,8 @@ func TestOpenReviewRecorderRetriesEmptyComparatorFetchOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder.comparatorRetryDelay = time.Millisecond
-	_, job, _ := testRecordingInput()
+	input, job, queued := testRecordingInput()
+	recorder.recordSubmission(input, job, queued)
 	result := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
 	recorder.recordTerminal(job, result)
 	deadline := time.Now().Add(2 * time.Second)
@@ -264,6 +266,7 @@ func TestOpenReviewRecorderPromotesCurrentHeadCodeRabbitComments(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder.evalRecorder = comparatorRecorder
+	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "muse-ember-1.1", Findings: []ReviewFinding{}})
 
 	store, err := eval.NewStore(datasetDir)
@@ -326,6 +329,7 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 		t.Fatal(err)
 	}
 	recorder.evalRecorder = comparatorRecorder
+	recorder.recordSubmission(input, exactJob, ReviewResult{JobID: exactJob.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 	recorder.recordTerminal(exactJob, ReviewResult{JobID: exactJob.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
 
 	store, err := eval.NewStore(datasetDir)
@@ -371,6 +375,7 @@ func TestOpenReviewRecorderSkipsComparatorCommentsOnOmittedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder.evalRecorder = comparatorRecorder
+	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
 
 	store, err := eval.NewStore(datasetDir)
@@ -490,4 +495,22 @@ func TestOpenReviewRecorderEvictsOldestRecordingsAtQuota(t *testing.T) {
 			t.Fatalf("oldest recording was not evicted at the file cap: %v", err)
 		}
 	})
+}
+
+func TestOpenReviewRecorderDoesNotRecreateEvictedRecording(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	recorder.recordSubmission(input, job, queued)
+	path := filepath.Join(recorder.dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}})
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("terminal update resurrected an evicted recording: %v", err)
+	}
 }

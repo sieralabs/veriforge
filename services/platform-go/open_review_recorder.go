@@ -266,25 +266,37 @@ func (r *openReviewRecorder) enforceQuotaLocked() error {
 }
 
 func (r *openReviewRecorder) update(jobID string, mutate func(*openReviewRecording)) error {
+	_, err := r.updateWithCreate(jobID, true, mutate)
+	return err
+}
+
+func (r *openReviewRecorder) updateExisting(jobID string, mutate func(*openReviewRecording)) (bool, error) {
+	return r.updateWithCreate(jobID, false, mutate)
+}
+
+func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, mutate func(*openReviewRecording)) (bool, error) {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
 	record, exists, err := r.readLocked(jobID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !exists {
+		if !create {
+			return false, nil
+		}
 		record = openReviewRecording{Version: openRecordingVersion, JobID: jobID, Findings: []ReviewFinding{}, ComparatorComments: []openComparatorComment{}, ComparatorFetch: openComparatorFetch{Status: comparatorFetchPending}, SubmittedAt: r.clock().UTC()}
 	}
 	mutate(&record)
 	record.UpdatedAt = r.clock().UTC()
 	path, err := r.path(jobID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := writeOpenRecordingAtomic(path, record); err != nil {
-		return err
+		return false, err
 	}
-	return r.enforceQuotaLocked()
+	return true, r.enforceQuotaLocked()
 }
 
 func recordingTerminal(status JobState) bool {
@@ -359,12 +371,16 @@ func (r *openReviewRecorder) recordTerminalAttempt(job ReviewJob, result ReviewR
 	r.terminalMu.Lock()
 	defer r.terminalMu.Unlock()
 	now := r.clock().UTC()
-	if err := r.update(job.JobID, func(record *openReviewRecording) { mergeRecordingJob(record, job, result, now) }); err != nil {
+	exists, err := r.updateExisting(job.JobID, func(record *openReviewRecording) { mergeRecordingJob(record, job, result, now) })
+	if err != nil {
 		log.Printf("veriforge platform: could not record terminal open review %s: %s", sanitizeJobIDForLog(job.JobID), sanitizeForLog(err.Error()))
 		return
 	}
+	if !exists {
+		return
+	}
 	if job.PullRequest == nil || strings.Count(job.Repository, "/") != 1 {
-		_ = r.update(job.JobID, func(record *openReviewRecording) {
+		_, _ = r.updateExisting(job.JobID, func(record *openReviewRecording) {
 			record.ComparatorFetch.Status = comparatorFetchNotApplicable
 			record.ComparatorFetch.Error = ""
 		})
@@ -386,13 +402,17 @@ func (r *openReviewRecorder) recordTerminalAttempt(job ReviewJob, result ReviewR
 			message = "GitHub public rate limit was reached while fetching comparator comments"
 		}
 	}
-	if updateErr := r.update(job.JobID, func(record *openReviewRecording) {
+	stored, updateErr := r.updateExisting(job.JobID, func(record *openReviewRecording) {
 		record.ComparatorFetch = openComparatorFetch{Status: status, FetchedAt: &fetchedAt, Error: message, Truncated: truncated}
 		if err == nil {
 			record.ComparatorComments = comments
 		}
-	}); updateErr != nil {
+	})
+	if updateErr != nil {
 		log.Printf("veriforge platform: could not store comparator comments for %s: %s", sanitizeJobIDForLog(job.JobID), sanitizeForLog(updateErr.Error()))
+		return
+	}
+	if !stored {
 		return
 	}
 	if err == nil {
