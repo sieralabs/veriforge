@@ -827,6 +827,12 @@ func (o *Orchestrator) job(jobID string) (ReviewJob, bool) {
 	}
 	return reviewJobForRecord(r), true
 }
+func (o *Orchestrator) hasJobForTenant(jobID, tenant string) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	_, ok := o.jobs[scopedJobID(jobID, tenant)]
+	return ok
+}
 func (o *Orchestrator) SubmitOwned(job ReviewJob, key, tenant string) (ReviewResult, bool, error) {
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
