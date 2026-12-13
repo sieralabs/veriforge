@@ -98,17 +98,18 @@ configured and the job carries no excerpts:
 
 ```bash
 terminal=
+failed=
 for i in $(seq 1 30); do
-  result=$(curl -s --max-time 10 http://127.0.0.1:8080/v1/reviews/job-002 \
+  result=$(curl -s --fail --max-time 10 http://127.0.0.1:8080/v1/reviews/job-002 \
     -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
-    -H 'X-Veriforge-Tenant: local-tenant') || { echo "poll request failed"; break; }
+    -H 'X-Veriforge-Tenant: local-tenant') || { echo "poll request failed"; failed=1; break; }
   echo "$result"
   case "$result" in
     *'"status":"completed"'*|*'"status":"failed"'*|*'"status":"cancelled"'*) terminal=1; break ;;
   esac
   sleep 2
 done
-[ -n "$terminal" ] || echo "job-002 did not reach a terminal state; keep polling"
+[ -n "$terminal" ] || [ -n "$failed" ] || echo "job-002 did not reach a terminal state; keep polling"
 ```
 
 ```json

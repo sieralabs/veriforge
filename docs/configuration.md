@@ -26,10 +26,15 @@ lost on restart. To enable durable state, add a Compose override that
 passes the variables into the platform service and mounts a persistent
 volume for the state path; the mounted directory must be writable by UID
 10001, the user the platform container runs as, or the first durable write
-fails and submissions return 503. Webhooks need ingress as well: the
-platform publishes no port and sits on internal networks, so place a TLS
-reverse proxy on a network that also reaches the platform on port 8080,
-route `POST /v1/webhooks/github` to it, and publish only the proxy.
+fails and submissions return 503. Webhooks need both settings and ingress:
+add `VERIFORGE_GITHUB_WEBHOOK_SECRET`,
+`VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`, and
+`VERIFORGE_GITHUB_WEBHOOK_TENANT` to the platform environment in the
+Compose override (setting them in `staging.env` alone does not pass them
+into the container), and place a TLS reverse proxy on a network that also
+reaches the platform on port 8080, route `POST /v1/webhooks/github` to it,
+and publish only the proxy — the platform publishes no port and sits on
+internal networks.
 
 ## Platform (`services/platform-go`)
 
