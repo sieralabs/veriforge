@@ -441,6 +441,13 @@ class SystemPromptCoverageTests(unittest.TestCase):
     def test_prompt_is_not_a_closed_checklist(self):
         from model_adapter import _SYSTEM_PROMPT
 
+    def test_prompt_names_correct_non_defect_categories(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertIn("Also correct, not", _SYSTEM_PROMPT)
+        self.assertIn("idempotent Close", _SYSTEM_PROMPT)
+        self.assertIn("scheduling-only randomness", _SYSTEM_PROMPT)
+
         self.assertIn("not a closed list", _SYSTEM_PROMPT)
         self.assertIn("any other real defect", _SYSTEM_PROMPT)
 

@@ -20,3 +20,5 @@
 .env
 .env.*
 !.env.example
+
+.replay-shards/

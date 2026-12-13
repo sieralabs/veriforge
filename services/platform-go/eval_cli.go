@@ -520,13 +520,29 @@ type oldLine struct {
 // terminal newline ends the last line instead of opening an empty one, and a
 // carriage return left by CRLF endings is dropped so an excerpt stored with
 // Windows endings still aligns with the LF lines of a hunk.
+// pythonLineBreak matches every separator Python's str.splitlines treats as a
+// line boundary. The service numbers an excerpt with splitlines(), so the
+// matcher has to cut it the same way or a finding after U+2028, U+0085 or a
+// form feed is looked up on the wrong excerpt line. The diff side is protocol
+// text and keeps splitting on LF alone.
+var pythonLineBreak = regexp.MustCompile("\r\n|[\n\r\v\f\x1c\x1d\x1e\u0085\u2028\u2029]")
+
+var lineBreakSeparators = []string{"\r\n", "\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\u0085", "\u2028", "\u2029"}
+
+// splitExcerptLines cuts excerpt text into the lines the service numbered it
+// by: str.splitlines() separators, and no trailing empty line for a final
+// separator.
 func splitExcerptLines(excerpt string) []string {
-	excerpt = strings.TrimSuffix(excerpt, "\n")
-	lines := strings.Split(excerpt, "\n")
-	for i := range lines {
-		lines[i] = strings.TrimSuffix(lines[i], "\r")
+	for _, sep := range lineBreakSeparators {
+		if strings.HasSuffix(excerpt, sep) {
+			excerpt = strings.TrimSuffix(excerpt, sep)
+			break
+		}
 	}
-	return lines
+	if excerpt == "" {
+		return nil
+	}
+	return pythonLineBreak.Split(excerpt, -1)
 }
 
 // seedExcerptLines maps a seed fixture's excerpt back to file lines. Seed
@@ -1288,11 +1304,7 @@ func ambiguousExcerptStart(diff, excerpt string) bool {
 // excerptLineCount returns how many lines the excerpt the pipeline numbered
 // holds, ignoring the trailing newline of a text block.
 func excerptLineCount(excerpt string) int {
-	lines := strings.Split(excerpt, "\n")
-	if n := len(lines); n > 0 && lines[n-1] == "" {
-		lines = lines[:n-1]
-	}
-	return len(lines)
+	return len(splitExcerptLines(excerpt))
 }
 
 func compileSummary(report *ReplayReport) {
