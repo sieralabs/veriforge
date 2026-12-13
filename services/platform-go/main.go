@@ -804,7 +804,9 @@ func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Au
 	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
-		if !isUncertainPersistence(err) {
+		if isUncertainPersistence(err) {
+			r.durabilityPending = true
+		} else {
 			o.restoreState(prev)
 		}
 		return ReviewResult{}, err
@@ -858,19 +860,40 @@ func openInputMetadataValue(values []openReviewJobMetadata) *openReviewJobMetada
 // for derived keys only; caller-supplied idempotency keys must keep strict
 // payload fingerprint comparison.
 func (o *Orchestrator) SubmitOwnedDeterministic(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
-	return o.submitOwnedDeterministic(job, key, tenant, false, openInput...)
+	result, _, _, duplicate, err := o.submitOwnedDeterministicSnapshot(job, key, tenant, false, openInput...)
+	return result, duplicate, err
 }
 
 func (o *Orchestrator) SubmitOwnedDeterministicWithWaitPin(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
-	return o.submitOwnedDeterministic(job, key, tenant, true, openInput...)
+	result, _, _, duplicate, err := o.submitOwnedDeterministicSnapshot(job, key, tenant, true, openInput...)
+	return result, duplicate, err
 }
 
-func (o *Orchestrator) submitOwnedDeterministic(job ReviewJob, key, tenant string, pinForWait bool, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
+func (o *Orchestrator) SubmitOwnedDeterministicSnapshot(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, ReviewJob, openReviewJobMetadata, bool, error) {
+	return o.submitOwnedDeterministicSnapshot(job, key, tenant, false, openInput...)
+}
+
+func (o *Orchestrator) SubmitOwnedDeterministicWithWaitPinSnapshot(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, ReviewJob, openReviewJobMetadata, bool, error) {
+	return o.submitOwnedDeterministicSnapshot(job, key, tenant, true, openInput...)
+}
+
+func (o *Orchestrator) submitOwnedDeterministicSnapshot(job ReviewJob, key, tenant string, pinForWait bool, openInput ...openReviewJobMetadata) (ReviewResult, ReviewJob, openReviewJobMetadata, bool, error) {
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, openInputMetadataValue(openInput), true, pinForWait)
-	return result, duplicate, err
+	if err != nil {
+		return result, ReviewJob{}, openReviewJobMetadata{}, duplicate, err
+	}
+	record := o.jobs[scopedJobID(job.JobID, tenant)]
+	if record == nil {
+		return result, ReviewJob{}, openReviewJobMetadata{}, duplicate, errors.New("admitted job missing")
+	}
+	metadata := openReviewJobMetadata{}
+	if record.openInput != nil {
+		metadata = *cloneOpenReviewJobMetadata(record.openInput)
+	}
+	return result, reviewJobForRecord(record), metadata, duplicate, nil
 }
 
 func (o *Orchestrator) SubmitOwnedWithReservation(job ReviewJob, key, tenant string, reserve func() bool) (ReviewResult, bool, error) {

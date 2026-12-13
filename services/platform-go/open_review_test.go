@@ -198,9 +198,12 @@ func TestDeterministicOpenSubmissionReplaysChangedFetchedContents(t *testing.T) 
 	}
 	reFetched := job
 	reFetched.Contents = ReviewContents{{Path: "a.go", Content: "fuller content"}}
-	result, duplicate, err := orchestrator.SubmitOwnedDeterministic(reFetched, "open:test", openReviewTenant)
+	result, admittedJob, _, duplicate, err := orchestrator.SubmitOwnedDeterministicSnapshot(reFetched, "open:test", openReviewTenant)
 	if err != nil || !duplicate || result.JobID != job.JobID {
 		t.Fatalf("deterministic replay duplicate=%v result=%#v err=%v", duplicate, result, err)
+	}
+	if len(admittedJob.Contents) != 1 || admittedJob.Contents[0].Content != "one" || admittedJob.admissionID == 0 {
+		t.Fatalf("snapshot did not retain the admitted job: %#v", admittedJob)
 	}
 }
 

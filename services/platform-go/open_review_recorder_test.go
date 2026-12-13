@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sieralabs/veriforge/services/platform-go/eval"
 )
@@ -128,6 +129,13 @@ func TestOpenReviewRecorderRetriesEmptyComparatorFetchOnce(t *testing.T) {
 	t.Fatalf("late comparator comment was not recorded: %#v", record)
 }
 
+func TestClampRecordingTextBoundsEncodedBytes(t *testing.T) {
+	clamped, truncated := clampRecordingText(strings.Repeat("€", 2000), maxComparatorCommentChars)
+	if !truncated || len(clamped) > maxComparatorCommentChars || !utf8.ValidString(clamped) {
+		t.Fatalf("clamped length=%d truncated=%v valid=%v", len(clamped), truncated, utf8.ValidString(clamped))
+	}
+}
+
 func TestOpenReviewComparatorRetrySlotsAreAdmissionScoped(t *testing.T) {
 	_, job, _ := testRecordingInput()
 	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
@@ -203,6 +211,47 @@ func TestOpenReviewRecorderRecoveryWaitsForComparatorRetryDeadline(t *testing.T)
 	if !record.ComparatorFetch.RetryPending {
 		t.Fatalf("premature recovery cleared the pending comparator retry: %#v", record.ComparatorFetch)
 	}
+}
+
+func TestOpenReviewRecorderRecoveryRetriesPendingComparatorWithoutLifecycle(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	var requests atomic.Int32
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		count := requests.Add(1)
+		body := `[]`
+		if count > 1 {
+			body = `[{"id":23,"body":"recovered coderabbit finding","path":"main.go","line":1,"commit_id":"0123456789abcdef0123456789abcdef01234567","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	dir := t.TempDir()
+	firstRecorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstRecorder.clock = func() time.Time { return time.Now().Add(-2 * time.Hour).UTC() }
+	firstRecorder.recordSubmission(input, job, queued)
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
+	firstRecorder.recordTerminal(job, completed)
+	if !readTestRecording(t, dir, job.JobID).ComparatorFetch.RetryPending {
+		t.Fatal("test setup did not leave a pending comparator retry")
+	}
+
+	secondRecorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRecorder.recoverComparatorRetries()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		record := readTestRecording(t, dir, job.JobID)
+		if record.ComparatorFetch.Status == comparatorFetchSuccess && len(record.ComparatorComments) == 1 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("pending comparator retry was not recovered without lifecycle state; requests=%d", requests.Load())
 }
 
 func TestOpenReviewRecorderRecoveryRetriesInterruptedEmptyComparatorFetch(t *testing.T) {

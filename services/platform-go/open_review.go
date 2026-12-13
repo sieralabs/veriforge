@@ -1014,6 +1014,7 @@ func newOpenReviewService(o *Orchestrator, comparatorRecorders ...*evalRecorder)
 		recorder := service.recorder
 		o.addFinishListener(func(job ReviewJob, result ReviewResult) { recorder.recordTerminal(job, result) })
 		go recorder.recoverTerminalRecordings(o)
+		go recorder.recoverComparatorRetries()
 	}
 	return service
 }
@@ -1288,17 +1289,17 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			wait = *request.Wait
 		}
 		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: append([]string(nil), input.warnings...)}
-		submit := s.orchestrator.SubmitOwnedDeterministic
+		submit := s.orchestrator.SubmitOwnedDeterministicSnapshot
 		if wait {
-			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPin
+			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPinSnapshot
 		}
-		result, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
+		result, admittedJob, admittedMetadata, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
+		admittedInput := input
 		if err == nil {
-			recordedJob := job
-			if admittedJob, ok := s.orchestrator.job(scopedJobID(job.JobID, openReviewTenant)); ok {
-				recordedJob = admittedJob
-			}
-			s.recorder.recordSubmission(s.admittedInput(job.JobID, input), recordedJob, result)
+			admittedInput = openInputFromStoredJob(admittedJob)
+			admittedInput.truncated = admittedMetadata.Truncated
+			admittedInput.warnings = append([]string(nil), admittedMetadata.Warnings...)
+			s.recorder.recordSubmission(admittedInput, admittedJob, result)
 		}
 		if err != nil {
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
@@ -1323,7 +1324,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		} else if current, ok := s.result(job.JobID); ok {
 			result = current
 		}
-		response := openResponseFor(s.admittedInput(job.JobID, input), result, rate)
+		response := openResponseFor(admittedInput, result, rate)
 		status := http.StatusOK
 		if !terminalOpenState(result.Status) {
 			status = http.StatusAccepted
