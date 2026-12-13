@@ -36,7 +36,7 @@ services:
     expose: ["8080"]
     # platform_net stays internal; ai_net lets platform reach the ai service.
     # egress_net is required for the open reviewer to fetch public GitHub pull
-    # requests from fixed github.com/raw.githubusercontent.com endpoints.
+    # requests from fixed github.com/patch-diff/raw.githubusercontent.com endpoints.
     networks: [platform_net, ai_net, egress_net]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

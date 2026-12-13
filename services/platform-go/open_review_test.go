@@ -166,6 +166,37 @@ func TestInputFromDiffDerivesStableIdentity(t *testing.T) {
 	}
 }
 
+func TestGitHubOpenClientRejectsRedirectOutsideAllowedHosts(t *testing.T) {
+	client := newGitHubOpenClient()
+	req := httptest.NewRequest(http.MethodGet, "https://evil.example/payload", nil)
+	if err := client.client.CheckRedirect(req, nil); err == nil {
+		t.Fatal("redirect to an unallowed host was accepted")
+	}
+	allowed := httptest.NewRequest(http.MethodGet, "https://patch-diff.githubusercontent.com/raw/o/r/pull/1.diff", nil)
+	if err := client.client.CheckRedirect(allowed, nil); err != nil {
+		t.Fatalf("fixed GitHub diff redirect rejected: %v", err)
+	}
+}
+
+func TestOpenRateLimiterStatusDoesNotNeedGlobalPrune(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	limiter := newIPRateLimiter(1, time.Minute)
+	limiter.now = func() time.Time { return now }
+	limiter.requests["192.0.2.99"] = []time.Time{now.Add(-2 * time.Minute)}
+	limiter.requests["192.0.2.1"] = []time.Time{now}
+	rate := limiter.status("192.0.2.1")
+	if rate.Remaining != 0 {
+		t.Fatalf("active caller rate = %#v", rate)
+	}
+	if _, ok := limiter.requests["192.0.2.99"]; !ok {
+		t.Fatal("status pruned unrelated callers")
+	}
+	rate = limiter.status("192.0.2.99")
+	if rate.Remaining != 1 {
+		t.Fatalf("expired caller rate = %#v", rate)
+	}
+}
+
 func TestOpenRateLimiterWindowExpires(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	limiter := newIPRateLimiter(1, time.Minute)

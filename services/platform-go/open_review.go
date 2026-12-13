@@ -148,8 +148,25 @@ func (l *ipRateLimiter) pruneExpiredLocked(now time.Time) {
 	}
 }
 
-func (l *ipRateLimiter) rateForLocked(ip string, now time.Time) openRateStatus {
+func (l *ipRateLimiter) activeRequestsLocked(ip string, now time.Time) []time.Time {
+	cutoff := now.Add(-l.window)
 	requests := l.requests[ip]
+	kept := requests[:0]
+	for _, at := range requests {
+		if at.After(cutoff) {
+			kept = append(kept, at)
+		}
+	}
+	if len(kept) == 0 {
+		delete(l.requests, ip)
+	} else {
+		l.requests[ip] = kept
+	}
+	return kept
+}
+
+func (l *ipRateLimiter) rateForLocked(ip string, now time.Time) openRateStatus {
+	requests := l.activeRequestsLocked(ip, now)
 	resetAt := now.Add(l.window)
 	if len(requests) > 0 {
 		resetAt = requests[0].Add(l.window)
@@ -165,7 +182,9 @@ func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
-	l.pruneExpiredLocked(now)
+	if _, known := l.requests[ip]; !known && len(l.requests) >= maxOpenRateLimiterIPs {
+		l.pruneExpiredLocked(now)
+	}
 	if _, known := l.requests[ip]; !known && len(l.requests) >= maxOpenRateLimiterIPs {
 		rate := openRateStatus{Limit: l.limit, Remaining: 0, ResetAt: now.Add(l.window)}
 		return false, rate, l.window
@@ -187,9 +206,7 @@ func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
 func (l *ipRateLimiter) status(ip string) openRateStatus {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	now := l.now()
-	l.pruneExpiredLocked(now)
-	return l.rateForLocked(ip, now)
+	return l.rateForLocked(ip, l.now())
 }
 
 func parseGitHubPullURL(raw string) (openPullRequest, error) {
@@ -224,8 +241,27 @@ type githubOpenClient struct {
 	client *http.Client
 }
 
+var allowedGitHubOpenHosts = map[string]bool{
+	"github.com":                       true,
+	"www.github.com":                   true,
+	"patch-diff.githubusercontent.com": true,
+	"raw.githubusercontent.com":        true,
+}
+
+func allowedGitHubOpenRedirect(req *http.Request) bool {
+	return req.URL.Scheme == "https" && req.URL.User == nil && req.URL.Port() == "" && allowedGitHubOpenHosts[req.URL.Hostname()]
+}
+
 func newGitHubOpenClient() *githubOpenClient {
-	return &githubOpenClient{client: &http.Client{Timeout: 45 * time.Second}}
+	return &githubOpenClient{client: &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("github redirect limit exceeded")
+		}
+		if !allowedGitHubOpenRedirect(req) {
+			return errors.New("github redirect left the allowed hosts")
+		}
+		return nil
+	}}}
 }
 
 func (c *githubOpenClient) get(ctx context.Context, requestURL string, maxBytes int64) ([]byte, error) {
