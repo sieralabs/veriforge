@@ -160,3 +160,7 @@ still caught.
 2026-12-14 06:00 WIB — [stack] — open review recording PR absorbed authenticated-capacity, refunded-rate-header, and validated-wait fixes — merge conflict resolution validated.
 2026-12-14 06:02 WIB — [stack] — SDK and MCP PR absorbed the recording and open API review fixes — merge conflict resolution validated.
 2026-12-14 06:03 WIB — [review-fix] — SDK and MCP documentation now matches the smaller-of open review wait semantics — documentation validation passed.
+2026-12-14 06:06 WIB — [review-fix] — durable capacity admission no longer evicts persisted reviews, invalid wait values are rejected before queueing, and public capacity reservation cannot capture same-named authenticated tenants — focused Go regression validation passed.
+2026-12-14 06:08 WIB — [stack] — public review page PR absorbed durable-capacity, pre-queue wait validation, and authenticated-tenant capacity fixes — merge conflict resolution validated.
+2026-12-14 06:10 WIB — [stack] — open review recording PR absorbed durable-capacity, pre-queue wait validation, and authenticated-tenant capacity fixes — merge conflict resolution validated.
+2026-12-14 06:12 WIB — [stack] — SDK and MCP PR absorbed durable-capacity, pre-queue wait validation, authenticated-tenant capacity, and recording fixes — merge conflict resolution validated.
