@@ -65,6 +65,10 @@ comma-separated IPs, CIDRs, and the token `localhost`; matching clients bypass
 the public limiter and receive `rate_limit.unlimited: true`. When unset it
 contains `159.89.197.202,localhost`. Invalid entries are ignored. The limiter
 is process-local, as the rest of the platform lifecycle currently is.
+Independently of admission control, input preparation uses a small bounded
+worker pool (`VERIFORGE_OPEN_PREPARATION_CONCURRENCY`, default four, maximum
+32) so concurrent public GitHub downloads cannot exhaust memory; saturation
+returns retryable `503` responses rather than queueing unbounded work.
 
 Submitted excerpts are analyzed by the deployment's configured reviewer backend
 so the service can produce findings. Callers must not paste secrets or code
