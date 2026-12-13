@@ -66,6 +66,12 @@ the public limiter and receive `rate_limit.unlimited: true`. When unset it
 contains `159.89.197.202,localhost`. Invalid entries are ignored. The limiter
 is process-local, as the rest of the platform lifecycle currently is.
 
+Submitted excerpts are analyzed by the deployment's configured reviewer backend
+so the service can produce findings. Callers must not paste secrets or code
+they are not authorized to submit for review; the open endpoint cannot verify
+source ownership or transfer approval. Public pull-request input is fetched
+only from public GitHub locations, while pasted diffs are caller-supplied.
+
 For a public GitHub pull request URL the platform resolves the head SHA from
 GitHub's public upload-pack refs endpoint, downloads the public `.diff`, and
 fetches changed text files from `raw.githubusercontent.com` at that head. It

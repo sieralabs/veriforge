@@ -1224,7 +1224,17 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", err.Error())
 			return
 		}
-		result, _, err := s.orchestrator.SubmitOwnedDeterministic(job, idempotencyKey, openReviewTenant, openReviewJobMetadata{Truncated: input.truncated, Warnings: append([]string(nil), input.warnings...)})
+		wait := true
+		if request.Wait != nil {
+			wait = *request.Wait
+		}
+		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: append([]string(nil), input.warnings...)}
+		submit := s.orchestrator.SubmitOwnedDeterministic
+		if wait {
+			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPin
+			defer s.orchestrator.unpinJobForWait(scopedJobID(job.JobID, openReviewTenant))
+		}
+		result, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
 		if err == nil {
 			s.recorder.recordSubmission(s.admittedInput(job.JobID, input), job, result)
 		}
@@ -1235,10 +1245,6 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			}
 			writeError(w, http.StatusServiceUnavailable, "review_unavailable", "review could not be durably queued")
 			return
-		}
-		wait := true
-		if request.Wait != nil {
-			wait = *request.Wait
 		}
 		waitTimeout := s.waitTimeout
 		if request.WaitSeconds > 0 {

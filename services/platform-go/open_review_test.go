@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -220,6 +221,85 @@ func TestOpenInputMetadataSurvivesDurableRestore(t *testing.T) {
 	restored, ok := recovered.openInputMetadata(scopedJobID(job.JobID, openReviewTenant))
 	if !ok || !restored.Truncated || len(restored.Warnings) != len(metadata.Warnings) || restored.Warnings[0] != metadata.Warnings[0] {
 		t.Fatalf("restored metadata = %#v, %v", restored, ok)
+	}
+}
+
+func TestWaitPinPreventsCapacityEviction(t *testing.T) {
+	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
+	first := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(first, "open:first", openReviewTenant); err != nil || duplicate {
+		t.Fatalf("first submit duplicate=%v err=%v", duplicate, err)
+	}
+	scopedID := scopedJobID(first.JobID, openReviewTenant)
+	orchestrator.mu.RLock()
+	pins := orchestrator.jobs[scopedID].waitPins
+	orchestrator.mu.RUnlock()
+	if pins != 1 {
+		t.Fatalf("first admission wait pins = %d", pins)
+	}
+	_, generation, err := orchestrator.ClaimOwned(first.JobID, openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := orchestrator.CompleteOwned(first.JobID, openReviewTenant, generation); err != nil {
+		t.Fatal(err)
+	}
+	second := first
+	second.JobID = "open-aaaaaaaaaaaaaaaaaaaaaaaa"
+	second.Contents = ReviewContents{{Path: "b.go", Content: "two"}}
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(second, "open:second", openReviewTenant); err == nil {
+		t.Fatal("capacity admission unexpectedly evicted the pinned result")
+	}
+	orchestrator.unpinJobForWait(scopedID)
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(second, "open:second", openReviewTenant); err != nil || duplicate {
+		t.Fatalf("second submit after unpin duplicate=%v err=%v", duplicate, err)
+	}
+	if _, _, _, ok := orchestrator.snapshotOwned(first.JobID, openReviewTenant); ok {
+		t.Fatal("unpinned first result was not evicted at capacity")
+	}
+}
+
+func TestOpenInputMetadataSurvivesSchema3Migration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	orchestrator, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, path, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	metadata := openReviewJobMetadata{Truncated: true, Warnings: []string{"used diff excerpts for a.go"}}
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant, metadata); err != nil || duplicate {
+		t.Fatalf("submit duplicate=%v err=%v", duplicate, err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot map[string]any
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	snapshot["schema_version"] = float64(3)
+	data, err = json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, path, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, ok := recovered.openInputMetadata(scopedJobID(job.JobID, openReviewTenant))
+	if !ok || !restored.Truncated || len(restored.Warnings) != 1 || restored.Warnings[0] != metadata.Warnings[0] {
+		t.Fatalf("migrated metadata = %#v, %v", restored, ok)
+	}
+	migrated, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(migrated), `"schema_version": 4`) {
+		t.Fatalf("schema 3 snapshot was not migrated to schema 4: %s", migrated)
 	}
 }
 

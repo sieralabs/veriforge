@@ -1351,14 +1351,14 @@ func TestPersistentLoadsSchemaOneSnapshotWithContents(t *testing.T) {
 	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
 		t.Fatalf("schema-1 contents lost on load: %#v ok=%v", stored.Contents, ok)
 	}
-	// The load migrates the snapshot to schema 3 with an independent
+	// The load migrates the snapshot to schema 4 with an independent
 	// contents entry.
 	snapshot, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(snapshot), `"schema_version": 3`) {
-		t.Fatalf("snapshot not migrated to schema 3: %s", snapshot)
+	if !strings.Contains(string(snapshot), `"schema_version": 4`) {
+		t.Fatalf("snapshot not migrated to schema 4: %s", snapshot)
 	}
 	if !strings.Contains(string(snapshot), `"has_contents": true`) {
 		t.Fatalf("migrated snapshot missing has_contents: %s", snapshot)
