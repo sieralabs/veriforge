@@ -215,93 +215,6 @@ func writeOpenRecordingAtomic(path string, record openReviewRecording) error {
 	return syncDirectory(filepath.Dir(path))
 }
 
-type openRecordingEvictions struct {
-	JobIDs []string `json:"job_ids"`
-}
-
-func (r *openReviewRecorder) evictionsPath() string {
-	return filepath.Join(r.dir, ".evicted.json")
-}
-
-func (r *openReviewRecorder) evictedLocked() map[string]bool {
-	body, err := os.ReadFile(r.evictionsPath())
-	if err != nil {
-		return map[string]bool{}
-	}
-	var evictions openRecordingEvictions
-	if err := json.Unmarshal(body, &evictions); err != nil {
-		return map[string]bool{}
-	}
-	set := make(map[string]bool, len(evictions.JobIDs))
-	for _, jobID := range evictions.JobIDs {
-		set[jobID] = true
-	}
-	return set
-}
-
-func (r *openReviewRecorder) writeEvictedLocked(set map[string]bool) error {
-	ids := make([]string, 0, len(set))
-	for jobID := range set {
-		ids = append(ids, jobID)
-	}
-	sort.Strings(ids)
-	if len(ids) > r.maxFiles {
-		ids = ids[len(ids)-r.maxFiles:]
-	}
-	body, err := json.Marshal(openRecordingEvictions{JobIDs: ids})
-	if err != nil {
-		return err
-	}
-	path := r.evictionsPath()
-	temp, err := os.CreateTemp(r.dir, ".open-review-evictions-*.tmp")
-	if err != nil {
-		return err
-	}
-	tempPath := temp.Name()
-	defer os.Remove(tempPath)
-	if err := temp.Chmod(0o600); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if _, err := temp.Write(body); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Sync(); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tempPath, path); err != nil {
-		return err
-	}
-	return syncDirectory(r.dir)
-}
-
-func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
-	if len(jobIDs) == 0 {
-		return nil
-	}
-	set := r.evictedLocked()
-	for _, jobID := range jobIDs {
-		set[jobID] = true
-	}
-	return r.writeEvictedLocked(set)
-}
-
-func (r *openReviewRecorder) clearEvictedLocked(jobID string) {
-	set := r.evictedLocked()
-	if !set[jobID] {
-		return
-	}
-	delete(set, jobID)
-	if err := r.writeEvictedLocked(set); err != nil {
-		log.Printf("veriforge platform: could not update recording eviction index: %s", sanitizeForLog(err.Error()))
-	}
-}
-
 type openRecordingFileInfo struct {
 	path    string
 	size    int64
@@ -340,26 +253,17 @@ func (r *openReviewRecorder) enforceQuotaLocked() error {
 		}
 		return files[i].modTime.Before(files[j].modTime)
 	})
-	victims := []openRecordingFileInfo{}
+	removed := false
 	for len(files) > 0 && (total > r.maxTotalBytes || len(files) > r.maxFiles) {
 		oldest := files[0]
 		files = files[1:]
-		victims = append(victims, oldest)
+		if err := os.Remove(oldest.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("evict open review recording: %w", err)
+		}
+		removed = true
 		total -= oldest.size
 	}
-	if len(victims) > 0 {
-		evicted := make([]string, 0, len(victims))
-		for _, victim := range victims {
-			evicted = append(evicted, strings.TrimSuffix(filepath.Base(victim.path), ".json"))
-		}
-		if err := r.markEvictedLocked(evicted); err != nil {
-			return fmt.Errorf("record open review eviction index: %w", err)
-		}
-		for _, victim := range victims {
-			if err := os.Remove(victim.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("evict open review recording: %w", err)
-			}
-		}
+	if removed {
 		return syncDirectory(r.dir)
 	}
 	return nil
@@ -386,7 +290,6 @@ func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, mutate 
 			return false, nil
 		}
 		record = openReviewRecording{Version: openRecordingVersion, JobID: jobID, Findings: []ReviewFinding{}, ComparatorComments: []openComparatorComment{}, ComparatorFetch: openComparatorFetch{Status: comparatorFetchPending}, SubmittedAt: r.clock().UTC()}
-		r.clearEvictedLocked(jobID)
 	}
 	mutate(&record)
 	record.UpdatedAt = r.clock().UTC()
@@ -417,12 +320,9 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 	for _, snapshot := range o.terminalSnapshotsForTenant(openReviewTenant) {
 		record, exists, err := r.snapshot(snapshot.job.JobID)
 		if err == nil && !exists {
-			r.writeMu.Lock()
-			evicted := r.evictedLocked()[snapshot.job.JobID]
-			r.writeMu.Unlock()
-			if evicted {
-				continue
-			}
+			// A missing record can mean intentional quota eviction. Startup
+			// recovery rebuilds partial recordings, never absent ones.
+			continue
 		}
 		complete := err == nil && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch.Status)
 		if complete {
