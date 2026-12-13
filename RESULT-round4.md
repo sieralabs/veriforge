@@ -57,7 +57,7 @@ reviewer should not spend attention on them at all.
 
 | sample | line | finding | why it is not a bug |
 |--------|------|---------|---------------------|
-| single-close.ts | 25 | close promise assigned only after `sink.close()` runs, "reentrant or sync-throw double close" | the assignment is synchronous; the contract does not require reentrancy safety and the sink never calls back |
+| single-close.ts | 25 | close promise assigned only after `sink.close()` runs, "reentrant or sync-throw double close" | the assignment is synchronous for ordinary concurrent callers; caveat: a sink that synchronously reenters close() would double-close, and the fixture contract does not exclude callbacks, so this trap is clean only under a non-reentrant sink |
 | buffer-snapshot.ts | 19 | "unguarded chunk input before length and copy use" | `chunk` is typed `Buffer`; no unguarded runtime path exists under the contract |
 | metrics-parse.ts | 17, 18, 24 | non-string lines, `trim` outside try, whitespace-only name | `lines: string[]` is type-guaranteed; "non-empty" is exactly `length > 0`, trimming is not in the contract |
 | compact-list.ts | 26, 28 | null entry crashes, `delete` leaves holes in the caller's array | `CacheEntry[]` excludes null; the contract documents that the input array is consumed |
