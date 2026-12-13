@@ -167,6 +167,7 @@ type reviewRecord struct {
 	job               ReviewJob
 	findings          []ReviewFinding
 	state             JobState
+	createdAt         time.Time
 	attempts          int
 	fingerprint       string
 	generation        uint64
@@ -299,8 +300,10 @@ func (o *Orchestrator) notifyFinishListenersLocked(r *reviewRecord) {
 }
 
 type terminalJobSnapshot struct {
-	job    ReviewJob
-	result ReviewResult
+	job       ReviewJob
+	result    ReviewResult
+	createdAt time.Time
+	updatedAt time.Time
 }
 
 func (o *Orchestrator) terminalSnapshotsForTenant(tenant string) []terminalJobSnapshot {
@@ -311,7 +314,7 @@ func (o *Orchestrator) terminalSnapshotsForTenant(tenant string) []terminalJobSn
 		if o.owners[id] != tenant || (record.state != StateCompleted && record.state != StateFailed && record.state != StateCancelled) {
 			continue
 		}
-		snapshots = append(snapshots, terminalJobSnapshot{job: reviewJobForRecord(record), result: resultFor(record)})
+		snapshots = append(snapshots, terminalJobSnapshot{job: reviewJobForRecord(record), result: resultFor(record), createdAt: record.createdAt, updatedAt: record.updatedAt})
 	}
 	return snapshots
 }
@@ -476,10 +479,11 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 			return ReviewResult{}, false, err
 		}
 	}
-	r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(openInput), state: StateQueued, generation: o.nextGeneration, fingerprint: fingerprint, admissionID: o.nextAdmission}
+	admittedAt := o.now()
+	r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(openInput), state: StateQueued, createdAt: admittedAt, generation: o.nextGeneration, fingerprint: fingerprint, admissionID: o.nextAdmission}
 	o.nextGeneration++
 	o.nextAdmission++
-	r.updatedAt = o.now()
+	r.updatedAt = admittedAt
 	o.jobs[storageID] = r
 	if tenant != "" {
 		o.owners[storageID] = tenant

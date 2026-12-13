@@ -49,6 +49,7 @@ type reviewRecordDTO struct {
 	// records written before this field existed; those derive a
 	// stable value from their fingerprint and generation at load.
 	AdmissionID uint64    `json:"admission_id,omitempty"`
+	CreatedAt   time.Time `json:"created_at,omitempty"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	// ModelStatus persists the AI model_status recorded at completion.
 	ModelStatus string `json:"model_status,omitempty"`
@@ -287,7 +288,11 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		} else {
 			job.Contents = nil
 		}
-		r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(dto.OpenInput), findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, model: dto.Model, admissionID: admissionID}
+		createdAt := dto.CreatedAt
+		if createdAt.IsZero() {
+			createdAt = dto.UpdatedAt
+		}
+		r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(dto.OpenInput), findings: cloneFindings(dto.Findings), state: dto.State, createdAt: createdAt, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, model: dto.Model, admissionID: admissionID}
 		if r.state == StateRunning {
 			r.state = StateQueued
 			r.generation++
@@ -447,7 +452,7 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator) error {
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
 	for id, r := range o.jobs {
 		hasContents := len(r.job.Contents) > 0
-		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), OpenInput: cloneOpenReviewJobMetadata(r.openInput), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, Model: r.model, HasContents: hasContents}
+		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), OpenInput: cloneOpenReviewJobMetadata(r.openInput), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, CreatedAt: r.createdAt, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, Model: r.model, HasContents: hasContents}
 	}
 	for key, id := range o.idempotency {
 		if _, ok := o.jobs[id]; ok {
