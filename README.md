@@ -66,7 +66,8 @@ source text — all behind versioned JSON contracts.
 - **Offers one-link open public PR review.** `/review` accepts a pasted public
   GitHub pull request URL without accounts, signup, or API keys. Agents can
   call `POST /v1/open/reviews` with the same URL or a unified diff. Abuse
-  protection is per-IP rate limiting only. See
+  protection is per-IP rate limiting only, with a configurable IP/CIDR
+  allowlist (`VERIFORGE_RATE_LIMIT_ALLOWLIST`) for owner infrastructure. See
   [docs/api.md](docs/api.md#open-public-review).
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo

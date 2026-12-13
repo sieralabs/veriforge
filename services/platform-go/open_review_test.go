@@ -3,11 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 const openTestDiff = `diff --git a/foo bar.go b/foo bar.go
@@ -176,6 +179,45 @@ func TestDeterministicOpenSubmissionReplaysChangedFetchedContents(t *testing.T) 
 	}
 }
 
+func TestDeterministicOpenSubmissionRetainsOriginalInputMetadata(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	original := openReviewJobMetadata{Truncated: true, Warnings: []string{"original input was truncated"}}
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant, original); err != nil || duplicate {
+		t.Fatalf("first submit duplicate=%v err=%v", duplicate, err)
+	}
+	reFetched := job
+	reFetched.Contents = ReviewContents{{Path: "a.go", Content: "fuller content"}}
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(reFetched, "open:test", openReviewTenant, openReviewJobMetadata{}); err != nil || !duplicate {
+		t.Fatalf("deterministic replay duplicate=%v err=%v", duplicate, err)
+	}
+	metadata, ok := orchestrator.openInputMetadata(scopedJobID(job.JobID, openReviewTenant))
+	if !ok || !metadata.Truncated || len(metadata.Warnings) != 1 || metadata.Warnings[0] != original.Warnings[0] {
+		t.Fatalf("original input metadata was not retained: %#v, %v", metadata, ok)
+	}
+}
+
+func TestOpenInputMetadataSurvivesDurableRestore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	orchestrator, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, path, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	metadata := openReviewJobMetadata{Truncated: true, Warnings: []string{"original input was truncated"}}
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant, metadata); err != nil || duplicate {
+		t.Fatalf("submit duplicate=%v err=%v", duplicate, err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, path, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, ok := recovered.openInputMetadata(scopedJobID(job.JobID, openReviewTenant))
+	if !ok || !restored.Truncated || len(restored.Warnings) != 1 || restored.Warnings[0] != metadata.Warnings[0] {
+		t.Fatalf("restored metadata = %#v, %v", restored, ok)
+	}
+}
+
 func TestParseUnifiedDiffAcceptsQuotedGitPaths(t *testing.T) {
 	diff := "diff --git \"a/foo bar.go\" \"b/foo bar.go\"\nindex 1111111..2222222 100644\n--- \"a/foo bar.go\"\n+++ \"b/foo bar.go\"\n@@ -1 +1 @@\n-println(\"old\")\n+println(\"new\")\n"
 	files := parseUnifiedDiff(diff)
@@ -199,6 +241,145 @@ func TestParseUnifiedDiffAcceptsPlainPatchHeaders(t *testing.T) {
 	}
 	if len(input.contents) != 1 || !strings.Contains(input.contents[0].Content, "new()") {
 		t.Fatalf("plain patch input missing content: %#v", input.contents)
+	}
+}
+
+func TestParseUnifiedDiffAcceptsMultiplePlainPatchFiles(t *testing.T) {
+	diff := "--- a/first.go\n+++ b/first.go\n@@ -1 +1 @@\n-oldOne()\n+newOne()\n--- a/second.go\n+++ b/second.go\n@@ -1 +1 @@\n-oldTwo()\n+newTwo()\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 2 {
+		t.Fatalf("plain patch file count = %d: %#v", len(files), files)
+	}
+	if files[0].newPath != "first.go" || files[1].newPath != "second.go" {
+		t.Fatalf("plain patch files were not split: %#v", files)
+	}
+	if !strings.Contains(postimageContent(files[1]), "newTwo()") {
+		t.Fatalf("second postimage missing content: %#v", files[1])
+	}
+}
+
+func TestParseUnifiedDiffUnquotesRenameMetadata(t *testing.T) {
+	diff := "diff --git a/old.go \"b/caf\\303\\251.go\"\nsimilarity index 90%\nrename from old.go\nrename to \"caf\\303\\251.go\"\n--- a/old.go\n+++ \"b/caf\\303\\251.go\"\n@@ -1 +1 @@\n-old()\n+new()\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].newPath != "café.go" {
+		t.Fatalf("quoted rename path was not decoded: %#v", files)
+	}
+}
+
+func TestDiffContentsTruncatesByCharactersNotBytes(t *testing.T) {
+	content := strings.Repeat("\U0001F600", maxReviewContentChars+1)
+	diff := "--- a/unicode.go\n+++ b/unicode.go\n@@ -0,0 +1 @@\n+" + content + "\n"
+	contents, warnings, truncated := diffContents(parseUnifiedDiff(diff))
+	if !truncated || len(warnings) == 0 {
+		t.Fatalf("unicode input was not marked truncated: %v %#v", truncated, warnings)
+	}
+	if len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != maxReviewContentChars {
+		t.Fatalf("unexpected unicode truncation: %#v", contents)
+	}
+}
+
+type openRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f openRoundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
+
+func openTestResponse(body string) *http.Response {
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}
+}
+
+func openTestRefs(sha string, number int) string {
+	return "001e# service=git-upload-pack\n0000\n003f" + sha + fmt.Sprintf(" refs/pull/%d/head\n", number)
+}
+
+func TestPullInputRetriesWhenHeadMovesDuringPreparation(t *testing.T) {
+	firstSHA := strings.Repeat("1", 40)
+	secondSHA := strings.Repeat("2", 40)
+	headCalls := 0
+	rawSHAs := []string{}
+	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(request.URL.Path, "/info/refs"):
+			headCalls++
+			sha := firstSHA
+			if headCalls > 1 {
+				sha = secondSHA
+			}
+			return openTestResponse(openTestRefs(sha, 7)), nil
+		case strings.HasSuffix(request.URL.Path, ".diff"):
+			return openTestResponse("--- a/a.go\n+++ b/a.go\n@@ -0,0 +1 @@\n+new()\n"), nil
+		case request.URL.Host == "raw.githubusercontent.com":
+			rawSHAs = append(rawSHAs, strings.Split(request.URL.Path, "/")[3])
+			return openTestResponse("new()\n"), nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+		}
+	})}}
+	input, err := client.inputFromPullRequest(t.Context(), openPullRequest{Owner: "o", Repo: "r", Full: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7"}, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input.commitSHA != secondSHA || len(rawSHAs) != 1 || rawSHAs[0] != secondSHA {
+		t.Fatalf("input was not prepared at one stable head: sha=%q raw=%#v", input.commitSHA, rawSHAs)
+	}
+}
+
+func TestPullInputPreservesFallbackTruncationMetadata(t *testing.T) {
+	sha := strings.Repeat("3", 40)
+	content := strings.Repeat("x", maxReviewContentChars+1)
+	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(request.URL.Path, "/info/refs"):
+			return openTestResponse(openTestRefs(sha, 7)), nil
+		case strings.HasSuffix(request.URL.Path, ".diff"):
+			return openTestResponse("--- a/big.go\n+++ b/big.go\n@@ -0,0 +1 @@\n+" + content + "\n"), nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+		}
+	})}}
+	input, err := client.inputFromPullRequest(t.Context(), openPullRequest{Owner: "o", Repo: "r", Full: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7"}, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !input.truncated || len(input.contents) != 1 || utf8.RuneCountInString(input.contents[0].Content) != maxReviewContentChars {
+		t.Fatalf("fallback truncation was not preserved: truncated=%v contents=%#v", input.truncated, input.contents)
+	}
+	if len(input.warnings) == 0 {
+		t.Fatal("fallback truncation warning missing")
+	}
+}
+
+func TestOpenReviewStatusPreservesAdmittedInputMetadata(t *testing.T) {
+	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "10")
+	large := strings.Repeat("x", maxReviewContentChars+1)
+	diff := "--- a/large.go\n+++ b/large.go\n@@ -0,0 +1 @@\n+" + large + "\n"
+	handler := newHandler()
+	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, diff)
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var submitted openReviewResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &submitted); err != nil {
+		t.Fatal(err)
+	}
+	if !submitted.Truncated || len(submitted.Warnings) == 0 {
+		t.Fatalf("submission did not expose truncation metadata: %#v", submitted)
+	}
+	get := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+submitted.JobID, nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, get)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("poll status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var polled openReviewResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &polled); err != nil {
+		t.Fatal(err)
+	}
+	if !polled.Truncated || len(polled.Warnings) != len(submitted.Warnings) || polled.Warnings[0] != submitted.Warnings[0] {
+		t.Fatalf("polling did not preserve admitted metadata: submitted=%#v polled=%#v", submitted, polled)
 	}
 }
 
@@ -269,4 +450,62 @@ func TestOpenRateLimiterWindowExpires(t *testing.T) {
 	if !allowed || rate.Remaining != 0 {
 		t.Fatalf("window did not expire: allowed=%v rate=%#v", allowed, rate)
 	}
+}
+
+func TestOpenRateAllowlistParsesDefaultsAndCIDRs(t *testing.T) {
+	defaults := openRateAllowlistFromEnv()
+	for _, ip := range []string{"159.89.197.202", "127.0.0.1", "::1"} {
+		if !defaults.contains(ip) {
+			t.Fatalf("default allowlist does not contain %s", ip)
+		}
+	}
+	if defaults.contains("192.0.2.10") {
+		t.Fatal("default allowlist contains an unrelated address")
+	}
+
+	custom := parseIPAllowlist("192.0.2.0/24, 2001:db8::/32, localhost, invalid")
+	for _, ip := range []string{"192.0.2.10", "2001:db8::1", "127.0.0.1", "::1"} {
+		if !custom.contains(ip) {
+			t.Fatalf("custom allowlist does not contain %s", ip)
+		}
+	}
+	if custom.contains("192.0.3.10") || custom.contains("2001:db9::1") {
+		t.Fatal("custom allowlist matches outside its CIDRs")
+	}
+}
+
+func TestOpenReviewAllowlistedIPBypassesRateLimit(t *testing.T) {
+	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
+	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "192.0.2.10")
+	handler := newHandler()
+	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
+	for i := 0; i < 3; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+		req.RemoteAddr = "192.0.2.10:1234"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("allowlisted request %d status = %d, body = %s", i, rec.Code, rec.Body.String())
+		}
+		var response openReviewResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		if !response.RateLimit.Unlimited || response.RateLimit.Remaining != 1 {
+			t.Fatalf("unexpected allowlisted rate metadata: %#v", response.RateLimit)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+	req.RemoteAddr = "192.0.2.11:1234"
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("first unlisted request status = %d", rec.Code)
+	}
+	req = httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+	req.RemoteAddr = "192.0.2.11:1234"
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusTooManyRequests)
 }

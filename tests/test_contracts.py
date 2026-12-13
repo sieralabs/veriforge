@@ -59,6 +59,7 @@ class ContractTests(unittest.TestCase):
             ["queued", "running", "completed", "failed", "cancelled"],
         )
         self.assertFalse(result["properties"]["rate_limit"]["additionalProperties"])
+        self.assertEqual(result["properties"]["rate_limit"]["properties"]["unlimited"]["type"], "boolean")
 
     def test_eval_dataset_entry_contract_is_closed_and_labels_fixtures(self):
         schema = self.load("eval-dataset-entry.schema.json")

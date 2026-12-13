@@ -38,7 +38,8 @@
       "properties": {
         "limit": { "type": "integer", "minimum": 1 },
         "remaining": { "type": "integer", "minimum": 0 },
-        "reset_at": { "type": "string", "format": "date-time" }
+        "reset_at": { "type": "string", "format": "date-time" },
+        "unlimited": { "type": "boolean" }
       },
       "additionalProperties": false
     }

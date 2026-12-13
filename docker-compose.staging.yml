@@ -29,6 +29,10 @@ services:
       # topology where the platform itself is not host-published.
       VERIFORGE_OPEN_RATE_LIMIT_PER_IP: "${VERIFORGE_OPEN_RATE_LIMIT_PER_IP:-30}"
       VERIFORGE_OPEN_RATE_WINDOW: "${VERIFORGE_OPEN_RATE_WINDOW:-1h}"
+      # Owner/operator allowlist entries bypass only this public limiter.
+      # Set the comma-separated value in the droplet env to add the owner's
+      # current local IP or CIDR; no residential IP belongs in the repo.
+      VERIFORGE_RATE_LIMIT_ALLOWLIST: "${VERIFORGE_RATE_LIMIT_ALLOWLIST:-159.89.197.202,localhost}"
       VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT: "${VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT:-10m}"
       VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR: "true"
       VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-0}"

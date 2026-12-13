@@ -60,8 +60,11 @@ No bearer token, tenant header, account, API key, signup, or approval flow is
 used. Abuse protection is deliberately limited to a sliding per-IP rate limit:
 30 submissions per hour by default (`VERIFORGE_OPEN_RATE_LIMIT_PER_IP` and
 `VERIFORGE_OPEN_RATE_WINDOW`). Responses and the standard `RateLimit-*`
-headers carry the remaining budget. The limiter is process-local, as the rest
-of the platform lifecycle currently is.
+headers carry the remaining budget. `VERIFORGE_RATE_LIMIT_ALLOWLIST` accepts
+comma-separated IPs, CIDRs, and the token `localhost`; matching clients bypass
+the public limiter and receive `rate_limit.unlimited: true`. When unset it
+contains `159.89.197.202,localhost`. Invalid entries are ignored. The limiter
+is process-local, as the rest of the platform lifecycle currently is.
 
 For a public GitHub pull request URL the platform resolves the head SHA from
 GitHub's public upload-pack refs endpoint, downloads the public `.diff`, and
