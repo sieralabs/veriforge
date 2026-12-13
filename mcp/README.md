@@ -52,4 +52,14 @@ node mcp/dist/index.js
 Review submission accepts `mode` (`review`, `security`, or `qa`), `wait`, and
 `wait_seconds`. Submissions default to `wait: false` so agents receive a job ID
 for explicit polling; set `wait: true` only in runtimes with a longer tool
-deadline.
+deadline. Open-review recording lets polling return terminal recorded results
+after the platform's short in-memory lifecycle entry has been evicted, subject
+to the recording retention budget.
+
+## Deployment note
+
+Run the stdio server in the agent's own environment. If it is instead run as a
+shared long-lived process on allowlisted owner infrastructure, every agent using
+that process shares the infrastructure's unlimited open-review rate identity;
+use a non-allowlisted host when per-client-IP rate limiting must distinguish
+callers.

@@ -25,7 +25,7 @@ if (result.status !== "completed" && result.status !== "failed" && result.status
 
 `submitDiffReview(diff, options)` accepts a unified diff instead of a pull
 request URL. `wait: false` returns quickly with `202 Accepted` semantics; poll
-`getOpenReview(job_id)` until the status is terminal.
+`getOpenReview(job_id)` until the status is terminal. When open-review recording is enabled, terminal results remain available through polling after short-lived in-memory lifecycle entries are evicted, subject to the recording retention budget.
 
 The default base URL is the staging dashboard listener on the Veriforge host.
 Set `VERIFORGE_BASE_URL` (or pass `baseUrl`) when calling from another machine.
