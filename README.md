@@ -65,7 +65,9 @@ source text — all behind versioned JSON contracts.
   [docs/github-webhooks.md](docs/github-webhooks.md).
 - **Offers open public PR review.** `POST /v1/open/reviews` accepts a public
   GitHub pull request URL or a unified diff without accounts, signup, or API
-  keys. Abuse protection is per-IP rate limiting only. See
+  keys. Abuse protection is per-IP rate limiting only, with a configurable
+  IP/CIDR allowlist (`VERIFORGE_RATE_LIMIT_ALLOWLIST`) for owner infrastructure.
+  See
   [docs/api.md](docs/api.md#open-public-review).
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo

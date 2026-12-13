@@ -106,3 +106,5 @@ still caught.
   `_SYSTEM_PROMPT`.
 
 2026-12-14 02:20 WIB — [implementation] — open public review API accepts a GitHub pull request URL or unified diff without credentials, with per-IP sliding-window admission and fixed-host GitHub retrieval — implemented with focused Go and contract coverage.
+
+2026-12-14 03:18 WIB — [fix] — open review API added owner IP/CIDR allowlist, durable admitted-input metadata, stable-head pull preparation, character-safe truncation, multi-file diff parsing, and runtime nginx upstream resolution — local Go, race, Python contract, and nginx replacement validation passed.
