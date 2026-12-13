@@ -90,6 +90,7 @@ func TestOpenClientIPResistsDirectSpoofingAndSupportsTrustedProxyCount(t *testin
 
 func TestOpenReviewRateLimitIsPerIP(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "2")
+	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "203.0.113.1")
 	t.Setenv("VERIFORGE_OPEN_RATE_WINDOW", "1m")
 	handler := newHandler()
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
@@ -473,6 +474,7 @@ func TestOpenRateLimiterWindowExpires(t *testing.T) {
 }
 
 func TestOpenRateAllowlistParsesDefaultsAndCIDRs(t *testing.T) {
+	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "")
 	defaults := openRateAllowlistFromEnv()
 	for _, ip := range []string{"159.89.197.202", "127.0.0.1", "::1"} {
 		if !defaults.contains(ip) {
@@ -483,13 +485,13 @@ func TestOpenRateAllowlistParsesDefaultsAndCIDRs(t *testing.T) {
 		t.Fatal("default allowlist contains an unrelated address")
 	}
 
-	custom := parseIPAllowlist("192.0.2.0/24, 2001:db8::/32, localhost, invalid")
-	for _, ip := range []string{"192.0.2.10", "2001:db8::1", "127.0.0.1", "::1"} {
+	custom := parseIPAllowlist("192.0.2.0/24, ::ffff:198.51.100.0/120, 2001:db8::/32, localhost, invalid")
+	for _, ip := range []string{"192.0.2.10", "198.51.100.10", "2001:db8::1", "127.0.0.1", "::1"} {
 		if !custom.contains(ip) {
 			t.Fatalf("custom allowlist does not contain %s", ip)
 		}
 	}
-	if custom.contains("192.0.3.10") || custom.contains("2001:db9::1") {
+	if custom.contains("192.0.3.10") || custom.contains("198.51.101.10") || custom.contains("2001:db9::1") {
 		t.Fatal("custom allowlist matches outside its CIDRs")
 	}
 }

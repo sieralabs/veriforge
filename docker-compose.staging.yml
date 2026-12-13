@@ -35,7 +35,10 @@ services:
       VERIFORGE_RATE_LIMIT_ALLOWLIST: "${VERIFORGE_RATE_LIMIT_ALLOWLIST:-159.89.197.202,localhost}"
       VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT: "${VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT:-10m}"
       VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR: "true"
-      VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-0}"
+      # The loopback-only dashboard is expected behind one trusted host/TLS
+      # proxy for public access. Set this to the exact trusted hop count;
+      # a higher value can trust client-supplied forwarding entries.
+      VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-1}"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     expose: ["8080"]

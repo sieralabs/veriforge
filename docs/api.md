@@ -95,8 +95,11 @@ In the staging Compose topology the dashboard nginx service proxies only
 `X-Forwarded-For`. The platform trusts that chain only because Compose does
 not host-publish the platform port; it selects the caller from the right side
 of the chain, with `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` identifying any TLS
-proxies in front of the dashboard. Authenticated `/v1/reviews` routes are not
-proxied by the dashboard.
+proxies in front of the dashboard. Staging defaults that count to one because
+the loopback-only dashboard is expected to sit behind one host/TLS proxy for
+public access; set it to the exact trusted hop count and never higher, or
+client-supplied forwarding entries can be trusted. Authenticated `/v1/reviews`
+routes are not proxied by the dashboard.
 
 ## Review job contract
 

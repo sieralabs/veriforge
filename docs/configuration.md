@@ -61,7 +61,7 @@ internal networks.
 | `VERIFORGE_RATE_LIMIT_ALLOWLIST` | No | `159.89.197.202,localhost` | Comma-separated IPs/CIDRs (plus the `localhost` token) with unlimited open-review access; invalid entries are ignored |
 | `VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT` | No | `10m` | Default synchronous wait for one open review, capped at `15m` |
 | `VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR` | No | `false` | Trust the `X-Forwarded-For` chain for open rate limiting; Compose sets this only because the platform port is not host-published |
-| `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` | No | `0` | Number of trusted proxies in front of the dashboard nginx; the client address is selected from the right side of the `X-Forwarded-For` chain after skipping those proxy entries |
+| `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` | No | `0` locally, `1` in staging Compose | Number of trusted proxies in front of the dashboard nginx; the client address is selected from the right side of the `X-Forwarded-For` chain after skipping those proxy entries. Staging assumes one trusted host/TLS proxy because the dashboard itself is loopback-only; increase this only when additional trusted proxies append entries, and never beyond the actual trusted hop count |
 
 `VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
 token to one principal, tenant, and repository:
