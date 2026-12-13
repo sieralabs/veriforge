@@ -242,8 +242,10 @@ full field list, and the gateway examples are in the
 `npm run dev` in `apps/dashboard` starts the Vite dev server on port 5173.
 The public one-link review page is `/review`: paste a public GitHub pull
 request URL, submit it, and keep the page open while the same-origin
-`/v1/open/reviews` API is polled. It does not use the operator adapter or any
-credential state.
+`/v1/open/reviews` API is polled. In development, Vite proxies `/v1/open/*`
+to the local platform on `127.0.0.1:8080` unless
+`VITE_VERIFORGE_OPEN_REVIEW_PROXY_TARGET` overrides that target. The page does
+not use the operator adapter or any credential state.
 
 By default the operator dashboard uses its built-in demo adapter
 (`demoJobs` in `apps/dashboard/src/adapter.ts`), which returns one completed
