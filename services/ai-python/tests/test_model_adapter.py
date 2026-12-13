@@ -75,6 +75,17 @@ def adapter_with(captured, payload=ENVELOPE):
 
 
 class ModelAdapterTests(unittest.TestCase):
+    def test_env_timeout_with_pasted_space_is_read_like_the_worker(self):
+        from model_adapter import ModelConfig
+
+        # The worker trims surrounding whitespace, including a pasted
+        # non-breaking space, so this service must read the same value
+        # instead of falling back and desynchronizing the budget.
+        config = ModelConfig.from_env(
+            {"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": "450\u00a0"}
+        )
+        self.assertEqual(config.timeout_seconds, 450.0)
+
     def test_non_ascii_env_timeout_falls_back_to_the_default(self):
         from model_adapter import DEFAULT_TIMEOUT_SECONDS, ModelConfig
 

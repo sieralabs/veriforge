@@ -152,14 +152,15 @@ _SYSTEM_PROMPT = (
     "documented invariant, or a Drop cleanup. Partial guards, checks on "
     "other values, locks on one side only, and validation after the use do "
     "not disprove a finding; uncertainty about code you cannot see stays "
-    "reportable. For a logic-bearing excerpt you cannot prove, return your "
-    "strongest suspicion unless visible evidence covers it; return an empty "
-    "list only when nothing is wrong or visible evidence disproves every "
-    "suspicion. Before reporting, trace the failure path on the lines "
+    "reportable. Before reporting, trace the failure path on the lines "
     "shown: a finding needs a concrete input, state, or interleaving "
     "that reaches the defective line; a suspicion with no named "
-    "trigger is not a finding, and an empty list is the correct "
-    "answer for correct code. Common safe idioms are not findings "
+    "trigger is not a finding. For a logic-bearing excerpt you cannot "
+    "prove, return your strongest suspicion at low severity only when "
+    "you can name that trigger and visible evidence does not cover it; "
+    "otherwise return an empty list, which is the correct answer for "
+    "correct code and whenever visible evidence disproves every "
+    "suspicion. Common safe idioms are not findings "
     "unless the shown contract makes them wrong: consuming a "
     "caller-supplied array the contract documents as consumed, a "
     "length pre-check before a constant-time comparison, one "
@@ -287,7 +288,10 @@ class ModelConfig:
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "ModelConfig":
         env = os.environ if environ is None else environ
-        timeout_raw = env.get("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "")
+        # Strip first: the worker trims surrounding whitespace (including a
+        # pasted non-breaking space) before parsing, so do the same here
+        # or the two sides of the budget would read different values.
+        timeout_raw = env.get("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "").strip()
         try:
             if timeout_raw and not timeout_raw.isascii():
                 # float() accepts Unicode decimal digits (a full-width "450"),
