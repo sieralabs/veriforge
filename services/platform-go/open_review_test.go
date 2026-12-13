@@ -56,6 +56,47 @@ func TestOpenReviewDiffRequiresNoCredentials(t *testing.T) {
 	}
 }
 
+func TestOpenReviewStatusFallsBackToRecordingAfterLifecycleEviction(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
+	service.recorder = recorder
+	if service.recorder == nil {
+		t.Fatal("recorder assignment failed")
+	}
+	input, job, _ := testRecordingInput()
+	completedAt := time.Date(2026, 1, 1, 0, 1, 0, 0, time.UTC)
+	record := openReviewRecording{Version: openRecordingVersion, JobID: job.JobID, Status: StateCompleted, Repository: input.repository, PullRequest: job.PullRequest, PullRequestURL: input.pullRequestURL, CommitSHA: input.commitSHA, Mode: input.mode, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "high", File: "main.go", Line: 1, Title: "stored finding", Validated: true}}, FilesReviewed: len(input.contents), Truncated: input.truncated, Warnings: input.warnings, ComparatorFetch: openComparatorFetch{Status: comparatorFetchNotApplicable}, SubmittedAt: completedAt.Add(-time.Minute), UpdatedAt: completedAt, CompletedAt: &completedAt}
+	body, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, exists, err := recorder.snapshot(job.JobID); err != nil || !exists {
+		t.Fatalf("test recording was not readable: exists=%v err=%v", exists, err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+job.JobID, nil)
+	req.SetPathValue("job_id", job.JobID)
+	rec := httptest.NewRecorder()
+	service.statusHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var response openReviewResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Status != StateCompleted || response.FilesReviewed != len(input.contents) || len(response.Findings) != 1 || !response.Truncated || len(response.Warnings) != 1 {
+		t.Fatalf("recorded status was not returned: %#v", response)
+	}
+}
+
 func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
 	service.preparationSlots = make(chan struct{}, 1)
