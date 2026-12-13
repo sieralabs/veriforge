@@ -509,8 +509,24 @@ func TestOpenReviewRecorderDoesNotRecreateEvictedRecording(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}})
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 1)
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("terminal update resurrected an evicted recording: %v", err)
+		t.Fatalf("comparator retry resurrected an evicted recording: %v", err)
+	}
+}
+
+func TestOpenReviewRecorderMergesTerminalOutcomeIntoLateSubmission(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{{Severity: "low", Title: "finding", Validated: true}}}
+	recorder.recordTerminal(job, completed)
+	recorder.recordSubmission(input, job, queued)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.Status != StateCompleted || len(record.Findings) != 1 || !record.Truncated || len(record.Warnings) != 1 {
+		t.Fatalf("late submission did not merge metadata with terminal outcome: %#v", record)
 	}
 }

@@ -371,7 +371,11 @@ func (r *openReviewRecorder) recordTerminalAttempt(job ReviewJob, result ReviewR
 	r.terminalMu.Lock()
 	defer r.terminalMu.Unlock()
 	now := r.clock().UTC()
-	exists, err := r.updateExisting(job.JobID, func(record *openReviewRecording) { mergeRecordingJob(record, job, result, now) })
+	// A fast worker can finish before the HTTP handler writes the submission
+	// snapshot, so the first terminal update may create the record. Retries are
+	// different: once their original record was evicted, recreating it would
+	// lose the admitted input metadata and can displace newer recordings.
+	exists, err := r.updateWithCreate(job.JobID, attempt == 0, func(record *openReviewRecording) { mergeRecordingJob(record, job, result, now) })
 	if err != nil {
 		log.Printf("veriforge platform: could not record terminal open review %s: %s", sanitizeJobIDForLog(job.JobID), sanitizeForLog(err.Error()))
 		return
