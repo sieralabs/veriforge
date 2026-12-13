@@ -188,7 +188,10 @@ sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.stag
 ```
 
 Put TLS and any reverse proxy in front of the dashboard before exposing
-staging beyond the local host.
+staging beyond the local host. The staging default
+`VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=1` matches exactly one trusted proxy that
+forwards the client address; set it to the real trusted hop count, never
+higher, when the ingress topology differs.
 
 ## Example: a review from submit to completion
 
