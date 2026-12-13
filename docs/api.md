@@ -90,7 +90,8 @@ curl -s -X POST http://127.0.0.1:8080/v1/open/reviews \
 In the staging Compose topology the dashboard nginx service proxies only
 `/v1/open/*` to the internal platform and sets `X-Forwarded-For`. The platform
 trusts that header only because Compose does not host-publish the platform
-port; authenticated `/v1/reviews` routes are not proxied by the dashboard.
+port; authenticated `/v1/reviews` routes are not proxied by the dashboard. The
+static `/review` page uses these same-origin routes directly.
 
 ## Review job contract
 

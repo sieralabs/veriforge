@@ -63,9 +63,10 @@ source text — all behind versioned JSON contracts.
   bind to a configured tenant/repository identity, and use the event plus a
   SHA-256 body digest for replay semantics. See
   [docs/github-webhooks.md](docs/github-webhooks.md).
-- **Offers open public PR review.** `POST /v1/open/reviews` accepts a public
-  GitHub pull request URL or a unified diff without accounts, signup, or API
-  keys. Abuse protection is per-IP rate limiting only. See
+- **Offers one-link open public PR review.** `/review` accepts a pasted public
+  GitHub pull request URL without accounts, signup, or API keys. Agents can
+  call `POST /v1/open/reviews` with the same URL or a unified diff. Abuse
+  protection is per-IP rate limiting only. See
   [docs/api.md](docs/api.md#open-public-review).
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo
@@ -239,7 +240,12 @@ full field list, and the gateway examples are in the
 ## Dashboard and demo
 
 `npm run dev` in `apps/dashboard` starts the Vite dev server on port 5173.
-By default the dashboard uses its built-in demo adapter
+The public one-link review page is `/review`: paste a public GitHub pull
+request URL, submit it, and keep the page open while the same-origin
+`/v1/open/reviews` API is polled. It does not use the operator adapter or any
+credential state.
+
+By default the operator dashboard uses its built-in demo adapter
 (`demoJobs` in `apps/dashboard/src/adapter.ts`), which returns one completed
 job — `rvw_8f31d2` for `sieralabs/veriforge` pull request 14 — so you can
 explore the queue, finding detail, logs, reproduction, and provenance views
@@ -251,7 +257,8 @@ point the dashboard at an HTTP backend that serves the
 `dashboard-adapter/v1` contract defined in `apps/dashboard/src/adapter.ts`.
 There is no public hosted demo of the operator queue; run the dashboard
 locally or use the staging host. In staging, the dashboard image is a static
-nginx host that proxies only the unauthenticated `/v1/open/*` review routes;
+nginx host that proxies only the unauthenticated `/v1/open/*` review routes,
+so `/review` works same-origin without build-time adapter configuration.
 Compose does not set the `VITE_*` variables, so the operator queue serves the
 demo adapter.
 
