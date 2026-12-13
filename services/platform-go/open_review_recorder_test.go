@@ -765,7 +765,7 @@ func TestOpenReviewRecorderRecoveryReplacesCompleteRecordingFromReusedAdmission(
 			if err := json.Unmarshal(body, &record); err != nil {
 				t.Fatal(err)
 			}
-			if record.AdmissionID == snapshots[0].job.admissionID && record.Model == "exact-model" && record.Truncated {
+			if record.AdmissionID == snapshots[0].job.admissionID && record.Model == "exact-model" && record.Truncated && comparatorCollectionFinished(record.ComparatorFetch) {
 				return
 			}
 		} else if !os.IsNotExist(err) {
