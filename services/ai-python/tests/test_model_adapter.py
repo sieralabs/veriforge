@@ -1,3 +1,8 @@
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import io
 import json
 import unittest
@@ -70,6 +75,25 @@ def adapter_with(captured, payload=ENVELOPE):
 
 
 class ModelAdapterTests(unittest.TestCase):
+    def test_env_timeout_with_pasted_space_is_read_like_the_worker(self):
+        from model_adapter import ModelConfig
+
+        # The worker trims surrounding whitespace, including a pasted
+        # non-breaking space, so this service must read the same value
+        # instead of falling back and desynchronizing the budget.
+        config = ModelConfig.from_env(
+            {"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": "450\u00a0"}
+        )
+        self.assertEqual(config.timeout_seconds, 450.0)
+
+    def test_non_ascii_env_timeout_falls_back_to_the_default(self):
+        from model_adapter import DEFAULT_TIMEOUT_SECONDS, ModelConfig
+
+        # The worker parses this value with Go's ASCII-only float grammar, so a
+        # full-width number must not mean something different in this service.
+        config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": "\uff14\uff15\uff10"})
+        self.assertEqual(config.timeout_seconds, DEFAULT_TIMEOUT_SECONDS)
+
     def test_disabled_without_api_key(self):
         self.assertIsNone(build_adapter_from_env({}))
         with self.assertRaises(ValueError):
@@ -435,11 +459,19 @@ class SystemPromptCoverageTests(unittest.TestCase):
         self.assertIn("logic-bearing", _SYSTEM_PROMPT)
         self.assertNotIn("report it anyway", _SYSTEM_PROMPT)
         self.assertNotIn("return at least one finding", _SYSTEM_PROMPT)
+    def test_prompt_requires_a_proven_failure_path(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        self.assertIn("trace the failure path", _SYSTEM_PROMPT)
+        self.assertIn("correct answer for correct code", _SYSTEM_PROMPT)
+        self.assertNotIn("name the most plausible defect", _SYSTEM_PROMPT)
 
     def test_prompt_stays_within_size_budget(self):
         from model_adapter import _SYSTEM_PROMPT
 
-        self.assertLess(len(_SYSTEM_PROMPT.split()), 1200)
+        # The precision (proven-failure-path) rules add about 60 words;
+        # keep a hard ceiling so the prompt cannot grow without review.
+        self.assertLess(len(_SYSTEM_PROMPT.split()), 1300)
 
 
 class ModelTimeoutConfigTests(unittest.TestCase):
