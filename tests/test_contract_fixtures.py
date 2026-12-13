@@ -46,7 +46,16 @@ class ContractFixtureTests(unittest.TestCase):
             "review-result.schema.json",
             {"job_id": "é", "status": "failed", "findings": []},
         )
-
+        validate_instance(
+            "review-result.schema.json",
+            {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "reviewed", "model": "muse-ember-1.1"},
+        )
+        self.assertFalse(
+            is_valid(
+                "review-result.schema.json",
+                {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "reviewed", "model": "x" * 129},
+            )
+        )
 
     def test_open_review_recording_schema_accepts_minimal_terminal_recording(self):
         validate_instance(
