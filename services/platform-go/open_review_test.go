@@ -56,6 +56,22 @@ func TestOpenReviewDiffRequiresNoCredentials(t *testing.T) {
 	}
 }
 
+func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
+	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
+	service.preparationSlots = make(chan struct{}, 1)
+	service.preparationSlots <- struct{}{}
+	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	service.submitHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "preparation_busy") {
+		t.Fatalf("missing preparation backpressure error: %s", rec.Body.String())
+	}
+}
+
 func TestOpenReviewRejectsInvalidShapes(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "10")
 	for name, body := range map[string]string{

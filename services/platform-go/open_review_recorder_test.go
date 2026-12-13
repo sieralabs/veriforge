@@ -557,7 +557,7 @@ func TestOpenReviewReplayPreservesAdmittedMetadataInRecording(t *testing.T) {
 		t.Fatal(err)
 	}
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
-	service := &openReviewService{orchestrator: orchestrator, github: github, limiter: newIPRateLimiter(10, time.Hour), allowlist: parseIPAllowlist(""), waitTimeout: time.Second, recorder: recorder}
+	service := &openReviewService{orchestrator: orchestrator, github: github, limiter: newIPRateLimiter(10, time.Hour), allowlist: parseIPAllowlist(""), waitTimeout: time.Second, recorder: recorder, preparationSlots: make(chan struct{}, 1)}
 	handler := service.submitHandler()
 	body := `{"pull_request_url":"https://github.com/o/r/pull/7","wait":false}`
 	post := func() openReviewResponse {
