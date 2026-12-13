@@ -403,7 +403,7 @@ func (r *openReviewRecorder) terminalLock(jobID string) *sync.Mutex {
 }
 
 func comparatorCollectionFinished(status string) bool {
-	return status != "" && status != comparatorFetchPending
+	return status == comparatorFetchSuccess || status == comparatorFetchNotApplicable
 }
 
 func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewResult, attempt int, create bool) {

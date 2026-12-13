@@ -733,3 +733,24 @@ func TestOpenReviewRecorderRecoveryRespectsQuotaEviction(t *testing.T) {
 		t.Fatalf("recovery resurrected an intentionally evicted recording: %v", err)
 	}
 }
+
+func TestOpenReviewTerminalReplayRetriesFailedComparatorFetch(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	requests := 0
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusTooManyRequests, Body: io.NopCloser(strings.NewReader(`{"message":"rate limited"}`)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}}
+	recorder.recordSubmission(input, job, queued)
+	recorder.recordTerminal(job, completed)
+	recorder.recordTerminal(job, completed)
+	if requests != 2 {
+		t.Fatalf("failed comparator fetch count = %d, want 2", requests)
+	}
+}
