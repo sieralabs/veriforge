@@ -70,7 +70,7 @@ test("diff submission posts the unified diff", async () => {
 
   await client.submitDiffReview("diff --git a/a.go b/a.go\n");
 
-  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff --git a/a.go b/a.go\n" });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff --git a/a.go b/a.go\n", wait: true, wait_seconds: 240 });
 });
 
 test("the default base URL is the loopback staging dashboard", async () => {

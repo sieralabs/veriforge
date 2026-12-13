@@ -60,6 +60,8 @@ to the recording retention budget.
 
 Run the stdio server in the agent's own environment. If it is instead run as a
 shared long-lived process on allowlisted owner infrastructure, every agent using
-that process shares the infrastructure's unlimited open-review rate identity;
-use a non-allowlisted host when per-client-IP rate limiting must distinguish
-callers.
+that process shares the infrastructure's unlimited open-review rate identity.
+A non-allowlisted host still gives all agents using one shared MCP process a
+single per-IP rate bucket; it does not distinguish those callers. Use separate
+egress identities or a caller-aware limiter when each agent needs its own
+allowance.

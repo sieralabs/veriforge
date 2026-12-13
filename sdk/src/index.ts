@@ -1,6 +1,8 @@
 const DEFAULT_BASE_URL = "http://127.0.0.1:8088";
 const MAX_SERVER_WAIT_SECONDS = 900;
 const SUBMISSION_TIMEOUT_MARGIN_MS = 120_000;
+const MAX_NATIVE_FETCH_WAIT_SECONDS = 240;
+const POLL_INTERVAL_MS = 3_000;
 const pullRequestUrlPattern = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/[1-9][0-9]*$/;
 const openJobPattern = /^open-[0-9a-f]{24}$/;
 
@@ -121,12 +123,30 @@ export class VeriforgeClient {
   }
 
   private async submitReview(body: Record<string, unknown>, options: SubmitReviewOptions): Promise<OpenReviewResult> {
-    const waitMs = options.wait === false ? 0 : (options.waitSeconds ?? MAX_SERVER_WAIT_SECONDS) * 1000;
-    return this.request<OpenReviewResult>("/v1/open/reviews", {
+    const waitSeconds = options.waitSeconds ?? MAX_SERVER_WAIT_SECONDS;
+    const serverWaitSeconds = Math.min(waitSeconds, MAX_NATIVE_FETCH_WAIT_SECONDS);
+    const submissionBody = { ...body };
+    if (options.wait !== false) {
+      submissionBody.wait = options.wait ?? true;
+      submissionBody.wait_seconds = serverWaitSeconds;
+    }
+    const waitMs = options.wait === false ? 0 : serverWaitSeconds * 1000;
+    let result = await this.request<OpenReviewResult>("/v1/open/reviews", {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify(submissionBody),
       signal: AbortSignal.timeout(waitMs + SUBMISSION_TIMEOUT_MARGIN_MS),
     });
+    if (options.wait === false || isTerminalStatus(result.status)) {
+      return result;
+    }
+    const deadline = Date.now() + waitSeconds * 1000;
+    while (!isTerminalStatus(result.status) && Date.now() < deadline) {
+      await sleep(Math.min(POLL_INTERVAL_MS, Math.max(0, deadline - Date.now())));
+      result = await this.request<OpenReviewResult>(`/v1/open/reviews/${encodeURIComponent(result.job_id)}`, {
+        signal: AbortSignal.timeout(30_000),
+      });
+    }
+    return result;
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -147,6 +167,14 @@ export class VeriforgeClient {
     }
     return body as T;
   }
+}
+
+function isTerminalStatus(status: ReviewStatus): boolean {
+  return status === "completed" || status === "failed" || status === "cancelled";
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isLoopbackHostname(hostname: string): boolean {
