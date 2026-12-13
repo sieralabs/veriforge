@@ -84,11 +84,19 @@ func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 }
 
 func TestOpenReviewRejectsWaitSecondsAboveSchemaLimit(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newOpenReviewService(orchestrator)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false,"wait_seconds":901}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
-	newHandler().ServeHTTP(rec, req)
+	service.submitHandler()(rec, req)
 	assertErrorResponse(t, rec, http.StatusBadRequest)
+	orchestrator.mu.RLock()
+	queued := len(orchestrator.jobs)
+	orchestrator.mu.RUnlock()
+	if queued != 0 {
+		t.Fatalf("rejected wait_seconds queued %d reviews", queued)
+	}
 }
 
 func TestOpenReviewCapacityReservesAuthenticatedLifecycleSlots(t *testing.T) {

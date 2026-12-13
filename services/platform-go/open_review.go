@@ -1278,6 +1278,10 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", "open review request is invalid")
 			return
 		}
+		if request.WaitSeconds < 0 || request.WaitSeconds > int(maxOpenReviewWait/time.Second) {
+			writeError(w, http.StatusBadRequest, "invalid_open_review", "wait_seconds must be between 1 and 900")
+			return
+		}
 		select {
 		case s.preparationSlots <- struct{}{}:
 		default:
@@ -1319,10 +1323,6 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		}
 		if wait {
 			defer s.orchestrator.unpinJobForWait(scopedJobID(job.JobID, openReviewTenant))
-		}
-		if request.WaitSeconds < 0 || request.WaitSeconds > int(maxOpenReviewWait/time.Second) {
-			writeError(w, http.StatusBadRequest, "invalid_open_review", "wait_seconds must be between 1 and 900")
-			return
 		}
 		waitTimeout := s.waitTimeout
 		if request.WaitSeconds > 0 {
