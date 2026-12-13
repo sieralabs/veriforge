@@ -114,4 +114,5 @@ still caught.
 2026-12-14 03:23 WIB — [review-fix] — open review API sparse-diff reconstruction is memory-bounded and durable warning validation now accepts every admissible fallback warning — Go, race, and Python validation passed.
 2026-12-14 03:24 WIB — [stack] — public review page PR absorbed the memory-bound sparse-diff and durable-warning fixes — Go, dashboard unit, typecheck, and build validation passed.
 2026-12-14 03:32 WIB — [implementation] — open review recording now persists terminal outcomes, model provenance, truncation metadata, and public CodeRabbit comparator comments with one bounded retry and schema validation — local Go, race, Python, and real-PR E2E validation passed.
+2026-12-14 03:42 WIB — [review-fix] — open review rate limiting now normalizes IPv4-mapped allowlist CIDRs, isolates tests from operator env, and documents exact trusted-proxy counting for public staging ingress — Go tests and vet passed.
 2026-12-14 03:51 WIB — [implementation] — Veriforge SDK and stdio MCP package now expose open PR/diff review and polling tools without credentials — npm build, eight SDK tests, and a real public-PR MCP E2E passed.
