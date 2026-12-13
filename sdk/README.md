@@ -29,3 +29,5 @@ request URL. `wait: false` returns quickly with `202 Accepted` semantics; poll
 
 The default base URL is the staging dashboard listener on the Veriforge host.
 Set `VERIFORGE_BASE_URL` (or pass `baseUrl`) when calling from another machine.
+Remote base URLs must use HTTPS; plaintext HTTP is accepted only for loopback
+addresses such as `localhost`, `127.0.0.1`, or `::1`.

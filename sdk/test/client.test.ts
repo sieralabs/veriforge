@@ -40,7 +40,7 @@ function mockFetch(payload: unknown, status = 200) {
 
 test("pull request submission posts the open API body without credentials", async () => {
   const { fetchMock, calls } = mockFetch(resultPayload());
-  const client = new VeriforgeClient({ baseUrl: "http://platform.example.test/prefix/", fetch: fetchMock });
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test/prefix/", fetch: fetchMock });
 
   const result = await client.submitPullRequestReview("https://github.com/octo/repo/pull/7", {
     mode: "security",
@@ -49,7 +49,7 @@ test("pull request submission posts the open API body without credentials", asyn
   });
 
   assert.deepEqual(result, resultPayload());
-  assert.equal(calls[0]?.url, "http://platform.example.test/prefix/v1/open/reviews");
+  assert.equal(calls[0]?.url, "https://platform.example.test/prefix/v1/open/reviews");
   assert.equal(calls[0]?.init?.method, "POST");
   const headers = calls[0]?.init?.headers as Headers;
   assert.equal(headers.get("content-type"), "application/json");
@@ -64,7 +64,7 @@ test("pull request submission posts the open API body without credentials", asyn
 
 test("diff submission posts the unified diff", async () => {
   const { fetchMock, calls } = mockFetch(resultPayload(), 202);
-  const client = new VeriforgeClient({ baseUrl: "http://platform.example.test", fetch: fetchMock });
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
 
   await client.submitDiffReview("diff --git a/a.go b/a.go\n");
 
@@ -82,7 +82,7 @@ test("the default base URL is the loopback staging dashboard", async () => {
 
 test("invalid input is rejected before making a request", async () => {
   const { fetchMock, calls } = mockFetch(resultPayload());
-  const client = new VeriforgeClient({ baseUrl: "http://platform.example.test", fetch: fetchMock });
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
 
   await assert.rejects(client.submitPullRequestReview("https://evil.example/octo/repo/pull/7"), /github\.com/);
   await assert.rejects(client.submitDiffReview(""), /must not be empty/);
@@ -94,6 +94,10 @@ test("invalid input is rejected before making a request", async () => {
 test("baseUrl rejects credentials, non-http schemes, query, and fragment components", () => {
   assert.throws(() => new VeriforgeClient({ baseUrl: "ftp://example.test" }), /http or https/);
   assert.throws(() => new VeriforgeClient({ baseUrl: "http://user:pass@example.test" }), /credentials/);
+  assert.throws(() => new VeriforgeClient({ baseUrl: "http://example.test" }), /remote baseUrl must use https/);
+  assert.doesNotThrow(() => new VeriforgeClient({ baseUrl: "http://localhost:8088" }));
+  assert.doesNotThrow(() => new VeriforgeClient({ baseUrl: "http://127.0.0.2:8088" }));
+  assert.doesNotThrow(() => new VeriforgeClient({ baseUrl: "http://[::1]:8088" }));
   assert.throws(() => new VeriforgeClient({ baseUrl: "http://example.test/path?x=1" }), /query or fragment/);
   assert.throws(() => new VeriforgeClient({ baseUrl: "http://example.test/path#x" }), /query or fragment/);
 });
@@ -101,7 +105,7 @@ test("baseUrl rejects credentials, non-http schemes, query, and fragment compone
 test("structured API errors expose status, code, and body", async () => {
   const body = { error: { code: "rate_limited", message: "open review rate limit exceeded for this IP" } };
   const { fetchMock } = mockFetch(body, 429);
-  const client = new VeriforgeClient({ baseUrl: "http://platform.example.test", fetch: fetchMock });
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
 
   const error = await client.submitDiffReview("diff").catch((caught: unknown) => caught);
 
@@ -114,7 +118,7 @@ test("structured API errors expose status, code, and body", async () => {
 
 test("plain-text API errors remain available without JSON parsing requirements", async () => {
   const { fetchMock } = mockFetch("not found", 404);
-  const client = new VeriforgeClient({ baseUrl: "http://platform.example.test", fetch: fetchMock });
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
 
   const error = await client.getOpenReview("open-0123456789abcdef01234567").catch((caught: unknown) => caught);
 
@@ -129,7 +133,7 @@ test("fetch is invoked without the client as its receiver", async () => {
     receiver = this;
     return Promise.resolve(new Response(JSON.stringify(resultPayload())));
   }
-  const client = new VeriforgeClient({ baseUrl: "http://platform.example.test", fetch: fetchMock as typeof fetch });
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock as typeof fetch });
 
   await client.getOpenReview("open-0123456789abcdef01234567");
 

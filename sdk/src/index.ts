@@ -86,6 +86,9 @@ export class VeriforgeClient {
     if (parsedBaseUrl.username || parsedBaseUrl.password) {
       throw new TypeError("baseUrl must not include credentials");
     }
+    if (parsedBaseUrl.protocol === "http:" && !isLoopbackHostname(parsedBaseUrl.hostname)) {
+      throw new TypeError("remote baseUrl must use https");
+    }
     this.baseUrl = parsedBaseUrl.toString().replace(/\/+$/, "");
     const customFetch = options.fetch;
     this.fetchImpl = customFetch
@@ -138,6 +141,11 @@ export class VeriforgeClient {
     }
     return body as T;
   }
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase();
+  return normalized === "localhost" || normalized === "[::1]" || normalized.startsWith("127.");
 }
 
 function requestOptions(options: SubmitReviewOptions): Record<string, unknown> {
