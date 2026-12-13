@@ -213,6 +213,24 @@ func TestOpenReviewRecorderRecoveryWaitsForComparatorRetryDeadline(t *testing.T)
 	}
 }
 
+func TestAdmissionIDsDoNotRestartAtOneWithoutLifecycleState(t *testing.T) {
+	first := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	second := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	input, job, _ := testRecordingInput()
+	job.Contents = input.contents
+	if _, _, err := first.SubmitOwnedDeterministic(cloneReviewJob(job), "first-admission", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := second.SubmitOwnedDeterministic(cloneReviewJob(job), "second-admission", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	firstID := first.jobs[scopedJobID(job.JobID, openReviewTenant)].admissionID
+	secondID := second.jobs[scopedJobID(job.JobID, openReviewTenant)].admissionID
+	if firstID == secondID {
+		t.Fatalf("process-local admission identifiers collided: %d", firstID)
+	}
+}
+
 func TestOpenReviewRecorderRecoveryRetriesPendingComparatorWithoutLifecycle(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	var requests atomic.Int32
@@ -578,6 +596,21 @@ func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("eval candidate was not recorded after the write failure; fetches=%d", fetches.Load())
+}
+
+func TestOpenReviewRecorderDropsExhaustedEvalRetryKeys(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	comment := openComparatorComment{ID: 91, Body: "comment", Path: "main.go", Line: 1, CommitSHA: input.commitSHA, Author: codeRabbitAuthor}
+	key := evalRetryKey(job, comment)
+	recorder.evalRetries[key] = maxOpenEvalWriteRetries
+	recorder.scheduleEvalCandidateRetry(job, headReport{}, githubCommentEvent{}, comment, maxOpenEvalWriteRetries)
+	if _, exists := recorder.evalRetries[key]; exists {
+		t.Fatal("exhausted eval retry key was retained")
+	}
 }
 
 func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) {

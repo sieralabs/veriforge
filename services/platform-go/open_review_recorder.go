@@ -885,10 +885,13 @@ func evalRetryKey(job ReviewJob, comment openComparatorComment) string {
 }
 
 func (r *openReviewRecorder) scheduleEvalCandidateRetry(job ReviewJob, report headReport, event githubCommentEvent, comment openComparatorComment, attempt int) {
+	key := evalRetryKey(job, comment)
 	if attempt >= maxOpenEvalWriteRetries || r.evalRetryDelay <= 0 {
+		r.evalRetryMu.Lock()
+		delete(r.evalRetries, key)
+		r.evalRetryMu.Unlock()
 		return
 	}
-	key := evalRetryKey(job, comment)
 	r.evalRetryMu.Lock()
 	r.evalRetries[key] = attempt + 1
 	r.evalRetryMu.Unlock()
