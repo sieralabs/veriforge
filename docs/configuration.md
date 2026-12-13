@@ -92,7 +92,10 @@ its own copy of the variable, so raising it only in the AI terminal leaves
 the worker deadline at the default and it can abandon a still-valid provider
 call. (Staging Compose already passes the value to both services.)
 Alternatively set `VERIFORGE_AI_ANALYZE_TIMEOUT` in the platform process to
-cover two provider attempts plus transport.
+cover two provider attempts plus transport. If that override is already set
+(for example `690s`), it wins over the derived deadline, so unset it or
+raise it to cover the provider budget — for a 1200-second provider timeout
+the derived deadline is 2490 seconds.
 
 ## Security gateway (`services/security-rust`)
 

@@ -32,9 +32,10 @@ file does.
 | Security | `POST /v1/admin/token/rotate`, `/revoke`, `/reload` | Admin Bearer | Token administration (no token material returned) |
 | Dashboard (nginx) | `GET /healthz` | No | Static-host liveness in the Compose image |
 
-Matched routes return structured JSON errors; an unmatched platform route
-returns the Go mux's plain-text 404 instead, so clients should not parse
-every error body as JSON. Resources are bounded:
+Matched routes return structured JSON errors, with two exceptions: an
+unmatched platform route returns the Go mux's plain-text 404, and a matched
+security-gateway request that exceeds five seconds returns an empty `408`
+body. Clients should not parse every error body as JSON. Resources are bounded:
 request-size caps, content limits (at most 20 files, 50,000 characters each,
 100,000 in total), timeouts, and a tenant quota (100 submissions by default).
 
@@ -96,16 +97,18 @@ completes it with the deterministic fallback when no model API key is
 configured and the job carries no excerpts:
 
 ```bash
+terminal=
 for i in $(seq 1 30); do
-  result=$(curl -s http://127.0.0.1:8080/v1/reviews/job-002 \
+  result=$(curl -s --max-time 10 http://127.0.0.1:8080/v1/reviews/job-002 \
     -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
-    -H 'X-Veriforge-Tenant: local-tenant')
+    -H 'X-Veriforge-Tenant: local-tenant') || { echo "poll request failed"; break; }
   echo "$result"
   case "$result" in
-    *'"status":"completed"'*|*'"status":"failed"'*|*'"status":"cancelled"'*) break ;;
+    *'"status":"completed"'*|*'"status":"failed"'*|*'"status":"cancelled"'*) terminal=1; break ;;
   esac
   sleep 2
 done
+[ -n "$terminal" ] || echo "job-002 did not reach a terminal state; keep polling"
 ```
 
 ```json
