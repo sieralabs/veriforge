@@ -126,3 +126,5 @@ still caught.
 2026-12-14 04:40 WIB — [stack] — open review recording PR absorbed the waiter-pin admission fix — merge validation passed.
 2026-12-14 04:34 WIB — [stack] — SDK and MCP PR absorbed recording recovery and waiter-pin fixes — merge validation passed.
 2026-12-14 04:33 WIB — [review-fix] — SDK and MCP submissions now use polling-safe MCP defaults, cover the maximum server wait in SDK timeouts, and refuse unvalidated redirects — TypeScript build and nine SDK tests passed.
+2026-12-14 04:32 WIB — [review-fix] — open review recording recovery now skips absent recordings, terminal write retries are bounded, failed comparator collection can retry on replay, and recordings are isolated by admission run — Go, vet, race, and Python contract validation passed.
+2026-12-14 04:37 WIB — [review-fix] — open review recording recovery now distinguishes never-written recordings from quota evictions with a lifecycle-pruned eviction index and non-recreating partial replay — Go, vet, and race validation passed.
