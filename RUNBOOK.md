@@ -154,3 +154,6 @@ still caught.
 2026-12-14 06:47 WIB — [review-fix] — open review capacity is now accounted by public-admission count, memory pressure is preflighted before expensive input preparation, and only pre-preparation capacity rejections are refunded — Go vet and race validation passed.
 2026-12-14 06:49 WIB — [stack] — public review page PR absorbed public-capacity accounting and preparation preflight fixes — merge conflict resolution validated.
 2026-12-14 06:51 WIB — [stack] — open review recording PR absorbed public-capacity accounting and preparation preflight fixes — merge conflict resolution validated.
+2026-12-14 06:57 WIB — [review-fix] — capacity rejection no longer blocks deterministic replay because expensive preparation is attempted within the per-IP budget and capacity races remain metered — replay and race validation passed.
+2026-12-14 06:59 WIB — [stack] — public review page PR absorbed capacity replay preservation and metered preparation accounting — merge conflict resolution validated.
+2026-12-14 07:01 WIB — [stack] — open review recording PR absorbed capacity replay preservation and metered preparation accounting — merge conflict resolution validated.
