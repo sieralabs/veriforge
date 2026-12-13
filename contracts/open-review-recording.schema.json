@@ -58,7 +58,8 @@
         "status": { "type": "string", "enum": ["pending", "not_applicable", "success", "failed", "rate_limited"] },
         "fetched_at": { "type": "string", "format": "date-time" },
         "error": { "type": "string", "maxLength": 1000 },
-        "truncated": { "type": "boolean" }
+        "truncated": { "type": "boolean" },
+        "retry_pending": { "type": "boolean" }
       },
       "additionalProperties": false
     },

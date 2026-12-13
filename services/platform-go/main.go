@@ -809,6 +809,7 @@ func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Au
 		}
 		return ReviewResult{}, err
 	}
+	o.notifyFinishListenersLocked(r)
 	return resultFor(r), nil
 }
 

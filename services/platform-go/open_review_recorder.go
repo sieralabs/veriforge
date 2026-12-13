@@ -41,10 +41,11 @@ var (
 )
 
 type openComparatorFetch struct {
-	Status    string     `json:"status"`
-	FetchedAt *time.Time `json:"fetched_at,omitempty"`
-	Error     string     `json:"error,omitempty"`
-	Truncated bool       `json:"truncated"`
+	Status       string     `json:"status"`
+	FetchedAt    *time.Time `json:"fetched_at,omitempty"`
+	Error        string     `json:"error,omitempty"`
+	Truncated    bool       `json:"truncated"`
+	RetryPending bool       `json:"retry_pending,omitempty"`
 }
 
 type openComparatorComment struct {
@@ -484,7 +485,7 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 				continue
 			}
 		}
-		complete := err == nil && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch.Status)
+		complete := err == nil && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch)
 		if complete {
 			continue
 		}
@@ -579,8 +580,8 @@ func (r *openReviewRecorder) terminalLock(jobID string) *sync.Mutex {
 	return &r.terminalLocks[index]
 }
 
-func comparatorCollectionFinished(status string) bool {
-	return status == comparatorFetchSuccess || status == comparatorFetchNotApplicable
+func comparatorCollectionFinished(fetch openComparatorFetch) bool {
+	return (fetch.Status == comparatorFetchSuccess || fetch.Status == comparatorFetchNotApplicable) && !fetch.RetryPending
 }
 
 func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewResult, attempt int, create bool) {
@@ -646,7 +647,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			admitted = &metadata
 		}
 	}
-	comparatorStatus := ""
+	comparatorFetch := openComparatorFetch{}
 	mutate := func(record *openReviewRecording) error {
 		if timing != nil && record.AdmissionID == 0 {
 			record.SubmittedAt = submittedAt
@@ -662,7 +663,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			record.Truncated = admitted.Truncated
 			record.Warnings = append([]string(nil), admitted.Warnings...)
 		}
-		comparatorStatus = record.ComparatorFetch.Status
+		comparatorFetch = record.ComparatorFetch
 		return nil
 	}
 	// A fast worker can finish before the HTTP handler writes the submission
@@ -699,7 +700,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		}
 		return
 	}
-	if attempt == 0 && comparatorCollectionFinished(comparatorStatus) {
+	if attempt == 0 && comparatorCollectionFinished(comparatorFetch) {
 		return
 	}
 	parts := strings.SplitN(job.Repository, "/", 2)
@@ -718,11 +719,13 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			message = "GitHub public rate limit was reached while fetching comparator comments"
 		}
 	}
+	retryPending := false
 	stored, updateErr := r.updateExisting(job.JobID, func(record *openReviewRecording) error {
 		if !sameOpenRecordingRun(*record, job) {
 			return errStaleOpenRecordingRun
 		}
-		record.ComparatorFetch = openComparatorFetch{Status: status, FetchedAt: &fetchedAt, Error: message, Truncated: truncated}
+		retryPending = err == nil && len(comments) == 0 && !record.ComparatorFetch.RetryPending && maxOpenComparatorRetries > 0
+		record.ComparatorFetch = openComparatorFetch{Status: status, FetchedAt: &fetchedAt, Error: message, Truncated: truncated, RetryPending: retryPending}
 		if err == nil {
 			record.ComparatorComments = comments
 		}
@@ -741,14 +744,14 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 	if err == nil {
 		r.recordComparatorCandidates(job, comments)
-		if len(comments) == 0 && attempt < maxOpenComparatorRetries && r.comparatorRetryDelay > 0 {
+		if retryPending && r.comparatorRetryDelay > 0 {
 			retryJob := cloneReviewJob(job)
 			retryResult := result
 			retryResult.Findings = cloneFindings(result.Findings)
 			go func() {
 				timer := time.NewTimer(r.comparatorRetryDelay)
 				<-timer.C
-				r.recordTerminalAttempt(retryJob, retryResult, attempt+1)
+				r.recordTerminalAttemptWithCreate(retryJob, retryResult, 0, false)
 			}()
 		}
 	}
