@@ -70,6 +70,13 @@ func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "preparation_busy") {
 		t.Fatalf("missing preparation backpressure error: %s", rec.Body.String())
 	}
+	<-service.preparationSlots
+	service.limiter = newIPRateLimiter(1, time.Hour)
+	rec = httptest.NewRecorder()
+	service.submitHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body)))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("busy rejection consumed the rate budget: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
 }
 
 func TestOpenReviewRejectsInvalidShapes(t *testing.T) {

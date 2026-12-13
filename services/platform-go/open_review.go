@@ -1196,13 +1196,6 @@ func setRateHeaders(w http.ResponseWriter, rate openRateStatus) {
 
 func (s *openReviewService) submitHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		allowed, rate, retryAfter := s.admissionRate(clientIP(r, trustForwardedHeaders()))
-		setRateHeaders(w, rate)
-		if !allowed {
-			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
-			writeError(w, http.StatusTooManyRequests, "rate_limited", "open review rate limit exceeded for this IP")
-			return
-		}
 		request, err := decodeOpenReviewRequest(w, r)
 		if err != nil {
 			var maxBytesError *http.MaxBytesError
@@ -1217,6 +1210,14 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		case s.preparationSlots <- struct{}{}:
 		default:
 			writeError(w, http.StatusServiceUnavailable, "preparation_busy", "too many open reviews are being prepared; retry shortly")
+			return
+		}
+		allowed, rate, retryAfter := s.admissionRate(clientIP(r, trustForwardedHeaders()))
+		setRateHeaders(w, rate)
+		if !allowed {
+			<-s.preparationSlots
+			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
+			writeError(w, http.StatusTooManyRequests, "rate_limited", "open review rate limit exceeded for this IP")
 			return
 		}
 		prepareCtx, cancelPrepare := context.WithTimeout(r.Context(), openReviewPrepareTimeout)
