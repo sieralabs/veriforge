@@ -117,3 +117,5 @@ still caught.
 2026-12-14 04:06 WIB — [review-fix] — open review lifecycle now versions open-input persistence separately and atomically pins waited admissions against terminal-result eviction — Go, vet, and race validation passed.
 2026-12-14 04:36 WIB — [review-fix] — open review waiter pins are now released only by requests whose pinned submission succeeded — Go, vet, and race validation passed.
 2026-12-14 04:38 WIB — [stack] — public review page PR absorbed the waiter-pin admission fix — Go, dashboard unit, and typecheck validation passed.
+||||||| a29a9b0
+2026-12-14 05:02 WIB — [review-fix] — persistence documentation now accurately accepts schema versions one through four and requires backup-pair rollback with externally reconciled post-checkpoint work — documentation validation passed.
