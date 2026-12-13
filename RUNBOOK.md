@@ -122,3 +122,4 @@ still caught.
 2026-12-14 04:40 WIB — [stack] — open review recording PR absorbed the waiter-pin admission fix — merge validation passed.
 2026-12-14 04:32 WIB — [review-fix] — open review recording recovery now skips absent recordings, terminal write retries are bounded, failed comparator collection can retry on replay, and recordings are isolated by admission run — Go, vet, race, and Python contract validation passed.
 2026-12-14 04:37 WIB — [review-fix] — open review recording recovery now distinguishes never-written recordings from quota evictions with a lifecycle-pruned eviction index and non-recreating partial replay — Go, vet, and race validation passed.
+2026-12-14 04:45 WIB — [review-fix] — open review recording eviction markers are lifecycle-bounded per-job files, and recovered missing recordings retain persisted submission and completion timestamps — Go, vet, race, and Python contract validation passed.
