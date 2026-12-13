@@ -534,8 +534,8 @@ func TestOpenReviewRecorderRecoveryRecreatesMissingNonEvictedRecording(t *testin
 	if len(snapshots) != 1 || snapshots[0].result.Status != StateCompleted || snapshots[0].job.JobID != job.JobID {
 		t.Fatalf("terminal snapshots = %#v", snapshots)
 	}
-	if body, err := os.ReadFile(filepath.Join(dir, ".evicted.json")); err == nil {
-		t.Fatalf("unexpected eviction index before recovery: %s", body)
+	if _, err := os.Stat(filepath.Join(dir, ".evicted", job.JobID)); !os.IsNotExist(err) {
+		t.Fatalf("unexpected eviction marker before recovery: %v", err)
 	}
 	recorder.orchestrator = second
 	recorder.recoverTerminalRecordings(second)
@@ -548,6 +548,12 @@ func TestOpenReviewRecorderRecoveryRecreatesMissingNonEvictedRecording(t *testin
 				t.Fatal(err)
 			}
 			if record.Status == StateCompleted && record.Model == "exact-model" && record.Truncated {
+				if !record.SubmittedAt.Equal(snapshots[0].createdAt) {
+					t.Fatalf("recovered submitted_at = %s, want %s", record.SubmittedAt, snapshots[0].createdAt)
+				}
+				if record.CompletedAt == nil || !record.CompletedAt.Equal(snapshots[0].updatedAt) {
+					t.Fatalf("recovered completed_at = %v, want %s", record.CompletedAt, snapshots[0].updatedAt)
+				}
 				return
 			}
 		} else if !os.IsNotExist(err) {
@@ -556,6 +562,36 @@ func TestOpenReviewRecorderRecoveryRecreatesMissingNonEvictedRecording(t *testin
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("missing non-evicted terminal recording was not recovered")
+}
+
+func TestOpenReviewRecorderPrunesEvictionMarkersForExpiredJobs(t *testing.T) {
+	_, job, _ := testRecordingInput()
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.orchestrator = orchestrator
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "eviction-prune-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	orchestrator.mu.Lock()
+	delete(orchestrator.jobs, scopedJobID(job.JobID, openReviewTenant))
+	orchestrator.mu.Unlock()
+	otherJobID := "open-ffffffffffffffffffffffff"
+	if err := recorder.markEvictedLocked([]string{otherJobID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".evicted", job.JobID)); !os.IsNotExist(err) {
+		t.Fatalf("expired eviction marker was not pruned: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".evicted", otherJobID)); err != nil {
+		t.Fatalf("current eviction marker missing: %v", err)
+	}
 }
 
 func TestOpenReviewRecorderDoesNotRecreateEvictedRecording(t *testing.T) {

@@ -217,88 +217,127 @@ func writeOpenRecordingAtomic(path string, record openReviewRecording) error {
 	return syncDirectory(filepath.Dir(path))
 }
 
-type openRecordingEvictions struct {
-	JobIDs []string `json:"job_ids"`
+func (r *openReviewRecorder) evictionsDir() string {
+	return filepath.Join(r.dir, ".evicted")
 }
 
-func (r *openReviewRecorder) evictionsPath() string {
-	return filepath.Join(r.dir, ".evicted.json")
+func (r *openReviewRecorder) evictionPath(jobID string) (string, error) {
+	if !openRecordingJobPattern.MatchString(jobID) {
+		return "", errors.New("invalid open recording job id")
+	}
+	return filepath.Join(r.evictionsDir(), jobID), nil
+}
+
+func (r *openReviewRecorder) ensureEvictionsDirLocked() error {
+	if err := os.MkdirAll(r.evictionsDir(), 0o700); err != nil {
+		return fmt.Errorf("create open review eviction directory: %w", err)
+	}
+	if err := os.Chmod(r.evictionsDir(), 0o700); err != nil {
+		return fmt.Errorf("protect open review eviction directory: %w", err)
+	}
+	return syncDirectory(r.dir)
 }
 
 func (r *openReviewRecorder) evictedLocked() map[string]bool {
-	body, err := os.ReadFile(r.evictionsPath())
+	entries, err := os.ReadDir(r.evictionsDir())
 	if err != nil {
 		return map[string]bool{}
 	}
-	var evictions openRecordingEvictions
-	if err := json.Unmarshal(body, &evictions); err != nil {
-		return map[string]bool{}
-	}
-	set := make(map[string]bool, len(evictions.JobIDs))
-	for _, jobID := range evictions.JobIDs {
-		set[jobID] = true
+	set := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err == nil && info.Mode().IsRegular() && openRecordingJobPattern.MatchString(entry.Name()) {
+			set[entry.Name()] = true
+		}
 	}
 	return set
 }
 
-func (r *openReviewRecorder) writeEvictedLocked(set map[string]bool) error {
-	ids := make([]string, 0, len(set))
-	for jobID := range set {
-		ids = append(ids, jobID)
+func (r *openReviewRecorder) pruneEvictedLocked(o *Orchestrator) error {
+	if o == nil {
+		return nil
 	}
-	sort.Strings(ids)
-	body, err := json.Marshal(openRecordingEvictions{JobIDs: ids})
-	if err != nil {
-		return err
+	pruned := false
+	var pruneErr error
+	for jobID := range r.evictedLocked() {
+		if o.hasJobForTenant(jobID, openReviewTenant) {
+			continue
+		}
+		if err := r.removeEvictedLocked(jobID); err != nil {
+			if pruneErr == nil {
+				pruneErr = err
+			}
+			continue
+		}
+		pruned = true
 	}
-	path := r.evictionsPath()
-	temp, err := os.CreateTemp(r.dir, ".open-review-evictions-*.tmp")
-	if err != nil {
-		return err
+	if pruned {
+		if err := syncDirectory(r.evictionsDir()); err != nil && pruneErr == nil {
+			pruneErr = err
+		}
 	}
-	tempPath := temp.Name()
-	defer os.Remove(tempPath)
-	if err := temp.Chmod(0o600); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if _, err := temp.Write(body); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Sync(); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tempPath, path); err != nil {
-		return err
-	}
-	return syncDirectory(r.dir)
+	return pruneErr
 }
 
 func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 	if len(jobIDs) == 0 {
 		return nil
 	}
-	set := r.evictedLocked()
-	for _, jobID := range jobIDs {
-		set[jobID] = true
+	if err := r.pruneEvictedLocked(r.orchestrator); err != nil {
+		return fmt.Errorf("prune open review eviction markers: %w", err)
 	}
-	return r.writeEvictedLocked(set)
+	if err := r.ensureEvictionsDirLocked(); err != nil {
+		return err
+	}
+	changed := false
+	for _, jobID := range jobIDs {
+		path, err := r.evictionPath(jobID)
+		if err != nil {
+			return err
+		}
+		marker, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("record open review eviction marker: %w", err)
+		}
+		if err := marker.Close(); err != nil {
+			return fmt.Errorf("record open review eviction marker: %w", err)
+		}
+		changed = true
+	}
+	if changed {
+		return syncDirectory(r.evictionsDir())
+	}
+	return nil
 }
 
 func (r *openReviewRecorder) clearEvictedLocked(jobID string) {
-	set := r.evictedLocked()
-	if !set[jobID] {
+	path, err := r.evictionPath(jobID)
+	if err != nil {
 		return
 	}
-	delete(set, jobID)
-	if err := r.writeEvictedLocked(set); err != nil {
-		log.Printf("veriforge platform: could not update recording eviction index: %s", sanitizeForLog(err.Error()))
+	if err := os.Remove(path); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("veriforge platform: could not clear recording eviction marker: %s", sanitizeForLog(err.Error()))
+		}
+		return
 	}
+	if err := syncDirectory(r.evictionsDir()); err != nil {
+		log.Printf("veriforge platform: could not sync recording eviction markers: %s", sanitizeForLog(err.Error()))
+	}
+}
+
+func (r *openReviewRecorder) removeEvictedLocked(jobID string) error {
+	path, err := r.evictionPath(jobID)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 type openRecordingFileInfo struct {
@@ -426,23 +465,9 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 		return
 	}
 	snapshots := o.terminalSnapshotsForTenant(openReviewTenant)
-	terminalIDs := make(map[string]bool, len(snapshots))
-	for _, snapshot := range snapshots {
-		terminalIDs[snapshot.job.JobID] = true
-	}
 	r.writeMu.Lock()
-	evicted := r.evictedLocked()
-	pruned := false
-	for jobID := range evicted {
-		if !terminalIDs[jobID] && !o.hasJobForTenant(jobID, openReviewTenant) {
-			delete(evicted, jobID)
-			pruned = true
-		}
-	}
-	if pruned {
-		if err := r.writeEvictedLocked(evicted); err != nil {
-			log.Printf("veriforge platform: could not prune recording eviction index: %s", sanitizeForLog(err.Error()))
-		}
+	if err := r.pruneEvictedLocked(o); err != nil {
+		log.Printf("veriforge platform: could not prune recording eviction markers: %s", sanitizeForLog(err.Error()))
 	}
 	r.writeMu.Unlock()
 	for _, snapshot := range snapshots {
@@ -463,7 +488,7 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 		if complete {
 			continue
 		}
-		go r.recordTerminalAttemptWithCreate(snapshot.job, snapshot.result, 0, create)
+		go r.recordTerminalAttemptWithCreateAndTiming(snapshot.job, snapshot.result, 0, create, &openRecordingTiming{submittedAt: snapshot.createdAt, completedAt: snapshot.updatedAt})
 	}
 }
 
@@ -517,7 +542,7 @@ func (r *openReviewRecorder) isCurrentAdmission(job ReviewJob) bool {
 	return ok && current.admissionID == job.admissionID
 }
 
-func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result ReviewResult, now time.Time) {
+func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result ReviewResult, completedAt time.Time) {
 	if record.AdmissionID == 0 {
 		record.AdmissionID = job.admissionID
 	}
@@ -536,7 +561,7 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 		record.FilesReviewed = len(job.Contents)
 	}
 	if record.CompletedAt == nil {
-		completed := now.UTC()
+		completed := completedAt.UTC()
 		record.CompletedAt = &completed
 	}
 	if record.ComparatorFetch.Status == "" {
@@ -588,7 +613,16 @@ func (r *openReviewRecorder) recordTerminalAttempt(job ReviewJob, result ReviewR
 	r.recordTerminalAttemptWithCreate(job, result, attempt, attempt == 0)
 }
 
+type openRecordingTiming struct {
+	submittedAt time.Time
+	completedAt time.Time
+}
+
 func (r *openReviewRecorder) recordTerminalAttemptWithCreate(job ReviewJob, result ReviewResult, attempt int, create bool) {
+	r.recordTerminalAttemptWithCreateAndTiming(job, result, attempt, create, nil)
+}
+
+func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job ReviewJob, result ReviewResult, attempt int, create bool, timing *openRecordingTiming) {
 	if r == nil || !strings.HasPrefix(job.JobID, openReviewJobPrefix) || !recordingTerminal(result.Status) {
 		return
 	}
@@ -596,6 +630,16 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreate(job ReviewJob, resu
 	lock.Lock()
 	defer lock.Unlock()
 	now := r.clock().UTC()
+	submittedAt := now
+	completedAt := now
+	if timing != nil {
+		if !timing.submittedAt.IsZero() {
+			submittedAt = timing.submittedAt.UTC()
+		}
+		if !timing.completedAt.IsZero() {
+			completedAt = timing.completedAt.UTC()
+		}
+	}
 	var admitted *openReviewJobMetadata
 	if r.orchestrator != nil {
 		if metadata, ok := r.orchestrator.openInputMetadata(scopedJobID(job.JobID, openReviewTenant)); ok {
@@ -604,13 +648,16 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreate(job ReviewJob, resu
 	}
 	comparatorStatus := ""
 	mutate := func(record *openReviewRecording) error {
+		if timing != nil && record.AdmissionID == 0 {
+			record.SubmittedAt = submittedAt
+		}
 		if !sameOpenRecordingRun(*record, job) {
 			if !r.isCurrentAdmission(job) {
 				return errStaleOpenRecordingRun
 			}
-			*record = newOpenReviewRecording(job.JobID, job.admissionID, r.clock().UTC())
+			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
 		}
-		mergeRecordingJob(record, job, result, now)
+		mergeRecordingJob(record, job, result, completedAt)
 		if admitted != nil {
 			record.Truncated = admitted.Truncated
 			record.Warnings = append([]string(nil), admitted.Warnings...)
