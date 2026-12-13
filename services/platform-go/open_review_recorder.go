@@ -334,6 +334,10 @@ func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, comments 
 	if r == nil || r.evalRecorder == nil || job.PullRequest == nil {
 		return
 	}
+	report, ok := r.evalRecorder.orchestrator.reportForJob(openReviewTenant, job)
+	if !ok {
+		return
+	}
 	for _, comment := range comments {
 		// Review comments from superseded heads are kept in the raw recording
 		// for comparison, but only findings anchored to the exact reviewed
@@ -341,7 +345,7 @@ func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, comments 
 		if comment.CommitSHA != job.CommitSHA {
 			continue
 		}
-		outcome := r.evalRecorder.recordForTenant(githubCommentEvent{
+		outcome := r.evalRecorder.recordForTenantWithReport(githubCommentEvent{
 			Repository:  job.Repository,
 			PRNumber:    *job.PullRequest,
 			HeadSHA:     comment.CommitSHA,
@@ -353,7 +357,7 @@ func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, comments 
 			DiffHunk:    comment.DiffHunk,
 			Side:        comment.Side,
 			HasLocation: comment.Path != "",
-		}, openReviewTenant, "open-review")
+		}, openReviewTenant, "open-review", &report)
 		if outcome.status >= 500 {
 			log.Printf("veriforge platform: comparator comment %d could not enter the bug bank: %s", comment.ID, sanitizeForLog(outcome.body["reason"]))
 		}

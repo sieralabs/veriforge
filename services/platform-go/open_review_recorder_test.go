@@ -281,3 +281,61 @@ func TestOpenReviewRecorderPromotesCurrentHeadCodeRabbitComments(t *testing.T) {
 		t.Fatalf("unexpected promoted entry: %#v", entry)
 	}
 }
+
+func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) {
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	input, exactJob, _ := testRecordingInput()
+	exactJob.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}}
+	otherJob := cloneReviewJob(exactJob)
+	otherJob.JobID = "open-shared-head-other-review"
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(exactJob, "exact-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("exact job not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := o.SubmitOwnedDeterministic(otherJob, "other-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok = o.claimNextQueued()
+	if !ok {
+		t.Fatal("other job not claimed")
+	}
+	covering := []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "already covered", Validated: true}}
+	if err := o.completeClaimedWithModel(claimed, covering, "reviewed", "other-model"); err != nil {
+		t.Fatal(err)
+	}
+	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
+	if comparatorRecorder == nil {
+		t.Fatal("eval recorder disabled")
+	}
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		body := `[{"id":31,"body":"missed current head finding","path":"main.go","line":3,"side":"RIGHT","diff_hunk":"@@ -1,3 +1,3 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.evalRecorder = comparatorRecorder
+	recorder.recordTerminal(exactJob, ReviewResult{JobID: exactJob.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Entries) != 1 || listed.Entries[0].VeriforgeReport.JobID != exactJob.JobID {
+		t.Fatalf("comparison did not use the exact review report: %#v errors=%v", listed.Entries, listed.Errors)
+	}
+}

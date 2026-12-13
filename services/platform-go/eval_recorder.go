@@ -87,6 +87,7 @@ func newEvalRecorderFromEnv(o *Orchestrator, tenant string) *evalRecorder {
 // initial report in the entry.
 type headReport struct {
 	jobID       string
+	repository  string
 	commitSHA   string
 	status      JobState
 	findings    []ReviewFinding
@@ -101,6 +102,49 @@ type headReport struct {
 // findings are no baseline for a false-negative candidate.
 func isReviewedReport(r *reviewRecord) bool {
 	return r.state == StateCompleted && r.modelStatus == "reviewed"
+}
+
+func headReportForRecord(r *reviewRecord) headReport {
+	return headReport{
+		jobID:       r.job.JobID,
+		repository:  r.job.Repository,
+		commitSHA:   r.job.CommitSHA,
+		status:      r.state,
+		findings:    cloneFindings(r.findings),
+		modelStatus: r.modelStatus,
+		contents:    cloneReviewJob(r.job).Contents,
+		updatedAt:   r.updatedAt,
+	}
+}
+
+func samePullRequest(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// reportForJob returns the exact tenant-owned pipeline report for job. Open
+// review comparison must not borrow another review for the same repository
+// and head: different pull requests or modes can carry different input.
+func (o *Orchestrator) reportForJob(tenant string, job ReviewJob) (headReport, bool) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	storageID := scopedJobID(job.JobID, tenant)
+	r, ok := o.jobs[storageID]
+	if !ok {
+		return headReport{}, false
+	}
+	if tenant != "" && o.owners[storageID] != tenant {
+		return headReport{}, false
+	}
+	if r.job.JobID != job.JobID || r.job.Repository != job.Repository || r.job.CommitSHA != job.CommitSHA || r.job.Mode != job.Mode || !samePullRequest(r.job.PullRequest, job.PullRequest) {
+		return headReport{}, false
+	}
+	if !isReviewedReport(r) {
+		return headReport{}, false
+	}
+	return headReportForRecord(r), true
 }
 
 // reportForHead returns the newest pipeline report owned by tenant for
@@ -131,15 +175,7 @@ func (o *Orchestrator) reportForHead(tenant, repository, commitSHA string) (head
 	if best == nil {
 		return headReport{}, false
 	}
-	return headReport{
-		jobID:       best.job.JobID,
-		commitSHA:   best.job.CommitSHA,
-		status:      best.state,
-		findings:    cloneFindings(best.findings),
-		modelStatus: best.modelStatus,
-		contents:    cloneReviewJob(best.job).Contents,
-		updatedAt:   best.updatedAt,
-	}, true
+	return headReportForRecord(best), true
 }
 
 // reportForPullRequest returns the newest tenant-owned pipeline report for
@@ -168,15 +204,7 @@ func (o *Orchestrator) reportForPullRequest(tenant, repository string, prNumber 
 	if best == nil {
 		return headReport{}, false
 	}
-	return headReport{
-		jobID:       best.job.JobID,
-		commitSHA:   best.job.CommitSHA,
-		status:      best.state,
-		findings:    cloneFindings(best.findings),
-		modelStatus: best.modelStatus,
-		contents:    cloneReviewJob(best.job).Contents,
-		updatedAt:   best.updatedAt,
-	}, true
+	return headReportForRecord(best), true
 }
 
 // githubCommentEvent is the shared shape of pull_request_review_comment and
@@ -354,6 +382,10 @@ func (r *evalRecorder) record(event githubCommentEvent, _ string) recordOutcome 
 // open reviews use the reserved open tenant while sharing the same store,
 // capacity check, dedupe identity, and durability barrier.
 func (r *evalRecorder) recordForTenant(event githubCommentEvent, tenant, origin string) recordOutcome {
+	return r.recordForTenantWithReport(event, tenant, origin, nil)
+}
+
+func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenant, origin string, pinned *headReport) recordOutcome {
 	if !r.authors[event.Author] {
 		return ignored("comment author is not a configured comparator")
 	}
@@ -367,11 +399,18 @@ func (r *evalRecorder) recordForTenant(event githubCommentEvent, tenant, origin 
 	var headSHA string
 	var idHeadSHA string
 	if event.HasLocation {
-		reported, ok := r.orchestrator.reportForHead(tenant, event.Repository, event.HeadSHA)
-		if !ok {
-			return ignored("no pipeline report for this head")
+		if pinned != nil {
+			if pinned.repository != event.Repository || pinned.commitSHA != event.HeadSHA {
+				return ignored("pinned pipeline report does not match this comment")
+			}
+			report = *pinned
+		} else {
+			reported, ok := r.orchestrator.reportForHead(tenant, event.Repository, event.HeadSHA)
+			if !ok {
+				return ignored("no pipeline report for this head")
+			}
+			report = reported
 		}
-		report = reported
 		headSHA = event.HeadSHA
 		// The id derives from the comment's own identity, so a GitHub
 		// redelivery maps to the same entry.
