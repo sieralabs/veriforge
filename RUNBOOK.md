@@ -117,3 +117,6 @@ still caught.
 2026-12-14 03:42 WIB — [review-fix] — open review rate limiting now normalizes IPv4-mapped allowlist CIDRs, isolates tests from operator env, and documents exact trusted-proxy counting for public staging ingress — Go tests and vet passed.
 2026-12-14 04:06 WIB — [review-fix] — open review lifecycle now versions open-input persistence separately and atomically pins waited admissions against terminal-result eviction — Go, vet, and race validation passed.
 2026-12-14 04:24 WIB — [review-fix] — open review recording now preserves admitted replay snapshots and terminal timestamps, recovers partial terminal recordings without resurrecting quota evictions, deduplicates comparator collection per job, bounds comparator promotion to reviewed lines, and counts model-name limits in runes — Go, vet, and race validation passed.
+2026-12-14 04:36 WIB — [review-fix] — open review waiter pins are now released only by requests whose pinned submission succeeded — Go, vet, and race validation passed.
+2026-12-14 04:38 WIB — [stack] — public review page PR absorbed the waiter-pin admission fix — Go, dashboard unit, and typecheck validation passed.
+2026-12-14 04:40 WIB — [stack] — open review recording PR absorbed the waiter-pin admission fix — merge validation passed.

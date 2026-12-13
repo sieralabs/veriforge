@@ -1236,7 +1236,6 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		submit := s.orchestrator.SubmitOwnedDeterministic
 		if wait {
 			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPin
-			defer s.orchestrator.unpinJobForWait(scopedJobID(job.JobID, openReviewTenant))
 		}
 		result, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
 		if err == nil {
@@ -1253,6 +1252,9 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			}
 			writeError(w, http.StatusServiceUnavailable, "review_unavailable", "review could not be durably queued")
 			return
+		}
+		if wait {
+			defer s.orchestrator.unpinJobForWait(scopedJobID(job.JobID, openReviewTenant))
 		}
 		waitTimeout := s.waitTimeout
 		if request.WaitSeconds > 0 {
