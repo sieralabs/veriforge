@@ -68,7 +68,7 @@ GitHub's public upload-pack refs endpoint, downloads the public `.diff`, and
 fetches changed text files from `raw.githubusercontent.com` at that head. It
 reviews at most the existing contract budget (20 files, 50,000 characters per
 file, 100,000 characters total); oversized inputs are truncated and reported
-in the response metadata. Only fixed GitHub hosts are contacted.
+in the response metadata. Only fixed GitHub hosts are contacted, including the patch-diff redirect target used for public pull request diffs; redirects to any other host are rejected.
 
 By default the POST waits up to ten minutes for a terminal result
 (`VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT`, capped at fifteen minutes; a request
@@ -88,10 +88,13 @@ curl -s -X POST http://127.0.0.1:8080/v1/open/reviews \
 ```
 
 In the staging Compose topology the dashboard nginx service proxies only
-`/v1/open/*` to the internal platform and sets `X-Forwarded-For`. The platform
-trusts that header only because Compose does not host-publish the platform
-port; authenticated `/v1/reviews` routes are not proxied by the dashboard. The
-static `/review` page uses these same-origin routes directly.
+`/v1/open/*` to the internal platform and appends its peer address to
+`X-Forwarded-For`. The platform trusts that chain only because Compose does
+not host-publish the platform port; it selects the caller from the right side
+of the chain, with `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` identifying any TLS
+proxies in front of the dashboard. Authenticated `/v1/reviews` routes are not
+proxied by the dashboard. The static `/review` page uses these same-origin
+routes directly.
 
 ## Review job contract
 

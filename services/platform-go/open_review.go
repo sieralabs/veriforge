@@ -25,6 +25,7 @@ const (
 	maxOpenRateLimiterIPs    = 10000
 	openReviewPrepareTimeout = 90 * time.Second
 	openReviewTenant         = "open"
+	openReviewJobPrefix      = "open-"
 	defaultOpenRateLimit     = 30
 	defaultOpenRateWindow    = time.Hour
 	defaultOpenReviewWait    = 10 * time.Minute
@@ -147,8 +148,25 @@ func (l *ipRateLimiter) pruneExpiredLocked(now time.Time) {
 	}
 }
 
-func (l *ipRateLimiter) rateForLocked(ip string, now time.Time) openRateStatus {
+func (l *ipRateLimiter) activeRequestsLocked(ip string, now time.Time) []time.Time {
+	cutoff := now.Add(-l.window)
 	requests := l.requests[ip]
+	kept := requests[:0]
+	for _, at := range requests {
+		if at.After(cutoff) {
+			kept = append(kept, at)
+		}
+	}
+	if len(kept) == 0 {
+		delete(l.requests, ip)
+	} else {
+		l.requests[ip] = kept
+	}
+	return kept
+}
+
+func (l *ipRateLimiter) rateForLocked(ip string, now time.Time) openRateStatus {
+	requests := l.activeRequestsLocked(ip, now)
 	resetAt := now.Add(l.window)
 	if len(requests) > 0 {
 		resetAt = requests[0].Add(l.window)
@@ -164,7 +182,9 @@ func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
-	l.pruneExpiredLocked(now)
+	if _, known := l.requests[ip]; !known && len(l.requests) >= maxOpenRateLimiterIPs {
+		l.pruneExpiredLocked(now)
+	}
 	if _, known := l.requests[ip]; !known && len(l.requests) >= maxOpenRateLimiterIPs {
 		rate := openRateStatus{Limit: l.limit, Remaining: 0, ResetAt: now.Add(l.window)}
 		return false, rate, l.window
@@ -186,9 +206,7 @@ func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
 func (l *ipRateLimiter) status(ip string) openRateStatus {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	now := l.now()
-	l.pruneExpiredLocked(now)
-	return l.rateForLocked(ip, now)
+	return l.rateForLocked(ip, l.now())
 }
 
 func parseGitHubPullURL(raw string) (openPullRequest, error) {
@@ -223,8 +241,27 @@ type githubOpenClient struct {
 	client *http.Client
 }
 
+var allowedGitHubOpenHosts = map[string]bool{
+	"github.com":                       true,
+	"www.github.com":                   true,
+	"patch-diff.githubusercontent.com": true,
+	"raw.githubusercontent.com":        true,
+}
+
+func allowedGitHubOpenRedirect(req *http.Request) bool {
+	return req.URL.Scheme == "https" && req.URL.User == nil && req.URL.Port() == "" && allowedGitHubOpenHosts[req.URL.Hostname()]
+}
+
 func newGitHubOpenClient() *githubOpenClient {
-	return &githubOpenClient{client: &http.Client{Timeout: 45 * time.Second}}
+	return &githubOpenClient{client: &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("github redirect limit exceeded")
+		}
+		if !allowedGitHubOpenRedirect(req) {
+			return errors.New("github redirect left the allowed hosts")
+		}
+		return nil
+	}}}
 }
 
 func (c *githubOpenClient) get(ctx context.Context, requestURL string, maxBytes int64) ([]byte, error) {
@@ -329,7 +366,7 @@ func (c *githubOpenClient) rawFile(ctx context.Context, pr openPullRequest, sha,
 	if err != nil {
 		return "", err
 	}
-	if len(body) > maxReviewContentChars || !utf8.Valid(body) {
+	if utf8.RuneCount(body) > maxReviewContentChars || !utf8.Valid(body) {
 		return "", errors.New("file is binary or exceeds the review size limit")
 	}
 	return string(body), nil
@@ -357,23 +394,71 @@ func unquoteGitPath(path string) string {
 	return path
 }
 
+var diffGitHeaderPattern = regexp.MustCompile(`^diff --git ("a/(?:\\.|[^\\"])*"|a/[^\n]*) ("b/(?:\\.|[^\\"])*"|b/[^\n]*)$`)
+
+func stripDiffGitPrefix(token, prefix string) (string, bool) {
+	quotedPrefix := `"` + prefix
+	if strings.HasPrefix(token, quotedPrefix) {
+		return `"` + strings.TrimPrefix(token, quotedPrefix), true
+	}
+	if strings.HasPrefix(token, prefix) {
+		return strings.TrimPrefix(token, prefix), true
+	}
+	return "", false
+}
+
 func splitDiffGitPaths(line string) (string, string, bool) {
-	if !strings.HasPrefix(line, "diff --git a/") {
+	match := diffGitHeaderPattern.FindStringSubmatch(line)
+	if match == nil {
 		return "", "", false
 	}
-	rest := strings.TrimPrefix(line, "diff --git a/")
-	index := strings.LastIndex(rest, " b/")
-	if index < 1 {
+	oldToken, ok := stripDiffGitPrefix(match[1], "a/")
+	if !ok {
 		return "", "", false
 	}
-	return unquoteGitPath(rest[:index]), unquoteGitPath(rest[index+3:]), true
+	newToken, ok := stripDiffGitPrefix(match[2], "b/")
+	if !ok {
+		return "", "", false
+	}
+	return unquoteGitPath(oldToken), unquoteGitPath(newToken), true
+}
+
+func plainDiffPath(value, prefix string) string {
+	value = strings.TrimSpace(value)
+	if value == "/dev/null" {
+		return value
+	}
+	if strings.HasPrefix(value, `"`) {
+		end := 1
+		escaped := false
+		for end < len(value) {
+			if escaped {
+				escaped = false
+			} else if value[end] == '\\' {
+				escaped = true
+			} else if value[end] == '"' {
+				break
+			}
+			end++
+		}
+		if end < len(value) {
+			value = value[:end+1]
+		}
+	} else if index := strings.IndexByte(value, '\t'); index >= 0 {
+		value = value[:index]
+	}
+	value = unquoteGitPath(value)
+	return strings.TrimPrefix(value, prefix)
 }
 
 func parseUnifiedDiff(diff string) []diffFile {
 	var files []diffFile
 	var current *diffFile
 	var currentHunk *openDiffHunk
-	for _, line := range strings.Split(diff, "\n") {
+	inGitMetadata := false
+	lines := strings.Split(diff, "\n")
+	for index := 0; index < len(lines); index++ {
+		line := lines[index]
 		if strings.HasPrefix(line, "diff --git ") {
 			oldPath, newPath, ok := splitDiffGitPaths(line)
 			if !ok {
@@ -384,6 +469,21 @@ func parseUnifiedDiff(diff string) []diffFile {
 			files = append(files, diffFile{oldPath: oldPath, newPath: newPath})
 			current = &files[len(files)-1]
 			currentHunk = nil
+			inGitMetadata = true
+			continue
+		}
+		if currentHunk == nil && !inGitMetadata && strings.HasPrefix(line, "--- ") && index+1 < len(lines) && strings.HasPrefix(lines[index+1], "+++ ") {
+			oldPath := plainDiffPath(strings.TrimPrefix(line, "--- "), "a/")
+			newPath := plainDiffPath(strings.TrimPrefix(lines[index+1], "+++ "), "b/")
+			if oldPath == "" || newPath == "" {
+				current = nil
+				continue
+			}
+			files = append(files, diffFile{oldPath: oldPath, newPath: newPath, deleted: newPath == "/dev/null"})
+			current = &files[len(files)-1]
+			currentHunk = nil
+			inGitMetadata = false
+			index++
 			continue
 		}
 		if current == nil {
@@ -409,6 +509,7 @@ func parseUnifiedDiff(diff string) []diffFile {
 			}
 			current.hunks = append(current.hunks, openDiffHunk{newStart: start})
 			currentHunk = &current.hunks[len(current.hunks)-1]
+			inGitMetadata = false
 		default:
 			if currentHunk != nil {
 				currentHunk.lines = append(currentHunk.lines, line)
@@ -666,24 +767,39 @@ func newOpenReviewService(o *Orchestrator) *openReviewService {
 	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), waitTimeout: openWaitTimeoutFromEnv()}
 }
 
-func clientIP(r *http.Request, trustForwarded bool) string {
-	if trustForwarded {
-		if forwarded := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); forwarded != "" {
-			if ip := net.ParseIP(forwarded); ip != nil {
-				return ip.String()
-			}
-		}
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+func remoteAddrIP(remoteAddr string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
 	if err == nil {
 		if ip := net.ParseIP(host); ip != nil {
 			return ip.String()
 		}
 	}
-	if ip := net.ParseIP(strings.TrimSpace(r.RemoteAddr)); ip != nil {
+	if ip := net.ParseIP(strings.TrimSpace(remoteAddr)); ip != nil {
 		return ip.String()
 	}
 	return "unknown"
+}
+
+func clientIP(r *http.Request, trustForwarded bool) string {
+	remote := remoteAddrIP(r.RemoteAddr)
+	if !trustForwarded {
+		return remote
+	}
+	header := strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
+	if header == "" {
+		return remote
+	}
+	parts := strings.Split(header, ",")
+	index := len(parts) - 1 - trustedProxyCount()
+	if index < 0 {
+		index = len(parts) - 1
+	}
+	if index >= 0 && index < len(parts) {
+		if ip := net.ParseIP(strings.TrimSpace(parts[index])); ip != nil {
+			return ip.String()
+		}
+	}
+	return remote
 }
 
 func trustForwardedHeaders() bool {
@@ -692,6 +808,18 @@ func trustForwardedHeaders() bool {
 		return true
 	}
 	return false
+}
+
+func trustedProxyCount() int {
+	value := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_TRUSTED_PROXY_COUNT"))
+	if value == "" {
+		return 0
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < 0 || parsed > 8 {
+		return 0
+	}
+	return parsed
 }
 
 func decodeOpenReviewRequest(w http.ResponseWriter, r *http.Request) (openReviewRequest, error) {
@@ -867,7 +995,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", err.Error())
 			return
 		}
-		result, _, err := s.orchestrator.SubmitOwned(job, idempotencyKey, openReviewTenant)
+		result, _, err := s.orchestrator.SubmitOwnedDeterministic(job, idempotencyKey, openReviewTenant)
 		if err != nil {
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())

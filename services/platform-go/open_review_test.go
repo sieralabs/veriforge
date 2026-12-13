@@ -20,6 +20,17 @@ index 1111111..2222222 100644
  more()
 `
 
+func TestAuthenticatedReviewCannotUseOpenJobPrefix(t *testing.T) {
+	body := `{"job_id":"open-0123456789abcdef01234567","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+	if !strings.Contains(rec.Body.String(), "reserved") {
+		t.Fatalf("missing reserved-prefix error: %s", rec.Body.String())
+	}
+}
+
 func TestOpenReviewDiffRequiresNoCredentials(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "10")
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
@@ -56,6 +67,21 @@ func TestOpenReviewRejectsInvalidShapes(t *testing.T) {
 			newHandler().ServeHTTP(rec, req)
 			assertErrorResponse(t, rec, http.StatusBadRequest)
 		})
+	}
+}
+
+func TestOpenClientIPResistsDirectSpoofingAndSupportsTrustedProxyCount(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", nil)
+	req.RemoteAddr = "198.51.100.10:4444"
+	req.Header.Set("X-Forwarded-For", "192.0.2.1, 198.51.100.10")
+	if got := clientIP(req, true); got != "198.51.100.10" {
+		t.Fatalf("direct caller resolved to spoofed address %q", got)
+	}
+
+	t.Setenv("VERIFORGE_OPEN_TRUSTED_PROXY_COUNT", "1")
+	req.Header.Set("X-Forwarded-For", "192.0.2.1, 203.0.113.20, 198.51.100.10")
+	if got := clientIP(req, true); got != "203.0.113.20" {
+		t.Fatalf("proxied caller resolved to %q", got)
 	}
 }
 
@@ -136,6 +162,46 @@ func TestParseUnifiedDiffBuildsPostimageAtFileLines(t *testing.T) {
 	}
 }
 
+func TestDeterministicOpenSubmissionReplaysChangedFetchedContents(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant); err != nil || duplicate {
+		t.Fatalf("first submit duplicate=%v err=%v", duplicate, err)
+	}
+	reFetched := job
+	reFetched.Contents = ReviewContents{{Path: "a.go", Content: "fuller content"}}
+	result, duplicate, err := orchestrator.SubmitOwnedDeterministic(reFetched, "open:test", openReviewTenant)
+	if err != nil || !duplicate || result.JobID != job.JobID {
+		t.Fatalf("deterministic replay duplicate=%v result=%#v err=%v", duplicate, result, err)
+	}
+}
+
+func TestParseUnifiedDiffAcceptsQuotedGitPaths(t *testing.T) {
+	diff := "diff --git \"a/foo bar.go\" \"b/foo bar.go\"\nindex 1111111..2222222 100644\n--- \"a/foo bar.go\"\n+++ \"b/foo bar.go\"\n@@ -1 +1 @@\n-println(\"old\")\n+println(\"new\")\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].newPath != "foo bar.go" {
+		t.Fatalf("quoted path was not decoded: %#v", files)
+	}
+	if !strings.Contains(postimageContent(files[0]), "println(\"new\")") {
+		t.Fatalf("quoted file content missing: %q", postimageContent(files[0]))
+	}
+}
+
+func TestParseUnifiedDiffAcceptsPlainPatchHeaders(t *testing.T) {
+	diff := "--- a/example.go\n+++ b/example.go\n@@ -1 +1 @@\n-old()\n+new()\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].oldPath != "example.go" || files[0].newPath != "example.go" {
+		t.Fatalf("plain patch headers were not decoded: %#v", files)
+	}
+	input, err := inputFromDiff(diff, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.contents) != 1 || !strings.Contains(input.contents[0].Content, "new()") {
+		t.Fatalf("plain patch input missing content: %#v", input.contents)
+	}
+}
+
 func TestInputFromDiffDerivesStableIdentity(t *testing.T) {
 	first, err := inputFromDiff(openTestDiff, "review")
 	if err != nil {
@@ -152,6 +218,37 @@ func TestInputFromDiffDerivesStableIdentity(t *testing.T) {
 	}
 	if err := validateReviewJob(jobA); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestGitHubOpenClientRejectsRedirectOutsideAllowedHosts(t *testing.T) {
+	client := newGitHubOpenClient()
+	req := httptest.NewRequest(http.MethodGet, "https://evil.example/payload", nil)
+	if err := client.client.CheckRedirect(req, nil); err == nil {
+		t.Fatal("redirect to an unallowed host was accepted")
+	}
+	allowed := httptest.NewRequest(http.MethodGet, "https://patch-diff.githubusercontent.com/raw/o/r/pull/1.diff", nil)
+	if err := client.client.CheckRedirect(allowed, nil); err != nil {
+		t.Fatalf("fixed GitHub diff redirect rejected: %v", err)
+	}
+}
+
+func TestOpenRateLimiterStatusDoesNotNeedGlobalPrune(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	limiter := newIPRateLimiter(1, time.Minute)
+	limiter.now = func() time.Time { return now }
+	limiter.requests["192.0.2.99"] = []time.Time{now.Add(-2 * time.Minute)}
+	limiter.requests["192.0.2.1"] = []time.Time{now}
+	rate := limiter.status("192.0.2.1")
+	if rate.Remaining != 0 {
+		t.Fatalf("active caller rate = %#v", rate)
+	}
+	if _, ok := limiter.requests["192.0.2.99"]; !ok {
+		t.Fatal("status pruned unrelated callers")
+	}
+	rate = limiter.status("192.0.2.99")
+	if rate.Remaining != 1 {
+		t.Fatalf("expired caller rate = %#v", rate)
 	}
 }
 

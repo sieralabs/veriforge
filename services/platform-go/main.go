@@ -291,7 +291,7 @@ func (o *Orchestrator) Submit(job ReviewJob, key string) (ReviewResult, bool, er
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return o.submitLocked(job, key, fingerprint, "", nil)
+	return o.submitLocked(job, key, fingerprint, "", nil, false)
 }
 
 func scopedJobID(id, tenant string) string {
@@ -308,7 +308,7 @@ func scopedIdempotencyKey(key, tenant string) string {
 	return tenant + "\x00" + key
 }
 
-func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error) (ReviewResult, bool, error) {
+func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error, replayFingerprintMismatch bool) (ReviewResult, bool, error) {
 	state := o.captureState()
 	committed := false
 	defer func() {
@@ -337,7 +337,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 						return ReviewResult{}, false, errTenantOwnership
 					}
 				}
-				if r.fingerprint != fingerprint {
+				if r.fingerprint != fingerprint && !replayFingerprintMismatch {
 					return ReviewResult{}, false, errIdempotencyConflict
 				}
 				if r.durabilityPending {
@@ -595,6 +595,11 @@ func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFun
 			writeError(w, http.StatusBadRequest, "invalid_review_job", "review job request is invalid")
 			return
 		}
+		if strings.HasPrefix(job.JobID, openReviewJobPrefix) {
+			r.Body = http.NoBody
+			writeError(w, http.StatusBadRequest, "invalid_review_job", "job_id prefix open- is reserved for open reviews")
+			return
+		}
 		principal, ok := authorizer.Authenticate(r)
 		if !ok || !authorizer.Authorize(principal, "review_submit", r.Header.Get("X-Veriforge-Tenant"), job.Repository) {
 			writeDenied(w)
@@ -727,7 +732,19 @@ func (o *Orchestrator) SubmitOwned(job ReviewJob, key, tenant string) (ReviewRes
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil)
+	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, false)
+	return result, duplicate, err
+}
+
+// SubmitOwnedDeterministic replays an existing record when the deterministic
+// key and job identity match even if re-fetched source excerpts differ. It is
+// for derived keys only; caller-supplied idempotency keys must keep strict
+// payload fingerprint comparison.
+func (o *Orchestrator) SubmitOwnedDeterministic(job ReviewJob, key, tenant string) (ReviewResult, bool, error) {
+	fingerprint := jobFingerprint(job)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, true)
 	return result, duplicate, err
 }
 
@@ -740,7 +757,7 @@ func (o *Orchestrator) SubmitOwnedWithReservation(job ReviewJob, key, tenant str
 			return nil
 		}
 		return errTenantQuotaExceeded
-	})
+	}, false)
 	return result, duplicate, err
 }
 func (o *Orchestrator) owner(jobID string) (string, bool) {
