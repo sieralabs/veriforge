@@ -120,3 +120,4 @@ still caught.
 2026-12-14 04:36 WIB — [review-fix] — open review waiter pins are now released only by requests whose pinned submission succeeded — Go, vet, and race validation passed.
 2026-12-14 04:38 WIB — [stack] — public review page PR absorbed the waiter-pin admission fix — Go, dashboard unit, and typecheck validation passed.
 2026-12-14 04:40 WIB — [stack] — open review recording PR absorbed the waiter-pin admission fix — merge validation passed.
+2026-12-14 04:32 WIB — [review-fix] — open review recording recovery now skips absent recordings, terminal write retries are bounded, failed comparator collection can retry on replay, and recordings are isolated by admission run — Go, vet, race, and Python contract validation passed.
