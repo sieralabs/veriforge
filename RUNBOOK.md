@@ -176,3 +176,4 @@ still caught.
 2026-12-14 06:59 WIB — [stack] — public review page PR absorbed capacity replay preservation and metered preparation accounting — merge conflict resolution validated.
 2026-12-14 07:01 WIB — [stack] — open review recording PR absorbed capacity replay preservation and metered preparation accounting — merge conflict resolution validated.
 2026-12-14 07:03 WIB — [stack] — SDK and MCP PR absorbed capacity replay preservation, metered preparation accounting, and recording fixes — merge conflict resolution validated.
+2026-12-14 07:08 WIB — [e2e] — final stacked head was built and exercised locally against real public PR 58 through the unauthenticated endpoint; the review completed with four files, model provenance, and a recording, while comparator refresh was rate-limited by GitHub public API — result: passed with comparator limitation documented in the recording PR.
