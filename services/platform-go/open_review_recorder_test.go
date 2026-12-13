@@ -925,6 +925,19 @@ func TestOpenReviewRecorderMergesTerminalOutcomeIntoLateSubmission(t *testing.T)
 	}
 }
 
+func TestReviewedLineCoveredRejectsOmittedPlaceholderLines(t *testing.T) {
+	content := "\n\nprintln(\"covered\")\n"
+	if reviewedLineCovered(content, 1) || reviewedLineCovered(content, 2) {
+		t.Fatal("placeholder or blank lines were treated as reviewer-visible")
+	}
+	if !reviewedLineCovered(content, 3) {
+		t.Fatal("nonblank reviewed line was not covered")
+	}
+	if reviewedLineCovered(content, 4) {
+		t.Fatal("line beyond reviewed content was covered")
+	}
+}
+
 func TestOpenReviewRecorderSkipsComparatorLineBeyondReviewedExcerpt(t *testing.T) {
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)

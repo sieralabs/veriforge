@@ -858,15 +858,22 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 }
 
-func reviewedLineCount(content string) int {
-	if content == "" {
-		return 0
+func reviewedLineCovered(content string, line int) bool {
+	if content == "" || line < 1 {
+		return false
 	}
-	lines := strings.Count(content, "\n") + 1
+	lines := strings.Split(content, "\n")
 	if strings.HasSuffix(content, "\n") {
-		lines--
+		lines = lines[:len(lines)-1]
 	}
-	return lines
+	if line > len(lines) {
+		return false
+	}
+	// Reconstructed diff excerpts use empty lines as placeholders for omitted
+	// source. A nonblank line is therefore the only line certain to have been
+	// visible to the reviewer; blank commented lines are conservatively not
+	// promoted because they cannot carry executable defect evidence.
+	return strings.TrimSpace(lines[line-1]) != ""
 }
 
 func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, comments []openComparatorComment) {
@@ -880,16 +887,16 @@ func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, comments 
 	if !ok {
 		return
 	}
-	reviewedLines := make(map[string]int, len(job.Contents))
+	reviewedContents := make(map[string]string, len(job.Contents))
 	for _, item := range job.Contents {
-		reviewedLines[item.Path] = reviewedLineCount(item.Content)
+		reviewedContents[item.Path] = item.Content
 	}
 	for _, comment := range comments {
 		// Review comments from superseded heads are kept in the raw recording
 		// for comparison, but only findings anchored to the exact reviewed
 		// head and excerpt can become false-negative candidates for that head.
-		lineCount, reviewed := reviewedLines[comment.Path]
-		if comment.CommitSHA != job.CommitSHA || !reviewed || comment.Line < 1 || comment.Line > lineCount {
+		content, reviewed := reviewedContents[comment.Path]
+		if comment.CommitSHA != job.CommitSHA || !reviewed || !reviewedLineCovered(content, comment.Line) {
 			continue
 		}
 		outcome := r.evalRecorder.recordForTenantWithReport(githubCommentEvent{
