@@ -136,3 +136,4 @@ still caught.
 ||||||| 804dc82
 2026-12-14 05:26 WIB — [review-fix] — open review busy rejections no longer consume per-IP budget, and preparation concurrency fallback semantics are documented — Go, vet, race, and documentation validation passed.
 2026-12-14 05:29 WIB — [review-fix] — open review rate admission again gates decoding while preparation-busy rejections refund exact sequenced charges — Go, vet, and race validation passed.
+2026-12-14 05:33 WIB — [review-fix] — open review recording now uses atomic admitted-run snapshots, admission-scoped terminal retry keys, eviction-respecting terminal writes, lifecycle-preserving retry timing, byte-bounded comparator text, and lifecycle-independent pending comparator recovery — Go, vet, and race validation passed.
