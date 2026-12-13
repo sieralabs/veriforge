@@ -109,6 +109,18 @@ test("VERIFORGE_BASE_URL configures the default remote endpoint", async () => {
   }
 });
 
+test("explicit baseUrl works when process is unavailable", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "process");
+  Object.defineProperty(globalThis, "process", { value: undefined, configurable: true, writable: true });
+  try {
+    assert.doesNotThrow(() => new VeriforgeClient({ baseUrl: "https://platform.example.test" }));
+  } finally {
+    if (descriptor) {
+      Object.defineProperty(globalThis, "process", descriptor);
+    }
+  }
+});
+
 test("invalid input is rejected before making a request", async () => {
   const { fetchMock, calls } = mockFetch(resultPayload());
   const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
