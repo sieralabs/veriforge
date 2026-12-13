@@ -33,6 +33,8 @@ const (
 	defaultOpenReviewWait    = 10 * time.Minute
 	maxOpenReviewWait        = 15 * time.Minute
 	maxOpenReviewBodyBytes   = 1 << 20
+	defaultPreparationSlots  = 4
+	maxPreparationSlots      = 32
 	maxGitHubRefsBytes       = 32 << 20
 	maxGitHubDiffBytes       = 8 << 20
 	maxGitHubRawFileBytes    = maxReviewContentChars*4 + 1
@@ -920,11 +922,12 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 }
 
 type openReviewService struct {
-	orchestrator *Orchestrator
-	github       *githubOpenClient
-	limiter      *ipRateLimiter
-	allowlist    *ipAllowlist
-	waitTimeout  time.Duration
+	orchestrator     *Orchestrator
+	github           *githubOpenClient
+	limiter          *ipRateLimiter
+	allowlist        *ipAllowlist
+	waitTimeout      time.Duration
+	preparationSlots chan struct{}
 }
 
 func openRateConfigFromEnv() (int, time.Duration) {
@@ -943,6 +946,15 @@ func openRateConfigFromEnv() (int, time.Duration) {
 	return limit, window
 }
 
+func openPreparationConcurrencyFromEnv() int {
+	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_PREPARATION_CONCURRENCY")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 && parsed <= maxPreparationSlots {
+			return parsed
+		}
+	}
+	return defaultPreparationSlots
+}
+
 func openWaitTimeoutFromEnv() time.Duration {
 	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT")); raw != "" {
 		if parsed, err := time.ParseDuration(raw); err == nil && parsed > 0 && parsed <= maxOpenReviewWait {
@@ -954,7 +966,7 @@ func openWaitTimeoutFromEnv() time.Duration {
 
 func newOpenReviewService(o *Orchestrator) *openReviewService {
 	limit, window := openRateConfigFromEnv()
-	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv()}
+	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv())}
 }
 
 func remoteAddrIP(remoteAddr string) string {
@@ -1201,9 +1213,16 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", "open review request is invalid")
 			return
 		}
+		select {
+		case s.preparationSlots <- struct{}{}:
+		default:
+			writeError(w, http.StatusServiceUnavailable, "preparation_busy", "too many open reviews are being prepared; retry shortly")
+			return
+		}
 		prepareCtx, cancelPrepare := context.WithTimeout(r.Context(), openReviewPrepareTimeout)
 		input, err := s.loadInput(prepareCtx, request)
 		cancelPrepare()
+		<-s.preparationSlots
 		if err != nil {
 			writeOpenError(w, err)
 			return
