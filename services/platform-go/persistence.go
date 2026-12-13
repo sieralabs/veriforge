@@ -855,16 +855,6 @@ func (o *Orchestrator) publicOpenReviewCountLocked() int {
 	return count
 }
 
-func (o *Orchestrator) evictablePublicOpenReviewCountLocked() int {
-	count := 0
-	for id, r := range o.jobs {
-		if r.waitPins == 0 && o.evictableMemoryRecord(r) && isPublicOpenReviewRecord(o.owners[id], r) {
-			count++
-		}
-	}
-	return count
-}
-
 func (o *Orchestrator) admissionCapacityLocked(tenant, jobID string) error {
 	totalLimit := o.memoryMaxJobs
 	if o.store != nil {
@@ -898,37 +888,6 @@ func (o *Orchestrator) admissionCapacityLocked(tenant, jobID string) error {
 		}
 	}
 	return nil
-}
-
-func (o *Orchestrator) hasOpenAdmissionCapacity() bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.pruneLocked()
-	totalLimit := o.memoryMaxJobs
-	if o.store != nil {
-		totalLimit = o.store.options.MaxJobs
-	}
-	publicLimit := totalLimit - openReservedAuthenticatedJobs(totalLimit)
-	publicCount := o.publicOpenReviewCountLocked()
-	if len(o.jobs) < totalLimit && publicCount < publicLimit {
-		return true
-	}
-	if o.store != nil {
-		return false
-	}
-	lenEvictions := len(o.jobs) - (totalLimit - 1)
-	if lenEvictions < 0 {
-		lenEvictions = 0
-	}
-	publicEvictions := publicCount - (publicLimit - 1)
-	if publicEvictions < 0 {
-		publicEvictions = 0
-	}
-	needed := lenEvictions
-	if publicEvictions > needed {
-		needed = publicEvictions
-	}
-	return o.evictablePublicOpenReviewCountLocked() >= needed
 }
 
 // Claim reserves a queued job and returns its generation token. A worker must
