@@ -67,7 +67,8 @@ source text — all behind versioned JSON contracts.
   GitHub pull request URL without accounts, signup, or API keys. Agents can
   call `POST /v1/open/reviews` with the same URL or a unified diff. Abuse
   protection is per-IP rate limiting only, with a configurable IP/CIDR
-  allowlist (`VERIFORGE_RATE_LIMIT_ALLOWLIST`) for owner infrastructure. See
+  allowlist (`VERIFORGE_RATE_LIMIT_ALLOWLIST`) for owner infrastructure.
+  MCP-capable agents can use the `veriforge-mcp` stdio server. See
   [docs/api.md](docs/api.md#open-public-review).
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo
@@ -267,8 +268,8 @@ demo adapter.
 
 ## Checks
 
-CI (`.github/workflows/ci.yml`) runs six jobs: Go, Python, Rust,
-TypeScript dashboard, shared contracts, and integration. Equivalent local
+CI (`.github/workflows/ci.yml`) runs seven jobs: Go, Python, Rust,
+TypeScript dashboard, TypeScript SDK/MCP, shared contracts, and integration. Equivalent local
 commands (each service runs in a subshell so `cd` cannot leak into the next
 command; run the block from the repository root):
 
@@ -284,6 +285,9 @@ command; run the block from the repository root):
 
 # TypeScript dashboard
 (cd apps/dashboard && npm ci && npm run build && npm test)
+
+# TypeScript SDK and MCP packages
+npm ci && npm run build && npm test
 
 # Shared contracts and integration (repository root; CI sets the timeout
 # and installs the jsonschema validator the fixtures import. Use a venv:
@@ -302,6 +306,8 @@ VERIFORGE_INTEGRATION_TIMEOUT=120 .venv/bin/python -m unittest tests.test_contra
 
 ```text
 apps/dashboard/            TypeScript operator dashboard (Vite + nginx image)
+sdk/                       Typed TypeScript client for the open review API
+mcp/                       Stdio MCP server exposing open review tools
 contracts/                 Versioned JSON Schemas (authenticated and open review, eval entry)
 docs/                      Architecture, API, configuration, auth, webhooks, ops notes
 services/platform-go/      Go platform API, lifecycle store, worker, eval CLI

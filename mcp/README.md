@@ -1,0 +1,53 @@
+# @sieralabsveriforge/mcp
+
+Stdio MCP server exposing Veriforge's open PR reviewer as tools for
+MCP-capable agents. It uses `@sieralabsveriforge/sdk` and requires no API key,
+account, signup, or bearer token.
+
+## Run published package
+
+```bash
+VERIFORGE_BASE_URL=http://127.0.0.1:8088 npx -y @sieralabsveriforge/mcp
+```
+
+The default base URL is already `http://127.0.0.1:8088`, the staging dashboard
+listener on the Veriforge host. Set `VERIFORGE_BASE_URL` when the service is
+reachable through another host or reverse proxy.
+
+## Build from source
+
+From the repository root:
+
+```bash
+npm install
+npm run build
+node mcp/dist/index.js
+```
+
+## MCP client configuration
+
+```json
+{
+  "mcpServers": {
+    "veriforge": {
+      "command": "npx",
+      "args": ["-y", "@sieralabsveriforge/mcp"],
+      "env": {
+        "VERIFORGE_BASE_URL": "http://127.0.0.1:8088"
+      }
+    }
+  }
+}
+```
+
+## Tools
+
+| Tool | Purpose |
+| --- | --- |
+| `veriforge_review_pull_request` | Submit a public GitHub PR URL and return the open review result |
+| `veriforge_review_diff` | Submit unified diff text and return the open review result |
+| `veriforge_get_review` | Poll an `open-*` job while it is queued or running |
+
+Review submission accepts `mode` (`review`, `security`, or `qa`), `wait`, and
+`wait_seconds`. Set `wait: false` for agent orchestrations that prefer explicit
+polling.
