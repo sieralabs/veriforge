@@ -1879,3 +1879,27 @@ func TestSeedExcerptAlignsInlinePythonSeparator(t *testing.T) {
 		t.Fatal("excerpt line after an inline separator must still map to its file line")
 	}
 }
+
+func TestSeedExcerptAlignsBlankContextLine(t *testing.T) {
+	// Expanding diff lines must preserve empty segments: a blank context
+	// line is a real excerpt line, and dropping it stops alignment there.
+	diff := strings.Join([]string{
+		"diff --git a/svc/blank.go b/svc/blank.go",
+		"--- a/svc/blank.go",
+		"+++ b/svc/blank.go",
+		"@@ -10,3 +10,3 @@",
+		" keep",
+		" ",
+		"-oldMain",
+		"+newMain",
+	}, "\n")
+	entry := cliEntry("vb-seed-blank-line")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/blank.go", Excerpt: "keep\n\noldMain", StartLine: 0}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/blank.go", Line: 12, Text: "oldMain"}
+	third := ReviewFinding{Severity: "medium", File: "svc/blank.go", Line: 3, Title: "changed", Evidence: "oldMain"}
+	if _, ok := matchFinding([]ReviewFinding{third}, entry); !ok {
+		t.Fatal("excerpt line after a blank context line must still map to its file line")
+	}
+}

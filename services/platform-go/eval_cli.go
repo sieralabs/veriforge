@@ -605,7 +605,9 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, b
 	// or alignment stops at that line and drops every later mapping.
 	expanded := make([]oldLine, 0, len(old))
 	for _, entry := range old {
-		for _, segment := range splitExcerptLines(strings.TrimSuffix(entry.text, "\r")) {
+		// Split the physical line directly so empty segments (a blank
+		// context line, or a separator right before the LF) survive.
+		for _, segment := range pythonLineBreak.Split(strings.TrimSuffix(entry.text, "\r"), -1) {
 			expanded = append(expanded, oldLine{text: segment, line: entry.line, file: entry.file})
 		}
 	}
