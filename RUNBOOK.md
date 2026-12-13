@@ -159,3 +159,4 @@ still caught.
 2026-12-14 05:58 WIB — [stack] — public review page PR absorbed authenticated-capacity, refunded-rate-header, and validated-wait fixes while removing stale runbook conflict markers — merge conflict resolution validated.
 2026-12-14 06:00 WIB — [stack] — open review recording PR absorbed authenticated-capacity, refunded-rate-header, and validated-wait fixes — merge conflict resolution validated.
 2026-12-14 06:02 WIB — [stack] — SDK and MCP PR absorbed the recording and open API review fixes — merge conflict resolution validated.
+2026-12-14 06:03 WIB — [review-fix] — SDK and MCP documentation now matches the smaller-of open review wait semantics — documentation validation passed.

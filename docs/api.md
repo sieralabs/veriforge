@@ -85,7 +85,7 @@ in the response metadata. Only fixed GitHub hosts are contacted, including the p
 
 By default the POST waits up to ten minutes for a terminal result
 (`VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT`, capped at fifteen minutes; a request
-`wait_seconds` can override it up to the cap). Set `"wait":false` to receive `202 Accepted`
+`wait_seconds` can lower the configured wait up to the request schema maximum). Set `"wait":false` to receive `202 Accepted`
 immediately and poll `GET /v1/open/reviews/{job_id}`. A timeout or explicit
 non-waiting submission also returns `202` with the poll location. When durable open-review recording is enabled, polling can still return a terminal recorded result after the in-memory lifecycle entry is evicted. Responses
 follow `contracts/open-review-result.schema.json` and include `findings`,
