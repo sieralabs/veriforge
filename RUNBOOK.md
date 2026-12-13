@@ -131,3 +131,4 @@ still caught.
 2026-12-14 04:45 WIB — [review-fix] — open review recording eviction markers are lifecycle-bounded per-job files, and recovered missing recordings retain persisted submission and completion timestamps — Go, vet, race, and Python contract validation passed.
 2026-12-14 04:47 WIB — [review-fix] — SDK clients now honor VERIFORGE_BASE_URL when no explicit base URL is passed — TypeScript build and ten SDK tests passed.
 2026-12-14 04:47 WIB — [e2e] — SDK and MCP PR absorbed lifecycle-bounded recording recovery fixes, and launcher-level MCP polling completed real public PR 58 with schema-valid recording and 29 comparator comments — local E2E passed.
+2026-12-14 04:50 WIB — [review-fix] — open review recording now survives owned cancellations and restarts during delayed empty-comparator retries without recreating evicted records — Go, vet, race, and Python contract validation passed.

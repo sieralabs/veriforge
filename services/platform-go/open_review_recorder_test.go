@@ -127,6 +127,69 @@ func TestOpenReviewRecorderRetriesEmptyComparatorFetchOnce(t *testing.T) {
 	t.Fatalf("late comparator comment was not recorded: %#v", record)
 }
 
+func TestOpenReviewRecorderRecoveryRetriesInterruptedEmptyComparatorFetch(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	requests := 0
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requests++
+		body := `[]`
+		if requests > 1 {
+			body = `[{"id":22,"body":"late coderabbit finding","path":"main.go","line":9,"commit_id":"0123456789abcdef0123456789abcdef01234567","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	dir := t.TempDir()
+	firstRecorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstRecorder.comparatorRetryDelay = time.Hour
+	firstRecorder.recordSubmission(input, job, queued)
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
+	firstRecorder.recordTerminal(job, completed)
+	firstRecord := readTestRecording(t, dir, job.JobID)
+	if !firstRecord.ComparatorFetch.RetryPending {
+		t.Fatalf("empty comparator fetch did not mark retry pending: %#v", firstRecord.ComparatorFetch)
+	}
+
+	lifecyclePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	first, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := first.SubmitOwnedDeterministic(job, "interrupted-comparator-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := first.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := first.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	second, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRecorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRecorder.orchestrator = second
+	secondRecorder.recoverTerminalRecordings(second)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		record := readTestRecording(t, dir, job.JobID)
+		if len(record.ComparatorComments) == 1 && !record.ComparatorFetch.RetryPending {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	record := readTestRecording(t, dir, job.JobID)
+	t.Fatalf("interrupted empty comparator retry was not recovered: %#v", record.ComparatorFetch)
+}
+
 func TestOpenReviewRecordingDoesNotDowngradeTerminalState(t *testing.T) {
 	dir := t.TempDir()
 	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
@@ -743,6 +806,31 @@ func TestOpenReviewRecorderRetriesTerminalWriteFailure(t *testing.T) {
 	}
 	record := readTestRecording(t, dir, job.JobID)
 	t.Fatalf("terminal write was not retried: %#v", record)
+}
+
+func TestOrchestratorFinishListenerObservesOwnedCancellation(t *testing.T) {
+	_, job, _ := testRecordingInput()
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	authorizer, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{{Token: "owner-token", Principal: Principal{ID: "owner", TenantID: openReviewTenant, Repository: job.Repository, Role: RoleOwner}}}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "owned-cancel-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	finished := make(chan ReviewResult, 1)
+	orchestrator.addFinishListener(func(_ ReviewJob, result ReviewResult) { finished <- result })
+	if _, err := orchestrator.cancelOwned(job.JobID, openReviewTenant, authorizer.principals[0].Principal, authorizer); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-finished:
+		if result.Status != StateCancelled || result.JobID != job.JobID {
+			t.Fatalf("finish result = %#v", result)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("owned cancellation did not notify finish listeners")
+	}
 }
 
 func TestOpenReviewRecorderRecoversPartialTerminalRecording(t *testing.T) {
