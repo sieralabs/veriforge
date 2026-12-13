@@ -523,6 +523,36 @@ func reviewJobForOpenRecording(record openReviewRecording) ReviewJob {
 	return job
 }
 
+func (r *openReviewRecorder) reserveRecordedAdmissions(o *Orchestrator) {
+	if r == nil || o == nil {
+		return
+	}
+	entries, err := os.ReadDir(r.dir)
+	if err != nil {
+		log.Printf("veriforge platform: could not scan open review recording admission identifiers: %s", sanitizeForLog(err.Error()))
+		return
+	}
+	var maxAdmission uint64
+	for _, entry := range entries {
+		if entry.IsDir() || !openRecordingFilePattern.MatchString(entry.Name()) {
+			continue
+		}
+		body, err := os.ReadFile(filepath.Join(r.dir, entry.Name()))
+		if err != nil || len(body) > maxOpenRecordingBytes {
+			continue
+		}
+		var probe struct {
+			AdmissionID uint64 `json:"admission_id"`
+		}
+		if err := json.Unmarshal(body, &probe); err == nil && probe.AdmissionID > maxAdmission {
+			maxAdmission = probe.AdmissionID
+		}
+	}
+	if maxAdmission > 0 && maxAdmission < ^uint64(0) {
+		o.reserveAdmissionID(maxAdmission + 1)
+	}
+}
+
 func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator) {
 	if r == nil {
 		return

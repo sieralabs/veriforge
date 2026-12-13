@@ -1017,6 +1017,7 @@ func newOpenReviewService(o *Orchestrator, comparatorRecorders ...*evalRecorder)
 	}
 	if service.recorder != nil {
 		recorder := service.recorder
+		recorder.reserveRecordedAdmissions(o)
 		o.addFinishListener(func(job ReviewJob, result ReviewResult) { recorder.recordTerminal(job, result) })
 		go recorder.recoverTerminalRecordings(o)
 		go recorder.recoverComparatorRetries(o)

@@ -213,21 +213,30 @@ func TestOpenReviewRecorderRecoveryWaitsForComparatorRetryDeadline(t *testing.T)
 	}
 }
 
-func TestAdmissionIDsDoNotRestartAtOneWithoutLifecycleState(t *testing.T) {
-	first := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
-	second := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+func TestAdmissionIDsResumeAfterPersistedRecordingsWithoutLifecycleState(t *testing.T) {
+	dir := t.TempDir()
 	input, job, _ := testRecordingInput()
+	record := newOpenReviewRecording(job.JobID, 500, time.Now().UTC())
+	body, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.reserveRecordedAdmissions(orchestrator)
 	job.Contents = input.contents
-	if _, _, err := first.SubmitOwnedDeterministic(cloneReviewJob(job), "first-admission", openReviewTenant); err != nil {
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(cloneReviewJob(job), "post-restart-admission", openReviewTenant); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := second.SubmitOwnedDeterministic(cloneReviewJob(job), "second-admission", openReviewTenant); err != nil {
-		t.Fatal(err)
-	}
-	firstID := first.jobs[scopedJobID(job.JobID, openReviewTenant)].admissionID
-	secondID := second.jobs[scopedJobID(job.JobID, openReviewTenant)].admissionID
-	if firstID == secondID {
-		t.Fatalf("process-local admission identifiers collided: %d", firstID)
+	admissionID := orchestrator.jobs[scopedJobID(job.JobID, openReviewTenant)].admissionID
+	if admissionID <= 500 {
+		t.Fatalf("post-restart admission reused a persisted recording identifier: %d", admissionID)
 	}
 }
 
