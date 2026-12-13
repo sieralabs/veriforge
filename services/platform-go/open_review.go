@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
@@ -331,18 +332,22 @@ func (l *ipRateLimiter) unlimitedStatus() openRateStatus {
 	return openRateStatus{Limit: l.limit, Remaining: l.limit, ResetAt: now.Add(l.window), Unlimited: true}
 }
 
-func (s *openReviewService) admissionRate(ip string) (bool, openRateStatus, time.Duration, uint64) {
-	if s.allowlist.contains(ip) {
+func (s *openReviewService) admissionRate(ip string, untrustedProxy bool) (bool, openRateStatus, time.Duration, uint64) {
+	if !untrustedProxy && s.allowlist.contains(ip) {
 		return true, s.limiter.unlimitedStatus(), 0, 0
 	}
 	return s.limiter.allowWithCharge(ip)
 }
 
-func (s *openReviewService) statusRate(ip string) openRateStatus {
-	if s.allowlist.contains(ip) {
+func (s *openReviewService) statusRate(ip string, untrustedProxy bool) openRateStatus {
+	if !untrustedProxy && s.allowlist.contains(ip) {
 		return s.limiter.unlimitedStatus()
 	}
 	return s.limiter.status(ip)
+}
+
+func hasUntrustedForwardedHeaders(r *http.Request, trustForwarded bool) bool {
+	return !trustForwarded && strings.TrimSpace(r.Header.Get("X-Forwarded-For")) != ""
 }
 
 func parseGitHubPullURL(raw string) (openPullRequest, error) {
@@ -1148,6 +1153,31 @@ func (s *openReviewService) admittedInput(jobID string, fallback openReviewInput
 	return input
 }
 
+func cloneOpenPullRequest(value *int) *int {
+	if value == nil {
+		return nil
+	}
+	cloned := *value
+	return &cloned
+}
+
+func openInputFromRecording(record openReviewRecording) openReviewInput {
+	return openReviewInput{
+		repository:     record.Repository,
+		pullRequest:    cloneOpenPullRequest(record.PullRequest),
+		pullRequestURL: record.PullRequestURL,
+		commitSHA:      record.CommitSHA,
+		mode:           record.Mode,
+		contents:       make([]ReviewContentItem, record.FilesReviewed),
+		truncated:      record.Truncated,
+		warnings:       append([]string(nil), record.Warnings...),
+	}
+}
+
+func openResultFromRecording(record openReviewRecording) ReviewResult {
+	return ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
+}
+
 func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {
 	findings := cloneFindings(result.Findings)
 	if findings == nil {
@@ -1246,8 +1276,9 @@ func setRateHeaders(w http.ResponseWriter, rate openRateStatus) {
 
 func (s *openReviewService) submitHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip := clientIP(r, trustForwardedHeaders())
-		allowed, rate, retryAfter, charge := s.admissionRate(ip)
+		trustForwarded := trustForwardedHeaders()
+		ip := clientIP(r, trustForwarded)
+		allowed, rate, retryAfter, charge := s.admissionRate(ip, hasUntrustedForwardedHeaders(r, trustForwarded))
 		setRateHeaders(w, rate)
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
@@ -1342,12 +1373,23 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			return
 		}
 		result, ok := s.result(jobID)
+		input := s.admittedInput(jobID, openReviewInput{})
+		if !ok && s.recorder != nil {
+			record, exists, recordErr := s.recorder.snapshot(jobID)
+			if recordErr != nil {
+				log.Printf("veriforge platform: could not read open review recording %s: %s", sanitizeForLog(jobID), sanitizeForLog(recordErr.Error()))
+			} else if exists {
+				result = openResultFromRecording(record)
+				input = openInputFromRecording(record)
+				ok = true
+			}
+		}
 		if !ok {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
-		input := s.admittedInput(jobID, openReviewInput{})
-		rate := s.statusRate(clientIP(r, trustForwardedHeaders()))
+		trustForwarded := trustForwardedHeaders()
+		rate := s.statusRate(clientIP(r, trustForwarded), hasUntrustedForwardedHeaders(r, trustForwarded))
 		setRateHeaders(w, rate)
 		writeJSON(w, http.StatusOK, openResponseFor(input, result, rate))
 	}
