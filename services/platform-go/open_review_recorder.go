@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +21,8 @@ const (
 	openRecordingVersion         = 1
 	defaultOpenRecordingDir      = "/var/lib/veriforge/eval-dataset/open-reviews"
 	maxOpenRecordingBytes        = 4 << 20
+	defaultOpenRecordingMaxBytes = int64(256 << 20)
+	maxOpenRecordingFiles        = 10000
 	maxComparatorCommentChars    = 5000
 	maxOpenComparatorPages       = 2
 	maxOpenComparatorRetries     = 1
@@ -30,7 +34,10 @@ const (
 	codeRabbitAuthor             = "coderabbitai[bot]"
 )
 
-var openRecordingJobPattern = regexp.MustCompile(`^open-[0-9a-f]{24}$`)
+var (
+	openRecordingJobPattern  = regexp.MustCompile(`^open-[0-9a-f]{24}$`)
+	openRecordingFilePattern = regexp.MustCompile(`^open-[0-9a-f]{24}\.json$`)
+)
 
 type openComparatorFetch struct {
 	Status    string     `json:"status"`
@@ -80,6 +87,8 @@ type openReviewRecorder struct {
 	evalRecorder         *evalRecorder
 	clock                func() time.Time
 	comparatorRetryDelay time.Duration
+	maxTotalBytes        int64
+	maxFiles             int
 	writeMu              sync.Mutex
 	terminalMu           sync.Mutex
 }
@@ -91,12 +100,26 @@ func openRecordingDirFromEnv() string {
 	return defaultOpenRecordingDir
 }
 
+func openRecordingMaxBytesFromEnv() int64 {
+	raw := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES"))
+	if raw == "" {
+		return defaultOpenRecordingMaxBytes
+	}
+	parsed, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || parsed < maxOpenRecordingBytes {
+		log.Printf("veriforge platform: invalid VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES; using %d", defaultOpenRecordingMaxBytes)
+		return defaultOpenRecordingMaxBytes
+	}
+	return parsed
+}
+
 func newOpenReviewRecorderFromEnv(github *githubOpenClient) *openReviewRecorder {
 	recorder, err := newOpenReviewRecorder(openRecordingDirFromEnv(), github)
 	if err != nil {
 		log.Printf("veriforge platform: open review recording disabled: %s", sanitizeForLog(err.Error()))
 		return nil
 	}
+	recorder.maxTotalBytes = openRecordingMaxBytesFromEnv()
 	return recorder
 }
 
@@ -110,7 +133,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -188,6 +211,60 @@ func writeOpenRecordingAtomic(path string, record openReviewRecording) error {
 	return syncDirectory(filepath.Dir(path))
 }
 
+type openRecordingFileInfo struct {
+	path    string
+	size    int64
+	modTime time.Time
+}
+
+// enforceQuotaLocked bounds unauthenticated recording growth. It evicts the
+// oldest recording files first; malformed foreign files are left untouched.
+func (r *openReviewRecorder) enforceQuotaLocked() error {
+	entries, err := os.ReadDir(r.dir)
+	if err != nil {
+		return err
+	}
+	files := []openRecordingFileInfo{}
+	var total int64
+	for _, entry := range entries {
+		if entry.IsDir() || !openRecordingFilePattern.MatchString(entry.Name()) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			continue
+		}
+		files = append(files, openRecordingFileInfo{path: filepath.Join(r.dir, entry.Name()), size: info.Size(), modTime: info.ModTime()})
+		total += info.Size()
+	}
+	if total <= r.maxTotalBytes && len(files) <= r.maxFiles {
+		return nil
+	}
+	sort.Slice(files, func(i, j int) bool {
+		if files[i].modTime.Equal(files[j].modTime) {
+			return files[i].path < files[j].path
+		}
+		return files[i].modTime.Before(files[j].modTime)
+	})
+	removed := false
+	for len(files) > 0 && (total > r.maxTotalBytes || len(files) > r.maxFiles) {
+		oldest := files[0]
+		files = files[1:]
+		if err := os.Remove(oldest.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("evict open review recording: %w", err)
+		}
+		removed = true
+		total -= oldest.size
+	}
+	if removed {
+		return syncDirectory(r.dir)
+	}
+	return nil
+}
+
 func (r *openReviewRecorder) update(jobID string, mutate func(*openReviewRecording)) error {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
@@ -204,7 +281,10 @@ func (r *openReviewRecorder) update(jobID string, mutate func(*openReviewRecordi
 	if err != nil {
 		return err
 	}
-	return writeOpenRecordingAtomic(path, record)
+	if err := writeOpenRecordingAtomic(path, record); err != nil {
+		return err
+	}
+	return r.enforceQuotaLocked()
 }
 
 func recordingTerminal(status JobState) bool {

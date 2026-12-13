@@ -441,3 +441,53 @@ func TestOpenReviewReplayPreservesAdmittedMetadataInRecording(t *testing.T) {
 		t.Fatalf("replay overwrote admitted metadata: first=%#v second=%#v record=%#v", first.Warnings, second.Warnings, record)
 	}
 }
+
+func TestOpenReviewRecorderEvictsOldestRecordingsAtQuota(t *testing.T) {
+	writeQueued := func(t *testing.T, recorder *openReviewRecorder, jobID string) int64 {
+		t.Helper()
+		input, job, result := testRecordingInput()
+		job.JobID = jobID
+		result.JobID = jobID
+		recorder.recordSubmission(input, job, result)
+		info, err := os.Stat(filepath.Join(recorder.dir, jobID+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Size()
+	}
+	ids := []string{"open-00000000000000000000000a", "open-00000000000000000000000b", "open-00000000000000000000000c"}
+
+	t.Run("bytes", func(t *testing.T) {
+		recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+		if err != nil {
+			t.Fatal(err)
+		}
+		recorder.clock = func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
+		size := writeQueued(t, recorder, ids[0])
+		recorder.maxTotalBytes = size*2 + 1
+		writeQueued(t, recorder, ids[1])
+		writeQueued(t, recorder, ids[2])
+		if _, err := os.Stat(filepath.Join(recorder.dir, ids[0]+".json")); !os.IsNotExist(err) {
+			t.Fatalf("oldest recording was not evicted: %v", err)
+		}
+		for _, id := range ids[1:] {
+			if _, err := os.Stat(filepath.Join(recorder.dir, id+".json")); err != nil {
+				t.Fatalf("newer recording missing: %v", err)
+			}
+		}
+	})
+
+	t.Run("files", func(t *testing.T) {
+		recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+		if err != nil {
+			t.Fatal(err)
+		}
+		recorder.maxFiles = 2
+		for _, id := range ids {
+			writeQueued(t, recorder, id)
+		}
+		if _, err := os.Stat(filepath.Join(recorder.dir, ids[0]+".json")); !os.IsNotExist(err) {
+			t.Fatalf("oldest recording was not evicted at the file cap: %v", err)
+		}
+	})
+}

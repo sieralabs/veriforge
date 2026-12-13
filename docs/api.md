@@ -93,7 +93,10 @@ minutes because CodeRabbit often finishes after the local review. Current-head C
 did not cover are also promoted into the eval bug bank as candidate entries.
 Recording is downstream of review execution; recorded
 comparator output is never injected into the reviewer prompt or used to alter
-the response.
+the response. Because admission is public, storage is bounded: individual
+records are capped at 4 MiB, the directory keeps at most 10,000 records, and
+`VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES` bounds total bytes (256 MiB by
+default). When a cap is exceeded, the oldest recordings are evicted first.
 
 Example:
 
