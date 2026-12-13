@@ -21,26 +21,18 @@
   <img src="https://img.shields.io/badge/License-not%20specified-lightgrey" alt="License: not specified">
 </p>
 
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/configuration.md">Configuration</a> ·
+  <a href="docs/api.md">API reference</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="#checks">Checks</a>
+</p>
+
 Veriforge turns a pull request or commit into a structured review result: the
 Go platform queues and authorizes the job, the Python AI service analyzes the
 submitted excerpts, and the Rust security gateway validates commands and scans
 source text — all behind versioned JSON contracts.
-
-## Contents
-
-- [What it does](#what-it-does)
-- [Architecture](#architecture)
-- [Quick start (Docker staging)](#quick-start-docker-staging)
-- [Local development](#local-development)
-- [Configuration](#configuration)
-- [API usage](#api-usage)
-- [Example: a review from submit to completion](#example-a-review-from-submit-to-completion)
-- [Dashboard and demo](#dashboard-and-demo)
-- [Checks](#checks)
-- [Project layout](#project-layout)
-- [Limitations](#limitations)
-- [Documentation](#documentation)
-- [License](#license)
 
 ## What it does
 
@@ -59,9 +51,10 @@ source text — all behind versioned JSON contracts.
   The response also reports `model_status` (`reviewed`, `skipped`, or
   `failed`) so a fallback result is never confused with a model review.
 - **Validates commands against an allowlist.** The Rust gateway accepts only
-  nine exact command strings (listed under [API usage](#api-usage)); every
-  other command is denied. It validates intent only — it never executes
-  commands or invokes a shell.
+  nine exact command strings (listed in the
+  [API reference](docs/api.md#command-validation)); every other command is
+  denied. It validates intent only — it never executes commands or invokes a
+  shell.
 - **Scans source for path traversal.** `POST /v1/scan` reports deterministic
   findings when an unsanitized path source (CLI argument, environment
   variable, request parameter, or path-named parameter) reaches a file
@@ -72,9 +65,13 @@ source text — all behind versioned JSON contracts.
   [docs/github-webhooks.md](docs/github-webhooks.md).
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo
-  adapter by default; see [Dashboard and demo](#dashboard-and-demo).
+  adapter by default; see [Dashboard](#dashboard-and-demo).
 
 ## Architecture
+
+<p align="center">
+  <img src="docs/architecture-flow.svg" alt="Clients and GitHub webhooks submit jobs to the Go platform, which calls the Python AI service; the Rust gateway and the dashboard sit alongside" width="100%">
+</p>
 
 | Service | Path | Port | Responsibility |
 | --- | --- | --- | --- |
@@ -83,20 +80,6 @@ source text — all behind versioned JSON contracts.
 | Security gateway (Rust) | `services/security-rust` | 8091 | Command allowlist validation, path-traversal scan, token admin endpoints |
 | Dashboard (TypeScript) | `apps/dashboard` | 5173 dev | Operator UI for job lifecycle, findings, and provenance |
 | Contracts | `contracts` | — | JSON Schemas shared by every service |
-
-```text
-                    ┌─────────────────────────────┐
-GitHub webhook ───▶ │ Go platform :8080            │
-Client ───────────▶ │  queue · authorize · worker  │
-                    └──────┬───────────────┬───────┘
-                           │ review job    │ findings
-                           ▼               ▼
-                    Python AI :8090   review-result
-                    analyze · redact  (final result)
-                           ▲
-Rust gateway :8091 ────────┘ validate / scan (Bearer auth)
-Dashboard :5173 ───────────  demo or live adapter (see below)
-```
 
 Design rules enforced in code:
 
@@ -115,59 +98,9 @@ Design rules enforced in code:
    files, 50,000 characters each, 100,000 in total), timeouts, and a
    tenant quota (100 submissions by default).
 
-## Quick start (Docker staging)
+## Quick start
 
-The staging bundle in `docker-compose.staging.yml` builds all four services.
-Only the dashboard is published, on loopback (`127.0.0.1:8088` by default);
-platform, AI, and security stay on internal Compose networks.
-
-Provision secrets in a root-owned, mode-`0600` file outside the repository,
-as required by [docs/ops-staging-hardening.md](docs/ops-staging-hardening.md).
-Do not put staging tokens in a repository `.env` (a plain `cp` creates it
-mode `0644` under a typical umask):
-
-```bash
-sudo install -d -m 0750 -o root -g root /etc/veriforge
-# Create the env file only when missing; installing over it would erase
-# credentials an operator already provisioned. Either way, enforce the
-# required owner and mode before editing.
-sudo test -e /etc/veriforge/staging.env || sudo install -m 0600 -o root -g root /dev/null /etc/veriforge/staging.env
-sudo chown root:root /etc/veriforge/staging.env
-sudo chmod 0600 /etc/veriforge/staging.env
-sudoedit /etc/veriforge/staging.env
-# Set the two required values (they have no defaults). See .env.example for
-# every key; use generated secrets and never commit or print this file:
-#   VERIFORGE_SECURITY_TOKEN
-#   VERIFORGE_PLATFORM_AUTH_IDENTITIES
-
-# Run Compose with sudo: the env file is root-owned and mode 0600, and the
-# Compose CLI reads --env-file itself before talking to the daemon.
-# Safe topology check (does not render secret values):
-sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml config --no-interpolate
-
-sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml up -d --build
-sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml ps
-
-dashboard_endpoint=$(sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml port dashboard 8080)
-curl --fail "http://${dashboard_endpoint}/healthz"
-# {"service":"dashboard","status":"ok"}
-
-sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml down
-```
-
-`VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
-token to one principal, tenant, and repository:
-
-```json
-[{"token":"replace-with-a-generated-secret","id":"staging-user","tenant_id":"staging-tenant","repository":"org/repo","role":"owner"}]
-```
-
-Valid roles are `owner`, `operator`, `reviewer`, and `service`.
-`VERIFORGE_SECURITY_ADMIN_TOKEN` is optional: leave it empty to disable the
-gateway admin endpoints. Put TLS and any reverse proxy in front of the
-dashboard before exposing staging beyond the local host.
-
-## Local development
+### Local development (four terminals)
 
 Prerequisites: Go 1.27.4 (`services/platform-go/go.mod`), a Rust toolchain
 (edition 2021; Docker uses `rust:1-bookworm`), Python 3.12 (Docker and CI;
@@ -223,129 +156,45 @@ npm run dev
 # Vite dev server on http://127.0.0.1:5173 (demo data by default)
 ```
 
-## Configuration
+### Docker staging
 
-### Platform (`services/platform-go`)
+The staging bundle in `docker-compose.staging.yml` builds all four services.
+Only the dashboard is published, on loopback (`127.0.0.1:8088` by default);
+platform, AI, and security stay on internal Compose networks.
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `VERIFORGE_PLATFORM_AUTH_IDENTITIES` | Yes | — | JSON array of `{token, id, tenant_id, repository, role}` identities |
-| `VERIFORGE_PLATFORM_AUTH_MODE` | No | `enforced` | `enforced` or `dogfood`; other values are rejected |
-| `VERIFORGE_PLATFORM_PORT` | No | `8080` | Listen port (1–65535) |
-| `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` | No | `100` | Submissions per tenant |
-| `VERIFORGE_PLATFORM_STATE_PATH` | No | unset | Private JSON snapshot path for durable lifecycle state |
-| `VERIFORGE_PLATFORM_MAX_JOBS` | No | `1000` | Retained records when durable state is enabled |
-| `VERIFORGE_PLATFORM_RETENTION` | No | `0` (disabled) | Retention for completed/cancelled records, e.g. `24h` |
-| `VERIFORGE_AI_ANALYZE_URL` | No | `http://ai:8090/v1/analyze` | AI analyze endpoint used by the worker |
-| `VERIFORGE_AI_ANALYZE_TIMEOUT` | No | derived (690s at defaults) | End-to-end analyze deadline, e.g. `90s` |
-| `VERIFORGE_GITHUB_WEBHOOK_SECRET` | Webhook only | — | HMAC secret for `POST /v1/webhooks/github` |
-| `VERIFORGE_GITHUB_ALLOWED_REPOSITORIES` | Webhook only | — | Comma-separated `org/repo` allowlist |
-| `VERIFORGE_GITHUB_WEBHOOK_TENANT` | Webhook only | — | Tenant that owns webhook-accepted jobs |
-| `VERIFORGE_GITHUB_WEBHOOK_MAX_SKEW` | No | `5m` | Trusted-relay timestamp window |
-| `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp |
+Provision the required secrets in a root-owned, mode-`0600` file outside the
+repository (the full procedure is in
+[Configuration](docs/configuration.md#staging-environment-file)), then render
+the topology and start the stack:
 
-Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
-jobs are retained for 30 minutes after their last update, capped at 10,000
-entries. With a state path, writes use a `0600` temporary file with atomic
-replacement, running jobs are re-queued on restart, and generation tokens
-reject stale workers.
+```bash
+# Safe topology check (does not render secret values):
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml config --no-interpolate
 
-### AI service (`services/ai-python`)
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml up -d --build
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml ps
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `VERIFORGE_AI_HOST` | No | all interfaces | Bind address; set `127.0.0.1` for local runs |
-| `VERIFORGE_AI_PORT` | No | `8090` | Listen port (1–65535) |
-| `VERIFORGE_LOG_LEVEL` | No | `INFO` | Python logging level |
-| `VERIFORGE_AI_MODEL_API_KEY` | For model reviews | empty | Empty means inert: deterministic fallback, `model_status: "skipped"` |
-| `VERIFORGE_AI_MODEL_BASE_URL` | No | `https://api.meta.ai/v1` | Model provider base URL |
-| `VERIFORGE_AI_MODEL_NAME` | No | `muse-ember-1.1` | Model name sent to the provider |
-| `VERIFORGE_AI_MODEL_TIMEOUT_SECONDS` | No | `300` | Provider socket timeout (clamped to the 3570s provider cap) |
+dashboard_endpoint=$(sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml port dashboard 8080)
+curl --fail "http://${dashboard_endpoint}/healthz"
+# {"service":"dashboard","status":"ok"}
 
-### Security gateway (`services/security-rust`)
-
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `VERIFORGE_SECURITY_TOKEN` | Yes | — | Bearer token for `/v1/validate` and `/v1/scan` |
-| `VERIFORGE_SECURITY_ADMIN_TOKEN` | No | empty = disabled | Bearer token for `/v1/admin/token/*` |
-| `VERIFORGE_SECURITY_HOST` | No | `127.0.0.1` | Bind address (Compose sets `0.0.0.0` inside the network) |
-| `VERIFORGE_SECURITY_PORT` | No | `8091` | Listen port (1–65535) |
-
-Tokens must be non-empty visible ASCII without whitespace, at most 512
-bytes. The gateway fails closed at startup when the token is missing or
-invalid, compares tokens in constant time, and never logs or returns them.
-
-### Dashboard and Compose
-
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `VITE_VERIFORGE_DASHBOARD_ADAPTER` | Dashboard build/dev | `live` selects the HTTP adapter; unset uses demo data |
-| `VITE_VERIFORGE_API_BASE_URL` | Dashboard build/dev | Base URL for the live adapter |
-| `VITE_VERIFORGE_REVIEWS_PATH`, `VITE_VERIFORGE_CANCEL_PATH`, `VITE_VERIFORGE_RETRY_PATH`, `VITE_VERIFORGE_LOGS_PATH`, `VITE_VERIFORGE_REPRODUCTION_PATH`, `VITE_VERIFORGE_PROVENANCE_PATH` | Dashboard build/dev | Adapter paths; `:jobId` is substituted per job |
-| `DASHBOARD_PORT` | Compose | Host loopback port for the dashboard (default `8088`) |
-| `COMPOSE_PROJECT_NAME` | Compose | Compose project name (default `veriforge-staging`) |
-| `VERIFORGE_EVAL_DATASET_DIR` | Compose | Host directory for the eval bug-bank dataset |
-| `VCS_REF` | Compose builds | Image revision label (`org.opencontainers.image.revision`) |
-
-See [`.env.example`](.env.example) for the staging defaults. Vite `VITE_*`
-variables are baked in at build time; the staging Compose service does not
-set them, so the staging dashboard serves demo data (see
-[Limitations](#limitations)).
-
-## API usage
-
-Platform requests require `Authorization: Bearer <token>` and
-`X-Veriforge-Tenant: <tenant_id>`; the token's identity must be bound to the
-job's `repository`. Security gateway requests require
-`Authorization: Bearer <token>` (admin endpoints use the separate admin
-token). The AI service has no built-in auth — keep it on loopback or an
-internal network, as the Compose file does.
-
-| Service | Method and path | Auth | Purpose |
-| --- | --- | --- | --- |
-| Platform | `GET /healthz`, `GET /readyz`, `GET /metrics` | No | Liveness, readiness (`ready`), JSON metrics snapshot |
-| Platform | `POST /v1/reviews` | Bearer + tenant | Submit a review job; `202` queued, `200` on idempotent replay |
-| Platform | `GET /v1/reviews/{job_id}` | Bearer + tenant | Current `review-result`, or structured `404` |
-| Platform | `POST /v1/reviews/{job_id}/cancel` | Bearer + tenant | Cancel a job |
-| Platform | `POST /v1/webhooks/github` | HMAC signature | GitHub webhook intake (see docs) |
-| AI | `GET /healthz` | No | Liveness |
-| AI | `POST /v1/analyze` | No (internal only) | Analyze a review job; returns the `review-result` shape |
-| Security | `GET /healthz` | No | Liveness |
-| Security | `POST /v1/validate` | Bearer | Check one exact command string against the allowlist |
-| Security | `POST /v1/scan` | Bearer | Scan source text for path-traversal findings |
-| Security | `POST /v1/admin/token/rotate`, `/revoke`, `/reload` | Admin Bearer | Token administration (no token material returned) |
-| Dashboard (nginx) | `GET /healthz` | No | Static-host liveness in the Compose image |
-
-Review job fields (`contracts/review-job.schema.json`): required `job_id`,
-`repository`, `commit_sha` (min length 7), and `mode` (`review`, `security`,
-or `qa`); optional `pull_request` (integer ≥ 1), `files` (string array), and
-`contents` (at most 20 `{path, content}` excerpts; path ≤ 512 chars, content
-≤ 50,000 chars each, ≤ 100,000 chars in total). Unknown fields are rejected.
-
-The `POST /v1/validate` allowlist (exact strings, from
-`services/security-rust/src/main.rs`):
-
-```text
-cargo check --locked
-cargo clippy --locked --all-targets --all-features -- -D warnings
-cargo fmt -- --check
-cargo test --locked
-git diff --check
-git status --short
-go test ./...
-go vet ./...
-python -m py_compile services/ai-python/server.py
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml down
 ```
+
+Put TLS and any reverse proxy in front of the dashboard before exposing
+staging beyond the local host.
 
 ## Example: a review from submit to completion
 
-Start the [local services](#local-development) first (AI on 8090, platform
-on 8080, gateway on 8091). Export the same generated token you configured
-for the platform and gateway, then submit the valid contract fixture in
-`tests/fixtures/review-job/valid/basic.json`. Note: the bearer token passed
-with `-H` is visible in the local process list while `curl` runs; on a
-shared machine, pass it through a private `curl --config` file instead (see
-the pattern in [`services/security-rust/README.md`](services/security-rust/README.md)):
+Start the [local services](#local-development-four-terminals) first (AI on
+8090, platform on 8080, gateway on 8091). Export the same generated token you
+configured for the platform and gateway, then submit the valid contract
+fixture in `tests/fixtures/review-job/valid/basic.json`.
+
+Note: the bearer token passed with `-H` is visible in the local process list
+while `curl` runs; on a shared machine, pass it through a private
+`curl --config` file instead (see the pattern in
+[`services/security-rust/README.md`](services/security-rust/README.md)).
 
 ```bash
 export VERIFORGE_LOCAL_TOKEN='replace-with-a-generated-local-secret'
@@ -378,43 +227,10 @@ curl -s http://127.0.0.1:8080/v1/reviews/job-001 \
 {"job_id":"job-001","status":"completed","findings":[],"model_status":"skipped"}
 ```
 
-`model_status` distinguishes the fallback from a real model review:
-`reviewed` when the model adapter ran, `skipped` when it was inert or the
-job had no contents, `failed` when a configured adapter failed and the
-fallback result was returned. When a model is configured and returns
-findings, each finding uses exactly the fields from
-`contracts/review-result.schema.json`. This completed result is the worker
-fixture in `services/platform-go/worker_test.go` (`workerTestFindingsJSON`),
-shown verbatim:
-
-```json
-{"job_id":"job-1","status":"completed","model_status":"reviewed","findings":[{"severity":"high","file":"main.go","line":12,"title":"SQL injection risk","evidence":"user input concatenated into query","validated":true},{"severity":"medium","file":"util.go","line":3,"title":"Missing error check","evidence":"error ignored","validated":false}]}
-```
-
-Security gateway validation (allowed and denied commands):
-
-```bash
-curl -s -X POST http://127.0.0.1:8091/v1/validate \
-  -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
-  -d '{"command":"git diff --check"}'
-# {"allowed":true,"reason":"command passed security policy"}
-
-curl -s -X POST http://127.0.0.1:8091/v1/validate \
-  -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
-  -d '{"command":"curl https://example.com"}'
-# {"allowed":false,"reason":"command is not permitted by the security policy"}
-```
-
-Both responses are HTTP 200; `allowed` carries the decision. To scan source
-text, POST `{"source": "<code text>"}` to `/v1/scan`. For example, scanning a
-Python snippet where an unsanitized `--output` argument reaches
-`open(args.output, "w")` returns one finding:
-
-```json
-{"findings":[{"severity":"high","line":7,"message":"path traversal: unsanitized command-line argument 'output' reaches a file write at line 7 without validation, canonicalization, or an allowlist check"}]}
-```
+`model_status` distinguishes the fallback from a real model review. The
+[bearer-token visibility note](docs/api.md#example-submit-and-poll), the
+full field list, and the gateway examples are in the
+[API reference](docs/api.md).
 
 ## Dashboard and demo
 
@@ -471,7 +287,7 @@ VERIFORGE_INTEGRATION_TIMEOUT=120 .venv/bin/python -m unittest tests.test_contra
 ```text
 apps/dashboard/            TypeScript operator dashboard (Vite + nginx image)
 contracts/                 Versioned JSON Schemas (review job/result, eval entry)
-docs/                      Architecture, auth, webhooks, provenance, ops notes
+docs/                      Architecture, API, configuration, auth, webhooks, ops notes
 services/platform-go/      Go platform API, lifecycle store, worker, eval CLI
 services/ai-python/        Python analyze service, pipeline, model adapter
 services/security-rust/    Rust security gateway (validate, scan, admin tokens)
@@ -507,6 +323,9 @@ docker-compose.staging.yml Staging stack (dashboard on 127.0.0.1:8088 only)
 
 ## Documentation
 
+- [Configuration](docs/configuration.md) — every environment variable, its
+  default, and the staging secret procedure
+- [API reference](docs/api.md) — endpoints, contracts, allowlist, and examples
 - [Architecture](docs/architecture.md) — service boundaries and data flow
 - [Authorization and tenancy](docs/authz-tenancy.md)
 - [Dashboard adapter](docs/dashboard-adapter.md)

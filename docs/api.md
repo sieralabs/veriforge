@@ -1,0 +1,179 @@
+# API reference
+
+Veriforge exposes three HTTP services. They share the JSON Schemas in
+`contracts/` and never share implementation code.
+
+| Service | Base URL (local) | Auth |
+| --- | --- | --- |
+| Platform | `http://127.0.0.1:8080` | Bearer token + `X-Veriforge-Tenant` header |
+| AI service | `http://127.0.0.1:8090` | None — internal network only |
+| Security gateway | `http://127.0.0.1:8091` | Bearer token (admin endpoints: admin token) |
+
+Platform requests require `Authorization: Bearer <token>` and
+`X-Veriforge-Tenant: <tenant_id>`; the token's identity must be bound to the
+job's `repository`, otherwise the request is rejected. The AI service has no
+built-in auth — keep it on loopback or an internal network, as the Compose
+file does.
+
+## Endpoints
+
+| Service | Method and path | Auth | Purpose |
+| --- | --- | --- | --- |
+| Platform | `GET /healthz`, `GET /readyz`, `GET /metrics` | No | Liveness, readiness (`ready`), JSON metrics snapshot |
+| Platform | `POST /v1/reviews` | Bearer + tenant | Submit a review job; `202` queued, `200` on idempotent replay |
+| Platform | `GET /v1/reviews/{job_id}` | Bearer + tenant | Current `review-result`, or structured `404` |
+| Platform | `POST /v1/reviews/{job_id}/cancel` | Bearer + tenant | Cancel a job |
+| Platform | `POST /v1/webhooks/github` | HMAC signature | GitHub webhook intake (see [github-webhooks.md](github-webhooks.md)) |
+| AI | `GET /healthz` | No | Liveness |
+| AI | `POST /v1/analyze` | No (internal only) | Analyze a review job; returns the `review-result` shape |
+| Security | `GET /healthz` | No | Liveness |
+| Security | `POST /v1/validate` | Bearer | Check one exact command string against the allowlist |
+| Security | `POST /v1/scan` | Bearer | Scan source text for path-traversal findings |
+| Security | `POST /v1/admin/token/rotate`, `/revoke`, `/reload` | Admin Bearer | Token administration (no token material returned) |
+| Dashboard (nginx) | `GET /healthz` | No | Static-host liveness in the Compose image |
+
+Matched routes return structured JSON errors, with two exceptions: an
+unmatched platform route returns the Go mux's plain-text 404, and a matched
+security-gateway request that exceeds five seconds returns an empty `408`
+body. Clients should not parse every error body as JSON. Resources are bounded:
+request-size caps, content limits (at most 20 files, 50,000 characters each,
+100,000 in total), timeouts, and a tenant quota (100 submissions by default).
+
+## Review job contract
+
+`contracts/review-job.schema.json` defines the submission body. Required
+fields are `job_id`, `repository`, `commit_sha` (min length 7), and `mode`
+(`review`, `security`, or `qa`); optional fields are `pull_request` (integer
+≥ 1), `files` (string array), and `contents` (at most 20 `{path, content}`
+excerpts; path ≤ 512 chars, content ≤ 50,000 chars each, ≤ 100,000 chars in
+total). Excerpt paths must be unique — the schema permits duplicates but the
+platform rejects them with `400 invalid_review_job`. Unknown fields are
+rejected.
+
+`POST /v1/reviews` validates the job, checks the caller's tenant and repository
+binding, and returns `202 Accepted` with a `queued` result. An `Idempotency-Key`
+replay returns the existing job (`200`); reusing a key with a different
+payload returns `409 Conflict`.
+
+Completed results follow `contracts/review-result.schema.json`: each finding
+carries `severity`, `title`, and `validated`, plus optional `file`, `line`, and
+`evidence`. The response usually reports `model_status` (`reviewed`,
+`skipped`, or `failed`) so a fallback result is never confused with a model
+review, but the field is optional and can be absent; treat an absent status
+as unknown rather than assuming either.
+
+## Example: submit and poll
+
+Start the [local services](../README.md#local-development-four-terminals) first (AI on 8090,
+platform on 8080, gateway on 8091). Export the same generated token you
+configured for the platform and gateway, then submit the valid contract
+fixture in `tests/fixtures/review-job/valid/basic.json`. Note: the bearer
+token passed with `-H` is visible in the local process list while `curl`
+runs; on a shared machine, pass it through a private `curl --config` file
+instead (see the pattern in
+[`services/security-rust/README.md`](../services/security-rust/README.md)).
+
+```bash
+export VERIFORGE_LOCAL_TOKEN='replace-with-a-generated-local-secret'
+
+curl -s -X POST http://127.0.0.1:8080/v1/reviews \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
+  -H 'X-Veriforge-Tenant: local-tenant' \
+  -H 'Idempotency-Key: api-example-1' \
+  -d '{"job_id":"job-002","repository":"sieralabs/veriforge","commit_sha":"abcdef1","mode":"review"}'
+```
+
+Response (`202 Accepted`):
+
+```json
+{"job_id":"job-002","status":"queued","findings":[]}
+```
+
+Poll until the job reaches a terminal state (`completed`, `failed`, or
+`cancelled`); a single poll can return `queued` before the worker's next
+tick. The platform worker forwards the job to the AI service, which
+completes it with the deterministic fallback when no model API key is
+configured and the job carries no excerpts:
+
+```bash
+terminal=
+failed=
+for i in $(seq 1 30); do
+  result=$(curl -s --fail --max-time 10 http://127.0.0.1:8080/v1/reviews/job-002 \
+    -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
+    -H 'X-Veriforge-Tenant: local-tenant') || { echo "poll request failed"; failed=1; break; }
+  echo "$result"
+  case "$result" in
+    *'"status":"completed"'*|*'"status":"failed"'*|*'"status":"cancelled"'*) terminal=1; break ;;
+  esac
+  sleep 2
+done
+[ -n "$terminal" ] || [ -n "$failed" ] || echo "job-002 did not reach a terminal state; keep polling"
+```
+
+```json
+{"job_id":"job-002","status":"completed","findings":[],"model_status":"skipped"}
+```
+
+`model_status` distinguishes the fallback from a real model review: `reviewed`
+when the model adapter ran, `skipped` when it was inert or the job had no
+contents, `failed` when a configured adapter failed and the fallback result
+was returned. This completed result is the worker fixture in
+`services/platform-go/worker_test.go` (`workerTestFindingsJSON`), shown
+verbatim:
+
+```json
+{"job_id":"job-1","status":"completed","model_status":"reviewed","findings":[{"severity":"high","file":"main.go","line":12,"title":"SQL injection risk","evidence":"user input concatenated into query","validated":true},{"severity":"medium","file":"util.go","line":3,"title":"Missing error check","evidence":"error ignored","validated":false}]}
+```
+
+## Command validation
+
+`POST /v1/validate` accepts exactly one command string and checks it against
+an exact-match allowlist of nine strings (from
+`services/security-rust/src/main.rs`):
+
+```text
+cargo check --locked
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo fmt -- --check
+cargo test --locked
+git diff --check
+git status --short
+go test ./...
+go vet ./...
+python -m py_compile services/ai-python/server.py
+```
+
+The gateway validates intent only — it never executes commands or invokes a
+shell.
+
+```bash
+curl -s -X POST http://127.0.0.1:8091/v1/validate \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
+  -d '{"command":"git diff --check"}'
+# {"allowed":true,"reason":"command passed security policy"}
+
+curl -s -X POST http://127.0.0.1:8091/v1/validate \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
+  -d '{"command":"curl https://example.com"}'
+# {"allowed":false,"reason":"command is not permitted by the security policy"}
+```
+
+Both responses are HTTP 200; `allowed` carries the decision.
+
+## Source scan
+
+To scan source text, POST `{"source": "<code text>"}` to `/v1/scan`. Scanning
+a Python snippet where an unsanitized `--output` argument reaches
+`open(args.output, "w")` returns one finding:
+
+```json
+{"findings":[{"severity":"high","line":7,"message":"path traversal: unsanitized command-line argument 'output' reaches a file write at line 7 without validation, canonicalization, or an allowlist check"}]}
+```
+
+The scan is a line-oriented heuristic, not a dataflow analysis: it can miss
+flows it does not model and can over-report. An empty result is not proof that
+a path is safe.
