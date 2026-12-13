@@ -134,3 +134,4 @@ still caught.
 2026-12-14 04:50 WIB — [review-fix] — open review recording now survives owned cancellations and restarts during delayed empty-comparator retries without recreating evicted records — Go, vet, race, and Python contract validation passed.
 2026-12-14 04:50 WIB — [stack] — SDK and MCP PR absorbed cancellation and interrupted-comparator recording recovery fixes — Go, vet, TypeScript build, and ten SDK tests passed.
 2026-12-14 04:57 WIB — [review-fix] — open review comparator retries now preserve their original deadline across restart or resubmission instead of fetching early — Go, vet, race, and Python contract validation passed.
+2026-12-14 05:00 WIB — [review-fix] — open review comparator retry slots are scoped by admission so replacement reviews cannot be blocked by stale timers — Go, vet, and race validation passed.

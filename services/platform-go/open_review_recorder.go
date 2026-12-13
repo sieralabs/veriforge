@@ -604,12 +604,13 @@ func (r *openReviewRecorder) scheduleComparatorRetry(job ReviewJob, result Revie
 	if delay <= 0 {
 		return
 	}
+	key := fmt.Sprintf("%s:%d", job.JobID, job.admissionID)
 	r.comparatorRetryMu.Lock()
-	if r.comparatorRetries[job.JobID] {
+	if r.comparatorRetries[key] {
 		r.comparatorRetryMu.Unlock()
 		return
 	}
-	r.comparatorRetries[job.JobID] = true
+	r.comparatorRetries[key] = true
 	r.comparatorRetryMu.Unlock()
 	retryJob := cloneReviewJob(job)
 	retryResult := result
@@ -618,7 +619,7 @@ func (r *openReviewRecorder) scheduleComparatorRetry(job ReviewJob, result Revie
 		timer := time.NewTimer(delay)
 		<-timer.C
 		r.comparatorRetryMu.Lock()
-		delete(r.comparatorRetries, job.JobID)
+		delete(r.comparatorRetries, key)
 		r.comparatorRetryMu.Unlock()
 		r.recordTerminalAttemptWithCreate(retryJob, retryResult, 0, false)
 	}()
