@@ -931,7 +931,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", err.Error())
 			return
 		}
-		result, _, err := s.orchestrator.SubmitOwned(job, idempotencyKey, openReviewTenant)
+		result, _, err := s.orchestrator.SubmitOwnedDeterministic(job, idempotencyKey, openReviewTenant)
 		if err != nil {
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())

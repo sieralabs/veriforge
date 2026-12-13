@@ -162,6 +162,20 @@ func TestParseUnifiedDiffBuildsPostimageAtFileLines(t *testing.T) {
 	}
 }
 
+func TestDeterministicOpenSubmissionReplaysChangedFetchedContents(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant); err != nil || duplicate {
+		t.Fatalf("first submit duplicate=%v err=%v", duplicate, err)
+	}
+	reFetched := job
+	reFetched.Contents = ReviewContents{{Path: "a.go", Content: "fuller content"}}
+	result, duplicate, err := orchestrator.SubmitOwnedDeterministic(reFetched, "open:test", openReviewTenant)
+	if err != nil || !duplicate || result.JobID != job.JobID {
+		t.Fatalf("deterministic replay duplicate=%v result=%#v err=%v", duplicate, result, err)
+	}
+}
+
 func TestInputFromDiffDerivesStableIdentity(t *testing.T) {
 	first, err := inputFromDiff(openTestDiff, "review")
 	if err != nil {
