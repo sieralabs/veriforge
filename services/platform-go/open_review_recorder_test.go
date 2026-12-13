@@ -242,7 +242,7 @@ func TestOpenReviewRecorderRecoveryRetriesPendingComparatorWithoutLifecycle(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondRecorder.recoverComparatorRetries()
+	secondRecorder.recoverComparatorRetries(nil)
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		record := readTestRecording(t, dir, job.JobID)
@@ -252,6 +252,42 @@ func TestOpenReviewRecorderRecoveryRetriesPendingComparatorWithoutLifecycle(t *t
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("pending comparator retry was not recovered without lifecycle state; requests=%d", requests.Load())
+}
+
+func TestOpenReviewRecorderRecoverySkipsPendingComparatorWithLifecycle(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	var requests atomic.Int32
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requests.Add(1)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`[]`)), Header: make(http.Header)}, nil
+	})
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.clock = func() time.Time { return time.Now().Add(-2 * time.Hour).UTC() }
+	recorder.recordSubmission(input, job, queued)
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed"})
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) && requests.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	if requests.Load() == 0 || !readTestRecording(t, dir, job.JobID).ComparatorFetch.RetryPending {
+		t.Fatal("test setup did not leave a pending comparator retry")
+	}
+	requests.Store(0)
+
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(cloneReviewJob(job), "idem-lifecycle", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recoverComparatorRetries(orchestrator)
+	time.Sleep(20 * time.Millisecond)
+	if requests.Load() != 0 {
+		t.Fatalf("lifecycle-backed retry was preempted by recording-only recovery: %d requests", requests.Load())
+	}
 }
 
 func TestOpenReviewRecorderRecoveryRetriesInterruptedEmptyComparatorFetch(t *testing.T) {

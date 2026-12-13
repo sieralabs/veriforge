@@ -519,7 +519,7 @@ func reviewJobForOpenRecording(record openReviewRecording) ReviewJob {
 	return job
 }
 
-func (r *openReviewRecorder) recoverComparatorRetries() {
+func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator) {
 	if r == nil {
 		return
 	}
@@ -535,6 +535,9 @@ func (r *openReviewRecorder) recoverComparatorRetries() {
 		jobID := strings.TrimSuffix(entry.Name(), ".json")
 		record, exists, readErr := r.snapshot(jobID)
 		if readErr != nil || !exists || !recordingTerminal(record.Status) || !record.ComparatorFetch.RetryPending {
+			continue
+		}
+		if orchestrator != nil && orchestrator.hasJobForTenant(jobID, openReviewTenant) {
 			continue
 		}
 		job := reviewJobForOpenRecording(record)
