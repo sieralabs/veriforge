@@ -118,11 +118,17 @@ func upstreamOpenError(message string) *openAPIError {
 
 // ipRateLimiter is a bounded in-memory sliding-window limiter. It is the
 // only abuse control on the open endpoints: no accounts, keys, or approvals.
+type ipRateEntry struct {
+	at  time.Time
+	seq uint64
+}
+
 type ipRateLimiter struct {
 	mu       sync.Mutex
 	limit    int
 	window   time.Duration
-	requests map[string][]time.Time
+	requests map[string][]ipRateEntry
+	nextSeq  uint64
 	now      func() time.Time
 }
 
@@ -133,16 +139,16 @@ func newIPRateLimiter(limit int, window time.Duration) *ipRateLimiter {
 	if window <= 0 {
 		window = defaultOpenRateWindow
 	}
-	return &ipRateLimiter{limit: limit, window: window, requests: make(map[string][]time.Time), now: func() time.Time { return time.Now().UTC() }}
+	return &ipRateLimiter{limit: limit, window: window, requests: make(map[string][]ipRateEntry), now: func() time.Time { return time.Now().UTC() }}
 }
 
 func (l *ipRateLimiter) pruneExpiredLocked(now time.Time) {
 	cutoff := now.Add(-l.window)
 	for ip, requests := range l.requests {
 		kept := requests[:0]
-		for _, at := range requests {
-			if at.After(cutoff) {
-				kept = append(kept, at)
+		for _, entry := range requests {
+			if entry.at.After(cutoff) {
+				kept = append(kept, entry)
 			}
 		}
 		if len(kept) == 0 {
@@ -153,13 +159,13 @@ func (l *ipRateLimiter) pruneExpiredLocked(now time.Time) {
 	}
 }
 
-func (l *ipRateLimiter) activeRequestsLocked(ip string, now time.Time) []time.Time {
+func (l *ipRateLimiter) activeRequestsLocked(ip string, now time.Time) []ipRateEntry {
 	cutoff := now.Add(-l.window)
 	requests := l.requests[ip]
 	kept := requests[:0]
-	for _, at := range requests {
-		if at.After(cutoff) {
-			kept = append(kept, at)
+	for _, entry := range requests {
+		if entry.at.After(cutoff) {
+			kept = append(kept, entry)
 		}
 	}
 	if len(kept) == 0 {
@@ -174,7 +180,7 @@ func (l *ipRateLimiter) rateForLocked(ip string, now time.Time) openRateStatus {
 	requests := l.activeRequestsLocked(ip, now)
 	resetAt := now.Add(l.window)
 	if len(requests) > 0 {
-		resetAt = requests[0].Add(l.window)
+		resetAt = requests[0].at.Add(l.window)
 	}
 	remaining := l.limit - len(requests)
 	if remaining < 0 {
@@ -183,7 +189,7 @@ func (l *ipRateLimiter) rateForLocked(ip string, now time.Time) openRateStatus {
 	return openRateStatus{Limit: l.limit, Remaining: remaining, ResetAt: resetAt}
 }
 
-func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
+func (l *ipRateLimiter) allowWithCharge(ip string) (bool, openRateStatus, time.Duration, uint64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -192,7 +198,7 @@ func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
 	}
 	if _, known := l.requests[ip]; !known && len(l.requests) >= maxOpenRateLimiterIPs {
 		rate := openRateStatus{Limit: l.limit, Remaining: 0, ResetAt: now.Add(l.window)}
-		return false, rate, l.window
+		return false, rate, l.window, 0
 	}
 	rate := l.rateForLocked(ip, now)
 	if len(l.requests[ip]) >= l.limit {
@@ -201,11 +207,39 @@ func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
 			retryAfter = time.Second
 		}
 		rate.Remaining = 0
-		return false, rate, retryAfter
+		return false, rate, retryAfter, 0
 	}
-	l.requests[ip] = append(l.requests[ip], now)
+	l.nextSeq++
+	charge := l.nextSeq
+	l.requests[ip] = append(l.requests[ip], ipRateEntry{at: now, seq: charge})
 	rate = l.rateForLocked(ip, now)
-	return true, rate, 0
+	return true, rate, 0, charge
+}
+
+func (l *ipRateLimiter) allow(ip string) (bool, openRateStatus, time.Duration) {
+	allowed, rate, retryAfter, _ := l.allowWithCharge(ip)
+	return allowed, rate, retryAfter
+}
+
+func (l *ipRateLimiter) refund(ip string, charge uint64) {
+	if charge == 0 {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	requests := l.requests[ip]
+	for index := len(requests) - 1; index >= 0; index-- {
+		if requests[index].seq == charge {
+			copy(requests[index:], requests[index+1:])
+			requests = requests[:len(requests)-1]
+			break
+		}
+	}
+	if len(requests) == 0 {
+		delete(l.requests, ip)
+	} else {
+		l.requests[ip] = requests
+	}
 }
 
 func (l *ipRateLimiter) status(ip string) openRateStatus {
@@ -297,11 +331,11 @@ func (l *ipRateLimiter) unlimitedStatus() openRateStatus {
 	return openRateStatus{Limit: l.limit, Remaining: l.limit, ResetAt: now.Add(l.window), Unlimited: true}
 }
 
-func (s *openReviewService) admissionRate(ip string) (bool, openRateStatus, time.Duration) {
+func (s *openReviewService) admissionRate(ip string) (bool, openRateStatus, time.Duration, uint64) {
 	if s.allowlist.contains(ip) {
-		return true, s.limiter.unlimitedStatus(), 0
+		return true, s.limiter.unlimitedStatus(), 0, 0
 	}
-	return s.limiter.allow(ip)
+	return s.limiter.allowWithCharge(ip)
 }
 
 func (s *openReviewService) statusRate(ip string) openRateStatus {
@@ -1196,7 +1230,8 @@ func setRateHeaders(w http.ResponseWriter, rate openRateStatus) {
 
 func (s *openReviewService) submitHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		allowed, rate, retryAfter := s.admissionRate(clientIP(r, trustForwardedHeaders()))
+		ip := clientIP(r, trustForwardedHeaders())
+		allowed, rate, retryAfter, charge := s.admissionRate(ip)
 		setRateHeaders(w, rate)
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
@@ -1216,6 +1251,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		select {
 		case s.preparationSlots <- struct{}{}:
 		default:
+			s.limiter.refund(ip, charge)
 			writeError(w, http.StatusServiceUnavailable, "preparation_busy", "too many open reviews are being prepared; retry shortly")
 			return
 		}
