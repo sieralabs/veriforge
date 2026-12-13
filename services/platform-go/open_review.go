@@ -703,24 +703,39 @@ func newOpenReviewService(o *Orchestrator) *openReviewService {
 	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), waitTimeout: openWaitTimeoutFromEnv()}
 }
 
-func clientIP(r *http.Request, trustForwarded bool) string {
-	if trustForwarded {
-		if forwarded := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); forwarded != "" {
-			if ip := net.ParseIP(forwarded); ip != nil {
-				return ip.String()
-			}
-		}
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+func remoteAddrIP(remoteAddr string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
 	if err == nil {
 		if ip := net.ParseIP(host); ip != nil {
 			return ip.String()
 		}
 	}
-	if ip := net.ParseIP(strings.TrimSpace(r.RemoteAddr)); ip != nil {
+	if ip := net.ParseIP(strings.TrimSpace(remoteAddr)); ip != nil {
 		return ip.String()
 	}
 	return "unknown"
+}
+
+func clientIP(r *http.Request, trustForwarded bool) string {
+	remote := remoteAddrIP(r.RemoteAddr)
+	if !trustForwarded {
+		return remote
+	}
+	header := strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
+	if header == "" {
+		return remote
+	}
+	parts := strings.Split(header, ",")
+	index := len(parts) - 1 - trustedProxyCount()
+	if index < 0 {
+		index = len(parts) - 1
+	}
+	if index >= 0 && index < len(parts) {
+		if ip := net.ParseIP(strings.TrimSpace(parts[index])); ip != nil {
+			return ip.String()
+		}
+	}
+	return remote
 }
 
 func trustForwardedHeaders() bool {
@@ -729,6 +744,18 @@ func trustForwardedHeaders() bool {
 		return true
 	}
 	return false
+}
+
+func trustedProxyCount() int {
+	value := strings.TrimSpace(os.Getenv("VERIFORGE_OPEN_TRUSTED_PROXY_COUNT"))
+	if value == "" {
+		return 0
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < 0 || parsed > 8 {
+		return 0
+	}
+	return parsed
 }
 
 func decodeOpenReviewRequest(w http.ResponseWriter, r *http.Request) (openReviewRequest, error) {

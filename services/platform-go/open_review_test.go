@@ -70,6 +70,21 @@ func TestOpenReviewRejectsInvalidShapes(t *testing.T) {
 	}
 }
 
+func TestOpenClientIPResistsDirectSpoofingAndSupportsTrustedProxyCount(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", nil)
+	req.RemoteAddr = "198.51.100.10:4444"
+	req.Header.Set("X-Forwarded-For", "192.0.2.1, 198.51.100.10")
+	if got := clientIP(req, true); got != "198.51.100.10" {
+		t.Fatalf("direct caller resolved to spoofed address %q", got)
+	}
+
+	t.Setenv("VERIFORGE_OPEN_TRUSTED_PROXY_COUNT", "1")
+	req.Header.Set("X-Forwarded-For", "192.0.2.1, 203.0.113.20, 198.51.100.10")
+	if got := clientIP(req, true); got != "203.0.113.20" {
+		t.Fatalf("proxied caller resolved to %q", got)
+	}
+}
+
 func TestOpenReviewRateLimitIsPerIP(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "2")
 	t.Setenv("VERIFORGE_OPEN_RATE_WINDOW", "1m")
