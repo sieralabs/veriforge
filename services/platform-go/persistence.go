@@ -845,13 +845,19 @@ func (o *Orchestrator) evictOldestTerminalLocked() bool {
 	return true
 }
 
-func (o *Orchestrator) admissionCapacityLocked(tenant string) error {
+func (o *Orchestrator) admissionCapacityLocked(tenant, jobID string) error {
 	limit := o.memoryMaxJobs
 	if o.store != nil {
 		limit = o.store.options.MaxJobs
 	}
-	if tenant == openReviewTenant {
+	if tenant == openReviewTenant && strings.HasPrefix(jobID, openReviewJobPrefix) {
 		limit -= openReservedAuthenticatedJobs(limit)
+	}
+	if o.store != nil {
+		if len(o.jobs) >= limit {
+			return errLifecycleCapacity
+		}
+		return nil
 	}
 	if len(o.jobs) < limit {
 		return nil
