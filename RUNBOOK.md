@@ -168,3 +168,7 @@ still caught.
 2026-12-14 06:38 WIB — [stack] — public review page PR absorbed open capacity, provenance, scheduler, wait validation, and proxy documentation fixes — merge conflict resolution validated.
 2026-12-14 06:41 WIB — [stack] — open review recording PR absorbed open capacity, provenance, scheduler, wait validation, and proxy documentation fixes — merge conflict resolution validated.
 2026-12-14 06:43 WIB — [stack] — SDK and MCP PR absorbed open capacity, provenance, scheduler, wait validation, recording, and proxy documentation fixes — merge conflict resolution validated.
+2026-12-14 06:47 WIB — [review-fix] — open review capacity is now accounted by public-admission count, memory pressure is preflighted before expensive input preparation, and only pre-preparation capacity rejections are refunded — Go vet and race validation passed.
+2026-12-14 06:49 WIB — [stack] — public review page PR absorbed public-capacity accounting and preparation preflight fixes — merge conflict resolution validated.
+2026-12-14 06:51 WIB — [stack] — open review recording PR absorbed public-capacity accounting and preparation preflight fixes — merge conflict resolution validated.
+2026-12-14 06:53 WIB — [stack] — SDK and MCP PR absorbed public-capacity accounting, preparation preflight, and recording fixes — merge conflict resolution validated.

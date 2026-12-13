@@ -1344,6 +1344,12 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", "wait_seconds must be between 1 and 900")
 			return
 		}
+		if !s.orchestrator.hasOpenAdmissionCapacity() {
+			s.limiter.refund(ip, charge)
+			setRateHeaders(w, s.statusRate(ip, hasUntrustedForwardedHeaders(r, trustForwarded)))
+			writeError(w, http.StatusServiceUnavailable, "review_capacity_exceeded", "open review lifecycle capacity is exhausted; retry shortly")
+			return
+		}
 		select {
 		case s.preparationSlots <- struct{}{}:
 		default:
@@ -1384,8 +1390,6 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		}
 		if err != nil {
 			if errors.Is(err, errLifecycleCapacity) {
-				s.limiter.refund(ip, charge)
-				setRateHeaders(w, s.statusRate(ip, hasUntrustedForwardedHeaders(r, trustForwarded)))
 				writeError(w, http.StatusServiceUnavailable, "review_capacity_exceeded", "open review lifecycle capacity is exhausted; retry shortly")
 				return
 			}
