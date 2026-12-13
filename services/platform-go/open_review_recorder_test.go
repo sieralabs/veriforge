@@ -213,6 +213,33 @@ func TestOpenReviewRecorderRecoveryWaitsForComparatorRetryDeadline(t *testing.T)
 	}
 }
 
+func TestAdmissionIDsResumeAfterPersistedRecordingsWithoutLifecycleState(t *testing.T) {
+	dir := t.TempDir()
+	input, job, _ := testRecordingInput()
+	record := newOpenReviewRecording(job.JobID, 500, time.Now().UTC())
+	body, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.reserveRecordedAdmissions(orchestrator)
+	job.Contents = input.contents
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(cloneReviewJob(job), "post-restart-admission", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	admissionID := orchestrator.jobs[scopedJobID(job.JobID, openReviewTenant)].admissionID
+	if admissionID <= 500 {
+		t.Fatalf("post-restart admission reused a persisted recording identifier: %d", admissionID)
+	}
+}
+
 func TestOpenReviewRecorderRecoveryRetriesPendingComparatorWithoutLifecycle(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	var requests atomic.Int32
@@ -578,6 +605,21 @@ func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("eval candidate was not recorded after the write failure; fetches=%d", fetches.Load())
+}
+
+func TestOpenReviewRecorderDropsExhaustedEvalRetryKeys(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	comment := openComparatorComment{ID: 91, Body: "comment", Path: "main.go", Line: 1, CommitSHA: input.commitSHA, Author: codeRabbitAuthor}
+	key := evalRetryKey(job, comment)
+	recorder.evalRetries[key] = maxOpenEvalWriteRetries
+	recorder.scheduleEvalCandidateRetry(job, headReport{}, githubCommentEvent{}, comment, maxOpenEvalWriteRetries)
+	if _, exists := recorder.evalRetries[key]; exists {
+		t.Fatal("exhausted eval retry key was retained")
+	}
 }
 
 func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) {

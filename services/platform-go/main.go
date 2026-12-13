@@ -815,6 +815,14 @@ func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Au
 	return resultFor(r), nil
 }
 
+func (o *Orchestrator) reserveAdmissionID(next uint64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if next > o.nextAdmission {
+		o.nextAdmission = next
+	}
+}
+
 func (o *Orchestrator) openInputMetadata(jobID string) (openReviewJobMetadata, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()

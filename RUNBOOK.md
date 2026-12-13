@@ -156,3 +156,5 @@ still caught.
 2026-12-14 05:47 WIB — [review-fix] — SDK and MCP documentation now define durable polling after lifecycle eviction, exact wait override semantics, and the shared-MCP rate-identity deployment hazard — SDK, MCP, and Go validation passed.
 2026-12-14 05:49 WIB — [review-fix] — unfinished recorded open reviews no longer resurrect as perpetual queued work after lifecycle loss, so polling clients terminate instead of waiting forever — Go, vet, and race validation passed.
 2026-12-14 05:49 WIB — [review-fix] — comparator promotion now requires a reviewer-visible nonblank line and retries eval write failures without refetching comments — Go, vet, race, and regression validation passed.
+2026-12-14 05:53 WIB — [review-fix] — open review admission identity now resumes above persisted recording identifiers after process-local lifecycle loss — Go, vet, race, and schema migration validation passed.
+2026-12-14 05:53 WIB — [review-fix] — eval candidate retry budgets now discard exhausted keys while preserving bounded no-refetch retries — Go regression validation passed.
