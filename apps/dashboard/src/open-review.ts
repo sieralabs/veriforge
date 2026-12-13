@@ -10,8 +10,8 @@ export function normalizeGitHubPullRequestUrl(rawValue: string): string {
   const value = rawValue.trim()
   if (!value) throw new Error('Paste a public GitHub pull request URL.')
   let url: URL
-  try { url = new URL(value) } catch { throw new Error('Enter a complete URL such as https://github.com/owner/repo/pull/123.') }
-  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username || url.password || url.port || url.search || url.hash) throw new Error('Only public https://github.com/owner/repo/pull/123 URLs are supported.')
+  try { url = new URL(value.includes('://') ? value : `https://${value}`) } catch { throw new Error('Enter a pull request URL such as github.com/owner/repo/pull/123.') }
+  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username || url.password || url.port) throw new Error('Only public github.com/owner/repo/pull/123 URLs are supported.')
   const match = pullPathPattern.exec(url.pathname)
   if (!match) throw new Error('The URL must point directly to a pull request: /owner/repo/pull/123.')
   return `https://github.com/${match[1]}/${match[2]}/pull/${match[3]}`
@@ -25,6 +25,23 @@ export function openReviewErrorMessage(status: number, payload: unknown, retryAf
   if (typeof error?.message === 'string' && error.message.trim()) return error.message
   if (status >= 500) return 'The review service could not prepare this pull request. Try again shortly.'
   return 'The pull request could not be reviewed.'
+}
+
+export function mergePolledOpenReview(submitted: OpenReviewResult, polled: OpenReviewResult): OpenReviewResult {
+  return {
+    ...polled,
+    pull_request_url: polled.pull_request_url ?? submitted.pull_request_url,
+    files_reviewed: polled.files_reviewed || submitted.files_reviewed,
+    truncated: polled.truncated || submitted.truncated,
+    warnings: polled.warnings?.length ? polled.warnings : submitted.warnings,
+  }
+}
+
+export function emptyFindingsMessage(modelStatus: string | undefined): string {
+  if (modelStatus === 'skipped') return 'Analysis was skipped; no model review ran for this pull request.'
+  if (modelStatus === 'failed') return 'Model analysis failed before returning findings.'
+  if (modelStatus === 'reviewed') return 'No findings returned for this pull request.'
+  return 'No findings returned; the model status was not reported.'
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node }
@@ -57,13 +74,13 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult): void {
   panel.replaceChildren()
   const summary = el('div', undefined, 'open-result-summary')
   const title = el('h2', result.status === 'completed' ? 'Findings' : `Review ${result.status}`)
-  const meta = el('p', `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''} · ${shortSha(result.commit_sha)} · ${result.files_reviewed} files${result.truncated ? ' · truncated input' : ''}`, 'muted')
+  const meta = el('p', `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''} · ${shortSha(result.commit_sha)} · ${result.files_reviewed} files${result.truncated ? ' · truncated input' : ''} · model ${result.model_status ?? 'not reported'}`, 'muted')
   summary.append(title, meta)
   if (result.pull_request_url) { const link = el('a', 'Open the pull request', 'open-pr-link'); link.href = result.pull_request_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; summary.append(link) }
   panel.append(summary)
   if (result.warnings?.length) { const warnings = el('div', undefined, 'open-warnings'); result.warnings.forEach((warning) => warnings.append(el('p', warning))); panel.append(warnings) }
   if (result.status !== 'completed') { panel.append(el('p', result.status === 'failed' ? 'The review failed before findings were returned.' : 'The review did not finish.', 'muted')); return }
-  if (!result.findings.length) { panel.append(el('p', 'No findings returned for this pull request.', 'open-no-findings')); return }
+  if (!result.findings.length) { panel.append(el('p', emptyFindingsMessage(result.model_status), 'open-no-findings')); return }
   const list = el('div', undefined, 'finding-list')
   ;[...result.findings].sort((a, b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity)).forEach((finding) => list.append(findingCard(finding)))
   panel.append(list)
@@ -80,7 +97,7 @@ export function mountOpenReviewPage(root: HTMLElement): void {
   const formCard = el('section', undefined, 'panel open-review-form-card')
   const form = el('form', undefined, 'open-review-form') as HTMLFormElement
   const input = el('input') as HTMLInputElement
-  input.type = 'url'; input.name = 'pull_request_url'; input.required = true; input.placeholder = 'https://github.com/owner/repo/pull/123'; input.autocomplete = 'off'; input.spellcheck = false
+  input.type = 'text'; input.inputMode = 'url'; input.name = 'pull_request_url'; input.required = true; input.placeholder = 'https://github.com/owner/repo/pull/123'; input.autocomplete = 'off'; input.spellcheck = false
   const submit = el('button', 'Review pull request', 'primary-button') as HTMLButtonElement
   submit.type = 'submit'
   form.append(input, submit)
@@ -93,13 +110,14 @@ export function mountOpenReviewPage(root: HTMLElement): void {
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     if (running) return
+    output.replaceChildren()
     let canonical: string
     try { canonical = normalizeGitHubPullRequestUrl(input.value) } catch (error) { output.hidden = false; output.replaceChildren(el('h2', 'Check the link'), el('p', error instanceof Error ? error.message : 'Enter a valid pull request URL.', 'muted')); input.focus(); return }
     running = true; submit.disabled = true; input.value = canonical; output.hidden = false; output.replaceChildren(el('h2', 'Submitting review'), el('p', 'Fetching the public pull request and queueing analysis…', 'muted'))
     void (async () => {
       try {
         let result = await postOpenReview(canonical)
-        while (!isTerminalOpenStatus(result.status)) { renderProgress(output, result); await sleep(3000); result = await getOpenReview(result.job_id) }
+        while (!isTerminalOpenStatus(result.status)) { renderProgress(output, result); await sleep(3000); result = mergePolledOpenReview(result, await getOpenReview(result.job_id)) }
         renderResult(output, result)
       } catch (error) { output.replaceChildren(el('h2', 'Review could not start'), el('p', error instanceof Error ? error.message : 'The review service could not be reached.', 'muted')) } finally { running = false; submit.disabled = false }
     })()
