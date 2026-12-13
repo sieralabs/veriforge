@@ -63,7 +63,7 @@ internal networks.
 | `VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES` | No | `268435456` | Total byte cap for open-review recordings; the oldest records are evicted when the cap or the fixed 10,000-file cap is exceeded, and invalid values fall back to the default |
 | `VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT` | No | `10m` | Default synchronous wait for one open review, capped at `15m` |
 | `VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR` | No | `false` | Trust the `X-Forwarded-For` chain for open rate limiting; Compose sets this only because the platform port is not host-published |
-| `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` | No | `0` | Number of trusted proxies in front of the dashboard nginx; the client address is selected from the right side of the `X-Forwarded-For` chain after skipping those proxy entries |
+| `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` | No | `0` locally, `1` in staging Compose | Number of trusted proxies in front of the dashboard nginx; the client address is selected from the right side of the `X-Forwarded-For` chain after skipping those proxy entries. Staging assumes one trusted host/TLS proxy because the dashboard itself is loopback-only; increase this only when additional trusted proxies append entries, and never beyond the actual trusted hop count |
 
 `VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
 token to one principal, tenant, and repository:

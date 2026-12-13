@@ -235,7 +235,7 @@ func addAllowlistEntry(list *ipAllowlist, entry string) {
 		if err != nil {
 			return
 		}
-		list.prefixes = append(list.prefixes, prefix.Masked())
+		list.prefixes = append(list.prefixes, normalizeAllowlistPrefix(prefix))
 		return
 	}
 	addr, err := netip.ParseAddr(entry)
@@ -243,6 +243,15 @@ func addAllowlistEntry(list *ipAllowlist, entry string) {
 		return
 	}
 	list.addresses[addr.Unmap()] = true
+}
+
+func normalizeAllowlistPrefix(prefix netip.Prefix) netip.Prefix {
+	prefix = prefix.Masked()
+	addr := prefix.Addr()
+	if addr.Is4In6() && prefix.Bits() >= 96 {
+		return netip.PrefixFrom(addr.Unmap(), prefix.Bits()-96).Masked()
+	}
+	return prefix
 }
 
 func parseIPAllowlist(raw string) *ipAllowlist {
