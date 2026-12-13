@@ -204,7 +204,11 @@ func TestOpenInputMetadataSurvivesDurableRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
-	metadata := openReviewJobMetadata{Truncated: true, Warnings: []string{"original input was truncated"}}
+	warnings := make([]string, 0, maxReviewContents)
+	for i := 0; i < maxReviewContents; i++ {
+		warnings = append(warnings, "used diff excerpts for "+strings.Repeat("a", maxReviewContentPathChars))
+	}
+	metadata := openReviewJobMetadata{Truncated: true, Warnings: warnings}
 	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant, metadata); err != nil || duplicate {
 		t.Fatalf("submit duplicate=%v err=%v", duplicate, err)
 	}
@@ -213,7 +217,7 @@ func TestOpenInputMetadataSurvivesDurableRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored, ok := recovered.openInputMetadata(scopedJobID(job.JobID, openReviewTenant))
-	if !ok || !restored.Truncated || len(restored.Warnings) != 1 || restored.Warnings[0] != metadata.Warnings[0] {
+	if !ok || !restored.Truncated || len(restored.Warnings) != len(metadata.Warnings) || restored.Warnings[0] != metadata.Warnings[0] {
 		t.Fatalf("restored metadata = %#v, %v", restored, ok)
 	}
 }
