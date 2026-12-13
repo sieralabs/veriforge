@@ -706,6 +706,76 @@ func TestOpenReviewRecorderRecoveryRecreatesMissingNonEvictedRecording(t *testin
 	t.Fatalf("missing non-evicted terminal recording was not recovered")
 }
 
+func TestOpenReviewRecorderRecoveryReplacesCompleteRecordingFromReusedAdmission(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	lifecyclePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	first, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := first.SubmitOwnedDeterministic(job, "reused-admission-key", openReviewTenant, openReviewJobMetadata{Truncated: input.truncated, Warnings: input.warnings}); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := first.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := first.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	second, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshots := second.terminalSnapshotsForTenant(openReviewTenant)
+	if len(snapshots) != 1 {
+		t.Fatalf("terminal snapshots = %#v", snapshots)
+	}
+
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	staleJob := cloneReviewJob(job)
+	staleJob.admissionID = snapshots[0].job.admissionID + 100
+	staleResult := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "stale-model"}
+	recorder.recordTerminal(staleJob, staleResult)
+	path := filepath.Join(dir, job.JobID+".json")
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before openReviewRecording
+	if err := json.Unmarshal(body, &before); err != nil {
+		t.Fatal(err)
+	}
+	if before.AdmissionID != staleJob.admissionID || !comparatorCollectionFinished(before.ComparatorFetch) {
+		t.Fatalf("stale recording setup = %#v", before)
+	}
+
+	recorder.orchestrator = second
+	recorder.recoverTerminalRecordings(second)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		body, err := os.ReadFile(path)
+		if err == nil {
+			var record openReviewRecording
+			if err := json.Unmarshal(body, &record); err != nil {
+				t.Fatal(err)
+			}
+			if record.AdmissionID == snapshots[0].job.admissionID && record.Model == "exact-model" && record.Truncated {
+				return
+			}
+		} else if !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("complete recording from a reused admission was not replaced")
+}
+
 func TestOpenReviewRecorderPrunesEvictionMarkersForExpiredJobs(t *testing.T) {
 	_, job, _ := testRecordingInput()
 	dir := t.TempDir()
