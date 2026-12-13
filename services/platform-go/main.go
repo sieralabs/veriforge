@@ -291,6 +291,24 @@ func (o *Orchestrator) notifyFinishListenersLocked(r *reviewRecord) {
 	}
 }
 
+type terminalJobSnapshot struct {
+	job    ReviewJob
+	result ReviewResult
+}
+
+func (o *Orchestrator) terminalSnapshotsForTenant(tenant string) []terminalJobSnapshot {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	snapshots := make([]terminalJobSnapshot, 0)
+	for id, record := range o.jobs {
+		if o.owners[id] != tenant || (record.state != StateCompleted && record.state != StateFailed && record.state != StateCancelled) {
+			continue
+		}
+		snapshots = append(snapshots, terminalJobSnapshot{job: cloneReviewJob(record.job), result: resultFor(record)})
+	}
+	return snapshots
+}
+
 func validTransition(from, to JobState) bool {
 	switch from {
 	case StateQueued:

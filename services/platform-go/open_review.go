@@ -958,12 +958,16 @@ func newOpenReviewService(o *Orchestrator, comparatorRecorders ...*evalRecorder)
 	limit, window := openRateConfigFromEnv()
 	github := newGitHubOpenClient()
 	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github)}
+	if service.recorder != nil {
+		service.recorder.orchestrator = o
+	}
 	if len(comparatorRecorders) > 0 && service.recorder != nil {
 		service.recorder.evalRecorder = comparatorRecorders[0]
 	}
 	if service.recorder != nil {
 		recorder := service.recorder
 		o.addFinishListener(func(job ReviewJob, result ReviewResult) { recorder.recordTerminal(job, result) })
+		go recorder.recoverTerminalRecordings(o)
 	}
 	return service
 }
@@ -1236,7 +1240,11 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		}
 		result, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
 		if err == nil {
-			s.recorder.recordSubmission(s.admittedInput(job.JobID, input), job, result)
+			recordedJob := job
+			if admittedJob, ok := s.orchestrator.job(scopedJobID(job.JobID, openReviewTenant)); ok {
+				recordedJob = admittedJob
+			}
+			s.recorder.recordSubmission(s.admittedInput(job.JobID, input), recordedJob, result)
 		}
 		if err != nil {
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
