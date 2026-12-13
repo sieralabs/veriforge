@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -136,11 +137,41 @@ func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "preparation_busy") {
 		t.Fatalf("missing preparation backpressure error: %s", rec.Body.String())
 	}
+	if rec.Header().Get("RateLimit-Remaining") != "1" {
+		t.Fatalf("busy response did not report the refunded budget: remaining=%q", rec.Header().Get("RateLimit-Remaining"))
+	}
 	<-service.preparationSlots
 	rec = httptest.NewRecorder()
 	service.submitHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body)))
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("busy rejection consumed the rate budget: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestOpenReviewRejectsWaitSecondsAboveSchemaLimit(t *testing.T) {
+	body := fmt.Sprintf(`{"diff":%q,"wait":false,"wait_seconds":901}`, openTestDiff)
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	newHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+}
+
+func TestOpenReviewCapacityReservesAuthenticatedLifecycleSlots(t *testing.T) {
+	t.Setenv("VERIFORGE_OPEN_AUTH_RESERVED_JOBS", "1")
+	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 4, time.Hour)
+	for i := 0; i < 3; i++ {
+		job := ReviewJob{JobID: fmt.Sprintf("open-%024x", i+1), Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
+		if _, _, err := orchestrator.SubmitOwnedDeterministic(job, fmt.Sprintf("open-key-%d", i), openReviewTenant); err != nil {
+			t.Fatalf("open admission %d failed: %v", i, err)
+		}
+	}
+	job := ReviewJob{JobID: "open-000000000000000000000004", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "open-key-full", openReviewTenant); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("open admission beyond reserved capacity err=%v", err)
+	}
+	authenticated := ReviewJob{JobID: "authenticated-job", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(authenticated, "auth-key", "authenticated-tenant"); err != nil {
+		t.Fatalf("authenticated admission did not use the reserved slot: %v", err)
 	}
 }
 

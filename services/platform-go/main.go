@@ -471,7 +471,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		_ = existing
 		return ReviewResult{}, false, errors.New("job_id already exists")
 	}
-	if err := o.admissionCapacityLocked(); err != nil {
+	if err := o.admissionCapacityLocked(tenant); err != nil {
 		return ReviewResult{}, false, err
 	}
 	if reserve != nil {
