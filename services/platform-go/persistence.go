@@ -19,7 +19,7 @@ import (
 	"unicode/utf8"
 )
 
-const lifecycleSchemaVersion = 3
+const lifecycleSchemaVersion = 4
 
 type persistedLifecycle struct {
 	SchemaVersion  int                         `json:"schema_version"`
@@ -207,9 +207,11 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	}
 
 	// Schema 1 snapshots embedded excerpts in each record. Schema 2 kept
-	// them in the legacy monolithic sidecar. Schema 3 reads independent
-	// immutable entries below. Only the schema-2 migration may adopt and
-	// remove that sidecar: the same file name can belong to another store,
+	// them in the legacy monolithic sidecar. Schema 3 introduced
+	// independent immutable entries; schema 4 adds open-input metadata.
+	// Versions 3 and 4 read those entries below. Only the schema-2
+	// migration may adopt and remove that sidecar: the same file name can
+	// belong to another store,
 	// so a leftover after an interrupted migration is retained rather than
 	// guessed at from its shape alone.
 	legacyContentsByID := make(map[string][]ReviewContentItem)
@@ -261,7 +263,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		}
 		if hasContents {
 			var stored []ReviewContentItem
-			if snapshot.SchemaVersion == lifecycleSchemaVersion {
+			if snapshot.SchemaVersion >= 3 {
 				entry, err := s.readContentEntryLocked(id, admissionID)
 				if err != nil {
 					return fmt.Errorf("lifecycle record %q excerpts are unavailable: %w", id, err)
@@ -317,7 +319,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	}
 
 	s.contentsWritten = make(map[string]bool)
-	if snapshot.SchemaVersion == lifecycleSchemaVersion {
+	if snapshot.SchemaVersion >= 3 {
 		for id, r := range o.jobs {
 			if len(r.job.Contents) > 0 {
 				s.contentsWritten[contentsRefFor(id, r.admissionID)] = true
@@ -790,7 +792,7 @@ func (o *Orchestrator) pruneLocked() bool {
 		pruned := false
 		cutoff := o.store.now().Add(-o.store.options.Retention)
 		for id, r := range o.jobs {
-			if o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
+			if r.waitPins == 0 && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 				pruned = true
 				o.persistenceDirty = true
 				o.removeRecordLocked(id, r)
@@ -809,7 +811,7 @@ func (o *Orchestrator) pruneLocked() bool {
 	pruned := false
 	cutoff := o.now().Add(-o.memoryRetention)
 	for id, r := range o.jobs {
-		if o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
+		if r.waitPins == 0 && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 			pruned = true
 			o.removeRecordLocked(id, r)
 		}
@@ -821,7 +823,7 @@ func (o *Orchestrator) evictOldestTerminalLocked() bool {
 	var oldestID string
 	var oldest time.Time
 	for id, r := range o.jobs {
-		if !o.evictableMemoryRecord(r) {
+		if r.waitPins > 0 || !o.evictableMemoryRecord(r) {
 			continue
 		}
 		if oldestID == "" || r.updatedAt.Before(oldest) {

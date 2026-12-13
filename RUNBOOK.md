@@ -114,3 +114,4 @@ still caught.
 2026-12-14 03:23 WIB — [review-fix] — open review API sparse-diff reconstruction is memory-bounded and durable warning validation now accepts every admissible fallback warning — Go, race, and Python validation passed.
 2026-12-14 03:24 WIB — [stack] — public review page PR absorbed the memory-bound sparse-diff and durable-warning fixes — Go, dashboard unit, typecheck, and build validation passed.
 2026-12-14 03:42 WIB — [review-fix] — open review rate limiting now normalizes IPv4-mapped allowlist CIDRs, isolates tests from operator env, and documents exact trusted-proxy counting for public staging ingress — Go tests and vet passed.
+2026-12-14 04:06 WIB — [review-fix] — open review lifecycle now versions open-input persistence separately and atomically pins waited admissions against terminal-result eviction — Go, vet, and race validation passed.

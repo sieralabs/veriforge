@@ -186,6 +186,9 @@ type reviewRecord struct {
 	// later submission reusing that ID. The generation above stays a
 	// separate per-attempt token.
 	admissionID uint64
+	// waitPins is process-local and protects a record from terminal-result
+	// eviction while an open-review waiter is still observing this admission.
+	waitPins int
 }
 type Orchestrator struct {
 	mu               sync.RWMutex
@@ -308,7 +311,7 @@ func (o *Orchestrator) Submit(job ReviewJob, key string) (ReviewResult, bool, er
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return o.submitLocked(job, key, fingerprint, "", nil, nil, false)
+	return o.submitLocked(job, key, fingerprint, "", nil, nil, false, false)
 }
 
 func scopedJobID(id, tenant string) string {
@@ -325,7 +328,7 @@ func scopedIdempotencyKey(key, tenant string) string {
 	return tenant + "\x00" + key
 }
 
-func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error, openInput *openReviewJobMetadata, replayFingerprintMismatch bool) (ReviewResult, bool, error) {
+func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error, openInput *openReviewJobMetadata, replayFingerprintMismatch bool, pinForWait bool) (ReviewResult, bool, error) {
 	state := o.captureState()
 	committed := false
 	defer func() {
@@ -388,6 +391,9 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					}
 				}
 				committed = true
+				if pinForWait {
+					r.waitPins++
+				}
 				return resultFor(r), true, nil
 			}
 		}
@@ -434,6 +440,9 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		return ReviewResult{}, false, err
 	}
 	committed = true
+	if pinForWait {
+		r.waitPins++
+	}
 	return resultFor(r), false, nil
 }
 func (o *Orchestrator) Get(jobID string) (ReviewResult, bool) {
@@ -695,6 +704,14 @@ func reviewStatusHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFu
 		writeJSON(w, 200, result)
 	}
 }
+func (o *Orchestrator) unpinJobForWait(jobID string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if r, ok := o.jobs[jobID]; ok && r.waitPins > 0 {
+		r.waitPins--
+	}
+}
+
 func (o *Orchestrator) snapshotOwned(id, tenant string) (ReviewResult, string, string, bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -759,7 +776,7 @@ func (o *Orchestrator) SubmitOwned(job ReviewJob, key, tenant string) (ReviewRes
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, nil, false)
+	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, nil, false, false)
 	return result, duplicate, err
 }
 
@@ -775,10 +792,18 @@ func openInputMetadataValue(values []openReviewJobMetadata) *openReviewJobMetada
 // for derived keys only; caller-supplied idempotency keys must keep strict
 // payload fingerprint comparison.
 func (o *Orchestrator) SubmitOwnedDeterministic(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
+	return o.submitOwnedDeterministic(job, key, tenant, false, openInput...)
+}
+
+func (o *Orchestrator) SubmitOwnedDeterministicWithWaitPin(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
+	return o.submitOwnedDeterministic(job, key, tenant, true, openInput...)
+}
+
+func (o *Orchestrator) submitOwnedDeterministic(job ReviewJob, key, tenant string, pinForWait bool, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, openInputMetadataValue(openInput), true)
+	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, openInputMetadataValue(openInput), true, pinForWait)
 	return result, duplicate, err
 }
 
@@ -791,7 +816,7 @@ func (o *Orchestrator) SubmitOwnedWithReservation(job ReviewJob, key, tenant str
 			return nil
 		}
 		return errTenantQuotaExceeded
-	}, nil, false)
+	}, nil, false, false)
 	return result, duplicate, err
 }
 func (o *Orchestrator) owner(jobID string) (string, bool) {
