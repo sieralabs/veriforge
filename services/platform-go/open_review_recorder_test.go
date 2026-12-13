@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -186,6 +187,44 @@ func TestOrchestratorFinishListenerObservesCancellation(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("finish listener was not invoked for cancellation")
+	}
+}
+
+func TestFinishListenerObservesRecoveredDirectoryConfirmation(t *testing.T) {
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, filepath.Join(t.TempDir(), "lifecycle.json"), PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := make(chan ReviewResult, 1)
+	o.addFinishListener(func(_ ReviewJob, result ReviewResult) { events <- result })
+	job := ReviewJob{JobID: "open-listener-recovery", Repository: "octo/repo", CommitSHA: "0123456789abcdef0123456789abcdef01234567", Mode: "review"}
+	if _, _, err := o.Submit(job, "listener-recovery-key"); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "muse-ember-1.1"); err == nil {
+		t.Fatal("uncertain directory sync unexpectedly succeeded")
+	}
+	select {
+	case result := <-events:
+		t.Fatalf("listener fired before durability confirmation: %#v", result)
+	default:
+	}
+	o.store.syncDirectory = syncDirectory
+	if !o.retryPendingDirectorySyncs() {
+		t.Fatal("directory confirmation was not retried")
+	}
+	select {
+	case result := <-events:
+		if result.Status != StateCompleted || result.Model != "muse-ember-1.1" {
+			t.Fatalf("unexpected recovered listener result: %#v", result)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("finish listener was not invoked after directory confirmation")
 	}
 }
 

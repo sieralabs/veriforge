@@ -762,6 +762,7 @@ func (o *Orchestrator) retryPendingDirectorySyncs() bool {
 		return true
 	}
 	target.durabilityPending = false
+	o.notifyFinishListenersLocked(target)
 	o.mu.Unlock()
 	return true
 }
