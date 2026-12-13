@@ -38,10 +38,10 @@ route `POST /v1/webhooks/github` to it, and publish only the proxy.
 | `VERIFORGE_PLATFORM_AUTH_IDENTITIES` | Yes | — | JSON array of `{token, id, tenant_id, repository, role}` identities |
 | `VERIFORGE_PLATFORM_AUTH_MODE` | No | `enforced` | `enforced` or `dogfood`; other values are rejected |
 | `VERIFORGE_PLATFORM_PORT` | No | `8080` | Listen port (1–65535) |
-| `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` | No | `100` | Submissions per tenant |
+| `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` | No | `100` | Admitted submissions per tenant for the life of the process; completion, cancellation, and retention cleanup do not return quota, and the count restarts at zero on process restart (the 101st submission at the default returns 403 until restart) |
 | `VERIFORGE_PLATFORM_STATE_PATH` | No | unset | Private JSON snapshot path for durable lifecycle state |
-| `VERIFORGE_PLATFORM_MAX_JOBS` | No | `1000` | Retained records when durable state is enabled |
-| `VERIFORGE_PLATFORM_RETENTION` | No | `0` (disabled) | Retention for completed/cancelled records, e.g. `24h`; only applies when durable state (`VERIFORGE_PLATFORM_STATE_PATH`) is enabled, otherwise the in-memory 30-minute retention stays in effect |
+| `VERIFORGE_PLATFORM_MAX_JOBS` | No | `1000` | Retained records when durable state is enabled; at the cap, new submissions return `409 lifecycle_capacity_exceeded` — raise this or set a positive retention |
+| `VERIFORGE_PLATFORM_RETENTION` | No | `0` (disabled) | Retention for completed/cancelled records, e.g. `24h`; only applies when durable state (`VERIFORGE_PLATFORM_STATE_PATH`) is enabled, otherwise the in-memory 30-minute retention stays in effect; the default `0` never removes records, so they accumulate toward `VERIFORGE_PLATFORM_MAX_JOBS`; a positive retention removes only completed, cancelled, and exhausted-failed records after their cutoff |
 | `VERIFORGE_AI_ANALYZE_URL` | No | `http://ai:8090/v1/analyze` | AI analyze endpoint used by the worker |
 | `VERIFORGE_AI_ANALYZE_TIMEOUT` | No | derived (690s at defaults) | End-to-end analyze deadline, e.g. `90s` |
 | `VERIFORGE_GITHUB_WEBHOOK_SECRET` | Webhook only | — | HMAC secret for `POST /v1/webhooks/github` |
@@ -63,7 +63,8 @@ Valid roles are `owner`, `operator`, `reviewer`, and `service`.
 
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
 jobs are retained for 30 minutes after their last update, capped at 10,000
-entries. With a state path, writes use a `0600` temporary file with atomic
+entries; under capacity pressure a new admission can evict a terminal record
+before its 30 minutes are up. With a state path, writes use a `0600` temporary file with atomic
 replacement, running jobs are re-queued on restart, and generation tokens
 reject stale workers. The platform has no host/bind setting: it listens on all
 interfaces (`Addr: ":8080"` in `services/platform-go/main.go`), so put it on a
@@ -83,6 +84,15 @@ trusted network or block the port at the firewall.
 
 The AI service has no built-in authentication. Keep it on loopback or an
 internal network, as the Compose file does.
+
+In the separate-terminal local setup, set
+`VERIFORGE_AI_MODEL_TIMEOUT_SECONDS` to the same value in the platform
+process as in the AI service: the platform derives its analyze deadline from
+its own copy of the variable, so raising it only in the AI terminal leaves
+the worker deadline at the default and it can abandon a still-valid provider
+call. (Staging Compose already passes the value to both services.)
+Alternatively set `VERIFORGE_AI_ANALYZE_TIMEOUT` in the platform process to
+cover two provider attempts plus transport.
 
 ## Security gateway (`services/security-rust`)
 

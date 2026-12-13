@@ -32,7 +32,9 @@ file does.
 | Security | `POST /v1/admin/token/rotate`, `/revoke`, `/reload` | Admin Bearer | Token administration (no token material returned) |
 | Dashboard (nginx) | `GET /healthz` | No | Static-host liveness in the Compose image |
 
-Every service returns structured JSON errors, and resources are bounded:
+Matched routes return structured JSON errors; an unmatched platform route
+returns the Go mux's plain-text 404 instead, so clients should not parse
+every error body as JSON. Resources are bounded:
 request-size caps, content limits (at most 20 files, 50,000 characters each,
 100,000 in total), timeouts, and a tenant quota (100 submissions by default).
 
@@ -43,7 +45,9 @@ fields are `job_id`, `repository`, `commit_sha` (min length 7), and `mode`
 (`review`, `security`, or `qa`); optional fields are `pull_request` (integer
 ≥ 1), `files` (string array), and `contents` (at most 20 `{path, content}`
 excerpts; path ≤ 512 chars, content ≤ 50,000 chars each, ≤ 100,000 chars in
-total). Unknown fields are rejected.
+total). Excerpt paths must be unique — the schema permits duplicates but the
+platform rejects them with `400 invalid_review_job`. Unknown fields are
+rejected.
 
 `POST /v1/reviews` validates the job, checks the caller's tenant and repository
 binding, and returns `202 Accepted` with a `queued` result. An `Idempotency-Key`
@@ -52,8 +56,10 @@ payload returns `409 Conflict`.
 
 Completed results follow `contracts/review-result.schema.json`: each finding
 carries `severity`, `title`, and `validated`, plus optional `file`, `line`, and
-`evidence`. The response also reports `model_status` (`reviewed`, `skipped`,
-or `failed`) so a fallback result is never confused with a model review.
+`evidence`. The response usually reports `model_status` (`reviewed`,
+`skipped`, or `failed`) so a fallback result is never confused with a model
+review, but the field is optional and can be absent; treat an absent status
+as unknown rather than assuming either.
 
 ## Example: submit and poll
 
@@ -83,14 +89,23 @@ Response (`202 Accepted`):
 {"job_id":"job-002","status":"queued","findings":[]}
 ```
 
-Poll the job status. The platform worker forwards the job to the AI service,
-which completes it with the deterministic fallback when no model API key is
+Poll until the job reaches a terminal state (`completed`, `failed`, or
+`cancelled`); a single poll can return `queued` before the worker's next
+tick. The platform worker forwards the job to the AI service, which
+completes it with the deterministic fallback when no model API key is
 configured and the job carries no excerpts:
 
 ```bash
-curl -s http://127.0.0.1:8080/v1/reviews/job-002 \
-  -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
-  -H 'X-Veriforge-Tenant: local-tenant'
+for i in $(seq 1 30); do
+  result=$(curl -s http://127.0.0.1:8080/v1/reviews/job-002 \
+    -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
+    -H 'X-Veriforge-Tenant: local-tenant')
+  echo "$result"
+  case "$result" in
+    *'"status":"completed"'*|*'"status":"failed"'*|*'"status":"cancelled"'*) break ;;
+  esac
+  sleep 2
+done
 ```
 
 ```json
