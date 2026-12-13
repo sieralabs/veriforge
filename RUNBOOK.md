@@ -164,3 +164,7 @@ still caught.
 2026-12-14 06:08 WIB — [stack] — public review page PR absorbed durable-capacity, pre-queue wait validation, and authenticated-tenant capacity fixes — merge conflict resolution validated.
 2026-12-14 06:10 WIB — [stack] — open review recording PR absorbed durable-capacity, pre-queue wait validation, and authenticated-tenant capacity fixes — merge conflict resolution validated.
 2026-12-14 06:12 WIB — [stack] — SDK and MCP PR absorbed durable-capacity, pre-queue wait validation, authenticated-tenant capacity, and recording fixes — merge conflict resolution validated.
+2026-12-14 06:36 WIB — [review-fix] — open review admission now preserves authenticated results during eviction, fairly alternates worker access, requires public provenance for polling, validates explicit zero waits before queueing, refunds capacity-only rejections, preserves literal b directories, and documents trusted proxy header handling — Go vet, race, and contract validation passed.
+2026-12-14 06:38 WIB — [stack] — public review page PR absorbed open capacity, provenance, scheduler, wait validation, and proxy documentation fixes — merge conflict resolution validated.
+2026-12-14 06:41 WIB — [stack] — open review recording PR absorbed open capacity, provenance, scheduler, wait validation, and proxy documentation fixes — merge conflict resolution validated.
+2026-12-14 06:43 WIB — [stack] — SDK and MCP PR absorbed open capacity, provenance, scheduler, wait validation, recording, and proxy documentation fixes — merge conflict resolution validated.

@@ -38,10 +38,15 @@ func TestAuthenticatedReviewCannotUseOpenJobPrefix(t *testing.T) {
 
 func TestOpenReviewDiffRequiresNoCredentials(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "10")
+	authorizer, err := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{Token: "test-token", Principal: Principal{ID: "test-user", TenantID: "test-tenant", Repository: "org/repo", Role: RoleOwner}}}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
-	newHandler().ServeHTTP(rec, req)
+	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
 	}
@@ -164,17 +169,147 @@ func TestOpenReviewRejectsWaitSecondsAboveSchemaLimit(t *testing.T) {
 	}
 }
 
+func TestOpenReviewRejectsExplicitZeroWaitSecondsWithoutQueueing(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newOpenReviewService(orchestrator)
+	body := fmt.Sprintf(`{"diff":%q,"wait":false,"wait_seconds":0}`, openTestDiff)
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	service.submitHandler()(rec, req)
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+	orchestrator.mu.RLock()
+	queued := len(orchestrator.jobs)
+	orchestrator.mu.RUnlock()
+	if queued != 0 {
+		t.Fatalf("explicit zero wait_seconds queued %d reviews", queued)
+	}
+}
+
+func completeLifecycleTestJob(t *testing.T, orchestrator *Orchestrator, jobID, tenant string) {
+	t.Helper()
+	_, generation, err := orchestrator.ClaimOwned(jobID, tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := orchestrator.CompleteOwned(jobID, tenant, generation); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func submitLifecycleTestJob(t *testing.T, orchestrator *Orchestrator, jobID, key, tenant string, public bool) {
+	t.Helper()
+	job := ReviewJob{JobID: jobID, Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	var err error
+	if public {
+		_, _, err = orchestrator.SubmitOwnedDeterministic(job, key, tenant, openReviewJobMetadata{})
+	} else {
+		_, _, err = orchestrator.SubmitOwnedDeterministic(job, key, tenant)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOpenReviewEvictionPreservesAuthenticatedResults(t *testing.T) {
+	t.Setenv("VERIFORGE_OPEN_AUTH_RESERVED_JOBS", "1")
+	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 4, time.Hour)
+	submitLifecycleTestJob(t, orchestrator, "authenticated-oldest", "auth-oldest", "tenant", false)
+	completeLifecycleTestJob(t, orchestrator, "authenticated-oldest", "tenant")
+	submitLifecycleTestJob(t, orchestrator, "open-000000000000000000000011", "open-11", openReviewTenant, true)
+	completeLifecycleTestJob(t, orchestrator, "open-000000000000000000000011", openReviewTenant)
+	submitLifecycleTestJob(t, orchestrator, "open-000000000000000000000012", "open-12", openReviewTenant, true)
+	completeLifecycleTestJob(t, orchestrator, "open-000000000000000000000012", openReviewTenant)
+	submitLifecycleTestJob(t, orchestrator, "open-000000000000000000000013", "open-13", openReviewTenant, true)
+	if _, _, _, ok := orchestrator.openSnapshotOwned("authenticated-oldest", "tenant"); ok {
+		t.Fatal("authenticated job unexpectedly used public provenance")
+	}
+	if _, ok := orchestrator.job(scopedJobID("authenticated-oldest", "tenant")); !ok {
+		t.Fatal("public admission evicted the authenticated result")
+	}
+}
+
+func TestOpenReviewEvictionMakesEnoughRoomForReducedLimit(t *testing.T) {
+	t.Setenv("VERIFORGE_OPEN_AUTH_RESERVED_JOBS", "1")
+	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 5, time.Hour)
+	for i := 1; i <= 4; i++ {
+		jobID := fmt.Sprintf("open-%024d", i)
+		submitLifecycleTestJob(t, orchestrator, jobID, fmt.Sprintf("open-%d", i), openReviewTenant, true)
+		completeLifecycleTestJob(t, orchestrator, jobID, openReviewTenant)
+	}
+	submitLifecycleTestJob(t, orchestrator, "authenticated-retained", "auth-retained", "tenant", false)
+	completeLifecycleTestJob(t, orchestrator, "authenticated-retained", "tenant")
+	submitLifecycleTestJob(t, orchestrator, "open-000000000000000000000099", "open-new", openReviewTenant, true)
+	if _, ok := orchestrator.job(scopedJobID("authenticated-retained", "tenant")); !ok {
+		t.Fatal("reduced-limit eviction removed the authenticated result")
+	}
+}
+
+func TestOpenReviewStatusRequiresPublicProvenance(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "legacy-auth", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	service := newOpenReviewService(orchestrator)
+	req := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+job.JobID, nil)
+	req.SetPathValue("job_id", job.JobID)
+	rec := httptest.NewRecorder()
+	service.statusHandler()(rec, req)
+	assertErrorResponse(t, rec, http.StatusNotFound)
+}
+
+func TestOpenReviewWorkerAlternatesPublicAndAuthenticatedQueuedWork(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	submitLifecycleTestJob(t, orchestrator, "open-000000000000000000000021", "open-work", openReviewTenant, true)
+	submitLifecycleTestJob(t, orchestrator, "authenticated-first", "auth-first", "tenant", false)
+	submitLifecycleTestJob(t, orchestrator, "authenticated-second", "auth-second", "tenant", false)
+	first, ok := orchestrator.claimNextQueued()
+	if !ok || first.job.JobID != "authenticated-first" {
+		t.Fatalf("first claim = %#v, %v", first.job, ok)
+	}
+	second, ok := orchestrator.claimNextQueued()
+	if !ok || second.job.JobID != "open-000000000000000000000021" {
+		t.Fatalf("second claim = %#v, %v", second.job, ok)
+	}
+	third, ok := orchestrator.claimNextQueued()
+	if !ok || third.job.JobID != "authenticated-second" {
+		t.Fatalf("third claim = %#v, %v", third.job, ok)
+	}
+}
+
+func TestOpenReviewCapacityRejectionRefundsSubmissionCharge(t *testing.T) {
+	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
+	service := newOpenReviewService(orchestrator)
+	service.limiter = newIPRateLimiter(2, time.Hour)
+	first := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(first))
+	rec := httptest.NewRecorder()
+	service.submitHandler()(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("first status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	otherDiff := strings.Replace(openTestDiff, "println(\"added\")", "println(\"other\")", 1)
+	second := fmt.Sprintf(`{"diff":%q,"wait":false}`, otherDiff)
+	req = httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(second))
+	rec = httptest.NewRecorder()
+	service.submitHandler()(rec, req)
+	assertErrorResponse(t, rec, http.StatusServiceUnavailable)
+	if rec.Header().Get("RateLimit-Remaining") != "1" {
+		t.Fatalf("capacity rejection did not refund budget: remaining=%q", rec.Header().Get("RateLimit-Remaining"))
+	}
+}
+
 func TestOpenReviewCapacityReservesAuthenticatedLifecycleSlots(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_AUTH_RESERVED_JOBS", "1")
 	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 4, time.Hour)
 	for i := 0; i < 3; i++ {
 		job := ReviewJob{JobID: fmt.Sprintf("open-%024x", i+1), Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
-		if _, _, err := orchestrator.SubmitOwnedDeterministic(job, fmt.Sprintf("open-key-%d", i), openReviewTenant); err != nil {
+		if _, _, err := orchestrator.SubmitOwnedDeterministic(job, fmt.Sprintf("open-key-%d", i), openReviewTenant, openReviewJobMetadata{}); err != nil {
 			t.Fatalf("open admission %d failed: %v", i, err)
 		}
 	}
 	job := ReviewJob{JobID: "open-000000000000000000000004", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
-	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "open-key-full", openReviewTenant); !errors.Is(err, errLifecycleCapacity) {
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "open-key-full", openReviewTenant, openReviewJobMetadata{}); !errors.Is(err, errLifecycleCapacity) {
 		t.Fatalf("open admission beyond reserved capacity err=%v", err)
 	}
 	authenticated := ReviewJob{JobID: "authenticated-job", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
@@ -357,7 +492,7 @@ func TestOpenInputMetadataSurvivesDurableRestore(t *testing.T) {
 func TestWaitPinPreventsCapacityEviction(t *testing.T) {
 	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
 	first := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
-	if _, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(first, "open:first", openReviewTenant); err != nil || duplicate {
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(first, "open:first", openReviewTenant, openReviewJobMetadata{}); err != nil || duplicate {
 		t.Fatalf("first submit duplicate=%v err=%v", duplicate, err)
 	}
 	scopedID := scopedJobID(first.JobID, openReviewTenant)
@@ -377,11 +512,11 @@ func TestWaitPinPreventsCapacityEviction(t *testing.T) {
 	second := first
 	second.JobID = "open-aaaaaaaaaaaaaaaaaaaaaaaa"
 	second.Contents = ReviewContents{{Path: "b.go", Content: "two"}}
-	if _, _, err := orchestrator.SubmitOwnedDeterministic(second, "open:second", openReviewTenant); err == nil {
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(second, "open:second", openReviewTenant, openReviewJobMetadata{}); err == nil {
 		t.Fatal("capacity admission unexpectedly evicted the pinned result")
 	}
 	orchestrator.unpinJobForWait(scopedID)
-	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(second, "open:second", openReviewTenant); err != nil || duplicate {
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(second, "open:second", openReviewTenant, openReviewJobMetadata{}); err != nil || duplicate {
 		t.Fatalf("second submit after unpin duplicate=%v err=%v", duplicate, err)
 	}
 	if _, _, _, ok := orchestrator.snapshotOwned(first.JobID, openReviewTenant); ok {
@@ -456,6 +591,14 @@ func TestParseUnifiedDiffAcceptsPlainPatchHeaders(t *testing.T) {
 	}
 	if len(input.contents) != 1 || !strings.Contains(input.contents[0].Content, "new()") {
 		t.Fatalf("plain patch input missing content: %#v", input.contents)
+	}
+}
+
+func TestParseUnifiedDiffPreservesLiteralBDirectory(t *testing.T) {
+	diff := "--- b/example.go\n+++ b/example.go\n@@ -1 +1 @@\n-old()\n+new()\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].oldPath != "b/example.go" || files[0].newPath != "b/example.go" {
+		t.Fatalf("literal b/ directory was not preserved: %#v", files)
 	}
 }
 
@@ -709,6 +852,7 @@ func TestOpenRateAllowlistParsesDefaultsAndCIDRs(t *testing.T) {
 func TestOpenReviewUntrustedForwardedHeaderDoesNotUseLoopbackAllowlist(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
 	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "")
+	t.Setenv("VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR", "false")
 	handler := newHandler()
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	newRequest := func() *http.Request {
