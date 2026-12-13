@@ -599,9 +599,19 @@ func seedExcerptLines(diffHunk, excerpt string) ([]excerptLine, []excerptLine, b
 			inHunk = false
 		}
 	}
-	mapped := make([]excerptLine, 0, len(old))
-	for i, entry := range old {
-		if i >= len(excerptLines) || excerptLines[i] != strings.TrimSuffix(entry.text, "\r") {
+	// A diff line can carry a separator Git keeps inline (U+2028 and
+	// friends) that the service counts as a line break, so one old line can
+	// cover several excerpt lines; expand it the same way before aligning,
+	// or alignment stops at that line and drops every later mapping.
+	expanded := make([]oldLine, 0, len(old))
+	for _, entry := range old {
+		for _, segment := range splitExcerptLines(strings.TrimSuffix(entry.text, "\r")) {
+			expanded = append(expanded, oldLine{text: segment, line: entry.line, file: entry.file})
+		}
+	}
+	mapped := make([]excerptLine, 0, len(expanded))
+	for i, entry := range expanded {
+		if i >= len(excerptLines) || excerptLines[i] != entry.text {
 			break
 		}
 		mapped = append(mapped, excerptLine{line: entry.line, file: entry.file})

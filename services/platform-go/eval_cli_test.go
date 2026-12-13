@@ -1854,3 +1854,28 @@ func TestSeedExcerptSplitsOnPythonLineBreaks(t *testing.T) {
 		}
 	}
 }
+
+func TestSeedExcerptAlignsInlinePythonSeparator(t *testing.T) {
+	// Git keeps U+2028 inline in a diff line, but the service numbers it as
+	// a line break, so one old line covers two excerpt lines. Alignment must
+	// expand the old line the same way or it stops there and drops the
+	// mapping for every later line.
+	diff := strings.Join([]string{
+		"diff --git a/svc/sep.go b/svc/sep.go",
+		"--- a/svc/sep.go",
+		"+++ b/svc/sep.go",
+		"@@ -1,2 +1,2 @@",
+		" oldA\u2028oldB",
+		"-oldC",
+		"+newC",
+	}, "\n")
+	entry := cliEntry("vb-seed-inline-separator")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/sep.go", Excerpt: "oldA\u2028oldB\noldC", StartLine: 0}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/sep.go", Line: 2, Text: "oldC"}
+	third := ReviewFinding{Severity: "medium", File: "svc/sep.go", Line: 3, Title: "changed", Evidence: "oldC"}
+	if _, ok := matchFinding([]ReviewFinding{third}, entry); !ok {
+		t.Fatal("excerpt line after an inline separator must still map to its file line")
+	}
+}
