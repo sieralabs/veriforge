@@ -26,6 +26,7 @@ const (
 	maxComparatorCommentChars    = 5000
 	maxOpenComparatorPages       = 2
 	maxOpenComparatorRetries     = 1
+	maxOpenTerminalWriteRetries  = 5
 	comparatorFetchSuccess       = "success"
 	comparatorFetchFailed        = "failed"
 	comparatorFetchRateLimited   = "rate_limited"
@@ -93,7 +94,7 @@ type openReviewRecorder struct {
 	terminalLocks        [256]sync.Mutex
 	terminalRetryDelay   time.Duration
 	terminalRetryMu      sync.Mutex
-	terminalRetries      map[string]bool
+	terminalRetries      map[string]int
 	orchestrator         *Orchestrator
 }
 
@@ -137,7 +138,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]bool), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -411,11 +412,11 @@ func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewR
 	}
 	key := fmt.Sprintf("%s:%d:%t", job.JobID, attempt, create)
 	r.terminalRetryMu.Lock()
-	if r.terminalRetries[key] {
+	if r.terminalRetries[key] >= maxOpenTerminalWriteRetries {
 		r.terminalRetryMu.Unlock()
 		return
 	}
-	r.terminalRetries[key] = true
+	r.terminalRetries[key]++
 	r.terminalRetryMu.Unlock()
 	retryJob := cloneReviewJob(job)
 	retryResult := result
@@ -423,9 +424,6 @@ func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewR
 	go func() {
 		timer := time.NewTimer(r.terminalRetryDelay)
 		<-timer.C
-		r.terminalRetryMu.Lock()
-		delete(r.terminalRetries, key)
-		r.terminalRetryMu.Unlock()
 		r.recordTerminalAttemptWithCreate(retryJob, retryResult, attempt, create)
 	}()
 }
