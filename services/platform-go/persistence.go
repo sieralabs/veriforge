@@ -826,11 +826,18 @@ func (o *Orchestrator) pruneLocked() bool {
 	return pruned
 }
 
-func (o *Orchestrator) evictOldestTerminalLocked() bool {
+func isPublicOpenReviewRecord(owner string, r *reviewRecord) bool {
+	return owner == openReviewTenant && r.openInput != nil && strings.HasPrefix(r.job.JobID, openReviewJobPrefix)
+}
+
+func (o *Orchestrator) evictOldestTerminalLocked(publicOnly bool) bool {
 	var oldestID string
 	var oldest time.Time
 	for id, r := range o.jobs {
 		if r.waitPins > 0 || !o.evictableMemoryRecord(r) {
+			continue
+		}
+		if publicOnly && !isPublicOpenReviewRecord(o.owners[id], r) {
 			continue
 		}
 		if oldestID == "" || r.updatedAt.Before(oldest) {
@@ -859,12 +866,11 @@ func (o *Orchestrator) admissionCapacityLocked(tenant, jobID string) error {
 		}
 		return nil
 	}
-	if len(o.jobs) < limit {
-		return nil
-	}
-	o.evictOldestTerminalLocked()
-	if len(o.jobs) >= limit {
-		return errLifecycleCapacity
+	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(jobID, openReviewJobPrefix)
+	for len(o.jobs) >= limit {
+		if !o.evictOldestTerminalLocked(publicAdmission) {
+			return errLifecycleCapacity
+		}
 	}
 	return nil
 }

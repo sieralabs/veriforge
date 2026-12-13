@@ -1,7 +1,9 @@
-"""Contract regression tests that require no external schema package."""
+"""Contract regression tests."""
 
 import json
 import unittest
+
+import jsonschema
 from pathlib import Path
 
 
@@ -46,6 +48,12 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(request["properties"]["mode"]["enum"], ["review", "security", "qa"])
         self.assertEqual(request["properties"]["wait_seconds"]["maximum"], 900)
         self.assertEqual(len(request["oneOf"]), 2)
+        jsonschema.validate({"pull_request_url": "https://github.com/sieralabs/veriforge/pull/58"}, request)
+        jsonschema.validate({"diff": "diff --git a/a.go b/a.go\n"}, request)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({"pull_request_url": "https://github.com/sieralabs/veriforge/pull/58", "diff": "x"}, request)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({}, request)
 
         result = self.load("open-review-result.schema.json")
         self.assertEqual(result["type"], "object")
