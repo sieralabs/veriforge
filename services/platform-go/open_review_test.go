@@ -113,7 +113,7 @@ func TestOpenReviewCapacityReservesAuthenticatedLifecycleSlots(t *testing.T) {
 		t.Fatalf("open admission beyond reserved capacity err=%v", err)
 	}
 	authenticated := ReviewJob{JobID: "authenticated-job", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
-	if _, _, err := orchestrator.SubmitOwnedDeterministic(authenticated, "auth-key", "authenticated-tenant"); err != nil {
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(authenticated, "auth-key", openReviewTenant); err != nil {
 		t.Fatalf("authenticated admission did not use the reserved slot: %v", err)
 	}
 }
