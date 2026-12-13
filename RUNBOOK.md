@@ -73,3 +73,34 @@ last. Format: `YYYY-MM-DD HH:MM WIB — [veriforge] [type] — entry — result.
 
 2026-12-12 21:30 WIB — [veriforge] [check] — PR #50 round-8 tree: gofmt -l clean, go vet ./... exit 0, go test -count=1 ./... ok for all three packages, ai-python 149 tests OK; 58-entry replay of the round-8 binary in four shards against the integration AI service on 127.0.0.1:8111 — 56/58 (96.6%), Go 20/21, Python 8/8, Rust 9/10, TypeScript 19/19, 0 errors, all 58 entries model_status=reviewed and every verdict identical to round 7; misses unchanged (vb-eval-r1-pr2-help-exit-code, vb-import-rs-05).
 2026-12-13 20:53 WIB — [veriforge] [train] — Round 4 TS lane: 8 new planted bugs in classes not used in rounds 1-3 (truncated HMAC prefix, sibling-prefix traversal, 2^53 precision collision, prototype-chain grant bypass, swallowed-error cursor advance, uncancelled reader on truncation, lost update, lookalike-host SSRF) plus 6 traps that look buggy but are correct. Before: 8/8 bugs caught, 0/6 traps strictly clean (10 low advisories, 33 findings); after the prompt's proven-failure-path rule replaced the suspicion rule: 8/8 caught, 6/6 traps with zero findings, 11 findings, mean latency 27.0→18.4 s. Round-3 re-run: 8/8 caught, both traps zero findings. ai-python 149 OK; tsc strict on samples and fixed copies, buggy harness 8 failures, fixed 14/14. RESULT-round4.md. — staged.
+
+## 2026-12-13 — Round 4: prompt precision gate (falsify before report)
+
+Measurement round (local `.h2h-go/round4/`, not part of the PR diff): 8 new
+planted Go bugs and 6 correct traps. The old prompt's causal recall rule
+("any logic fragment must return a finding") flagged all 6 traps — 8 false
+positive findings — while still catching 8/8 bugs.
+
+Prompt change in `services/ai-python/model_adapter.py`, general by category:
+
+- Before reporting, try to falsify the candidate against the shown code
+  (guard, documented contract, standard-library guarantee).
+- The mandatory finding now applies only when the excerpt shows a checklist
+  violation, not to every logic fragment.
+- An empty findings list is correct when the shown lines settle the
+  suspicious construct as correct.
+- Named non-defect categories: performance-only lock choices, documented
+  best-effort drops, bounded defers in constant loops, shell-free exec with
+  an option terminator, path containment checks, scheduling-only randomness,
+  idempotent Close.
+
+Result: bugs 8/8 and traps 6/6 clean on round 4; round-3 regression 8/8 bugs
+and 2/2 traps clean (previously both traps were flagged). Recall is
+unchanged on both sets; CSV-injection and seeded-RNG security cases were
+still caught.
+
+- Tests: `test_prompt_requires_a_finding_for_logic_fragments` updated for the
+  qualified clause; Python suite 142 OK; platform `go test ./...` ok; all 14
+  sample modules build, vet and gofmt clean.
+- Rollback: revert the prompt hunks; the gate is self-contained in
+  `_SYSTEM_PROMPT`.

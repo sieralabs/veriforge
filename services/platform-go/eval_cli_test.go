@@ -1822,3 +1822,84 @@ func TestMatchFindingKeepsFileOnlyCoverageWhenStrictWalkCompletes(t *testing.T) 
 		t.Fatal("a zero-line comparator must accept a finding elsewhere in the file")
 	}
 }
+
+func TestSeedExcerptSplitsOnPythonLineBreaks(t *testing.T) {
+	// The service numbers excerpt lines with str.splitlines(), which breaks on
+	// U+2028 and the other separators below as well as LF. The matcher has to
+	// cut the excerpt the same way, or the second line of this excerpt is never
+	// seen and a finding the map places is lost.
+	diff := strings.Join([]string{
+		"diff --git a/svc/sep.go b/svc/sep.go",
+		"--- a/svc/sep.go",
+		"+++ b/svc/sep.go",
+		"@@ -1,2 +1,2 @@",
+		" oldA",
+		"-oldB",
+		"+newB",
+	}, "\n")
+
+	for _, excerpt := range []string{"oldA\u2028oldB", "oldA\u2028oldB\u2028"} {
+		entry := cliEntry("vb-seed-python-breaks")
+		entry.Kind = eval.KindSeedFixture
+		entry.DiffHunk = diff
+		entry.FileContext = eval.FileContext{Path: "svc/sep.go", Excerpt: excerpt, StartLine: 0}
+		entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/sep.go", Line: 1, Text: "separator"}
+
+		if !seedExcerptStartsAtFirstLine(entry) {
+			t.Fatalf("excerpt %q must read as first-line coordinates", excerpt)
+		}
+		second := ReviewFinding{Severity: "medium", File: "svc/sep.go", Line: 2, Title: "separator", Evidence: "oldB"}
+		if _, ok := matchFinding([]ReviewFinding{second}, entry); !ok {
+			t.Fatalf("excerpt %q must place its second line on file line 2", excerpt)
+		}
+	}
+}
+
+func TestSeedExcerptAlignsInlinePythonSeparator(t *testing.T) {
+	// Git keeps U+2028 inline in a diff line, but the service numbers it as
+	// a line break, so one old line covers two excerpt lines. Alignment must
+	// expand the old line the same way or it stops there and drops the
+	// mapping for every later line.
+	diff := strings.Join([]string{
+		"diff --git a/svc/sep.go b/svc/sep.go",
+		"--- a/svc/sep.go",
+		"+++ b/svc/sep.go",
+		"@@ -1,2 +1,2 @@",
+		" oldA\u2028oldB",
+		"-oldC",
+		"+newC",
+	}, "\n")
+	entry := cliEntry("vb-seed-inline-separator")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/sep.go", Excerpt: "oldA\u2028oldB\noldC", StartLine: 0}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/sep.go", Line: 2, Text: "oldC"}
+	third := ReviewFinding{Severity: "medium", File: "svc/sep.go", Line: 3, Title: "changed", Evidence: "oldC"}
+	if _, ok := matchFinding([]ReviewFinding{third}, entry); !ok {
+		t.Fatal("excerpt line after an inline separator must still map to its file line")
+	}
+}
+
+func TestSeedExcerptAlignsBlankContextLine(t *testing.T) {
+	// Expanding diff lines must preserve empty segments: a blank context
+	// line is a real excerpt line, and dropping it stops alignment there.
+	diff := strings.Join([]string{
+		"diff --git a/svc/blank.go b/svc/blank.go",
+		"--- a/svc/blank.go",
+		"+++ b/svc/blank.go",
+		"@@ -10,3 +10,3 @@",
+		" keep",
+		" ",
+		"-oldMain",
+		"+newMain",
+	}, "\n")
+	entry := cliEntry("vb-seed-blank-line")
+	entry.Kind = eval.KindSeedFixture
+	entry.DiffHunk = diff
+	entry.FileContext = eval.FileContext{Path: "svc/blank.go", Excerpt: "keep\n\noldMain", StartLine: 0}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "svc/blank.go", Line: 12, Text: "oldMain"}
+	third := ReviewFinding{Severity: "medium", File: "svc/blank.go", Line: 3, Title: "changed", Evidence: "oldMain"}
+	if _, ok := matchFinding([]ReviewFinding{third}, entry); !ok {
+		t.Fatal("excerpt line after a blank context line must still map to its file line")
+	}
+}
