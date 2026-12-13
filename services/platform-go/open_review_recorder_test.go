@@ -754,3 +754,51 @@ func TestOpenReviewTerminalReplayRetriesFailedComparatorFetch(t *testing.T) {
 		t.Fatalf("failed comparator fetch count = %d, want 2", requests)
 	}
 }
+
+func TestOpenReviewRecordingResetsForNewAdmission(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "rerun-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	scopedID := scopedJobID(job.JobID, openReviewTenant)
+	firstJob, ok := o.job(scopedID)
+	if !ok {
+		t.Fatal("first admitted job missing")
+	}
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "first-model", Findings: []ReviewFinding{{Severity: "low", Title: "first", Validated: true}}}
+	recorder.recordSubmission(input, firstJob, queued)
+	recorder.recordTerminal(firstJob, completed)
+	firstRecord := readTestRecording(t, recorder.dir, job.JobID)
+	if firstRecord.AdmissionID != firstJob.admissionID || firstRecord.CompletedAt == nil {
+		t.Fatalf("first admission was not recorded: %#v", firstRecord)
+	}
+
+	o.mu.Lock()
+	delete(o.jobs, scopedID)
+	delete(o.idempotency, scopedIdempotencyKey("rerun-key", openReviewTenant))
+	delete(o.owners, scopedID)
+	o.mu.Unlock()
+	if _, _, err := o.SubmitOwnedDeterministic(job, "rerun-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	secondJob, ok := o.job(scopedID)
+	if !ok || secondJob.admissionID == firstJob.admissionID {
+		t.Fatalf("second admission missing or reused: %#v", secondJob.admissionID)
+	}
+	recorder.recordSubmission(input, secondJob, queued)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.CompletedAt != nil || len(record.Findings) != 0 || record.Model != "" {
+		t.Fatalf("new admission inherited the prior recording: %#v", record)
+	}
+	recorder.recordTerminal(firstJob, completed)
+	record = readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.Model != "" {
+		t.Fatalf("stale terminal outcome overwrote the new admission: %#v", record)
+	}
+}
