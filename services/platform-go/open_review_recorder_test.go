@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,6 +128,64 @@ func TestOpenReviewRecorderRetriesEmptyComparatorFetchOnce(t *testing.T) {
 	t.Fatalf("late comparator comment was not recorded: %#v", record)
 }
 
+func TestOpenReviewRecorderRecoveryWaitsForComparatorRetryDeadline(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	var requests atomic.Int32
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requests.Add(1)
+		body := `[]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	dir := t.TempDir()
+	firstRecorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstRecorder.comparatorRetryDelay = time.Hour
+	firstRecorder.recordSubmission(input, job, queued)
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
+	firstRecorder.recordTerminal(job, completed)
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("test setup comparator requests = %d, want 1", got)
+	}
+
+	lifecyclePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	first, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := first.SubmitOwnedDeterministic(job, "premature-comparator-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := first.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := first.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	second, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRecorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRecorder.comparatorRetryDelay = time.Hour
+	secondRecorder.orchestrator = second
+	secondRecorder.recoverTerminalRecordings(second)
+	time.Sleep(30 * time.Millisecond)
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("premature recovery comparator requests = %d, want 1", got)
+	}
+	record := readTestRecording(t, dir, job.JobID)
+	if !record.ComparatorFetch.RetryPending {
+		t.Fatalf("premature recovery cleared the pending comparator retry: %#v", record.ComparatorFetch)
+	}
+}
+
 func TestOpenReviewRecorderRecoveryRetriesInterruptedEmptyComparatorFetch(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	requests := 0
@@ -145,6 +204,7 @@ func TestOpenReviewRecorderRecoveryRetriesInterruptedEmptyComparatorFetch(t *tes
 		t.Fatal(err)
 	}
 	firstRecorder.comparatorRetryDelay = time.Hour
+	firstRecorder.clock = func() time.Time { return time.Now().Add(-2 * time.Hour).UTC() }
 	firstRecorder.recordSubmission(input, job, queued)
 	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
 	firstRecorder.recordTerminal(job, completed)

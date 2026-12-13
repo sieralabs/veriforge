@@ -133,3 +133,4 @@ still caught.
 2026-12-14 04:47 WIB — [e2e] — SDK and MCP PR absorbed lifecycle-bounded recording recovery fixes, and launcher-level MCP polling completed real public PR 58 with schema-valid recording and 29 comparator comments — local E2E passed.
 2026-12-14 04:50 WIB — [review-fix] — open review recording now survives owned cancellations and restarts during delayed empty-comparator retries without recreating evicted records — Go, vet, race, and Python contract validation passed.
 2026-12-14 04:50 WIB — [stack] — SDK and MCP PR absorbed cancellation and interrupted-comparator recording recovery fixes — Go, vet, TypeScript build, and ten SDK tests passed.
+2026-12-14 04:57 WIB — [review-fix] — open review comparator retries now preserve their original deadline across restart or resubmission instead of fetching early — Go, vet, race, and Python contract validation passed.
