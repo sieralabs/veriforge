@@ -53,7 +53,7 @@ type openReviewRequest struct {
 	Diff           string `json:"diff,omitempty"`
 	Mode           string `json:"mode,omitempty"`
 	Wait           *bool  `json:"wait,omitempty"`
-	WaitSeconds    int    `json:"wait_seconds,omitempty"`
+	WaitSeconds    *int   `json:"wait_seconds,omitempty"`
 }
 
 type openReviewResponse struct {
@@ -565,7 +565,7 @@ func splitDiffGitPaths(line string) (string, string, bool) {
 	return unquoteGitPath(oldToken), unquoteGitPath(newToken), true
 }
 
-func plainDiffPath(value, prefix string) string {
+func plainDiffPath(value string) string {
 	value = strings.TrimSpace(value)
 	if value == "/dev/null" {
 		return value
@@ -590,7 +590,7 @@ func plainDiffPath(value, prefix string) string {
 		value = value[:index]
 	}
 	value = unquoteGitPath(value)
-	return strings.TrimPrefix(value, prefix)
+	return value
 }
 
 func diffHunkCount(raw string) int {
@@ -648,8 +648,16 @@ func parseUnifiedDiff(diff string) []diffFile {
 			continue
 		}
 		if currentHunk == nil && !inGitMetadata && strings.HasPrefix(line, "--- ") && index+1 < len(lines) && strings.HasPrefix(lines[index+1], "+++ ") {
-			oldPath := plainDiffPath(strings.TrimPrefix(line, "--- "), "a/")
-			newPath := plainDiffPath(strings.TrimPrefix(lines[index+1], "+++ "), "b/")
+			oldPath := plainDiffPath(strings.TrimPrefix(line, "--- "))
+			newPath := plainDiffPath(strings.TrimPrefix(lines[index+1], "+++ "))
+			oldUsesGitPrefix := strings.HasPrefix(oldPath, "a/")
+			newUsesGitPrefix := strings.HasPrefix(newPath, "b/")
+			if (oldUsesGitPrefix || oldPath == "/dev/null") && newUsesGitPrefix {
+				newPath = strings.TrimPrefix(newPath, "b/")
+			}
+			if (newUsesGitPrefix || newPath == "/dev/null") && oldUsesGitPrefix {
+				oldPath = strings.TrimPrefix(oldPath, "a/")
+			}
 			if oldPath == "" || newPath == "" {
 				current = nil
 				continue
@@ -1184,8 +1192,19 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 }
 
 func (s *openReviewService) result(jobID string) (ReviewResult, bool) {
-	result, _, _, ok := s.orchestrator.snapshotOwned(jobID, openReviewTenant)
+	result, _, _, ok := s.orchestrator.openSnapshotOwned(jobID, openReviewTenant)
 	return result, ok
+}
+
+func (s *openReviewService) openSnapshot(jobID string) (ReviewResult, openReviewInput, bool) {
+	result, job, metadata, ok := s.orchestrator.openSnapshotOwned(jobID, openReviewTenant)
+	if !ok {
+		return ReviewResult{}, openReviewInput{}, false
+	}
+	input := openInputFromStoredJob(job)
+	input.truncated = metadata.Truncated
+	input.warnings = append([]string(nil), metadata.Warnings...)
+	return result, input, true
 }
 
 func terminalOpenState(state JobState) bool {
@@ -1278,7 +1297,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", "open review request is invalid")
 			return
 		}
-		if request.WaitSeconds < 0 || request.WaitSeconds > int(maxOpenReviewWait/time.Second) {
+		if request.WaitSeconds != nil && (*request.WaitSeconds < 1 || *request.WaitSeconds > int(maxOpenReviewWait/time.Second)) {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", "wait_seconds must be between 1 and 900")
 			return
 		}
@@ -1314,6 +1333,12 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		}
 		result, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
 		if err != nil {
+			if errors.Is(err, errLifecycleCapacity) {
+				s.limiter.refund(ip, charge)
+				setRateHeaders(w, s.statusRate(ip, hasUntrustedForwardedHeaders(r, trustForwarded)))
+				writeError(w, http.StatusServiceUnavailable, "review_capacity_exceeded", "open review lifecycle capacity is exhausted; retry shortly")
+				return
+			}
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
 				return
@@ -1325,16 +1350,14 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			defer s.orchestrator.unpinJobForWait(scopedJobID(job.JobID, openReviewTenant))
 		}
 		waitTimeout := s.waitTimeout
-		if request.WaitSeconds > 0 {
-			requestedWait := time.Duration(request.WaitSeconds) * time.Second
+		if request.WaitSeconds != nil {
+			requestedWait := time.Duration(*request.WaitSeconds) * time.Second
 			if requestedWait < waitTimeout {
 				waitTimeout = requestedWait
 			}
 		}
 		if wait && !terminalOpenState(result.Status) {
 			result = s.waitForResult(r.Context(), job.JobID, waitTimeout)
-		} else if current, ok := s.result(job.JobID); ok {
-			result = current
 		}
 		response := openResponseFor(s.admittedInput(job.JobID, input), result, rate)
 		status := http.StatusOK
@@ -1353,12 +1376,11 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
-		result, ok := s.result(jobID)
+		result, input, ok := s.openSnapshot(jobID)
 		if !ok {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
-		input := s.admittedInput(jobID, openReviewInput{})
 		trustForwarded := trustForwardedHeaders()
 		rate := s.statusRate(clientIP(r, trustForwarded), hasUntrustedForwardedHeaders(r, trustForwarded))
 		setRateHeaders(w, rate)

@@ -191,18 +191,19 @@ type reviewRecord struct {
 	waitPins int
 }
 type Orchestrator struct {
-	mu               sync.RWMutex
-	jobs             map[string]*reviewRecord
-	idempotency      map[string]string
-	owners           map[string]string
-	nextGeneration   uint64
-	nextAdmission    uint64
-	retry            RetryPolicy
-	store            *fileLifecycleStore
-	persistenceDirty bool
-	memoryMaxJobs    int
-	memoryRetention  time.Duration
-	clock            func() time.Time
+	mu                sync.RWMutex
+	jobs              map[string]*reviewRecord
+	idempotency       map[string]string
+	owners            map[string]string
+	nextGeneration    uint64
+	nextAdmission     uint64
+	retry             RetryPolicy
+	store             *fileLifecycleStore
+	persistenceDirty  bool
+	memoryMaxJobs     int
+	memoryRetention   time.Duration
+	clock             func() time.Time
+	lastClaimedPublic bool
 }
 
 const (
@@ -226,7 +227,7 @@ func NewBoundedOrchestrator(policy RetryPolicy, maxJobs int, retention time.Dura
 	if retention < 0 {
 		retention = defaultMemoryRetention
 	}
-	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, nextAdmission: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention}
+	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, nextAdmission: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention, lastClaimedPublic: true}
 }
 
 func (o *Orchestrator) now() time.Time {
@@ -721,6 +722,21 @@ func (o *Orchestrator) snapshotOwned(id, tenant string) (ReviewResult, string, s
 		return ReviewResult{}, "", "", false
 	}
 	return resultFor(r), r.job.Repository, o.owners[scopedJobID(id, tenant)], true
+}
+
+func (o *Orchestrator) openSnapshotOwned(id, tenant string) (ReviewResult, ReviewJob, openReviewJobMetadata, bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.pruneLocked()
+	r, ok := o.jobs[scopedJobID(id, tenant)]
+	if !ok || r.openInput == nil {
+		return ReviewResult{}, ReviewJob{}, openReviewJobMetadata{}, false
+	}
+	metadata := openReviewJobMetadata{}
+	if r.openInput != nil {
+		metadata = *cloneOpenReviewJobMetadata(r.openInput)
+	}
+	return resultFor(r), cloneReviewJob(r.job), metadata, true
 }
 func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Authorizer) (ReviewResult, error) {
 	o.mu.Lock()
