@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -28,6 +29,7 @@ const (
 	openReviewJobPrefix      = "open-"
 	defaultOpenRateLimit     = 30
 	defaultOpenRateWindow    = time.Hour
+	defaultOpenRateAllowlist = "159.89.197.202,localhost"
 	defaultOpenReviewWait    = 10 * time.Minute
 	maxOpenReviewWait        = 15 * time.Minute
 	maxOpenReviewBodyBytes   = 1 << 20
@@ -72,6 +74,7 @@ type openRateStatus struct {
 	Limit     int       `json:"limit"`
 	Remaining int       `json:"remaining"`
 	ResetAt   time.Time `json:"reset_at"`
+	Unlimited bool      `json:"unlimited,omitempty"`
 }
 
 type openPullRequest struct {
@@ -207,6 +210,94 @@ func (l *ipRateLimiter) status(ip string) openRateStatus {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.rateForLocked(ip, l.now())
+}
+
+type ipAllowlist struct {
+	addresses map[netip.Addr]bool
+	prefixes  []netip.Prefix
+}
+
+func addAllowlistEntry(list *ipAllowlist, entry string) {
+	entry = strings.TrimSpace(entry)
+	if entry == "" {
+		return
+	}
+	if strings.EqualFold(entry, "localhost") {
+		for _, localhost := range []string{"127.0.0.1", "::1"} {
+			if addr, err := netip.ParseAddr(localhost); err == nil {
+				list.addresses[addr] = true
+			}
+		}
+		return
+	}
+	if strings.Contains(entry, "/") {
+		prefix, err := netip.ParsePrefix(entry)
+		if err != nil {
+			return
+		}
+		list.prefixes = append(list.prefixes, prefix.Masked())
+		return
+	}
+	addr, err := netip.ParseAddr(entry)
+	if err != nil {
+		return
+	}
+	list.addresses[addr.Unmap()] = true
+}
+
+func parseIPAllowlist(raw string) *ipAllowlist {
+	list := &ipAllowlist{addresses: make(map[netip.Addr]bool)}
+	for _, entry := range strings.Split(raw, ",") {
+		addAllowlistEntry(list, entry)
+	}
+	return list
+}
+
+func openRateAllowlistFromEnv() *ipAllowlist {
+	raw := strings.TrimSpace(os.Getenv("VERIFORGE_RATE_LIMIT_ALLOWLIST"))
+	if raw == "" {
+		raw = defaultOpenRateAllowlist
+	}
+	return parseIPAllowlist(raw)
+}
+
+func (l *ipAllowlist) contains(raw string) bool {
+	if l == nil {
+		return false
+	}
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	if l.addresses[addr] {
+		return true
+	}
+	for _, prefix := range l.prefixes {
+		if prefix.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+func (l *ipRateLimiter) unlimitedStatus() openRateStatus {
+	now := l.now()
+	return openRateStatus{Limit: l.limit, Remaining: l.limit, ResetAt: now.Add(l.window), Unlimited: true}
+}
+
+func (s *openReviewService) admissionRate(ip string) (bool, openRateStatus, time.Duration) {
+	if s.allowlist.contains(ip) {
+		return true, s.limiter.unlimitedStatus(), 0
+	}
+	return s.limiter.allow(ip)
+}
+
+func (s *openReviewService) statusRate(ip string) openRateStatus {
+	if s.allowlist.contains(ip) {
+		return s.limiter.unlimitedStatus()
+	}
+	return s.limiter.status(ip)
 }
 
 func parseGitHubPullURL(raw string) (openPullRequest, error) {
@@ -381,8 +472,10 @@ type diffFile struct {
 }
 
 type openDiffHunk struct {
-	newStart int
-	lines    []string
+	newStart     int
+	remainingOld int
+	remainingNew int
+	lines        []string
 }
 
 func unquoteGitPath(path string) string {
@@ -451,6 +544,39 @@ func plainDiffPath(value, prefix string) string {
 	return strings.TrimPrefix(value, prefix)
 }
 
+func diffHunkCount(raw string) int {
+	if raw == "" {
+		return 1
+	}
+	count, err := strconv.Atoi(raw)
+	if err != nil || count < 0 {
+		return -1
+	}
+	return count
+}
+
+func consumeDiffHunkLine(hunk *openDiffHunk, line string) {
+	hunk.lines = append(hunk.lines, line)
+	switch {
+	case strings.HasPrefix(line, "\\"):
+		// No-newline metadata does not consume either side.
+	case strings.HasPrefix(line, "+"):
+		hunk.remainingNew--
+	case strings.HasPrefix(line, "-"):
+		hunk.remainingOld--
+	default:
+		// Context lines consume both sides. Some producers emit a blank
+		// context line without its leading space; treating it as context is
+		// conservative because valid hunk counts still terminate the hunk.
+		hunk.remainingOld--
+		hunk.remainingNew--
+	}
+}
+
+func diffHunkComplete(hunk *openDiffHunk) bool {
+	return hunk.remainingOld <= 0 && hunk.remainingNew <= 0
+}
+
 func parseUnifiedDiff(diff string) []diffFile {
 	var files []diffFile
 	var current *diffFile
@@ -495,24 +621,32 @@ func parseUnifiedDiff(diff string) []diffFile {
 		case strings.HasPrefix(line, "Binary files ") || line == "GIT binary patch":
 			current.binary = true
 		case strings.HasPrefix(line, "rename from "):
-			current.oldPath = strings.TrimPrefix(line, "rename from ")
+			current.oldPath = unquoteGitPath(strings.TrimPrefix(line, "rename from "))
 		case strings.HasPrefix(line, "rename to "):
-			current.newPath = strings.TrimPrefix(line, "rename to ")
+			current.newPath = unquoteGitPath(strings.TrimPrefix(line, "rename to "))
 		case strings.HasPrefix(line, "@@ "):
 			match := diffHeaderPattern.FindStringSubmatch(line)
 			if match == nil {
 				continue
 			}
 			start, err := strconv.Atoi(match[3])
-			if err != nil || start < 1 {
+			oldCount := diffHunkCount(match[2])
+			newCount := diffHunkCount(match[4])
+			if err != nil || start < 0 || oldCount < 0 || newCount < 0 {
 				continue
 			}
-			current.hunks = append(current.hunks, openDiffHunk{newStart: start})
+			current.hunks = append(current.hunks, openDiffHunk{newStart: start, remainingOld: oldCount, remainingNew: newCount})
 			currentHunk = &current.hunks[len(current.hunks)-1]
+			if diffHunkComplete(currentHunk) {
+				currentHunk = nil
+			}
 			inGitMetadata = false
 		default:
 			if currentHunk != nil {
-				currentHunk.lines = append(currentHunk.lines, line)
+				consumeDiffHunkLine(currentHunk, line)
+				if diffHunkComplete(currentHunk) {
+					currentHunk = nil
+				}
 			}
 		}
 	}
@@ -553,17 +687,22 @@ func postimageContent(file diffFile) string {
 	for lineNumber := 1; lineNumber < maxLine; lineNumber++ {
 		builder.WriteString(lines[lineNumber])
 		builder.WriteByte('\n')
-		if builder.Len() > maxReviewContentChars {
-			break
-		}
 	}
 	return builder.String()
 }
 
-func diffContents(files []diffFile) ([]ReviewContentItem, []string, bool) {
+type reconstructedDiffContents struct {
+	contents       []ReviewContentItem
+	warnings       []string
+	truncated      bool
+	truncatedPaths map[string]bool
+}
+
+func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 	contents := make([]ReviewContentItem, 0, len(files))
 	warnings := []string{}
 	truncated := false
+	truncatedPaths := make(map[string]bool)
 	total := 0
 	for _, file := range files {
 		if len(contents) >= maxReviewContents {
@@ -578,10 +717,11 @@ func diffContents(files []diffFile) ([]ReviewContentItem, []string, bool) {
 		if content == "" {
 			continue
 		}
+		fileTruncated := false
 		if utf8.RuneCountInString(content) > maxReviewContentChars {
 			runes := []rune(content)
 			content = string(runes[:maxReviewContentChars])
-			truncated = true
+			fileTruncated = true
 		}
 		contentChars := utf8.RuneCountInString(content)
 		if total+contentChars > maxReviewTotalContentChars {
@@ -595,7 +735,11 @@ func diffContents(files []diffFile) ([]ReviewContentItem, []string, bool) {
 				content = string(runes[:remaining])
 				contentChars = remaining
 			}
+			fileTruncated = true
+		}
+		if fileTruncated {
 			truncated = true
+			truncatedPaths[path] = true
 		}
 		contents = append(contents, ReviewContentItem{Path: path, Content: content})
 		total += contentChars
@@ -603,7 +747,12 @@ func diffContents(files []diffFile) ([]ReviewContentItem, []string, bool) {
 	if truncated {
 		warnings = append(warnings, "diff input was truncated to the review content limits")
 	}
-	return contents, warnings, truncated
+	return reconstructedDiffContents{contents: contents, warnings: warnings, truncated: truncated, truncatedPaths: truncatedPaths}
+}
+
+func diffContents(files []diffFile) ([]ReviewContentItem, []string, bool) {
+	reconstructed := diffContentsDetailed(files)
+	return reconstructed.contents, reconstructed.warnings, reconstructed.truncated
 }
 
 func diffHash(diff string) string {
@@ -642,24 +791,51 @@ func inputFromDiff(diff, mode string) (openReviewInput, error) {
 }
 
 func (c *githubOpenClient) inputFromPullRequest(ctx context.Context, pr openPullRequest, mode string) (openReviewInput, error) {
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		input, consistent, err := c.inputFromPullRequestAtStableHead(ctx, pr, mode)
+		if err != nil {
+			return openReviewInput{}, err
+		}
+		if consistent {
+			return input, nil
+		}
+		lastErr = upstreamOpenError("pull request changed while review input was being prepared; retry the request")
+	}
+	return openReviewInput{}, lastErr
+}
+
+func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context, pr openPullRequest, mode string) (openReviewInput, bool, error) {
 	headSHA, err := c.pullHeadSHA(ctx, pr)
 	if err != nil {
-		return openReviewInput{}, err
+		return openReviewInput{}, false, err
 	}
 	diff, err := c.pullDiff(ctx, pr)
 	if err != nil {
-		return openReviewInput{}, err
+		return openReviewInput{}, false, err
+	}
+	confirmedSHA, err := c.pullHeadSHA(ctx, pr)
+	if err != nil {
+		return openReviewInput{}, false, err
+	}
+	if confirmedSHA != headSHA {
+		return openReviewInput{}, false, nil
 	}
 	diffFiles := parseUnifiedDiff(diff)
-	fallbackContents, fallbackWarnings, fallbackTruncated := diffContents(diffFiles)
+	fallback := diffContentsDetailed(diffFiles)
+	fallbackContents := fallback.contents
 	contents := make([]ReviewContentItem, 0, len(diffFiles))
 	paths := make([]string, 0, len(diffFiles))
 	warnings := []string{}
 	truncated := false
 	total := 0
-	fallbackByPath := make(map[string]ReviewContentItem, len(fallbackContents))
+	type diffFallback struct {
+		content   string
+		truncated bool
+	}
+	fallbackByPath := make(map[string]diffFallback, len(fallbackContents))
 	for _, item := range fallbackContents {
-		fallbackByPath[item.Path] = item
+		fallbackByPath[item.Path] = diffFallback{content: item.Content, truncated: fallback.truncatedPaths[item.Path]}
 	}
 	for _, file := range diffFiles {
 		if len(contents) >= maxReviewContents || total >= maxReviewTotalContentChars {
@@ -673,7 +849,8 @@ func (c *githubOpenClient) inputFromPullRequest(ctx context.Context, pr openPull
 		content, rawErr := c.rawFile(ctx, pr, headSHA, path)
 		if rawErr != nil || content == "" {
 			if fallback, ok := fallbackByPath[path]; ok {
-				content = fallback.Content
+				content = fallback.content
+				truncated = truncated || fallback.truncated
 				warnings = append(warnings, "used diff excerpts for "+path)
 			} else {
 				continue
@@ -708,8 +885,8 @@ func (c *githubOpenClient) inputFromPullRequest(ctx context.Context, pr openPull
 	}
 	if len(contents) == 0 {
 		contents = fallbackContents
-		warnings = append(warnings, fallbackWarnings...)
-		truncated = truncated || fallbackTruncated
+		warnings = append(warnings, fallback.warnings...)
+		truncated = truncated || fallback.truncated
 		paths = paths[:0]
 		for _, item := range contents {
 			paths = append(paths, item.Path)
@@ -727,13 +904,14 @@ func (c *githubOpenClient) inputFromPullRequest(ctx context.Context, pr openPull
 		truncated:      truncated,
 		warnings:       warnings,
 		identity:       identity,
-	}, nil
+	}, true, nil
 }
 
 type openReviewService struct {
 	orchestrator *Orchestrator
 	github       *githubOpenClient
 	limiter      *ipRateLimiter
+	allowlist    *ipAllowlist
 	waitTimeout  time.Duration
 }
 
@@ -764,7 +942,7 @@ func openWaitTimeoutFromEnv() time.Duration {
 
 func newOpenReviewService(o *Orchestrator) *openReviewService {
 	limit, window := openRateConfigFromEnv()
-	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), waitTimeout: openWaitTimeoutFromEnv()}
+	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv()}
 }
 
 func remoteAddrIP(remoteAddr string) string {
@@ -868,6 +1046,34 @@ func openJobFor(input openReviewInput) (ReviewJob, string) {
 	return job, "open:" + hex.EncodeToString(sum[:])
 }
 
+func openInputFromStoredJob(job ReviewJob) openReviewInput {
+	input := openReviewInput{
+		repository:  job.Repository,
+		pullRequest: job.PullRequest,
+		commitSHA:   job.CommitSHA,
+		mode:        job.Mode,
+		files:       append([]string(nil), job.Files...),
+		contents:    append([]ReviewContentItem(nil), job.Contents...),
+	}
+	if job.PullRequest != nil && strings.Count(job.Repository, "/") == 1 {
+		input.pullRequestURL = fmt.Sprintf("https://github.com/%s/pull/%d", job.Repository, *job.PullRequest)
+	}
+	return input
+}
+
+func (s *openReviewService) admittedInput(jobID string, fallback openReviewInput) openReviewInput {
+	job, ok := s.orchestrator.job(scopedJobID(jobID, openReviewTenant))
+	if !ok {
+		return fallback
+	}
+	input := openInputFromStoredJob(job)
+	if metadata, ok := s.orchestrator.openInputMetadata(scopedJobID(jobID, openReviewTenant)); ok {
+		input.truncated = metadata.Truncated
+		input.warnings = append([]string(nil), metadata.Warnings...)
+	}
+	return input
+}
+
 func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {
 	findings := cloneFindings(result.Findings)
 	if findings == nil {
@@ -966,7 +1172,7 @@ func setRateHeaders(w http.ResponseWriter, rate openRateStatus) {
 
 func (s *openReviewService) submitHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		allowed, rate, retryAfter := s.limiter.allow(clientIP(r, trustForwardedHeaders()))
+		allowed, rate, retryAfter := s.admissionRate(clientIP(r, trustForwardedHeaders()))
 		setRateHeaders(w, rate)
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
@@ -995,7 +1201,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", err.Error())
 			return
 		}
-		result, _, err := s.orchestrator.SubmitOwnedDeterministic(job, idempotencyKey, openReviewTenant)
+		result, _, err := s.orchestrator.SubmitOwnedDeterministic(job, idempotencyKey, openReviewTenant, openReviewJobMetadata{Truncated: input.truncated, Warnings: append([]string(nil), input.warnings...)})
 		if err != nil {
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
@@ -1020,7 +1226,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		} else if current, ok := s.result(job.JobID); ok {
 			result = current
 		}
-		response := openResponseFor(input, result, rate)
+		response := openResponseFor(s.admittedInput(job.JobID, input), result, rate)
 		status := http.StatusOK
 		if !terminalOpenState(result.Status) {
 			status = http.StatusAccepted
@@ -1042,22 +1248,8 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
-		// The stored orchestrator job is authoritative for repository and PR
-		// metadata; source input metadata is reconstructed from it here.
-		job, jobOK := s.orchestrator.job(scopedJobID(jobID, openReviewTenant))
-		input := openReviewInput{}
-		if jobOK {
-			input.repository = job.Repository
-			input.pullRequest = job.PullRequest
-			input.commitSHA = job.CommitSHA
-			input.mode = job.Mode
-			input.files = job.Files
-			input.contents = job.Contents
-			if job.PullRequest != nil && strings.Count(job.Repository, "/") == 1 {
-				input.pullRequestURL = fmt.Sprintf("https://github.com/%s/pull/%d", job.Repository, *job.PullRequest)
-			}
-		}
-		rate := s.limiter.status(clientIP(r, trustForwardedHeaders()))
+		input := s.admittedInput(jobID, openReviewInput{})
+		rate := s.statusRate(clientIP(r, trustForwardedHeaders()))
 		setRateHeaders(w, rate)
 		writeJSON(w, http.StatusOK, openResponseFor(input, result, rate))
 	}
