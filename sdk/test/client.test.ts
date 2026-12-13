@@ -97,6 +97,7 @@ test("baseUrl rejects credentials, non-http schemes, query, and fragment compone
   assert.throws(() => new VeriforgeClient({ baseUrl: "ftp://example.test" }), /http or https/);
   assert.throws(() => new VeriforgeClient({ baseUrl: "http://user:pass@example.test" }), /credentials/);
   assert.throws(() => new VeriforgeClient({ baseUrl: "http://example.test" }), /remote baseUrl must use https/);
+  assert.throws(() => new VeriforgeClient({ baseUrl: "http://127.evil.test" }), /remote baseUrl must use https/);
   assert.doesNotThrow(() => new VeriforgeClient({ baseUrl: "http://localhost:8088" }));
   assert.doesNotThrow(() => new VeriforgeClient({ baseUrl: "http://127.0.0.2:8088" }));
   assert.doesNotThrow(() => new VeriforgeClient({ baseUrl: "http://[::1]:8088" }));

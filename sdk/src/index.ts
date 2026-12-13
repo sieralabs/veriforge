@@ -149,7 +149,17 @@ export class VeriforgeClient {
 
 function isLoopbackHostname(hostname: string): boolean {
   const normalized = hostname.toLowerCase();
-  return normalized === "localhost" || normalized === "[::1]" || normalized.startsWith("127.");
+  if (normalized === "localhost" || normalized === "[::1]") {
+    return true;
+  }
+  const octets = normalized.split(".");
+  return octets.length === 4 && octets[0] === "127" && octets.every((octet) => {
+    if (!/^[0-9]{1,3}$/.test(octet)) {
+      return false;
+    }
+    const value = Number(octet);
+    return value >= 0 && value <= 255;
+  });
 }
 
 function requestOptions(options: SubmitReviewOptions): Record<string, unknown> {
