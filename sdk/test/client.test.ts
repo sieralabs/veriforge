@@ -142,3 +142,12 @@ test("fetch is invoked without the client as its receiver", async () => {
 
   assert.equal(receiver, undefined);
 });
+
+test("requests do not follow redirects to unvalidated targets", async () => {
+  const { fetchMock, calls } = mockFetch(resultPayload());
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
+
+  await client.submitDiffReview("diff", { wait: false });
+
+  assert.equal(calls[0]?.init?.redirect, "error");
+});

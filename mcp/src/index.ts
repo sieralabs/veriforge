@@ -44,7 +44,7 @@ server.registerTool(
   },
   async ({ pull_request_url, mode, wait, wait_seconds }) => jsonResult(await client.submitPullRequestReview(pull_request_url, {
     mode,
-    wait,
+    wait: wait ?? false,
     waitSeconds: wait_seconds,
   })),
 );
@@ -63,7 +63,7 @@ server.registerTool(
   },
   async ({ diff, mode, wait, wait_seconds }) => jsonResult(await client.submitDiffReview(diff, {
     mode,
-    wait,
+    wait: wait ?? false,
     waitSeconds: wait_seconds,
   })),
 );

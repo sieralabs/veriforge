@@ -1,5 +1,5 @@
 const DEFAULT_BASE_URL = "http://127.0.0.1:8088";
-const DEFAULT_WAIT_SECONDS = 600;
+const MAX_SERVER_WAIT_SECONDS = 900;
 const SUBMISSION_TIMEOUT_MARGIN_MS = 120_000;
 const pullRequestUrlPattern = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/[1-9][0-9]*$/;
 const openJobPattern = /^open-[0-9a-f]{24}$/;
@@ -120,7 +120,7 @@ export class VeriforgeClient {
   }
 
   private async submitReview(body: Record<string, unknown>, options: SubmitReviewOptions): Promise<OpenReviewResult> {
-    const waitMs = options.wait === false ? 0 : (options.waitSeconds ?? DEFAULT_WAIT_SECONDS) * 1000;
+    const waitMs = options.wait === false ? 0 : (options.waitSeconds ?? MAX_SERVER_WAIT_SECONDS) * 1000;
     return this.request<OpenReviewResult>("/v1/open/reviews", {
       method: "POST",
       body: JSON.stringify(body),
@@ -137,6 +137,7 @@ export class VeriforgeClient {
     const response = await this.fetchImpl(new URL(path.replace(/^\/+/, ""), `${this.baseUrl}/`), {
       ...init,
       headers,
+      redirect: "error",
     });
     const text = await response.text();
     const body = parseJson(text);

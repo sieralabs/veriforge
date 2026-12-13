@@ -50,5 +50,6 @@ node mcp/dist/index.js
 | `veriforge_get_review` | Poll an `open-*` job while it is queued or running |
 
 Review submission accepts `mode` (`review`, `security`, or `qa`), `wait`, and
-`wait_seconds`. Set `wait: false` for agent orchestrations that prefer explicit
-polling.
+`wait_seconds`. Submissions default to `wait: false` so agents receive a job ID
+for explicit polling; set `wait: true` only in runtimes with a longer tool
+deadline.

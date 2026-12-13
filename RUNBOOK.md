@@ -125,3 +125,4 @@ still caught.
 2026-12-14 04:38 WIB — [stack] — public review page PR absorbed the waiter-pin admission fix — Go, dashboard unit, and typecheck validation passed.
 2026-12-14 04:40 WIB — [stack] — open review recording PR absorbed the waiter-pin admission fix — merge validation passed.
 2026-12-14 04:34 WIB — [stack] — SDK and MCP PR absorbed recording recovery and waiter-pin fixes — merge validation passed.
+2026-12-14 04:33 WIB — [review-fix] — SDK and MCP submissions now use polling-safe MCP defaults, cover the maximum server wait in SDK timeouts, and refuse unvalidated redirects — TypeScript build and nine SDK tests passed.
