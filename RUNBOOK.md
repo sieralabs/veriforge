@@ -117,7 +117,6 @@ still caught.
 2026-12-14 04:06 WIB — [review-fix] — open review lifecycle now versions open-input persistence separately and atomically pins waited admissions against terminal-result eviction — Go, vet, and race validation passed.
 2026-12-14 04:36 WIB — [review-fix] — open review waiter pins are now released only by requests whose pinned submission succeeded — Go, vet, and race validation passed.
 2026-12-14 04:38 WIB — [stack] — public review page PR absorbed the waiter-pin admission fix — Go, dashboard unit, and typecheck validation passed.
-||||||| a29a9b0
 2026-12-14 05:02 WIB — [review-fix] — persistence documentation now accurately accepts schema versions one through four and requires backup-pair rollback with externally reconciled post-checkpoint work — documentation validation passed.
 2026-12-14 05:04 WIB — [review-fix] — open review input preparation is bounded by a configurable worker pool so concurrent public GitHub downloads cannot exhaust memory — Go, vet, race, and documentation validation passed.
 2026-12-14 05:06 WIB — [review-fix] — staging Compose now passes VERIFORGE_OPEN_PREPARATION_CONCURRENCY into the platform container — configuration validation passed.
@@ -125,3 +124,5 @@ still caught.
 2026-12-14 05:29 WIB — [review-fix] — open review rate admission again gates decoding while preparation-busy rejections refund exact sequenced charges — Go, vet, and race validation passed.
 2026-12-14 05:41 WIB — [review-fix] — open review loopback allowlist exemption no longer applies to requests carrying untrusted forwarded headers, while direct owner localhost access remains unlimited — Go, vet, race, and documentation validation passed.
 2026-12-14 05:42 WIB — [review-fix] — the public review page now mounts without constructing operator adapter configuration, and the page branch absorbed the untrusted-proxy rate-limit fix — dashboard typecheck, tests, and build passed.
+2026-12-14 05:56 WIB — [review-fix] — open review capacity now reserves authenticated lifecycle slots, refunded preparation admissions report corrected rate headers, and wait_seconds follows validated smaller-of semantics — Go vet and race validation passed.
+2026-12-14 05:58 WIB — [stack] — public review page PR absorbed authenticated-capacity, refunded-rate-header, and validated-wait fixes while removing stale runbook conflict markers — merge conflict resolution validated.
