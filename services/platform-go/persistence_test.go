@@ -510,7 +510,7 @@ func TestPersistentRecoveryRejectsHasContentsWithoutSidecar(t *testing.T) {
 	if stored, ok := recovered.job("job-1"); !ok || len(stored.Contents) != 0 {
 		t.Fatalf("record without has_contents gained contents: %#v ok=%v", stored.Contents, ok)
 	}
-	// The legacy orphan sidecar was removed by the schema-3 migration.
+	// The legacy orphan sidecar was removed by the schema-4 migration.
 	if _, err := os.Stat(contentsPathFor(noContentsPath)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("orphan legacy sidecar was not cleaned up on load: %v", err)
 	}
@@ -540,8 +540,8 @@ func TestPersistentMigratesSchemaTwoContentsToIndependentEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(migrated), `"schema_version": 3`) {
-		t.Fatalf("snapshot not migrated to schema 3: %s", migrated)
+	if !strings.Contains(string(migrated), `"schema_version": 4`) {
+		t.Fatalf("snapshot not migrated to schema 4: %s", migrated)
 	}
 	o.mu.RLock()
 	admissionID := o.jobs["job-1"].admissionID
@@ -1088,7 +1088,7 @@ func TestPersistentSchema3RejectsMissingOrMismatchedContentsEntry(t *testing.T) 
 		t.Fatal(err)
 	}
 	if _, err := NewPersistentOrchestrator(RetryPolicy{}, missingPath, options); err == nil {
-		t.Fatal("recovery accepted a schema-3 record with a missing contents entry")
+		t.Fatal("recovery accepted a schema-4 record with a missing contents entry")
 	}
 
 	mismatchPath, mismatchEntry := newStoreWithContents(t)
@@ -1097,14 +1097,14 @@ func TestPersistentSchema3RejectsMissingOrMismatchedContentsEntry(t *testing.T) 
 		t.Fatal(err)
 	}
 	if _, err := NewPersistentOrchestrator(RetryPolicy{}, mismatchPath, options); err == nil {
-		t.Fatal("recovery accepted schema-3 excerpts that do not match the stored fingerprint")
+		t.Fatal("recovery accepted schema-4 excerpts that do not match the stored fingerprint")
 	}
 }
 
-// --- Round-12 regression tests against the schema-3 entry design ---
+// --- Round-12 regression tests against the schema-4 entry design ---
 //
 // A concurrent commit landed an independent per-admission entry design
-// (schema 3) while this round was being prepared. The tests below
+// (schema 4) while this round was being prepared. The tests below
 // verify the remaining CodeRabbit scenarios against that design:
 // cross-snapshot isolation, bounded entry names for oversized job
 // IDs, recovery of .lifecycle- prefixed job IDs, and legacy-aggregate

@@ -117,3 +117,4 @@ still caught.
 2026-12-14 03:42 WIB — [review-fix] — open review rate limiting now normalizes IPv4-mapped allowlist CIDRs, isolates tests from operator env, and documents exact trusted-proxy counting for public staging ingress — Go tests and vet passed.
 2026-12-14 03:51 WIB — [implementation] — Veriforge SDK and stdio MCP package now expose open PR/diff review and polling tools without credentials — npm build, eight SDK tests, and a real public-PR MCP E2E passed.
 2026-12-14 03:57 WIB — [review-fix] — SDK and MCP review fixes now require HTTPS for remote endpoints, package the stdio launcher, and extend submission timeouts so queued reviews retain their job IDs — npm tests, packaging check, and launcher MCP E2E passed.
+2026-12-14 04:06 WIB — [review-fix] — open review lifecycle now versions open-input persistence separately and atomically pins waited admissions against terminal-result eviction — Go, vet, and race validation passed.
