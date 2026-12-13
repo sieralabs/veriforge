@@ -20,6 +20,7 @@
   "properties": {
     "version": { "type": "integer", "const": 1 },
     "job_id": { "type": "string", "pattern": "^open-[0-9a-f]{24}$" },
+    "admission_id": { "type": "integer", "minimum": 1 },
     "status": { "type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled"] },
     "repository": { "type": "string", "maxLength": 300 },
     "pull_request": { "type": "integer", "minimum": 1 },

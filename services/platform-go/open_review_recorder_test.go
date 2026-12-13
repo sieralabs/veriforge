@@ -734,63 +734,71 @@ func TestOpenReviewRecorderRecoveryRespectsQuotaEviction(t *testing.T) {
 	}
 }
 
-func TestOpenReviewRecorderRecoveryRecreatesMissingNonEvictedRecording(t *testing.T) {
+func TestOpenReviewTerminalReplayRetriesFailedComparatorFetch(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	requests := 0
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusTooManyRequests, Body: io.NopCloser(strings.NewReader(`{"message":"rate limited"}`)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}}
+	recorder.recordSubmission(input, job, queued)
+	recorder.recordTerminal(job, completed)
+	recorder.recordTerminal(job, completed)
+	if requests != 2 {
+		t.Fatalf("failed comparator fetch count = %d, want 2", requests)
+	}
+}
+
+func TestOpenReviewRecordingResetsForNewAdmission(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	job.PullRequest = nil
-	dir := t.TempDir()
-	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "rerun-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	scopedID := scopedJobID(job.JobID, openReviewTenant)
+	firstJob, ok := o.job(scopedID)
+	if !ok {
+		t.Fatal("first admitted job missing")
+	}
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder.recordSubmission(input, job, queued)
-	path := filepath.Join(dir, job.JobID+".json")
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "first-model", Findings: []ReviewFinding{{Severity: "low", Title: "first", Validated: true}}}
+	recorder.recordSubmission(input, firstJob, queued)
+	recorder.recordTerminal(firstJob, completed)
+	firstRecord := readTestRecording(t, recorder.dir, job.JobID)
+	if firstRecord.AdmissionID != firstJob.admissionID || firstRecord.CompletedAt == nil {
+		t.Fatalf("first admission was not recorded: %#v", firstRecord)
 	}
 
-	lifecyclePath := filepath.Join(t.TempDir(), "lifecycle.json")
-	first, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
-	if err != nil {
+	o.mu.Lock()
+	delete(o.jobs, scopedID)
+	delete(o.idempotency, scopedIdempotencyKey("rerun-key", openReviewTenant))
+	delete(o.owners, scopedID)
+	o.mu.Unlock()
+	if _, _, err := o.SubmitOwnedDeterministic(job, "rerun-key", openReviewTenant); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := first.SubmitOwnedDeterministic(job, "missing-recovery-key", openReviewTenant, openReviewJobMetadata{Truncated: input.truncated, Warnings: input.warnings}); err != nil {
-		t.Fatal(err)
+	secondJob, ok := o.job(scopedID)
+	if !ok || secondJob.admissionID == firstJob.admissionID {
+		t.Fatalf("second admission missing or reused: %#v", secondJob.admissionID)
 	}
-	claimed, ok := first.claimNextQueued()
-	if !ok {
-		t.Fatal("job not claimed")
+	recorder.recordSubmission(input, secondJob, queued)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.CompletedAt != nil || len(record.Findings) != 0 || record.Model != "" {
+		t.Fatalf("new admission inherited the prior recording: %#v", record)
 	}
-	if err := first.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
-		t.Fatal(err)
+	recorder.recordTerminal(firstJob, completed)
+	record = readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.Model != "" {
+		t.Fatalf("stale terminal outcome overwrote the new admission: %#v", record)
 	}
-	second, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshots := second.terminalSnapshotsForTenant(openReviewTenant)
-	if len(snapshots) != 1 || snapshots[0].result.Status != StateCompleted || snapshots[0].job.JobID != job.JobID {
-		t.Fatalf("terminal snapshots = %#v", snapshots)
-	}
-	if body, err := os.ReadFile(filepath.Join(dir, ".evicted.json")); err == nil {
-		t.Fatalf("unexpected eviction index before recovery: %s", body)
-	}
-	recorder.orchestrator = second
-	recorder.recoverTerminalRecordings(second)
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		body, err := os.ReadFile(path)
-		if err == nil {
-			var record openReviewRecording
-			if err := json.Unmarshal(body, &record); err != nil {
-				t.Fatal(err)
-			}
-			if record.Status == StateCompleted && record.Model == "exact-model" && record.Truncated {
-				return
-			}
-		} else if !os.IsNotExist(err) {
-			t.Fatal(err)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatalf("missing non-evicted terminal recording was not recovered")
 }

@@ -69,6 +69,7 @@ type ReviewJob struct {
 	Mode        string         `json:"mode"`
 	Files       []string       `json:"files,omitempty"`
 	Contents    ReviewContents `json:"contents,omitempty"`
+	admissionID uint64
 }
 
 // ReviewContents carries source excerpts with a review job. Its decoder
@@ -280,11 +281,17 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 	return o, nil
 }
 
+func reviewJobForRecord(r *reviewRecord) ReviewJob {
+	job := cloneReviewJob(r.job)
+	job.admissionID = r.admissionID
+	return job
+}
+
 func (o *Orchestrator) notifyFinishListenersLocked(r *reviewRecord) {
 	if r.state != StateCompleted && r.state != StateFailed && r.state != StateCancelled {
 		return
 	}
-	job := cloneReviewJob(r.job)
+	job := reviewJobForRecord(r)
 	result := resultFor(r)
 	for _, listener := range o.finishListeners {
 		go listener(job, result)
@@ -304,7 +311,7 @@ func (o *Orchestrator) terminalSnapshotsForTenant(tenant string) []terminalJobSn
 		if o.owners[id] != tenant || (record.state != StateCompleted && record.state != StateFailed && record.state != StateCancelled) {
 			continue
 		}
-		snapshots = append(snapshots, terminalJobSnapshot{job: cloneReviewJob(record.job), result: resultFor(record)})
+		snapshots = append(snapshots, terminalJobSnapshot{job: reviewJobForRecord(record), result: resultFor(record)})
 	}
 	return snapshots
 }
@@ -818,7 +825,7 @@ func (o *Orchestrator) job(jobID string) (ReviewJob, bool) {
 	if !ok {
 		return ReviewJob{}, false
 	}
-	return r.job, true
+	return reviewJobForRecord(r), true
 }
 func (o *Orchestrator) SubmitOwned(job ReviewJob, key, tenant string) (ReviewResult, bool, error) {
 	fingerprint := jobFingerprint(job)
