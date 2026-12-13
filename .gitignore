@@ -1,5 +1,7 @@
 # Go
 **/bin/
+!mcp/bin/
+!mcp/bin/veriforge-mcp.js
 
 # Rust
 **/target/
