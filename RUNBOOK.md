@@ -138,3 +138,7 @@ still caught.
 2026-12-14 05:00 WIB — [review-fix] — SDK clients with an explicit base URL now construct in runtimes without Node process globals — TypeScript build and eleven SDK tests passed.
 2026-12-14 05:00 WIB — [stack] — SDK and MCP PR absorbed admission-scoped comparator retry fixes — Go, vet, TypeScript build, and eleven SDK tests passed.
 2026-12-14 05:00 WIB — [e2e] — launcher-level MCP polling completed real public PR 58 against the current stack with schema-valid recording — local E2E passed.
+||||||| 62adbf3
+||||||| d1fa911
+||||||| a29a9b0
+2026-12-14 05:02 WIB — [review-fix] — persistence documentation now accurately accepts schema versions one through four and requires backup-pair rollback with externally reconciled post-checkpoint work — documentation validation passed.
