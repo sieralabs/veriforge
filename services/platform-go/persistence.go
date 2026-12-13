@@ -846,6 +846,12 @@ func (o *Orchestrator) admissionCapacityLocked(tenant string) error {
 	if tenant == openReviewTenant {
 		limit -= openReservedAuthenticatedJobs(limit)
 	}
+	if o.store != nil {
+		if len(o.jobs) >= limit {
+			return errLifecycleCapacity
+		}
+		return nil
+	}
 	if len(o.jobs) < limit {
 		return nil
 	}
