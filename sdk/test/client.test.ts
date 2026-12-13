@@ -51,6 +51,8 @@ test("pull request submission posts the open API body without credentials", asyn
   assert.deepEqual(result, resultPayload());
   assert.equal(calls[0]?.url, "https://platform.example.test/prefix/v1/open/reviews");
   assert.equal(calls[0]?.init?.method, "POST");
+  assert.ok(calls[0]?.init?.signal instanceof AbortSignal);
+  assert.equal(calls[0]?.init?.signal?.aborted, false);
   const headers = calls[0]?.init?.headers as Headers;
   assert.equal(headers.get("content-type"), "application/json");
   assert.equal(headers.get("authorization"), null);

@@ -1,4 +1,6 @@
 const DEFAULT_BASE_URL = "http://127.0.0.1:8088";
+const DEFAULT_WAIT_SECONDS = 600;
+const SUBMISSION_TIMEOUT_MARGIN_MS = 120_000;
 const pullRequestUrlPattern = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/[1-9][0-9]*$/;
 const openJobPattern = /^open-[0-9a-f]{24}$/;
 
@@ -100,14 +102,14 @@ export class VeriforgeClient {
     if (!pullRequestUrlPattern.test(pullRequestUrl)) {
       throw new TypeError("pullRequestUrl must be a public github.com pull request URL without a query or fragment");
     }
-    return this.submitReview({ pull_request_url: pullRequestUrl, ...requestOptions(options) });
+    return this.submitReview({ pull_request_url: pullRequestUrl, ...requestOptions(options) }, options);
   }
 
   async submitDiffReview(diff: string, options: SubmitReviewOptions = {}): Promise<OpenReviewResult> {
     if (!diff) {
       throw new TypeError("diff must not be empty");
     }
-    return this.submitReview({ diff, ...requestOptions(options) });
+    return this.submitReview({ diff, ...requestOptions(options) }, options);
   }
 
   async getOpenReview(jobId: string): Promise<OpenReviewResult> {
@@ -117,10 +119,12 @@ export class VeriforgeClient {
     return this.request<OpenReviewResult>(`/v1/open/reviews/${encodeURIComponent(jobId)}`);
   }
 
-  private async submitReview(body: Record<string, unknown>): Promise<OpenReviewResult> {
+  private async submitReview(body: Record<string, unknown>, options: SubmitReviewOptions): Promise<OpenReviewResult> {
+    const waitMs = options.wait === false ? 0 : (options.waitSeconds ?? DEFAULT_WAIT_SECONDS) * 1000;
     return this.request<OpenReviewResult>("/v1/open/reviews", {
       method: "POST",
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(waitMs + SUBMISSION_TIMEOUT_MARGIN_MS),
     });
   }
 
