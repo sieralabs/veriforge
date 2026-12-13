@@ -119,7 +119,7 @@ _SYSTEM_PROMPT = (
     "(g) Unicode and text corruption: counting bytes vs runes or code "
     "points; TrimSpace or a case conversion where the contract forbids it; "
     "case variants of a key or header compared as distinct; an ASCII class "
-    "such as \\w, [A-Za-z] or [0-9] applied to non-ASCII text; a trailing "
+    "such as \w, [A-Za-z] or [0-9] applied to non-ASCII text; a trailing "
     "newline counted as a character or silently dropped; a truncation that "
     "splits a rune or a JSON escape. "
     "(h) Library and API semantics: an os.Exit, log.Fatal, panic, raise or "
@@ -155,7 +155,18 @@ _SYSTEM_PROMPT = (
     "reportable. For a logic-bearing excerpt you cannot prove, return your "
     "strongest suspicion unless visible evidence covers it; return an empty "
     "list only when nothing is wrong or visible evidence disproves every "
-    "suspicion. Quote the line "
+    "suspicion. Before reporting, trace the failure path on the lines "
+    "shown: a finding needs a concrete input, state, or interleaving "
+    "that reaches the defective line; a suspicion with no named "
+    "trigger is not a finding, and an empty list is the correct "
+    "answer for correct code. Common safe idioms are not findings "
+    "unless the shown contract makes them wrong: consuming a "
+    "caller-supplied array the contract documents as consumed, a "
+    "length pre-check before a constant-time comparison, one "
+    "idempotency key reused across retries of one submission, a "
+    "cached in-flight promise so close or start runs once, copying "
+    "a buffer or slice before returning it, and a catch that counts "
+    "rejected input while the loop continues. Quote the line "
     "that holds the defective code as evidence and point the line number at "
     "it, not at a nearby declaration; when the defect is a missing guard, "
     "name the line that should hold it, and do not spread one defect over "
@@ -278,6 +289,11 @@ class ModelConfig:
         env = os.environ if environ is None else environ
         timeout_raw = env.get("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "")
         try:
+            if timeout_raw and not timeout_raw.isascii():
+                # float() accepts Unicode decimal digits (a full-width "450"),
+                # which the worker's parser rejects; refusing them here keeps
+                # both services on the same ASCII grammar and budget.
+                raise ValueError("non-ascii timeout")
             timeout = float(timeout_raw) if timeout_raw else DEFAULT_TIMEOUT_SECONDS
         except ValueError:
             timeout = DEFAULT_TIMEOUT_SECONDS

@@ -11,6 +11,13 @@ services:
       VERIFORGE_PLATFORM_AUTH_MODE: "enforced"
       VERIFORGE_PLATFORM_AUTH_IDENTITIES: "${VERIFORGE_PLATFORM_AUTH_IDENTITIES:?set VERIFORGE_PLATFORM_AUTH_IDENTITIES in the staging environment}"
       VERIFORGE_AI_ANALYZE_URL: "${VERIFORGE_AI_ANALYZE_URL:-http://ai:8090/v1/analyze}"
+      # The same provider budget the ai service runs with, accepted only as
+      # ASCII digits in (0, 3570]: the worker deadline is derived from it (two
+      # attempts plus transport) and mirrors that bound, so a raised provider
+      # timeout has to reach this container too or the worker gives up first.
+      # A value outside that grammar (a full-width number pasted from a
+      # document, a unit suffix) is refused here and falls back to 300 s.
+      VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
       # Bug-bank dataset directory (webhook-recorded entries, replay input).
       # The host path is mounted at the same in-container path so entries
       # survive container restarts and the replay CLI reads the same files.
@@ -46,6 +53,12 @@ services:
       VERIFORGE_AI_MODEL_BASE_URL: "${VERIFORGE_AI_MODEL_BASE_URL:-https://api.meta.ai/v1}"
       VERIFORGE_AI_MODEL_NAME: "${VERIFORGE_AI_MODEL_NAME:-muse-ember-1.1}"
       VERIFORGE_AI_MODEL_API_KEY: "${VERIFORGE_AI_MODEL_API_KEY:-}"
+      # Provider socket timeout. The service accepts ASCII digits in
+      # (0, 3570] seconds and ignores anything else (300 s default), because
+      # the pipeline wait is derived as provider + 30 s and capped at 3600 s;
+      # a larger value here would be silently replaced, and a non-ASCII one
+      # (full-width digits) is refused rather than read as its decimal value.
+      VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
     expose: ["8090"]
     networks: [ai_net, egress_net]
     healthcheck:
