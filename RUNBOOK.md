@@ -133,8 +133,10 @@ still caught.
 2026-12-14 05:06 WIB — [review-fix] — staging Compose now passes VERIFORGE_OPEN_PREPARATION_CONCURRENCY into the platform container — configuration validation passed.
 2026-12-14 05:13 WIB — [review-fix] — open review recovery now replaces complete recordings whose admission identity belongs to an expired reused job — Go, vet, and race validation passed.
 2026-12-14 05:14 WIB — [ci-fix] — reused-admission recovery regression coverage now waits for comparator completion before cleanup — repeated Go regression validation passed.
-||||||| 804dc82
 2026-12-14 05:26 WIB — [review-fix] — open review busy rejections no longer consume per-IP budget, and preparation concurrency fallback semantics are documented — Go, vet, race, and documentation validation passed.
 2026-12-14 05:29 WIB — [review-fix] — open review rate admission again gates decoding while preparation-busy rejections refund exact sequenced charges — Go, vet, and race validation passed.
 2026-12-14 05:33 WIB — [review-fix] — open review recording now uses atomic admitted-run snapshots, admission-scoped terminal retry keys, eviction-respecting terminal writes, lifecycle-preserving retry timing, byte-bounded comparator text, and lifecycle-independent pending comparator recovery — Go, vet, and race validation passed.
 2026-12-14 05:37 WIB — [review-fix] — open review pending-comparator disk recovery now yields to lifecycle-backed recovery so reviewed excerpts remain available for eval promotion — Go, vet, and race validation passed.
+2026-12-14 05:41 WIB — [review-fix] — open review loopback allowlist exemption no longer applies to requests carrying untrusted forwarded headers, while direct owner localhost access remains unlimited — Go, vet, race, and documentation validation passed.
+2026-12-14 05:42 WIB — [review-fix] — the public review page now mounts without constructing operator adapter configuration, and the page branch absorbed the untrusted-proxy rate-limit fix — dashboard typecheck, tests, and build passed.
+2026-12-14 05:44 WIB — [review-fix] — open review status now falls back to durable recordings after lifecycle eviction while preserving recorded metadata and findings — Go validation passed after the lower-stack cascade.

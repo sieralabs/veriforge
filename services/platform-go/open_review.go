@@ -332,18 +332,22 @@ func (l *ipRateLimiter) unlimitedStatus() openRateStatus {
 	return openRateStatus{Limit: l.limit, Remaining: l.limit, ResetAt: now.Add(l.window), Unlimited: true}
 }
 
-func (s *openReviewService) admissionRate(ip string) (bool, openRateStatus, time.Duration, uint64) {
-	if s.allowlist.contains(ip) {
+func (s *openReviewService) admissionRate(ip string, untrustedProxy bool) (bool, openRateStatus, time.Duration, uint64) {
+	if !untrustedProxy && s.allowlist.contains(ip) {
 		return true, s.limiter.unlimitedStatus(), 0, 0
 	}
 	return s.limiter.allowWithCharge(ip)
 }
 
-func (s *openReviewService) statusRate(ip string) openRateStatus {
-	if s.allowlist.contains(ip) {
+func (s *openReviewService) statusRate(ip string, untrustedProxy bool) openRateStatus {
+	if !untrustedProxy && s.allowlist.contains(ip) {
 		return s.limiter.unlimitedStatus()
 	}
 	return s.limiter.status(ip)
+}
+
+func hasUntrustedForwardedHeaders(r *http.Request, trustForwarded bool) bool {
+	return !trustForwarded && strings.TrimSpace(r.Header.Get("X-Forwarded-For")) != ""
 }
 
 func parseGitHubPullURL(raw string) (openPullRequest, error) {
@@ -1272,8 +1276,9 @@ func setRateHeaders(w http.ResponseWriter, rate openRateStatus) {
 
 func (s *openReviewService) submitHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip := clientIP(r, trustForwardedHeaders())
-		allowed, rate, retryAfter, charge := s.admissionRate(ip)
+		trustForwarded := trustForwardedHeaders()
+		ip := clientIP(r, trustForwarded)
+		allowed, rate, retryAfter, charge := s.admissionRate(ip, hasUntrustedForwardedHeaders(r, trustForwarded))
 		setRateHeaders(w, rate)
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
@@ -1383,7 +1388,8 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
-		rate := s.statusRate(clientIP(r, trustForwardedHeaders()))
+		trustForwarded := trustForwardedHeaders()
+		rate := s.statusRate(clientIP(r, trustForwarded), hasUntrustedForwardedHeaders(r, trustForwarded))
 		setRateHeaders(w, rate)
 		writeJSON(w, http.StatusOK, openResponseFor(input, result, rate))
 	}

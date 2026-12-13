@@ -643,6 +643,27 @@ func TestOpenRateAllowlistParsesDefaultsAndCIDRs(t *testing.T) {
 	}
 }
 
+func TestOpenReviewUntrustedForwardedHeaderDoesNotUseLoopbackAllowlist(t *testing.T) {
+	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
+	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "")
+	handler := newHandler()
+	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
+	newRequest := func() *http.Request {
+		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+		req.RemoteAddr = "127.0.0.1:1234"
+		req.Header.Set("X-Forwarded-For", "203.0.113.10")
+		return req
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, newRequest())
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("first proxied request status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, newRequest())
+	assertErrorResponse(t, rec, http.StatusTooManyRequests)
+}
+
 func TestOpenReviewAllowlistedIPBypassesRateLimit(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
 	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "192.0.2.10")

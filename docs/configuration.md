@@ -58,7 +58,7 @@ internal networks.
 | `VERIFORGE_EVAL_COMPARATOR_AUTHORS` | No | `coderabbitai[bot],devin-ai-integration[bot]` | Comma-separated external reviewer bots whose PR comments feed the bug bank |
 | `VERIFORGE_OPEN_RATE_LIMIT_PER_IP` | No | `30` | Open review submissions admitted per client IP in each window |
 | `VERIFORGE_OPEN_RATE_WINDOW` | No | `1h` | Sliding per-IP open review rate-limit window, e.g. `10m` |
-| `VERIFORGE_RATE_LIMIT_ALLOWLIST` | No | `159.89.197.202,localhost` | Comma-separated IPs/CIDRs (plus the `localhost` token) with unlimited open-review access; invalid entries are ignored |
+| `VERIFORGE_RATE_LIMIT_ALLOWLIST` | No | `159.89.197.202,localhost` | Comma-separated IPs/CIDRs (plus the `localhost` token) with unlimited open-review access; invalid entries are ignored. The exemption applies only to direct clients or trusted proxy chains, not to requests carrying untrusted `X-Forwarded-For` headers |
 | `VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR` | No | `/var/lib/veriforge/eval-dataset/open-reviews` | Durable open-review recording directory; records are write-only operational/eval data and are never loaded into reviewer prompts |
 | `VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES` | No | `268435456` | Total byte cap for open-review recordings; the oldest records are evicted when the cap or the fixed 10,000-file cap is exceeded, and invalid values fall back to the default |
 | `VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT` | No | `10m` | Default synchronous wait for one open review, capped at `15m` |
