@@ -845,27 +845,90 @@ func (o *Orchestrator) evictOldestTerminalLocked(publicOnly bool) bool {
 	return true
 }
 
+func (o *Orchestrator) publicOpenReviewCountLocked() int {
+	count := 0
+	for id, r := range o.jobs {
+		if isPublicOpenReviewRecord(o.owners[id], r) {
+			count++
+		}
+	}
+	return count
+}
+
+func (o *Orchestrator) evictablePublicOpenReviewCountLocked() int {
+	count := 0
+	for id, r := range o.jobs {
+		if r.waitPins == 0 && o.evictableMemoryRecord(r) && isPublicOpenReviewRecord(o.owners[id], r) {
+			count++
+		}
+	}
+	return count
+}
+
 func (o *Orchestrator) admissionCapacityLocked(tenant, jobID string) error {
-	limit := o.memoryMaxJobs
+	totalLimit := o.memoryMaxJobs
 	if o.store != nil {
-		limit = o.store.options.MaxJobs
+		totalLimit = o.store.options.MaxJobs
 	}
-	if tenant == openReviewTenant && strings.HasPrefix(jobID, openReviewJobPrefix) {
-		limit -= openReservedAuthenticatedJobs(limit)
+	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(jobID, openReviewJobPrefix)
+	if !publicAdmission {
+		if o.store != nil {
+			if len(o.jobs) >= totalLimit {
+				return errLifecycleCapacity
+			}
+			return nil
+		}
+		for len(o.jobs) >= totalLimit {
+			if !o.evictOldestTerminalLocked(false) {
+				return errLifecycleCapacity
+			}
+		}
+		return nil
 	}
+	publicLimit := totalLimit - openReservedAuthenticatedJobs(totalLimit)
 	if o.store != nil {
-		if len(o.jobs) >= limit {
+		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit {
 			return errLifecycleCapacity
 		}
 		return nil
 	}
-	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(jobID, openReviewJobPrefix)
-	for len(o.jobs) >= limit {
-		if !o.evictOldestTerminalLocked(publicAdmission) {
+	for len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit {
+		if !o.evictOldestTerminalLocked(true) {
 			return errLifecycleCapacity
 		}
 	}
 	return nil
+}
+
+func (o *Orchestrator) hasOpenAdmissionCapacity() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.pruneLocked()
+	totalLimit := o.memoryMaxJobs
+	if o.store != nil {
+		totalLimit = o.store.options.MaxJobs
+	}
+	publicLimit := totalLimit - openReservedAuthenticatedJobs(totalLimit)
+	publicCount := o.publicOpenReviewCountLocked()
+	if len(o.jobs) < totalLimit && publicCount < publicLimit {
+		return true
+	}
+	if o.store != nil {
+		return false
+	}
+	lenEvictions := len(o.jobs) - (totalLimit - 1)
+	if lenEvictions < 0 {
+		lenEvictions = 0
+	}
+	publicEvictions := publicCount - (publicLimit - 1)
+	if publicEvictions < 0 {
+		publicEvictions = 0
+	}
+	needed := lenEvictions
+	if publicEvictions > needed {
+		needed = publicEvictions
+	}
+	return o.evictablePublicOpenReviewCountLocked() >= needed
 }
 
 // Claim reserves a queued job and returns its generation token. A worker must
