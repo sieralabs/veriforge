@@ -74,12 +74,39 @@ test("diff submission posts the unified diff", async () => {
 });
 
 test("the default base URL is the loopback staging dashboard", async () => {
-  const { fetchMock, calls } = mockFetch(resultPayload());
-  const client = new VeriforgeClient({ fetch: fetchMock });
+  const previous = process.env.VERIFORGE_BASE_URL;
+  delete process.env.VERIFORGE_BASE_URL;
+  try {
+    const { fetchMock, calls } = mockFetch(resultPayload());
+    const client = new VeriforgeClient({ fetch: fetchMock });
 
-  await client.getOpenReview("open-0123456789abcdef01234567");
+    await client.getOpenReview("open-0123456789abcdef01234567");
 
-  assert.equal(calls[0]?.url, "http://127.0.0.1:8088/v1/open/reviews/open-0123456789abcdef01234567");
+    assert.equal(calls[0]?.url, "http://127.0.0.1:8088/v1/open/reviews/open-0123456789abcdef01234567");
+  } finally {
+    if (previous !== undefined) {
+      process.env.VERIFORGE_BASE_URL = previous;
+    }
+  }
+});
+
+test("VERIFORGE_BASE_URL configures the default remote endpoint", async () => {
+  const previous = process.env.VERIFORGE_BASE_URL;
+  process.env.VERIFORGE_BASE_URL = "https://platform.example.test/env";
+  try {
+    const { fetchMock, calls } = mockFetch(resultPayload());
+    const client = new VeriforgeClient({ fetch: fetchMock });
+
+    await client.getOpenReview("open-0123456789abcdef01234567");
+
+    assert.equal(calls[0]?.url, "https://platform.example.test/env/v1/open/reviews/open-0123456789abcdef01234567");
+  } finally {
+    if (previous === undefined) {
+      delete process.env.VERIFORGE_BASE_URL;
+    } else {
+      process.env.VERIFORGE_BASE_URL = previous;
+    }
+  }
 });
 
 test("invalid input is rejected before making a request", async () => {

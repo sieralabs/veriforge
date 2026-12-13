@@ -77,7 +77,8 @@ export class VeriforgeClient {
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: VeriforgeClientOptions = {}) {
-    const rawBaseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
+    const environmentBaseUrl = process.env.VERIFORGE_BASE_URL?.trim();
+    const rawBaseUrl = options.baseUrl ?? (environmentBaseUrl || DEFAULT_BASE_URL);
     if (rawBaseUrl.includes("?") || rawBaseUrl.includes("#")) {
       throw new TypeError("baseUrl must not include a query or fragment");
     }
