@@ -1503,3 +1503,13 @@ func TestReviewWorkerStoresModelProvenance(t *testing.T) {
 		t.Fatalf("model provenance = %q", result.Model)
 	}
 }
+
+func TestNormalizeModelNameCountsRunes(t *testing.T) {
+	model := strings.Repeat(string(rune(0x20ac)), 128)
+	if got := normalizeModelName(model); got != model {
+		t.Fatalf("128-rune unicode model was rejected: %q", got)
+	}
+	if got := normalizeModelName(model + "x"); got != "" {
+		t.Fatalf("129-rune unicode model was accepted: %q", got)
+	}
+}

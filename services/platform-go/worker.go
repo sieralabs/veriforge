@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const defaultAIAnalyzeURL = "http://ai:8090/v1/analyze"
@@ -595,7 +596,7 @@ func normalizeModelStatus(status string) string {
 
 func normalizeModelName(model string) string {
 	model = strings.TrimSpace(model)
-	if model == "" || len(model) > 128 {
+	if model == "" || utf8.RuneCountInString(model) > 128 {
 		return ""
 	}
 	for _, r := range model {

@@ -530,3 +530,267 @@ func TestOpenReviewRecorderMergesTerminalOutcomeIntoLateSubmission(t *testing.T)
 		t.Fatalf("late submission did not merge metadata with terminal outcome: %#v", record)
 	}
 }
+
+func TestOpenReviewRecorderSkipsComparatorLineBeyondReviewedExcerpt(t *testing.T) {
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	input, job, _ := testRecordingInput()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main\n"}}
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "beyond-excerpt-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
+	if comparatorRecorder == nil {
+		t.Fatal("eval recorder disabled")
+	}
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		body := `[{"id":42,"body":"finding beyond the reviewed excerpt","path":"main.go","line":2,"side":"RIGHT","diff_hunk":"@@ -1,2 +1,2 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.evalRecorder = comparatorRecorder
+	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Entries) != 0 {
+		t.Fatalf("comment beyond the reviewed excerpt was promoted: %#v", listed.Entries)
+	}
+}
+
+func TestOpenReviewTerminalRecreationRestoresAdmittedMetadata(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: append([]string(nil), input.warnings...)}
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "metadata-recreation-key", openReviewTenant, metadata); err != nil {
+		t.Fatal(err)
+	}
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.orchestrator = o
+	job.PullRequest = nil
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if !record.Truncated || len(record.Warnings) != 1 || record.Warnings[0] != input.warnings[0] {
+		t.Fatalf("admitted input metadata was not restored: %#v", record)
+	}
+}
+
+func TestOpenReviewTerminalReplayDoesNotDuplicateComparatorFetch(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	requests := 0
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requests++
+		body := `[{"id":51,"body":"coderabbit finding","path":"main.go","line":1,"commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}}
+	recorder.recordSubmission(input, job, queued)
+	recorder.recordTerminal(job, completed)
+	recorder.recordTerminal(job, completed)
+	if requests != 1 {
+		t.Fatalf("comparator fetch count = %d, want 1", requests)
+	}
+}
+
+func TestOpenReviewRecorderRetriesTerminalWriteFailure(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.terminalRetryDelay = time.Millisecond
+	recorder.recordSubmission(input, job, queued)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		record := readTestRecording(t, dir, job.JobID)
+		if record.Status == StateCompleted {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	record := readTestRecording(t, dir, job.JobID)
+	t.Fatalf("terminal write was not retried: %#v", record)
+}
+
+func TestOpenReviewRecorderRecoversPartialTerminalRecording(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	lifecyclePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	first, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := first.SubmitOwnedDeterministic(job, "recovery-key", openReviewTenant, openReviewJobMetadata{Truncated: input.truncated, Warnings: input.warnings}); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := first.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := first.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	recordingDir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(recordingDir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordSubmission(input, job, queued)
+	second, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.recoverTerminalRecordings(second)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		record := readTestRecording(t, recordingDir, job.JobID)
+		if record.Status == StateCompleted && record.Model == "exact-model" && record.Truncated {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	record := readTestRecording(t, recordingDir, job.JobID)
+	t.Fatalf("partial terminal recording was not recovered: %#v", record)
+}
+
+func TestOpenReviewRecorderRecoveryRespectsQuotaEviction(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.maxFiles = 1
+	recorder.recordSubmission(input, job, queued)
+	otherInput, otherJob, otherQueued := testRecordingInput()
+	otherJob.JobID = "open-ffffffffffffffffffffffff"
+	otherQueued.JobID = otherJob.JobID
+	recorder.recordSubmission(otherInput, otherJob, otherQueued)
+	path := filepath.Join(dir, job.JobID+".json")
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("test setup did not evict the first recording: %v", err)
+	}
+
+	lifecyclePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	first, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := first.SubmitOwnedDeterministic(job, "evicted-recovery-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := first.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := first.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	second, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.recoverTerminalRecordings(second)
+	time.Sleep(25 * time.Millisecond)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("recovery resurrected an intentionally evicted recording: %v", err)
+	}
+}
+
+func TestOpenReviewRecorderRecoveryRecreatesMissingNonEvictedRecording(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordSubmission(input, job, queued)
+	path := filepath.Join(dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	lifecyclePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	first, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := first.SubmitOwnedDeterministic(job, "missing-recovery-key", openReviewTenant, openReviewJobMetadata{Truncated: input.truncated, Warnings: input.warnings}); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := first.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := first.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	second, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshots := second.terminalSnapshotsForTenant(openReviewTenant)
+	if len(snapshots) != 1 || snapshots[0].result.Status != StateCompleted || snapshots[0].job.JobID != job.JobID {
+		t.Fatalf("terminal snapshots = %#v", snapshots)
+	}
+	if body, err := os.ReadFile(filepath.Join(dir, ".evicted.json")); err == nil {
+		t.Fatalf("unexpected eviction index before recovery: %s", body)
+	}
+	recorder.orchestrator = second
+	recorder.recoverTerminalRecordings(second)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		body, err := os.ReadFile(path)
+		if err == nil {
+			var record openReviewRecording
+			if err := json.Unmarshal(body, &record); err != nil {
+				t.Fatal(err)
+			}
+			if record.Status == StateCompleted && record.Model == "exact-model" && record.Truncated {
+				return
+			}
+		} else if !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("missing non-evicted terminal recording was not recovered")
+}
