@@ -6,20 +6,30 @@ Security-critical values fail closed: an unknown auth mode, a port outside
 to something permissive. A few operational values instead fall back to a safe
 default when invalid — for example an unparsable timeout uses the default,
 and `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` enables the relay timestamp
-check only when it is exactly `true` (any other value selects native
-verification without that check). This page lists the variables the services
+check only for `1`, `true`, or `yes` (case-insensitive, surrounding
+whitespace ignored; any other value selects native verification without
+that check, so a typo silently leaves native deliveries accepted). This page lists the variables the services
 read and the defaults applied when they are unset.
 
 The staging bundle in `docker-compose.staging.yml` passes through only a
-subset: platform auth identities/mode/port, the AI analyze URL, the model
-base URL/name/API key/timeout, the security tokens and ports, the eval
-dataset directory, and the log level. It does **not** pass
+subset: platform auth identities, the AI analyze URL, the model base
+URL/name/API key/timeout, the security tokens, and the eval dataset
+directory. Other values are fixed literals in the Compose file — platform
+auth mode `enforced`, platform port `8080`, the service ports, and
+`VERIFORGE_LOG_LEVEL` `INFO` — so setting those in the staging env file
+does not change the containers; use a Compose override to change them. It
+does **not** pass
 `VERIFORGE_PLATFORM_STATE_PATH`, the retention/quota settings, or any
 `VERIFORGE_GITHUB_*` variable, so setting those in the staging env file alone
 does not enable durable state or webhooks — jobs stay process-local and are
-lost on restart. To enable them, add a Compose override that passes the
-variables into the platform service and mounts a persistent volume for the
-state path.
+lost on restart. To enable durable state, add a Compose override that
+passes the variables into the platform service and mounts a persistent
+volume for the state path; the mounted directory must be writable by UID
+10001, the user the platform container runs as, or the first durable write
+fails and submissions return 503. Webhooks need ingress as well: the
+platform publishes no port and sits on internal networks, so place a TLS
+reverse proxy on a network that also reaches the platform on port 8080,
+route `POST /v1/webhooks/github` to it, and publish only the proxy.
 
 ## Platform (`services/platform-go`)
 
@@ -38,7 +48,7 @@ state path.
 | `VERIFORGE_GITHUB_ALLOWED_REPOSITORIES` | Webhook only | — | Comma-separated `org/repo` allowlist |
 | `VERIFORGE_GITHUB_WEBHOOK_TENANT` | Webhook only | — | Tenant that owns webhook-accepted jobs |
 | `VERIFORGE_GITHUB_WEBHOOK_MAX_SKEW` | No | `5m` | Trusted-relay timestamp window |
-| `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp; only the exact value `true` enables it |
+| `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp; only `1`, `true`, or `yes` (case-insensitive) enable it |
 | `VERIFORGE_EVAL_DATASET_MAX_ENTRIES` | No | `10000` | Cap on recorded eval dataset entries (`0` disables; invalid values fall back to the default; at the cap, further recordings receive 503) |
 | `VERIFORGE_EVAL_COMPARATOR_AUTHORS` | No | `coderabbitai[bot],devin-ai-integration[bot]` | Comma-separated external reviewer bots whose PR comments feed the bug bank |
 
