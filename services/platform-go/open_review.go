@@ -1378,7 +1378,7 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			record, exists, recordErr := s.recorder.snapshot(jobID)
 			if recordErr != nil {
 				log.Printf("veriforge platform: could not read open review recording %s: %s", sanitizeForLog(jobID), sanitizeForLog(recordErr.Error()))
-			} else if exists {
+			} else if exists && terminalOpenState(record.Status) {
 				result = openResultFromRecording(record)
 				input = openInputFromRecording(record)
 				ok = true

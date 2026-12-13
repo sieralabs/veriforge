@@ -97,6 +97,30 @@ func TestOpenReviewStatusFallsBackToRecordingAfterLifecycleEviction(t *testing.T
 	}
 }
 
+func TestOpenReviewStatusDoesNotResurrectUnfinishedRecording(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
+	service.recorder = recorder
+	input, job, _ := testRecordingInput()
+	record := openReviewRecording{Version: openRecordingVersion, JobID: job.JobID, Status: StateRunning, Repository: input.repository, PullRequestURL: input.pullRequestURL, CommitSHA: input.commitSHA, Mode: input.mode, Findings: []ReviewFinding{}, FilesReviewed: len(input.contents), ComparatorFetch: openComparatorFetch{Status: comparatorFetchPending}, SubmittedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
+	body, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+job.JobID, nil)
+	req.SetPathValue("job_id", job.JobID)
+	rec := httptest.NewRecorder()
+	service.statusHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusNotFound)
+}
+
 func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
 	service.preparationSlots = make(chan struct{}, 1)

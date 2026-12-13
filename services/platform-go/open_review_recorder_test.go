@@ -513,6 +513,73 @@ func TestOpenReviewRecorderPromotesCurrentHeadCodeRabbitComments(t *testing.T) {
 	}
 }
 
+func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.T) {
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	input, job, _ := testRecordingInput()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}}
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "eval-retry-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
+	if comparatorRecorder == nil {
+		t.Fatal("eval recorder disabled")
+	}
+	var fetches atomic.Int32
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		fetches.Add(1)
+		body := `[{"id":61,"body":"missed current head finding","path":"main.go","line":3,"side":"RIGHT","diff_hunk":"@@ -1,3 +1,3 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.evalRecorder = comparatorRecorder
+	recorder.evalRetryDelay = 30 * time.Millisecond
+	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
+
+	if err := os.RemoveAll(datasetDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(datasetDir, []byte("blocking file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+	time.Sleep(5 * time.Millisecond)
+	if err := os.Remove(datasetDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(datasetDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		store, err := eval.NewStore(datasetDir)
+		if err == nil {
+			listed, err := store.List()
+			if err == nil && len(listed.Entries) == 1 {
+				if fetches.Load() != 1 {
+					t.Fatalf("eval retry refetched comparator comments: %d fetches", fetches.Load())
+				}
+				return
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("eval candidate was not recorded after the write failure; fetches=%d", fetches.Load())
+}
+
 func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) {
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
@@ -922,6 +989,19 @@ func TestOpenReviewRecorderMergesTerminalOutcomeIntoLateSubmission(t *testing.T)
 	record := readTestRecording(t, recorder.dir, job.JobID)
 	if record.Status != StateCompleted || len(record.Findings) != 1 || !record.Truncated || len(record.Warnings) != 1 {
 		t.Fatalf("late submission did not merge metadata with terminal outcome: %#v", record)
+	}
+}
+
+func TestReviewedLineCoveredRejectsOmittedPlaceholderLines(t *testing.T) {
+	content := "\n\nprintln(\"covered\")\n"
+	if reviewedLineCovered(content, 1) || reviewedLineCovered(content, 2) {
+		t.Fatal("placeholder or blank lines were treated as reviewer-visible")
+	}
+	if !reviewedLineCovered(content, 3) {
+		t.Fatal("nonblank reviewed line was not covered")
+	}
+	if reviewedLineCovered(content, 4) {
+		t.Fatal("line beyond reviewed content was covered")
 	}
 }
 

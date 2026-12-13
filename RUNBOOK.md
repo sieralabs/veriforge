@@ -154,3 +154,5 @@ still caught.
 2026-12-14 05:42 WIB — [review-fix] — the public review page now mounts without constructing operator adapter configuration, and the page branch absorbed the untrusted-proxy rate-limit fix — dashboard typecheck, tests, and build passed.
 2026-12-14 05:44 WIB — [review-fix] — open review status now falls back to durable recordings after lifecycle eviction while preserving recorded metadata and findings — Go validation passed after the lower-stack cascade.
 2026-12-14 05:47 WIB — [review-fix] — SDK and MCP documentation now define durable polling after lifecycle eviction, exact wait override semantics, and the shared-MCP rate-identity deployment hazard — SDK, MCP, and Go validation passed.
+2026-12-14 05:49 WIB — [review-fix] — unfinished recorded open reviews no longer resurrect as perpetual queued work after lifecycle loss, so polling clients terminate instead of waiting forever — Go, vet, and race validation passed.
+2026-12-14 05:49 WIB — [review-fix] — comparator promotion now requires a reviewer-visible nonblank line and retries eval write failures without refetching comments — Go, vet, race, and regression validation passed.
