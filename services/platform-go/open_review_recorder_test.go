@@ -339,3 +339,48 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 		t.Fatalf("comparison did not use the exact review report: %#v errors=%v", listed.Entries, listed.Errors)
 	}
 }
+
+func TestOpenReviewRecorderSkipsComparatorCommentsOnOmittedFiles(t *testing.T) {
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	input, job, _ := testRecordingInput()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main\n"}}
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "omitted-file-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
+	if comparatorRecorder == nil {
+		t.Fatal("eval recorder disabled")
+	}
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		body := `[{"id":41,"body":"finding outside the reviewed excerpt","path":"omitted.go","line":2,"side":"RIGHT","diff_hunk":"@@ -1,2 +1,2 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.evalRecorder = comparatorRecorder
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Entries) != 0 {
+		t.Fatalf("comment on an omitted file was promoted: %#v", listed.Entries)
+	}
+}

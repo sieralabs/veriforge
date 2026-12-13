@@ -338,11 +338,15 @@ func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, comments 
 	if !ok {
 		return
 	}
+	reviewedPaths := make(map[string]bool, len(job.Contents))
+	for _, item := range job.Contents {
+		reviewedPaths[item.Path] = true
+	}
 	for _, comment := range comments {
 		// Review comments from superseded heads are kept in the raw recording
 		// for comparison, but only findings anchored to the exact reviewed
 		// head can become false-negative candidates for that head.
-		if comment.CommitSHA != job.CommitSHA {
+		if comment.CommitSHA != job.CommitSHA || !reviewedPaths[comment.Path] {
 			continue
 		}
 		outcome := r.evalRecorder.recordForTenantWithReport(githubCommentEvent{
