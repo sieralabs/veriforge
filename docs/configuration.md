@@ -1,12 +1,25 @@
 # Configuration
 
-Every service reads its settings from environment variables at startup and
-fails closed on an invalid value: an unknown auth mode, a port outside
+Every service reads its settings from environment variables at startup.
+Security-critical values fail closed: an unknown auth mode, a port outside
 1–65535, or a missing required token stops the process instead of falling back
-to something permissive. This page lists every variable the services read and
-the defaults applied when it is unset; the staging bundle in
-`docker-compose.staging.yml` passes most of them through from the Compose
-environment file.
+to something permissive. A few operational values instead fall back to a safe
+default when invalid — for example an unparsable timeout uses the default,
+and `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` enables the relay timestamp
+check only when it is exactly `true` (any other value selects native
+verification without that check). This page lists the variables the services
+read and the defaults applied when they are unset.
+
+The staging bundle in `docker-compose.staging.yml` passes through only a
+subset: platform auth identities/mode/port, the AI analyze URL, the model
+base URL/name/API key/timeout, the security tokens and ports, the eval
+dataset directory, and the log level. It does **not** pass
+`VERIFORGE_PLATFORM_STATE_PATH`, the retention/quota settings, or any
+`VERIFORGE_GITHUB_*` variable, so setting those in the staging env file alone
+does not enable durable state or webhooks — jobs stay process-local and are
+lost on restart. To enable them, add a Compose override that passes the
+variables into the platform service and mounts a persistent volume for the
+state path.
 
 ## Platform (`services/platform-go`)
 
@@ -18,14 +31,16 @@ environment file.
 | `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` | No | `100` | Submissions per tenant |
 | `VERIFORGE_PLATFORM_STATE_PATH` | No | unset | Private JSON snapshot path for durable lifecycle state |
 | `VERIFORGE_PLATFORM_MAX_JOBS` | No | `1000` | Retained records when durable state is enabled |
-| `VERIFORGE_PLATFORM_RETENTION` | No | `0` (disabled) | Retention for completed/cancelled records, e.g. `24h` |
+| `VERIFORGE_PLATFORM_RETENTION` | No | `0` (disabled) | Retention for completed/cancelled records, e.g. `24h`; only applies when durable state (`VERIFORGE_PLATFORM_STATE_PATH`) is enabled, otherwise the in-memory 30-minute retention stays in effect |
 | `VERIFORGE_AI_ANALYZE_URL` | No | `http://ai:8090/v1/analyze` | AI analyze endpoint used by the worker |
 | `VERIFORGE_AI_ANALYZE_TIMEOUT` | No | derived (690s at defaults) | End-to-end analyze deadline, e.g. `90s` |
 | `VERIFORGE_GITHUB_WEBHOOK_SECRET` | Webhook only | — | HMAC secret for `POST /v1/webhooks/github` |
 | `VERIFORGE_GITHUB_ALLOWED_REPOSITORIES` | Webhook only | — | Comma-separated `org/repo` allowlist |
 | `VERIFORGE_GITHUB_WEBHOOK_TENANT` | Webhook only | — | Tenant that owns webhook-accepted jobs |
 | `VERIFORGE_GITHUB_WEBHOOK_MAX_SKEW` | No | `5m` | Trusted-relay timestamp window |
-| `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp |
+| `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp; only the exact value `true` enables it |
+| `VERIFORGE_EVAL_DATASET_MAX_ENTRIES` | No | `10000` | Cap on recorded eval dataset entries (`0` disables; invalid values fall back to the default; at the cap, further recordings receive 503) |
+| `VERIFORGE_EVAL_COMPARATOR_AUTHORS` | No | `coderabbitai[bot],devin-ai-integration[bot]` | Comma-separated external reviewer bots whose PR comments feed the bug bank |
 
 `VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
 token to one principal, tenant, and repository:
@@ -114,11 +129,17 @@ sudoedit /etc/veriforge/staging.env
 ```
 
 Run Compose with `sudo`: the env file is root-owned and mode `0600`, and the
-Compose CLI reads `--env-file` itself before talking to the daemon. A topology
-check renders the file without printing secret values:
+Compose CLI reads `--env-file` itself before talking to the daemon. Validate
+in two steps — first that the required values are actually set (this fails
+without printing secret values), then a topology render:
 
 ```bash
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml config --quiet
 sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml config --no-interpolate
 ```
+
+The `--no-interpolate` render alone does not establish that the required
+`${VAR:?...}` values are set, because it skips those checks; the interpolated
+`config --quiet` step is what validates them.
 
 See [`.env.example`](../.env.example) for the staging defaults.

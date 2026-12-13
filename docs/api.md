@@ -73,14 +73,14 @@ curl -s -X POST http://127.0.0.1:8080/v1/reviews \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
   -H 'X-Veriforge-Tenant: local-tenant' \
-  -H 'Idempotency-Key: readme-example-1' \
-  -d '{"job_id":"job-001","repository":"sieralabs/veriforge","commit_sha":"abcdef1","mode":"review"}'
+  -H 'Idempotency-Key: api-example-1' \
+  -d '{"job_id":"job-002","repository":"sieralabs/veriforge","commit_sha":"abcdef1","mode":"review"}'
 ```
 
 Response (`202 Accepted`):
 
 ```json
-{"job_id":"job-001","status":"queued","findings":[]}
+{"job_id":"job-002","status":"queued","findings":[]}
 ```
 
 Poll the job status. The platform worker forwards the job to the AI service,
@@ -88,13 +88,13 @@ which completes it with the deterministic fallback when no model API key is
 configured and the job carries no excerpts:
 
 ```bash
-curl -s http://127.0.0.1:8080/v1/reviews/job-001 \
+curl -s http://127.0.0.1:8080/v1/reviews/job-002 \
   -H "Authorization: Bearer $VERIFORGE_LOCAL_TOKEN" \
   -H 'X-Veriforge-Tenant: local-tenant'
 ```
 
 ```json
-{"job_id":"job-001","status":"completed","findings":[],"model_status":"skipped"}
+{"job_id":"job-002","status":"completed","findings":[],"model_status":"skipped"}
 ```
 
 `model_status` distinguishes the fallback from a real model review: `reviewed`

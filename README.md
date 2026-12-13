@@ -189,7 +189,12 @@ staging beyond the local host.
 Start the [local services](#local-development-four-terminals) first (AI on
 8090, platform on 8080, gateway on 8091). Export the same generated token you
 configured for the platform and gateway, then submit the valid contract
-fixture in `tests/fixtures/review-job/valid/basic.json`:
+fixture in `tests/fixtures/review-job/valid/basic.json`.
+
+Note: the bearer token passed with `-H` is visible in the local process list
+while `curl` runs; on a shared machine, pass it through a private
+`curl --config` file instead (see the pattern in
+[`services/security-rust/README.md`](services/security-rust/README.md)).
 
 ```bash
 export VERIFORGE_LOCAL_TOKEN='replace-with-a-generated-local-secret'
