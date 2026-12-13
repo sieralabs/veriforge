@@ -249,9 +249,11 @@ Set `VITE_VERIFORGE_DASHBOARD_ADAPTER=live` with
 `VITE_VERIFORGE_API_BASE_URL` and the `VITE_VERIFORGE_*_PATH` variables to
 point the dashboard at an HTTP backend that serves the
 `dashboard-adapter/v1` contract defined in `apps/dashboard/src/adapter.ts`.
-There is no public hosted demo; run the dashboard locally. In staging, the
-dashboard image is a static nginx host with no API proxy, and Compose does
-not set the `VITE_*` variables, so it serves the demo adapter.
+There is no public hosted demo of the operator queue; run the dashboard
+locally or use the staging host. In staging, the dashboard image is a static
+nginx host that proxies only the unauthenticated `/v1/open/*` review routes;
+Compose does not set the `VITE_*` variables, so the operator queue serves the
+demo adapter.
 
 ## Checks
 
