@@ -494,11 +494,13 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 			admissionID = record.AdmissionID
 		}
 		if body, err := os.ReadFile(path); err == nil {
-			if _, valid := parseOpenEvictionMarker(body); valid {
-				continue
+			if markerAdmissionID, valid := parseOpenEvictionMarker(body); valid {
+				if markerAdmissionID == 0 || admissionID == 0 || markerAdmissionID >= admissionID {
+					continue
+				}
 			}
 			if err := os.Remove(path); err != nil {
-				return fmt.Errorf("replace incomplete open review eviction marker: %w", err)
+				return fmt.Errorf("replace stale open review eviction marker: %w", err)
 			}
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("validate open review eviction marker: %w", err)
