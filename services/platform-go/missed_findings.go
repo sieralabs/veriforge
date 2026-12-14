@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"path"
@@ -371,7 +372,7 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 				Title:             finding.Title,
 				Summary:           summary,
 				SameHead:          comment.CommitSHA != "" && record.CommitSHA != "" && comment.CommitSHA == record.CommitSHA,
-				Similarity:        pair.similarity,
+				Similarity:        math.Round(pair.similarity*1000) / 1000,
 				VeriforgeFinding:  &findingCopy,
 				CodeRabbitComment: &ref,
 			})
@@ -493,12 +494,9 @@ func newMissedStore(dir string) (*missedStore, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, errors.New("missed findings directory is empty")
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, fmt.Errorf("create missed findings directory: %w", err)
-	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return nil, fmt.Errorf("protect missed findings directory: %w", err)
-	}
+	// The directory is created lazily on the first write so merely
+	// constructing a handler (for example in unrelated tests) never touches
+	// the production path.
 	return &missedStore{dir: filepath.Clean(dir), clock: func() time.Time { return time.Now().UTC() }}, nil
 }
 
@@ -556,9 +554,7 @@ func (s *missedStore) load(jobID string) (map[string]missedAdjudication, error) 
 	return file.Items, nil
 }
 
-func (s *missedStore) save(jobID string, items map[string]missedAdjudication) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *missedStore) saveLocked(jobID string, items map[string]missedAdjudication) error {
 	if len(items) > missedMaxAdjudicationItems {
 		return errors.New("missed findings adjudication exceeds maximum items")
 	}
@@ -573,7 +569,27 @@ func (s *missedStore) save(jobID string, items map[string]missedAdjudication) er
 	if len(body) > maxMissedAdjudicationFile {
 		return errors.New("missed findings adjudication exceeds maximum size")
 	}
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return fmt.Errorf("create missed findings directory: %w", err)
+	}
+	if err := os.Chmod(s.dir, 0o700); err != nil {
+		return fmt.Errorf("protect missed findings directory: %w", err)
+	}
 	return writeOpenRecordingBytesAtomic(target, body)
+}
+
+// update applies mutate to one job's adjudications under a single lock so
+// concurrent adjudications of different candidates cannot lose each other's
+// writes through a load-modify-save cycle.
+func (s *missedStore) update(jobID string, mutate func(map[string]missedAdjudication)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	file, err := s.loadLocked(jobID)
+	if err != nil {
+		return err
+	}
+	mutate(file.Items)
+	return s.saveLocked(jobID, file.Items)
 }
 
 func validMissedStatus(status string) bool {
@@ -816,17 +832,13 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			writeError(w, http.StatusConflict, "missed_not_adjudicable", "only coderabbit_only candidates carry an adjudication status")
 			return
 		}
-		adjudications, err := s.store.load(req.JobID)
-		if err != nil {
-			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-			return
-		}
 		updated := missedAdjudication{ItemID: item.ID, Status: req.Status, UpdatedBy: principal.ID, UpdatedAt: s.clock().UTC()}
-		if previous, exists := adjudications[item.ID]; exists {
-			updated.ExportedEntryID = previous.ExportedEntryID
-		}
-		adjudications[item.ID] = updated
-		if err := s.store.save(req.JobID, adjudications); err != nil {
+		if err := s.store.update(req.JobID, func(items map[string]missedAdjudication) {
+			if previous, exists := items[item.ID]; exists {
+				updated.ExportedEntryID = previous.ExportedEntryID
+			}
+			items[item.ID] = updated
+		}); err != nil {
 			log.Printf("veriforge platform: could not save missed adjudication for %s: %s", sanitizeJobIDForLog(req.JobID), sanitizeForLog(err.Error()))
 			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
 			return
@@ -880,7 +892,8 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			writeError(w, http.StatusConflict, "missed_not_exportable", err.Error())
 			return
 		}
-		if s.maxEntries > 0 {
+		alreadyExported := s.evalStore.Exists(entry.ID)
+		if !alreadyExported && s.maxEntries > 0 {
 			count, err := s.evalStore.Count()
 			if err != nil {
 				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset store is unavailable")
@@ -893,7 +906,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		}
 		status := http.StatusCreated
 		outcome := "exported"
-		if s.evalStore.Exists(entry.ID) {
+		if alreadyExported {
 			status = http.StatusOK
 			outcome = "already_exported"
 		} else if err := s.evalStore.Put(entry); err != nil {
@@ -905,19 +918,10 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			status = http.StatusOK
 			outcome = "already_exported"
 		}
-		adjudications, err := s.store.load(req.JobID)
-		if err != nil {
-			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-			return
-		}
-		updated := adjudications[item.ID]
-		updated.ItemID = item.ID
-		updated.Status = missedStatusConfirmed
-		updated.UpdatedBy = principal.ID
-		updated.UpdatedAt = s.clock().UTC()
-		updated.ExportedEntryID = entry.ID
-		adjudications[item.ID] = updated
-		if err := s.store.save(req.JobID, adjudications); err != nil {
+		updated := missedAdjudication{ItemID: item.ID, Status: missedStatusConfirmed, UpdatedBy: principal.ID, UpdatedAt: s.clock().UTC(), ExportedEntryID: entry.ID}
+		if err := s.store.update(req.JobID, func(items map[string]missedAdjudication) {
+			items[item.ID] = updated
+		}); err != nil {
 			log.Printf("veriforge platform: exported missed candidate %s as %s but could not persist the export marker: %s", sanitizeForLog(item.ID), entry.ID, sanitizeForLog(err.Error()))
 			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
 			return
