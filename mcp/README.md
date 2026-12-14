@@ -22,7 +22,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-node mcp/dist/index.js
+node mcp/bin/veriforge-mcp.js
 ```
 
 ## MCP client configuration
