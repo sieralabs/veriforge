@@ -2137,16 +2137,27 @@ func TestOpenReviewTerminalRetriesHaveOneOwnerPerAdmission(t *testing.T) {
 	result := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed"}
 	recorder.recordTerminal(job, result)
 	recorder.recordTerminal(job, result)
-	time.Sleep(150 * time.Millisecond)
+	key := terminalRetryOwnerKey(job)
+	deadline := time.Now().Add(2 * time.Second)
+	exhausted := false
+	for time.Now().Before(deadline) {
+		recorder.terminalRetryMu.Lock()
+		state := recorder.terminalRetries[key]
+		exhausted = state != nil && state.exhausted
+		recorder.terminalRetryMu.Unlock()
+		if exhausted {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !exhausted {
+		recorder.terminalRetryMu.Lock()
+		state := recorder.terminalRetries[key]
+		recorder.terminalRetryMu.Unlock()
+		t.Fatalf("exhausted retry owner was not retained for the admission: %#v", state)
+	}
 	if got, wantAtMost := fetches.Load(), int32(maxOpenTerminalWriteRetries+2); got > wantAtMost {
 		t.Fatalf("concurrent terminal callbacks restarted the retry budget: fetches=%d want_at_most=%d", got, wantAtMost)
-	}
-	key := terminalRetryOwnerKey(job)
-	recorder.terminalRetryMu.Lock()
-	state := recorder.terminalRetries[key]
-	recorder.terminalRetryMu.Unlock()
-	if state == nil || !state.exhausted {
-		t.Fatalf("exhausted retry owner was not retained for the admission: %#v", state)
 	}
 }
 
@@ -2209,5 +2220,76 @@ func TestOpenReviewComparatorComparisonUsesGitLineNumbers(t *testing.T) {
 	}
 	if len(listed.Entries) != 0 {
 		t.Fatalf("comparator comment covered by the git-numbered model finding was promoted: %#v", listed.Entries)
+	}
+}
+
+func TestOpenReviewIncompleteEvictionMarkerIsRepairedBeforeDeletion(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.admissionID = 51
+	recorder.recordSubmission(input, job, queued)
+	if err := os.MkdirAll(recorder.evictionsDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(recorder.evictionsDir(), job.JobID)
+	if err := os.WriteFile(markerPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admissionID, valid := parseOpenEvictionMarker(body)
+	if !valid || admissionID != job.admissionID {
+		t.Fatalf("incomplete eviction marker was not repaired: body=%q admission=%d valid=%v", string(body), admissionID, valid)
+	}
+}
+
+func TestOpenReviewSubmissionUsesAdmissionTimestamp(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	admittedAt := time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)
+	job.admissionID = 52
+	job.submittedAt = admittedAt
+	recorder.clock = func() time.Time { return admittedAt.Add(time.Hour) }
+	recorder.recordSubmission(input, job, queued)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if !record.SubmittedAt.Equal(admittedAt) {
+		t.Fatalf("submission timestamp = %s, want admission timestamp %s", record.SubmittedAt, admittedAt)
+	}
+	recorder.clock = func() time.Time { return admittedAt.Add(2 * time.Hour) }
+	recorder.recordSubmission(input, job, queued)
+	record = readTestRecording(t, recorder.dir, job.JobID)
+	if !record.SubmittedAt.Equal(admittedAt) {
+		t.Fatalf("replayed submission timestamp = %s, want admission timestamp %s", record.SubmittedAt, admittedAt)
+	}
+}
+
+func TestOpenReviewTerminalAcceptsNewerAdmissionAfterLifecycleExpiry(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.admissionID = 61
+	recorder.recordSubmission(input, job, queued)
+	replacement := job
+	replacement.admissionID = 62
+	recorder.recordTerminalAttempt(replacement, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != 62 || record.Status != StateCompleted {
+		t.Fatalf("newer terminal admission was not accepted after lifecycle expiry: %#v", record)
 	}
 }

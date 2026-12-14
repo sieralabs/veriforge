@@ -685,7 +685,7 @@ func findingCoversExact(findings []ReviewFinding, path string, line int) bool {
 		return false
 	}
 	for _, f := range findings {
-		if isSpeculative(f) || strings.TrimSpace(f.File) != strings.TrimSpace(path) {
+		if isSpeculative(f) || f.File != path {
 			continue
 		}
 		if line == 0 || f.Line == 0 || f.Line == line {

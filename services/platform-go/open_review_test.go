@@ -1108,6 +1108,14 @@ func TestClipRunesAtLineBoundaryOmitsPartialLines(t *testing.T) {
 	if got := clipRunesAtLineBoundary(newlineBounded, 20); got != strings.Repeat("x", 20) {
 		t.Fatalf("complete line ending exactly at the budget was not preserved: %q", got)
 	}
+	crlfBounded := strings.Repeat("x", 20) + "\r\nnext"
+	if got := clipRunesAtLineBoundary(crlfBounded, 20); got != strings.Repeat("x", 20) {
+		t.Fatalf("complete CRLF line ending exactly at the budget was not preserved: %q", got)
+	}
+	crlfInsideBudget := strings.Repeat("x", 20) + "\r\nnext"
+	if got := clipRunesAtLineBoundary(crlfInsideBudget, 21); got != strings.Repeat("x", 20) {
+		t.Fatalf("complete CRLF line ending inside the budget was not preserved without its carriage return: %q", got)
+	}
 }
 
 func TestPullInputPreservesWhitespaceOnlyRawFile(t *testing.T) {

@@ -634,6 +634,9 @@ func TestFindingCoversExactDoesNotUseSuffixForPinnedReports(t *testing.T) {
 	if findingCoversExact(findings, "cmd/main.go", 3) {
 		t.Fatal("exact pinned coverage matched a different file by suffix")
 	}
+	if findingCoversExact(findings, " main.go", 3) {
+		t.Fatal("exact pinned coverage matched a different file after trimming whitespace")
+	}
 	if !findingCovers(findings, "cmd/main.go", 3) {
 		t.Fatal("legacy webhook suffix coverage was not preserved")
 	}
