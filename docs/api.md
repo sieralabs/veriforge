@@ -20,6 +20,8 @@ file does.
 | Service | Method and path | Auth | Purpose |
 | --- | --- | --- | --- |
 | Platform | `GET /healthz`, `GET /readyz`, `GET /metrics` | No | Liveness, readiness (`ready`), JSON metrics snapshot |
+| Platform | `POST /v1/open/reviews` | No | Submit a public GitHub PR URL or unified diff for open review; no account or token |
+| Platform | `GET /v1/open/reviews/{job_id}` | No | Current open `open-review-result`, or structured `404` |
 | Platform | `POST /v1/reviews` | Bearer + tenant | Submit a review job; `202` queued, `200` on idempotent replay |
 | Platform | `GET /v1/reviews/{job_id}` | Bearer + tenant | Current `review-result`, or structured `404` |
 | Platform | `POST /v1/reviews/{job_id}/cancel` | Bearer + tenant | Cancel a job |
@@ -38,6 +40,76 @@ security-gateway request that exceeds five seconds returns an empty `408`
 body. Clients should not parse every error body as JSON. Resources are bounded:
 request-size caps, content limits (at most 20 files, 50,000 characters each,
 100,000 in total), timeouts, and a tenant quota (100 submissions by default).
+
+## Open public review
+
+`POST /v1/open/reviews` is the unauthenticated agent entry point. It accepts
+exactly one input in `contracts/open-review-request.schema.json`:
+
+```json
+{"pull_request_url":"https://github.com/owner/repo/pull/123"}
+```
+
+or:
+
+```json
+{"diff":"diff --git a/main.go b/main.go\n..."}
+```
+
+No bearer token, tenant header, account, API key, signup, or approval flow is
+used. Abuse protection is deliberately limited to a sliding per-IP rate limit:
+30 submissions per hour by default (`VERIFORGE_OPEN_RATE_LIMIT_PER_IP` and
+`VERIFORGE_OPEN_RATE_WINDOW`). Responses and the standard `RateLimit-*`
+headers carry the remaining budget. `VERIFORGE_RATE_LIMIT_ALLOWLIST` accepts
+comma-separated IPs, CIDRs, and the token `localhost`; matching clients bypass
+the public limiter and receive `rate_limit.unlimited: true`. When unset it
+contains `159.89.197.202,localhost`. Invalid entries are ignored. The limiter
+is process-local, as the rest of the platform lifecycle currently is.
+Independently of admission control, input preparation uses a small bounded
+worker pool (`VERIFORGE_OPEN_PREPARATION_CONCURRENCY`, default four, maximum
+32) so concurrent public GitHub downloads cannot exhaust memory; saturation
+returns retryable `503` responses rather than queueing unbounded work.
+
+Submitted excerpts are analyzed by the deployment's configured reviewer backend
+so the service can produce findings. Callers must not paste secrets or code
+they are not authorized to submit for review; the open endpoint cannot verify
+source ownership or transfer approval. Public pull-request input is fetched
+only from public GitHub locations, while pasted diffs are caller-supplied.
+
+For a public GitHub pull request URL the platform resolves the head SHA from
+GitHub's public upload-pack refs endpoint, downloads the public `.diff`, and
+fetches changed text files from `raw.githubusercontent.com` at that head. It
+reviews at most the existing contract budget (20 files, 50,000 characters per
+file, 100,000 characters total); oversized inputs are truncated and reported
+in the response metadata. Only fixed GitHub hosts are contacted, including the patch-diff redirect target used for public pull request diffs; redirects to any other host are rejected.
+
+By default the POST waits up to ten minutes for a terminal result
+(`VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT`, capped at fifteen minutes; a request
+`wait_seconds` can lower it). Set `"wait":false` to receive `202 Accepted`
+immediately and poll `GET /v1/open/reviews/{job_id}`. A timeout or explicit
+non-waiting submission also returns `202` with the poll location. Responses
+follow `contracts/open-review-result.schema.json` and include `findings`,
+`model_status`, repository/pull-request metadata, truncation metadata, and
+rate-limit metadata.
+
+Example:
+
+```bash
+curl -s -X POST http://127.0.0.1:8080/v1/open/reviews \
+  -H 'Content-Type: application/json' \
+  -d '{"pull_request_url":"https://github.com/sieralabs/veriforge/pull/58","wait_seconds":600}'
+```
+
+In the staging Compose topology the dashboard nginx service proxies only
+`/v1/open/*` to the internal platform and appends its peer address to
+`X-Forwarded-For`. The platform trusts that chain only because Compose does
+not host-publish the platform port; it selects the caller from the right side
+of the chain, with `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` identifying any TLS
+proxies in front of the dashboard. Staging defaults that count to one because
+the loopback-only dashboard is expected to sit behind one host/TLS proxy for
+public access; set it to the exact trusted hop count and never higher, or
+client-supplied forwarding entries can be trusted. Authenticated `/v1/reviews`
+routes are not proxied by the dashboard.
 
 ## Review job contract
 

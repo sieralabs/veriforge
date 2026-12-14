@@ -585,7 +585,7 @@ func TestAIAnalyzeURLFromEnvDefaultsToComposeService(t *testing.T) {
 	}
 }
 
-func TestStagingComposeLetsPlatformReachAIWithoutEgress(t *testing.T) {
+func TestStagingComposeLetsPlatformReachAIAndBoundedOpenReviewEgress(t *testing.T) {
 	// Walk up from this package directory to the repository root.
 	dir, err := os.Getwd()
 	if err != nil {
@@ -605,8 +605,15 @@ func TestStagingComposeLetsPlatformReachAIWithoutEgress(t *testing.T) {
 			if platformBlock == "" || !strings.Contains(platformBlock, "ai_net") {
 				t.Fatalf("platform service must join ai_net:\n%s", platformBlock)
 			}
-			if strings.Contains(platformBlock, "egress_net") {
-				t.Fatalf("platform must not get internet egress:\n%s", platformBlock)
+			if !strings.Contains(platformBlock, "egress_net") {
+				t.Fatalf("platform must join egress_net for fixed-host public GitHub review input:\n%s", platformBlock)
+			}
+			if strings.Contains(platformBlock, "ports:") {
+				t.Fatalf("platform must stay unpublished on the host:\n%s", platformBlock)
+			}
+			dashboardBlock := composeBlock(compose, "  dashboard:")
+			if !strings.Contains(dashboardBlock, "platform_net") {
+				t.Fatalf("dashboard must join platform_net for the open-review proxy:\n%s", dashboardBlock)
 			}
 			aiBlock := composeBlock(compose, "  ai:")
 			if !strings.Contains(aiBlock, "egress_net") {
@@ -1344,14 +1351,14 @@ func TestPersistentLoadsSchemaOneSnapshotWithContents(t *testing.T) {
 	if !ok || len(stored.Contents) != 1 || stored.Contents[0].Content != "package main" {
 		t.Fatalf("schema-1 contents lost on load: %#v ok=%v", stored.Contents, ok)
 	}
-	// The load migrates the snapshot to schema 3 with an independent
+	// The load migrates the snapshot to schema 4 with an independent
 	// contents entry.
 	snapshot, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(snapshot), `"schema_version": 3`) {
-		t.Fatalf("snapshot not migrated to schema 3: %s", snapshot)
+	if !strings.Contains(string(snapshot), `"schema_version": 4`) {
+		t.Fatalf("snapshot not migrated to schema 4: %s", snapshot)
 	}
 	if !strings.Contains(string(snapshot), `"has_contents": true`) {
 		t.Fatalf("migrated snapshot missing has_contents: %s", snapshot)

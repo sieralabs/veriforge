@@ -200,6 +200,141 @@ func TestPersistentRetentionIsDeterministicAndRemovesIdempotency(t *testing.T) {
 	}
 }
 
+func TestUncertainCancellationReplayWaitsForDurabilityConfirmation(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, 0)
+	job := testJob()
+	if _, _, err := o.SubmitOwnedDeterministic(job, "cancel-open-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	authorizer, err := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{Token: "open-token", Principal: Principal{ID: "open-user", TenantID: openReviewTenant, Repository: job.Repository, Role: RoleOwner}}}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal := Principal{ID: "open-user", TenantID: openReviewTenant, Repository: job.Repository, Role: RoleOwner}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+	if _, err := o.cancelOwned(job.JobID, openReviewTenant, principal, authorizer); err == nil {
+		t.Fatal("uncertain cancellation unexpectedly succeeded")
+	}
+	if _, duplicate, err := o.SubmitOwnedDeterministic(job, "cancel-open-key", openReviewTenant); err == nil || duplicate {
+		t.Fatalf("unconfirmed cancellation replay was acknowledged: duplicate=%v err=%v", duplicate, err)
+	}
+	o.store.syncDirectory = syncDirectory
+	result, duplicate, err := o.SubmitOwnedDeterministic(job, "cancel-open-key", openReviewTenant)
+	if err != nil || !duplicate || result.Status != StateCancelled {
+		t.Fatalf("confirmed cancellation replay = %#v duplicate=%v err=%v", result, duplicate, err)
+	}
+}
+
+func TestRetainedContentCapacityEvictsTerminalRecords(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = 256
+	first := testJob()
+	first.Contents = []ReviewContentItem{{Path: "first.go", Content: strings.Repeat("a", 180)}}
+	if _, _, err := o.Submit(first, "content-first"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(first.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(first.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	second := testJob()
+	second.JobID = "job-2"
+	second.Contents = []ReviewContentItem{{Path: "second.go", Content: strings.Repeat("b", 180)}}
+	if _, _, err := o.Submit(second, "content-second"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := o.Get(first.JobID); ok {
+		t.Fatal("terminal record was not evicted to satisfy retained content capacity")
+	}
+	if _, ok := o.Get(second.JobID); !ok {
+		t.Fatal("new admission missing after terminal eviction")
+	}
+}
+
+func TestPublicContentPressureEvictsPublicBeforeAuthenticatedResults(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = 400
+	authenticated := testJob()
+	authenticated.Contents = []ReviewContentItem{{Path: "auth.go", Content: strings.Repeat("a", 100)}}
+	if _, _, err := o.Submit(authenticated, "auth-content"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(authenticated.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(authenticated.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	public := testJob()
+	public.JobID = "open-0123456789abcdef01234567"
+	public.Contents = []ReviewContentItem{{Path: "public.go", Content: strings.Repeat("b", 100)}}
+	if _, _, err := o.SubmitOwnedDeterministic(public, "public-content-first", openReviewTenant, openReviewJobMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err = o.ClaimOwned(public.JobID, openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.CompleteOwned(public.JobID, openReviewTenant, token); err != nil {
+		t.Fatal(err)
+	}
+	replacement := public
+	replacement.JobID = "open-123456789abcdef012345678"
+	replacement.Contents = []ReviewContentItem{{Path: "next.go", Content: strings.Repeat("c", 100)}}
+	if _, _, err := o.SubmitOwnedDeterministic(replacement, "public-content-second", openReviewTenant, openReviewJobMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := o.Get(authenticated.JobID); !ok {
+		t.Fatal("public byte pressure evicted the authenticated result")
+	}
+	if _, ok := o.job(scopedJobID(public.JobID, openReviewTenant)); ok {
+		t.Fatal("public byte pressure did not evict the older public result")
+	}
+}
+
+func TestPublicContentCapacityReservesAuthenticatedHeadroom(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = 500
+	public := testJob()
+	public.JobID = "open-0123456789abcdef01234567"
+	public.Contents = []ReviewContentItem{{Path: "public.go", Content: strings.Repeat("a", 360)}}
+	if _, _, err := o.SubmitOwnedDeterministic(public, "public-reserve-first", openReviewTenant, openReviewJobMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+	second := testJob()
+	second.JobID = "open-123456789abcdef012345678"
+	second.Contents = []ReviewContentItem{{Path: "second.go", Content: strings.Repeat("b", 10)}}
+	if _, _, err := o.SubmitOwnedDeterministic(second, "public-reserve-second", openReviewTenant, openReviewJobMetadata{}); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("second public admission error = %v", err)
+	}
+	authenticated := testJob()
+	authenticated.Contents = []ReviewContentItem{{Path: "auth.go", Content: strings.Repeat("c", 10)}}
+	if _, _, err := o.Submit(authenticated, "auth-reserve"); err != nil {
+		t.Fatalf("authenticated admission did not use reserved headroom: %v", err)
+	}
+}
+
+func TestRetainedContentCapacityRejectsWhenNoTerminalRecordCanBeEvicted(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = 170
+	first := testJob()
+	first.Contents = []ReviewContentItem{{Path: "first.go", Content: strings.Repeat("a", 100)}}
+	if _, _, err := o.Submit(first, "content-first"); err != nil {
+		t.Fatal(err)
+	}
+	second := testJob()
+	second.JobID = "job-2"
+	second.Contents = []ReviewContentItem{{Path: "second.go", Content: strings.Repeat("b", 100)}}
+	if _, _, err := o.Submit(second, "content-second"); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("over-capacity queued admission error = %v", err)
+	}
+}
+
 func TestPersistentMutationRollsBackWhenSnapshotPersistenceFails(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	o := newTestPersistent(t, &now, 2, 0)
@@ -510,7 +645,7 @@ func TestPersistentRecoveryRejectsHasContentsWithoutSidecar(t *testing.T) {
 	if stored, ok := recovered.job("job-1"); !ok || len(stored.Contents) != 0 {
 		t.Fatalf("record without has_contents gained contents: %#v ok=%v", stored.Contents, ok)
 	}
-	// The legacy orphan sidecar was removed by the schema-3 migration.
+	// The legacy orphan sidecar was removed by the schema-4 migration.
 	if _, err := os.Stat(contentsPathFor(noContentsPath)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("orphan legacy sidecar was not cleaned up on load: %v", err)
 	}
@@ -540,8 +675,8 @@ func TestPersistentMigratesSchemaTwoContentsToIndependentEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(migrated), `"schema_version": 3`) {
-		t.Fatalf("snapshot not migrated to schema 3: %s", migrated)
+	if !strings.Contains(string(migrated), `"schema_version": 4`) {
+		t.Fatalf("snapshot not migrated to schema 4: %s", migrated)
 	}
 	o.mu.RLock()
 	admissionID := o.jobs["job-1"].admissionID
@@ -1088,7 +1223,7 @@ func TestPersistentSchema3RejectsMissingOrMismatchedContentsEntry(t *testing.T) 
 		t.Fatal(err)
 	}
 	if _, err := NewPersistentOrchestrator(RetryPolicy{}, missingPath, options); err == nil {
-		t.Fatal("recovery accepted a schema-3 record with a missing contents entry")
+		t.Fatal("recovery accepted a schema-4 record with a missing contents entry")
 	}
 
 	mismatchPath, mismatchEntry := newStoreWithContents(t)
@@ -1097,14 +1232,14 @@ func TestPersistentSchema3RejectsMissingOrMismatchedContentsEntry(t *testing.T) 
 		t.Fatal(err)
 	}
 	if _, err := NewPersistentOrchestrator(RetryPolicy{}, mismatchPath, options); err == nil {
-		t.Fatal("recovery accepted schema-3 excerpts that do not match the stored fingerprint")
+		t.Fatal("recovery accepted schema-4 excerpts that do not match the stored fingerprint")
 	}
 }
 
-// --- Round-12 regression tests against the schema-3 entry design ---
+// --- Round-12 regression tests against the schema-4 entry design ---
 //
 // A concurrent commit landed an independent per-admission entry design
-// (schema 3) while this round was being prepared. The tests below
+// (schema 4) while this round was being prepared. The tests below
 // verify the remaining CodeRabbit scenarios against that design:
 // cross-snapshot isolation, bounded entry names for oversized job
 // IDs, recovery of .lifecycle- prefixed job IDs, and legacy-aggregate
@@ -1553,5 +1688,20 @@ func TestPersistentSchemaTwoMigrationDoesNotRemoveSnapshotNamedLikeLegacySidecar
 	}
 	if result, ok := recoveredOther.Get(otherJob.JobID); !ok || result.Status != StateQueued {
 		t.Fatalf("other store job missing after schema-2 migration: %#v, ok=%v", result, ok)
+	}
+}
+
+func TestRetainedContentCapacityIncludesOpenWarnings(t *testing.T) {
+	job := testJob()
+	metadata := &openReviewJobMetadata{Warnings: []string{strings.Repeat("w", 128)}}
+	base := reviewJobRetainedBytes(job, nil)
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = base + 127
+	if err := o.admissionCapacityLocked("tenant", job, metadata); err == nil {
+		t.Fatal("warning-heavy admission was not counted against retained content capacity")
+	}
+	o.maxRetainedContentBytes = base + 128
+	if err := o.admissionCapacityLocked("tenant", job, metadata); err != nil {
+		t.Fatalf("warning-sized admission was rejected within capacity: %v", err)
 	}
 }

@@ -13,8 +13,8 @@ read and the defaults applied when they are unset.
 
 The staging bundle in `docker-compose.staging.yml` passes through only a
 subset: platform auth identities, the AI analyze URL, the model base
-URL/name/API key/timeout, the security tokens, and the eval dataset
-directory. Other values are fixed literals in the Compose file — platform
+URL/name/API key/timeout, the security tokens, the eval dataset
+directory, and the open-review rate/wait settings. Other values are fixed literals in the Compose file — platform
 auth mode `enforced`, platform port `8080`, the service ports, and
 `VERIFORGE_LOG_LEVEL` `INFO` — so setting those in the staging env file
 does not change the containers; use a Compose override to change them. It
@@ -46,6 +46,7 @@ internal networks.
 | `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` | No | `100` | Admitted submissions per tenant for the life of the process; completion, cancellation, and retention cleanup do not return quota, and the count restarts at zero on process restart (the 101st submission at the default returns 403 until restart) |
 | `VERIFORGE_PLATFORM_STATE_PATH` | No | unset | Private JSON snapshot path for durable lifecycle state |
 | `VERIFORGE_PLATFORM_MAX_JOBS` | No | `1000` | Retained records when durable state is enabled; at the cap, new submissions return `409 lifecycle_capacity_exceeded` — raise this or set a positive retention |
+| `VERIFORGE_PLATFORM_MAX_CONTENT_BYTES` | No | `134217728` | Aggregate byte cap for retained review source excerpts and metadata in process memory; memory-backed admission evicts terminal records under pressure, while durable admission rejects new work at the cap. Public admissions reserve 10% of this budget for authenticated work, capped at 32 MiB |
 | `VERIFORGE_PLATFORM_RETENTION` | No | `0` (disabled) | Retention for completed/cancelled records, e.g. `24h`; only applies when durable state (`VERIFORGE_PLATFORM_STATE_PATH`) is enabled, otherwise the in-memory 30-minute retention stays in effect; the default `0` never removes records, so they accumulate toward `VERIFORGE_PLATFORM_MAX_JOBS`; a positive retention removes only completed, cancelled, and exhausted-failed records after their cutoff |
 | `VERIFORGE_AI_ANALYZE_URL` | No | `http://ai:8090/v1/analyze` | AI analyze endpoint used by the worker |
 | `VERIFORGE_AI_ANALYZE_TIMEOUT` | No | derived (690s at defaults) | End-to-end analyze deadline, e.g. `90s` |
@@ -56,6 +57,14 @@ internal networks.
 | `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp; only `1`, `true`, or `yes` (case-insensitive) enable it |
 | `VERIFORGE_EVAL_DATASET_MAX_ENTRIES` | No | `10000` | Cap on recorded eval dataset entries (`0` disables; invalid values fall back to the default; at the cap, further recordings receive 503) |
 | `VERIFORGE_EVAL_COMPARATOR_AUTHORS` | No | `coderabbitai[bot],devin-ai-integration[bot]` | Comma-separated external reviewer bots whose PR comments feed the bug bank |
+| `VERIFORGE_OPEN_RATE_LIMIT_PER_IP` | No | `30` | Open review submissions admitted per client IP in each window |
+| `VERIFORGE_OPEN_RATE_WINDOW` | No | `1h` | Sliding per-IP open review rate-limit window, e.g. `10m` |
+| `VERIFORGE_RATE_LIMIT_ALLOWLIST` | No | `159.89.197.202,localhost` | Comma-separated IPs/CIDRs (plus the `localhost` token) with unlimited open-review access; invalid entries are ignored. The exemption applies only to direct clients or trusted proxy chains, not to requests carrying untrusted `X-Forwarded-For` headers |
+| `VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT` | No | `10m` | Default synchronous wait for one open review, capped at `15m` |
+| `VERIFORGE_OPEN_AUTH_RESERVED_JOBS` | No | `10% of the job capacity, minimum 1, maximum 100` | Lifecycle slots unavailable to new open-review admissions so authenticated tenants retain capacity; explicit values are clamped to leave one open slot when capacity is positive |
+| `VERIFORGE_OPEN_PREPARATION_CONCURRENCY` | No | `4` | Maximum simultaneous open-review input preparations; accepted values are `1` through `32`, invalid or larger values fall back to `4`, and excess requests receive retryable 503 responses |
+| `VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR` | No | `false` | Trust the `X-Forwarded-For` chain for open rate limiting; Compose sets this only because the platform port is not host-published |
+| `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` | No | `0` locally, `1` in staging Compose | Number of trusted proxies in front of the dashboard nginx; the client address is selected from the right side of the `X-Forwarded-For` chain after skipping those proxy entries. Staging assumes one trusted host/TLS proxy because the dashboard itself is loopback-only; increase this only when additional trusted proxies append entries, and never beyond the actual trusted hop count. The host/TLS proxy must replace client-supplied `X-Forwarded-For` with the client address or append the client address to it; it must not pass a client-supplied value through unchanged |
 
 `VERIFORGE_PLATFORM_AUTH_IDENTITIES` is a JSON array; each identity binds a
 token to one principal, tenant, and repository:
@@ -68,7 +77,7 @@ Valid roles are `owner`, `operator`, `reviewer`, and `service`.
 
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
 jobs are retained for 30 minutes after their last update, capped at 10,000
-entries; under capacity pressure a new admission can evict a terminal record
+entries; under count or retained-content capacity pressure a new admission can evict a terminal record
 before its 30 minutes are up. With a state path, writes use a `0600` temporary file with atomic
 replacement, running jobs are re-queued on restart, and generation tokens
 reject stale workers. The platform has no host/bind setting: it listens on all

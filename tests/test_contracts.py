@@ -1,7 +1,9 @@
-"""Contract regression tests that require no external schema package."""
+"""Contract regression tests."""
 
 import json
 import unittest
+
+import jsonschema
 from pathlib import Path
 
 
@@ -38,6 +40,39 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(
             set(finding["required"]), {"severity", "title", "validated"}
         )
+
+    def test_open_review_contracts_are_closed_and_bounded(self):
+        request = self.load("open-review-request.schema.json")
+        self.assertEqual(request["type"], "object")
+        self.assertFalse(request["additionalProperties"])
+        self.assertEqual(request["properties"]["mode"]["enum"], ["review", "security", "qa"])
+        self.assertEqual(request["properties"]["wait_seconds"]["maximum"], 900)
+        self.assertEqual(len(request["oneOf"]), 2)
+        jsonschema.validate({"pull_request_url": "https://github.com/sieralabs/veriforge/pull/58"}, request)
+        jsonschema.validate({"pull_request_url": "https://github.com/sieralabs/veriforge/pull/58/"}, request)
+        jsonschema.validate({"diff": "diff --git a/a.go b/a.go\n"}, request)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({"pull_request_url": "https://github.com/siera labs/veriforge/pull/58"}, request)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({"pull_request_url": "", "diff": "diff --git a/a.go b/a.go\n"}, request)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({"pull_request_url": "https://github.com/sieralabs/veriforge/pull/58", "diff": "x"}, request)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({}, request)
+
+        result = self.load("open-review-result.schema.json")
+        self.assertEqual(result["type"], "object")
+        self.assertFalse(result["additionalProperties"])
+        self.assertEqual(
+            set(result["required"]),
+            {"job_id", "status", "findings", "repository", "commit_sha", "mode", "files_reviewed", "truncated", "rate_limit"},
+        )
+        self.assertEqual(
+            result["properties"]["status"]["enum"],
+            ["queued", "running", "completed", "failed", "cancelled"],
+        )
+        self.assertFalse(result["properties"]["rate_limit"]["additionalProperties"])
+        self.assertEqual(result["properties"]["rate_limit"]["properties"]["unlimited"]["type"], "boolean")
 
     def test_eval_dataset_entry_contract_is_closed_and_labels_fixtures(self):
         schema = self.load("eval-dataset-entry.schema.json")

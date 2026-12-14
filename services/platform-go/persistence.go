@@ -16,9 +16,10 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
-const lifecycleSchemaVersion = 3
+const lifecycleSchemaVersion = 4
 
 type persistedLifecycle struct {
 	SchemaVersion  int                         `json:"schema_version"`
@@ -34,12 +35,13 @@ type persistedLifecycle struct {
 // not rewritten on lifecycle-state changes; Job below carries the job
 // metadata with its contents stripped. The full job is reattached at load.
 type reviewRecordDTO struct {
-	Job         ReviewJob       `json:"job"`
-	Findings    []ReviewFinding `json:"findings,omitempty"`
-	State       JobState        `json:"state"`
-	Attempts    int             `json:"attempts"`
-	Fingerprint string          `json:"fingerprint"`
-	Generation  uint64          `json:"generation"`
+	Job         ReviewJob              `json:"job"`
+	OpenInput   *openReviewJobMetadata `json:"open_input,omitempty"`
+	Findings    []ReviewFinding        `json:"findings,omitempty"`
+	State       JobState               `json:"state"`
+	Attempts    int                    `json:"attempts"`
+	Fingerprint string                 `json:"fingerprint"`
+	Generation  uint64                 `json:"generation"`
 	// AdmissionID identifies the admission itself: assigned once at
 	// submission and stable through claim and retry, so a storage ID
 	// reused by a later submission (which takes a fresh admission ID
@@ -55,6 +57,33 @@ type reviewRecordDTO struct {
 	// dispatch; terminal jobs keep them only for idempotent replay
 	// fingerprinting, which is reconstructed from the in-memory job at load.
 	HasContents bool `json:"has_contents,omitempty"`
+}
+
+const (
+	maxOpenInputWarnings          = 32
+	maxOpenInputWarningChars      = 1024
+	maxOpenInputWarningTotalChars = 24576
+)
+
+func validateOpenReviewJobMetadata(metadata *openReviewJobMetadata) error {
+	if metadata == nil {
+		return nil
+	}
+	if len(metadata.Warnings) > maxOpenInputWarnings {
+		return errors.New("open input warnings contain too many entries")
+	}
+	total := 0
+	for _, warning := range metadata.Warnings {
+		chars := utf8.RuneCountInString(warning)
+		if chars > maxOpenInputWarningChars {
+			return errors.New("open input warning is too long")
+		}
+		total += chars
+	}
+	if total > maxOpenInputWarningTotalChars {
+		return errors.New("open input warnings are too long in total")
+	}
+	return nil
 }
 
 // persistedContentEntry is one admission's immutable excerpt entry.
@@ -178,9 +207,11 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	}
 
 	// Schema 1 snapshots embedded excerpts in each record. Schema 2 kept
-	// them in the legacy monolithic sidecar. Schema 3 reads independent
-	// immutable entries below. Only the schema-2 migration may adopt and
-	// remove that sidecar: the same file name can belong to another store,
+	// them in the legacy monolithic sidecar. Schema 3 introduced
+	// independent immutable entries; schema 4 adds open-input metadata.
+	// Versions 3 and 4 read those entries below. Only the schema-2
+	// migration may adopt and remove that sidecar: the same file name can
+	// belong to another store,
 	// so a leftover after an interrupted migration is retained rather than
 	// guessed at from its shape alone.
 	legacyContentsByID := make(map[string][]ReviewContentItem)
@@ -215,6 +246,9 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		if dto == nil || (dto.Job.JobID != id && !strings.HasSuffix(id, "\x00"+dto.Job.JobID)) {
 			return fmt.Errorf("invalid lifecycle record %q", id)
 		}
+		if err := validateOpenReviewJobMetadata(dto.OpenInput); err != nil {
+			return fmt.Errorf("invalid lifecycle record %q open input metadata: %w", id, err)
+		}
 		job := dto.Job
 		admissionID := dto.AdmissionID
 		if admissionID == 0 {
@@ -229,7 +263,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		}
 		if hasContents {
 			var stored []ReviewContentItem
-			if snapshot.SchemaVersion == lifecycleSchemaVersion {
+			if snapshot.SchemaVersion >= 3 {
 				entry, err := s.readContentEntryLocked(id, admissionID)
 				if err != nil {
 					return fmt.Errorf("lifecycle record %q excerpts are unavailable: %w", id, err)
@@ -251,7 +285,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		} else {
 			job.Contents = nil
 		}
-		r := &reviewRecord{job: job, findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, admissionID: admissionID}
+		r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(dto.OpenInput), findings: cloneFindings(dto.Findings), state: dto.State, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, admissionID: admissionID}
 		if r.state == StateRunning {
 			r.state = StateQueued
 			r.generation++
@@ -285,7 +319,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	}
 
 	s.contentsWritten = make(map[string]bool)
-	if snapshot.SchemaVersion == lifecycleSchemaVersion {
+	if snapshot.SchemaVersion >= 3 {
 		for id, r := range o.jobs {
 			if len(r.job.Contents) > 0 {
 				s.contentsWritten[contentsRefFor(id, r.admissionID)] = true
@@ -411,7 +445,7 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator) error {
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
 	for id, r := range o.jobs {
 		hasContents := len(r.job.Contents) > 0
-		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: hasContents}
+		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), OpenInput: cloneOpenReviewJobMetadata(r.openInput), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, HasContents: hasContents}
 	}
 	for key, id := range o.idempotency {
 		if _, ok := o.jobs[id]; ok {
@@ -741,6 +775,7 @@ func (o *Orchestrator) evictableMemoryRecord(r *reviewRecord) bool {
 
 func (o *Orchestrator) removeRecordLocked(id string, r *reviewRecord) {
 	o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
+	o.retainedContentBytes -= reviewJobRetainedBytes(r.job, r.openInput)
 	delete(o.jobs, id)
 	delete(o.owners, id)
 	for key, mappedID := range o.idempotency {
@@ -758,7 +793,7 @@ func (o *Orchestrator) pruneLocked() bool {
 		pruned := false
 		cutoff := o.store.now().Add(-o.store.options.Retention)
 		for id, r := range o.jobs {
-			if o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
+			if r.waitPins == 0 && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 				pruned = true
 				o.persistenceDirty = true
 				o.removeRecordLocked(id, r)
@@ -777,7 +812,7 @@ func (o *Orchestrator) pruneLocked() bool {
 	pruned := false
 	cutoff := o.now().Add(-o.memoryRetention)
 	for id, r := range o.jobs {
-		if o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
+		if r.waitPins == 0 && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 			pruned = true
 			o.removeRecordLocked(id, r)
 		}
@@ -785,11 +820,18 @@ func (o *Orchestrator) pruneLocked() bool {
 	return pruned
 }
 
-func (o *Orchestrator) evictOldestTerminalLocked() bool {
+func isPublicOpenReviewRecord(owner string, r *reviewRecord) bool {
+	return owner == openReviewTenant && r.openInput != nil && strings.HasPrefix(r.job.JobID, openReviewJobPrefix)
+}
+
+func (o *Orchestrator) evictOldestTerminalLocked(publicOnly bool) bool {
 	var oldestID string
 	var oldest time.Time
 	for id, r := range o.jobs {
-		if !o.evictableMemoryRecord(r) {
+		if r.waitPins > 0 || !o.evictableMemoryRecord(r) {
+			continue
+		}
+		if publicOnly && !isPublicOpenReviewRecord(o.owners[id], r) {
 			continue
 		}
 		if oldestID == "" || r.updatedAt.Before(oldest) {
@@ -804,19 +846,101 @@ func (o *Orchestrator) evictOldestTerminalLocked() bool {
 	return true
 }
 
-func (o *Orchestrator) admissionCapacityLocked() error {
+func (o *Orchestrator) publicOpenReviewCountLocked() int {
+	count := 0
+	for id, r := range o.jobs {
+		if isPublicOpenReviewRecord(o.owners[id], r) {
+			count++
+		}
+	}
+	return count
+}
+
+func reviewJobRetainedBytes(job ReviewJob, openInput *openReviewJobMetadata) int64 {
+	total := int64(len(job.JobID) + len(job.Repository) + len(job.CommitSHA) + len(job.Mode))
+	for _, file := range job.Files {
+		total += int64(len(file))
+	}
+	for _, item := range job.Contents {
+		total += int64(len(item.Path) + len(item.Content))
+	}
+	if openInput != nil {
+		for _, warning := range openInput.Warnings {
+			total += int64(len(warning))
+		}
+	}
+	return total
+}
+
+func (o *Orchestrator) recomputeRetainedContentBytesLocked() {
+	var total int64
+	for _, r := range o.jobs {
+		total += reviewJobRetainedBytes(r.job, r.openInput)
+	}
+	o.retainedContentBytes = total
+}
+
+func openReservedAuthenticatedContentBytes(limit int64) int64 {
+	if limit <= 1 {
+		return 0
+	}
+	reserved := limit / 10
+	if reserved < 1 {
+		reserved = 1
+	}
+	if reserved > 32<<20 {
+		reserved = 32 << 20
+	}
+	return reserved
+}
+
+func (o *Orchestrator) contentCapacityExceededLocked(job ReviewJob, openInput *openReviewJobMetadata, publicAdmission bool) bool {
+	limit := o.maxRetainedContentBytes
+	if limit < 1 {
+		limit = defaultMaxRetainedContentBytes
+	}
+	if publicAdmission {
+		limit -= openReservedAuthenticatedContentBytes(limit)
+	}
+	return o.retainedContentBytes+reviewJobRetainedBytes(job, openInput) > limit
+}
+
+func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob, openInput *openReviewJobMetadata) error {
+	totalLimit := o.memoryMaxJobs
 	if o.store != nil {
-		if len(o.jobs) >= o.store.options.MaxJobs {
+		totalLimit = o.store.options.MaxJobs
+	}
+	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(job.JobID, openReviewJobPrefix)
+	if !publicAdmission {
+		if o.store != nil {
+			if len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
+				return errLifecycleCapacity
+			}
+			return nil
+		}
+		for len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
+			if !o.evictOldestTerminalLocked(false) {
+				return errLifecycleCapacity
+			}
+		}
+		return nil
+	}
+	publicLimit := totalLimit - openReservedAuthenticatedJobs(totalLimit)
+	if o.store != nil {
+		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
 			return errLifecycleCapacity
 		}
 		return nil
 	}
-	if len(o.jobs) < o.memoryMaxJobs {
-		return nil
+	for len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit {
+		if !o.evictOldestTerminalLocked(true) {
+			return errLifecycleCapacity
+		}
 	}
-	o.evictOldestTerminalLocked()
-	if len(o.jobs) >= o.memoryMaxJobs {
-		return errLifecycleCapacity
+	for o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
+		if !o.evictOldestTerminalLocked(true) {
+			return errLifecycleCapacity
+		}
 	}
 	return nil
 }
@@ -922,11 +1046,12 @@ func (o *Orchestrator) SnapshotIDs() []string {
 }
 
 type orchestratorState struct {
-	jobs                map[string]*reviewRecord
-	idempotency, owners map[string]string
-	nextGeneration      uint64
-	nextAdmission       uint64
-	persistenceDirty    bool
+	jobs                 map[string]*reviewRecord
+	idempotency, owners  map[string]string
+	nextGeneration       uint64
+	nextAdmission        uint64
+	persistenceDirty     bool
+	retainedContentBytes int64
 }
 
 func cloneRecord(r *reviewRecord) *reviewRecord {
@@ -935,6 +1060,7 @@ func cloneRecord(r *reviewRecord) *reviewRecord {
 	}
 	c := *r
 	c.job = cloneReviewJob(r.job)
+	c.openInput = cloneOpenReviewJobMetadata(r.openInput)
 	c.findings = cloneFindings(r.findings)
 	c.pendingFindings = cloneFindings(r.pendingFindings)
 	return &c
@@ -947,7 +1073,7 @@ func cloneMap(in map[string]string) map[string]string {
 	return out
 }
 func (o *Orchestrator) captureState() orchestratorState {
-	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, nextAdmission: o.nextAdmission, persistenceDirty: o.persistenceDirty}
+	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, nextAdmission: o.nextAdmission, persistenceDirty: o.persistenceDirty, retainedContentBytes: o.retainedContentBytes}
 	for id, r := range o.jobs {
 		st.jobs[id] = cloneRecord(r)
 	}
@@ -960,6 +1086,7 @@ func (o *Orchestrator) restoreState(st orchestratorState) {
 	o.nextGeneration = st.nextGeneration
 	o.nextAdmission = st.nextAdmission
 	o.persistenceDirty = st.persistenceDirty
+	o.retainedContentBytes = st.retainedContentBytes
 }
 func maxGeneration(a, b uint64) uint64 {
 	if a > b {

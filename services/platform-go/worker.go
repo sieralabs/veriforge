@@ -529,13 +529,30 @@ func (o *Orchestrator) claimNextQueued() (claimedJob, bool) {
 	o.pruneLocked()
 	var storageID string
 	var oldest *reviewRecord
+	var publicID string
+	var publicOldest *reviewRecord
+	var authenticatedID string
+	var authenticatedOldest *reviewRecord
 	for id, r := range o.jobs {
 		if r.state != StateQueued {
 			continue
 		}
-		if oldest == nil || r.updatedAt.Before(oldest.updatedAt) || (r.updatedAt.Equal(oldest.updatedAt) && r.generation < oldest.generation) {
-			storageID, oldest = id, r
+		if isPublicOpenReviewRecord(o.owners[id], r) {
+			if publicOldest == nil || r.updatedAt.Before(publicOldest.updatedAt) || (r.updatedAt.Equal(publicOldest.updatedAt) && r.generation < publicOldest.generation) {
+				publicID, publicOldest = id, r
+			}
+		} else if authenticatedOldest == nil || r.updatedAt.Before(authenticatedOldest.updatedAt) || (r.updatedAt.Equal(authenticatedOldest.updatedAt) && r.generation < authenticatedOldest.generation) {
+			authenticatedID, authenticatedOldest = id, r
 		}
+	}
+	claimPublic := publicOldest != nil
+	if publicOldest != nil && authenticatedOldest != nil {
+		claimPublic = !o.lastClaimedPublic
+	}
+	if claimPublic {
+		storageID, oldest = publicID, publicOldest
+	} else {
+		storageID, oldest = authenticatedID, authenticatedOldest
 	}
 	if oldest == nil {
 		return claimedJob{}, false
@@ -553,6 +570,7 @@ func (o *Orchestrator) claimNextQueued() (claimedJob, bool) {
 			return claimedJob{}, false
 		}
 	}
+	o.lastClaimedPublic = isPublicOpenReviewRecord(o.owners[storageID], oldest)
 	return claimedJob{storageID: storageID, job: cloneReviewJob(oldest.job), generation: oldest.generation}, true
 }
 

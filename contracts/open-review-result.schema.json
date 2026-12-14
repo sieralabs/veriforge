@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/open-review-result.schema.json",
+  "title": "Veriforge open review result",
+  "type": "object",
+  "required": ["job_id", "status", "findings", "repository", "commit_sha", "mode", "files_reviewed", "truncated", "rate_limit"],
+  "properties": {
+    "job_id": { "type": "string", "pattern": "^open-[0-9a-f]{24}$" },
+    "status": { "type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled"] },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "title", "validated"],
+        "properties": {
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "title": { "type": "string" },
+          "evidence": { "type": "string" },
+          "validated": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "model_status": { "type": "string", "enum": ["reviewed", "skipped", "failed"] },
+    "repository": { "type": "string", "minLength": 1 },
+    "pull_request": { "type": "integer", "minimum": 1 },
+    "pull_request_url": { "type": "string", "pattern": "^https://github\\.com/[^/]+/[^/]+/pull/[1-9][0-9]*$" },
+    "commit_sha": { "type": "string", "minLength": 7 },
+    "mode": { "type": "string", "enum": ["review", "security", "qa"] },
+    "files_reviewed": { "type": "integer", "minimum": 0 },
+    "truncated": { "type": "boolean" },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "rate_limit": {
+      "type": "object",
+      "required": ["limit", "remaining", "reset_at"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1 },
+        "remaining": { "type": "integer", "minimum": 0 },
+        "reset_at": { "type": "string", "format": "date-time" },
+        "unlimited": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
