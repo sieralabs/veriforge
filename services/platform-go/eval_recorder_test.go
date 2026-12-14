@@ -642,6 +642,111 @@ func TestFindingCoversExactDoesNotUseSuffixForPinnedReports(t *testing.T) {
 	}
 }
 
+func TestOpenReviewLegacyEntriesDedupeAcrossAdmissionIdentities(t *testing.T) {
+	for _, legacyAdmission := range []uint64{0, 11} {
+		t.Run(fmt.Sprintf("admission-%d", legacyAdmission), func(t *testing.T) {
+			dir := t.TempDir()
+			store, err := eval.NewStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			recorder := &evalRecorder{store: store, authors: map[string]bool{codeRabbitAuthor: true}, clock: func() time.Time {
+				return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+			}}
+			event := githubCommentEvent{Repository: "org/repo", PRNumber: 7, HeadSHA: "abcdef1234567", CommentID: 91, Author: codeRabbitAuthor, Body: "The Chdir error is unchecked.", Path: "main.go", Line: 3, DiffHunk: "hunk", HasLocation: true}
+			report := headReport{jobID: "open-same-job", admissionID: 12, repository: "org/repo", commitSHA: "abcdef1234567", status: StateCompleted, modelStatus: "reviewed", contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n"}}}
+			legacyReport := report
+			legacyReport.admissionID = legacyAdmission
+			legacyEntry, err := recorder.buildEntry(event, legacyReport, event.HeadSHA, event.HeadSHA, "Go", "open-review")
+			if err != nil {
+				t.Fatal(err)
+			}
+			legacyEntry.ID = legacyOpenReviewEntryID(event, legacyReport, event.HeadSHA)
+			confirmedAt := recorder.clock()
+			legacyEntry.Status = eval.StatusConfirmed
+			legacyEntry.ConfirmedAt = &confirmedAt
+			legacyEntry.ConfirmedBy = "owner"
+			if err := store.Put(legacyEntry); err != nil {
+				t.Fatal(err)
+			}
+
+			outcome := recorder.recordForTenantWithReport(event, openReviewTenant, "open-review", &report)
+			if outcome.status != http.StatusOK || outcome.body["reason"] != "entry already recorded" {
+				t.Fatalf("outcome = %#v; want existing-entry ignore", outcome)
+			}
+			listing, err := store.List()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(listing.Entries) != 1 || listing.Entries[0].ID != legacyEntry.ID {
+				t.Fatalf("entries = %#v; want only the legacy entry", listing.Entries)
+			}
+			if listing.Entries[0].Status != eval.StatusConfirmed || listing.Entries[0].ConfirmedBy != "owner" {
+				t.Fatalf("curated entry state changed: %#v", listing.Entries[0])
+			}
+		})
+	}
+}
+
+func TestOpenReviewLegacyDedupeUsesLifecycleAdmissionUpperBound(t *testing.T) {
+	dir := t.TempDir()
+	store, err := eval.NewStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	orchestrator.nextAdmission = 20
+	recorder := &evalRecorder{store: store, orchestrator: orchestrator, authors: map[string]bool{codeRabbitAuthor: true}, clock: func() time.Time {
+		return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	}}
+	event := githubCommentEvent{Repository: "org/repo", PRNumber: 7, HeadSHA: "abcdef1234567", CommentID: 91, Author: codeRabbitAuthor, Body: "The Chdir error is unchecked.", Path: "main.go", Line: 3, HasLocation: true}
+	report := headReport{jobID: "open-same-job", admissionID: 12, repository: "org/repo", commitSHA: "abcdef1234567", status: StateCompleted, modelStatus: "reviewed", contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n"}}}
+	legacyReport := report
+	legacyReport.admissionID = 18
+	legacyEntry, err := recorder.buildEntry(event, legacyReport, event.HeadSHA, event.HeadSHA, "Go", "open-review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyEntry.ID = legacyOpenReviewEntryID(event, legacyReport, event.HeadSHA)
+	if err := store.Put(legacyEntry); err != nil {
+		t.Fatal(err)
+	}
+	outcome := recorder.recordForTenantWithReport(event, openReviewTenant, "open-review", &report)
+	if outcome.status != http.StatusOK || outcome.body["reason"] != "entry already recorded" {
+		t.Fatalf("outcome = %#v; want existing-entry ignore", outcome)
+	}
+}
+
+func TestOpenReviewIdenticalCommentsWithDistinctIDsBothRecord(t *testing.T) {
+	dir := t.TempDir()
+	store, err := eval.NewStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := &evalRecorder{store: store, authors: map[string]bool{codeRabbitAuthor: true}, clock: func() time.Time {
+		return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	}}
+	event := githubCommentEvent{Repository: "org/repo", PRNumber: 7, HeadSHA: "abcdef1234567", CommentID: 91, Author: codeRabbitAuthor, Body: "The Chdir error is unchecked.", Path: "main.go", Line: 3, DiffHunk: "hunk", HasLocation: true}
+	report := headReport{jobID: "open-same-job", admissionID: 12, repository: "org/repo", commitSHA: "abcdef1234567", status: StateCompleted, modelStatus: "reviewed", contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n"}}}
+	first := recorder.recordForTenantWithReport(event, openReviewTenant, "open-review", &report)
+	if first.status != http.StatusAccepted {
+		t.Fatalf("first outcome = %#v; want accepted", first)
+	}
+	secondEvent := event
+	secondEvent.CommentID = 92
+	second := recorder.recordForTenantWithReport(secondEvent, openReviewTenant, "open-review", &report)
+	if second.status != http.StatusAccepted {
+		t.Fatalf("second outcome = %#v; want accepted for a distinct comment ID", second)
+	}
+	listing, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 2 || listing.Entries[0].ID == listing.Entries[1].ID {
+		t.Fatalf("entries = %#v; want two distinct entries", listing.Entries)
+	}
+}
+
 func TestOpenReviewEntryIDIncludesReportIdentity(t *testing.T) {
 	recorder := &evalRecorder{clock: func() time.Time { return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC) }}
 	event := githubCommentEvent{Repository: "org/repo", PRNumber: 7, HeadSHA: "abcdef1234567", CommentID: 91, Author: codeRabbitAuthor, Body: "missed defect", Path: "main.go", Line: 1, HasLocation: true}

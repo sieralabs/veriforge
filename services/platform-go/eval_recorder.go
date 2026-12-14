@@ -458,7 +458,7 @@ func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenan
 	// cap and both create an entry; the second one observes capacity.
 	r.recordMu.Lock()
 	defer r.recordMu.Unlock()
-	if r.store.Exists(entry.ID) || (origin == "open-review" && r.store.Exists(legacyOpenReviewEntryID(event, report, idHeadSHA))) {
+	if r.store.Exists(entry.ID) || (origin == "open-review" && r.legacyOpenReviewEntryExists(event, report, idHeadSHA)) {
 		// File existence alone does not prove the first write's directory
 		// sync completed; acknowledge the redelivery only after the
 		// durability barrier. GitHub does not retry failed deliveries
@@ -537,8 +537,34 @@ func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) 
 // included the admission ID, so recordings replayed after the upgrade do
 // not duplicate candidates recorded under the old identity.
 func legacyOpenReviewEntryID(event githubCommentEvent, report headReport, idHeadSHA string) string {
-	legacyHeadSHA := idHeadSHA + "\x00" + report.jobID + "\x00" + strconv.FormatUint(report.admissionID, 10)
+	return legacyOpenReviewEntryIDForAdmission(event, report, idHeadSHA, report.admissionID)
+}
+
+func legacyOpenReviewEntryIDForAdmission(event githubCommentEvent, report headReport, idHeadSHA string, admissionID uint64) string {
+	legacyHeadSHA := idHeadSHA + "\x00" + report.jobID + "\x00" + strconv.FormatUint(admissionID, 10)
 	return eval.EntryID(event.Repository, legacyHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
+}
+
+// legacyOpenReviewEntryExists checks the exact old-format IDs for every
+// sequential admission this lifecycle can have assigned. Admission IDs are
+// dense sequential integers, so this avoids fuzzy content matching: two distinct
+// GitHub comment IDs remain distinct even when their text and location are
+// identical, while admission-zero and earlier-admission replays still dedupe.
+func (r *evalRecorder) legacyOpenReviewEntryExists(event githubCommentEvent, report headReport, idHeadSHA string) bool {
+	upper := report.admissionID
+	if r.orchestrator != nil {
+		if lifecycleUpper := r.orchestrator.admissionUpperBound(); lifecycleUpper > upper {
+			upper = lifecycleUpper
+		}
+	}
+	for admissionID := uint64(0); ; admissionID++ {
+		if r.store.Exists(legacyOpenReviewEntryIDForAdmission(event, report, idHeadSHA, admissionID)) {
+			return true
+		}
+		if admissionID == upper {
+			return false
+		}
+	}
 }
 
 func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language, source string) (eval.Entry, error) {

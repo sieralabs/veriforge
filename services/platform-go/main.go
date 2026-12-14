@@ -917,6 +917,15 @@ func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Au
 	return resultFor(r), nil
 }
 
+func (o *Orchestrator) admissionUpperBound() uint64 {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	if o.nextAdmission == 0 {
+		return 0
+	}
+	return o.nextAdmission - 1
+}
+
 func (o *Orchestrator) reserveAdmissionID(next uint64) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
