@@ -756,6 +756,9 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 		if len(body) > maxMissedAdjudicationFile {
 			return errors.New("missed findings adjudication file exceeds maximum size")
 		}
+		if existing, err := os.ReadFile(target); err == nil && string(existing) == string(body) {
+			continue
+		}
 		if err := writeOpenRecordingBytesAtomic(target, body); err != nil {
 			return err
 		}
@@ -1472,6 +1475,14 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 			return entry.ID, true, nil
 		}
 		sourceEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}
+		if s.recorder != nil {
+			if sourceRecord, exists, snapshotErr := s.recorder.snapshot(sourceJob); snapshotErr == nil && exists {
+				sourceReport := headReport{jobID: sourceJob, admissionID: sourceRecord.AdmissionID}
+				if legacyOpenReviewEntryID(sourceEvent, sourceReport, raw.CommitSHA) == entry.ID {
+					return entry.ID, true, nil
+				}
+			}
+		}
 		for admissionID := uint64(0); ; admissionID++ {
 			if legacyOpenReviewEntryIDForAdmission(sourceEvent, headReport{jobID: sourceJob}, raw.CommitSHA, admissionID) == entry.ID {
 				return entry.ID, true, nil

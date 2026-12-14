@@ -220,6 +220,7 @@ type MissedPageState = {
   auth: MissedAuth
   busy: boolean
   pendingActions: Set<string>
+  actionErrors: Map<string, string>
   message?: string
   query?: string
 }
@@ -257,6 +258,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
       btn.disabled = disabled || state.busy || !state.live || state.pendingActions.has(actionKey)
       btn.addEventListener('click', () => {
         if (state.pendingActions.has(actionKey)) return
+        state.actionErrors.delete(actionKey)
         state.pendingActions.add(actionKey)
         actions.querySelectorAll('button').forEach((button) => { button.disabled = true })
         void run()
@@ -266,13 +268,15 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             // generation change; never apply an older job's result there.
             if (state.comparison.job_id !== actionJobId) return
             apply?.(result)
-            state.message = undefined
+            state.actionErrors.delete(actionKey)
+            if (state.actionErrors.size === 0) state.message = undefined
             paint()
           })
           .catch((error: unknown) => {
             const stillSelected = state.comparison.job_id === actionJobId || state.comparison.items.some((entry) => entry.id === item.id)
             if (renderGeneration === getGeneration() && stillSelected) {
-              state.message = error instanceof Error ? error.message : 'The action could not be completed.'
+              state.actionErrors.set(actionKey, error instanceof Error ? error.message : 'The action could not be completed.')
+              paint()
             }
           })
           .finally(() => {
@@ -319,6 +323,7 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
     summary.append(el('p', `Partial comparison: the model review status is ${model} and the CodeRabbit fetch status is ${comparator}. Counts may be incomplete until both succeed.`, 'muted'))
   }
   if (state.message) summary.append(el('p', state.message, 'muted'))
+  state.actionErrors.forEach((message) => summary.append(el('p', message, 'muted')))
   const list = el('section', undefined, 'panel')
   list.append(el('h2', 'Findings'))
   const items = el('div', undefined, 'finding-list')
@@ -358,7 +363,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   main.append(header, formCard, output)
   root.replaceChildren(main)
 
-  const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false, pendingActions: new Set<string>() }
+  const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false, pendingActions: new Set<string>(), actionErrors: new Map<string, string>() }
   let requestGeneration = 0
   let readSequence = 0
   const getGeneration = (): number => requestGeneration
@@ -422,6 +427,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     state.auth = { token, tenant }
     if (!token) {
       state.busy = false
+      state.actionErrors.clear()
       state.live = false
       state.comparison = demoMissedComparison
       state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'
@@ -435,6 +441,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     })
     state.busy = true
     state.message = undefined
+    state.actionErrors.clear()
     state.query = query
     const loading = el('section', undefined, 'panel')
     loading.append(el('h2', 'Loading comparison…'))

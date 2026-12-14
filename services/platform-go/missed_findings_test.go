@@ -1046,6 +1046,43 @@ func TestMissedLegacyLookupFallsBackAcrossRecordingJobs(t *testing.T) {
 	if gotID, found, legacyErr := svc.findLegacyExportEntryID(recordB, duplicate); legacyErr != nil || found || gotID != "" {
 		t.Fatalf("duplicate comment adopted the existing entry by text alone: (%q, %v)", gotID, found)
 	}
+	// Derived-range admission ID from the source recording job.
+	derivedRecordingDir := t.TempDir()
+	derivedRecorder, err := newOpenReviewRecorder(derivedRecordingDir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedRecord := recordFor(jobA)
+	derivedAdmission := derivedAdmissionID("legacy-fingerprint", 1)
+	derivedRecord.AdmissionID = derivedAdmission
+	if err := writeOpenRecordingAtomic(filepath.Join(derivedRecordingDir, jobA+".json"), derivedRecord); err != nil {
+		t.Fatal(err)
+	}
+	derivedComparison := buildMissedComparison(derivedRecord, derivedRecord.Findings, nil, time.Now().UTC())
+	derivedItem, ok := findMissedItem(derivedComparison, "coderabbit-77")
+	if !ok {
+		t.Fatal("derived candidate missing")
+	}
+	derivedLegacy, err := builder.buildExportEntry(derivedRecord, derivedItem, "seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedLegacy.Status = eval.StatusCandidate
+	derivedLegacy.ConfirmedAt = nil
+	derivedLegacy.ConfirmedBy = ""
+	derivedLegacy.Origin = "open-review"
+	derivedLegacy.ID = legacyOpenReviewEntryID(legacyEvent, headReport{jobID: jobA, admissionID: derivedAdmission}, headSHA)
+	derivedStore, err := eval.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := derivedStore.Put(derivedLegacy); err != nil {
+		t.Fatal(err)
+	}
+	derivedSvc := &missedService{recorder: derivedRecorder, evalStore: derivedStore, clock: func() time.Time { return time.Now().UTC() }}
+	if gotID, found, legacyErr := derivedSvc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0]); legacyErr != nil || !found || gotID != derivedLegacy.ID {
+		t.Fatalf("derived-admission cross-job lookup = (%q, %v, %v), want the derived entry %s", gotID, found, legacyErr, derivedLegacy.ID)
+	}
 }
 
 func TestMissedStoreShardsBeyondLegacyFileCap(t *testing.T) {
