@@ -117,18 +117,16 @@ curl -s -X POST http://127.0.0.1:8080/v1/open/reviews \
 ```
 
 In the staging Compose topology the dashboard nginx service proxies only
-`/v1/open/*` to the internal platform and appends its peer address to
-`X-Forwarded-For`. The platform trusts that chain only because Compose does
-not host-publish the platform port; it selects the caller from the right side
-of the chain, with `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` identifying any TLS
-proxies in front of the dashboard. Base staging defaults that count to one
-because the loopback-only dashboard is expected to sit behind one host/TLS
-proxy for operator access. The public overlay uses two for the Cloudflare and
-Traefik chain and removes the loopback publication so only one trusted-chain
-contract is active; set the count to the exact trusted hop count and never
-higher, or client-supplied forwarding entries can be trusted. Authenticated
-`/v1/reviews` routes are not proxied by the dashboard. The static `/review`
-page uses these same-origin routes directly.
+`/v1/open/*` to the internal platform. Operator port `8080` uses the normal
+host-proxy `X-Forwarded-For` chain. Public ingress port `8081` uses the
+Cloudflare edge-authenticated client address plus one canonical trusted ingress
+entry, so the platform can use the same trusted proxy count of one for both
+listeners. The platform trusts that chain only because Compose does not
+host-publish the platform port; it selects the caller from the right side of
+the chain. Set `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` to the exact trusted hop
+count and never higher, or client-supplied forwarding entries can be trusted.
+Authenticated `/v1/reviews` routes are not proxied by the dashboard. The
+static `/review` page uses these same-origin routes directly.
 
 ### SDK and MCP access
 

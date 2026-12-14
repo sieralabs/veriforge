@@ -40,7 +40,7 @@ services:
       VERIFORGE_OPEN_PREPARATION_CONCURRENCY: "${VERIFORGE_OPEN_PREPARATION_CONCURRENCY:-4}"
       VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR: "true"
       # The loopback-only dashboard is expected behind one trusted host/TLS
-      # proxy for operator access. Set this to the exact trusted hop count;
+      # proxy for public access. Set this to the exact trusted hop count;
       # a higher value can trust client-supplied forwarding entries.
       VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-1}"
     volumes:

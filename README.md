@@ -180,8 +180,11 @@ chain assumed by open-review rate limiting; keep those ranges synchronized
 with Cloudflare's published list. The dashboard rebuilds the public forwarding
 chain from Cloudflare's edge-controlled `CF-Connecting-IP` header because this
 Traefik deployment does not trust incoming `X-Forwarded-For` entries. The
-overlay removes the loopback host publication rather than exposing the same
-dashboard through incompatible host-proxy and Cloudflare trusted chains:
+dashboard uses separate listeners: port `8080` remains the loopback operator
+entry with the normal host-proxy chain, while Traefik uses port `8081`, which
+canonicalizes the public chain to the real client plus one trusted ingress
+entry. Platform trusted-proxy configuration therefore does not change when the
+overlay is applied or removed:
 
 ```bash
 sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d --build
@@ -207,15 +210,13 @@ sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.stag
 ```
 
 Put TLS and any reverse proxy in front of the dashboard before exposing
-staging beyond the local host. The base staging default
-`VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=1` matches exactly one trusted host/TLS
-proxy; the public overlay uses `2` for the Cloudflare and Traefik chain and
-removes the loopback publication so only one trusted-chain contract is active.
-Applying or removing the overlay can recreate the platform because that value
-is container configuration; do it while the review queue is idle. The host/TLS
-proxy must replace a client-supplied `X-Forwarded-For` header with the client
-address or append the client address to it; it must not forward a
-client-supplied value unchanged.
+staging beyond the local host. The staging default
+`VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=1` matches exactly one trusted forwarding
+entry. The same count fits both dashboard listeners: port `8080` uses the
+normal host-proxy chain, while public port `8081` canonicalizes Cloudflare and
+Traefik into one trusted ingress entry. The host/TLS proxy must replace a
+client-supplied `X-Forwarded-For` header with the client address or append the
+client address to it; it must not forward a client-supplied value unchanged.
 
 ## Example: a review from submit to completion
 
