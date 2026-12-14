@@ -189,6 +189,11 @@ still caught.
 2026-12-14 07:17 WIB — [stack] — open review recording PR absorbed cancellation-durability, retained-content, waiter-cap, and admission-marker fixes — merge conflict resolution validated.
 2026-12-14 07:18 WIB — [stack] — SDK and MCP PR absorbed cancellation-durability, retained-content, waiter-cap, and recording admission fixes — merge conflict resolution validated.
 2026-12-14 07:24 WIB — [review-fix] — public retained-content pressure now prefers public eviction, reserves authenticated byte headroom, and cloned diff paths no longer retain whole input diffs — Go vet and race validation passed.
+2026-12-14 07:19 WIB — [fix] — Hardened open review input contracts, diff parsing, preparation cancellation, and omission reporting for PR #59 — go race tests and contract tests passed.
 2026-12-14 07:26 WIB — [stack] — public review page PR absorbed authenticated byte-headroom, public-eviction, and diff-backing fixes — merge conflict resolution validated.
 2026-12-14 07:28 WIB — [stack] — open review recording PR absorbed authenticated byte-headroom, public-eviction, and diff-backing fixes — merge conflict resolution validated.
 2026-12-14 07:29 WIB — [stack] — SDK and MCP PR absorbed authenticated byte-headroom, public-eviction, diff-backing, and recording admission fixes — merge conflict resolution validated.
+2026-12-14 07:32 WIB — [review-fix] — dashboard development proxy configuration now honors Vite environment files while preserving process-environment precedence — dashboard tests and build passed.
+2026-12-14 07:36 WIB — [stack] — public review page PR absorbed open review preparation and contract hardening — merge conflict resolution validated.
+2026-12-14 07:20 WIB — [stack] — open review recording PR absorbed dashboard proxy, preparation, and contract hardening — merge conflict resolution validated.
+2026-12-14 07:21 WIB — [stack] — SDK and MCP PR absorbed dashboard proxy, preparation, and contract hardening — merge conflict resolution validated.
