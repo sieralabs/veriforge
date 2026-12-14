@@ -87,7 +87,13 @@ By default the POST waits up to ten minutes for a terminal result
 (`VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT`, capped at fifteen minutes; a request
 `wait_seconds` can lower the configured wait up to the request schema maximum). Set `"wait":false` to receive `202 Accepted`
 immediately and poll `GET /v1/open/reviews/{job_id}`. A timeout or explicit
-non-waiting submission also returns `202` with the poll location. When durable open-review recording is enabled, polling can still return a terminal recorded result after the in-memory lifecycle entry is evicted. Responses
+non-waiting submission also returns `202` with the poll location. Requests
+that enter through the public Cloudflare listener always use this pollable
+non-waiting behavior after preparation so the edge cannot time out before the
+caller receives a job ID; operator and direct deployments keep the synchronous
+wait behavior. When durable open-review recording is enabled, polling can
+still return a terminal recorded result after the in-memory lifecycle entry is
+evicted. Responses
 follow `contracts/open-review-result.schema.json` and include `findings`,
 `model_status`, repository/pull-request metadata, truncation metadata, and
 rate-limit metadata.
@@ -123,16 +129,19 @@ curl -s -X POST http://127.0.0.1:8080/v1/open/reviews \
 ```
 
 In the staging Compose topology the dashboard nginx service proxies only
-`/v1/open/*` to the internal platform and appends its peer address to
-`X-Forwarded-For`. The platform trusts that chain only because Compose does
-not host-publish the platform port; it selects the caller from the right side
-of the chain, with `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` identifying any TLS
-proxies in front of the dashboard. Staging defaults that count to one because
-the loopback-only dashboard is expected to sit behind one host/TLS proxy for
-public access; set it to the exact trusted hop count and never higher, or
-client-supplied forwarding entries can be trusted. Authenticated `/v1/reviews`
-routes are not proxied by the dashboard. The static `/review` page uses these
-same-origin routes directly.
+`/v1/open/*` to the internal platform. Operator port `8080` uses the normal
+host-proxy `X-Forwarded-For` chain. Public ingress port `8081` uses the
+Cloudflare edge-authenticated client address plus one canonical trusted ingress
+entry, so the platform can use the same trusted proxy count of one for both
+listeners. Port `8081` also marks requests as public ingress; the platform
+then returns pollable non-waiting submissions instead of holding them open
+beyond Cloudflare's edge timeout. The platform trusts that chain only because
+Compose does not
+host-publish the platform port; it selects the caller from the right side of
+the chain. Set `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` to the exact trusted hop
+count and never higher, or client-supplied forwarding entries can be trusted.
+Authenticated `/v1/reviews` routes are not proxied by the dashboard. The
+static `/review` page uses these same-origin routes directly.
 
 ### SDK and MCP access
 

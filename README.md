@@ -166,8 +166,32 @@ npm run dev
 ### Docker staging
 
 The staging bundle in `docker-compose.staging.yml` builds all four services.
-Only the dashboard is published, on loopback (`127.0.0.1:8088` by default);
-platform, AI, and security stay on internal Compose networks.
+Only the dashboard has a host port, bound to loopback (`127.0.0.1:8088` by
+default); platform, AI, and security stay on internal Compose networks.
+Loopback-only staging therefore does not depend on the droplet's public
+ingress network.
+
+On the staging droplet, add `docker-compose.public.yml` as a second Compose
+file. The overlay joins the dashboard to the external `coolify` network and
+adds the Traefik labels that serve `https://veriforge.sieralabs.com` with a
+Let's Encrypt certificate. Traefik also allows only Cloudflare edge source
+ranges on this route, so direct origin requests cannot bypass the forwarding
+chain assumed by open-review rate limiting; keep those ranges synchronized
+with Cloudflare's published list. The dashboard rebuilds the public forwarding
+chain from Cloudflare's edge-controlled `CF-Connecting-IP` header because this
+Traefik deployment does not trust incoming `X-Forwarded-For` entries. The
+dashboard uses separate listeners: port `8080` remains the loopback operator
+entry with the normal host-proxy chain, while Traefik uses port `8081`, which
+canonicalizes the public chain to the real client plus one trusted ingress
+entry. Platform trusted-proxy configuration therefore does not change when the
+overlay is applied or removed. The public listener also marks its requests so
+the platform returns pollable non-waiting submissions; callers always receive
+a job ID and poll status instead of holding the request open beyond
+Cloudflare's edge timeout:
+
+```bash
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d --build
+```
 
 Provision the required secrets in a root-owned, mode-`0600` file outside the
 repository (the full procedure is in
@@ -190,13 +214,15 @@ sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.stag
 
 Put TLS and any reverse proxy in front of the dashboard before exposing
 staging beyond the local host. The staging default
-`VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=1` matches exactly one trusted proxy that
-forwards the client address; set it to the real trusted hop count, never
-higher, when the ingress topology differs. The first trusted edge proxy may
-replace a client-supplied `X-Forwarded-For` chain with the immediate client
-address; every downstream trusted proxy must preserve the received chain and
-append its immediate client address. A downstream proxy must not replace the
-chain, or public clients would share the proxy rate-limit bucket.
+`VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=1` matches exactly one trusted forwarding
+entry. The same count fits both dashboard listeners: port `8080` uses the
+normal host-proxy chain, while public port `8081` canonicalizes Cloudflare and
+Traefik into one trusted ingress entry. Set the count to the real trusted hop
+count, never higher, when the ingress topology differs. The first trusted edge
+proxy may replace a client-supplied `X-Forwarded-For` chain with the immediate
+client address; every downstream trusted proxy must preserve the received chain
+and append its immediate client address. A downstream proxy must not replace
+the chain, or public clients would share the proxy rate-limit bucket.
 
 ## Example: a review from submit to completion
 
@@ -322,7 +348,8 @@ services/ai-python/        Python analyze service, pipeline, model adapter
 services/security-rust/    Rust security gateway (validate, scan, admin tokens)
 services/sandbox-boundary/ Rust sandbox-boundary crate (workspace member)
 tests/                     Contract fixtures and integration tests
-docker-compose.staging.yml Staging stack (dashboard on 127.0.0.1:8088 only)
+docker-compose.staging.yml Loopback-only staging stack
+docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 ```
 
 ## Limitations
