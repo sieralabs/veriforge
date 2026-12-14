@@ -1153,3 +1153,14 @@ func TestDiffContentsBoundsAggregateReconstructionWork(t *testing.T) {
 		t.Fatalf("aggregate reconstruction budget was not enforced: truncated=%v warnings=%#v", truncated, warnings)
 	}
 }
+
+func TestDiffContentsMarksMixedOutOfWindowPatchTruncated(t *testing.T) {
+	diff := "--- a/mixed.go\n+++ b/mixed.go\n@@ -0,0 +1 @@\n+early\n@@ -0,0 +999999999,1 @@\n+late\n"
+	contents, warnings, truncated := diffContents(parseUnifiedDiff(diff))
+	if len(contents) != 1 || !truncated {
+		t.Fatalf("mixed out-of-window patch was not marked truncated: contents=%#v truncated=%v", contents, truncated)
+	}
+	if len(warnings) == 0 {
+		t.Fatal("mixed out-of-window truncation warning missing")
+	}
+}

@@ -772,8 +772,10 @@ func postimageContentWithinLineBudget(file diffFile, maxLines int) (string, int,
 	}
 	lines := make(map[int]string)
 	maxLine := 0
+	skippedOutOfWindow := false
 	for _, hunk := range file.hunks {
 		if !hunkWithinReconstructionWindow(hunk) {
+			skippedOutOfWindow = true
 			continue
 		}
 		lineNumber := hunk.newStart
@@ -806,7 +808,7 @@ func postimageContentWithinLineBudget(file diffFile, maxLines int) (string, int,
 		builder.WriteString(lines[lineNumber])
 		builder.WriteByte('\n')
 	}
-	return builder.String(), limit, availableLines > limit
+	return builder.String(), limit, skippedOutOfWindow || availableLines > limit
 }
 
 type reconstructedDiffContents struct {
