@@ -642,6 +642,31 @@ func TestFindingCoversExactDoesNotUseSuffixForPinnedReports(t *testing.T) {
 	}
 }
 
+func TestOpenReviewDerivedAdmissionDoesNotScanAsSequential(t *testing.T) {
+	derived := derivedAdmissionID("legacy-fingerprint", 1)
+	if got := sequentialLegacyAdmissionUpper(derived, 3); got != 3 {
+		t.Fatalf("derived upper = %d; want lifecycle sequential upper 3", got)
+	}
+	if got := sequentialLegacyAdmissionUpper(derived, 0); got != 0 {
+		t.Fatalf("derived-only upper = %d; want zero", got)
+	}
+
+	dir := t.TempDir()
+	store, err := eval.NewStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := &evalRecorder{store: store, authors: map[string]bool{codeRabbitAuthor: true}, clock: func() time.Time {
+		return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	}}
+	event := githubCommentEvent{Repository: "org/repo", PRNumber: 7, HeadSHA: "abcdef1234567", CommentID: 91, Author: codeRabbitAuthor, Body: "The Chdir error is unchecked.", Path: "main.go", Line: 3, HasLocation: true}
+	report := headReport{jobID: "open-same-job", admissionID: derived, repository: "org/repo", commitSHA: "abcdef1234567", status: StateCompleted, modelStatus: "reviewed", contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n"}}}
+	outcome := recorder.recordForTenantWithReport(event, openReviewTenant, "open-review", &report)
+	if outcome.status != http.StatusAccepted {
+		t.Fatalf("outcome = %#v; want accepted derived-admission comment", outcome)
+	}
+}
+
 func TestOpenReviewLegacyEntriesDedupeAcrossAdmissionIdentities(t *testing.T) {
 	for _, legacyAdmission := range []uint64{0, 11} {
 		t.Run(fmt.Sprintf("admission-%d", legacyAdmission), func(t *testing.T) {

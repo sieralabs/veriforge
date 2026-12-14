@@ -550,13 +550,26 @@ func legacyOpenReviewEntryIDForAdmission(event githubCommentEvent, report headRe
 // dense sequential integers, so this avoids fuzzy content matching: two distinct
 // GitHub comment IDs remain distinct even when their text and location are
 // identical, while admission-zero and earlier-admission replays still dedupe.
-func (r *evalRecorder) legacyOpenReviewEntryExists(event githubCommentEvent, report headReport, idHeadSHA string) bool {
-	upper := report.admissionID
-	if r.orchestrator != nil {
-		if lifecycleUpper := r.orchestrator.admissionUpperBound(); lifecycleUpper > upper {
-			upper = lifecycleUpper
-		}
+func sequentialLegacyAdmissionUpper(reportAdmissionID, lifecycleUpper uint64) uint64 {
+	upper := reportAdmissionID
+	if admissionIDInDerivedRange(upper) {
+		upper = 0
 	}
+	if !admissionIDInDerivedRange(lifecycleUpper) && lifecycleUpper > upper {
+		upper = lifecycleUpper
+	}
+	return upper
+}
+
+func (r *evalRecorder) legacyOpenReviewEntryExists(event githubCommentEvent, report headReport, idHeadSHA string) bool {
+	if admissionIDInDerivedRange(report.admissionID) && r.store.Exists(legacyOpenReviewEntryID(event, report, idHeadSHA)) {
+		return true
+	}
+	lifecycleUpper := uint64(0)
+	if r.orchestrator != nil {
+		lifecycleUpper = r.orchestrator.admissionUpperBound()
+	}
+	upper := sequentialLegacyAdmissionUpper(report.admissionID, lifecycleUpper)
 	for admissionID := uint64(0); ; admissionID++ {
 		if r.store.Exists(legacyOpenReviewEntryIDForAdmission(event, report, idHeadSHA, admissionID)) {
 			return true

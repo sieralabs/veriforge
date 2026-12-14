@@ -668,6 +668,28 @@ func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.
 	t.Fatalf("eval candidate was not recorded after the write failure; fetches=%d", fetches.Load())
 }
 
+func TestOpenReviewLiveEvictionAcknowledgesTerminalArchiveSkip(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	job.admissionID = 11
+	recorder.recordSubmission(input, job, queued)
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(recorder.dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	if !recorder.archiveAckedFor(job.JobID, job.admissionID) {
+		t.Fatal("intentionally evicted terminal archive was not acknowledged")
+	}
+}
+
 func TestOpenReviewEvictionMarkerAppliesOnlyToEvictedAdmission(t *testing.T) {
 	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
 	if err != nil {

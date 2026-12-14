@@ -713,45 +713,66 @@ func (r *openReviewRecorder) updateTerminal(jobID string, create bool, admission
 	return r.updateWithCreate(jobID, create, true, admissionID, mutate)
 }
 
+type openRecordingSkipReason int
+
+const (
+	openRecordingSkipNone openRecordingSkipReason = iota
+	openRecordingSkipNotCreated
+	openRecordingSkipIntentionalEviction
+	openRecordingSkipStaleAdmission
+)
+
 func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respectEviction bool, admissionID uint64, mutate func(*openReviewRecording) error) (bool, error) {
+	exists, _, err := r.updateWithCreateAndSkipReason(jobID, create, respectEviction, admissionID, mutate)
+	return exists, err
+}
+
+func (r *openReviewRecorder) updateTerminalWithSkipReason(jobID string, create bool, admissionID uint64, mutate func(*openReviewRecording) error) (bool, openRecordingSkipReason, error) {
+	return r.updateWithCreateAndSkipReason(jobID, create, true, admissionID, mutate)
+}
+
+func (r *openReviewRecorder) updateWithCreateAndSkipReason(jobID string, create bool, respectEviction bool, admissionID uint64, mutate func(*openReviewRecording) error) (bool, openRecordingSkipReason, error) {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
 	record, exists, err := r.readLocked(jobID)
 	if err != nil {
-		return false, err
+		return false, openRecordingSkipNone, err
 	}
 	if !exists {
 		markerAdmissionID, evicted := r.evictedLocked()[jobID]
-		if !create || (respectEviction && evicted && evictionAppliesToAdmission(markerAdmissionID, admissionID)) {
-			return false, nil
+		if !create {
+			return false, openRecordingSkipNotCreated, nil
 		}
-		if create && admissionID != 0 && r.orchestrator != nil {
+		if respectEviction && evicted && evictionAppliesToAdmission(markerAdmissionID, admissionID) {
+			return false, openRecordingSkipIntentionalEviction, nil
+		}
+		if admissionID != 0 && r.orchestrator != nil {
 			current, currentExists := r.orchestrator.job(scopedJobID(jobID, openReviewTenant))
 			if currentExists && current.admissionID != admissionID {
-				return false, nil
+				return false, openRecordingSkipStaleAdmission, nil
 			}
 		}
 		record = newOpenReviewRecording(jobID, 0, r.clock().UTC())
 		r.clearEvictedLocked(jobID)
 	}
 	if err := mutate(&record); err != nil {
-		return false, err
+		return false, openRecordingSkipNone, err
 	}
 	record.UpdatedAt = r.clock().UTC()
 	fitOpenReviewRecord(&record)
 	path, err := r.path(jobID)
 	if err != nil {
-		return false, err
+		return false, openRecordingSkipNone, err
 	}
 	var previous []byte
 	if exists {
 		previous, err = os.ReadFile(path)
 		if err != nil {
-			return false, fmt.Errorf("read existing open review recording before replacement: %w", err)
+			return false, openRecordingSkipNone, fmt.Errorf("read existing open review recording before replacement: %w", err)
 		}
 	}
 	if err := r.writeRecording(path, record); err != nil {
-		return false, err
+		return false, openRecordingSkipNone, err
 	}
 	if err := r.enforceQuotaLocked(); err != nil {
 		markerAdmissionID, markerExists := r.evictedLocked()[jobID]
@@ -766,9 +787,9 @@ func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respect
 			}
 			_ = syncDirectory(r.dir)
 		}
-		return true, err
+		return true, openRecordingSkipNone, err
 	}
-	return true, nil
+	return true, openRecordingSkipNone, nil
 }
 
 func recordingTerminal(status JobState) bool {
@@ -1286,7 +1307,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	// snapshot, so the first terminal update may create the record. Retries are
 	// different: once their original record was evicted, recreating it would
 	// lose the admitted input metadata and can displace newer recordings.
-	exists, err := r.updateTerminal(job.JobID, create, job.admissionID, mutate)
+	exists, skipReason, err := r.updateTerminalWithSkipReason(job.JobID, create, job.admissionID, mutate)
 	if errors.Is(err, errStaleOpenRecordingRun) {
 		r.clearTerminalRetries(job)
 		return
@@ -1297,6 +1318,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		return
 	}
 	if !exists {
+		if skipReason == openRecordingSkipIntentionalEviction {
+			r.markArchiveAcked(job.JobID, job.admissionID)
+		}
 		return
 	}
 	r.markArchiveAcked(job.JobID, job.admissionID)
