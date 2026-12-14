@@ -160,3 +160,6 @@ still caught.
 2026-12-14 07:02 WIB — [review-fix] — open review recording now scopes eviction markers and exact eval reports by admission, retries captured eval writes after lifecycle eviction, retains unconfirmed terminal notifications, documents status fallback, and isolates handler test recordings — Go vet and race validation passed.
 2026-12-14 07:05 WIB — [review-fix] — stale open review admissions can no longer recreate or clear newer replacement eviction markers — focused regression and Go race validation passed.
 2026-12-14 07:08 WIB — [review-fix] — admission recovery now reserves identifiers recorded in eviction markers so fresh post-restart reviews are not blocked by stale markers — focused regression and Go race validation passed.
+2026-12-14 07:13 WIB — [review-fix] — open admission now confirms uncertain cancellations before replay, bounds aggregate retained review bytes, and caps synchronous waiters per job — Go vet, race, and focused regression validation passed.
+2026-12-14 07:15 WIB — [stack] — public review page PR absorbed cancellation-durability, retained-content, and waiter-cap fixes — merge conflict resolution validated.
+2026-12-14 07:17 WIB — [stack] — open review recording PR absorbed cancellation-durability, retained-content, waiter-cap, and admission-marker fixes — merge conflict resolution validated.

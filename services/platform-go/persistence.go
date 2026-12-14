@@ -782,6 +782,7 @@ func (o *Orchestrator) evictableMemoryRecord(r *reviewRecord) bool {
 
 func (o *Orchestrator) removeRecordLocked(id string, r *reviewRecord) {
 	o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
+	o.retainedContentBytes -= reviewJobRetainedBytes(r.job)
 	delete(o.jobs, id)
 	delete(o.owners, id)
 	for key, mappedID := range o.idempotency {
@@ -862,20 +863,47 @@ func (o *Orchestrator) publicOpenReviewCountLocked() int {
 	return count
 }
 
-func (o *Orchestrator) admissionCapacityLocked(tenant, jobID string) error {
+func reviewJobRetainedBytes(job ReviewJob) int64 {
+	total := int64(len(job.JobID) + len(job.Repository) + len(job.CommitSHA) + len(job.Mode))
+	for _, file := range job.Files {
+		total += int64(len(file))
+	}
+	for _, item := range job.Contents {
+		total += int64(len(item.Path) + len(item.Content))
+	}
+	return total
+}
+
+func (o *Orchestrator) recomputeRetainedContentBytesLocked() {
+	var total int64
+	for _, r := range o.jobs {
+		total += reviewJobRetainedBytes(r.job)
+	}
+	o.retainedContentBytes = total
+}
+
+func (o *Orchestrator) contentCapacityExceededLocked(job ReviewJob) bool {
+	limit := o.maxRetainedContentBytes
+	if limit < 1 {
+		limit = defaultMaxRetainedContentBytes
+	}
+	return o.retainedContentBytes+reviewJobRetainedBytes(job) > limit
+}
+
+func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob) error {
 	totalLimit := o.memoryMaxJobs
 	if o.store != nil {
 		totalLimit = o.store.options.MaxJobs
 	}
-	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(jobID, openReviewJobPrefix)
+	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(job.JobID, openReviewJobPrefix)
 	if !publicAdmission {
 		if o.store != nil {
-			if len(o.jobs) >= totalLimit {
+			if len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job) {
 				return errLifecycleCapacity
 			}
 			return nil
 		}
-		for len(o.jobs) >= totalLimit {
+		for len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job) {
 			if !o.evictOldestTerminalLocked(false) {
 				return errLifecycleCapacity
 			}
@@ -884,13 +912,18 @@ func (o *Orchestrator) admissionCapacityLocked(tenant, jobID string) error {
 	}
 	publicLimit := totalLimit - openReservedAuthenticatedJobs(totalLimit)
 	if o.store != nil {
-		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit {
+		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit || o.contentCapacityExceededLocked(job) {
 			return errLifecycleCapacity
 		}
 		return nil
 	}
 	for len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit {
 		if !o.evictOldestTerminalLocked(true) {
+			return errLifecycleCapacity
+		}
+	}
+	for o.contentCapacityExceededLocked(job) {
+		if !o.evictOldestTerminalLocked(false) {
 			return errLifecycleCapacity
 		}
 	}
@@ -998,11 +1031,12 @@ func (o *Orchestrator) SnapshotIDs() []string {
 }
 
 type orchestratorState struct {
-	jobs                map[string]*reviewRecord
-	idempotency, owners map[string]string
-	nextGeneration      uint64
-	nextAdmission       uint64
-	persistenceDirty    bool
+	jobs                 map[string]*reviewRecord
+	idempotency, owners  map[string]string
+	nextGeneration       uint64
+	nextAdmission        uint64
+	persistenceDirty     bool
+	retainedContentBytes int64
 }
 
 func cloneRecord(r *reviewRecord) *reviewRecord {
@@ -1024,7 +1058,7 @@ func cloneMap(in map[string]string) map[string]string {
 	return out
 }
 func (o *Orchestrator) captureState() orchestratorState {
-	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, nextAdmission: o.nextAdmission, persistenceDirty: o.persistenceDirty}
+	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, nextAdmission: o.nextAdmission, persistenceDirty: o.persistenceDirty, retainedContentBytes: o.retainedContentBytes}
 	for id, r := range o.jobs {
 		st.jobs[id] = cloneRecord(r)
 	}
@@ -1037,6 +1071,7 @@ func (o *Orchestrator) restoreState(st orchestratorState) {
 	o.nextGeneration = st.nextGeneration
 	o.nextAdmission = st.nextAdmission
 	o.persistenceDirty = st.persistenceDirty
+	o.retainedContentBytes = st.retainedContentBytes
 }
 func maxGeneration(a, b uint64) uint64 {
 	if a > b {

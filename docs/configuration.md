@@ -46,6 +46,7 @@ internal networks.
 | `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` | No | `100` | Admitted submissions per tenant for the life of the process; completion, cancellation, and retention cleanup do not return quota, and the count restarts at zero on process restart (the 101st submission at the default returns 403 until restart) |
 | `VERIFORGE_PLATFORM_STATE_PATH` | No | unset | Private JSON snapshot path for durable lifecycle state |
 | `VERIFORGE_PLATFORM_MAX_JOBS` | No | `1000` | Retained records when durable state is enabled; at the cap, new submissions return `409 lifecycle_capacity_exceeded` — raise this or set a positive retention |
+| `VERIFORGE_PLATFORM_MAX_CONTENT_BYTES` | No | `134217728` | Aggregate byte cap for retained review source excerpts and metadata in process memory; memory-backed admission evicts terminal records under pressure, while durable admission rejects new work at the cap |
 | `VERIFORGE_PLATFORM_RETENTION` | No | `0` (disabled) | Retention for completed/cancelled records, e.g. `24h`; only applies when durable state (`VERIFORGE_PLATFORM_STATE_PATH`) is enabled, otherwise the in-memory 30-minute retention stays in effect; the default `0` never removes records, so they accumulate toward `VERIFORGE_PLATFORM_MAX_JOBS`; a positive retention removes only completed, cancelled, and exhausted-failed records after their cutoff |
 | `VERIFORGE_AI_ANALYZE_URL` | No | `http://ai:8090/v1/analyze` | AI analyze endpoint used by the worker |
 | `VERIFORGE_AI_ANALYZE_TIMEOUT` | No | derived (690s at defaults) | End-to-end analyze deadline, e.g. `90s` |
@@ -80,7 +81,7 @@ Each submitted open review is atomically rewritten as one `open-<job>.json` reco
 
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
 jobs are retained for 30 minutes after their last update, capped at 10,000
-entries; under capacity pressure a new admission can evict a terminal record
+entries; under count or retained-content capacity pressure a new admission can evict a terminal record
 before its 30 minutes are up. With a state path, writes use a `0600` temporary file with atomic
 replacement, running jobs are re-queued on restart, and generation tokens
 reject stale workers. The platform has no host/bind setting: it listens on all
