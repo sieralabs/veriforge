@@ -3,7 +3,7 @@ const MAX_SERVER_WAIT_SECONDS = 900;
 const SUBMISSION_TIMEOUT_MARGIN_MS = 120_000;
 const MAX_NATIVE_FETCH_WAIT_SECONDS = 240;
 const POLL_INTERVAL_MS = 3_000;
-const pullRequestUrlPattern = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/[1-9][0-9]*$/;
+const pullRequestUrlPattern = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/[1-9][0-9]*\/?$/;
 const openJobPattern = /^open-[0-9a-f]{24}$/;
 
 export type ReviewMode = "review" | "security" | "qa";

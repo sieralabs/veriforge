@@ -64,6 +64,16 @@ test("pull request submission posts the open API body without credentials", asyn
   });
 });
 
+test("pull request submission accepts the API trailing-slash URL form", async () => {
+  const { fetchMock, calls } = mockFetch(resultPayload());
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
+
+  await client.submitPullRequestReview("https://github.com/octo/repo/pull/7/", { wait: false });
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)).pull_request_url, "https://github.com/octo/repo/pull/7/");
+});
+
 test("diff submission posts the unified diff", async () => {
   const { fetchMock, calls } = mockFetch(resultPayload(), 202);
   const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
