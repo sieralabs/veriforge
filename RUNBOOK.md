@@ -138,3 +138,4 @@ still caught.
 2026-12-14 07:15 WIB — [stack] — public review page PR absorbed cancellation-durability, retained-content, and waiter-cap fixes — merge conflict resolution validated.
 2026-12-14 07:24 WIB — [review-fix] — public retained-content pressure now prefers public eviction, reserves authenticated byte headroom, and cloned diff paths no longer retain whole input diffs — Go vet and race validation passed.
 2026-12-14 07:26 WIB — [stack] — public review page PR absorbed authenticated byte-headroom, public-eviction, and diff-backing fixes — merge conflict resolution validated.
+2026-12-14 07:32 WIB — [review-fix] — dashboard development proxy configuration now honors Vite environment files while preserving process-environment precedence — dashboard tests and build passed.
