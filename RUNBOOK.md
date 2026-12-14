@@ -129,3 +129,4 @@ still caught.
 2026-12-14 07:22 WIB — [review-fix] — open review metadata warnings are capped within durable snapshot limits — focused regression validation passed.
 2026-12-14 07:23 WIB — [review-fix] — unified diff parsing now preserves filenames ending in spaces — parser regression validation passed.
 2026-12-14 07:54 WIB — [review-fix] — open diff reconstruction now skips out-of-window sparse patches under a bounded work budget and retained-byte accounting includes warning metadata — Go race and contract validation passed.
+2026-12-14 07:56 WIB — [review-fix] — mixed sparse hunks now mark excerpts truncated when out-of-window changes are omitted — Go race validation passed.
