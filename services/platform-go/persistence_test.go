@@ -282,6 +282,70 @@ func TestRetainedContentCapacityEvictsTerminalRecords(t *testing.T) {
 	}
 }
 
+func TestPublicContentPressureEvictsPublicBeforeAuthenticatedResults(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = 400
+	authenticated := testJob()
+	authenticated.Contents = []ReviewContentItem{{Path: "auth.go", Content: strings.Repeat("a", 100)}}
+	if _, _, err := o.Submit(authenticated, "auth-content"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(authenticated.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(authenticated.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	public := testJob()
+	public.JobID = "open-0123456789abcdef01234567"
+	public.Contents = []ReviewContentItem{{Path: "public.go", Content: strings.Repeat("b", 100)}}
+	if _, _, err := o.SubmitOwnedDeterministic(public, "public-content-first", openReviewTenant, openReviewJobMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err = o.ClaimOwned(public.JobID, openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.CompleteOwned(public.JobID, openReviewTenant, token); err != nil {
+		t.Fatal(err)
+	}
+	replacement := public
+	replacement.JobID = "open-123456789abcdef012345678"
+	replacement.Contents = []ReviewContentItem{{Path: "next.go", Content: strings.Repeat("c", 100)}}
+	if _, _, err := o.SubmitOwnedDeterministic(replacement, "public-content-second", openReviewTenant, openReviewJobMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := o.Get(authenticated.JobID); !ok {
+		t.Fatal("public byte pressure evicted the authenticated result")
+	}
+	if _, ok := o.job(scopedJobID(public.JobID, openReviewTenant)); ok {
+		t.Fatal("public byte pressure did not evict the older public result")
+	}
+}
+
+func TestPublicContentCapacityReservesAuthenticatedHeadroom(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = 500
+	public := testJob()
+	public.JobID = "open-0123456789abcdef01234567"
+	public.Contents = []ReviewContentItem{{Path: "public.go", Content: strings.Repeat("a", 360)}}
+	if _, _, err := o.SubmitOwnedDeterministic(public, "public-reserve-first", openReviewTenant, openReviewJobMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+	second := testJob()
+	second.JobID = "open-123456789abcdef012345678"
+	second.Contents = []ReviewContentItem{{Path: "second.go", Content: strings.Repeat("b", 10)}}
+	if _, _, err := o.SubmitOwnedDeterministic(second, "public-reserve-second", openReviewTenant, openReviewJobMetadata{}); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("second public admission error = %v", err)
+	}
+	authenticated := testJob()
+	authenticated.Contents = []ReviewContentItem{{Path: "auth.go", Content: strings.Repeat("c", 10)}}
+	if _, _, err := o.Submit(authenticated, "auth-reserve"); err != nil {
+		t.Fatalf("authenticated admission did not use reserved headroom: %v", err)
+	}
+}
+
 func TestRetainedContentCapacityRejectsWhenNoTerminalRecordCanBeEvicted(t *testing.T) {
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	o.maxRetainedContentBytes = 170
