@@ -331,7 +331,8 @@ services/ai-python/        Python analyze service, pipeline, model adapter
 services/security-rust/    Rust security gateway (validate, scan, admin tokens)
 services/sandbox-boundary/ Rust sandbox-boundary crate (workspace member)
 tests/                     Contract fixtures and integration tests
-docker-compose.staging.yml Loopback-only staging stack\ndocker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
+docker-compose.staging.yml Loopback-only staging stack
+docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 ```
 
 ## Limitations
