@@ -871,10 +871,13 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		if !job.submittedAt.IsZero() {
 			submittedAt = job.submittedAt.UTC()
 		}
-		if record.AdmissionID == 0 {
-			record.AdmissionID = job.admissionID
-		}
-		if !sameOpenRecordingRun(*record, job) {
+		legacyAdmission := record.AdmissionID == 0 && job.admissionID != 0
+		if legacyAdmission {
+			if recordingTerminal(record.Status) && !recordingTerminal(result.Status) {
+				return nil
+			}
+			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+		} else if !sameOpenRecordingRun(*record, job) {
 			if recordingTerminal(record.Status) && !recordingTerminal(result.Status) {
 				return nil
 			}
@@ -1142,8 +1145,17 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	comparatorFetch := openComparatorFetch{}
 	storedComments := []openComparatorComment{}
 	mutate := func(record *openReviewRecording) error {
-		if timing != nil && record.AdmissionID == 0 {
-			record.SubmittedAt = submittedAt
+		legacyAdmission := record.AdmissionID == 0 && job.admissionID != 0
+		if legacyAdmission {
+			pendingRetry := record.ComparatorFetch
+			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+			if pendingRetry.RetryPending {
+				record.ComparatorFetch = pendingRetry
+			}
+		} else {
+			if timing != nil && record.AdmissionID == 0 {
+				record.SubmittedAt = submittedAt
+			}
 		}
 		if !sameOpenRecordingRun(*record, job) {
 			if r.admissionReplaced(job) {

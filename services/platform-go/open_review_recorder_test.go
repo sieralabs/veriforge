@@ -1648,6 +1648,71 @@ func TestOpenReviewTerminalResubmissionStartsNewAdmissionAndRefreshesRecording(t
 	}
 }
 
+func TestOpenReviewLegacyRecordingDoesNotAdoptReplacementRun(t *testing.T) {
+	dir := t.TempDir()
+	input, job, queued := testRecordingInput()
+	job.admissionID = 41
+	oldCompletedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	legacy := openReviewRecording{
+		Version:         openRecordingVersion,
+		JobID:           job.JobID,
+		Status:          StateCompleted,
+		Repository:      input.repository,
+		PullRequest:     job.PullRequest,
+		PullRequestURL:  input.pullRequestURL,
+		CommitSHA:       input.commitSHA,
+		Mode:            input.mode,
+		ModelStatus:     "reviewed",
+		Model:           "legacy-model",
+		Findings:        []ReviewFinding{{Severity: "low", Title: "legacy", Validated: true}},
+		CompletedAt:     &oldCompletedAt,
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+		ComparatorComments: []openComparatorComment{{
+			ID:        1,
+			Author:    "coderabbitai[bot]",
+			Body:      "legacy comparator",
+			CreatedAt: oldCompletedAt,
+		}},
+		SubmittedAt: oldCompletedAt.Add(-time.Minute),
+	}
+	body, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	github := newGitHubOpenClient()
+	comparatorRequests := 0
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		comparatorRequests++
+		body := `[{"id":2,"body":"fresh comparator","path":"main.go","line":9,"diff_hunk":"@@ -1 +1 @@","html_url":"https://github.com/octo/repo/pull/7#discussion_r2","commit_id":"0123456789abcdef0123456789abcdef01234567","created_at":"2026-01-01T01:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	recorder.recordSubmission(input, job, queued)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != 0 || record.Status != StateCompleted || record.CompletedAt == nil || *record.CompletedAt != oldCompletedAt || len(record.ComparatorComments) != 1 || record.ComparatorComments[0].Body != "legacy comparator" {
+		t.Fatalf("queued replacement destroyed the legacy terminal recording: %#v", record)
+	}
+
+	newCompletedAt := oldCompletedAt.Add(time.Hour)
+	job.submittedAt = newCompletedAt.Add(-time.Minute)
+	job.completedAt = newCompletedAt
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "fresh-model", Findings: []ReviewFinding{{Severity: "medium", Title: "fresh", Validated: true}}})
+	record = readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != job.admissionID || record.Model != "fresh-model" || len(record.Findings) != 1 || record.Findings[0].Title != "fresh" || record.CompletedAt == nil || *record.CompletedAt != newCompletedAt {
+		t.Fatalf("legacy terminal data survived the replacement admission: %#v", record)
+	}
+	if comparatorRequests != 1 || len(record.ComparatorComments) != 1 || record.ComparatorComments[0].Body != "fresh comparator" {
+		t.Fatalf("replacement admission reused the legacy comparator result: requests=%d comments=%#v", comparatorRequests, record.ComparatorComments)
+	}
+}
+
 func TestOpenReviewRecordingPreservesTerminalRecordDuringReplacement(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	job.PullRequest = nil
