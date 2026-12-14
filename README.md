@@ -192,9 +192,11 @@ Put TLS and any reverse proxy in front of the dashboard before exposing
 staging beyond the local host. The staging default
 `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=1` matches exactly one trusted proxy that
 forwards the client address; set it to the real trusted hop count, never
-higher, when the ingress topology differs. The host/TLS proxy must replace a
-client-supplied `X-Forwarded-For` header with the client address or append the
-client address to it; it must not forward a client-supplied value unchanged.
+higher, when the ingress topology differs. The first trusted edge proxy may
+replace a client-supplied `X-Forwarded-For` chain with the immediate client
+address; every downstream trusted proxy must preserve the received chain and
+append its immediate client address. A downstream proxy must not replace the
+chain, or public clients would share the proxy rate-limit bucket.
 
 ## Example: a review from submit to completion
 
