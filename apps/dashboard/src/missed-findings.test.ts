@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  loadMissedComparison,
+  missedActionPath,
+  missedComparisonQuery,
+  normalizeMissedComparison,
+  postMissedAdjudication,
+  postMissedExport,
+  type MissedAuth,
+} from './missed-findings'
+
+const auth: MissedAuth = { token: 'owner-token', tenant: 'open' }
+
+const payload = {
+  job_id: 'open-0123456789abcdef01234567',
+  repository: 'org/repo',
+  pull_request: 58,
+  commit_sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  generated_at: '2026-01-01T00:00:00Z',
+  counts: { matched: 1, veriforge_only: 1, coderabbit_only: 1 },
+  items: [
+    { id: 'coderabbit-9', classification: 'coderabbit_only', status: 'candidate', repository: 'org/repo', pull_request: 58, file: 'main.go', line: 40, severity: 'unknown', title: 'Race condition', summary: 'Race condition', same_head: true, similarity: 0 },
+  ],
+}
+
+function jsonResponse(status: number, body: unknown): Response {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
+}
+
+describe('normalizeMissedComparison', () => {
+  it('accepts a well-formed comparison', () => {
+    const comparison = normalizeMissedComparison(payload)
+    expect(comparison.counts.coderabbit_only).toBe(1)
+    expect(comparison.items[0]?.status).toBe('candidate')
+  })
+  it('rejects unknown classifications, statuses, and counts', () => {
+    expect(() => normalizeMissedComparison({ ...payload, items: [{ ...payload.items[0], classification: 'other' }] })).toThrow('classification')
+    expect(() => normalizeMissedComparison({ ...payload, items: [{ ...payload.items[0], status: 'done' }] })).toThrow('status')
+    expect(() => normalizeMissedComparison({ ...payload, counts: { matched: -1, veriforge_only: 0, coderabbit_only: 0 } })).toThrow('matched count')
+  })
+})
+
+describe('missed request helpers', () => {
+  it('builds pull request and job queries', () => {
+    expect(missedComparisonQuery({ repository: 'org/repo', pullRequest: 58 })).toBe('repository=org%2Frepo&pull_request=58')
+    expect(missedComparisonQuery({ jobId: 'open-abc', repository: 'org/repo', pullRequest: 58 })).toBe('job_id=open-abc')
+  })
+  it('encodes action paths', () => {
+    expect(missedActionPath('coderabbit-9', 'export')).toBe('/v1/missed-findings/coderabbit-9/export')
+    expect(missedActionPath('a/b', 'adjudicate')).toBe('/v1/missed-findings/a%2Fb/adjudicate')
+  })
+})
+
+describe('missed API client', () => {
+  it('loads a comparison with bearer and tenant headers', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, payload)) as unknown as typeof fetch
+    const comparison = await loadMissedComparison(fetchImpl, 'repository=org%2Frepo&pull_request=58', auth)
+    expect(comparison.job_id).toBe(payload.job_id)
+    const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/v1/missed-findings?repository=org%2Frepo&pull_request=58')
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer owner-token')
+    expect((init.headers as Record<string, string>)['X-Veriforge-Tenant']).toBe('open')
+  })
+  it('adjudicates and exports with the job id body', async () => {
+    const fetchImpl = vi.fn(async (url: string) =>
+      url.endsWith('/adjudicate')
+        ? jsonResponse(200, { ...payload.items[0], status: 'confirmed' })
+        : jsonResponse(201, { entry_id: 'entry-1', status: 'exported' }),
+    ) as unknown as typeof fetch
+    const item = await postMissedAdjudication(fetchImpl, 'coderabbit-9', 'open-0123456789abcdef01234567', 'confirmed', auth)
+    expect(item.status).toBe('confirmed')
+    const exported = await postMissedExport(fetchImpl, 'coderabbit-9', 'open-0123456789abcdef01234567', auth)
+    expect(exported).toEqual({ entry_id: 'entry-1', status: 'exported' })
+    const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls as [string, RequestInit][]
+    expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', status: 'confirmed' })
+    expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567' })
+  })
+  it('surfaces service error messages', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(403, { error: { message: 'nope' } })) as unknown as typeof fetch
+    await expect(loadMissedComparison(fetchImpl, 'job_id=open-x', auth)).rejects.toThrow('nope')
+  })
+})

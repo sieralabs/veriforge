@@ -538,7 +538,7 @@ func TestFinishListenerObservesRecoveredDirectoryConfirmation(t *testing.T) {
 	}
 }
 
-func TestOpenReviewRecorderPromotesCurrentHeadCodeRabbitComments(t *testing.T) {
+func TestOpenReviewRecorderDoesNotAutoEnterBugBank(t *testing.T) {
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
 	recordingDir := t.TempDir()
@@ -555,11 +555,6 @@ func TestOpenReviewRecorderPromotesCurrentHeadCodeRabbitComments(t *testing.T) {
 	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "muse-ember-1.1"); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VERIFORGE_EVAL_COMPARATOR_AUTHORS", codeRabbitAuthor)
-	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
-	if comparatorRecorder == nil {
-		t.Fatal("eval recorder disabled")
-	}
 
 	github := newGitHubOpenClient()
 	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -573,7 +568,6 @@ func TestOpenReviewRecorderPromotesCurrentHeadCodeRabbitComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder.evalRecorder = comparatorRecorder
 	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "muse-ember-1.1", Findings: []ReviewFinding{}})
 
@@ -585,22 +579,22 @@ func TestOpenReviewRecorderPromotesCurrentHeadCodeRabbitComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Entries) != 1 {
-		t.Fatalf("bug bank entries = %d, want exactly the current-head comment; invalid=%d errors=%v", len(listed.Entries), listed.InvalidFiles, listed.Errors)
+	if len(listed.Entries) != 0 {
+		t.Fatalf("bug bank entries = %d, want none before confirmed export; invalid=%d errors=%v", len(listed.Entries), listed.InvalidFiles, listed.Errors)
 	}
-	entry := listed.Entries[0]
-	if entry.Origin != "open-review" || entry.ComparatorFinding.Line != 3 || entry.VeriforgeReport.ModelStatus != "reviewed" || entry.FileContext.Path != "main.go" {
-		t.Fatalf("unexpected promoted entry: %#v", entry)
+	comparison := missedComparisonForRecorder(t, recorder, job.JobID)
+	if comparison.Counts.CodeRabbitOnly != 2 || comparison.Counts.Matched != 0 {
+		t.Fatalf("missed comparison = %#v, want both recorded comments as candidates", comparison.Counts)
 	}
 }
 
-func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.T) {
+func TestOpenReviewRecorderRefreshUpdatesMissedComparison(t *testing.T) {
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
 	input, job, _ := testRecordingInput()
 	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}}
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
-	if _, _, err := o.SubmitOwnedDeterministic(job, "eval-retry-key", openReviewTenant); err != nil {
+	if _, _, err := o.SubmitOwnedDeterministic(job, "refresh-key", openReviewTenant); err != nil {
 		t.Fatal(err)
 	}
 	claimed, ok := o.claimNextQueued()
@@ -610,64 +604,47 @@ func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.
 	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VERIFORGE_EVAL_COMPARATOR_AUTHORS", codeRabbitAuthor)
-	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
-	if comparatorRecorder == nil {
-		t.Fatal("eval recorder disabled")
-	}
 	var fetches atomic.Int32
 	github := newGitHubOpenClient()
 	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		fetches.Add(1)
-		body := `[{"id":61,"body":"missed current head finding","path":"main.go","line":3,"side":"RIGHT","diff_hunk":"@@ -1,3 +1,3 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		body := `[{"id":61,"body":"unchecked error ignored here","path":"main.go","line":3,"side":"RIGHT","diff_hunk":"@@ -1,3 +1,3 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})
 	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder.evalRecorder = comparatorRecorder
-	recorder.evalRetryDelay = 30 * time.Millisecond
 	o.mu.RLock()
 	admittedJob := reviewJobForRecord(o.jobs[scopedJobID(job.JobID, openReviewTenant)])
 	o.mu.RUnlock()
 	recorder.recordSubmission(input, admittedJob, ReviewResult{JobID: admittedJob.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
-
-	if err := os.RemoveAll(datasetDir); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(datasetDir, []byte("blocking file"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	recorder.recordTerminal(admittedJob, ReviewResult{JobID: admittedJob.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
-	o.mu.Lock()
-	delete(o.jobs, scopedJobID(admittedJob.JobID, openReviewTenant))
-	o.mu.Unlock()
-	time.Sleep(5 * time.Millisecond)
-	if err := os.Remove(datasetDir); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(datasetDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
 
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		store, err := eval.NewStore(datasetDir)
-		if err == nil {
-			listed, err := store.List()
-			if err == nil && len(listed.Entries) == 1 {
-				if fetches.Load() != 1 {
-					t.Fatalf("eval retry refetched comparator comments: %d fetches", fetches.Load())
-				}
-				return
-			}
-		}
-		time.Sleep(5 * time.Millisecond)
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("eval candidate was not recorded after the write failure; fetches=%d", fetches.Load())
+	listed, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Entries) != 0 {
+		t.Fatalf("bug bank entries = %d, want none before confirmed export", len(listed.Entries))
+	}
+	comparison := missedComparisonForRecorder(t, recorder, admittedJob.JobID)
+	if comparison.Counts.CodeRabbitOnly != 1 || comparison.Counts.Matched != 0 {
+		t.Fatalf("initial comparison = %#v, want one missed candidate", comparison.Counts)
+	}
+	recorder.recordTerminal(admittedJob, ReviewResult{JobID: admittedJob.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}}})
+	comparison = missedComparisonForRecorder(t, recorder, admittedJob.JobID)
+	if comparison.Counts.Matched != 1 || comparison.Counts.CodeRabbitOnly != 0 {
+		t.Fatalf("refreshed comparison = %#v, want the covering finding matched without a refetch", comparison.Counts)
+	}
+	if fetches.Load() != 1 {
+		t.Fatalf("comparator fetches = %d, want 1 without a refetch on refresh", fetches.Load())
+	}
 }
-
 func TestOpenReviewLiveEvictionAcknowledgesTerminalArchiveSkip(t *testing.T) {
 	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
 	if err != nil {
@@ -1002,21 +979,6 @@ func TestOpenReviewReportLookupRejectsReplacementAdmission(t *testing.T) {
 	}
 }
 
-func TestOpenReviewRecorderDropsExhaustedEvalRetryKeys(t *testing.T) {
-	input, job, _ := testRecordingInput()
-	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
-	if err != nil {
-		t.Fatal(err)
-	}
-	comment := openComparatorComment{ID: 91, Body: "comment", Path: "main.go", Line: 1, CommitSHA: input.commitSHA, Author: codeRabbitAuthor}
-	key := evalRetryKey(job, comment)
-	recorder.evalRetries[key] = maxOpenEvalWriteRetries
-	recorder.scheduleEvalCandidateRetry(job, headReport{}, githubCommentEvent{}, comment, maxOpenEvalWriteRetries)
-	if _, exists := recorder.evalRetries[key]; exists {
-		t.Fatal("exhausted eval retry key was retained")
-	}
-}
-
 func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) {
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
@@ -1046,11 +1008,6 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 	if err := o.completeClaimedWithModel(claimed, covering, "reviewed", "other-model"); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VERIFORGE_EVAL_COMPARATOR_AUTHORS", codeRabbitAuthor)
-	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
-	if comparatorRecorder == nil {
-		t.Fatal("eval recorder disabled")
-	}
 	github := newGitHubOpenClient()
 	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		body := `[{"id":31,"body":"missed current head finding","path":"main.go","line":3,"side":"RIGHT","diff_hunk":"@@ -1,3 +1,3 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
@@ -1060,7 +1017,6 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder.evalRecorder = comparatorRecorder
 	recorder.recordSubmission(input, exactJob, ReviewResult{JobID: exactJob.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 	recorder.recordTerminal(exactJob, ReviewResult{JobID: exactJob.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
 
@@ -1072,12 +1028,16 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Entries) != 1 || listed.Entries[0].VeriforgeReport.JobID != exactJob.JobID {
-		t.Fatalf("comparison did not use the exact review report: %#v errors=%v", listed.Entries, listed.Errors)
+	if len(listed.Entries) != 0 {
+		t.Fatalf("bug bank entries = %d, want none before confirmed export", len(listed.Entries))
+	}
+	comparison := missedComparisonForRecorder(t, recorder, exactJob.JobID)
+	if comparison.Counts.CodeRabbitOnly != 1 {
+		t.Fatalf("comparison did not use the exact review report: %#v", comparison.Counts)
 	}
 }
 
-func TestOpenReviewRecorderSkipsComparatorCommentsOnOmittedFiles(t *testing.T) {
+func TestOpenReviewRecorderSurfacesOmittedFileCommentAsMissedCandidate(t *testing.T) {
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
 	input, job, _ := testRecordingInput()
@@ -1093,11 +1053,6 @@ func TestOpenReviewRecorderSkipsComparatorCommentsOnOmittedFiles(t *testing.T) {
 	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VERIFORGE_EVAL_COMPARATOR_AUTHORS", codeRabbitAuthor)
-	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
-	if comparatorRecorder == nil {
-		t.Fatal("eval recorder disabled")
-	}
 	github := newGitHubOpenClient()
 	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		body := `[{"id":41,"body":"finding outside the reviewed excerpt","path":"omitted.go","line":2,"side":"RIGHT","diff_hunk":"@@ -1,2 +1,2 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
@@ -1107,7 +1062,6 @@ func TestOpenReviewRecorderSkipsComparatorCommentsOnOmittedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder.evalRecorder = comparatorRecorder
 	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
 
@@ -1120,7 +1074,11 @@ func TestOpenReviewRecorderSkipsComparatorCommentsOnOmittedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(listed.Entries) != 0 {
-		t.Fatalf("comment on an omitted file was promoted: %#v", listed.Entries)
+		t.Fatalf("bug bank entries = %d, want none before confirmed export", len(listed.Entries))
+	}
+	comparison := missedComparisonForRecorder(t, recorder, job.JobID)
+	if comparison.Counts.CodeRabbitOnly != 1 {
+		t.Fatalf("comment on an omitted file did not surface as a missed candidate: %#v", comparison.Counts)
 	}
 }
 
@@ -1484,7 +1442,7 @@ func TestReviewedLineCoveredRejectsOmittedPlaceholderLines(t *testing.T) {
 	}
 }
 
-func TestOpenReviewRecorderSkipsComparatorLineBeyondReviewedExcerpt(t *testing.T) {
+func TestOpenReviewRecorderSurfacesLineBeyondExcerptAsMissedCandidate(t *testing.T) {
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
 	input, job, _ := testRecordingInput()
@@ -1500,11 +1458,6 @@ func TestOpenReviewRecorderSkipsComparatorLineBeyondReviewedExcerpt(t *testing.T
 	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VERIFORGE_EVAL_COMPARATOR_AUTHORS", codeRabbitAuthor)
-	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
-	if comparatorRecorder == nil {
-		t.Fatal("eval recorder disabled")
-	}
 	github := newGitHubOpenClient()
 	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		body := `[{"id":42,"body":"finding beyond the reviewed excerpt","path":"main.go","line":2,"side":"RIGHT","diff_hunk":"@@ -1,2 +1,2 @@","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
@@ -1514,7 +1467,6 @@ func TestOpenReviewRecorderSkipsComparatorLineBeyondReviewedExcerpt(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder.evalRecorder = comparatorRecorder
 	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
 
@@ -1527,7 +1479,11 @@ func TestOpenReviewRecorderSkipsComparatorLineBeyondReviewedExcerpt(t *testing.T
 		t.Fatal(err)
 	}
 	if len(listed.Entries) != 0 {
-		t.Fatalf("comment beyond the reviewed excerpt was promoted: %#v", listed.Entries)
+		t.Fatalf("bug bank entries = %d, want none before confirmed export", len(listed.Entries))
+	}
+	comparison := missedComparisonForRecorder(t, recorder, job.JobID)
+	if comparison.Counts.CodeRabbitOnly != 1 {
+		t.Fatalf("comment beyond the reviewed excerpt did not surface as a missed candidate: %#v", comparison.Counts)
 	}
 }
 
@@ -2209,19 +2165,14 @@ func TestFitOpenReviewRecordDropsComparatorCommentsWithinEncodedBudget(t *testin
 	}
 }
 
-func TestOpenReviewRecoveryPromotesStoredComparatorCommentsWithoutRefetch(t *testing.T) {
+func TestOpenReviewRecoverySurfacesStoredComparatorCommentsWithoutRefetch(t *testing.T) {
 	input, job, _ := testRecordingInput()
 	dir := t.TempDir()
 	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := eval.NewStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
-	recorder.evalRecorder = &evalRecorder{store: store, orchestrator: orchestrator, authors: map[string]bool{codeRabbitAuthor: true}, maxEntries: 10, clock: func() time.Time { return time.Now().UTC() }}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	record := newOpenReviewRecording(job.JobID, 1, now)
 	record.Status = StateCompleted
@@ -2240,21 +2191,11 @@ func TestOpenReviewRecoveryPromotesStoredComparatorCommentsWithoutRefetch(t *tes
 		t.Fatal(err)
 	}
 	recorder.recoverComparatorRetries(orchestrator)
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		listing, err := store.List()
-		if err == nil && len(listing.Entries) == 1 {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	comparison := missedComparisonForRecorder(t, recorder, job.JobID)
+	if comparison.Counts.CodeRabbitOnly != 1 {
+		t.Fatalf("stored comparator comment did not surface as a missed candidate: %#v", comparison.Counts)
 	}
-	listing, err := store.List()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Fatalf("stored comparator comment was not promoted during recovery: %#v", listing.Entries)
 }
-
 func TestOpenReviewTerminalUpdatesExistingRecordingAfterLifecycleEviction(t *testing.T) {
 	input, job, _ := testRecordingInput()
 	dir := t.TempDir()
@@ -2672,21 +2613,15 @@ func TestOpenReviewComparatorComparisonUsesGitLineNumbers(t *testing.T) {
 	if err := o.completeClaimedWithModel(claimed, []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "covered defect", Validated: true}}, "reviewed", "exact-model"); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VERIFORGE_EVAL_COMPARATOR_AUTHORS", codeRabbitAuthor)
-	comparatorRecorder := newEvalRecorderFromEnv(o, "webhook-tenant")
-	if comparatorRecorder == nil {
-		t.Fatal("eval recorder disabled")
-	}
 	github := newGitHubOpenClient()
 	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		body := `[{"id":71,"body":"same statement","path":"main.go","line":2,"side":"RIGHT","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		body := `[{"id":71,"body":"covered defect at this statement","path":"main.go","line":2,"side":"RIGHT","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
 		return openTestResponse(body), nil
 	})
 	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder.evalRecorder = comparatorRecorder
 	o.mu.RLock()
 	admittedJob := reviewJobForRecord(o.jobs[scopedJobID(job.JobID, openReviewTenant)])
 	o.mu.RUnlock()
@@ -2702,7 +2637,11 @@ func TestOpenReviewComparatorComparisonUsesGitLineNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(listed.Entries) != 0 {
-		t.Fatalf("comparator comment covered by the git-numbered model finding was promoted: %#v", listed.Entries)
+		t.Fatalf("bug bank entries = %d, want none for a matched comment", len(listed.Entries))
+	}
+	comparison := missedComparisonForRecorder(t, recorder, admittedJob.JobID)
+	if comparison.Counts.Matched != 1 || comparison.Counts.CodeRabbitOnly != 0 {
+		t.Fatalf("comment covered by the git-numbered model finding was not matched: %#v", comparison.Counts)
 	}
 }
 

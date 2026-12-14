@@ -1093,7 +1093,14 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	if recorder, ok := webhookConfig.Recorder.(*evalRecorder); ok {
 		comparatorRecorder = recorder
 	}
-	openReviews := newOpenReviewService(o, comparatorRecorder)
+	openReviews := newOpenReviewService(o)
+	// Missed-finding reads use the review_read authorization and mutations
+	// use the owner/operator missed_adjudicate authorization, gated like the
+	// other privileged review endpoints. There is no public mutation path.
+	missed := newMissedService(openReviews.recorder, authorizer, missedEvalStore(comparatorRecorder))
+	mux.HandleFunc("GET /v1/missed-findings", missed.listHandler())
+	mux.HandleFunc("POST /v1/missed-findings/{item_id}/adjudicate", missed.adjudicateHandler())
+	mux.HandleFunc("POST /v1/missed-findings/{item_id}/export", missed.exportHandler())
 	mux.HandleFunc("POST /v1/open/reviews", openReviews.submitHandler())
 	mux.HandleFunc("GET /v1/open/reviews/{job_id}", openReviews.statusHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))

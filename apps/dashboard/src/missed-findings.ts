@@ -1,0 +1,342 @@
+export type MissedClassification = 'matched' | 'veriforge_only' | 'coderabbit_only'
+export type MissedStatus = 'candidate' | 'confirmed' | 'false_positive'
+
+export type MissedItem = Readonly<{
+  id: string
+  classification: MissedClassification
+  status?: MissedStatus
+  repository: string
+  pull_request?: number
+  file: string
+  line?: number
+  severity: string
+  title: string
+  summary?: string
+  same_head: boolean
+  similarity: number
+  exported_entry_id?: string
+}>
+
+export type MissedComparison = Readonly<{
+  job_id: string
+  repository: string
+  pull_request?: number
+  pull_request_url?: string
+  commit_sha: string
+  generated_at: string
+  counts: Readonly<{ matched: number; veriforge_only: number; coderabbit_only: number }>
+  items: readonly MissedItem[]
+}>
+
+export type MissedAuth = Readonly<{ token: string; tenant: string }>
+
+const classifications: ReadonlySet<string> = new Set(['matched', 'veriforge_only', 'coderabbit_only'])
+const statuses: ReadonlySet<string> = new Set(['candidate', 'confirmed', 'false_positive'])
+
+function recordOf(value: unknown): Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('The missed-finding service returned an invalid object.')
+  return value as Record<string, unknown>
+}
+function stringOf(value: unknown, field: string): string {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`The missed-finding service returned an invalid ${field}.`)
+  return value
+}
+function optionalStringOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined
+}
+function countOf(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new Error(`The missed-finding service returned an invalid ${field}.`)
+  return value
+}
+
+export function normalizeMissedItem(entry: unknown): MissedItem {
+  const item = recordOf(entry)
+  const classification = stringOf(item.classification, 'classification')
+  if (!classifications.has(classification)) throw new Error('The missed-finding service returned an unknown classification.')
+  const status = optionalStringOf(item.status)
+  if (status !== undefined && !statuses.has(status)) throw new Error('The missed-finding service returned an unknown adjudication status.')
+  if (item.same_head !== undefined && typeof item.same_head !== 'boolean') throw new Error('The missed-finding service returned an invalid same_head flag.')
+  if (item.line !== undefined && (typeof item.line !== 'number' || !Number.isInteger(item.line) || item.line < 1)) throw new Error('The missed-finding service returned an invalid line.')
+  return {
+    id: stringOf(item.id, 'item id'),
+    classification: classification as MissedClassification,
+    status: status as MissedStatus | undefined,
+    repository: stringOf(item.repository, 'repository'),
+    pull_request: typeof item.pull_request === 'number' ? item.pull_request : undefined,
+    file: stringOf(item.file, 'file'),
+    line: item.line as number | undefined,
+    severity: stringOf(item.severity, 'severity'),
+    title: typeof item.title === 'string' ? item.title : '',
+    summary: optionalStringOf(item.summary),
+    same_head: item.same_head === true,
+    similarity: typeof item.similarity === 'number' ? item.similarity : 0,
+    exported_entry_id: optionalStringOf(item.exported_entry_id),
+  }
+}
+
+export function normalizeMissedComparison(value: unknown): MissedComparison {
+  const raw = recordOf(value)
+  const counts = recordOf(raw.counts)
+  const rawItems = raw.items
+  if (!Array.isArray(rawItems)) throw new Error('The missed-finding service returned an invalid item list.')
+  const items = rawItems.map(normalizeMissedItem)
+  return {
+    job_id: stringOf(raw.job_id, 'job id'),
+    repository: stringOf(raw.repository, 'repository'),
+    pull_request: typeof raw.pull_request === 'number' ? raw.pull_request : undefined,
+    pull_request_url: optionalStringOf(raw.pull_request_url),
+    commit_sha: stringOf(raw.commit_sha, 'commit SHA'),
+    generated_at: stringOf(raw.generated_at, 'generated timestamp'),
+    counts: {
+      matched: countOf(counts.matched, 'matched count'),
+      veriforge_only: countOf(counts.veriforge_only, 'veriforge-only count'),
+      coderabbit_only: countOf(counts.coderabbit_only, 'coderabbit-only count'),
+    },
+    items,
+  }
+}
+
+export function missedComparisonQuery(input: Readonly<{ jobId?: string; repository?: string; pullRequest?: number }>): string {
+  const params = new URLSearchParams()
+  if (input.jobId?.trim()) params.set('job_id', input.jobId.trim())
+  else {
+    if (input.repository?.trim()) params.set('repository', input.repository.trim())
+    if (input.pullRequest !== undefined) params.set('pull_request', String(input.pullRequest))
+  }
+  return params.toString()
+}
+
+export function missedActionPath(itemId: string, action: 'adjudicate' | 'export'): string {
+  return `/v1/missed-findings/${encodeURIComponent(itemId)}/${action}`
+}
+
+function missedHeaders(auth: MissedAuth, jsonBody = false): HeadersInit {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    Authorization: `Bearer ${auth.token}`,
+    'X-Veriforge-Tenant': auth.tenant,
+  }
+  if (jsonBody) headers['Content-Type'] = 'application/json'
+  return headers
+}
+
+async function readPayload(response: Response): Promise<unknown> {
+  try { return await response.json() } catch { return undefined }
+}
+
+function serviceError(status: number, payload: unknown): Error {
+  const raw = payload !== null && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : undefined
+  const error = raw?.error !== null && typeof raw?.error === 'object' && !Array.isArray(raw?.error) ? raw.error as Record<string, unknown> : undefined
+  if (typeof error?.message === 'string' && error.message.trim()) return new Error(error.message)
+  if (status === 401 || status === 403) return new Error('Sign-in is required, or this identity cannot access missed findings for that repository.')
+  if (status === 404) return new Error('No recording was found for that pull request.')
+  if (status >= 500) return new Error('The missed-finding service returned an error.')
+  return new Error('The missed-finding request was rejected.')
+}
+
+export async function loadMissedComparison(fetchImpl: typeof fetch, query: string, auth: MissedAuth): Promise<MissedComparison> {
+  let response: Response
+  try { response = await fetchImpl(`/v1/missed-findings?${query}`, { headers: missedHeaders(auth) }) } catch { throw new Error('The missed-finding service could not be reached.') }
+  const payload = await readPayload(response)
+  if (!response.ok) throw serviceError(response.status, payload)
+  return normalizeMissedComparison(payload)
+}
+
+export async function postMissedAdjudication(fetchImpl: typeof fetch, itemId: string, jobId: string, status: MissedStatus, auth: MissedAuth): Promise<MissedItem> {
+  let response: Response
+  try { response = await fetchImpl(missedActionPath(itemId, 'adjudicate'), { method: 'POST', headers: missedHeaders(auth, true), body: JSON.stringify({ job_id: jobId, status }) }) } catch { throw new Error('The missed-finding service could not be reached.') }
+  const payload = await readPayload(response)
+  if (!response.ok) throw serviceError(response.status, payload)
+  return normalizeMissedItem(payload)
+}
+
+export async function postMissedExport(fetchImpl: typeof fetch, itemId: string, jobId: string, auth: MissedAuth): Promise<Readonly<{ entry_id: string; status: string }>> {
+  let response: Response
+  try { response = await fetchImpl(missedActionPath(itemId, 'export'), { method: 'POST', headers: missedHeaders(auth, true), body: JSON.stringify({ job_id: jobId }) }) } catch { throw new Error('The missed-finding service could not be reached.') }
+  const payload = await readPayload(response)
+  if (!response.ok) throw serviceError(response.status, payload)
+  const raw = recordOf(payload)
+  return { entry_id: stringOf(raw.entry_id, 'entry id'), status: optionalStringOf(raw.status) ?? 'exported' }
+}
+
+export const demoMissedComparison: MissedComparison = {
+  job_id: 'open-000000000000000000000000',
+  repository: 'sieralabs/veriforge',
+  pull_request: 58,
+  commit_sha: '0000000000000000000000000000000000000000',
+  generated_at: '2026-01-01T00:00:00Z',
+  counts: { matched: 1, veriforge_only: 1, coderabbit_only: 1 },
+  items: [
+    { id: 'matched-coderabbit-1', classification: 'matched', repository: 'sieralabs/veriforge', pull_request: 58, file: 'services/platform-go/main.go', line: 120, severity: 'high', title: 'Unchecked error return value', summary: 'The error return value is unchecked here', same_head: true, similarity: 0.9 },
+    { id: 'veriforge-2', classification: 'veriforge_only', repository: 'sieralabs/veriforge', pull_request: 58, file: 'docs/configuration.md', line: 11, severity: 'medium', title: 'Invalid freshness value silently disables the check', same_head: false, similarity: 0 },
+    { id: 'coderabbit-3', classification: 'coderabbit_only', status: 'candidate', repository: 'sieralabs/veriforge', pull_request: 58, file: 'docs/api.md', line: 77, severity: 'unknown', title: 'Polling examples omit the failure exit code', summary: 'Polling examples omit the failure exit code', same_head: true, similarity: 0 },
+  ],
+}
+
+export function missedClassificationLabel(classification: MissedClassification): string {
+  if (classification === 'matched') return 'Matched'
+  if (classification === 'veriforge_only') return 'Veriforge only'
+  return 'CodeRabbit only'
+}
+
+export function missedStatusLabel(status: MissedStatus | undefined): string {
+  if (status === 'confirmed') return 'Confirmed'
+  if (status === 'false_positive') return 'False positive'
+  return 'Candidate'
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag)
+  node.textContent = text ?? ''
+  if (className) node.className = className
+  return node
+}
+
+function badge(text: string, className: string): HTMLSpanElement { return el('span', text, `badge ${className}`) }
+
+function shortSha(value: string): string { return value.length > 7 ? value.slice(0, 7) : value }
+
+type MissedPageState = {
+  comparison: MissedComparison
+  live: boolean
+  auth: MissedAuth
+  busy: boolean
+  message?: string
+  query?: string
+}
+
+function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>): HTMLElement {
+  const article = el('article', undefined, 'finding')
+  const top = el('div', undefined, 'finding-header')
+  top.append(el('h3', item.title || item.summary || item.id), badge(missedClassificationLabel(item.classification), `status-${item.classification === 'matched' ? 'completed' : 'queued'}`))
+  const tags = el('div', undefined, 'finding-tags')
+  tags.append(badge(item.severity, `severity-${item.severity}`))
+  if (item.classification === 'coderabbit_only') tags.append(badge(missedStatusLabel(item.status), 'unvalidated'))
+  if (item.exported_entry_id) tags.append(badge('Exported', 'validated'))
+  top.append(tags)
+  article.append(top)
+  article.append(el('p', `${item.file}${item.line ? `:${item.line}` : ''} · ${item.repository}${item.pull_request ? ` · PR #${item.pull_request}` : ''}${item.same_head ? ' · reviewed head' : ''}`, 'code-location'))
+  if (item.summary && item.summary !== item.title) article.append(el('p', item.summary, 'evidence'))
+  if (item.classification === 'coderabbit_only') {
+    const actions = el('div', undefined, 'finding-tags')
+    const makeButton = (label: string, run: () => Promise<void>, disabled: boolean): HTMLButtonElement => {
+      const btn = el('button', label, 'secondary-button') as HTMLButtonElement
+      btn.type = 'button'
+      btn.disabled = disabled || state.busy || !state.live
+      btn.addEventListener('click', () => { void run().then(rerender).catch(() => undefined) })
+      return btn
+    }
+    actions.append(
+      makeButton('Confirm', async () => { await postMissedAdjudication(fetch, item.id, state.comparison.job_id, 'confirmed', state.auth) }, item.status === 'confirmed'),
+      makeButton('False positive', async () => { await postMissedAdjudication(fetch, item.id, state.comparison.job_id, 'false_positive', state.auth) }, item.status === 'false_positive'),
+      makeButton('Export to bug bank', async () => { await postMissedExport(fetch, item.id, state.comparison.job_id, state.auth) }, item.status !== 'confirmed' || Boolean(item.exported_entry_id)),
+    )
+    article.append(actions)
+    if (!state.live) article.append(el('p', 'Demo data: sign in with an owner or operator token to adjudicate.', 'muted'))
+  }
+  return article
+}
+
+function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender: () => Promise<void>): void {
+  const comparison = state.comparison
+  const summary = el('section', undefined, 'panel')
+  summary.append(el('h2', `${comparison.repository}${comparison.pull_request ? ` · PR #${comparison.pull_request}` : ''} · ${shortSha(comparison.commit_sha)}`))
+  const stats = el('div', undefined, 'stats')
+  stats.style.margin = '12px 0 0'
+  ;[['Matched', comparison.counts.matched], ['Veriforge only', comparison.counts.veriforge_only], ['CodeRabbit only', comparison.counts.coderabbit_only]].forEach(([label, value]) => {
+    const stat = el('div', undefined, 'stat')
+    stat.append(el('strong', String(value)), el('span', String(label)))
+    stats.append(stat)
+  })
+  summary.append(stats)
+  if (comparison.pull_request_url) {
+    const link = el('a', 'Open the pull request', 'open-pr-link')
+    link.href = comparison.pull_request_url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    summary.append(link)
+  }
+  if (state.message) summary.append(el('p', state.message, 'muted'))
+  const list = el('section', undefined, 'panel')
+  list.append(el('h2', 'Findings'))
+  const items = el('div', undefined, 'finding-list')
+  if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender)))
+  else items.append(el('p', 'No findings were recorded for this comparison.', 'muted'))
+  list.append(items)
+  rootEl.replaceChildren(summary, list)
+}
+
+export function mountMissedFindingsPage(root: HTMLElement): void {
+  installMissedStyle()
+  const main = el('main', undefined, 'shell missed-page')
+  const header = el('header', undefined, 'page-header')
+  header.append(el('p', 'VERIFORGE / MISSED FINDINGS'), el('h1', 'What did the review miss?'), el('p', 'CodeRabbit-only candidates from recorded pull request reviews. Candidates never enter the bug bank until an owner or operator confirms and exports them.'))
+  const formCard = el('section', undefined, 'panel')
+  const form = el('form', undefined, 'open-review-form') as HTMLFormElement
+  const field = (label: string, type: string, value: string, placeholder: string): HTMLInputElement => {
+    const input = el('input') as HTMLInputElement
+    input.type = type
+    input.value = value
+    input.placeholder = placeholder
+    input.setAttribute('aria-label', label)
+    return input
+  }
+  const repositoryInput = field('Repository', 'text', 'sieralabs/veriforge', 'owner/repo')
+  const prInput = field('Pull request number', 'text', '58', '58')
+  const jobInput = field('Job ID', 'text', '', 'open-… job id (optional, overrides repository)')
+  const tenantInput = field('Tenant', 'text', 'open', 'open')
+  const tokenInput = field('Access token', 'password', '', 'owner or operator bearer token')
+  tokenInput.autocomplete = 'off'
+  const submit = el('button', 'Load comparison', 'primary-button') as HTMLButtonElement
+  submit.type = 'submit'
+  form.append(repositoryInput, prInput, jobInput, tenantInput, tokenInput, submit)
+  formCard.append(form, el('p', 'Reads require a bearer token for the recorded repository. Adjudication and export additionally require the owner or operator role. The token stays in this page memory only.', 'muted'))
+  const output = el('div')
+  main.append(header, formCard, output)
+  root.replaceChildren(main)
+
+  const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false }
+  const rerender = async (): Promise<void> => {
+    if (state.live && state.query) {
+      try { state.comparison = await loadMissedComparison(fetch, state.query, state.auth) } catch { /* keep the last loaded comparison on a refresh failure */ }
+    }
+    renderComparison(output, state, rerender)
+  }
+  renderComparison(output, state, rerender)
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const token = tokenInput.value.trim()
+    const tenant = tenantInput.value.trim() || 'open'
+    state.auth = { token, tenant }
+    if (!token) {
+      state.live = false
+      state.comparison = demoMissedComparison
+      state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'
+      void rerender()
+      return
+    }
+    const prNumber = Number.parseInt(prInput.value.trim(), 10)
+    const query = missedComparisonQuery({
+      jobId: jobInput.value.trim() || undefined,
+      repository: repositoryInput.value.trim(),
+      pullRequest: Number.isInteger(prNumber) && prNumber >= 1 ? prNumber : undefined,
+    })
+    state.busy = true
+    state.message = undefined
+    state.query = query
+    void rerender()
+    void loadMissedComparison(fetch, query, state.auth)
+      .then((comparison) => { state.comparison = comparison; state.live = true })
+      .catch((error: unknown) => { state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
+      .finally(() => { state.busy = false; void rerender() })
+  })
+}
+
+function installMissedStyle(): void {
+  if (document.querySelector('style[data-missed-findings]')) return
+  const style = document.createElement('style')
+  style.dataset.missedFindings = ''
+  style.textContent = '.missed-page .open-review-form{flex-wrap:wrap}.missed-page .open-review-form input{flex:1 1 180px;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:inherit;padding:13px 14px}.missed-page .open-review-form input:focus{border-color:#79d7c5;outline:2px solid #173c3a}'
+  document.head.appendChild(style)
+}

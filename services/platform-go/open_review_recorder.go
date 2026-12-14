@@ -27,7 +27,6 @@ const (
 	maxOpenComparatorPages       = 2
 	maxOpenComparatorRetries     = 1
 	maxOpenTerminalWriteRetries  = 5
-	maxOpenEvalWriteRetries      = 5
 	comparatorFetchSuccess       = "success"
 	comparatorFetchFailed        = "failed"
 	comparatorFetchRateLimited   = "rate_limited"
@@ -90,7 +89,6 @@ type openReviewRecording struct {
 type openReviewRecorder struct {
 	dir                  string
 	github               *githubOpenClient
-	evalRecorder         *evalRecorder
 	clock                func() time.Time
 	comparatorRetryDelay time.Duration
 	maxTotalBytes        int64
@@ -107,9 +105,6 @@ type openReviewRecorder struct {
 	comparatorRetries    map[string]bool
 	comparatorFetchMu    sync.Mutex
 	comparatorFetches    map[string]bool
-	evalRetryDelay       time.Duration
-	evalRetryMu          sync.Mutex
-	evalRetries          map[string]int
 	orchestrator         *Orchestrator
 }
 
@@ -153,7 +148,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), archiveAcked: make(map[string]uint64), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), archiveAcked: make(map[string]uint64), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -913,7 +908,6 @@ func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator
 		job := reviewJobForOpenRecording(record)
 		result := ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
 		if comparatorCollectionFinished(record.ComparatorFetch) && len(record.ComparatorComments) > 0 {
-			go r.recordComparatorCandidates(job, result, append([]openComparatorComment(nil), record.ComparatorComments...))
 			continue
 		}
 		initialPending := record.ComparatorFetch.Status == comparatorFetchPending && record.ComparatorFetch.FetchedAt == nil
@@ -1256,7 +1250,6 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		}
 	}
 	comparatorFetch := openComparatorFetch{}
-	storedComments := []openComparatorComment{}
 	mutate := func(record *openReviewRecording) error {
 		legacyAdmission := record.AdmissionID == 0 && job.admissionID != 0
 		legacyTruncated := record.Truncated
@@ -1303,7 +1296,6 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			record.Warnings = legacyWarnings
 		}
 		comparatorFetch = record.ComparatorFetch
-		storedComments = append([]openComparatorComment(nil), record.ComparatorComments...)
 		return nil
 	}
 	// A fast worker can finish before the HTTP handler writes the submission
@@ -1347,8 +1339,10 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		}
 		return
 	}
+	// Stored comparator comments feed missed-finding comparison only. They
+	// never enter the bug bank automatically; export requires an explicit
+	// confirmed adjudication (see missed_findings.go).
 	if attempt == 0 && comparatorCollectionFinished(comparatorFetch) {
-		r.recordComparatorCandidates(job, result, storedComments)
 		r.clearTerminalRetries(job)
 		return
 	}
@@ -1414,7 +1408,6 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 	r.clearTerminalRetries(job)
 	if err == nil {
-		r.recordComparatorCandidates(job, result, comments)
 		if retryPending {
 			r.scheduleComparatorRetry(job, result, r.comparatorRetryDelay)
 		}
@@ -1491,106 +1484,6 @@ func reviewedLineCovered(content string, line int) bool {
 	// visible to the reviewer; blank commented lines are conservatively not
 	// promoted because they cannot carry executable defect evidence.
 	return strings.TrimSpace(lines[line-1]) != ""
-}
-
-func evalRetryKey(job ReviewJob, comment openComparatorComment) string {
-	return fmt.Sprintf("%s:%d:%d", job.JobID, job.admissionID, comment.ID)
-}
-
-func (r *openReviewRecorder) scheduleEvalCandidateRetry(job ReviewJob, report headReport, event githubCommentEvent, comment openComparatorComment, attempt int) {
-	key := evalRetryKey(job, comment)
-	if attempt >= maxOpenEvalWriteRetries || r.evalRetryDelay <= 0 {
-		r.evalRetryMu.Lock()
-		delete(r.evalRetries, key)
-		r.evalRetryMu.Unlock()
-		return
-	}
-	r.evalRetryMu.Lock()
-	r.evalRetries[key] = attempt + 1
-	r.evalRetryMu.Unlock()
-	timer := time.NewTimer(r.evalRetryDelay)
-	go func() {
-		<-timer.C
-		if r.orchestrator != nil && r.admissionReplaced(job) {
-			r.evalRetryMu.Lock()
-			delete(r.evalRetries, key)
-			r.evalRetryMu.Unlock()
-			return
-		}
-		outcome := r.evalRecorder.recordForTenantWithReport(event, openReviewTenant, "open-review", &report)
-		if outcome.status < 500 {
-			r.evalRetryMu.Lock()
-			delete(r.evalRetries, key)
-			r.evalRetryMu.Unlock()
-			return
-		}
-		log.Printf("veriforge platform: comparator comment %d could not enter the bug bank on retry %d: %s", comment.ID, attempt+1, sanitizeForLog(outcome.body["reason"]))
-		r.scheduleEvalCandidateRetry(job, report, event, comment, attempt+1)
-	}()
-}
-
-func openReviewHeadReport(job ReviewJob, result ReviewResult) headReport {
-	return headReport{jobID: job.JobID, admissionID: job.admissionID, repository: job.Repository, commitSHA: job.CommitSHA, status: result.Status, findings: cloneFindings(result.Findings), modelStatus: result.ModelStatus, contents: cloneContentsValue(job.Contents)}
-}
-
-func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, result ReviewResult, comments []openComparatorComment) {
-	if r == nil || r.evalRecorder == nil || job.PullRequest == nil {
-		return
-	}
-	if r.orchestrator != nil && r.admissionReplaced(job) {
-		return
-	}
-	if record, exists, err := r.snapshot(job.JobID); err == nil && exists &&
-		record.AdmissionID != job.admissionID &&
-		!(record.AdmissionID == 0 && admissionIDInDerivedRange(job.admissionID)) {
-		return
-	}
-	report, ok := r.evalRecorder.orchestrator.reportForJob(openReviewTenant, job)
-	if ok && job.admissionID == 0 && report.admissionID != 0 {
-		ok = false
-	}
-	if !ok {
-		if result.Status != StateCompleted || result.ModelStatus != "reviewed" {
-			return
-		}
-		report = openReviewHeadReport(job, result)
-	}
-	numberingContents := report.contents
-	if len(numberingContents) == 0 {
-		numberingContents = cloneContentsValue(job.Contents)
-	}
-	report.findings = gitNumberedFindings(report.findings, numberingContents)
-	reviewedContents := make(map[string]string, len(job.Contents))
-	for _, item := range job.Contents {
-		reviewedContents[item.Path] = item.Content
-	}
-	for _, comment := range comments {
-		// Review comments from superseded heads are kept in the raw recording
-		// for comparison, but only findings anchored to the exact reviewed
-		// head and excerpt can become false-negative candidates for that head.
-		content, reviewed := reviewedContents[comment.Path]
-		if comment.CommitSHA != job.CommitSHA || !reviewed || !reviewedLineCovered(content, comment.Line) {
-			continue
-		}
-		event := githubCommentEvent{
-			Repository:  job.Repository,
-			PRNumber:    *job.PullRequest,
-			HeadSHA:     comment.CommitSHA,
-			CommentID:   comment.ID,
-			Author:      comment.Author,
-			Body:        comment.Body,
-			Path:        comment.Path,
-			Line:        comment.Line,
-			DiffHunk:    comment.DiffHunk,
-			Side:        comment.Side,
-			HasLocation: comment.Path != "",
-		}
-		outcome := r.evalRecorder.recordForTenantWithReport(event, openReviewTenant, "open-review", &report)
-		if outcome.status >= 500 {
-			log.Printf("veriforge platform: comparator comment %d could not enter the bug bank: %s", comment.ID, sanitizeForLog(outcome.body["reason"]))
-			r.scheduleEvalCandidateRetry(job, report, event, comment, 0)
-		}
-	}
 }
 
 type githubReviewComment struct {

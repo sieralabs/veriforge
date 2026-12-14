@@ -144,6 +144,8 @@ func (a *Authorizer) Authorize(principal Principal, operation, tenantID, reposit
 			allowed = validRole(principal.Role)
 		case "review_cancel":
 			allowed = principal.Role == RoleOwner || principal.Role == RoleOperator
+		case "missed_adjudicate":
+			allowed = principal.Role == RoleOwner || principal.Role == RoleOperator
 		default:
 			allowed = false
 		}

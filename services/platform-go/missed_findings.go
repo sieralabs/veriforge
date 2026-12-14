@@ -1,0 +1,988 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/sieralabs/veriforge/services/platform-go/eval"
+)
+
+// Missed-finding detection compares the Veriforge findings recorded for one
+// pull request against the CodeRabbit comments recorded for the same pull
+// request. Matching is deterministic: normalized file path, line proximity,
+// and title/body token similarity. No model call is involved.
+//
+// Every item is classified as matched (both reviewers raised it),
+// veriforge_only, or coderabbit_only. A coderabbit_only item is a missed
+// candidate: it never enters the bug bank automatically. Each candidate
+// carries an adjudication status (candidate, confirmed, or false_positive),
+// and only a confirmed candidate can be exported to the bug bank through an
+// explicit, authenticated export. The comparison is derived from the open
+// review recording on every read, so re-reviewing the same pull request
+// refreshes it; adjudications are keyed by the stable CodeRabbit comment
+// identity and survive refreshes.
+const (
+	missedLineTolerance       = 5
+	missedSimilarityThreshold = 0.20
+	missedSummaryMaxChars     = 240
+	maxMissedPRScanFiles      = 200
+	maxMissedAdjudicationFile = 1 << 20
+	defaultMissedDir          = "/var/lib/veriforge/eval-dataset/missed-findings"
+)
+
+const (
+	missedMatched        = "matched"
+	missedVeriforgeOnly  = "veriforge_only"
+	missedCodeRabbitOnly = "coderabbit_only"
+)
+
+const (
+	missedStatusCandidate      = "candidate"
+	missedStatusConfirmed      = "confirmed"
+	missedStatusFalsePositive  = "false_positive"
+	missedSeverityUnknown      = "unknown"
+	missedExportOrigin         = "missed-finding"
+	missedMaxAdjudicationItems = 512
+)
+
+type missedCounts struct {
+	Matched        int `json:"matched"`
+	VeriforgeOnly  int `json:"veriforge_only"`
+	CodeRabbitOnly int `json:"coderabbit_only"`
+}
+
+type missedCodeRabbitRef struct {
+	ID        int64     `json:"id"`
+	Author    string    `json:"author"`
+	HTMLURL   string    `json:"html_url,omitempty"`
+	CommitSHA string    `json:"commit_sha,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type missedItem struct {
+	ID                string               `json:"id"`
+	Classification    string               `json:"classification"`
+	Status            string               `json:"status,omitempty"`
+	Repository        string               `json:"repository"`
+	PullRequest       *int                 `json:"pull_request,omitempty"`
+	File              string               `json:"file"`
+	Line              int                  `json:"line,omitempty"`
+	Severity          string               `json:"severity"`
+	Title             string               `json:"title"`
+	Summary           string               `json:"summary,omitempty"`
+	SameHead          bool                 `json:"same_head"`
+	Similarity        float64              `json:"similarity"`
+	VeriforgeFinding  *ReviewFinding       `json:"veriforge_finding,omitempty"`
+	CodeRabbitComment *missedCodeRabbitRef `json:"coderabbit_comment,omitempty"`
+	ExportedEntryID   string               `json:"exported_entry_id,omitempty"`
+	AdjudicatedBy     string               `json:"adjudicated_by,omitempty"`
+	AdjudicatedAt     *time.Time           `json:"adjudicated_at,omitempty"`
+}
+
+type missedComparison struct {
+	JobID          string       `json:"job_id"`
+	Repository     string       `json:"repository"`
+	PullRequest    *int         `json:"pull_request,omitempty"`
+	PullRequestURL string       `json:"pull_request_url,omitempty"`
+	CommitSHA      string       `json:"commit_sha"`
+	GeneratedAt    time.Time    `json:"generated_at"`
+	Counts         missedCounts `json:"counts"`
+	Items          []missedItem `json:"items"`
+}
+
+// normalizeMissedPath canonicalizes a reviewer-reported path for comparison:
+// surrounding space, backslashes, leading "./" and "/" segments, and
+// redundant separators all collapse through path.Clean.
+func normalizeMissedPath(value string) string {
+	value = strings.TrimSpace(strings.ReplaceAll(value, "\\", "/"))
+	if value == "" {
+		return ""
+	}
+	cleaned := path.Clean("/" + value)
+	return strings.TrimPrefix(cleaned, "/")
+}
+
+// sameMissedFile reports whether two normalized paths name the same file,
+// accepting the suffix variation the model may produce (a bare file name
+// against a repository-relative path), mirroring sameReviewFile.
+func sameMissedFile(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	return a == b || strings.HasSuffix(a, "/"+b) || strings.HasSuffix(b, "/"+a)
+}
+
+var (
+	missedURLPattern     = regexp.MustCompile(`https?://\S+`)
+	missedHTMLTagPattern = regexp.MustCompile(`<[^>]*>`)
+	missedFencePattern   = regexp.MustCompile("(?s)```.*?```")
+	missedInlinePattern  = regexp.MustCompile("`[^`\n]*`")
+	missedTokenPattern   = regexp.MustCompile(`[a-z0-9]+`)
+)
+
+var missedStopWords = map[string]bool{
+	"the": true, "and": true, "for": true, "with": true, "this": true,
+	"that": true, "from": true, "should": true, "would": true, "could": true,
+	"into": true, "when": true, "then": true, "than": true, "not": true,
+	"are": true, "was": true, "were": true, "has": true, "have": true,
+	"had": true, "been": true,
+}
+
+// missedTokens extracts the comparable vocabulary of a finding title or a
+// comparator comment body. Markup, URLs, and code spans are removed first so
+// shared tooling boilerplate cannot manufacture a match.
+func missedTokens(text string) map[string]bool {
+	text = missedFencePattern.ReplaceAllString(text, " ")
+	text = missedURLPattern.ReplaceAllString(text, " ")
+	text = missedHTMLTagPattern.ReplaceAllString(text, " ")
+	text = missedInlinePattern.ReplaceAllString(text, " ")
+	tokens := make(map[string]bool)
+	for _, token := range missedTokenPattern.FindAllString(strings.ToLower(text), -1) {
+		if len(token) < 3 || missedStopWords[token] {
+			continue
+		}
+		tokens[token] = true
+	}
+	return tokens
+}
+
+// missedSimilarity is the overlap coefficient of two token sets: the shared
+// vocabulary over the smaller set. A short Veriforge title inside a long
+// CodeRabbit body can therefore still score highly when it truly describes
+// the same defect.
+func missedSimilarity(a, b map[string]bool) float64 {
+	if len(a) == 0 || len(b) == 0 {
+		return 0
+	}
+	small, large := a, b
+	if len(b) < len(a) {
+		small, large = b, a
+	}
+	shared := 0
+	for token := range small {
+		if large[token] {
+			shared++
+		}
+	}
+	return float64(shared) / float64(len(small))
+}
+
+func missedShortHash(parts ...string) string {
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])[:12]
+}
+
+func missedCodeRabbitItemID(comment openComparatorComment) string {
+	if comment.ID > 0 {
+		return fmt.Sprintf("coderabbit-%d", comment.ID)
+	}
+	return "coderabbit-" + missedShortHash(comment.Path, strconv.Itoa(comment.Line), comment.Body)
+}
+
+func missedVeriforgeItemID(finding ReviewFinding) string {
+	return "veriforge-" + missedShortHash(finding.File, strconv.Itoa(finding.Line), finding.Title, finding.Evidence)
+}
+
+// missedSummary reduces a CodeRabbit comment body to a one-line summary for
+// triage listings. Badge and markup lines (the generated marker, picture
+// badges, and metadata-only lines) are skipped in favor of the first
+// substantive line, tags are stripped, whitespace is collapsed, and the
+// result is truncated on a rune boundary.
+func missedSummary(body string) string {
+	var fallback string
+	for _, line := range strings.Split(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "<!--") || strings.HasPrefix(trimmed, "[") || strings.Contains(trimmed, "<picture") {
+			continue
+		}
+		text := missedHTMLTagPattern.ReplaceAllString(trimmed, " ")
+		text = missedURLPattern.ReplaceAllString(text, " ")
+		text = strings.TrimSpace(strings.Trim(text, "#>*` "))
+		if text == "" {
+			continue
+		}
+		text = strings.Join(strings.Fields(text), " ")
+		if fallback == "" {
+			fallback = text
+		}
+		if len(strings.Fields(text)) >= 4 {
+			return truncateMissedSummary(text)
+		}
+	}
+	return truncateMissedSummary(fallback)
+}
+
+func truncateMissedSummary(text string) string {
+	if utf8RuneCount(text) > missedSummaryMaxChars {
+		return string([]rune(text)[:missedSummaryMaxChars]) + "…"
+	}
+	return text
+}
+
+func utf8RuneCount(s string) int { return len([]rune(s)) }
+
+type missedPair struct {
+	findingIdx int
+	commentIdx int
+	similarity float64
+	lineDelta  int
+}
+
+// matchMissedFindings classifies findings against comments with a greedy
+// one-to-one assignment over eligible pairs. Eligibility requires the same
+// normalized file, line proximity within missedLineTolerance when both lines
+// are known, and token similarity at or above the threshold. When either
+// text carries no comparable tokens, only an exact file and line match is
+// eligible. Pairs are consumed in descending similarity order (then nearest
+// line, then input order), so the assignment is fully deterministic.
+func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComment) []missedPair {
+	findingTokens := make([]map[string]bool, len(findings))
+	for i, finding := range findings {
+		findingTokens[i] = missedTokens(finding.Title + " " + finding.Evidence)
+	}
+	commentTokens := make([]map[string]bool, len(comments))
+	for i, comment := range comments {
+		commentTokens[i] = missedTokens(comment.Body)
+	}
+	var pairs []missedPair
+	for fi, finding := range findings {
+		findingPath := normalizeMissedPath(finding.File)
+		for ci, comment := range comments {
+			if !sameMissedFile(findingPath, normalizeMissedPath(comment.Path)) {
+				continue
+			}
+			lineDelta := -1
+			if finding.Line > 0 && comment.Line > 0 {
+				lineDelta = finding.Line - comment.Line
+				if lineDelta < 0 {
+					lineDelta = -lineDelta
+				}
+				if lineDelta > missedLineTolerance {
+					continue
+				}
+			}
+			similarity := missedSimilarity(findingTokens[fi], commentTokens[ci])
+			if len(findingTokens[fi]) == 0 || len(commentTokens[ci]) == 0 {
+				if lineDelta != 0 {
+					continue
+				}
+			} else if similarity < missedSimilarityThreshold {
+				continue
+			}
+			pairs = append(pairs, missedPair{findingIdx: fi, commentIdx: ci, similarity: similarity, lineDelta: lineDelta})
+		}
+	}
+	sort.Slice(pairs, func(i, j int) bool {
+		if pairs[i].similarity != pairs[j].similarity {
+			return pairs[i].similarity > pairs[j].similarity
+		}
+		di, dj := pairs[i].lineDelta, pairs[j].lineDelta
+		if di < 0 {
+			di = 1 << 30
+		}
+		if dj < 0 {
+			dj = 1 << 30
+		}
+		if di != dj {
+			return di < dj
+		}
+		if pairs[i].findingIdx != pairs[j].findingIdx {
+			return pairs[i].findingIdx < pairs[j].findingIdx
+		}
+		return pairs[i].commentIdx < pairs[j].commentIdx
+	})
+	usedFindings := make(map[int]bool)
+	usedComments := make(map[int]bool)
+	accepted := pairs[:0]
+	for _, pair := range pairs {
+		if usedFindings[pair.findingIdx] || usedComments[pair.commentIdx] {
+			continue
+		}
+		usedFindings[pair.findingIdx] = true
+		usedComments[pair.commentIdx] = true
+		accepted = append(accepted, pair)
+	}
+	return accepted
+}
+
+func missedSeverity(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return missedSeverityUnknown
+	}
+	return strings.ToLower(strings.TrimSpace(value))
+}
+
+// buildMissedComparison classifies one recording's findings and comments.
+// LEFT-side comments anchor pre-image lines the reviewed source cannot map,
+// so they are excluded; comments without a path cannot be located and are
+// excluded as well. Adjudications are applied to coderabbit_only items.
+func buildMissedComparison(record openReviewRecording, findings []ReviewFinding, adjudications map[string]missedAdjudication, generatedAt time.Time) missedComparison {
+	comments := make([]openComparatorComment, 0, len(record.ComparatorComments))
+	for _, comment := range record.ComparatorComments {
+		if strings.TrimSpace(comment.Path) == "" || strings.EqualFold(comment.Side, "LEFT") {
+			continue
+		}
+		comments = append(comments, comment)
+	}
+	pairs := matchMissedFindings(findings, comments)
+	matchedFinding := make(map[int]missedPair)
+	matchedComment := make(map[int]missedPair)
+	for _, pair := range pairs {
+		matchedFinding[pair.findingIdx] = pair
+		matchedComment[pair.commentIdx] = pair
+	}
+	comparison := missedComparison{
+		JobID:          record.JobID,
+		Repository:     record.Repository,
+		PullRequest:    record.PullRequest,
+		PullRequestURL: record.PullRequestURL,
+		CommitSHA:      record.CommitSHA,
+		GeneratedAt:    generatedAt,
+		Items:          []missedItem{},
+	}
+	for ci, comment := range comments {
+		summary := missedSummary(comment.Body)
+		ref := missedCodeRabbitRef{ID: comment.ID, Author: comment.Author, HTMLURL: comment.HTMLURL, CommitSHA: comment.CommitSHA, CreatedAt: comment.CreatedAt}
+		if pair, ok := matchedComment[ci]; ok {
+			finding := findings[pair.findingIdx]
+			findingCopy := finding
+			comparison.Items = append(comparison.Items, missedItem{
+				ID:                "matched-" + missedCodeRabbitItemID(comment),
+				Classification:    missedMatched,
+				Repository:        record.Repository,
+				PullRequest:       record.PullRequest,
+				File:              comment.Path,
+				Line:              comment.Line,
+				Severity:          missedSeverity(finding.Severity),
+				Title:             finding.Title,
+				Summary:           summary,
+				SameHead:          comment.CommitSHA != "" && record.CommitSHA != "" && comment.CommitSHA == record.CommitSHA,
+				Similarity:        pair.similarity,
+				VeriforgeFinding:  &findingCopy,
+				CodeRabbitComment: &ref,
+			})
+			comparison.Counts.Matched++
+			continue
+		}
+		item := missedItem{
+			ID:                missedCodeRabbitItemID(comment),
+			Classification:    missedCodeRabbitOnly,
+			Status:            missedStatusCandidate,
+			Repository:        record.Repository,
+			PullRequest:       record.PullRequest,
+			File:              comment.Path,
+			Line:              comment.Line,
+			Severity:          missedSeverityUnknown,
+			Title:             summary,
+			Summary:           summary,
+			SameHead:          comment.CommitSHA != "" && record.CommitSHA != "" && comment.CommitSHA == record.CommitSHA,
+			CodeRabbitComment: &ref,
+		}
+		if adjudication, ok := adjudications[item.ID]; ok {
+			item.Status = adjudication.Status
+			item.ExportedEntryID = adjudication.ExportedEntryID
+			item.AdjudicatedBy = adjudication.UpdatedBy
+			if !adjudication.UpdatedAt.IsZero() {
+				at := adjudication.UpdatedAt
+				item.AdjudicatedAt = &at
+			}
+		}
+		comparison.Items = append(comparison.Items, item)
+		comparison.Counts.CodeRabbitOnly++
+	}
+	for fi, finding := range findings {
+		if _, ok := matchedFinding[fi]; ok {
+			continue
+		}
+		findingCopy := finding
+		comparison.Items = append(comparison.Items, missedItem{
+			ID:               missedVeriforgeItemID(finding),
+			Classification:   missedVeriforgeOnly,
+			Repository:       record.Repository,
+			PullRequest:      record.PullRequest,
+			File:             finding.File,
+			Line:             finding.Line,
+			Severity:         missedSeverity(finding.Severity),
+			Title:            finding.Title,
+			VeriforgeFinding: &findingCopy,
+		})
+		comparison.Counts.VeriforgeOnly++
+	}
+	sortMissedItems(comparison.Items)
+	return comparison
+}
+
+func missedSeverityRank(severity string) int {
+	switch strings.ToLower(severity) {
+	case "critical":
+		return 0
+	case "high":
+		return 1
+	case "medium":
+		return 2
+	case "low":
+		return 3
+	case "info":
+		return 4
+	default:
+		return 5
+	}
+}
+
+func sortMissedItems(items []missedItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if missedSeverityRank(items[i].Severity) != missedSeverityRank(items[j].Severity) {
+			return missedSeverityRank(items[i].Severity) < missedSeverityRank(items[j].Severity)
+		}
+		if items[i].File != items[j].File {
+			return items[i].File < items[j].File
+		}
+		if items[i].Line != items[j].Line {
+			return items[i].Line < items[j].Line
+		}
+		return items[i].ID < items[j].ID
+	})
+}
+
+// missedAdjudication is the durable operator decision for one missed
+// candidate, keyed by the candidate item ID.
+type missedAdjudication struct {
+	ItemID          string    `json:"item_id"`
+	Status          string    `json:"status"`
+	UpdatedBy       string    `json:"updated_by"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	ExportedEntryID string    `json:"exported_entry_id,omitempty"`
+}
+
+type missedAdjudicationFile struct {
+	JobID string                        `json:"job_id"`
+	Items map[string]missedAdjudication `json:"items"`
+}
+
+// missedStore persists adjudications as one JSON file per recording job in a
+// dedicated directory beside the recordings. It never holds findings or
+// comments, so a comparison refresh cannot resurrect a decided candidate.
+type missedStore struct {
+	dir   string
+	clock func() time.Time
+	mu    sync.Mutex
+}
+
+func missedDirFromEnv() string {
+	if dir := strings.TrimSpace(os.Getenv("VERIFORGE_MISSED_FINDINGS_DIR")); dir != "" {
+		return dir
+	}
+	return defaultMissedDir
+}
+
+func newMissedStore(dir string) (*missedStore, error) {
+	if strings.TrimSpace(dir) == "" {
+		return nil, errors.New("missed findings directory is empty")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, fmt.Errorf("create missed findings directory: %w", err)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return nil, fmt.Errorf("protect missed findings directory: %w", err)
+	}
+	return &missedStore{dir: filepath.Clean(dir), clock: func() time.Time { return time.Now().UTC() }}, nil
+}
+
+func newMissedStoreFromEnv() *missedStore {
+	store, err := newMissedStore(missedDirFromEnv())
+	if err != nil {
+		log.Printf("veriforge platform: missed finding adjudication disabled: %s", sanitizeForLog(err.Error()))
+		return nil
+	}
+	return store
+}
+
+func (s *missedStore) path(jobID string) (string, error) {
+	if !openRecordingJobPattern.MatchString(jobID) {
+		return "", errors.New("invalid missed findings job id")
+	}
+	return filepath.Join(s.dir, jobID+".json"), nil
+}
+
+func (s *missedStore) loadLocked(jobID string) (missedAdjudicationFile, error) {
+	path, err := s.path(jobID)
+	if err != nil {
+		return missedAdjudicationFile{}, err
+	}
+	body, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return missedAdjudicationFile{JobID: jobID, Items: map[string]missedAdjudication{}}, nil
+	}
+	if err != nil {
+		return missedAdjudicationFile{}, err
+	}
+	if len(body) > maxMissedAdjudicationFile {
+		return missedAdjudicationFile{}, errors.New("missed findings adjudication file exceeds maximum size")
+	}
+	var file missedAdjudicationFile
+	if err := json.Unmarshal(body, &file); err != nil {
+		return missedAdjudicationFile{}, err
+	}
+	if file.JobID != jobID {
+		return missedAdjudicationFile{}, errors.New("missed findings adjudication identity is invalid")
+	}
+	if file.Items == nil {
+		file.Items = map[string]missedAdjudication{}
+	}
+	return file, nil
+}
+
+func (s *missedStore) load(jobID string) (map[string]missedAdjudication, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	file, err := s.loadLocked(jobID)
+	if err != nil {
+		return nil, err
+	}
+	return file.Items, nil
+}
+
+func (s *missedStore) save(jobID string, items map[string]missedAdjudication) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(items) > missedMaxAdjudicationItems {
+		return errors.New("missed findings adjudication exceeds maximum items")
+	}
+	target, err := s.path(jobID)
+	if err != nil {
+		return err
+	}
+	body, err := json.MarshalIndent(missedAdjudicationFile{JobID: jobID, Items: items}, "", "  ")
+	if err != nil {
+		return err
+	}
+	if len(body) > maxMissedAdjudicationFile {
+		return errors.New("missed findings adjudication exceeds maximum size")
+	}
+	return writeOpenRecordingBytesAtomic(target, body)
+}
+
+func validMissedStatus(status string) bool {
+	switch status {
+	case missedStatusCandidate, missedStatusConfirmed, missedStatusFalsePositive:
+		return true
+	default:
+		return false
+	}
+}
+
+type missedService struct {
+	recorder   *openReviewRecorder
+	store      *missedStore
+	evalStore  *eval.Store
+	authorizer *Authorizer
+	maxEntries int
+	clock      func() time.Time
+}
+
+func newMissedService(recorder *openReviewRecorder, authorizer *Authorizer, evalStore *eval.Store) *missedService {
+	return &missedService{
+		recorder:   recorder,
+		store:      newMissedStoreFromEnv(),
+		evalStore:  evalStore,
+		authorizer: authorizer,
+		maxEntries: datasetMaxEntriesFromEnv(os.Getenv),
+		clock:      func() time.Time { return time.Now().UTC() },
+	}
+}
+
+func missedEvalStore(recorder *evalRecorder) *eval.Store {
+	if recorder != nil && recorder.store != nil {
+		return recorder.store
+	}
+	store, err := eval.NewStore(eval.DatasetDirFromEnv(os.Getenv))
+	if err != nil {
+		return nil
+	}
+	return store
+}
+
+// comparisonForJob derives the current comparison for one recording. The
+// recording is the only input besides adjudications, so a refresh of the
+// recording (a re-review of the same pull request) is reflected on the next
+// read without any separate rebuild step.
+func (s *missedService) comparisonForJob(jobID string) (missedComparison, openReviewRecording, bool, error) {
+	if s == nil || s.recorder == nil || s.store == nil {
+		return missedComparison{}, openReviewRecording{}, false, errors.New("missed findings are unavailable")
+	}
+	record, exists, err := s.recorder.snapshot(jobID)
+	if err != nil || !exists {
+		return missedComparison{}, openReviewRecording{}, exists, err
+	}
+	adjudications, err := s.store.load(jobID)
+	if err != nil {
+		return missedComparison{}, record, true, err
+	}
+	findings := gitNumberedFindings(record.Findings, record.Contents)
+	return buildMissedComparison(record, findings, adjudications, s.clock().UTC()), record, true, nil
+}
+
+// jobForPullRequest resolves the newest recording for a repository pull
+// request by scanning recording file modification times. The scan is bounded
+// to the newest maxMissedPRScanFiles files so a large recordings directory
+// cannot turn one lookup into an unbounded read.
+func (s *missedService) jobForPullRequest(repository string, pullRequest int) (string, bool) {
+	if s == nil || s.recorder == nil {
+		return "", false
+	}
+	entries, err := os.ReadDir(s.recorder.dir)
+	if err != nil {
+		return "", false
+	}
+	type candidate struct {
+		jobID   string
+		modTime time.Time
+	}
+	candidates := make([]candidate, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || !openRecordingFilePattern.MatchString(entry.Name()) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		candidates = append(candidates, candidate{jobID: strings.TrimSuffix(entry.Name(), ".json"), modTime: info.ModTime()})
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		if !candidates[i].modTime.Equal(candidates[j].modTime) {
+			return candidates[i].modTime.After(candidates[j].modTime)
+		}
+		return candidates[i].jobID < candidates[j].jobID
+	})
+	if len(candidates) > maxMissedPRScanFiles {
+		candidates = candidates[:maxMissedPRScanFiles]
+	}
+	for _, item := range candidates {
+		record, exists, err := s.recorder.snapshot(item.jobID)
+		if err != nil || !exists {
+			continue
+		}
+		if record.Repository == repository && record.PullRequest != nil && *record.PullRequest == pullRequest {
+			return item.jobID, true
+		}
+	}
+	return "", false
+}
+
+func findMissedItem(comparison missedComparison, itemID string) (missedItem, bool) {
+	for _, item := range comparison.Items {
+		if item.ID == itemID {
+			return item, true
+		}
+	}
+	return missedItem{}, false
+}
+
+func (s *missedService) authenticateTenant(r *http.Request) (Principal, string, bool) {
+	tenant := strings.TrimSpace(r.Header.Get("X-Veriforge-Tenant"))
+	if s.authorizer == nil || tenant == "" {
+		return Principal{}, "", false
+	}
+	principal, ok := s.authorizer.Authenticate(r)
+	if !ok || principal.TenantID != tenant {
+		return Principal{}, "", false
+	}
+	return principal, tenant, true
+}
+
+type missedActionRequest struct {
+	JobID  string `json:"job_id"`
+	Status string `json:"status"`
+}
+
+func decodeMissedAction(w http.ResponseWriter, r *http.Request) (missedActionRequest, bool) {
+	var req missedActionRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_missed_request", "missed finding request is invalid")
+		return req, false
+	}
+	if !openRecordingJobPattern.MatchString(strings.TrimSpace(req.JobID)) {
+		writeError(w, http.StatusBadRequest, "invalid_missed_request", "job_id is required")
+		return req, false
+	}
+	req.JobID = strings.TrimSpace(req.JobID)
+	req.Status = strings.TrimSpace(req.Status)
+	return req, true
+}
+
+func (s *missedService) loadAuthorized(w http.ResponseWriter, r *http.Request, operation, jobID string) (missedComparison, openReviewRecording, Principal, bool) {
+	comparison, record, exists, err := s.comparisonForJob(jobID)
+	if err != nil {
+		log.Printf("veriforge platform: could not load missed comparison for %s: %s", sanitizeJobIDForLog(jobID), sanitizeForLog(err.Error()))
+		writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+		return missedComparison{}, openReviewRecording{}, Principal{}, false
+	}
+	if !exists {
+		writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
+		return missedComparison{}, openReviewRecording{}, Principal{}, false
+	}
+	principal, _, ok := s.authenticateTenant(r)
+	if !ok || !s.authorizer.Authorize(principal, operation, openReviewTenant, record.Repository) {
+		writeDenied(w)
+		return missedComparison{}, openReviewRecording{}, Principal{}, false
+	}
+	return comparison, record, principal, true
+}
+
+func (s *missedService) listHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s == nil || s.recorder == nil || s.store == nil || s.authorizer == nil {
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+			return
+		}
+		jobID := strings.TrimSpace(r.URL.Query().Get("job_id"))
+		if jobID == "" {
+			repository := strings.TrimSpace(r.URL.Query().Get("repository"))
+			prText := strings.TrimSpace(r.URL.Query().Get("pull_request"))
+			prNumber, err := strconv.Atoi(prText)
+			if repository == "" || err != nil || prNumber < 1 {
+				writeError(w, http.StatusBadRequest, "invalid_missed_request", "job_id or repository and pull_request are required")
+				return
+			}
+			resolved, ok := s.jobForPullRequest(repository, prNumber)
+			if !ok {
+				// Authorization is checked against the requested
+				// repository before revealing whether a recording
+				// exists, matching the tenant-scoped read contract.
+				principal, _, authed := s.authenticateTenant(r)
+				if !authed || !s.authorizer.Authorize(principal, "review_read", openReviewTenant, repository) {
+					writeDenied(w)
+					return
+				}
+				writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
+				return
+			}
+			jobID = resolved
+		}
+		if !openRecordingJobPattern.MatchString(jobID) {
+			writeError(w, http.StatusBadRequest, "invalid_missed_request", "job_id is invalid")
+			return
+		}
+		comparison, _, _, ok := s.loadAuthorized(w, r, "review_read", jobID)
+		if !ok {
+			return
+		}
+		writeJSON(w, http.StatusOK, comparison)
+	}
+}
+
+func (s *missedService) adjudicateHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s == nil || s.store == nil || s.authorizer == nil {
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+			return
+		}
+		req, ok := decodeMissedAction(w, r)
+		if !ok {
+			return
+		}
+		if !validMissedStatus(req.Status) {
+			writeError(w, http.StatusBadRequest, "invalid_missed_request", "status must be candidate, confirmed, or false_positive")
+			return
+		}
+		itemID := r.PathValue("item_id")
+		comparison, _, principal, ok := s.loadAuthorized(w, r, "missed_adjudicate", req.JobID)
+		if !ok {
+			return
+		}
+		item, found := findMissedItem(comparison, itemID)
+		if !found {
+			writeError(w, http.StatusNotFound, "missed_item_not_found", "missed finding item not found")
+			return
+		}
+		if item.Classification != missedCodeRabbitOnly {
+			writeError(w, http.StatusConflict, "missed_not_adjudicable", "only coderabbit_only candidates carry an adjudication status")
+			return
+		}
+		adjudications, err := s.store.load(req.JobID)
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+			return
+		}
+		updated := missedAdjudication{ItemID: item.ID, Status: req.Status, UpdatedBy: principal.ID, UpdatedAt: s.clock().UTC()}
+		if previous, exists := adjudications[item.ID]; exists {
+			updated.ExportedEntryID = previous.ExportedEntryID
+		}
+		adjudications[item.ID] = updated
+		if err := s.store.save(req.JobID, adjudications); err != nil {
+			log.Printf("veriforge platform: could not save missed adjudication for %s: %s", sanitizeJobIDForLog(req.JobID), sanitizeForLog(err.Error()))
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+			return
+		}
+		item.Status = req.Status
+		item.AdjudicatedBy = principal.ID
+		item.AdjudicatedAt = &updated.UpdatedAt
+		item.ExportedEntryID = updated.ExportedEntryID
+		writeJSON(w, http.StatusOK, item)
+	}
+}
+
+func (s *missedService) exportHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s == nil || s.store == nil || s.authorizer == nil || s.evalStore == nil {
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+			return
+		}
+		req, ok := decodeMissedAction(w, r)
+		if !ok {
+			return
+		}
+		itemID := r.PathValue("item_id")
+		comparison, record, principal, ok := s.loadAuthorized(w, r, "missed_adjudicate", req.JobID)
+		if !ok {
+			return
+		}
+		item, found := findMissedItem(comparison, itemID)
+		if !found {
+			writeError(w, http.StatusNotFound, "missed_item_not_found", "missed finding item not found")
+			return
+		}
+		if item.Classification != missedCodeRabbitOnly {
+			writeError(w, http.StatusConflict, "missed_not_exportable", "only coderabbit_only candidates can be exported to the bug bank")
+			return
+		}
+		if item.Status != missedStatusConfirmed {
+			writeError(w, http.StatusConflict, "missed_not_confirmed", "only confirmed missed candidates can be exported to the bug bank")
+			return
+		}
+		if item.ExportedEntryID != "" {
+			writeJSON(w, http.StatusOK, map[string]string{"item_id": item.ID, "entry_id": item.ExportedEntryID, "status": "already_exported"})
+			return
+		}
+		if item.CodeRabbitComment == nil {
+			writeError(w, http.StatusConflict, "missed_not_exportable", "missed candidate has no comparator comment to export")
+			return
+		}
+		entry, err := s.buildExportEntry(record, item, principal.ID)
+		if err != nil {
+			writeError(w, http.StatusConflict, "missed_not_exportable", err.Error())
+			return
+		}
+		if s.maxEntries > 0 {
+			count, err := s.evalStore.Count()
+			if err != nil {
+				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset store is unavailable")
+				return
+			}
+			if count >= s.maxEntries {
+				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset is at capacity")
+				return
+			}
+		}
+		status := http.StatusCreated
+		outcome := "exported"
+		if s.evalStore.Exists(entry.ID) {
+			status = http.StatusOK
+			outcome = "already_exported"
+		} else if err := s.evalStore.Put(entry); err != nil {
+			if !strings.Contains(err.Error(), "already exists") {
+				log.Printf("veriforge platform: could not export missed candidate %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
+				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset store is unavailable")
+				return
+			}
+			status = http.StatusOK
+			outcome = "already_exported"
+		}
+		adjudications, err := s.store.load(req.JobID)
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+			return
+		}
+		updated := adjudications[item.ID]
+		updated.ItemID = item.ID
+		updated.Status = missedStatusConfirmed
+		updated.UpdatedBy = principal.ID
+		updated.UpdatedAt = s.clock().UTC()
+		updated.ExportedEntryID = entry.ID
+		adjudications[item.ID] = updated
+		if err := s.store.save(req.JobID, adjudications); err != nil {
+			log.Printf("veriforge platform: exported missed candidate %s as %s but could not persist the export marker: %s", sanitizeForLog(item.ID), entry.ID, sanitizeForLog(err.Error()))
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+			return
+		}
+		writeJSON(w, status, map[string]string{"item_id": item.ID, "entry_id": entry.ID, "status": outcome})
+	}
+}
+
+func (s *missedService) buildExportEntry(record openReviewRecording, item missedItem, confirmedBy string) (eval.Entry, error) {
+	comment := item.CodeRabbitComment
+	var raw openComparatorComment
+	for _, candidate := range record.ComparatorComments {
+		if missedCodeRabbitItemID(candidate) == item.ID {
+			raw = candidate
+			break
+		}
+	}
+	if raw.ID == 0 && comment.ID == 0 {
+		return eval.Entry{}, errors.New("missed candidate comment has no stable identity")
+	}
+	language, ok := eval.LanguageFromPath(raw.Path)
+	if !ok {
+		return eval.Entry{}, errors.New("missed candidate does not map to a supported language")
+	}
+	headSHA := raw.CommitSHA
+	if headSHA == "" {
+		headSHA = record.CommitSHA
+	}
+	if len(headSHA) < 7 {
+		return eval.Entry{}, errors.New("missed candidate head sha is required")
+	}
+	event := githubCommentEvent{Path: raw.Path, Line: raw.Line, DiffHunk: raw.DiffHunk, HasLocation: raw.Path != ""}
+	excerpt, startLine := excerptAround(record.Contents, event)
+	findings := make([]eval.Finding, 0, len(record.Findings))
+	for _, finding := range record.Findings {
+		findings = append(findings, eval.Finding{Severity: finding.Severity, File: finding.File, Line: finding.Line, Title: finding.Title, Evidence: finding.Evidence})
+	}
+	now := s.clock().UTC()
+	entry := eval.Entry{
+		Version:       eval.EntryVersion,
+		ID:            eval.EntryID(record.Repository, headSHA+"\x00"+record.JobID, raw.Path, raw.Line, raw.ID, raw.Author),
+		Purpose:       eval.PurposeTag,
+		Origin:        missedExportOrigin,
+		Kind:          eval.KindFalseNegative,
+		Repository:    record.Repository,
+		CommitSHA:     headSHA,
+		Language:      language,
+		DefectPattern: eval.InferDefectPattern(raw.Body),
+		Status:        eval.StatusConfirmed,
+		DiffHunk:      raw.DiffHunk,
+		FileContext:   eval.FileContext{Path: raw.Path, Excerpt: excerpt, StartLine: startLine},
+		VeriforgeReport: eval.VeriforgeReport{
+			Reference:   record.JobID,
+			JobID:       record.JobID,
+			Status:      string(record.Status),
+			ModelStatus: record.ModelStatus,
+			Findings:    findings,
+		},
+		ComparatorFinding: eval.ComparatorFinding{Author: raw.Author, File: raw.Path, Line: raw.Line, Text: raw.Body},
+		CreatedAt:         now,
+		ConfirmedAt:       &now,
+		ConfirmedBy:       confirmedBy,
+	}
+	if record.PullRequest != nil {
+		entry.PRNumber = record.PullRequest
+	}
+	return entry, nil
+}
