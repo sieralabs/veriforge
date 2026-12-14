@@ -200,6 +200,33 @@ func TestPersistentRetentionIsDeterministicAndRemovesIdempotency(t *testing.T) {
 	}
 }
 
+func TestPersistentRetentionKeepsUnconfirmedTerminalNotification(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, time.Hour)
+	if _, _, err := o.Submit(testJob(), "pending-notification-key"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim("job-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete("job-1", token); err != nil {
+		t.Fatal(err)
+	}
+	o.mu.Lock()
+	o.jobs["job-1"].durabilityPending = true
+	o.mu.Unlock()
+	now = now.Add(2 * time.Hour)
+	other := testJob()
+	other.JobID = "job-2"
+	if _, _, err := o.Submit(other, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := o.Get("job-1"); !ok {
+		t.Fatal("retention removed a terminal job before its outcome was confirmed")
+	}
+}
+
 func TestUncertainCancellationReplayWaitsForDurabilityConfirmation(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	o := newTestPersistent(t, &now, 2, 0)

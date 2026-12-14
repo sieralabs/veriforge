@@ -46,6 +46,76 @@ class ContractFixtureTests(unittest.TestCase):
             "review-result.schema.json",
             {"job_id": "é", "status": "failed", "findings": []},
         )
+        validate_instance(
+            "review-result.schema.json",
+            {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "reviewed", "model": "muse-ember-1.1"},
+        )
+        self.assertFalse(
+            is_valid(
+                "review-result.schema.json",
+                {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "reviewed", "model": "x" * 129},
+            )
+        )
+
+    def test_open_review_recording_schema_accepts_minimal_terminal_recording(self):
+        validate_instance(
+            "open-review-recording.schema.json",
+            {
+                "version": 1,
+                "job_id": "open-0123456789abcdef01234567",
+                "status": "completed",
+                "repository": "org/repo",
+                "pull_request": 7,
+                "pull_request_url": "https://github.com/org/repo/pull/7",
+                "commit_sha": "abcdef1234567",
+                "mode": "review",
+                "model_status": "reviewed",
+                "model": "muse-ember-1.1",
+                "findings": [],
+                "files_reviewed": 1,
+                "truncated": False,
+                "comparator_fetch": {
+                    "status": "success",
+                    "fetched_at": "2026-12-14T00:00:00Z",
+                    "truncated": False,
+                },
+                "comparator_comments": [
+                    {
+                        "id": 1,
+                        "author": "coderabbitai[bot]",
+                        "path": "main.go",
+                        "line": 2,
+                        "body": "possible nil dereference",
+                        "created_at": "2026-12-14T00:00:00Z",
+                    }
+                ],
+                "submitted_at": "2026-12-14T00:00:00Z",
+                "updated_at": "2026-12-14T00:00:00Z",
+                "completed_at": "2026-12-14T00:00:00Z",
+            },
+        )
+
+    def test_open_review_recording_schema_rejects_extra_review_input(self):
+        self.assertFalse(
+            is_valid(
+                "open-review-recording.schema.json",
+                {
+                    "version": 1,
+                    "job_id": "open-0123456789abcdef01234567",
+                    "status": "completed",
+                    "repository": "org/repo",
+                    "commit_sha": "abcdef1234567",
+                    "mode": "review",
+                    "findings": [],
+                    "files_reviewed": 0,
+                    "truncated": False,
+                    "comparator_fetch": {"status": "success", "truncated": False},
+                    "submitted_at": "2026-12-14T00:00:00Z",
+                    "updated_at": "2026-12-14T00:00:00Z",
+                    "reviewer_prompt": "must never retain prompt or ground truth input",
+                },
+            )
+        )
 
     def test_eval_dataset_entry_schema_accepts_synthetic_minimal_entry(self):
         # Synthetic placeholder only: the bug bank never stores real dataset

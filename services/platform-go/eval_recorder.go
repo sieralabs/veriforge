@@ -87,6 +87,8 @@ func newEvalRecorderFromEnv(o *Orchestrator, tenant string) *evalRecorder {
 // initial report in the entry.
 type headReport struct {
 	jobID       string
+	admissionID uint64
+	repository  string
 	commitSHA   string
 	status      JobState
 	findings    []ReviewFinding
@@ -101,6 +103,50 @@ type headReport struct {
 // findings are no baseline for a false-negative candidate.
 func isReviewedReport(r *reviewRecord) bool {
 	return r.state == StateCompleted && r.modelStatus == "reviewed"
+}
+
+func headReportForRecord(r *reviewRecord) headReport {
+	return headReport{
+		jobID:       r.job.JobID,
+		admissionID: r.admissionID,
+		repository:  r.job.Repository,
+		commitSHA:   r.job.CommitSHA,
+		status:      r.state,
+		findings:    cloneFindings(r.findings),
+		modelStatus: r.modelStatus,
+		contents:    cloneReviewJob(r.job).Contents,
+		updatedAt:   r.updatedAt,
+	}
+}
+
+func samePullRequest(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// reportForJob returns the exact tenant-owned pipeline report for job. Open
+// review comparison must not borrow another review for the same repository
+// and head: different pull requests or modes can carry different input.
+func (o *Orchestrator) reportForJob(tenant string, job ReviewJob) (headReport, bool) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	storageID := scopedJobID(job.JobID, tenant)
+	r, ok := o.jobs[storageID]
+	if !ok {
+		return headReport{}, false
+	}
+	if tenant != "" && o.owners[storageID] != tenant {
+		return headReport{}, false
+	}
+	if r.job.JobID != job.JobID || r.job.Repository != job.Repository || r.job.CommitSHA != job.CommitSHA || r.job.Mode != job.Mode || !samePullRequest(r.job.PullRequest, job.PullRequest) || (job.admissionID != 0 && r.admissionID != job.admissionID) {
+		return headReport{}, false
+	}
+	if !isReviewedReport(r) {
+		return headReport{}, false
+	}
+	return headReportForRecord(r), true
 }
 
 // reportForHead returns the newest pipeline report owned by tenant for
@@ -131,15 +177,7 @@ func (o *Orchestrator) reportForHead(tenant, repository, commitSHA string) (head
 	if best == nil {
 		return headReport{}, false
 	}
-	return headReport{
-		jobID:       best.job.JobID,
-		commitSHA:   best.job.CommitSHA,
-		status:      best.state,
-		findings:    cloneFindings(best.findings),
-		modelStatus: best.modelStatus,
-		contents:    cloneReviewJob(best.job).Contents,
-		updatedAt:   best.updatedAt,
-	}, true
+	return headReportForRecord(best), true
 }
 
 // reportForPullRequest returns the newest tenant-owned pipeline report for
@@ -168,15 +206,7 @@ func (o *Orchestrator) reportForPullRequest(tenant, repository string, prNumber 
 	if best == nil {
 		return headReport{}, false
 	}
-	return headReport{
-		jobID:       best.job.JobID,
-		commitSHA:   best.job.CommitSHA,
-		status:      best.state,
-		findings:    cloneFindings(best.findings),
-		modelStatus: best.modelStatus,
-		contents:    cloneReviewJob(best.job).Contents,
-		updatedAt:   best.updatedAt,
-	}, true
+	return headReportForRecord(best), true
 }
 
 // githubCommentEvent is the shared shape of pull_request_review_comment and
@@ -345,7 +375,19 @@ type recordOutcome struct {
 // record turns one comparator comment into a candidate entry. A comment is
 // only a false-negative candidate when the pipeline already produced a
 // report for that head and reported no finding at the comment's location.
-func (r *evalRecorder) record(event githubCommentEvent, source string) recordOutcome {
+func (r *evalRecorder) record(event githubCommentEvent, _ string) recordOutcome {
+	return r.recordForTenant(event, r.tenant, "webhook")
+}
+
+// recordForTenant records a comparator comment against reports owned by the
+// supplied tenant. Webhook deliveries use the configured webhook tenant;
+// open reviews use the reserved open tenant while sharing the same store,
+// capacity check, dedupe identity, and durability barrier.
+func (r *evalRecorder) recordForTenant(event githubCommentEvent, tenant, origin string) recordOutcome {
+	return r.recordForTenantWithReport(event, tenant, origin, nil)
+}
+
+func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenant, origin string, pinned *headReport) recordOutcome {
 	if !r.authors[event.Author] {
 		return ignored("comment author is not a configured comparator")
 	}
@@ -359,20 +401,31 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 	var headSHA string
 	var idHeadSHA string
 	if event.HasLocation {
-		reported, ok := r.orchestrator.reportForHead(r.tenant, event.Repository, event.HeadSHA)
-		if !ok {
-			return ignored("no pipeline report for this head")
+		if pinned != nil {
+			if pinned.repository != event.Repository || pinned.commitSHA != event.HeadSHA {
+				return ignored("pinned pipeline report does not match this comment")
+			}
+			report = *pinned
+		} else {
+			reported, ok := r.orchestrator.reportForHead(tenant, event.Repository, event.HeadSHA)
+			if !ok {
+				return ignored("no pipeline report for this head")
+			}
+			report = reported
 		}
-		report = reported
 		headSHA = event.HeadSHA
 		// The id derives from the comment's own identity, so a GitHub
 		// redelivery maps to the same entry.
 		idHeadSHA = event.HeadSHA
-		if findingCovers(report.findings, event.Path, event.Line) {
+		covered := findingCovers(report.findings, event.Path, event.Line)
+		if pinned != nil {
+			covered = findingCoversExact(report.findings, event.Path, event.Line)
+		}
+		if covered {
 			return ignored("pipeline reported a finding at this location")
 		}
 	} else {
-		reported, ok := r.orchestrator.reportForPullRequest(r.tenant, event.Repository, event.PRNumber)
+		reported, ok := r.orchestrator.reportForPullRequest(tenant, event.Repository, event.PRNumber)
 		if !ok {
 			return ignored("no pipeline report for this pull request")
 		}
@@ -395,7 +448,7 @@ func (r *evalRecorder) record(event githubCommentEvent, source string) recordOut
 	if !ok {
 		return ignored("comment does not map to a supported language")
 	}
-	entry, err := r.buildEntry(event, report, headSHA, idHeadSHA, language)
+	entry, err := r.buildEntry(event, report, headSHA, idHeadSHA, language, origin)
 	if err != nil {
 		log.Printf("veriforge platform: could not build eval entry for comment %d: %s", event.CommentID, sanitizeForLog(err.Error()))
 		return ignored("comment could not be recorded")
@@ -480,9 +533,12 @@ func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) 
 	return best, true
 }
 
-func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language string) (eval.Entry, error) {
+func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language, source string) (eval.Entry, error) {
 	if len(headSHA) < 7 {
 		return eval.Entry{}, errors.New("head sha is required")
+	}
+	if source == "open-review" {
+		idHeadSHA += "\x00" + report.jobID + "\x00" + strconv.FormatUint(report.admissionID, 10)
 	}
 	id := eval.EntryID(event.Repository, idHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
 	findings := make([]eval.Finding, 0, len(report.findings))
@@ -494,7 +550,7 @@ func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, h
 		Version:       eval.EntryVersion,
 		ID:            id,
 		Purpose:       eval.PurposeTag,
-		Origin:        "webhook",
+		Origin:        source,
 		Kind:          eval.KindFalseNegative,
 		Repository:    event.Repository,
 		CommitSHA:     headSHA,
@@ -623,6 +679,21 @@ var diffHunkStart = regexp.MustCompile(`@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
 // sourcePathInText finds source file paths mentioned in comment text, for
 // example services/tool/main.go or src/lib.rs.
 var sourcePathInText = regexp.MustCompile(`[\w./-]+\.(?:go|rs|ts|tsx|py|gno)\b`)
+
+func findingCoversExact(findings []ReviewFinding, path string, line int) bool {
+	if path == "" {
+		return false
+	}
+	for _, f := range findings {
+		if isSpeculative(f) || f.File != path {
+			continue
+		}
+		if line == 0 || f.Line == 0 || f.Line == line {
+			return true
+		}
+	}
+	return false
+}
 
 // findingCovers reports whether a pipeline finding already points at the
 // comment's file and line, meaning the comparator comment is not a miss.

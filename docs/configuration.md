@@ -60,6 +60,8 @@ internal networks.
 | `VERIFORGE_OPEN_RATE_LIMIT_PER_IP` | No | `30` | Open review submissions admitted per client IP in each window |
 | `VERIFORGE_OPEN_RATE_WINDOW` | No | `1h` | Sliding per-IP open review rate-limit window, e.g. `10m` |
 | `VERIFORGE_RATE_LIMIT_ALLOWLIST` | No | `159.89.197.202,localhost` | Comma-separated IPs/CIDRs (plus the `localhost` token) with unlimited open-review access; invalid entries are ignored. The exemption applies only to direct clients or trusted proxy chains, not to requests carrying untrusted `X-Forwarded-For` headers |
+| `VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR` | No | `/var/lib/veriforge/eval-dataset/open-reviews` | Durable open-review recording directory used for terminal status fallback after lifecycle eviction and for recorder recovery after restart; records are operational/eval data and are never loaded into reviewer prompts |
+| `VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES` | No | `268435456` | Total byte cap for open-review recordings; the oldest records are evicted when the cap or the fixed 10,000-file cap is exceeded, and invalid values fall back to the default |
 | `VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT` | No | `10m` | Default synchronous wait for one open review, capped at `15m` |
 | `VERIFORGE_OPEN_AUTH_RESERVED_JOBS` | No | `10% of the job capacity, minimum 1, maximum 100` | Lifecycle slots unavailable to new open-review admissions so authenticated tenants retain capacity; explicit values are clamped to leave one open slot when capacity is positive |
 | `VERIFORGE_OPEN_PREPARATION_CONCURRENCY` | No | `4` | Maximum simultaneous open-review input preparations; accepted values are `1` through `32`, invalid or larger values fall back to `4`, and excess requests receive retryable 503 responses |
@@ -74,6 +76,8 @@ token to one principal, tenant, and repository:
 ```
 
 Valid roles are `owner`, `operator`, `reviewer`, and `service`.
+
+Each submitted open review is atomically rewritten as one `open-<job>.json` record containing the PR URL, repository, findings, timestamps, model status and model identifier, and public CodeRabbit review comments when present (with one two-minute retry after an empty fetch); eligible current-head comparator comments are promoted into bug-bank candidate entries. In staging the default directory is inside the existing eval-dataset bind mount and must be writable by UID 10001.
 
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
 jobs are retained for 30 minutes after their last update, capped at 10,000

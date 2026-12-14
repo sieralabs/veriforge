@@ -81,7 +81,7 @@ GitHub's public upload-pack refs endpoint, downloads the public `.diff`, and
 fetches changed text files from `raw.githubusercontent.com` at that head. It
 reviews at most the existing contract budget (20 files, 50,000 characters per
 file, 100,000 characters total); oversized inputs are truncated and reported
-in the response metadata. Only fixed GitHub hosts are contacted, including the patch-diff redirect target used for public pull request diffs; redirects to any other host are rejected.
+in the response metadata. Only fixed GitHub hosts are contacted, including the patch-diff redirect target used for public pull request diffs and `api.github.com` for public comparator comments; redirects to any other host are rejected.
 
 By default the POST waits up to ten minutes for a terminal result
 (`VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT`, capped at fifteen minutes; a request
@@ -91,6 +91,22 @@ non-waiting submission also returns `202` with the poll location. Responses
 follow `contracts/open-review-result.schema.json` and include `findings`,
 `model_status`, repository/pull-request metadata, truncation metadata, and
 rate-limit metadata.
+
+Every accepted open review is recorded after the terminal worker state is
+committed. Records live in `VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR` (default
+`/var/lib/veriforge/eval-dataset/open-reviews`) as one JSON document per
+deterministic job and follow `contracts/open-review-recording.schema.json`.
+For public pull requests, the platform separately fetches public CodeRabbit
+review comments from the GitHub REST API and stores them in the same record
+for offline comparison. An empty comparator result is retried once after two
+minutes because CodeRabbit often finishes after the local review. Current-head CodeRabbit comments that the reviewed model
+did not cover are also promoted into the eval bug bank as candidate entries.
+Recording is downstream of review execution; recorded
+comparator output is never injected into the reviewer prompt or used to alter
+the response. Because admission is public, storage is bounded: individual
+records are capped at 4 MiB, the directory keeps at most 10,000 records, and
+`VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES` bounds total bytes (256 MiB by
+default). When a cap is exceeded, the oldest recordings are evicted first.
 
 Example:
 

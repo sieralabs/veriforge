@@ -16,6 +16,37 @@ import (
 	"unicode/utf8"
 )
 
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "veriforge-open-review-test-recordings-")
+	if err != nil {
+		panic(err)
+	}
+	if err := os.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", dir); err != nil {
+		panic(err)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+func newTestHandler(t *testing.T) http.Handler {
+	t.Helper()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	return newHandler()
+}
+
+func newTestHandlerWithOrchestrator(t *testing.T, orchestrator *Orchestrator, authorizer *Authorizer) http.Handler {
+	t.Helper()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	return newHandlerWithOrchestrator(orchestrator, authorizer)
+}
+
+func newIsolatedOpenReviewService(t *testing.T, orchestrator *Orchestrator) *openReviewService {
+	t.Helper()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	return newOpenReviewService(orchestrator)
+}
+
 const openTestDiff = `diff --git a/foo bar.go b/foo bar.go
 index 1111111..2222222 100644
 --- a/foo bar.go
@@ -30,7 +61,7 @@ func TestAuthenticatedReviewCannotUseOpenJobPrefix(t *testing.T) {
 	body := `{"job_id":"open-0123456789abcdef01234567","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`
 	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
-	newHandler().ServeHTTP(rec, req)
+	newTestHandler(t).ServeHTTP(rec, req)
 	assertErrorResponse(t, rec, http.StatusBadRequest)
 	if !strings.Contains(rec.Body.String(), "reserved") {
 		t.Fatalf("missing reserved-prefix error: %s", rec.Body.String())
@@ -43,7 +74,7 @@ func TestOpenReviewDiffRequiresNoCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
+	handler := newTestHandlerWithOrchestrator(t, NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -63,8 +94,73 @@ func TestOpenReviewDiffRequiresNoCredentials(t *testing.T) {
 	}
 }
 
+func TestOpenReviewStatusFallsBackToRecordingAfterLifecycleEviction(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := newIsolatedOpenReviewService(t, NewOrchestrator(RetryPolicy{}))
+	service.recorder = recorder
+	if service.recorder == nil {
+		t.Fatal("recorder assignment failed")
+	}
+	input, job, _ := testRecordingInput()
+	completedAt := time.Date(2026, 1, 1, 0, 1, 0, 0, time.UTC)
+	record := openReviewRecording{Version: openRecordingVersion, JobID: job.JobID, Status: StateCompleted, Repository: input.repository, PullRequest: job.PullRequest, PullRequestURL: input.pullRequestURL, CommitSHA: input.commitSHA, Mode: input.mode, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "high", File: "main.go", Line: 1, Title: "stored finding", Validated: true}}, FilesReviewed: len(input.contents), Truncated: input.truncated, Warnings: input.warnings, ComparatorFetch: openComparatorFetch{Status: comparatorFetchNotApplicable}, SubmittedAt: completedAt.Add(-time.Minute), UpdatedAt: completedAt, CompletedAt: &completedAt}
+	body, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, exists, err := recorder.snapshot(job.JobID); err != nil || !exists {
+		t.Fatalf("test recording was not readable: exists=%v err=%v", exists, err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+job.JobID, nil)
+	req.SetPathValue("job_id", job.JobID)
+	rec := httptest.NewRecorder()
+	service.statusHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var response openReviewResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Status != StateCompleted || response.FilesReviewed != len(input.contents) || len(response.Findings) != 1 || !response.Truncated || len(response.Warnings) != 1 {
+		t.Fatalf("recorded status was not returned: %#v", response)
+	}
+}
+
+func TestOpenReviewStatusDoesNotResurrectUnfinishedRecording(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := newIsolatedOpenReviewService(t, NewOrchestrator(RetryPolicy{}))
+	service.recorder = recorder
+	input, job, _ := testRecordingInput()
+	record := openReviewRecording{Version: openRecordingVersion, JobID: job.JobID, Status: StateRunning, Repository: input.repository, PullRequestURL: input.pullRequestURL, CommitSHA: input.commitSHA, Mode: input.mode, Findings: []ReviewFinding{}, FilesReviewed: len(input.contents), ComparatorFetch: openComparatorFetch{Status: comparatorFetchPending}, SubmittedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
+	body, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+job.JobID, nil)
+	req.SetPathValue("job_id", job.JobID)
+	rec := httptest.NewRecorder()
+	service.statusHandler().ServeHTTP(rec, req)
+	assertErrorResponse(t, rec, http.StatusNotFound)
+}
+
 func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
-	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
+	service := newIsolatedOpenReviewService(t, NewOrchestrator(RetryPolicy{}))
 	service.preparationSlots = make(chan struct{}, 1)
 	service.preparationSlots <- struct{}{}
 	service.limiter = newIPRateLimiter(1, time.Hour)
@@ -132,7 +228,7 @@ func TestOpenReviewRejectsEmptyPullURLAlongsideDiff(t *testing.T) {
 
 func TestOpenReviewRejectsWaitSecondsAboveSchemaLimit(t *testing.T) {
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false,"wait_seconds":901}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -148,7 +244,7 @@ func TestOpenReviewRejectsWaitSecondsAboveSchemaLimit(t *testing.T) {
 
 func TestOpenReviewRejectsExplicitZeroWaitSecondsWithoutQueueing(t *testing.T) {
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false,"wait_seconds":0}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -227,7 +323,7 @@ func TestOpenReviewStatusRequiresPublicProvenance(t *testing.T) {
 	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "legacy-auth", openReviewTenant); err != nil {
 		t.Fatal(err)
 	}
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	req := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+job.JobID, nil)
 	req.SetPathValue("job_id", job.JobID)
 	rec := httptest.NewRecorder()
@@ -256,7 +352,7 @@ func TestOpenReviewWorkerAlternatesPublicAndAuthenticatedQueuedWork(t *testing.T
 
 func TestOpenReviewCapacityRejectionRemainsMeteredAfterPreparation(t *testing.T) {
 	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	service.limiter = newIPRateLimiter(2, time.Hour)
 	first := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(first))
@@ -278,7 +374,7 @@ func TestOpenReviewCapacityRejectionRemainsMeteredAfterPreparation(t *testing.T)
 
 func TestOpenReviewReplayIsNotBlockedByCapacity(t *testing.T) {
 	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	for i := 0; i < 2; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
@@ -321,7 +417,7 @@ func TestOpenReviewRejectsInvalidShapes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 			rec := httptest.NewRecorder()
-			newHandler().ServeHTTP(rec, req)
+			newTestHandler(t).ServeHTTP(rec, req)
 			assertErrorResponse(t, rec, http.StatusBadRequest)
 		})
 	}
@@ -347,7 +443,7 @@ func TestOpenReviewRateLimitIsPerIP(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "2")
 	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "203.0.113.1")
 	t.Setenv("VERIFORGE_OPEN_RATE_WINDOW", "1m")
-	handler := newHandler()
+	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	for i := 0; i < 2; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
@@ -429,9 +525,12 @@ func TestDeterministicOpenSubmissionReplaysChangedFetchedContents(t *testing.T) 
 	}
 	reFetched := job
 	reFetched.Contents = ReviewContents{{Path: "a.go", Content: "fuller content"}}
-	result, duplicate, err := orchestrator.SubmitOwnedDeterministic(reFetched, "open:test", openReviewTenant)
+	result, admittedJob, _, duplicate, err := orchestrator.SubmitOwnedDeterministicSnapshot(reFetched, "open:test", openReviewTenant)
 	if err != nil || !duplicate || result.JobID != job.JobID {
 		t.Fatalf("deterministic replay duplicate=%v result=%#v err=%v", duplicate, result, err)
+	}
+	if len(admittedJob.Contents) != 1 || admittedJob.Contents[0].Content != "one" || admittedJob.admissionID == 0 {
+		t.Fatalf("snapshot did not retain the admitted job: %#v", admittedJob)
 	}
 }
 
@@ -652,14 +751,13 @@ func TestPostimageContentCapsSparseDiffReconstruction(t *testing.T) {
 }
 
 func TestDiffContentsTruncatesByCharactersNotBytes(t *testing.T) {
-	content := strings.Repeat("\U0001F600", maxReviewContentChars+1)
-	diff := "--- a/unicode.go\n+++ b/unicode.go\n@@ -0,0 +1 @@\n+" + content + "\n"
+	diff := "--- a/unicode.go\n+++ b/unicode.go\n@@ -0,0 +1,2 @@\n+" + strings.Repeat("😀", 32) + "\n+" + strings.Repeat("😀", maxReviewContentChars+1) + "\n"
 	contents, warnings, truncated := diffContents(parseUnifiedDiff(diff))
 	if !truncated || len(warnings) == 0 {
 		t.Fatalf("unicode input was not marked truncated: %v %#v", truncated, warnings)
 	}
-	if len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != maxReviewContentChars {
-		t.Fatalf("unexpected unicode truncation: %#v", contents)
+	if len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != 33 || !utf8.ValidString(contents[0].Content) {
+		t.Fatalf("unexpected unicode line-boundary truncation: %#v", contents)
 	}
 }
 
@@ -768,13 +866,12 @@ func TestPullInputRetriesWhenHeadMovesDuringPreparation(t *testing.T) {
 
 func TestPullInputPreservesFallbackTruncationMetadata(t *testing.T) {
 	sha := strings.Repeat("3", 40)
-	content := strings.Repeat("x", maxReviewContentChars+1)
 	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		switch {
 		case strings.Contains(request.URL.Path, "/info/refs"):
 			return openTestResponse(openTestRefs(sha, 7)), nil
 		case strings.HasSuffix(request.URL.Path, ".diff"):
-			return openTestResponse("--- a/big.go\n+++ b/big.go\n@@ -0,0 +1 @@\n+" + content + "\n"), nil
+			return openTestResponse("--- a/big.go\n+++ b/big.go\n@@ -0,0 +1,2 @@\n+" + strings.Repeat("x", 32) + "\n+" + strings.Repeat("x", maxReviewContentChars+1) + "\n"), nil
 		default:
 			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
 		}
@@ -783,8 +880,8 @@ func TestPullInputPreservesFallbackTruncationMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !input.truncated || len(input.contents) != 1 || utf8.RuneCountInString(input.contents[0].Content) != maxReviewContentChars {
-		t.Fatalf("fallback truncation was not preserved: truncated=%v contents=%#v", input.truncated, input.contents)
+	if !input.truncated || len(input.contents) != 1 || utf8.RuneCountInString(input.contents[0].Content) != 33 {
+		t.Fatalf("fallback line-boundary truncation was not preserved: truncated=%v contents=%#v", input.truncated, input.contents)
 	}
 	if len(input.warnings) == 0 {
 		t.Fatal("fallback truncation warning missing")
@@ -795,7 +892,7 @@ func TestOpenReviewStatusPreservesAdmittedInputMetadata(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "10")
 	large := strings.Repeat("x", maxReviewContentChars+1)
 	diff := "--- a/large.go\n+++ b/large.go\n@@ -0,0 +1 @@\n+" + large + "\n"
-	handler := newHandler()
+	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, diff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -943,7 +1040,7 @@ func TestOpenReviewUntrustedForwardedHeaderDoesNotUseLoopbackAllowlist(t *testin
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
 	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "")
 	t.Setenv("VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR", "false")
-	handler := newHandler()
+	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	newRequest := func() *http.Request {
 		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
@@ -964,7 +1061,7 @@ func TestOpenReviewUntrustedForwardedHeaderDoesNotUseLoopbackAllowlist(t *testin
 func TestOpenReviewAllowlistedIPBypassesRateLimit(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
 	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "192.0.2.10")
-	handler := newHandler()
+	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	for i := 0; i < 3; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
@@ -995,6 +1092,53 @@ func TestOpenReviewAllowlistedIPBypassesRateLimit(t *testing.T) {
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	assertErrorResponse(t, rec, http.StatusTooManyRequests)
+}
+
+func TestClipRunesAtLineBoundaryOmitsPartialLines(t *testing.T) {
+	content := "complete\npartial-line-that-continues"
+	clipped := clipRunesAtLineBoundary(content, len("complete\npartial"))
+	if clipped != "complete\n" {
+		t.Fatalf("partial line was retained: %q", clipped)
+	}
+	complete := "final line without newline"
+	if got := clipRunesAtLineBoundary(complete, len(complete)); got != complete {
+		t.Fatalf("complete final line was not preserved: %q", got)
+	}
+	newlineBounded := strings.Repeat("x", 20) + "\nnext"
+	if got := clipRunesAtLineBoundary(newlineBounded, 20); got != strings.Repeat("x", 20) {
+		t.Fatalf("complete line ending exactly at the budget was not preserved: %q", got)
+	}
+	crlfBounded := strings.Repeat("x", 20) + "\r\nnext"
+	if got := clipRunesAtLineBoundary(crlfBounded, 20); got != strings.Repeat("x", 20) {
+		t.Fatalf("complete CRLF line ending exactly at the budget was not preserved: %q", got)
+	}
+	crlfInsideBudget := strings.Repeat("x", 20) + "\r\nnext"
+	if got := clipRunesAtLineBoundary(crlfInsideBudget, 21); got != strings.Repeat("x", 20) {
+		t.Fatalf("complete CRLF line ending inside the budget was not preserved without its carriage return: %q", got)
+	}
+}
+
+func TestPullInputPreservesWhitespaceOnlyRawFile(t *testing.T) {
+	sha := strings.Repeat("4", 40)
+	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(request.URL.Path, "/info/refs"):
+			return openTestResponse(openTestRefs(sha, 8)), nil
+		case strings.HasSuffix(request.URL.Path, ".diff"):
+			return openTestResponse("--- a/ws.txt\n+++ b/ws.txt\n@@ -1 +1 @@\n- \n+  \n"), nil
+		case strings.Contains(request.URL.Host, "raw.githubusercontent.com"):
+			return openTestResponse("  \n\t\n"), nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+		}
+	})}}
+	input, err := client.inputFromPullRequest(t.Context(), openPullRequest{Owner: "o", Repo: "r", Full: "o/r", Number: 8, URL: "https://github.com/o/r/pull/8"}, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.contents) != 1 || input.contents[0].Content != "  \n\t\n" {
+		t.Fatalf("whitespace-only raw file was not preserved: %#v", input.contents)
+	}
 }
 
 func TestDiffContentsRejectsOutOfWindowSparsePatches(t *testing.T) {

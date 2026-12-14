@@ -507,6 +507,11 @@ class EmberModelAdapter:
         attempt when it expires, bounding provider work (see pipeline)."""
         return self.config.timeout_seconds
 
+    @property
+    def model_name(self) -> str:
+        """Configured provider model identifier; never a credential."""
+        return self.config.model
+
     def _open(self, request: urllib.request.Request) -> Any:
         """Open a credentialed request pinned to the configured origin.
 

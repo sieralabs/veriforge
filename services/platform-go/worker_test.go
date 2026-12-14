@@ -1482,3 +1482,34 @@ func TestWorkerTimeoutClampsOversizedProviderBudget(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewWorkerStoresModelProvenance(t *testing.T) {
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"job_id":"job-1","status":"completed","model_status":"reviewed","model":"muse-ember-1.1","findings":[]}`))
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.Submit(testJob(), ""); err != nil {
+		t.Fatal(err)
+	}
+	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.run(ctx)
+	result := waitForStatus(t, o, "job-1", StateCompleted)
+	if result.Model != "muse-ember-1.1" {
+		t.Fatalf("model provenance = %q", result.Model)
+	}
+}
+
+func TestNormalizeModelNameCountsRunes(t *testing.T) {
+	model := strings.Repeat(string(rune(0x20ac)), 128)
+	if got := normalizeModelName(model); got != model {
+		t.Fatalf("128-rune unicode model was rejected: %q", got)
+	}
+	if got := normalizeModelName(model + "x"); got != "" {
+		t.Fatalf("129-rune unicode model was accepted: %q", got)
+	}
+}

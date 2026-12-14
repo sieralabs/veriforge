@@ -19,10 +19,13 @@ services:
       # full-width number pasted from a document, a unit suffix) falls
       # back to 300 s; an oversized finite value is clamped to 3570.
       VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
-      # Bug-bank dataset directory (webhook-recorded entries, replay input).
-      # The host path is mounted at the same in-container path so entries
-      # survive container restarts and the replay CLI reads the same files.
+      # Bug-bank dataset directory (webhook-recorded entries, replay input)
+      # plus the open-review recording subdirectory. The host path is mounted
+      # at the same in-container path so entries survive container restarts
+      # and the replay CLI reads the same files.
       VERIFORGE_EVAL_DATASET_DIR: "/var/lib/veriforge/eval-dataset"
+      VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR: "/var/lib/veriforge/eval-dataset/open-reviews"
+      VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
       # Open review admission is public and unauthenticated; these bounded
       # per-IP limits are its only abuse control. The dashboard proxy is the
       # public ingress, so X-Forwarded-For is trusted only inside this Compose
@@ -45,7 +48,8 @@ services:
     expose: ["8080"]
     # platform_net stays internal; ai_net lets platform reach the ai service.
     # egress_net is required for the open reviewer to fetch public GitHub pull
-    # requests from fixed github.com/patch-diff/raw.githubusercontent.com endpoints.
+    # requests and public CodeRabbit comments from fixed github.com,
+    # patch-diff/raw.githubusercontent.com, and api.github.com endpoints.
     networks: [platform_net, ai_net, egress_net]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

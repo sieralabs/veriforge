@@ -165,7 +165,6 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["findings"], [])
 
-
     def test_assignment_redaction_handles_values_starting_with_closing_brace(self):
         redacted = redact_sensitive("password=}S3cr3t-Value")
         self.assertEqual(redacted, "password=[REDACTED]")
@@ -264,6 +263,29 @@ class ReviewPipelineTests(unittest.TestCase):
         result = ReviewPipeline(Misconfigured(), config=PipelineConfig(timeout_seconds=1.0, max_retries=0)).run(JOB)
         self.assertEqual(result["model_status"], "failed")
         self.assertEqual(result["findings"], [])
+
+    def test_model_provenance_is_reported_when_adapter_exposes_it(self):
+        class NamedAdapter(CountingAdapter):
+            model_name = "test-model-1"
+
+        result = ReviewPipeline(NamedAdapter()).run(JOB)
+        self.assertEqual(result["model"], "test-model-1")
+
+    def test_model_provenance_rejects_control_or_oversized_values(self):
+        class BadNamedAdapter(CountingAdapter):
+            model_name = "bad\nmodel"
+
+        result = ReviewPipeline(BadNamedAdapter()).run(JOB)
+        self.assertNotIn("model", result)
+
+    def test_model_provenance_is_not_attributed_to_fallback_findings(self):
+        class NamedFailingAdapter(CountingAdapter):
+            model_name = "test-model-1"
+
+        result = ReviewPipeline(NamedFailingAdapter(failures=9), config=PipelineConfig(max_retries=1)).run(JOB)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["model_status"], "failed")
+        self.assertNotIn("model", result)
 
     # --- F8: model_status distinguishes reviewed / skipped / failed ---
     def test_model_status_reviewed_when_model_runs(self):

@@ -74,6 +74,22 @@ class ContractTests(unittest.TestCase):
         self.assertFalse(result["properties"]["rate_limit"]["additionalProperties"])
         self.assertEqual(result["properties"]["rate_limit"]["properties"]["unlimited"]["type"], "boolean")
 
+
+    def test_open_review_recording_contract_is_closed_and_comparator_bounded(self):
+        schema = self.load("open-review-recording.schema.json")
+        self.assertEqual(schema["type"], "object")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(schema["properties"]["version"]["const"], 1)
+        self.assertEqual(
+            schema["properties"]["comparator_fetch"]["properties"]["status"]["enum"],
+            ["pending", "not_applicable", "success", "failed", "rate_limited"],
+        )
+        self.assertEqual(
+            schema["properties"]["comparator_comments"]["items"]["properties"]["author"]["const"],
+            "coderabbitai[bot]",
+        )
+        self.assertEqual(schema["properties"]["comparator_comments"]["maxItems"], 200)
+
     def test_eval_dataset_entry_contract_is_closed_and_labels_fixtures(self):
         schema = self.load("eval-dataset-entry.schema.json")
         self.assertEqual(schema["type"], "object")

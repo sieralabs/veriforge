@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
@@ -391,6 +392,7 @@ var allowedGitHubOpenHosts = map[string]bool{
 	"www.github.com":                   true,
 	"patch-diff.githubusercontent.com": true,
 	"raw.githubusercontent.com":        true,
+	"api.github.com":                   true,
 }
 
 func allowedGitHubOpenRedirect(req *http.Request) bool {
@@ -604,6 +606,27 @@ func plainDiffPath(value string) string {
 	}
 	value = unquoteGitPath(value)
 	return value
+}
+
+func clipRunesAtLineBoundary(content string, maxChars int) string {
+	if utf8.RuneCountInString(content) <= maxChars {
+		return content
+	}
+	runes := []rune(content)
+	clipped := string(runes[:maxChars])
+	if strings.HasSuffix(clipped, "\n") {
+		return clipped
+	}
+	if runes[maxChars] == '\n' {
+		return strings.TrimSuffix(clipped, "\r")
+	}
+	if runes[maxChars] == '\r' && maxChars+1 < len(runes) && runes[maxChars+1] == '\n' {
+		return clipped
+	}
+	if index := strings.LastIndexByte(clipped, '\n'); index >= 0 {
+		return clipped[:index+1]
+	}
+	return ""
 }
 
 func diffHunkCount(raw string) int {
@@ -847,8 +870,7 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		}
 		fileTruncated := lineTruncated
 		if utf8.RuneCountInString(content) > maxReviewContentChars {
-			runes := []rune(content)
-			content = string(runes[:maxReviewContentChars])
+			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
 			fileTruncated = true
 		}
 		contentChars := utf8.RuneCountInString(content)
@@ -858,11 +880,8 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 				truncated = true
 				break
 			}
-			runes := []rune(content)
-			if len(runes) > remaining {
-				content = string(runes[:remaining])
-				contentChars = remaining
-			}
+			content = clipRunesAtLineBoundary(content, remaining)
+			contentChars = utf8.RuneCountInString(content)
 			fileTruncated = true
 		}
 		if fileTruncated {
@@ -1005,11 +1024,12 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 			}
 		}
 		contentChars := utf8.RuneCountInString(content)
+		contentTruncated := false
 		if contentChars > maxReviewContentChars {
-			runes := []rune(content)
-			content = string(runes[:maxReviewContentChars])
-			contentChars = maxReviewContentChars
+			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
+			contentChars = utf8.RuneCountInString(content)
 			truncated = true
+			contentTruncated = true
 		}
 		if total+contentChars > maxReviewTotalContentChars {
 			remaining := maxReviewTotalContentChars - total
@@ -1017,12 +1037,22 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 				truncated = true
 				break
 			}
-			runes := []rune(content)
-			if len(runes) > remaining {
-				content = string(runes[:remaining])
-				contentChars = remaining
-			}
+			content = clipRunesAtLineBoundary(content, remaining)
+			contentChars = utf8.RuneCountInString(content)
 			truncated = true
+			contentTruncated = true
+		}
+		hasSourceLine := false
+		for _, line := range strings.Split(content, "\n") {
+			if strings.TrimSpace(line) != "" {
+				hasSourceLine = true
+				break
+			}
+		}
+		if contentTruncated && !hasSourceLine {
+			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
+			truncated = true
+			continue
 		}
 		contents = append(contents, ReviewContentItem{Path: path, Content: content})
 		paths = append(paths, path)
@@ -1061,6 +1091,7 @@ type openReviewService struct {
 	limiter          *ipRateLimiter
 	allowlist        *ipAllowlist
 	waitTimeout      time.Duration
+	recorder         *openReviewRecorder
 	preparationSlots chan struct{}
 }
 
@@ -1098,9 +1129,26 @@ func openWaitTimeoutFromEnv() time.Duration {
 	return defaultOpenReviewWait
 }
 
-func newOpenReviewService(o *Orchestrator) *openReviewService {
+func newOpenReviewService(o *Orchestrator, comparatorRecorders ...*evalRecorder) *openReviewService {
 	limit, window := openRateConfigFromEnv()
-	return &openReviewService{orchestrator: o, github: newGitHubOpenClient(), limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv())}
+	github := newGitHubOpenClient()
+	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv())}
+	if service.recorder != nil {
+		service.recorder.orchestrator = o
+	}
+	if len(comparatorRecorders) > 0 && service.recorder != nil {
+		service.recorder.evalRecorder = comparatorRecorders[0]
+	}
+	if service.recorder != nil {
+		recorder := service.recorder
+		recorder.reserveRecordedAdmissions(o)
+		o.addFinishListener(func(job ReviewJob, result ReviewResult, createdAt, finishedAt time.Time) {
+			recorder.recordTerminalAttemptWithCreateAndTiming(job, result, 0, true, &openRecordingTiming{submittedAt: createdAt, completedAt: finishedAt})
+		})
+		go recorder.recoverTerminalRecordings(o)
+		go recorder.recoverComparatorRetries(o)
+	}
+	return service
 }
 
 func remoteAddrIP(remoteAddr string) string {
@@ -1273,6 +1321,31 @@ func (s *openReviewService) admittedInput(jobID string, fallback openReviewInput
 		input.warnings = append([]string(nil), metadata.Warnings...)
 	}
 	return input
+}
+
+func cloneOpenPullRequest(value *int) *int {
+	if value == nil {
+		return nil
+	}
+	cloned := *value
+	return &cloned
+}
+
+func openInputFromRecording(record openReviewRecording) openReviewInput {
+	return openReviewInput{
+		repository:     record.Repository,
+		pullRequest:    cloneOpenPullRequest(record.PullRequest),
+		pullRequestURL: record.PullRequestURL,
+		commitSHA:      record.CommitSHA,
+		mode:           record.Mode,
+		contents:       make([]ReviewContentItem, record.FilesReviewed),
+		truncated:      record.Truncated,
+		warnings:       append([]string(nil), record.Warnings...),
+	}
+}
+
+func openResultFromRecording(record openReviewRecording) ReviewResult {
+	return ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
 }
 
 func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {
@@ -1460,11 +1533,18 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			wait = *request.Wait
 		}
 		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings)}
-		submit := s.orchestrator.SubmitOwnedDeterministic
+		submit := s.orchestrator.SubmitOwnedDeterministicSnapshot
 		if wait {
-			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPin
+			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPinSnapshot
 		}
-		result, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
+		result, admittedJob, admittedMetadata, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
+		admittedInput := input
+		if err == nil {
+			admittedInput = openInputFromStoredJob(admittedJob)
+			admittedInput.truncated = admittedMetadata.Truncated
+			admittedInput.warnings = append([]string(nil), admittedMetadata.Warnings...)
+			s.recorder.recordSubmission(admittedInput, admittedJob, result)
+		}
 		if err != nil {
 			if errors.Is(err, errLifecycleCapacity) {
 				writeError(w, http.StatusServiceUnavailable, "review_capacity_exceeded", "open review lifecycle capacity is exhausted; retry shortly")
@@ -1496,7 +1576,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		if wait && !terminalOpenState(result.Status) {
 			result = s.waitForResult(r.Context(), job.JobID, waitTimeout)
 		}
-		response := openResponseFor(s.admittedInput(job.JobID, input), result, rate)
+		response := openResponseFor(admittedInput, result, rate)
 		status := http.StatusOK
 		if !terminalOpenState(result.Status) {
 			status = http.StatusAccepted
@@ -1514,6 +1594,16 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			return
 		}
 		result, input, ok := s.openSnapshot(jobID)
+		if !ok && s.recorder != nil {
+			record, exists, recordErr := s.recorder.snapshot(jobID)
+			if recordErr != nil {
+				log.Printf("veriforge platform: could not read open review recording %s: %s", sanitizeForLog(jobID), sanitizeForLog(recordErr.Error()))
+			} else if exists && terminalOpenState(record.Status) {
+				result = openResultFromRecording(record)
+				input = openInputFromRecording(record)
+				ok = true
+			}
+		}
 		if !ok {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return

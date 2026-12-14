@@ -474,15 +474,15 @@ func replayEntry(ctx context.Context, worker *reviewWorker, entry eval.Entry) En
 		return verdict
 	}
 	start := time.Now()
-	findings, modelStatus, err := worker.analyze(ctx, job)
+	outcome, err := worker.analyze(ctx, job)
 	verdict.DurationMs = time.Since(start).Milliseconds()
-	verdict.ModelStatus = modelStatus
+	verdict.ModelStatus = outcome.modelStatus
 	if err != nil {
 		verdict.Verdict = ReplayVerdictError
 		verdict.Error = err.Error()
 		return verdict
 	}
-	if matched, ok := matchFinding(findings, entry); ok {
+	if matched, ok := matchFinding(outcome.findings, entry); ok {
 		verdict.Verdict = ReplayVerdictCaught
 		verdict.Finding = &matched
 		return verdict

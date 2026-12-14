@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const defaultAIAnalyzeURL = "http://ai:8090/v1/analyze"
@@ -86,11 +87,18 @@ type reviewWorker struct {
 // outcome) whose durable save failed. It is retried without rerunning
 // analysis; finishClaimed rejects it if the generation token went stale
 // (job cancelled or already retried).
+type analysisOutcome struct {
+	findings    []ReviewFinding
+	modelStatus string
+	model       string
+}
+
 type pendingFinish struct {
 	claimed     claimedJob
 	final       JobState
 	findings    []ReviewFinding
 	modelStatus string
+	model       string
 }
 
 // newReviewWorker builds a worker that POSTs to analyzeURL. timeout separate
@@ -265,7 +273,7 @@ func (w *reviewWorker) retryPendingFinish() bool {
 		return false
 	}
 	pending := w.pendingFinish
-	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings, pending.modelStatus)
+	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings, pending.modelStatus, pending.model)
 	if err == nil {
 		w.pendingFinish = nil
 		return true
@@ -308,15 +316,15 @@ func (w *reviewWorker) runClaimed(ctx context.Context, claimed claimedJob) {
 		w.failClaimed(claimed, fmt.Errorf("worker context done: %w", ctx.Err()))
 		return
 	}
-	findings, modelStatus, err := w.analyze(ctx, claimed.job)
+	outcome, err := w.analyze(ctx, claimed.job)
 	if err != nil {
 		w.failClaimed(claimed, err)
 		return
 	}
-	if err := w.orchestrator.completeClaimed(claimed, findings, modelStatus); err != nil {
+	if err := w.orchestrator.completeClaimedWithModel(claimed, outcome.findings, outcome.modelStatus, outcome.model); err != nil {
 		log.Printf("veriforge platform: could not complete job %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(err.Error()))
 		if w.orchestrator.hasPendingOutcome(claimed) {
-			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(findings), modelStatus: modelStatus}
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(outcome.findings), modelStatus: outcome.modelStatus, model: outcome.model}
 		}
 	}
 }
@@ -332,45 +340,45 @@ func (w *reviewWorker) failClaimed(claimed claimedJob, cause error) {
 
 // finishWithOutcome applies a finish outcome, preferring a preserved
 // pending outcome on the record when one exists for this generation.
-func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus string) error {
+func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string) error {
 	if finalState == StateCompleted {
-		return w.orchestrator.completeClaimed(claimed, findings, modelStatus)
+		return w.orchestrator.completeClaimedWithModel(claimed, findings, modelStatus, model)
 	}
 	return w.orchestrator.failClaimed(claimed)
 }
 
 // analyze POSTs the full job (including contents) to the AI service and
 // returns the mapped findings on a completed response.
-func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) ([]ReviewFinding, string, error) {
+func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
 	body, err := encodeReviewJobForAI(job)
 	if err != nil {
-		return nil, "", err
+		return analysisOutcome{}, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.analyzeURL, bytes.NewReader(body))
 	if err != nil {
-		return nil, "", fmt.Errorf("build ai analyze request: %w", err)
+		return analysisOutcome{}, fmt.Errorf("build ai analyze request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := w.client.Do(req)
 	if err != nil {
-		return nil, "", fmt.Errorf("call ai analyze endpoint: %w", err)
+		return analysisOutcome{}, fmt.Errorf("call ai analyze endpoint: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return nil, "", fmt.Errorf("ai analyze endpoint returned status %d", resp.StatusCode)
+		return analysisOutcome{}, fmt.Errorf("ai analyze endpoint returned status %d", resp.StatusCode)
 	}
 	analysis, err := decodeAIAnalysisResponse(resp.Body)
 	if err != nil {
-		return nil, "", fmt.Errorf("decode ai analyze response: %w", err)
+		return analysisOutcome{}, fmt.Errorf("decode ai analyze response: %w", err)
 	}
 	if analysis.JobID == "" || analysis.JobID != job.JobID {
-		return nil, "", fmt.Errorf("ai analyze response job_id %q does not match request job_id %q", analysis.JobID, job.JobID)
+		return analysisOutcome{}, fmt.Errorf("ai analyze response job_id %q does not match request job_id %q", analysis.JobID, job.JobID)
 	}
 	if analysis.Status != string(StateCompleted) {
-		return nil, "", fmt.Errorf("ai analyze endpoint returned status %q", analysis.Status)
+		return analysisOutcome{}, fmt.Errorf("ai analyze endpoint returned status %q", analysis.Status)
 	}
-	return mapAIFindings(analysis.Findings), analysis.ModelStatus, nil
+	return analysisOutcome{findings: mapAIFindings(analysis.Findings), modelStatus: analysis.ModelStatus, model: normalizeModelName(analysis.Model)}, nil
 }
 
 // decodeAIAnalysisResponse reads at most maxAIResponseBytes+1 bytes,
@@ -391,6 +399,7 @@ func decodeAIAnalysisResponse(body io.Reader) (aiAnalysisResponse, error) {
 		Status      string          `json:"status"`
 		Findings    json.RawMessage `json:"findings"`
 		ModelStatus string          `json:"model_status"`
+		Model       string          `json:"model"`
 		Error       *aiAnalysisErr  `json:"error"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -406,7 +415,7 @@ func decodeAIAnalysisResponse(body io.Reader) (aiAnalysisResponse, error) {
 		}
 		return aiAnalysisResponse{}, err
 	}
-	analysis := aiAnalysisResponse{JobID: envelope.JobID, Status: envelope.Status, ModelStatus: envelope.ModelStatus, Error: envelope.Error}
+	analysis := aiAnalysisResponse{JobID: envelope.JobID, Status: envelope.Status, ModelStatus: envelope.ModelStatus, Model: envelope.Model, Error: envelope.Error}
 	if len(envelope.Findings) == 0 || string(envelope.Findings) == "null" {
 		return analysis, nil
 	}
@@ -435,6 +444,7 @@ type aiAnalysisResponse struct {
 	// Unknown values are dropped at completion time, and a missing field
 	// (older AI service) simply leaves the result without one.
 	ModelStatus string         `json:"model_status,omitempty"`
+	Model       string         `json:"model,omitempty"`
 	Error       *aiAnalysisErr `json:"error,omitempty"`
 }
 
@@ -509,6 +519,7 @@ func cloneReviewJob(job ReviewJob) ReviewJob {
 	if job.Contents != nil {
 		out.Contents = append([]ReviewContentItem(nil), job.Contents...)
 	}
+	out.openInput = cloneOpenReviewJobMetadata(job.openInput)
 	return out
 }
 
@@ -577,13 +588,17 @@ func (o *Orchestrator) claimNextQueued() (claimedJob, bool) {
 // completeClaimed stores the findings and marks the job completed. It is a
 // no-op (keeping the record cancelled) if the job was cancelled while running.
 func (o *Orchestrator) completeClaimed(claimed claimedJob, findings []ReviewFinding, modelStatus string) error {
-	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus)
+	return o.completeClaimedWithModel(claimed, findings, modelStatus, "")
+}
+
+func (o *Orchestrator) completeClaimedWithModel(claimed claimedJob, findings []ReviewFinding, modelStatus, model string) error {
+	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus, model)
 }
 
 // failClaimed marks the claimed job failed, or re-queues it for another
 // attempt while RetryPolicy still allows one.
 func (o *Orchestrator) failClaimed(claimed claimedJob) error {
-	return o.finishClaimed(claimed, StateFailed, nil, "")
+	return o.finishClaimed(claimed, StateFailed, nil, "", "")
 }
 
 // validModelStatuses are the model_status values the AI service may return
@@ -598,7 +613,20 @@ func normalizeModelStatus(status string) string {
 	return ""
 }
 
-func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus string) error {
+func normalizeModelName(model string) string {
+	model = strings.TrimSpace(model)
+	if model == "" || utf8.RuneCountInString(model) > 128 {
+		return ""
+	}
+	for _, r := range model {
+		if r < 32 || r == 127 {
+			return ""
+		}
+	}
+	return model
+}
+
+func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	previous := o.captureState()
@@ -612,6 +640,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 		// persist it. Re-apply the preserved outcome (analysis is not rerun).
 		finalState = r.pendingState
 		modelStatus = r.pendingModelStatus
+		model = r.pendingModel
 		if finalState == StateCompleted {
 			findings = cloneFindings(r.pendingFindings)
 		}
@@ -620,10 +649,12 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 		return errors.New("stale generation token")
 	}
 	modelStatus = normalizeModelStatus(modelStatus)
+	model = normalizeModelName(model)
 	if finalState == StateCompleted {
 		r.findings = cloneFindings(findings)
 		r.state = StateCompleted
 		r.modelStatus = modelStatus
+		r.model = model
 	} else if o.retry.CanRetry(r.attempts) {
 		// Retry within the worker: failed -> queued transition semantics
 		// without exposing an intermediate failed state.
@@ -636,6 +667,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 	r.pendingFindings = nil
 	r.pendingGeneration = 0
 	r.pendingModelStatus = ""
+	r.pendingModel = ""
 	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
@@ -652,10 +684,12 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 				restored.pendingFindings = cloneFindings(findings)
 				restored.pendingGeneration = claimed.generation
 				restored.pendingModelStatus = modelStatus
+				restored.pendingModel = model
 			}
 		}
 		return err
 	}
+	o.notifyFinishListenersLocked(r)
 	return nil
 }
 
@@ -679,11 +713,12 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 	var state JobState
 	var findings []ReviewFinding
 	var modelStatus string
+	var model string
 	for id, r := range o.jobs {
 		if r.pendingState != "" && r.state == StateRunning && r.generation == r.pendingGeneration {
 			targetID = id
 			target = claimedJob{storageID: id, job: cloneReviewJob(r.job), generation: r.pendingGeneration}
-			state, findings, modelStatus = r.pendingState, cloneFindings(r.pendingFindings), r.pendingModelStatus
+			state, findings, modelStatus, model = r.pendingState, cloneFindings(r.pendingFindings), r.pendingModelStatus, r.pendingModel
 			break
 		}
 	}
@@ -691,7 +726,7 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 	if targetID == "" {
 		return false
 	}
-	if err := o.finishClaimed(target, state, findings, modelStatus); err != nil {
+	if err := o.finishClaimed(target, state, findings, modelStatus, model); err != nil {
 		if isPersistenceFailure(err) {
 			return true
 		}
@@ -703,6 +738,7 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 			r.pendingFindings = nil
 			r.pendingGeneration = 0
 			r.pendingModelStatus = ""
+			r.pendingModel = ""
 		}
 		o.mu.Unlock()
 		return true
@@ -746,6 +782,7 @@ func (o *Orchestrator) retryPendingDirectorySyncs() bool {
 		return true
 	}
 	target.durabilityPending = false
+	o.notifyFinishListenersLocked(target)
 	o.mu.Unlock()
 	return true
 }

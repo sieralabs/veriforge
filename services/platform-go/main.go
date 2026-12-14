@@ -69,6 +69,10 @@ type ReviewJob struct {
 	Mode        string         `json:"mode"`
 	Files       []string       `json:"files,omitempty"`
 	Contents    ReviewContents `json:"contents,omitempty"`
+	admissionID uint64
+	openInput   *openReviewJobMetadata
+	submittedAt time.Time
+	completedAt time.Time
 }
 
 // ReviewContents carries source excerpts with a review job. Its decoder
@@ -133,6 +137,9 @@ type ReviewResult struct {
 	// It is empty for queued/running results submitted through the
 	// platform and omitted from the JSON then.
 	ModelStatus string `json:"model_status,omitempty"`
+	// Model is the configured provider model identifier reported by the AI
+	// service. It is internal provenance metadata only, not public result JSON.
+	Model string `json:"-"`
 }
 type ErrorDetail struct {
 	Code    string `json:"code"`
@@ -163,6 +170,7 @@ type reviewRecord struct {
 	job               ReviewJob
 	findings          []ReviewFinding
 	state             JobState
+	createdAt         time.Time
 	attempts          int
 	fingerprint       string
 	generation        uint64
@@ -175,10 +183,12 @@ type reviewRecord struct {
 	pendingFindings    []ReviewFinding
 	pendingGeneration  uint64
 	pendingModelStatus string
+	pendingModel       string
 	// modelStatus records the AI model execution status stored when the
 	// job completes, so the platform result carries the same field the
 	// AI service returns. Empty until a worker finishes the job.
 	modelStatus string
+	model       string
 	// admissionID is the immutable identity of this admission, assigned
 	// once at submission and never changed by claim or retry. It is
 	// persisted in the snapshot record so the committed baseline can
@@ -190,6 +200,8 @@ type reviewRecord struct {
 	// eviction while an open-review waiter is still observing this admission.
 	waitPins int
 }
+type finishListener func(ReviewJob, ReviewResult, time.Time, time.Time)
+
 type Orchestrator struct {
 	mu                      sync.RWMutex
 	jobs                    map[string]*reviewRecord
@@ -205,6 +217,7 @@ type Orchestrator struct {
 	maxRetainedContentBytes int64
 	retainedContentBytes    int64
 	clock                   func() time.Time
+	finishListeners         []finishListener
 	lastClaimedPublic       bool
 }
 
@@ -231,6 +244,15 @@ func NewBoundedOrchestrator(policy RetryPolicy, maxJobs int, retention time.Dura
 		retention = defaultMemoryRetention
 	}
 	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, nextAdmission: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention, maxRetainedContentBytes: defaultMaxRetainedContentBytes, lastClaimedPublic: true}
+}
+
+// addFinishListener registers a process-local terminal-job observer. The
+// listener is never part of durable lifecycle state and runs asynchronously
+// after the terminal state has been committed.
+func (o *Orchestrator) addFinishListener(listener finishListener) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.finishListeners = append(o.finishListeners, listener)
 }
 
 func (o *Orchestrator) now() time.Time {
@@ -267,6 +289,49 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 	o.recomputeRetainedContentBytesLocked()
 	return o, nil
 }
+
+func reviewJobForRecord(r *reviewRecord) ReviewJob {
+	job := cloneReviewJob(r.job)
+	job.admissionID = r.admissionID
+	job.openInput = cloneOpenReviewJobMetadata(r.openInput)
+	job.submittedAt = r.createdAt
+	if r.state == StateCompleted || r.state == StateFailed || r.state == StateCancelled {
+		job.completedAt = r.updatedAt
+	}
+	return job
+}
+
+func (o *Orchestrator) notifyFinishListenersLocked(r *reviewRecord) {
+	if r.state != StateCompleted && r.state != StateFailed && r.state != StateCancelled {
+		return
+	}
+	job := reviewJobForRecord(r)
+	result := resultFor(r)
+	for _, listener := range o.finishListeners {
+		go listener(job, result, r.createdAt, r.updatedAt)
+	}
+}
+
+type terminalJobSnapshot struct {
+	job       ReviewJob
+	result    ReviewResult
+	createdAt time.Time
+	updatedAt time.Time
+}
+
+func (o *Orchestrator) terminalSnapshotsForTenant(tenant string) []terminalJobSnapshot {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	snapshots := make([]terminalJobSnapshot, 0)
+	for id, record := range o.jobs {
+		if o.owners[id] != tenant || (record.state != StateCompleted && record.state != StateFailed && record.state != StateCancelled) {
+			continue
+		}
+		snapshots = append(snapshots, terminalJobSnapshot{job: reviewJobForRecord(record), result: resultFor(record), createdAt: record.createdAt, updatedAt: record.updatedAt})
+	}
+	return snapshots
+}
+
 func validTransition(from, to JobState) bool {
 	switch from {
 	case StateQueued:
@@ -309,6 +374,7 @@ func (o *Orchestrator) transition(jobID string, to JobState) error {
 		}
 		return err
 	}
+	o.notifyFinishListenersLocked(r)
 	return nil
 }
 
@@ -426,10 +492,11 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 			return ReviewResult{}, false, err
 		}
 	}
-	r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(openInput), state: StateQueued, generation: o.nextGeneration, fingerprint: fingerprint, admissionID: o.nextAdmission}
+	admittedAt := o.now()
+	r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(openInput), state: StateQueued, createdAt: admittedAt, generation: o.nextGeneration, fingerprint: fingerprint, admissionID: o.nextAdmission}
 	o.nextGeneration++
 	o.nextAdmission++
-	r.updatedAt = o.now()
+	r.updatedAt = admittedAt
 	o.jobs[storageID] = r
 	o.retainedContentBytes += reviewJobRetainedBytes(job, r.openInput)
 	if tenant != "" {
@@ -509,7 +576,7 @@ func resultFor(r *reviewRecord) ReviewResult {
 	if findings == nil {
 		findings = []ReviewFinding{}
 	}
-	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus}
+	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus, Model: r.model}
 }
 func jobFingerprint(job ReviewJob) string {
 	b, _ := json.Marshal(job)
@@ -784,7 +851,26 @@ func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Au
 		}
 		return ReviewResult{}, err
 	}
+	o.notifyFinishListenersLocked(r)
 	return resultFor(r), nil
+}
+
+func (o *Orchestrator) reserveAdmissionID(next uint64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if next > o.nextAdmission {
+		o.nextAdmission = next
+	}
+}
+
+func (o *Orchestrator) openInputMetadataForAdmission(jobID string, admissionID uint64) (openReviewJobMetadata, bool) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	r, ok := o.jobs[jobID]
+	if !ok || r.openInput == nil || (admissionID != 0 && r.admissionID != admissionID) {
+		return openReviewJobMetadata{}, false
+	}
+	return *cloneOpenReviewJobMetadata(r.openInput), true
 }
 
 func (o *Orchestrator) openInputMetadata(jobID string) (openReviewJobMetadata, bool) {
@@ -804,7 +890,13 @@ func (o *Orchestrator) job(jobID string) (ReviewJob, bool) {
 	if !ok {
 		return ReviewJob{}, false
 	}
-	return r.job, true
+	return reviewJobForRecord(r), true
+}
+func (o *Orchestrator) hasJobForTenant(jobID, tenant string) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	_, ok := o.jobs[scopedJobID(jobID, tenant)]
+	return ok
 }
 func (o *Orchestrator) SubmitOwned(job ReviewJob, key, tenant string) (ReviewResult, bool, error) {
 	fingerprint := jobFingerprint(job)
@@ -826,19 +918,40 @@ func openInputMetadataValue(values []openReviewJobMetadata) *openReviewJobMetada
 // for derived keys only; caller-supplied idempotency keys must keep strict
 // payload fingerprint comparison.
 func (o *Orchestrator) SubmitOwnedDeterministic(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
-	return o.submitOwnedDeterministic(job, key, tenant, false, openInput...)
+	result, _, _, duplicate, err := o.submitOwnedDeterministicSnapshot(job, key, tenant, false, openInput...)
+	return result, duplicate, err
 }
 
 func (o *Orchestrator) SubmitOwnedDeterministicWithWaitPin(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
-	return o.submitOwnedDeterministic(job, key, tenant, true, openInput...)
+	result, _, _, duplicate, err := o.submitOwnedDeterministicSnapshot(job, key, tenant, true, openInput...)
+	return result, duplicate, err
 }
 
-func (o *Orchestrator) submitOwnedDeterministic(job ReviewJob, key, tenant string, pinForWait bool, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
+func (o *Orchestrator) SubmitOwnedDeterministicSnapshot(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, ReviewJob, openReviewJobMetadata, bool, error) {
+	return o.submitOwnedDeterministicSnapshot(job, key, tenant, false, openInput...)
+}
+
+func (o *Orchestrator) SubmitOwnedDeterministicWithWaitPinSnapshot(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, ReviewJob, openReviewJobMetadata, bool, error) {
+	return o.submitOwnedDeterministicSnapshot(job, key, tenant, true, openInput...)
+}
+
+func (o *Orchestrator) submitOwnedDeterministicSnapshot(job ReviewJob, key, tenant string, pinForWait bool, openInput ...openReviewJobMetadata) (ReviewResult, ReviewJob, openReviewJobMetadata, bool, error) {
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, openInputMetadataValue(openInput), true, pinForWait)
-	return result, duplicate, err
+	if err != nil {
+		return result, ReviewJob{}, openReviewJobMetadata{}, duplicate, err
+	}
+	record := o.jobs[scopedJobID(job.JobID, tenant)]
+	if record == nil {
+		return result, ReviewJob{}, openReviewJobMetadata{}, duplicate, errors.New("admitted job missing")
+	}
+	metadata := openReviewJobMetadata{}
+	if record.openInput != nil {
+		metadata = *cloneOpenReviewJobMetadata(record.openInput)
+	}
+	return result, reviewJobForRecord(record), metadata, duplicate, nil
 }
 
 func (o *Orchestrator) SubmitOwnedWithReservation(job ReviewJob, key, tenant string, reserve func() bool) (ReviewResult, bool, error) {
@@ -902,13 +1015,18 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ready"})
 	})
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, platformMetrics.Snapshot()) })
-	openReviews := newOpenReviewService(o)
+	webhookConfig := evalWebhookConfigFromEnv(o)
+	var comparatorRecorder *evalRecorder
+	if recorder, ok := webhookConfig.Recorder.(*evalRecorder); ok {
+		comparatorRecorder = recorder
+	}
+	openReviews := newOpenReviewService(o, comparatorRecorder)
 	mux.HandleFunc("POST /v1/open/reviews", openReviews.submitHandler())
 	mux.HandleFunc("GET /v1/open/reviews/{job_id}", openReviews.statusHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
-	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, evalWebhookConfigFromEnv(o)))
+	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, webhookConfig))
 	return observeMiddleware(platformMetrics, mux)
 }
 

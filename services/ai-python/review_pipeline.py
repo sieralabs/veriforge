@@ -299,6 +299,30 @@ class ReviewPipeline:
         except ValueError as exc:
             raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False) from exc
 
+    def _model_name(self) -> str:
+        if not self._model_configured:
+            return ""
+        value = getattr(self.adapter, "model_name", "")
+        if not isinstance(value, str):
+            return ""
+        value = value.strip()
+        if not value or len(value) > 128 or any(ord(char) < 32 or ord(char) == 127 for char in value):
+            return ""
+        return value
+
+    def _result(self, job: Mapping[str, Any], status: str, findings: list[dict[str, Any]], model_status: str, include_model: bool = False) -> dict[str, Any]:
+        result: dict[str, Any] = {
+            "job_id": job["job_id"],
+            "status": status,
+            "findings": findings,
+            "model_status": model_status,
+        }
+        if include_model:
+            model = self._model_name()
+            if model:
+                result["model"] = model
+        return result
+
     def run(self, job: Mapping[str, Any]) -> dict[str, Any]:
         attempts = self.config.max_retries + 1
         last_error: ModelAdapterError | None = None
@@ -316,12 +340,13 @@ class ReviewPipeline:
         for attempt in range(attempts):
             try:
                 findings = self._guarded_attempt(self.adapter, job)
-                return {
-                    "job_id": job["job_id"],
-                    "status": "completed",
-                    "findings": findings,
-                    "model_status": "skipped" if _ember_empty else (model_status if not self._model_configured else "reviewed"),
-                }
+                return self._result(
+                    job,
+                    "completed",
+                    findings,
+                    "skipped" if _ember_empty else (model_status if not self._model_configured else "reviewed"),
+                    include_model=self._model_configured and not _ember_empty,
+                )
             except ModelAdapterError as exc:
                 last_error = exc
                 if not exc.retryable or attempt + 1 >= attempts:
@@ -333,20 +358,11 @@ class ReviewPipeline:
 
         try:
             findings = self._guarded_attempt(self.fallback, job)
-            return {
-                "job_id": job["job_id"],
-                "status": "completed",
-                "findings": findings,
-                "model_status": "skipped" if _ember_empty else model_status,
-            }
+            return self._result(job, "completed", findings, "skipped" if _ember_empty else model_status)
         except Exception:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")
             code = str(redact_sensitive(str(error.code))).strip() or "pipeline_error"
             message = str(redact_sensitive(str(error))).strip() or "review pipeline failed"
-            return {
-                "job_id": job["job_id"],
-                "status": "failed",
-                "findings": [],
-                "model_status": model_status,
-                "error": {"code": code, "message": message, "retryable": bool(error.retryable)},
-            }
+            result = self._result(job, "failed", [], model_status)
+            result["error"] = {"code": code, "message": message, "retryable": bool(error.retryable)}
+            return result
