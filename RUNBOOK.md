@@ -245,3 +245,4 @@ still caught.
 2026-12-14 20:55 WIB — [fix] — legacy lifecycle recovery now preserves comparator backoff and input metadata while derived legacy admissions remain subject to eviction without consuming sequential admission IDs — result: Go tests, vet, race tests, and repeated local diff E2E passed; the refreshed recording reached admission 2.
 2026-12-14 23:40 WIB — [fix] — legacy open-review eval entries now dedupe through exact zero and earlier admission IDs without fuzzy content matching — result: unit, vet, and focused race validation passed.
 2026-12-14 23:58 WIB — [fix] — derived legacy admissions no longer trigger sequential legacy ID scans, and live intentional eviction now acknowledges terminal archive skips — result: unit, vet, and focused race validation passed.
+2026-12-15 00:23 WIB — [fix] — recorder comparator-concurrency regression test now uses a scheduling-tolerant deadline — result: repeated focused test and vet passed.

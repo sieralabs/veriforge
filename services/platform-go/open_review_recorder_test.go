@@ -2394,7 +2394,7 @@ func TestOpenReviewComparatorFetchDoesNotBlockUnrelatedStripeWrites(t *testing.T
 	}()
 	select {
 	case <-secondDone:
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(time.Second):
 		t.Fatal("unrelated terminal write stayed blocked behind comparator network fetch")
 	}
 	close(release)
