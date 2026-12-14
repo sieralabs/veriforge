@@ -439,12 +439,18 @@ func TestOpenClientIPResistsDirectSpoofingAndSupportsTrustedProxyCount(t *testin
 	}
 
 	req.Header.Set("X-Forwarded-For", "172.23.0.1")
-	if got := clientIP(req, true); got != "127.0.0.1" {
+	if got := clientIP(req, true); got != "172.23.0.1" {
 		t.Fatalf("single Docker proxy hop resolved to %q", got)
+	}
+	if _, loopback := clientIPAndLoopbackProxy(req, true); loopback != "127.0.0.1" {
+		t.Fatalf("single Docker proxy loopback classification = %q", loopback)
 	}
 	req.Header.Set("X-Forwarded-For", "10.0.0.8, 172.23.0.1")
 	if got := clientIP(req, true); got != "10.0.0.8" {
 		t.Fatalf("forwarded private client was collapsed incorrectly to %q", got)
+	}
+	if _, loopback := clientIPAndLoopbackProxy(req, true); loopback != "" {
+		t.Fatalf("forwarded private client loopback classification = %q", loopback)
 	}
 }
 
@@ -1142,6 +1148,25 @@ func TestOpenReviewDockerProxyLoopbackBypassesRateLimit(t *testing.T) {
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, newPublicRequest())
 	assertErrorResponse(t, rec, http.StatusTooManyRequests)
+}
+
+func TestOpenReviewExplicitDockerGatewayAllowlistStillBypassesRateLimit(t *testing.T) {
+	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
+	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "172.23.0.1")
+	t.Setenv("VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR", "true")
+	t.Setenv("VERIFORGE_OPEN_TRUSTED_PROXY_COUNT", "2")
+	handler := newTestHandler(t)
+	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
+	for i := 0; i < 3; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+		req.RemoteAddr = "172.25.0.3:1234"
+		req.Header.Set("X-Forwarded-For", "172.23.0.1")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("explicitly allowlisted gateway request %d status = %d, body = %s", i, rec.Code, rec.Body.String())
+		}
+	}
 }
 
 func TestClipRunesAtLineBoundaryOmitsPartialLines(t *testing.T) {
