@@ -9,7 +9,7 @@ It sends no API key, account token, or signup material.
 import { VeriforgeClient } from "@sieralabsveriforge/sdk";
 
 const client = new VeriforgeClient({
-  baseUrl: process.env.VERIFORGE_BASE_URL, // defaults to http://127.0.0.1:8088
+  baseUrl: process.env.VERIFORGE_BASE_URL, // defaults to https://veriforge.sieralabs.com
 });
 
 const result = await client.submitPullRequestReview(
@@ -27,7 +27,7 @@ if (result.status !== "completed" && result.status !== "failed" && result.status
 request URL. `wait: false` returns quickly with `202 Accepted` semantics; poll
 `getOpenReview(job_id)` until the status is terminal. When open-review recording is enabled, terminal results remain available through polling after short-lived in-memory lifecycle entries are evicted, subject to the recording retention budget.
 
-The default base URL is the staging dashboard listener on the Veriforge host.
+The default base URL is the public Veriforge service.
 Set `VERIFORGE_BASE_URL` (or pass `baseUrl`) when calling from another machine.
 Remote base URLs must use HTTPS; plaintext HTTP is accepted only for loopback
 addresses such as `localhost`, `127.0.0.1`, or `::1`.

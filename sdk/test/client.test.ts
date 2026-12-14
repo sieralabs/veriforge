@@ -101,7 +101,7 @@ test("requested wait includes the initial server wait", async () => {
   assert.equal(calls.length, 1);
 });
 
-test("the default base URL is the loopback staging dashboard", async () => {
+test("the default base URL is the public Veriforge service", async () => {
   const previous = process.env.VERIFORGE_BASE_URL;
   delete process.env.VERIFORGE_BASE_URL;
   try {
@@ -110,7 +110,7 @@ test("the default base URL is the loopback staging dashboard", async () => {
 
     await client.getOpenReview("open-0123456789abcdef01234567");
 
-    assert.equal(calls[0]?.url, "http://127.0.0.1:8088/v1/open/reviews/open-0123456789abcdef01234567");
+    assert.equal(calls[0]?.url, "https://veriforge.sieralabs.com/v1/open/reviews/open-0123456789abcdef01234567");
   } finally {
     if (previous !== undefined) {
       process.env.VERIFORGE_BASE_URL = previous;
