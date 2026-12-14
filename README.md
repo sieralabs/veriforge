@@ -177,7 +177,9 @@ adds the Traefik labels that serve `https://veriforge.sieralabs.com` with a
 Let's Encrypt certificate. Traefik also allows only Cloudflare edge source
 ranges on this route, so direct origin requests cannot bypass the forwarding
 chain assumed by open-review rate limiting; keep those ranges synchronized
-with Cloudflare's published list:
+with Cloudflare's published list. The dashboard rebuilds the public forwarding
+chain from Cloudflare's edge-controlled `CF-Connecting-IP` header because this
+Traefik deployment does not trust incoming `X-Forwarded-For` entries:
 
 ```bash
 sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d
