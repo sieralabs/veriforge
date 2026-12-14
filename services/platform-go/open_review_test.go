@@ -1104,6 +1104,10 @@ func TestClipRunesAtLineBoundaryOmitsPartialLines(t *testing.T) {
 	if got := clipRunesAtLineBoundary(complete, len(complete)); got != complete {
 		t.Fatalf("complete final line was not preserved: %q", got)
 	}
+	newlineBounded := strings.Repeat("x", 20) + "\nnext"
+	if got := clipRunesAtLineBoundary(newlineBounded, 20); got != strings.Repeat("x", 20) {
+		t.Fatalf("complete line ending exactly at the budget was not preserved: %q", got)
+	}
 }
 
 func TestPullInputPreservesWhitespaceOnlyRawFile(t *testing.T) {

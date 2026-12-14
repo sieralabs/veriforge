@@ -99,7 +99,7 @@ type openReviewRecorder struct {
 	terminalLocks        [256]sync.Mutex
 	terminalRetryDelay   time.Duration
 	terminalRetryMu      sync.Mutex
-	terminalRetries      map[string]int
+	terminalRetries      map[string]*openTerminalRetryState
 	comparatorRetryMu    sync.Mutex
 	comparatorRetries    map[string]bool
 	comparatorFetchMu    sync.Mutex
@@ -150,7 +150,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]int), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -306,6 +306,10 @@ func writeOpenRecordingAtomic(path string, record openReviewRecording) error {
 	if len(body) > maxOpenRecordingBytes {
 		return errors.New("open review recording exceeds maximum size")
 	}
+	return writeOpenRecordingBytesAtomic(path, body)
+}
+
+func writeOpenRecordingBytesAtomic(path string, body []byte) error {
 	temp, err := os.CreateTemp(filepath.Dir(path), ".open-review-*.tmp")
 	if err != nil {
 		return err
@@ -579,7 +583,7 @@ func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respect
 		}
 		if create && admissionID != 0 && r.orchestrator != nil {
 			current, currentExists := r.orchestrator.job(scopedJobID(jobID, openReviewTenant))
-			if !currentExists || current.admissionID != admissionID {
+			if currentExists && current.admissionID != admissionID {
 				return false, nil
 			}
 		}
@@ -595,11 +599,24 @@ func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respect
 	if err != nil {
 		return false, err
 	}
+	var previous []byte
+	if exists {
+		previous, err = os.ReadFile(path)
+		if err != nil {
+			return false, fmt.Errorf("read existing open review recording before replacement: %w", err)
+		}
+	}
 	if err := r.writeRecording(path, record); err != nil {
 		return false, err
 	}
 	if err := r.enforceQuotaLocked(); err != nil {
-		if !exists {
+		markerAdmissionID, markerExists := r.evictedLocked()[jobID]
+		intentionallyEvicted := markerExists && evictionAppliesToAdmission(markerAdmissionID, record.AdmissionID)
+		if exists && !intentionallyEvicted {
+			if restoreErr := writeOpenRecordingBytesAtomic(path, previous); restoreErr != nil {
+				log.Printf("veriforge platform: could not restore open review recording after quota failure: %s", sanitizeForLog(restoreErr.Error()))
+			}
+		} else if !exists {
 			if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 				log.Printf("veriforge platform: could not undo open review recording write after quota failure: %s", sanitizeForLog(removeErr.Error()))
 			}
@@ -778,7 +795,10 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Model = result.Model
 		record.Findings = cloneFindings(result.Findings)
 		if recordingTerminal(result.Status) && record.CompletedAt == nil {
-			completed := r.clock().UTC()
+			completed := job.completedAt.UTC()
+			if completed.IsZero() {
+				completed = r.clock().UTC()
+			}
 			record.CompletedAt = &completed
 		}
 		return nil
@@ -791,7 +811,7 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		return
 	}
 	if recordingTerminal(result.Status) {
-		go r.recordTerminal(job, result)
+		go r.recordTerminalAttemptWithCreateAndTiming(job, result, 0, true, openRecordingTimingForJob(job))
 	}
 }
 
@@ -892,13 +912,24 @@ func (r *openReviewRecorder) scheduleComparatorRetry(job ReviewJob, result Revie
 	}()
 }
 
+type openTerminalRetryState struct {
+	attempts  int
+	pending   bool
+	exhausted bool
+	cancelled bool
+}
+
+func terminalRetryOwnerKey(job ReviewJob) string {
+	return fmt.Sprintf("%s:%d", job.JobID, job.admissionID)
+}
+
 func (r *openReviewRecorder) clearTerminalRetries(job ReviewJob) {
-	prefix := fmt.Sprintf("%s:%d:", job.JobID, job.admissionID)
+	key := terminalRetryOwnerKey(job)
 	r.terminalRetryMu.Lock()
-	for key := range r.terminalRetries {
-		if strings.HasPrefix(key, prefix) {
-			delete(r.terminalRetries, key)
-		}
+	if state := r.terminalRetries[key]; state != nil {
+		state.cancelled = true
+		state.pending = false
+		delete(r.terminalRetries, key)
 	}
 	r.terminalRetryMu.Unlock()
 }
@@ -907,14 +938,24 @@ func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewR
 	if r.terminalRetryDelay <= 0 {
 		return
 	}
-	key := fmt.Sprintf("%s:%d:%d:%t", job.JobID, job.admissionID, attempt, create)
+	key := terminalRetryOwnerKey(job)
 	r.terminalRetryMu.Lock()
-	if r.terminalRetries[key] >= maxOpenTerminalWriteRetries {
-		delete(r.terminalRetries, key)
+	state := r.terminalRetries[key]
+	if state == nil {
+		state = &openTerminalRetryState{}
+		r.terminalRetries[key] = state
+	}
+	if state.cancelled || state.exhausted || state.pending {
 		r.terminalRetryMu.Unlock()
 		return
 	}
-	r.terminalRetries[key]++
+	if state.attempts >= maxOpenTerminalWriteRetries {
+		state.exhausted = true
+		r.terminalRetryMu.Unlock()
+		return
+	}
+	state.attempts++
+	state.pending = true
 	r.terminalRetryMu.Unlock()
 	retryJob := cloneReviewJob(job)
 	retryResult := result
@@ -922,6 +963,13 @@ func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewR
 	go func() {
 		timer := time.NewTimer(r.terminalRetryDelay)
 		<-timer.C
+		r.terminalRetryMu.Lock()
+		if state.cancelled {
+			r.terminalRetryMu.Unlock()
+			return
+		}
+		state.pending = false
+		r.terminalRetryMu.Unlock()
 		r.recordTerminalAttemptWithCreateAndTiming(retryJob, retryResult, attempt, create, timing)
 	}()
 }
@@ -939,6 +987,13 @@ type openRecordingTiming struct {
 	completedAt time.Time
 }
 
+func openRecordingTimingForJob(job ReviewJob) *openRecordingTiming {
+	if job.submittedAt.IsZero() && job.completedAt.IsZero() {
+		return nil
+	}
+	return &openRecordingTiming{submittedAt: job.submittedAt, completedAt: job.completedAt}
+}
+
 func (r *openReviewRecorder) recordTerminalAttemptWithCreate(job ReviewJob, result ReviewResult, attempt int, create bool) {
 	r.recordTerminalAttemptWithCreateAndTiming(job, result, attempt, create, nil)
 }
@@ -953,6 +1008,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	now := r.clock().UTC()
 	submittedAt := now
 	completedAt := now
+	if timing == nil {
+		timing = openRecordingTimingForJob(job)
+	}
 	if timing != nil {
 		if !timing.submittedAt.IsZero() {
 			submittedAt = timing.submittedAt.UTC()
@@ -961,7 +1019,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			completedAt = timing.completedAt.UTC()
 		}
 	}
-	var admitted *openReviewJobMetadata
+	admitted := cloneOpenReviewJobMetadata(job.openInput)
 	if r.orchestrator != nil {
 		if metadata, ok := r.orchestrator.openInputMetadataForAdmission(scopedJobID(job.JobID, openReviewTenant), job.admissionID); ok {
 			admitted = &metadata
@@ -1099,6 +1157,60 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 }
 
+func pythonNumberedLineToGitLine(content string, line int) int {
+	if line <= 1 {
+		return line
+	}
+	logicalLine, gitLine := 1, 1
+	runes := []rune(content)
+	for index := 0; index < len(runes); index++ {
+		width, advancesGit := 0, false
+		switch runes[index] {
+		case '\r':
+			width = 1
+			if index+1 < len(runes) && runes[index+1] == '\n' {
+				width = 2
+				advancesGit = true
+			}
+		case '\n':
+			width = 1
+			advancesGit = true
+		case '\v', '\f', '\x1c', '\x1d', '\x1e', '\x85', '\u2028', '\u2029':
+			width = 1
+		}
+		if width == 0 {
+			continue
+		}
+		logicalLine++
+		if advancesGit {
+			gitLine++
+		}
+		if logicalLine == line {
+			return gitLine
+		}
+		index += width - 1
+	}
+	return gitLine
+}
+
+func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem) []ReviewFinding {
+	if len(findings) == 0 || len(contents) == 0 {
+		return cloneFindings(findings)
+	}
+	byPath := make(map[string]string, len(contents))
+	for _, item := range contents {
+		byPath[item.Path] = item.Content
+	}
+	out := cloneFindings(findings)
+	for index := range out {
+		content, ok := byPath[out[index].File]
+		if ok && out[index].Line > 0 {
+			out[index].Line = pythonNumberedLineToGitLine(content, out[index].Line)
+		}
+	}
+	return out
+}
+
 func reviewedLineCovered(content string, line int) bool {
 	if content == "" || line < 1 {
 		return false
@@ -1154,7 +1266,7 @@ func (r *openReviewRecorder) scheduleEvalCandidateRetry(job ReviewJob, report he
 }
 
 func openReviewHeadReport(job ReviewJob, result ReviewResult) headReport {
-	return headReport{jobID: job.JobID, repository: job.Repository, commitSHA: job.CommitSHA, status: result.Status, findings: cloneFindings(result.Findings), modelStatus: result.ModelStatus, contents: cloneContentsValue(job.Contents)}
+	return headReport{jobID: job.JobID, admissionID: job.admissionID, repository: job.Repository, commitSHA: job.CommitSHA, status: result.Status, findings: cloneFindings(result.Findings), modelStatus: result.ModelStatus, contents: cloneContentsValue(job.Contents)}
 }
 
 func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, result ReviewResult, comments []openComparatorComment) {
@@ -1174,6 +1286,11 @@ func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, result Re
 		}
 		report = openReviewHeadReport(job, result)
 	}
+	numberingContents := report.contents
+	if len(numberingContents) == 0 {
+		numberingContents = cloneContentsValue(job.Contents)
+	}
+	report.findings = gitNumberedFindings(report.findings, numberingContents)
 	reviewedContents := make(map[string]string, len(job.Contents))
 	for _, item := range job.Contents {
 		reviewedContents[item.Path] = item.Content

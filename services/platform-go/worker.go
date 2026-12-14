@@ -519,6 +519,7 @@ func cloneReviewJob(job ReviewJob) ReviewJob {
 	if job.Contents != nil {
 		out.Contents = append([]ReviewContentItem(nil), job.Contents...)
 	}
+	out.openInput = cloneOpenReviewJobMetadata(job.openInput)
 	return out
 }
 

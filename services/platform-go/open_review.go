@@ -617,6 +617,9 @@ func clipRunesAtLineBoundary(content string, maxChars int) string {
 	if strings.HasSuffix(clipped, "\n") {
 		return clipped
 	}
+	if runes[maxChars] == '\n' {
+		return strings.TrimSuffix(clipped, "\r")
+	}
 	if index := strings.LastIndexByte(clipped, '\n'); index >= 0 {
 		return clipped[:index+1]
 	}

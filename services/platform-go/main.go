@@ -70,6 +70,9 @@ type ReviewJob struct {
 	Files       []string       `json:"files,omitempty"`
 	Contents    ReviewContents `json:"contents,omitempty"`
 	admissionID uint64
+	openInput   *openReviewJobMetadata
+	submittedAt time.Time
+	completedAt time.Time
 }
 
 // ReviewContents carries source excerpts with a review job. Its decoder
@@ -290,6 +293,11 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 func reviewJobForRecord(r *reviewRecord) ReviewJob {
 	job := cloneReviewJob(r.job)
 	job.admissionID = r.admissionID
+	job.openInput = cloneOpenReviewJobMetadata(r.openInput)
+	job.submittedAt = r.createdAt
+	if r.state == StateCompleted || r.state == StateFailed || r.state == StateCancelled {
+		job.completedAt = r.updatedAt
+	}
 	return job
 }
 
