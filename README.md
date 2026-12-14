@@ -184,7 +184,10 @@ dashboard uses separate listeners: port `8080` remains the loopback operator
 entry with the normal host-proxy chain, while Traefik uses port `8081`, which
 canonicalizes the public chain to the real client plus one trusted ingress
 entry. Platform trusted-proxy configuration therefore does not change when the
-overlay is applied or removed:
+overlay is applied or removed. The public listener also marks its requests so
+the platform returns pollable non-waiting submissions; callers always receive
+a job ID and poll status instead of holding the request open beyond
+Cloudflare's edge timeout:
 
 ```bash
 sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d --build

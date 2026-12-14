@@ -185,6 +185,20 @@ func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 	}
 }
 
+func TestOpenReviewWaitRequestedPublicIngress(t *testing.T) {
+	trueValue := true
+	falseValue := false
+	if !openReviewWaitRequested(nil, false) || !openReviewWaitRequested(&trueValue, false) {
+		t.Fatal("operator ingress did not preserve the default or explicit wait")
+	}
+	if openReviewWaitRequested(&falseValue, false) {
+		t.Fatal("operator ingress ignored an explicit non-waiting request")
+	}
+	if openReviewWaitRequested(nil, true) || openReviewWaitRequested(&trueValue, true) {
+		t.Fatal("public ingress did not force a pollable non-waiting submission")
+	}
+}
+
 func TestOpenReviewWaiterCapSkipsAdditionalSynchronousWaiters(t *testing.T) {
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	service := newOpenReviewService(orchestrator)

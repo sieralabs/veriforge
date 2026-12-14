@@ -1085,6 +1085,8 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 	}, true, nil
 }
 
+const publicIngressHeader = "X-Veriforge-Public-Ingress"
+
 type openReviewService struct {
 	orchestrator     *Orchestrator
 	github           *githubOpenClient
@@ -1390,6 +1392,16 @@ func terminalOpenState(state JobState) bool {
 	return state == StateCompleted || state == StateFailed || state == StateCancelled
 }
 
+func openReviewWaitRequested(requested *bool, publicIngress bool) bool {
+	if publicIngress {
+		return false
+	}
+	if requested != nil {
+		return *requested
+	}
+	return true
+}
+
 func (s *openReviewService) waitForResult(ctx context.Context, jobID string, timeout time.Duration) ReviewResult {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -1528,10 +1540,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", err.Error())
 			return
 		}
-		wait := true
-		if request.Wait != nil {
-			wait = *request.Wait
-		}
+		wait := openReviewWaitRequested(request.Wait, r.Header.Get(publicIngressHeader) == "1")
 		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings)}
 		submit := s.orchestrator.SubmitOwnedDeterministicSnapshot
 		if wait {
