@@ -184,3 +184,4 @@ still caught.
 2026-12-14 07:55 WIB — [stack] — public review page PR absorbed sparse-reconstruction and retained-warning accounting fixes — Go race, contract, and dashboard validation passed.
 2026-12-14 07:56 WIB — [review-fix] — mixed sparse hunks now mark excerpts truncated when out-of-window changes are omitted — Go race validation passed.
 2026-12-14 07:57 WIB — [stack] — public review page PR absorbed mixed sparse-hunk truncation reporting — Go race, contract, and dashboard validation passed.
+2026-12-14 07:58 WIB — [stack] — open review recording PR absorbed sparse-reconstruction, warning-accounting, and mixed-hunk truncation fixes — Go race and contract validation passed.
