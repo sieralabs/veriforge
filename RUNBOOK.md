@@ -231,3 +231,4 @@ still caught.
 2026-12-14 09:29 WIB — [fix] — resolved three remaining recording review findings by confirming eviction-marker durability, fitting records after final timestamps, and preserving recording-budget truncation across terminal-first/queued-first ordering — result: Go unit and race tests pass locally.
 2026-12-14 09:30 WIB — [stack] — SDK and MCP PR absorbed recording truncation-durability fixes and final endpoint validation — Go, MCP, SDK, and workspace build validation passed.
 2026-12-14 09:42 WIB — [fix] — accepted the API trailing-slash pull request URL form in the SDK guard shared by the MCP tool — SDK and MCP tests plus workspace build passed.
+2026-12-14 09:43 WIB — [fix] — replaced eviction markers inherited from older admissions before deleting a replacement recording — targeted and full Go tests passed.

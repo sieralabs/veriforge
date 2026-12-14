@@ -701,6 +701,44 @@ func TestOpenReviewStaleAdmissionDoesNotClearReplacementEvictionMarker(t *testin
 	}
 }
 
+func TestOpenReviewEvictionReplacesMarkerFromOlderAdmission(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	job.admissionID = 11
+	older := job
+	replacement := job
+	replacement.admissionID = 12
+	if err := os.MkdirAll(recorder.evictionsDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeOpenEvictionMarkerAtomic(filepath.Join(recorder.evictionsDir(), job.JobID), older.admissionID); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminalAttempt(replacement, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	marker, err := os.ReadFile(filepath.Join(recorder.evictionsDir(), job.JobID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(marker)) != "12" {
+		t.Fatalf("older eviction marker was not replaced: %q", strings.TrimSpace(string(marker)))
+	}
+	path := filepath.Join(recorder.dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminalAttempt(replacement, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("newer admission terminal recording was recreated after eviction: %v", err)
+	}
+}
+
 func TestOpenReviewReplayDoesNotRecreateRecordingEvictedForSameAdmission(t *testing.T) {
 	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
 	if err != nil {
