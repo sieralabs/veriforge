@@ -145,3 +145,4 @@ still caught.
 2026-12-14 07:23 WIB — [review-fix] — unified diff parsing now preserves filenames ending in spaces — parser regression validation passed.
 2026-12-14 07:23 WIB — [stack] — public review page PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
 2026-12-14 07:54 WIB — [review-fix] — open diff reconstruction now skips out-of-window sparse patches under a bounded work budget and retained-byte accounting includes warning metadata — Go race and contract validation passed.
+2026-12-14 07:55 WIB — [stack] — public review page PR absorbed sparse-reconstruction and retained-warning accounting fixes — Go race, contract, and dashboard validation passed.
