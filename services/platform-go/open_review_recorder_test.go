@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -1875,4 +1876,66 @@ func TestOpenReviewComparatorWriteRetriesAreBounded(t *testing.T) {
 	if got := fetches.Load(); got > maxOpenTerminalWriteRetries+1 {
 		t.Fatalf("comparator write retries were not bounded: %d fetches", got)
 	}
+}
+
+func TestOpenReviewComparatorFetchDoesNotBlockUnrelatedStripeWrites(t *testing.T) {
+	input, template, queued := testRecordingInput()
+	dir := t.TempDir()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var enteredOnce atomic.Int32
+	client := &githubOpenClient{client: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if enteredOnce.CompareAndSwap(0, 1) {
+			close(entered)
+		}
+		<-release
+		return openTestResponse(`[]`), nil
+	})}}
+	recorder, err := newOpenReviewRecorder(dir, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var first, second ReviewJob
+	for i := 0; i < 2000 && (first.JobID == "" || second.JobID == ""); i++ {
+		candidate := template
+		id := fmt.Sprintf("open-%024x", i)
+		candidate.JobID = id
+		if first.JobID == "" {
+			first = candidate
+			continue
+		}
+		if recorder.terminalLock(first.JobID) == recorder.terminalLock(id) {
+			second = candidate
+		}
+	}
+	if first.JobID == "" || second.JobID == "" {
+		t.Fatal("could not find two job IDs sharing a recorder stripe")
+	}
+	first.admissionID = 1
+	second.admissionID = 2
+	recorder.recordSubmission(input, first, queued)
+	recorder.recordSubmission(input, second, queued)
+	firstDone := make(chan struct{})
+	go func() {
+		recorder.recordTerminal(first, ReviewResult{JobID: first.JobID, Status: StateCompleted, ModelStatus: "reviewed"})
+		close(firstDone)
+	}()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("comparator fetch did not start")
+	}
+	second.PullRequest = nil
+	secondDone := make(chan struct{})
+	go func() {
+		recorder.recordTerminal(second, ReviewResult{JobID: second.JobID, Status: StateCompleted, ModelStatus: "reviewed"})
+		close(secondDone)
+	}()
+	select {
+	case <-secondDone:
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("unrelated terminal write stayed blocked behind comparator network fetch")
+	}
+	close(release)
+	<-firstDone
 }

@@ -1031,8 +1031,12 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 	parts := strings.SplitN(job.Repository, "/", 2)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	// The striped lock only serializes recorder state. GitHub's network latency
+	// must not block terminal writes for unrelated recordings that share a stripe.
+	lock.Unlock()
 	comments, truncated, err := r.github.codeRabbitReviewComments(ctx, openPullRequest{Owner: parts[0], Repo: parts[1], Number: *job.PullRequest})
 	cancel()
+	lock.Lock()
 	fetchedAt := r.clock().UTC()
 	status := comparatorFetchSuccess
 	message := ""
