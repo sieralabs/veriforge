@@ -121,6 +121,13 @@ func TestMissedMatchingPathNormalization(t *testing.T) {
 	if missedClassifications(rootComment)[missedMatched] != 0 {
 		t.Fatalf("root comment path suffix-matched a qualified finding: %#v", rootComment.Items)
 	}
+	badge := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "Security policy bypass", Validated: true}},
+		[]openComparatorComment{{ID: 62, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Body: "**<picture><img src=\"x\"></picture> Minor** · **Security & Privacy** · **Quick win**\n\nPossible null pointer dereference may crash here"}},
+	)
+	if missedClassifications(badge)[missedMatched] != 0 || missedClassifications(badge)[missedCodeRabbitOnly] != 1 {
+		t.Fatalf("generated badge text manufactured a match: %#v", badge.Items)
+	}
 }
 
 func TestMissedMatchingMissingLineUsesSimilarity(t *testing.T) {
@@ -1104,6 +1111,12 @@ func TestMissedLegacyLookupFallsBackAcrossRecordingJobs(t *testing.T) {
 	evictedSvc := &missedService{recorder: evictedRecorder, evalStore: derivedStore, clock: func() time.Time { return time.Now().UTC() }}
 	if gotID, found, legacyErr := evictedSvc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0]); legacyErr != nil || found || gotID != "" {
 		t.Fatalf("derived lookup with source recording gone = (%q, %v, %v), want no adoption without identity proof", gotID, found, legacyErr)
+	}
+	if err := os.WriteFile(filepath.Join(evictedRecorder.dir, jobA+".json"), []byte("not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if gotID, found, legacyErr := evictedSvc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0]); legacyErr == nil || found || gotID != "" {
+		t.Fatalf("derived lookup with unreadable source = (%q, %v, %v), want the read error propagated", gotID, found, legacyErr)
 	}
 }
 

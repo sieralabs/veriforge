@@ -273,6 +273,16 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 	if openReviewRecordFits(*record) {
 		return
 	}
+	// A budget warning already on the record means an earlier pass (or
+	// the legacy writer) trimmed it without proving the findings
+	// survived. This pass cannot retroactively prove them intact.
+	hadBudgetWarning := false
+	for _, warning := range record.Warnings {
+		if warning == openRecordingBudgetWarning {
+			hadBudgetWarning = true
+			break
+		}
+	}
 	markOpenRecordingBudgetTrimmed(record)
 	// Reviewed excerpts are recovery metadata, not part of the required
 	// recording. Drop them before sacrificing comparator or finding evidence.
@@ -353,7 +363,7 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 		for len(record.Findings) > 0 && !openReviewRecordFits(*record) {
 			record.Findings = record.Findings[:len(record.Findings)-1]
 		}
-	} else {
+	} else if !hadBudgetWarning {
 		markOpenRecordingFindingsIntact(record)
 		if !openReviewRecordFits(*record) {
 			// The intact marker alone tips the record over the limit.
@@ -1564,22 +1574,22 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 		}
 		// Bare names resolve only to a unique recorded suffix match
 		// (an exact recorded root path already matched above).
+		// Ambiguous keys still count as candidates: skipping one could
+		// make a different file look uniquely resolved.
 		match := ""
-		matchContent := ""
 		for _, candidate := range recorded {
-			if ambiguous[candidate] || !strings.HasSuffix(candidate, "/"+key) {
+			if !strings.HasSuffix(candidate, "/"+key) {
 				continue
 			}
 			if match != "" && match != candidate {
 				return "", false
 			}
 			match = candidate
-			matchContent = byPath[candidate]
 		}
-		if match == "" {
+		if match == "" || ambiguous[match] {
 			return "", false
 		}
-		return matchContent, true
+		return byPath[match], true
 	}
 	out := cloneFindings(findings)
 	for index := range out {

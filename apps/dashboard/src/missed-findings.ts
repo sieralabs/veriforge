@@ -221,6 +221,7 @@ type MissedPageState = {
   busy: boolean
   pendingActions: Set<string>
   actionErrors: Map<string, string>
+  refreshWarning?: string
   message?: string
   query?: string
 }
@@ -326,6 +327,7 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
     summary.append(el('p', `Partial comparison: the model review status is ${model} and the CodeRabbit fetch status is ${comparator}. The recorded inputs may be incomplete${pending ? ' until both inputs succeed' : ''}.`, 'muted'))
   }
   if (state.message) summary.append(el('p', state.message, 'muted'))
+  if (state.refreshWarning) summary.append(el('p', state.refreshWarning, 'muted'))
   state.actionErrors.forEach((message, key) => {
     if (key.startsWith(`${comparison.job_id}|`)) summary.append(el('p', message, 'muted'))
   })
@@ -374,6 +376,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   const getGeneration = (): number => requestGeneration
   let refreshAfterLoad = false
   const paint = (): void => {
+    readSequence += 1
     if (!state.busy) renderComparison(output, state, rerender, getGeneration, redraw, paint)
   }
   const redraw = (): void => {
@@ -394,11 +397,12 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
         const comparison = await loadMissedComparison(fetch, state.query, state.auth)
         if (generation !== requestGeneration || sequence !== readSequence) return
         state.comparison = comparison
+        state.refreshWarning = undefined
       } catch {
         // Keep the last acknowledged state (including any applied action
         // result) and say the rest of the comparison may be stale.
-        if (generation === requestGeneration && sequence === readSequence && state.message === undefined) {
-          state.message = 'The comparison could not be refreshed. Showing the last acknowledged state; other items may be stale.'
+        if (generation === requestGeneration && sequence === readSequence && state.refreshWarning === undefined) {
+          state.refreshWarning = 'The comparison could not be refreshed. Showing the last acknowledged state; other items may be stale.'
         }
       }
     }

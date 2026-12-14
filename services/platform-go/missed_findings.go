@@ -215,6 +215,19 @@ var missedStopWords = map[string]bool{
 // comparator comment body. Markup, URLs, and code spans are removed first so
 // shared tooling boilerplate cannot manufacture a match.
 func missedTokens(text string) map[string]bool {
+	// Drop generated badge and metadata lines (the CodeRabbit header
+	// block) so boilerplate such as a Security category badge cannot
+	// manufacture a token match.
+	lines := strings.Split(text, "\n")
+	kept := lines[:0]
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "<!--") || strings.Contains(trimmed, "<picture") || strings.HasPrefix(trimmed, "[") {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	text = strings.Join(kept, "\n")
 	text = missedFencePattern.ReplaceAllString(text, " ")
 	text = missedURLPattern.ReplaceAllString(text, " ")
 	text = missedHTMLTagPattern.ReplaceAllString(text, " ")
@@ -728,8 +741,24 @@ func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
 }
 
 func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
+	_, dirErr := os.Stat(s.dir)
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create missed findings directory: %w", err)
+	}
+	if os.IsNotExist(dirErr) {
+		// Sync the parent so the new directory's own entry is durable.
+		parent, err := os.Open(filepath.Dir(s.dir))
+		if err != nil {
+			return fmt.Errorf("open missed findings parent directory: %w", err)
+		}
+		syncErr := parent.Sync()
+		closeErr := parent.Close()
+		if syncErr != nil {
+			return fmt.Errorf("sync missed findings parent directory: %w", syncErr)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("close missed findings parent directory: %w", closeErr)
+		}
 	}
 	if err := os.Chmod(s.dir, 0o700); err != nil {
 		return fmt.Errorf("protect missed findings directory: %w", err)
@@ -786,6 +815,15 @@ func (s *missedStore) update(key string, mutate func(map[string]missedAdjudicati
 	defer s.mu.Unlock()
 	file, err := s.loadLocked(key)
 	if err != nil {
+		return err
+	}
+	// Persist the merged legacy/shard state before applying the
+	// mutation. A migration write failure then leaves the previous
+	// decisions visible and reports failure honestly; the follow-up
+	// save rewrites only the changed shard (unchanged shards compare
+	// equal and are skipped), so an unrelated shard failure cannot
+	// strand a committed decision behind a 503.
+	if err := s.saveLocked(key, file.Items); err != nil {
 		return err
 	}
 	mutate(file.Items)
@@ -1285,7 +1323,13 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// happens under the lock, and a missed race falls back to the
 		// existing-entry handling on write.
 		legacyID, legacyFound := "", false
-		if item.ExportedEntryID == "" {
+		persistedMarker := item.ExportedEntryID
+		if persistedItems, loadErr := s.store.load(missedStoreKey(record.Repository, record.PullRequest, record.JobID)); loadErr == nil {
+			if persisted, ok := persistedItems[item.ID]; ok {
+				persistedMarker = persisted.ExportedEntryID
+			}
+		}
+		if persistedMarker == "" {
 			var legacyErr error
 			legacyID, legacyFound, legacyErr = s.findLegacyExportEntryID(record, rawComment)
 			if legacyErr != nil {
@@ -1467,7 +1511,10 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 			continue
 		}
 		sourceRecord, exists, snapshotErr := s.recorder.snapshot(sourceJob)
-		if snapshotErr != nil || !exists {
+		if snapshotErr != nil {
+			return "", false, snapshotErr
+		}
+		if !exists {
 			continue
 		}
 		sourceEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}

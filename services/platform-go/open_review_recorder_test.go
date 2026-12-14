@@ -2682,6 +2682,38 @@ func TestGitNumberedFindingsNormalizesPathSpellings(t *testing.T) {
 	}
 }
 
+func TestFitDoesNotMarkLegacyBudgetRecordingIntact(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	record := newOpenReviewRecording("fit-legacy", 1, now)
+	record.Status = StateCompleted
+	record.Repository = "o/r"
+	record.CommitSHA = strings.Repeat("a", 40)
+	record.Findings = []ReviewFinding{{Severity: "high", Title: "defect", Evidence: "evidence", File: "main.go", Line: 1}}
+	record.Warnings = []string{openRecordingBudgetWarning}
+	for i := 0; i < 4500; i++ {
+		record.ComparatorComments = append(record.ComparatorComments, openComparatorComment{ID: int64(i + 1), Author: codeRabbitAuthor, Path: "main.go", Line: 1, Body: strings.Repeat("c", 1000), CommitSHA: record.CommitSHA, CreatedAt: now})
+	}
+	fitOpenReviewRecord(&record)
+	for _, warning := range record.Warnings {
+		if warning == openRecordingFindingsIntactWarning {
+			t.Fatalf("legacy budget-trimmed recording marked intact on rewrite: %#v", record.Warnings)
+		}
+	}
+}
+
+func TestGitNumberedFindingsAmbiguousSuffixStaysUnconverted(t *testing.T) {
+	contents := []ReviewContentItem{
+		{Path: "src\\main.go", Content: "first\u2028second\nthird\n"},
+		{Path: "src/main.go", Content: "x\ny\nz\n"},
+		{Path: "vendor/main.go", Content: "first\u2028second\nthird\n"},
+	}
+	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "defect"}}
+	got := gitNumberedFindings(findings, contents)
+	if len(got) != 1 || got[0].Line != 3 {
+		t.Fatalf("ambiguous suffix resolution borrowed another file's line mapping: %#v", got)
+	}
+}
+
 func TestGitNumberedFindingsBareNameResolvesRecordedPath(t *testing.T) {
 	contents := []ReviewContentItem{{Path: "pkg/main.py", Content: "first\u2028second\nthird\n"}}
 	findings := []ReviewFinding{{Severity: "high", File: "main.py", Line: 3, Title: "defect"}}
