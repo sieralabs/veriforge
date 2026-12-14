@@ -270,7 +270,8 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             paint()
           })
           .catch((error: unknown) => {
-            if (renderGeneration === getGeneration() && state.comparison.job_id === actionJobId) {
+            const stillSelected = state.comparison.job_id === actionJobId || state.comparison.items.some((entry) => entry.id === item.id)
+            if (renderGeneration === getGeneration() && stillSelected) {
               state.message = error instanceof Error ? error.message : 'The action could not be completed.'
             }
           })

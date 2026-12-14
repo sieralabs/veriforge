@@ -155,6 +155,11 @@ func missedFilesMatch(findingPaths, commentPaths, recordedPaths []string, findin
 				qualified[candidate] = true
 			}
 		}
+		for _, candidate := range recordedPaths {
+			if strings.HasSuffix(candidate, "/"+findingPath) {
+				qualified[candidate] = true
+			}
+		}
 		return len(qualified) == 0
 	}
 	// Only a bare finding path resolves against qualified comment paths.

@@ -1149,4 +1149,13 @@ func TestMissedMatchingBareFindingRootClaimDoesNotSuffixMatch(t *testing.T) {
 	if missedClassifications(rootComparison)[missedMatched] != 1 || missedClassifications(rootComparison)[missedCodeRabbitOnly] != 1 {
 		t.Fatalf("confirmed root pair did not match exactly: %#v", rootComparison.Items)
 	}
+	nestedOnlyRecord := record
+	nestedOnlyRecord.Contents = []ReviewContentItem{{Path: "src/auth.go", Content: "package main\n"}}
+	nestedOnlyRecord.ComparatorComments = []openComparatorComment{
+		{ID: 95, Author: codeRabbitAuthor, Path: "auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+	}
+	nestedOnly := buildMissedComparison(nestedOnlyRecord, findings, nil, time.Now().UTC())
+	if missedClassifications(nestedOnly)[missedMatched] != 0 {
+		t.Fatalf("bare equal paths matched an unreviewed root file: %#v", nestedOnly.Items)
+	}
 }
