@@ -1105,3 +1105,26 @@ func TestClipRunesAtLineBoundaryOmitsPartialLines(t *testing.T) {
 		t.Fatalf("complete final line was not preserved: %q", got)
 	}
 }
+
+func TestPullInputPreservesWhitespaceOnlyRawFile(t *testing.T) {
+	sha := strings.Repeat("4", 40)
+	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(request.URL.Path, "/info/refs"):
+			return openTestResponse(openTestRefs(sha, 8)), nil
+		case strings.HasSuffix(request.URL.Path, ".diff"):
+			return openTestResponse("--- a/ws.txt\n+++ b/ws.txt\n@@ -1 +1 @@\n- \n+  \n"), nil
+		case strings.Contains(request.URL.Host, "raw.githubusercontent.com"):
+			return openTestResponse("  \n\t\n"), nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+		}
+	})}}
+	input, err := client.inputFromPullRequest(t.Context(), openPullRequest{Owner: "o", Repo: "r", Full: "o/r", Number: 8, URL: "https://github.com/o/r/pull/8"}, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.contents) != 1 || input.contents[0].Content != "  \n\t\n" {
+		t.Fatalf("whitespace-only raw file was not preserved: %#v", input.contents)
+	}
+}

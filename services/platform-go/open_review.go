@@ -978,10 +978,12 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 			}
 		}
 		contentChars := utf8.RuneCountInString(content)
+		contentTruncated := false
 		if contentChars > maxReviewContentChars {
 			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
 			contentChars = utf8.RuneCountInString(content)
 			truncated = true
+			contentTruncated = true
 		}
 		if total+contentChars > maxReviewTotalContentChars {
 			remaining := maxReviewTotalContentChars - total
@@ -992,6 +994,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 			content = clipRunesAtLineBoundary(content, remaining)
 			contentChars = utf8.RuneCountInString(content)
 			truncated = true
+			contentTruncated = true
 		}
 		hasSourceLine := false
 		for _, line := range strings.Split(content, "\n") {
@@ -1000,7 +1003,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 				break
 			}
 		}
-		if !hasSourceLine {
+		if contentTruncated && !hasSourceLine {
 			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
 			truncated = true
 			continue
