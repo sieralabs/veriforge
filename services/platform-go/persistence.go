@@ -321,7 +321,12 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			o.owners[id] = tenant
 		}
 	}
-	if snapshot.NextAdmission > o.nextAdmission {
+	// A counter persisted by an older build can sit in the derived
+	// high-bit range after derived legacy admissions advanced it. Fresh
+	// submissions must never be allocated from that range, or they would
+	// be mistaken for restored legacy runs; sequential records and
+	// recordings re-raise the counter below and at recorder startup.
+	if snapshot.NextAdmission > o.nextAdmission && !admissionIDInDerivedRange(snapshot.NextAdmission) {
 		o.nextAdmission = snapshot.NextAdmission
 	}
 	for _, r := range o.jobs {

@@ -918,7 +918,7 @@ func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Au
 func (o *Orchestrator) reserveAdmissionID(next uint64) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if next > o.nextAdmission {
+	if next > o.nextAdmission && !admissionIDInDerivedRange(next) {
 		o.nextAdmission = next
 	}
 }

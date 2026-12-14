@@ -458,7 +458,7 @@ func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenan
 	// cap and both create an entry; the second one observes capacity.
 	r.recordMu.Lock()
 	defer r.recordMu.Unlock()
-	if r.store.Exists(entry.ID) || (origin == "open-review" && report.admissionID != 0 && r.store.Exists(legacyOpenReviewEntryID(event, report, idHeadSHA))) {
+	if r.store.Exists(entry.ID) || (origin == "open-review" && r.store.Exists(legacyOpenReviewEntryID(event, report, idHeadSHA))) {
 		// File existence alone does not prove the first write's directory
 		// sync completed; acknowledge the redelivery only after the
 		// durability barrier. GitHub does not retry failed deliveries

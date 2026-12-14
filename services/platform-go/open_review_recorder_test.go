@@ -2895,3 +2895,37 @@ func TestOpenReviewSequentialTerminalReplacesDerivedPredecessorPreservingRetry(t
 		t.Fatalf("pending comparator retry backoff was not preserved: %#v", record.ComparatorFetch)
 	}
 }
+
+func TestPersistedHighBitAdmissionCounterDoesNotAllocateDerivedIDs(t *testing.T) {
+	dir := t.TempDir()
+	lifecyclePath := filepath.Join(dir, "lifecycle.json")
+	snapshot := persistedLifecycle{
+		SchemaVersion:  lifecycleSchemaVersion,
+		Jobs:           map[string]*reviewRecordDTO{},
+		Idempotency:    map[string]string{},
+		NextGeneration: 1,
+		NextAdmission:  derivedAdmissionID("legacy-fingerprint", 1),
+	}
+	body, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lifecyclePath, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	orchestrator, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, job, _ := testRecordingInput()
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "high-bit-counter-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	record, ok := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	if !ok {
+		t.Fatal("submitted job missing from lifecycle")
+	}
+	if record.admissionID == 0 || admissionIDInDerivedRange(record.admissionID) {
+		t.Fatalf("fresh submission allocated a derived-range admission ID: %d", record.admissionID)
+	}
+}
