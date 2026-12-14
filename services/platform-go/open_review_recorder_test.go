@@ -1939,3 +1939,50 @@ func TestOpenReviewComparatorFetchDoesNotBlockUnrelatedStripeWrites(t *testing.T
 	close(release)
 	<-firstDone
 }
+
+func TestOpenReviewDuplicateTerminalDoesNotStartSecondComparatorFetch(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	dir := t.TempDir()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var fetches atomic.Int32
+	client := &githubOpenClient{client: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if fetches.Add(1) == 1 {
+			close(entered)
+			<-release
+		}
+		return openTestResponse(`[]`), nil
+	})}}
+	recorder, err := newOpenReviewRecorder(dir, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.admissionID = 1
+	recorder.recordSubmission(input, job, queued)
+	result := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed"}
+	firstDone := make(chan struct{})
+	go func() {
+		recorder.recordTerminal(job, result)
+		close(firstDone)
+	}()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("first comparator fetch did not start")
+	}
+	secondDone := make(chan struct{})
+	go func() {
+		recorder.recordTerminal(job, result)
+		close(secondDone)
+	}()
+	select {
+	case <-secondDone:
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("duplicate terminal callback did not return while the first fetch was in flight")
+	}
+	close(release)
+	<-firstDone
+	if got := fetches.Load(); got != 1 {
+		t.Fatalf("duplicate terminal callback started another comparator fetch: %d fetches", got)
+	}
+}

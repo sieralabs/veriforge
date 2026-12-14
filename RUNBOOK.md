@@ -178,3 +178,4 @@ still caught.
 2026-12-14 07:37 WIB — [review-fix] — open review recordings now retain bounded reviewed excerpts for startup promotion recovery and clips partial trailing lines out of reviewed evidence — Go race and contract validation passed.
 2026-12-14 07:40 WIB — [review-fix] — open review recording recovery now preserves completed evidence after lifecycle eviction, bounds comparator write retries, and fits recordings without sacrificing primary evidence — Go race and contract validation passed.
 2026-12-14 07:42 WIB — [review-fix] — comparator GitHub fetches now run outside recorder stripes so unrelated terminal writes remain nonblocking — Go race validation passed.
+2026-12-14 07:47 WIB — [review-fix] — open review excerpts now clip aggregate budgets only at line boundaries, duplicate comparator fetches are coordinated per admission, and eviction markers are fsynced before deletion — Go race and contract validation passed.
