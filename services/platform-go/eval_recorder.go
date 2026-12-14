@@ -538,7 +538,11 @@ func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, h
 		return eval.Entry{}, errors.New("head sha is required")
 	}
 	if source == "open-review" {
-		idHeadSHA += "\x00" + report.jobID + "\x00" + strconv.FormatUint(report.admissionID, 10)
+		// The deterministic job ID already identifies the reviewed PR head
+		// and mode. Admission IDs are deliberately excluded so a public
+		// resubmission of the same job cannot spend another bug-bank slot
+		// on the same comparator comment.
+		idHeadSHA += "\x00" + report.jobID
 	}
 	id := eval.EntryID(event.Repository, idHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
 	findings := make([]eval.Finding, 0, len(report.findings))

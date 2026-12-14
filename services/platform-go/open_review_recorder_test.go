@@ -2819,3 +2819,79 @@ func TestOpenReviewLateSubmissionPreservesRecordingBudgetTruncation(t *testing.T
 		t.Fatalf("terminal-first fitted findings were not preserved: %#v", record.Findings)
 	}
 }
+
+func TestAdmissionNewerThanComparesOriginBeforeValue(t *testing.T) {
+	derived := derivedAdmissionID("legacy-fingerprint", 1)
+	otherDerived := derivedAdmissionID("other-fingerprint", 1)
+	cases := []struct {
+		a, b uint64
+		want bool
+	}{
+		{1, derived, true},
+		{derived, 1, false},
+		{derived, 0, true},
+		{0, derived, false},
+		{1, 0, true},
+		{2, 1, true},
+		{1, 2, false},
+		{derived, otherDerived, false},
+		{otherDerived, derived, false},
+		{derived, derived, false},
+	}
+	for _, tc := range cases {
+		if got := admissionNewerThan(tc.a, tc.b); got != tc.want {
+			t.Fatalf("admissionNewerThan(%d, %d) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
+func TestOpenReviewDerivedTerminalDoesNotOverwriteSequentialSuccessor(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	successor := cloneReviewJob(job)
+	successor.admissionID = 1
+	recorder.recordSubmission(input, successor, queued)
+	recorder.recordTerminalAttempt(successor, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "major", File: "main.go", Line: 1, Title: "successor"}}}, 0)
+	predecessor := cloneReviewJob(job)
+	predecessor.admissionID = derivedAdmissionID("legacy-fingerprint", 1)
+	recorder.recordTerminalAttempt(predecessor, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "major", File: "main.go", Line: 1, Title: "predecessor"}}}, 0)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != 1 || len(record.Findings) != 1 || record.Findings[0].Title != "successor" {
+		t.Fatalf("derived predecessor overwrote sequential successor: %#v", record)
+	}
+}
+
+func TestOpenReviewSequentialTerminalReplacesDerivedPredecessorPreservingRetry(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	predecessor := cloneReviewJob(job)
+	predecessor.admissionID = derivedAdmissionID("legacy-fingerprint", 1)
+	recorder.recordSubmission(input, predecessor, queued)
+	fetchedAt := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	if _, err := recorder.updateExisting(job.JobID, func(record *openReviewRecording) error {
+		record.ComparatorFetch = openComparatorFetch{Status: comparatorFetchFailed, FetchedAt: &fetchedAt, RetryPending: true}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	successor := cloneReviewJob(job)
+	successor.admissionID = 1
+	recorder.recordTerminalAttempt(successor, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != 1 {
+		t.Fatalf("sequential successor did not replace derived predecessor: %#v", record)
+	}
+	if !record.ComparatorFetch.RetryPending || record.ComparatorFetch.FetchedAt == nil || !record.ComparatorFetch.FetchedAt.Equal(fetchedAt) {
+		t.Fatalf("pending comparator retry backoff was not preserved: %#v", record.ComparatorFetch)
+	}
+}

@@ -405,6 +405,31 @@ func evictionAppliesToAdmission(markerAdmissionID, admissionID uint64) bool {
 	return admissionID <= markerAdmissionID
 }
 
+// Admission IDs come from three origins that numeric comparison cannot
+// order: zero (recordings written before admission IDs), high-bit IDs
+// derived when a pre-admission lifecycle record is restored, and small
+// sequential IDs assigned to new submissions. A sequential admission is
+// always newer than a derived or legacy one, and a derived admission is
+// newer than a legacy recording. Derived IDs are hashes, so two distinct
+// derived admissions are unordered; only equality identifies the same run.
+func admissionOriginRank(admissionID uint64) int {
+	if admissionID == 0 {
+		return 0
+	}
+	if admissionIDInDerivedRange(admissionID) {
+		return 1
+	}
+	return 2
+}
+
+func admissionNewerThan(admissionID, other uint64) bool {
+	rank, otherRank := admissionOriginRank(admissionID), admissionOriginRank(other)
+	if rank != otherRank {
+		return rank > otherRank
+	}
+	return rank == 2 && admissionID > other
+}
+
 type openEvictionMarkerInfo struct {
 	jobID       string
 	admissionID uint64
@@ -782,7 +807,8 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 				continue
 			}
 		}
-		complete := err == nil && sameOpenRecordingRun(record, snapshot.job) && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch)
+		complete := err == nil && exists && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch) &&
+			(record.AdmissionID == snapshot.job.admissionID || (record.AdmissionID == 0 && admissionIDInDerivedRange(snapshot.job.admissionID)))
 		if complete {
 			continue
 		}
@@ -885,7 +911,7 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		return
 	}
 	err := r.update(result.JobID, job.admissionID, func(record *openReviewRecording) error {
-		if record.AdmissionID != 0 && job.admissionID != 0 && record.AdmissionID > job.admissionID {
+		if record.AdmissionID != 0 && job.admissionID != 0 && admissionNewerThan(record.AdmissionID, job.admissionID) {
 			return errStaleOpenRecordingRun
 		}
 		submittedAt := r.clock().UTC()
@@ -1189,19 +1215,26 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			}
 		}
 		if !sameOpenRecordingRun(*record, job) {
+			// A recording admission can also be numerically newer when IDs
+			// were reused across a lifecycle rollback; the live lifecycle
+			// admission stays authoritative in that case. Only late work
+			// that is no longer current is fenced by origin ordering.
+			if record.AdmissionID != 0 && job.admissionID != 0 && admissionNewerThan(record.AdmissionID, job.admissionID) && !r.isCurrentAdmission(job) {
+				return errStaleOpenRecordingRun
+			}
 			if r.admissionReplaced(job) {
 				return errStaleOpenRecordingRun
 			}
 			if !r.isCurrentAdmission(job) {
-				if record.AdmissionID != 0 && job.admissionID != 0 {
-					if record.AdmissionID > job.admissionID {
-						return errStaleOpenRecordingRun
-					}
-				} else {
+				if record.AdmissionID == 0 || job.admissionID == 0 || !admissionNewerThan(job.admissionID, record.AdmissionID) {
 					return errStaleOpenRecordingRun
 				}
 			}
+			pendingRetry := record.ComparatorFetch
 			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+			if pendingRetry.RetryPending {
+				record.ComparatorFetch = pendingRetry
+			}
 		}
 		mergeRecordingJob(record, job, result, completedAt)
 		if admitted != nil {
@@ -1445,10 +1478,15 @@ func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, result Re
 	if r.orchestrator != nil && r.admissionReplaced(job) {
 		return
 	}
-	if record, exists, err := r.snapshot(job.JobID); err == nil && exists && record.AdmissionID != 0 && job.admissionID != 0 && record.AdmissionID != job.admissionID {
+	if record, exists, err := r.snapshot(job.JobID); err == nil && exists &&
+		record.AdmissionID != job.admissionID &&
+		!(record.AdmissionID == 0 && admissionIDInDerivedRange(job.admissionID)) {
 		return
 	}
 	report, ok := r.evalRecorder.orchestrator.reportForJob(openReviewTenant, job)
+	if ok && job.admissionID == 0 && report.admissionID != 0 {
+		ok = false
+	}
 	if !ok {
 		if result.Status != StateCompleted || result.ModelStatus != "reviewed" {
 			return

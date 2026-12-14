@@ -676,8 +676,8 @@ func TestOpenReviewEntryIDIncludesReportIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if readmitted.ID == first.ID {
-		t.Fatalf("distinct open-review admissions collided on %s", first.ID)
+	if readmitted.ID != first.ID {
+		t.Fatalf("resubmission of the same open-review job must dedupe: %s != %s", readmitted.ID, first.ID)
 	}
 	webhookFirst, err := recorder.buildEntry(event, firstReport, event.HeadSHA, event.HeadSHA, "Go", "webhook")
 	if err != nil {
