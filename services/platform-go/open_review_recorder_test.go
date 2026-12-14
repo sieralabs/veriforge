@@ -1004,7 +1004,7 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 	if !ok {
 		t.Fatal("other job not claimed")
 	}
-	covering := []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "already covered", Validated: true}}
+	covering := []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "missed current head finding", Validated: true}}
 	if err := o.completeClaimedWithModel(claimed, covering, "reviewed", "other-model"); err != nil {
 		t.Fatal(err)
 	}

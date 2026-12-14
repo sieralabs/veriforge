@@ -219,6 +219,7 @@ type MissedPageState = {
   live: boolean
   auth: MissedAuth
   busy: boolean
+  pendingActions: Set<string>
   message?: string
   query?: string
 }
@@ -241,7 +242,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   if (item.summary && item.summary !== item.title) article.append(el('p', item.summary, 'evidence'))
   if (item.classification === 'coderabbit_only') {
     const actions = el('div', undefined, 'finding-tags')
-    let actionPending = false
+    const actionKey = `${actionJobId}:${item.id}`
     const applyAdjudication = (result: unknown): void => {
       const updated = result as MissedItem
       state.comparison = { ...state.comparison, items: state.comparison.items.map((entry) => (entry.id === updated.id ? updated : entry)) }
@@ -253,10 +254,10 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
     const makeButton = (label: string, run: () => Promise<unknown>, disabled: boolean, apply?: (result: unknown) => void): HTMLButtonElement => {
       const btn = el('button', label, 'secondary-button') as HTMLButtonElement
       btn.type = 'button'
-      btn.disabled = disabled || state.busy || !state.live
+      btn.disabled = disabled || state.busy || !state.live || state.pendingActions.has(actionKey)
       btn.addEventListener('click', () => {
-        if (actionPending) return
-        actionPending = true
+        if (state.pendingActions.has(actionKey)) return
+        state.pendingActions.add(actionKey)
         actions.querySelectorAll('button').forEach((button) => { button.disabled = true })
         void run()
           .then((result) => {
@@ -266,7 +267,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
           })
           .catch((error: unknown) => { if (renderGeneration === getGeneration()) state.message = error instanceof Error ? error.message : 'The action could not be completed.' })
           .finally(() => {
-            actionPending = false
+            state.pendingActions.delete(actionKey)
             if (renderGeneration === getGeneration()) void rerender()
           })
       })
@@ -346,7 +347,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   main.append(header, formCard, output)
   root.replaceChildren(main)
 
-  const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false }
+  const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false, pendingActions: new Set<string>() }
   let requestGeneration = 0
   let readSequence = 0
   const getGeneration = (): number => requestGeneration
@@ -361,7 +362,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       } catch {
         // Keep the last acknowledged state (including any applied action
         // result) and say the rest of the comparison may be stale.
-        if (generation === requestGeneration && state.message === undefined) {
+        if (generation === requestGeneration && sequence === readSequence && state.message === undefined) {
           state.message = 'The comparison could not be refreshed. Showing the last acknowledged state; other items may be stale.'
         }
       }
@@ -402,7 +403,9 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     state.busy = true
     state.message = undefined
     state.query = query
-    renderComparison(output, state, rerender, getGeneration)
+    const loading = el('section', undefined, 'panel')
+    loading.append(el('h2', 'Loading comparison…'))
+    output.replaceChildren(loading)
     void loadMissedComparison(fetch, query, state.auth)
       .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.live = true })
       .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })

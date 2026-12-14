@@ -429,6 +429,17 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if err := exportErr(hunkOnly); err == nil || !strings.Contains(err.Error(), "outside the reviewed excerpt") {
 		t.Fatalf("hunk-only export err = %v, want rejection because the model never saw the line", err)
 	}
+	covered := baseRecord()
+	covered.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}}
+	covered.ComparatorComments = append(covered.ComparatorComments, openComparatorComment{ID: 32, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA})
+	coveredComparison := buildMissedComparison(covered, covered.Findings, nil, time.Now().UTC())
+	duplicate, found := findMissedItem(coveredComparison, "coderabbit-32")
+	if !found || duplicate.Classification != missedCodeRabbitOnly {
+		t.Fatalf("duplicate candidate = %#v found=%v, want a coderabbit_only duplicate", duplicate, found)
+	}
+	if _, err := svc.buildExportEntry(covered, duplicate, "owner-1"); err == nil || !strings.Contains(err.Error(), "already covered by the recorded review") {
+		t.Fatalf("covered duplicate export err = %v, want rejection because the review reported the defect", err)
+	}
 }
 
 func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
@@ -597,6 +608,23 @@ func TestMissedMatchingDistinctRepoPathsDoNotMatchBySuffix(t *testing.T) {
 	if missedClassifications(unique)[missedMatched] != 1 {
 		t.Fatalf("unique basename did not match: %#v", unique.Items)
 	}
+	bareAmbiguous := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
+		[]openComparatorComment{
+			{ID: 24, Author: codeRabbitAuthor, Path: "auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+			{ID: 25, Author: codeRabbitAuthor, Path: "src/auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+		},
+	)
+	if missedClassifications(bareAmbiguous)[missedMatched] != 0 {
+		t.Fatalf("ambiguous bare-name equality matched: %#v", bareAmbiguous.Items)
+	}
+	bareUnique := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
+		[]openComparatorComment{{ID: 26, Author: codeRabbitAuthor, Path: "auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"}},
+	)
+	if missedClassifications(bareUnique)[missedMatched] != 1 {
+		t.Fatalf("unambiguous bare-name equality did not match: %#v", bareUnique.Items)
+	}
 }
 
 func TestMissedComparisonMarksIncompleteInputs(t *testing.T) {
@@ -693,7 +721,7 @@ func TestMissedLoadAuthenticatesBeforeRecordingLookup(t *testing.T) {
 	}
 }
 
-func TestMissedPRSubmittedLookupReportsTruncatedSearch(t *testing.T) {
+func TestMissedPRSubmittedLookupFindsNewestBeyondModTimeWindow(t *testing.T) {
 	dir := t.TempDir()
 	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
 	if err != nil {
@@ -701,9 +729,11 @@ func TestMissedPRSubmittedLookupReportsTruncatedSearch(t *testing.T) {
 	}
 	pr := 58
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	total := maxMissedPRScanFiles + 1
+	total := 201
+	var newestJobID string
 	for i := 0; i < total; i++ {
 		jobID := fmt.Sprintf("open-%024x", i+1)
+		newestJobID = jobID
 		submitted := base.Add(time.Duration(i) * time.Hour)
 		record := openReviewRecording{
 			Version: openRecordingVersion, JobID: jobID, Status: StateCompleted, Repository: "org/repo",
@@ -715,16 +745,20 @@ func TestMissedPRSubmittedLookupReportsTruncatedSearch(t *testing.T) {
 		if err := writeOpenRecordingAtomic(path, record); err != nil {
 			t.Fatal(err)
 		}
-		// The newest submission carries the oldest modification time, so
-		// it falls outside the bounded newest-files window.
-		modTime := base.Add(time.Duration(total-i) * time.Hour)
+		// The newest submission ranks last by modification time (never
+		// before its own submission), so a newest-files window alone
+		// would miss it.
+		modTime := base.Add(time.Duration(1200-i) * time.Hour)
+		if i == total-1 {
+			modTime = submitted
+		}
 		if err := os.Chtimes(path, modTime, modTime); err != nil {
 			t.Fatal(err)
 		}
 	}
 	svc := &missedService{recorder: recorder}
-	jobID, ok, limited := svc.jobForPullRequest("org/repo", pr)
-	if ok || !limited || jobID != "" {
-		t.Fatalf("truncated PR lookup = (%q, %v, %v), want no job with the limit reported", jobID, ok, limited)
+	jobID, ok, limited, err := svc.jobForPullRequest("org/repo", pr)
+	if err != nil || !ok || limited || jobID != newestJobID {
+		t.Fatalf("PR lookup = (%q, %v, %v, %v), want the newest submission %s", jobID, ok, limited, err, newestJobID)
 	}
 }

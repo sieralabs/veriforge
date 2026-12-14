@@ -41,7 +41,7 @@ const (
 	missedLineTolerance       = 5
 	missedSimilarityThreshold = 0.20
 	missedSummaryMaxChars     = 240
-	maxMissedPRScanFiles      = 200
+	maxMissedPRScanReads      = 2000
 	maxMissedAdjudicationFile = 1 << 20
 	defaultMissedDir          = "/var/lib/veriforge/eval-dataset/missed-findings"
 )
@@ -131,7 +131,24 @@ func missedFilesMatch(findingPaths, commentPaths []string, findingPath, commentP
 		return false
 	}
 	if findingPath == commentPath {
-		return true
+		if strings.Contains(findingPath, "/") {
+			return true
+		}
+		// Two bare names are equal strings but not necessarily the same
+		// file: if a qualified recorded path ends with the same bare
+		// name, the bare claim is ambiguous and must not match.
+		qualified := make(map[string]bool)
+		for _, candidate := range findingPaths {
+			if strings.HasSuffix(candidate, "/"+findingPath) {
+				qualified[candidate] = true
+			}
+		}
+		for _, candidate := range commentPaths {
+			if strings.HasSuffix(candidate, "/"+commentPath) {
+				qualified[candidate] = true
+			}
+		}
+		return len(qualified) == 0
 	}
 	countMatches := func(paths []string, bare string) int {
 		seen := make(map[string]bool)
@@ -770,17 +787,23 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 }
 
 // jobForPullRequest resolves the newest recording for a repository pull
-// request by scanning recording file modification times. The scan is bounded
-// to the newest maxMissedPRScanFiles files so a large recordings directory
-// cannot turn one lookup into an unbounded read; the third result reports
-// whether that bound truncated the search.
-func (s *missedService) jobForPullRequest(repository string, pullRequest int) (string, bool, bool) {
+// request. Candidates are visited in file modification time order and
+// selected by submission time, so a late comparator rewrite cannot make an
+// older review win. Because a recording is first written at submission and
+// only rewritten later, every recording's submission time is no later than
+// its modification time; once the scan passes modification times older
+// than the best submission found, no unscanned recording can beat it. The
+// scan is bounded to maxMissedPRScanReads recording reads, and the third
+// result reports whether that bound stopped the search early. A directory
+// access failure is returned as an error so callers can report the
+// directory as unavailable instead of not found.
+func (s *missedService) jobForPullRequest(repository string, pullRequest int) (string, bool, bool, error) {
 	if s == nil || s.recorder == nil {
-		return "", false, false
+		return "", false, false, errors.New("missed findings are unavailable")
 	}
 	entries, err := os.ReadDir(s.recorder.dir)
 	if err != nil {
-		return "", false, false
+		return "", false, false, err
 	}
 	type candidate struct {
 		jobID   string
@@ -803,19 +826,23 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 		}
 		return candidates[i].jobID < candidates[j].jobID
 	})
-	limited := len(candidates) > maxMissedPRScanFiles
-	if limited {
-		candidates = candidates[:maxMissedPRScanFiles]
-	}
-	// Select among the scanned recordings by submission time, not file
-	// modification time: a late comparator fetch can rewrite an older
-	// recording after a newer head was recorded, which must not make the
-	// older review win the lookup.
 	bestJobID := ""
 	var bestSubmitted, bestUpdated time.Time
+	scanned := 0
+	incomplete := false
 	for _, item := range candidates {
-		record, exists, err := s.recorder.snapshot(item.jobID)
-		if err != nil || !exists {
+		// One second of slack covers filesystem timestamp granularity
+		// rounding a modification time just below its submission time.
+		if bestJobID != "" && item.modTime.Before(bestSubmitted.Add(-time.Second)) {
+			break
+		}
+		if scanned >= maxMissedPRScanReads {
+			incomplete = true
+			break
+		}
+		scanned++
+		record, exists, snapshotErr := s.recorder.snapshot(item.jobID)
+		if snapshotErr != nil || !exists {
 			continue
 		}
 		if record.Repository != repository || record.PullRequest == nil || *record.PullRequest != pullRequest {
@@ -829,13 +856,13 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 			bestUpdated = record.UpdatedAt
 		}
 	}
-	if bestJobID != "" && !limited {
-		return bestJobID, true, false
+	if incomplete {
+		return "", false, true, nil
 	}
-	// A truncated scan cannot establish that the newest submission inside
-	// the window is the newest overall, so report the limit instead of
-	// silently serving a possibly older review.
-	return "", false, limited
+	if bestJobID != "" {
+		return bestJobID, true, false, nil
+	}
+	return "", false, false, nil
 }
 
 func findMissedItem(comparison missedComparison, itemID string) (missedItem, bool) {
@@ -956,10 +983,15 @@ func (s *missedService) listHandler() http.HandlerFunc {
 				writeDenied(w)
 				return
 			}
-			resolved, ok, limited := s.jobForPullRequest(repository, prNumber)
+			resolved, ok, limited, lookupErr := s.jobForPullRequest(repository, prNumber)
+			if lookupErr != nil {
+				log.Printf("veriforge platform: could not scan missed recordings for %s: %s", sanitizeForLog(repository), sanitizeForLog(lookupErr.Error()))
+				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+				return
+			}
 			if !ok {
 				if limited {
-					writeError(w, http.StatusConflict, "missed_search_limited", "pull request recording search was limited to the newest recordings; retry with job_id")
+					writeError(w, http.StatusConflict, "missed_search_limited", "pull request recording search exceeded its read bound; retry with job_id")
 					return
 				}
 				writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
@@ -1232,6 +1264,14 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	}
 	if raw.CommitSHA == "" || record.CommitSHA == "" || raw.CommitSHA != record.CommitSHA {
 		return eval.Entry{}, errors.New("missed candidate was posted on a different head than the reviewed recording")
+	}
+	// A duplicate comment can lose the one-to-one assignment to an earlier
+	// comment for the same defect and surface as a candidate even though
+	// the review reported it. Such a candidate stays visible for triage
+	// but cannot certify a false negative.
+	coveringFindings := gitNumberedFindings(record.Findings, record.Contents)
+	if pairs := matchMissedFindings(coveringFindings, []openComparatorComment{raw}, record.CommitSHA); len(pairs) > 0 {
+		return eval.Entry{}, errors.New("missed candidate is already covered by the recorded review")
 	}
 	language, ok := eval.LanguageFromPath(raw.Path)
 	if !ok {
