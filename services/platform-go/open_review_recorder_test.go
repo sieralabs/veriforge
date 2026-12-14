@@ -573,7 +573,10 @@ func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.
 	}
 	recorder.evalRecorder = comparatorRecorder
 	recorder.evalRetryDelay = 30 * time.Millisecond
-	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
+	o.mu.RLock()
+	admittedJob := reviewJobForRecord(o.jobs[scopedJobID(job.JobID, openReviewTenant)])
+	o.mu.RUnlock()
+	recorder.recordSubmission(input, admittedJob, ReviewResult{JobID: admittedJob.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 
 	if err := os.RemoveAll(datasetDir); err != nil {
 		t.Fatal(err)
@@ -581,7 +584,10 @@ func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.
 	if err := os.WriteFile(datasetDir, []byte("blocking file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+	recorder.recordTerminal(admittedJob, ReviewResult{JobID: admittedJob.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+	o.mu.Lock()
+	delete(o.jobs, scopedJobID(admittedJob.JobID, openReviewTenant))
+	o.mu.Unlock()
 	time.Sleep(5 * time.Millisecond)
 	if err := os.Remove(datasetDir); err != nil {
 		t.Fatal(err)
@@ -605,6 +611,145 @@ func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("eval candidate was not recorded after the write failure; fetches=%d", fetches.Load())
+}
+
+func TestOpenReviewEvictionMarkerAppliesOnlyToEvictedAdmission(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	job.admissionID = 11
+	recorder.recordSubmission(input, job, queued)
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(recorder.dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("evicted admission terminal recording was recreated: %v", err)
+	}
+
+	replacement := job
+	replacement.admissionID = 12
+	recorder.recordTerminalAttempt(replacement, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != 12 || record.Status != StateCompleted {
+		t.Fatalf("replacement admission did not write its own recording: %#v", record)
+	}
+}
+
+func TestOpenReviewReplayDoesNotRecreateRecordingEvictedForSameAdmission(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	job.admissionID = 21
+	recorder.recordSubmission(input, job, queued)
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(recorder.dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordSubmission(input, job, queued)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("same-admission replay recreated an evicted recording: %v", err)
+	}
+
+	replacement := job
+	replacement.admissionID = 22
+	recorder.recordSubmission(input, replacement, queued)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != 22 {
+		t.Fatalf("new admission could not write after an older eviction: %#v", record)
+	}
+}
+
+func TestOpenReviewReportRequiresExactAdmission(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	job.Contents = input.contents
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "admission-report-first", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("first admission not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	o.mu.RLock()
+	first := reviewJobForRecord(o.jobs[scopedJobID(job.JobID, openReviewTenant)])
+	o.mu.RUnlock()
+	o.mu.Lock()
+	delete(o.jobs, scopedJobID(job.JobID, openReviewTenant))
+	delete(o.idempotency, "admission-report-first")
+	o.mu.Unlock()
+	if _, _, err := o.SubmitOwnedDeterministic(job, "admission-report-second", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok = o.claimNextQueued()
+	if !ok {
+		t.Fatal("replacement admission not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := o.reportForJob(openReviewTenant, first); ok {
+		t.Fatal("replacement admission report was used for the earlier admission")
+	}
+	o.mu.RLock()
+	second := reviewJobForRecord(o.jobs[scopedJobID(job.JobID, openReviewTenant)])
+	o.mu.RUnlock()
+	if _, ok := o.reportForJob(openReviewTenant, second); !ok {
+		t.Fatal("exact admission report was not found")
+	}
+}
+
+func TestOpenReviewReportLookupRejectsReplacementAdmission(t *testing.T) {
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	_, job, _ := testRecordingInput()
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	if _, _, err := o.SubmitOwnedDeterministic(job, "admission-report-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	first, ok := o.job(scopedJobID(job.JobID, openReviewTenant))
+	if !ok || first.admissionID == 0 {
+		t.Fatalf("first admission missing: %#v", first)
+	}
+	o.mu.Lock()
+	delete(o.jobs, scopedJobID(job.JobID, openReviewTenant))
+	delete(o.idempotency, scopedIdempotencyKey("admission-report-key", openReviewTenant))
+	o.mu.Unlock()
+	if _, _, err := o.SubmitOwnedDeterministic(job, "admission-report-key-2", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok = o.claimNextQueued()
+	if !ok {
+		t.Fatal("replacement job not claimed")
+	}
+	if err := o.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := o.reportForJob(openReviewTenant, first); ok {
+		t.Fatal("replacement admission report matched the evicted admission")
+	}
 }
 
 func TestOpenReviewRecorderDropsExhaustedEvalRetryKeys(t *testing.T) {

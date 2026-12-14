@@ -138,7 +138,7 @@ func (o *Orchestrator) reportForJob(tenant string, job ReviewJob) (headReport, b
 	if tenant != "" && o.owners[storageID] != tenant {
 		return headReport{}, false
 	}
-	if r.job.JobID != job.JobID || r.job.Repository != job.Repository || r.job.CommitSHA != job.CommitSHA || r.job.Mode != job.Mode || !samePullRequest(r.job.PullRequest, job.PullRequest) {
+	if r.job.JobID != job.JobID || r.job.Repository != job.Repository || r.job.CommitSHA != job.CommitSHA || r.job.Mode != job.Mode || !samePullRequest(r.job.PullRequest, job.PullRequest) || (job.admissionID != 0 && r.admissionID != job.admissionID) {
 		return headReport{}, false
 	}
 	if !isReviewedReport(r) {

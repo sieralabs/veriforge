@@ -255,19 +255,29 @@ func (r *openReviewRecorder) ensureEvictionsDirLocked() error {
 	return syncDirectory(r.dir)
 }
 
-func (r *openReviewRecorder) evictedLocked() map[string]bool {
+func (r *openReviewRecorder) evictedLocked() map[string]uint64 {
 	entries, err := os.ReadDir(r.evictionsDir())
 	if err != nil {
-		return map[string]bool{}
+		return map[string]uint64{}
 	}
-	set := make(map[string]bool, len(entries))
+	set := make(map[string]uint64, len(entries))
 	for _, entry := range entries {
 		info, err := entry.Info()
-		if err == nil && info.Mode().IsRegular() && openRecordingJobPattern.MatchString(entry.Name()) {
-			set[entry.Name()] = true
+		if err != nil || !info.Mode().IsRegular() || !openRecordingJobPattern.MatchString(entry.Name()) {
+			continue
 		}
+		body, err := os.ReadFile(filepath.Join(r.evictionsDir(), entry.Name()))
+		if err != nil {
+			continue
+		}
+		admissionID, _ := strconv.ParseUint(strings.TrimSpace(string(body)), 10, 64)
+		set[entry.Name()] = admissionID
 	}
 	return set
+}
+
+func evictionAppliesToAdmission(markerAdmissionID, admissionID uint64) bool {
+	return markerAdmissionID == 0 || admissionID == 0 || markerAdmissionID == admissionID
 }
 
 func (r *openReviewRecorder) pruneEvictedLocked(o *Orchestrator) error {
@@ -276,8 +286,9 @@ func (r *openReviewRecorder) pruneEvictedLocked(o *Orchestrator) error {
 	}
 	pruned := false
 	var pruneErr error
-	for jobID := range r.evictedLocked() {
-		if o.hasJobForTenant(jobID, openReviewTenant) {
+	for jobID, markerAdmissionID := range r.evictedLocked() {
+		current, exists := o.job(scopedJobID(jobID, openReviewTenant))
+		if exists && evictionAppliesToAdmission(markerAdmissionID, current.admissionID) {
 			continue
 		}
 		if err := r.removeEvictedLocked(jobID); err != nil {
@@ -312,11 +323,19 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 		if err != nil {
 			return err
 		}
+		admissionID := uint64(0)
+		if record, exists, readErr := r.readLocked(jobID); readErr == nil && exists {
+			admissionID = record.AdmissionID
+		}
 		marker, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if errors.Is(err, os.ErrExist) {
 			continue
 		}
 		if err != nil {
+			return fmt.Errorf("record open review eviction marker: %w", err)
+		}
+		if _, err := fmt.Fprintf(marker, "%d\n", admissionID); err != nil {
+			_ = marker.Close()
 			return fmt.Errorf("record open review eviction marker: %w", err)
 		}
 		if err := marker.Close(); err != nil {
@@ -430,20 +449,20 @@ func sameOpenRecordingRun(record openReviewRecording, job ReviewJob) bool {
 	return record.AdmissionID == 0 || job.admissionID == 0 || record.AdmissionID == job.admissionID
 }
 
-func (r *openReviewRecorder) update(jobID string, mutate func(*openReviewRecording) error) error {
-	_, err := r.updateWithCreate(jobID, true, false, mutate)
+func (r *openReviewRecorder) update(jobID string, admissionID uint64, mutate func(*openReviewRecording) error) error {
+	_, err := r.updateWithCreate(jobID, true, true, admissionID, mutate)
 	return err
 }
 
 func (r *openReviewRecorder) updateExisting(jobID string, mutate func(*openReviewRecording) error) (bool, error) {
-	return r.updateWithCreate(jobID, false, false, mutate)
+	return r.updateWithCreate(jobID, false, false, 0, mutate)
 }
 
-func (r *openReviewRecorder) updateTerminal(jobID string, create bool, mutate func(*openReviewRecording) error) (bool, error) {
-	return r.updateWithCreate(jobID, create, true, mutate)
+func (r *openReviewRecorder) updateTerminal(jobID string, create bool, admissionID uint64, mutate func(*openReviewRecording) error) (bool, error) {
+	return r.updateWithCreate(jobID, create, true, admissionID, mutate)
 }
 
-func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respectEviction bool, mutate func(*openReviewRecording) error) (bool, error) {
+func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respectEviction bool, admissionID uint64, mutate func(*openReviewRecording) error) (bool, error) {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
 	record, exists, err := r.readLocked(jobID)
@@ -451,7 +470,8 @@ func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respect
 		return false, err
 	}
 	if !exists {
-		if !create || (respectEviction && r.evictedLocked()[jobID]) {
+		markerAdmissionID, evicted := r.evictedLocked()[jobID]
+		if !create || (respectEviction && evicted && evictionAppliesToAdmission(markerAdmissionID, admissionID)) {
 			return false, nil
 		}
 		record = newOpenReviewRecording(jobID, 0, r.clock().UTC())
@@ -499,7 +519,8 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 		}
 		if err == nil && !exists {
 			r.writeMu.Lock()
-			intentionallyEvicted := r.evictedLocked()[snapshot.job.JobID]
+			markerAdmissionID, markerExists := r.evictedLocked()[snapshot.job.JobID]
+			intentionallyEvicted := markerExists && evictionAppliesToAdmission(markerAdmissionID, snapshot.job.admissionID)
 			r.writeMu.Unlock()
 			if intentionallyEvicted {
 				continue
@@ -594,7 +615,7 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 	if r == nil {
 		return
 	}
-	err := r.update(result.JobID, func(record *openReviewRecording) error {
+	err := r.update(result.JobID, job.admissionID, func(record *openReviewRecording) error {
 		if record.AdmissionID == 0 {
 			record.AdmissionID = job.admissionID
 		}
@@ -638,6 +659,14 @@ func (r *openReviewRecorder) isCurrentAdmission(job ReviewJob) bool {
 	}
 	current, ok := r.orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
 	return ok && current.admissionID == job.admissionID
+}
+
+func (r *openReviewRecorder) admissionReplaced(job ReviewJob) bool {
+	if r == nil || r.orchestrator == nil || job.admissionID == 0 {
+		return false
+	}
+	current, ok := r.orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	return ok && current.admissionID != job.admissionID
 }
 
 func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result ReviewResult, completedAt time.Time) {
@@ -806,7 +835,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	// snapshot, so the first terminal update may create the record. Retries are
 	// different: once their original record was evicted, recreating it would
 	// lose the admitted input metadata and can displace newer recordings.
-	exists, err := r.updateTerminal(job.JobID, create, mutate)
+	exists, err := r.updateTerminal(job.JobID, create, job.admissionID, mutate)
 	if errors.Is(err, errStaleOpenRecordingRun) {
 		return
 	}
@@ -928,7 +957,7 @@ func (r *openReviewRecorder) scheduleEvalCandidateRetry(job ReviewJob, report he
 	timer := time.NewTimer(r.evalRetryDelay)
 	go func() {
 		<-timer.C
-		if r.orchestrator != nil && !r.isCurrentAdmission(job) {
+		if r.orchestrator != nil && r.admissionReplaced(job) {
 			r.evalRetryMu.Lock()
 			delete(r.evalRetries, key)
 			r.evalRetryMu.Unlock()
