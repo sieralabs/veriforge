@@ -232,3 +232,4 @@ still caught.
 2026-12-14 09:30 WIB — [stack] — SDK and MCP PR absorbed recording truncation-durability fixes and final endpoint validation — Go, MCP, SDK, and workspace build validation passed.
 2026-12-14 09:42 WIB — [fix] — accepted the API trailing-slash pull request URL form in the SDK guard shared by the MCP tool — SDK and MCP tests plus workspace build passed.
 2026-12-14 09:43 WIB — [fix] — replaced eviction markers inherited from older admissions before deleting a replacement recording — targeted and full Go tests passed.
+2026-12-14 09:44 WIB — [stack] — SDK and MCP PR absorbed eviction-marker replacement fixes — Go, 14 SDK, MCP, and workspace build validation passed.
