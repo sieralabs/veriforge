@@ -1920,8 +1920,9 @@ func TestOpenReviewSubmissionResetPreservesComparatorRetryBackoff(t *testing.T) 
 	}
 	var writes atomic.Int32
 	recorder.writeRecording = func(path string, record openReviewRecording) error {
+		err := writeOpenRecordingAtomic(path, record)
 		writes.Add(1)
-		return writeOpenRecordingAtomic(path, record)
+		return err
 	}
 
 	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed"})
