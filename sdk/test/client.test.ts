@@ -208,3 +208,12 @@ test("requests do not follow redirects to unvalidated targets", async () => {
 
   assert.equal(calls[0]?.init?.redirect, "error");
 });
+
+test("the initial server wait is capped for native fetch headers", async () => {
+  const { fetchMock, calls } = mockFetch(resultPayload());
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
+
+  await client.submitDiffReview("diff", { waitSeconds: 900 });
+
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff", wait: true, wait_seconds: 240 });
+});

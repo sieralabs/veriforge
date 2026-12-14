@@ -218,3 +218,4 @@ still caught.
 2026-12-14 07:58 WIB — [stack] — open review recording PR absorbed sparse-reconstruction, warning-accounting, and mixed-hunk truncation fixes — Go race and contract validation passed.
 2026-12-14 07:59 WIB — [stack] — SDK and MCP PR absorbed sparse-reconstruction and recording recovery cascade fixes — Go race, contract, SDK, and workspace build validation passed.
 2026-12-14 08:00 WIB — [e2e] — final stacked head was rebuilt and exercised locally against real public PR 58 through the unauthenticated endpoint; HTTP 200 completed with four files, model provenance, four recorded excerpts, and a schema-valid recording, while comparator refresh remained GitHub public-rate-limited — result: passed with comparator limitation documented.
+2026-12-14 08:19 WIB — [fix] — added SDK regression coverage for capping the initial open-review server wait inside the native fetch headers window — result: SDK tests pass.
