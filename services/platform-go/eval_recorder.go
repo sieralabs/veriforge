@@ -458,16 +458,34 @@ func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenan
 	// cap and both create an entry; the second one observes capacity.
 	r.recordMu.Lock()
 	defer r.recordMu.Unlock()
-	if r.store.Exists(entry.ID) || (origin == "open-review" && r.store.Exists(legacyOpenReviewEntryID(event, report, idHeadSHA))) {
+	recordedID := entry.ID
+	exists := r.store.Exists(entry.ID)
+	if origin == "open-review" {
+		if legacyID := legacyOpenReviewEntryID(event, report, idHeadSHA); !exists && r.store.Exists(legacyID) {
+			recordedID = legacyID
+			exists = true
+		} else if !exists {
+			scannedID, scannedExists, scanErr := r.existingOpenReviewEntryID(entry)
+			if scanErr != nil {
+				log.Printf("veriforge platform: could not scan dataset entries for comment %d: %s", event.CommentID, sanitizeForLog(scanErr.Error()))
+				return recordOutcome{status: http.StatusServiceUnavailable, body: map[string]string{"status": "error", "reason": "eval dataset store is unavailable"}}
+			}
+			if scannedExists {
+				recordedID = scannedID
+				exists = true
+			}
+		}
+	}
+	if exists {
 		// File existence alone does not prove the first write's directory
 		// sync completed; acknowledge the redelivery only after the
 		// durability barrier. GitHub does not retry failed deliveries
 		// automatically, so a lost sync would otherwise stay lost silently.
 		if err := r.store.Confirm(); err != nil {
-			log.Printf("veriforge platform: could not confirm dataset entry %s: %s", entry.ID, sanitizeForLog(err.Error()))
+			log.Printf("veriforge platform: could not confirm dataset entry %s: %s", recordedID, sanitizeForLog(err.Error()))
 			return recordOutcome{status: http.StatusServiceUnavailable, body: map[string]string{"status": "error", "reason": "eval dataset store is unavailable"}}
 		}
-		return recordOutcome{status: http.StatusOK, body: map[string]string{"status": "ignored", "reason": "entry already recorded", "id": entry.ID}}
+		return recordOutcome{status: http.StatusOK, body: map[string]string{"status": "ignored", "reason": "entry already recorded", "id": recordedID}}
 	}
 	// Each new comment becomes a durable file; without a cap, sustained
 	// eligible comparator volume could fill the mounted filesystem.
@@ -497,6 +515,50 @@ func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenan
 
 func ignored(reason string) recordOutcome {
 	return recordOutcome{status: http.StatusOK, body: map[string]string{"status": "ignored", "reason": reason}}
+}
+
+// existingOpenReviewEntryID finds a previously recorded open-review entry
+// for the same reviewed job and comparator comment even when that entry was
+// written under the pre-rerun ID format containing a zero or earlier
+// admission ID. Entry files are never migrated or rewritten: a curated
+// candidate keeps its existing ID and state, while the scan only prevents a
+// duplicate write. The comparator text is part of the fallback identity
+// because historical entries do not store the GitHub comment ID separately.
+func (r *evalRecorder) existingOpenReviewEntryID(candidate eval.Entry) (string, bool, error) {
+	listing, err := r.store.List()
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	for _, existing := range listing.Entries {
+		if sameOpenReviewCommentEntry(existing, candidate) {
+			return existing.ID, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+func openReviewEntryJobID(entry eval.Entry) string {
+	if entry.VeriforgeReport.JobID != "" {
+		return entry.VeriforgeReport.JobID
+	}
+	return entry.VeriforgeReport.Reference
+}
+
+func sameOpenReviewCommentEntry(existing, candidate eval.Entry) bool {
+	if existing.Origin != "open-review" || candidate.Origin != "open-review" {
+		return false
+	}
+	if existing.ID == candidate.ID {
+		return true
+	}
+	return existing.Repository == candidate.Repository &&
+		existing.CommitSHA == candidate.CommitSHA &&
+		openReviewEntryJobID(existing) == openReviewEntryJobID(candidate) &&
+		existing.ComparatorFinding == candidate.ComparatorFinding &&
+		existing.DiffHunk == candidate.DiffHunk
 }
 
 // languageFor resolves the entry language. Review comments carry a path; for
