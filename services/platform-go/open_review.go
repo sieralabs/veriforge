@@ -23,22 +23,23 @@ import (
 )
 
 const (
-	maxOpenRateLimiterIPs    = 10000
-	openReviewPrepareTimeout = 90 * time.Second
-	openReviewTenant         = "open"
-	openReviewJobPrefix      = "open-"
-	defaultOpenRateLimit     = 30
-	defaultOpenRateWindow    = time.Hour
-	defaultOpenRateAllowlist = "159.89.197.202,localhost"
-	defaultOpenReviewWait    = 10 * time.Minute
-	maxOpenReviewWait        = 15 * time.Minute
-	maxOpenReviewBodyBytes   = 1 << 20
-	defaultPreparationSlots  = 4
-	maxPreparationSlots      = 32
-	maxGitHubRefsBytes       = 32 << 20
-	maxGitHubDiffBytes       = 8 << 20
-	maxGitHubRawFileBytes    = maxReviewContentChars*4 + 1
-	openReviewPollInterval   = 250 * time.Millisecond
+	maxOpenRateLimiterIPs      = 10000
+	openReviewPrepareTimeout   = 90 * time.Second
+	openReviewTenant           = "open"
+	openReviewJobPrefix        = "open-"
+	defaultOpenRateLimit       = 30
+	defaultOpenRateWindow      = time.Hour
+	defaultOpenRateAllowlist   = "159.89.197.202,localhost"
+	defaultOpenReviewWait      = 10 * time.Minute
+	maxOpenReviewWait          = 15 * time.Minute
+	maxOpenReviewBodyBytes     = 1 << 20
+	defaultPreparationSlots    = 4
+	maxPreparationSlots        = 32
+	maxOpenReviewWaitersPerJob = 4
+	maxGitHubRefsBytes         = 32 << 20
+	maxGitHubDiffBytes         = 8 << 20
+	maxGitHubRawFileBytes      = maxReviewContentChars*4 + 1
+	openReviewPollInterval     = 250 * time.Millisecond
 )
 
 var (
@@ -1345,7 +1346,13 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			return
 		}
 		if wait {
-			defer s.orchestrator.unpinJobForWait(scopedJobID(job.JobID, openReviewTenant))
+			storageID := scopedJobID(job.JobID, openReviewTenant)
+			if s.orchestrator.waitPinCount(storageID) > maxOpenReviewWaitersPerJob {
+				s.orchestrator.unpinJobForWait(storageID)
+				wait = false
+			} else {
+				defer s.orchestrator.unpinJobForWait(storageID)
+			}
 		}
 		waitTimeout := s.waitTimeout
 		if request.WaitSeconds != nil {
