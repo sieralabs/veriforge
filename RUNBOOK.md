@@ -170,3 +170,7 @@ still caught.
 2026-12-14 07:32 WIB — [review-fix] — dashboard development proxy configuration now honors Vite environment files while preserving process-environment precedence — dashboard tests and build passed.
 2026-12-14 07:36 WIB — [stack] — public review page PR absorbed open review preparation and contract hardening — merge conflict resolution validated.
 2026-12-14 07:20 WIB — [stack] — open review recording PR absorbed dashboard proxy, preparation, and contract hardening — merge conflict resolution validated.
+2026-12-14 07:22 WIB — [review-fix] — open review metadata warnings are capped within durable snapshot limits — focused regression validation passed.
+2026-12-14 07:23 WIB — [review-fix] — unified diff parsing now preserves filenames ending in spaces — parser regression validation passed.
+2026-12-14 07:23 WIB — [stack] — public review page PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
+2026-12-14 07:24 WIB — [stack] — open review recording PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
