@@ -751,14 +751,13 @@ func TestPostimageContentCapsSparseDiffReconstruction(t *testing.T) {
 }
 
 func TestDiffContentsTruncatesByCharactersNotBytes(t *testing.T) {
-	content := strings.Repeat("\U0001F600", maxReviewContentChars+1)
-	diff := "--- a/unicode.go\n+++ b/unicode.go\n@@ -0,0 +1 @@\n+" + content + "\n"
+	diff := "--- a/unicode.go\n+++ b/unicode.go\n@@ -0,0 +1,2 @@\n+" + strings.Repeat("😀", 32) + "\n+" + strings.Repeat("😀", maxReviewContentChars+1) + "\n"
 	contents, warnings, truncated := diffContents(parseUnifiedDiff(diff))
 	if !truncated || len(warnings) == 0 {
 		t.Fatalf("unicode input was not marked truncated: %v %#v", truncated, warnings)
 	}
-	if len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != maxReviewContentChars {
-		t.Fatalf("unexpected unicode truncation: %#v", contents)
+	if len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != 33 || !utf8.ValidString(contents[0].Content) {
+		t.Fatalf("unexpected unicode line-boundary truncation: %#v", contents)
 	}
 }
 
@@ -867,13 +866,12 @@ func TestPullInputRetriesWhenHeadMovesDuringPreparation(t *testing.T) {
 
 func TestPullInputPreservesFallbackTruncationMetadata(t *testing.T) {
 	sha := strings.Repeat("3", 40)
-	content := strings.Repeat("x", maxReviewContentChars+1)
 	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		switch {
 		case strings.Contains(request.URL.Path, "/info/refs"):
 			return openTestResponse(openTestRefs(sha, 7)), nil
 		case strings.HasSuffix(request.URL.Path, ".diff"):
-			return openTestResponse("--- a/big.go\n+++ b/big.go\n@@ -0,0 +1 @@\n+" + content + "\n"), nil
+			return openTestResponse("--- a/big.go\n+++ b/big.go\n@@ -0,0 +1,2 @@\n+" + strings.Repeat("x", 32) + "\n+" + strings.Repeat("x", maxReviewContentChars+1) + "\n"), nil
 		default:
 			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
 		}
@@ -882,8 +880,8 @@ func TestPullInputPreservesFallbackTruncationMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !input.truncated || len(input.contents) != 1 || utf8.RuneCountInString(input.contents[0].Content) != maxReviewContentChars {
-		t.Fatalf("fallback truncation was not preserved: truncated=%v contents=%#v", input.truncated, input.contents)
+	if !input.truncated || len(input.contents) != 1 || utf8.RuneCountInString(input.contents[0].Content) != 33 {
+		t.Fatalf("fallback line-boundary truncation was not preserved: truncated=%v contents=%#v", input.truncated, input.contents)
 	}
 	if len(input.warnings) == 0 {
 		t.Fatal("fallback truncation warning missing")

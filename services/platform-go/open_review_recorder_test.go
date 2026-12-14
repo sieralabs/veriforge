@@ -1727,3 +1727,49 @@ func TestFitOpenReviewRecordDropsComparatorCommentsWithinEncodedBudget(t *testin
 		t.Fatalf("comment content was not bounded and marked: count=%d shortened=%v fetch=%#v", len(record.ComparatorComments), shortened, record.ComparatorFetch)
 	}
 }
+
+func TestOpenReviewRecoveryPromotesStoredComparatorCommentsWithoutRefetch(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := eval.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.evalRecorder = &evalRecorder{store: store, orchestrator: orchestrator, authors: map[string]bool{codeRabbitAuthor: true}, maxEntries: 10, clock: func() time.Time { return time.Now().UTC() }}
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	record := newOpenReviewRecording(job.JobID, 1, now)
+	record.Status = StateCompleted
+	record.Repository = job.Repository
+	record.PullRequest = job.PullRequest
+	record.CommitSHA = job.CommitSHA
+	record.Mode = job.Mode
+	record.ModelStatus = "reviewed"
+	record.Findings = []ReviewFinding{}
+	record.Contents = cloneContentsValue(job.Contents)
+	record.FilesReviewed = len(job.Contents)
+	record.ComparatorFetch = openComparatorFetch{Status: comparatorFetchSuccess, FetchedAt: &now}
+	record.ComparatorComments = []openComparatorComment{{ID: 43, Author: codeRabbitAuthor, Path: "main.go", Line: 1, Side: "RIGHT", Body: "missed defect", CommitSHA: input.commitSHA, CreatedAt: now}}
+	record.CompletedAt = &now
+	if err := writeOpenRecordingAtomic(filepath.Join(dir, job.JobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recoverComparatorRetries(orchestrator)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		listing, err := store.List()
+		if err == nil && len(listing.Entries) == 1 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	listing, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Fatalf("stored comparator comment was not promoted during recovery: %#v", listing.Entries)
+}

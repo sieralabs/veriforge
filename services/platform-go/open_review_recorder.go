@@ -75,6 +75,7 @@ type openReviewRecording struct {
 	ModelStatus        string                  `json:"model_status,omitempty"`
 	Model              string                  `json:"model,omitempty"`
 	Findings           []ReviewFinding         `json:"findings"`
+	Contents           []ReviewContentItem     `json:"contents,omitempty"`
 	FilesReviewed      int                     `json:"files_reviewed"`
 	Truncated          bool                    `json:"truncated"`
 	Warnings           []string                `json:"warnings,omitempty"`
@@ -236,6 +237,10 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 		if openReviewRecordFits(*record) {
 			break
 		}
+	}
+	if !openReviewRecordFits(*record) && len(record.Contents) > 0 {
+		record.Contents = nil
+		changed = true
 	}
 	if !openReviewRecordFits(*record) && len(record.ComparatorComments) > 0 {
 		original := len(record.ComparatorComments)
@@ -644,6 +649,7 @@ func reviewJobForOpenRecording(record openReviewRecording) ReviewJob {
 		pr := *record.PullRequest
 		job.PullRequest = &pr
 	}
+	job.Contents = cloneContentsValue(record.Contents)
 	job.admissionID = record.AdmissionID
 	return job
 }
@@ -701,6 +707,12 @@ func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator
 		if readErr != nil || !exists || !recordingTerminal(record.Status) {
 			continue
 		}
+		job := reviewJobForOpenRecording(record)
+		result := ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
+		if comparatorCollectionFinished(record.ComparatorFetch) && len(record.ComparatorComments) > 0 {
+			go r.recordComparatorCandidates(job, result, append([]openComparatorComment(nil), record.ComparatorComments...))
+			continue
+		}
 		initialPending := record.ComparatorFetch.Status == comparatorFetchPending && record.ComparatorFetch.FetchedAt == nil
 		if !record.ComparatorFetch.RetryPending && !initialPending {
 			continue
@@ -708,8 +720,6 @@ func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator
 		if orchestrator != nil && orchestrator.hasJobForTenant(jobID, openReviewTenant) {
 			continue
 		}
-		job := reviewJobForOpenRecording(record)
-		result := ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
 		wait, pending := r.comparatorRetryWait(record.ComparatorFetch)
 		if pending && wait > 0 {
 			r.scheduleComparatorRetry(job, result, wait)
@@ -743,6 +753,7 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.PullRequestURL = input.pullRequestURL
 		record.CommitSHA = input.commitSHA
 		record.Mode = input.mode
+		record.Contents = cloneContentsValue(input.contents)
 		record.FilesReviewed = len(input.contents)
 		record.Truncated = input.truncated
 		record.Warnings = append([]string(nil), input.warnings...)
@@ -803,6 +814,7 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 	record.Model = result.Model
 	record.Findings = cloneFindings(result.Findings)
 	if len(job.Contents) > 0 {
+		record.Contents = cloneContentsValue(job.Contents)
 		record.FilesReviewed = len(job.Contents)
 	}
 	if record.CompletedAt == nil {
@@ -1003,7 +1015,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		return
 	}
 	if attempt == 0 && comparatorCollectionFinished(comparatorFetch) {
-		r.recordComparatorCandidates(job, storedComments)
+		r.recordComparatorCandidates(job, result, storedComments)
 		return
 	}
 	if wait, pending := r.comparatorRetryWait(comparatorFetch); pending {
@@ -1052,7 +1064,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		return
 	}
 	if err == nil {
-		r.recordComparatorCandidates(job, comments)
+		r.recordComparatorCandidates(job, result, comments)
 		if retryPending {
 			r.scheduleComparatorRetry(job, result, r.comparatorRetryDelay)
 		}
@@ -1113,16 +1125,26 @@ func (r *openReviewRecorder) scheduleEvalCandidateRetry(job ReviewJob, report he
 	}()
 }
 
-func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, comments []openComparatorComment) {
+func openReviewHeadReport(job ReviewJob, result ReviewResult) headReport {
+	return headReport{jobID: job.JobID, repository: job.Repository, commitSHA: job.CommitSHA, status: result.Status, findings: cloneFindings(result.Findings), modelStatus: result.ModelStatus, contents: cloneContentsValue(job.Contents)}
+}
+
+func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, result ReviewResult, comments []openComparatorComment) {
 	if r == nil || r.evalRecorder == nil || job.PullRequest == nil {
 		return
 	}
-	if r.orchestrator != nil && !r.isCurrentAdmission(job) {
+	if r.orchestrator != nil && r.admissionReplaced(job) {
+		return
+	}
+	if record, exists, err := r.snapshot(job.JobID); err == nil && exists && record.AdmissionID != 0 && job.admissionID != 0 && record.AdmissionID != job.admissionID {
 		return
 	}
 	report, ok := r.evalRecorder.orchestrator.reportForJob(openReviewTenant, job)
 	if !ok {
-		return
+		if result.Status != StateCompleted || result.ModelStatus != "reviewed" {
+			return
+		}
+		report = openReviewHeadReport(job, result)
 	}
 	reviewedContents := make(map[string]string, len(job.Contents))
 	for _, item := range job.Contents {
