@@ -806,6 +806,9 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 			intentionallyEvicted := markerExists && evictionAppliesToAdmission(markerAdmissionID, snapshot.job.admissionID)
 			r.writeMu.Unlock()
 			if intentionallyEvicted {
+				// The archive was deliberately evicted; there is no
+				// handoff left to protect, so readmission may proceed.
+				r.markArchiveAcked(snapshot.job.JobID, snapshot.job.admissionID)
 				continue
 			}
 		}
@@ -815,6 +818,7 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 		complete := err == nil && exists && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch) &&
 			(record.AdmissionID == snapshot.job.admissionID || (record.AdmissionID == 0 && admissionIDInDerivedRange(snapshot.job.admissionID)))
 		if complete {
+			r.markArchiveAcked(snapshot.job.JobID, snapshot.job.admissionID)
 			continue
 		}
 		go r.recordTerminalAttemptWithCreateAndTiming(snapshot.job, snapshot.result, 0, create, &openRecordingTiming{submittedAt: snapshot.createdAt, completedAt: snapshot.updatedAt})
