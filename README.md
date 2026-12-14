@@ -217,9 +217,12 @@ staging beyond the local host. The staging default
 `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=1` matches exactly one trusted forwarding
 entry. The same count fits both dashboard listeners: port `8080` uses the
 normal host-proxy chain, while public port `8081` canonicalizes Cloudflare and
-Traefik into one trusted ingress entry. The host/TLS proxy must replace a
-client-supplied `X-Forwarded-For` header with the client address or append the
-client address to it; it must not forward a client-supplied value unchanged.
+Traefik into one trusted ingress entry. Set the count to the real trusted hop
+count, never higher, when the ingress topology differs. The first trusted edge
+proxy may replace a client-supplied `X-Forwarded-For` chain with the immediate
+client address; every downstream trusted proxy must preserve the received chain
+and append its immediate client address. A downstream proxy must not replace
+the chain, or public clients would share the proxy rate-limit bucket.
 
 ## Example: a review from submit to completion
 
