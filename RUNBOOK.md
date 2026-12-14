@@ -226,3 +226,4 @@ still caught.
 2026-12-14 08:42 WIB — [fix] — retained fresh recording eviction markers after lifecycle expiry while bounding marker retention by age and count, preventing delayed same-admission terminal writes from resurrecting evicted recordings — result: Go validation passes locally.
 2026-12-14 08:43 WIB — [stack] — SDK and MCP PR absorbed the recording eviction-marker retention cascade — Go, MCP, SDK, and workspace build validation passed.
 2026-12-14 09:04 WIB — [fix] — resolved six fresh recording review findings covering exact comparator paths, retry-test synchronization, atomic eviction marker publication, admission timestamps, cross-admission terminal replacement, and CRLF clipping — result: Go unit and race tests pass locally.
+2026-12-14 09:05 WIB — [stack] — SDK and MCP PR absorbed recording admission and eviction-handling fixes — Go, MCP, SDK, and workspace build validation passed.
