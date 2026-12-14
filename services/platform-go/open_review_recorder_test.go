@@ -2263,6 +2263,11 @@ func TestFitOpenReviewRecordDropsComparatorCommentsBeforeFindings(t *testing.T) 
 	if record.Findings[0].Evidence != originalEvidence || record.Findings[0].Title != originalTitle {
 		t.Fatal("findings were shortened even though dropping comparator comments was sufficient")
 	}
+	for _, warning := range record.Warnings {
+		if warning == openRecordingFindingsTruncatedWarning {
+			t.Fatalf("findings-truncated warning present although findings were intact: %#v", record.Warnings)
+		}
+	}
 	if len(record.ComparatorComments) == 4500 || !record.ComparatorFetch.Truncated {
 		t.Fatalf("comparator comments were not shortened first: count=%d truncated=%v", len(record.ComparatorComments), record.ComparatorFetch.Truncated)
 	}
@@ -2281,6 +2286,15 @@ func TestFitOpenReviewRecordIncludesBudgetWarningWithinLimit(t *testing.T) {
 	}
 	if !record.Truncated || !strings.Contains(strings.Join(record.Warnings, "\n"), "recording size limit") {
 		t.Fatalf("budget warning missing: truncated=%v warnings=%#v", record.Truncated, record.Warnings)
+	}
+	foundFindingsWarning := false
+	for _, warning := range record.Warnings {
+		if warning == openRecordingFindingsTruncatedWarning {
+			foundFindingsWarning = true
+		}
+	}
+	if !foundFindingsWarning {
+		t.Fatalf("findings-truncated warning missing after finding text was clamped: %#v", record.Warnings)
 	}
 }
 

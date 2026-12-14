@@ -34,6 +34,10 @@ const (
 	comparatorFetchPending       = "pending"
 	codeRabbitAuthor             = "coderabbitai[bot]"
 	openRecordingBudgetWarning   = "recording content was truncated or omitted to fit the recording size limit"
+	// openRecordingFindingsTruncatedWarning marks recordings whose saved
+	// findings were clamped or dropped by the size budget, as opposed to
+	// recordings trimmed only in review contents or comparator comments.
+	openRecordingFindingsTruncatedWarning = "recording findings were truncated to fit the recording size limit"
 )
 
 var (
@@ -221,6 +225,20 @@ func markOpenRecordingBudgetTrimmed(record *openReviewRecording) {
 	record.Warnings = append(record.Warnings, warning)
 }
 
+func markOpenRecordingFindingsTruncated(record *openReviewRecording) {
+	warning := openRecordingFindingsTruncatedWarning
+	for _, existing := range record.Warnings {
+		if existing == warning {
+			return
+		}
+	}
+	if len(record.Warnings) >= maxOpenInputWarnings {
+		record.Warnings[len(record.Warnings)-1] = warning
+		return
+	}
+	record.Warnings = append(record.Warnings, warning)
+}
+
 func fitOpenReviewRecord(record *openReviewRecording) {
 	if openReviewRecordFits(*record) {
 		return
@@ -257,14 +275,17 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 			record.ComparatorFetch.Truncated = true
 		}
 	}
+	findingsShortened := false
 	if !openReviewRecordFits(*record) {
 		for _, limit := range []int{1024, 256, 64} {
 			for i := range record.Findings {
 				if value, truncated := clampRecordingText(record.Findings[i].Evidence, limit); truncated {
 					record.Findings[i].Evidence = value
+					findingsShortened = true
 				}
 				if value, truncated := clampRecordingText(record.Findings[i].Title, limit); truncated {
 					record.Findings[i].Title = value
+					findingsShortened = true
 				}
 			}
 			if openReviewRecordFits(*record) {
@@ -292,7 +313,11 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 			record.Findings = record.Findings[:best]
 		}
 		if len(record.Findings) != original {
+			findingsShortened = true
 		}
+	}
+	if findingsShortened {
+		markOpenRecordingFindingsTruncated(record)
 	}
 }
 
@@ -965,10 +990,13 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.SubmittedAt = submittedAt
 		alreadyTerminal := recordingTerminal(record.Status)
 		budgetTrimmed := false
+		findingsTrimmed := false
 		for _, warning := range record.Warnings {
 			if warning == openRecordingBudgetWarning {
 				budgetTrimmed = true
-				break
+			}
+			if warning == openRecordingFindingsTruncatedWarning {
+				findingsTrimmed = true
 			}
 		}
 		record.Repository = input.repository
@@ -982,6 +1010,9 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Warnings = append([]string(nil), input.warnings...)
 		if budgetTrimmed {
 			markOpenRecordingBudgetTrimmed(record)
+		}
+		if findingsTrimmed {
+			markOpenRecordingFindingsTruncated(record)
 		}
 		if alreadyTerminal && !recordingTerminal(result.Status) {
 			return nil

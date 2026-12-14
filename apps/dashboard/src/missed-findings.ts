@@ -224,7 +224,7 @@ type MissedPageState = {
   query?: string
 }
 
-function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number): HTMLElement {
+function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void): HTMLElement {
   const actionJobId = state.comparison.job_id
   const actionAuth = state.auth
   const renderGeneration = getGeneration()
@@ -262,13 +262,21 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
         void run()
           .then((result) => {
             if (renderGeneration !== getGeneration()) return
+            // A PR refresh can switch to a newer recording job without a
+            // generation change; never apply an older job's result there.
+            if (state.comparison.job_id !== actionJobId) return
             apply?.(result)
             state.message = undefined
           })
-          .catch((error: unknown) => { if (renderGeneration === getGeneration()) state.message = error instanceof Error ? error.message : 'The action could not be completed.' })
+          .catch((error: unknown) => {
+            if (renderGeneration === getGeneration() && state.comparison.job_id === actionJobId) {
+              state.message = error instanceof Error ? error.message : 'The action could not be completed.'
+            }
+          })
           .finally(() => {
             state.pendingActions.delete(actionKey)
             if (renderGeneration === getGeneration()) void rerender()
+            else redraw()
           })
       })
       return btn
@@ -284,7 +292,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   return article
 }
 
-function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number): void {
+function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void): void {
   const comparison = state.comparison
   const summary = el('section', undefined, 'panel')
   summary.append(el('h2', `${comparison.repository}${comparison.pull_request ? ` · PR #${comparison.pull_request}` : ''} · ${shortSha(comparison.commit_sha)}`))
@@ -312,7 +320,7 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   const list = el('section', undefined, 'panel')
   list.append(el('h2', 'Findings'))
   const items = el('div', undefined, 'finding-list')
-  if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender, getGeneration)))
+  if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender, getGeneration, redraw)))
   else items.append(el('p', 'No findings were recorded for this comparison.', 'muted'))
   list.append(items)
   rootEl.replaceChildren(summary, list)
@@ -351,6 +359,9 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   let requestGeneration = 0
   let readSequence = 0
   const getGeneration = (): number => requestGeneration
+  const redraw = (): void => {
+    if (!state.busy) renderComparison(output, state, rerender, getGeneration, redraw)
+  }
   const rerender = async (): Promise<void> => {
     const generation = requestGeneration
     const sequence = ++readSequence
@@ -368,9 +379,9 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       }
     }
     if (generation !== requestGeneration || sequence !== readSequence) return
-    renderComparison(output, state, rerender, getGeneration)
+    renderComparison(output, state, rerender, getGeneration, redraw)
   }
-  renderComparison(output, state, rerender, getGeneration)
+  renderComparison(output, state, rerender, getGeneration, redraw)
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -379,7 +390,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     const prNumber = !jobValue && prText !== '' ? missedPullRequestNumber(prText) : undefined
     if (!jobValue && prText !== '' && prNumber === undefined) {
       state.message = 'Enter a numeric pull request number, or leave it empty and use a job ID.'
-      renderComparison(output, state, rerender, getGeneration)
+      renderComparison(output, state, rerender, getGeneration, redraw)
       return
     }
     requestGeneration += 1
@@ -392,7 +403,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       state.live = false
       state.comparison = demoMissedComparison
       state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'
-      renderComparison(output, state, rerender, getGeneration)
+      renderComparison(output, state, rerender, getGeneration, redraw)
       return
     }
     const query = missedComparisonQuery({
@@ -409,7 +420,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     void loadMissedComparison(fetch, query, state.auth)
       .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.live = true })
       .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
-      .finally(() => { if (generation !== requestGeneration) return; state.busy = false; renderComparison(output, state, rerender, getGeneration) })
+      .finally(() => { if (generation !== requestGeneration) return; state.busy = false; renderComparison(output, state, rerender, getGeneration, redraw) })
   })
 }
 

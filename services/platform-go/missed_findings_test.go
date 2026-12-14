@@ -440,6 +440,24 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if _, err := svc.buildExportEntry(covered, duplicate, "owner-1"); err == nil || !strings.Contains(err.Error(), "already covered by the recorded review") {
 		t.Fatalf("covered duplicate export err = %v, want rejection because the review reported the defect", err)
 	}
+	ambiguous := baseRecord()
+	ambiguous.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}}
+	ambiguous.Contents = []ReviewContentItem{
+		{Path: "src/main.go", Content: "package main\n\nfunc main() {}\n"},
+		{Path: "vendor/main.go", Content: "package main\n\nfunc main() {}\n"},
+	}
+	ambiguous.ComparatorComments = []openComparatorComment{
+		{ID: 41, Author: codeRabbitAuthor, Path: "src/main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+		{ID: 42, Author: codeRabbitAuthor, Path: "vendor/main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+	}
+	ambiguousComparison := buildMissedComparison(ambiguous, ambiguous.Findings, nil, time.Now().UTC())
+	vendorCandidate, found := findMissedItem(ambiguousComparison, "coderabbit-42")
+	if !found || vendorCandidate.Classification != missedCodeRabbitOnly {
+		t.Fatalf("ambiguous vendor candidate = %#v found=%v, want a coderabbit_only candidate", vendorCandidate, found)
+	}
+	if _, err := svc.buildExportEntry(ambiguous, vendorCandidate, "owner-1"); err != nil {
+		t.Fatalf("ambiguous basename export err = %v, want no covered rejection because the basename is ambiguous in the full set", err)
+	}
 }
 
 func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
@@ -655,6 +673,16 @@ func TestMissedComparisonMarksIncompleteInputs(t *testing.T) {
 	if got := buildMissedComparison(truncated, nil, nil, now); got.Complete {
 		t.Fatalf("truncated comparator fetch marked complete: %#v", got)
 	}
+	findingsTrimmed := base
+	findingsTrimmed.Warnings = []string{openRecordingFindingsTruncatedWarning}
+	if got := buildMissedComparison(findingsTrimmed, nil, nil, now); got.Complete {
+		t.Fatalf("findings-truncated recording marked complete: %#v", got)
+	}
+	inputTrimmed := base
+	inputTrimmed.Truncated = true
+	if got := buildMissedComparison(inputTrimmed, nil, nil, now); !got.Complete {
+		t.Fatalf("input-only truncated recording marked incomplete: %#v", got)
+	}
 }
 
 func TestMissedActionRejectsTrailingJSON(t *testing.T) {
@@ -760,5 +788,92 @@ func TestMissedPRSubmittedLookupFindsNewestBeyondModTimeWindow(t *testing.T) {
 	jobID, ok, limited, err := svc.jobForPullRequest("org/repo", pr)
 	if err != nil || !ok || limited || jobID != newestJobID {
 		t.Fatalf("PR lookup = (%q, %v, %v, %v), want the newest submission %s", jobID, ok, limited, err, newestJobID)
+	}
+}
+
+func TestMissedExportRecoversAcrossRecordingJobs(t *testing.T) {
+	recordingDir := t.TempDir()
+	missedDir := t.TempDir()
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
+	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", missedDir)
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+
+	jobA := "open-" + strings.Repeat("1", 24)
+	jobB := "open-" + strings.Repeat("2", 24)
+	headSHA := strings.Repeat("c", 40)
+	prNumber := 58
+	contentLines := make([]string, 0, 50)
+	for i := 1; i <= 50; i++ {
+		contentLines = append(contentLines, fmt.Sprintf("line %d content", i))
+	}
+	recordFor := func(jobID string) openReviewRecording {
+		return openReviewRecording{
+			Version: openRecordingVersion, JobID: jobID, Status: StateCompleted, Repository: "org/repo",
+			PullRequest: &prNumber, CommitSHA: headSHA, Mode: "review", ModelStatus: "reviewed", FilesReviewed: 1,
+			Contents:        []ReviewContentItem{{Path: "main.go", Content: strings.Join(contentLines, "\n") + "\n"}},
+			Findings:        []ReviewFinding{},
+			ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+			ComparatorComments: []openComparatorComment{
+				{ID: 102, Author: codeRabbitAuthor, Path: "main.go", Line: 40, Side: "RIGHT", Body: "Race condition between the check and the later use allows stale state", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+			},
+			SubmittedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		}
+	}
+	for _, jobID := range []string{jobA, jobB} {
+		if err := writeOpenRecordingAtomic(recordingDir+"/"+jobID+".json", recordFor(jobID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	authorizer, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{
+		{Token: "owner-token", Principal: Principal{ID: "owner-1", TenantID: openReviewTenant, Repository: "org/repo", Role: RoleOwner}},
+	}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer owner-token")
+		req.Header.Set("X-Veriforge-Tenant", openReviewTenant)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-102/adjudicate", `{"job_id":"`+jobA+`","status":"confirmed"}`); rec.Code != http.StatusOK {
+		t.Fatalf("adjudicate via job A = %d: %s", rec.Code, rec.Body.String())
+	}
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", `{"job_id":"`+jobA+`"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("export via job A = %d: %s", rec.Code, rec.Body.String())
+	}
+	var exported struct {
+		EntryID string `json:"entry_id"`
+		Status  string `json:"status"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &exported); err != nil {
+		t.Fatal(err)
+	}
+	rec = do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", `{"job_id":"`+jobB+`"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("export via job B = %d: %s", rec.Code, rec.Body.String())
+	}
+	var recovered struct {
+		EntryID string `json:"entry_id"`
+		Status  string `json:"status"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &recovered); err != nil {
+		t.Fatal(err)
+	}
+	if recovered.EntryID != exported.EntryID || recovered.Status != "already_exported" {
+		t.Fatalf("cross-job recovery = %#v, want entry %s already exported", recovered, exported.EntryID)
+	}
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count, err := store.Count(); err != nil || count != 1 {
+		t.Fatalf("dataset count after cross-job export = %d err=%v, want exactly 1", count, err)
 	}
 }
