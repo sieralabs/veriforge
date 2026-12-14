@@ -882,10 +882,27 @@ func (o *Orchestrator) recomputeRetainedContentBytesLocked() {
 	o.retainedContentBytes = total
 }
 
-func (o *Orchestrator) contentCapacityExceededLocked(job ReviewJob) bool {
+func openReservedAuthenticatedContentBytes(limit int64) int64 {
+	if limit <= 1 {
+		return 0
+	}
+	reserved := limit / 10
+	if reserved < 1 {
+		reserved = 1
+	}
+	if reserved > 32<<20 {
+		reserved = 32 << 20
+	}
+	return reserved
+}
+
+func (o *Orchestrator) contentCapacityExceededLocked(job ReviewJob, publicAdmission bool) bool {
 	limit := o.maxRetainedContentBytes
 	if limit < 1 {
 		limit = defaultMaxRetainedContentBytes
+	}
+	if publicAdmission {
+		limit -= openReservedAuthenticatedContentBytes(limit)
 	}
 	return o.retainedContentBytes+reviewJobRetainedBytes(job) > limit
 }
@@ -898,12 +915,12 @@ func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob) err
 	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(job.JobID, openReviewJobPrefix)
 	if !publicAdmission {
 		if o.store != nil {
-			if len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job) {
+			if len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, publicAdmission) {
 				return errLifecycleCapacity
 			}
 			return nil
 		}
-		for len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job) {
+		for len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, publicAdmission) {
 			if !o.evictOldestTerminalLocked(false) {
 				return errLifecycleCapacity
 			}
@@ -912,7 +929,7 @@ func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob) err
 	}
 	publicLimit := totalLimit - openReservedAuthenticatedJobs(totalLimit)
 	if o.store != nil {
-		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit || o.contentCapacityExceededLocked(job) {
+		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit || o.contentCapacityExceededLocked(job, publicAdmission) {
 			return errLifecycleCapacity
 		}
 		return nil
@@ -922,8 +939,8 @@ func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob) err
 			return errLifecycleCapacity
 		}
 	}
-	for o.contentCapacityExceededLocked(job) {
-		if !o.evictOldestTerminalLocked(false) {
+	for o.contentCapacityExceededLocked(job, publicAdmission) {
+		if !o.evictOldestTerminalLocked(true) {
 			return errLifecycleCapacity
 		}
 	}

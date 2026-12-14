@@ -644,7 +644,7 @@ func parseUnifiedDiff(diff string) []diffFile {
 				currentHunk = nil
 				continue
 			}
-			files = append(files, diffFile{oldPath: oldPath, newPath: newPath})
+			files = append(files, diffFile{oldPath: strings.Clone(oldPath), newPath: strings.Clone(newPath)})
 			current = &files[len(files)-1]
 			currentHunk = nil
 			inGitMetadata = true
@@ -665,7 +665,7 @@ func parseUnifiedDiff(diff string) []diffFile {
 				current = nil
 				continue
 			}
-			files = append(files, diffFile{oldPath: oldPath, newPath: newPath, deleted: newPath == "/dev/null"})
+			files = append(files, diffFile{oldPath: strings.Clone(oldPath), newPath: strings.Clone(newPath), deleted: newPath == "/dev/null"})
 			current = &files[len(files)-1]
 			currentHunk = nil
 			inGitMetadata = false
@@ -681,9 +681,9 @@ func parseUnifiedDiff(diff string) []diffFile {
 		case strings.HasPrefix(line, "Binary files ") || line == "GIT binary patch":
 			current.binary = true
 		case strings.HasPrefix(line, "rename from "):
-			current.oldPath = unquoteGitPath(strings.TrimPrefix(line, "rename from "))
+			current.oldPath = strings.Clone(unquoteGitPath(strings.TrimPrefix(line, "rename from ")))
 		case strings.HasPrefix(line, "rename to "):
-			current.newPath = unquoteGitPath(strings.TrimPrefix(line, "rename to "))
+			current.newPath = strings.Clone(unquoteGitPath(strings.TrimPrefix(line, "rename to ")))
 		case strings.HasPrefix(line, "@@ "):
 			match := diffHeaderPattern.FindStringSubmatch(line)
 			if match == nil {
