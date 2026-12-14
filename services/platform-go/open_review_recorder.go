@@ -380,8 +380,16 @@ func (r *openReviewRecorder) evictedLocked() map[string]uint64 {
 	return set
 }
 
+// Admission zero identifies recordings written before admission IDs; any
+// nonzero admission is newer than that legacy recording.
 func evictionAppliesToAdmission(markerAdmissionID, admissionID uint64) bool {
-	return markerAdmissionID == 0 || admissionID == 0 || admissionID <= markerAdmissionID
+	if admissionID == 0 {
+		return true
+	}
+	if markerAdmissionID == 0 {
+		return false
+	}
+	return admissionID <= markerAdmissionID
 }
 
 type openEvictionMarkerInfo struct {
@@ -495,7 +503,7 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 		}
 		if body, err := os.ReadFile(path); err == nil {
 			if markerAdmissionID, valid := parseOpenEvictionMarker(body); valid {
-				if markerAdmissionID == 0 || admissionID == 0 || markerAdmissionID >= admissionID {
+				if admissionID == 0 || (markerAdmissionID != 0 && markerAdmissionID >= admissionID) {
 					continue
 				}
 			}
