@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces",
-    "test": "npm test --workspace @sieralabsveriforge/sdk"
+    "test": "npm test --workspaces"
   },
   "devDependencies": {}
 }

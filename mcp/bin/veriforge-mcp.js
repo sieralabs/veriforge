@@ -11,4 +11,5 @@ try {
   process.exit(1);
 }
 
-await import(serverUrl);
+const { runVeriforgeMcpServer } = await import(serverUrl);
+await runVeriforgeMcpServer();
