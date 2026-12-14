@@ -493,22 +493,17 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 		if record, exists, readErr := r.readLocked(jobID); readErr == nil && exists {
 			admissionID = record.AdmissionID
 		}
-		marker, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if errors.Is(err, os.ErrExist) {
-			continue
+		if body, err := os.ReadFile(path); err == nil {
+			if _, valid := parseOpenEvictionMarker(body); valid {
+				continue
+			}
+			if err := os.Remove(path); err != nil {
+				return fmt.Errorf("replace incomplete open review eviction marker: %w", err)
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("validate open review eviction marker: %w", err)
 		}
-		if err != nil {
-			return fmt.Errorf("record open review eviction marker: %w", err)
-		}
-		if _, err := fmt.Fprintf(marker, "%d\n", admissionID); err != nil {
-			_ = marker.Close()
-			return fmt.Errorf("record open review eviction marker: %w", err)
-		}
-		if err := marker.Sync(); err != nil {
-			_ = marker.Close()
-			return fmt.Errorf("sync open review eviction marker: %w", err)
-		}
-		if err := marker.Close(); err != nil {
+		if err := writeOpenEvictionMarkerAtomic(path, admissionID); err != nil {
 			return fmt.Errorf("record open review eviction marker: %w", err)
 		}
 		changed = true
@@ -544,6 +539,46 @@ func (r *openReviewRecorder) removeEvictedLocked(jobID string) error {
 		return err
 	}
 	return nil
+}
+
+func parseOpenEvictionMarker(body []byte) (uint64, bool) {
+	text := string(body)
+	if strings.Count(text, "\n") != 1 || !strings.HasSuffix(text, "\n") {
+		return 0, false
+	}
+	digits := strings.TrimSuffix(text, "\n")
+	if digits == "" {
+		return 0, false
+	}
+	admissionID, err := strconv.ParseUint(digits, 10, 64)
+	if err != nil || strconv.FormatUint(admissionID, 10) != digits {
+		return 0, false
+	}
+	return admissionID, true
+}
+
+func writeOpenEvictionMarkerAtomic(path string, admissionID uint64) error {
+	temp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp")
+	if err != nil {
+		return err
+	}
+	tempPath := temp.Name()
+	defer func() { _ = os.Remove(tempPath) }()
+	if _, err := fmt.Fprintf(temp, "%d\n", admissionID); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tempPath, path); err != nil {
+		return err
+	}
+	return syncDirectory(filepath.Dir(path))
 }
 
 type openRecordingFileInfo struct {
@@ -834,12 +869,17 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		if record.AdmissionID != 0 && job.admissionID != 0 && record.AdmissionID > job.admissionID {
 			return errStaleOpenRecordingRun
 		}
+		submittedAt := r.clock().UTC()
+		if !job.submittedAt.IsZero() {
+			submittedAt = job.submittedAt.UTC()
+		}
 		if record.AdmissionID == 0 {
 			record.AdmissionID = job.admissionID
 		}
 		if !sameOpenRecordingRun(*record, job) {
-			*record = newOpenReviewRecording(job.JobID, job.admissionID, r.clock().UTC())
+			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
 		}
+		record.SubmittedAt = submittedAt
 		alreadyTerminal := recordingTerminal(record.Status)
 		record.Repository = input.repository
 		record.PullRequest = input.pullRequest
@@ -1095,8 +1135,17 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			record.SubmittedAt = submittedAt
 		}
 		if !sameOpenRecordingRun(*record, job) {
-			if !r.isCurrentAdmission(job) {
+			if r.admissionReplaced(job) {
 				return errStaleOpenRecordingRun
+			}
+			if !r.isCurrentAdmission(job) {
+				if record.AdmissionID != 0 && job.admissionID != 0 {
+					if record.AdmissionID > job.admissionID {
+						return errStaleOpenRecordingRun
+					}
+				} else {
+					return errStaleOpenRecordingRun
+				}
 			}
 			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
 		}
