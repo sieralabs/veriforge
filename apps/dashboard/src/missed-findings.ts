@@ -284,7 +284,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
     actions.append(
       makeButton('Confirm', () => postMissedAdjudication(fetch, item.id, actionJobId, 'confirmed', actionAuth), item.status === 'confirmed', applyAdjudication),
       makeButton('False positive', () => postMissedAdjudication(fetch, item.id, actionJobId, 'false_positive', actionAuth), item.status === 'false_positive', applyAdjudication),
-      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth), item.status !== 'confirmed', applyExport),
+      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth), item.status !== 'confirmed' || (!item.same_head && !item.exported_entry_id), applyExport),
     )
     article.append(actions)
     if (!state.live) article.append(el('p', 'Demo data: sign in with an owner or operator token to adjudicate.', 'muted'))

@@ -149,17 +149,6 @@ func missedFilesMatch(findingPaths, commentPaths, recordedPaths []string, findin
 		}
 		return len(qualified) == 0
 	}
-	countMatches := func(paths []string, bare string) int {
-		seen := make(map[string]bool)
-		count := 0
-		for _, candidate := range paths {
-			if (candidate == bare || strings.HasSuffix(candidate, "/"+bare)) && !seen[candidate] {
-				seen[candidate] = true
-				count++
-			}
-		}
-		return count
-	}
 	// Only a bare finding path resolves against qualified comment paths.
 	// Comment paths come from GitHub in repository-relative form, so a
 	// bare comment path names the root file and never resolves by suffix.
@@ -172,7 +161,23 @@ func missedFilesMatch(findingPaths, commentPaths, recordedPaths []string, findin
 				return false
 			}
 		}
-		return strings.HasSuffix(commentPath, "/"+findingPath) && countMatches(commentPaths, findingPath) == 1
+		if !strings.HasSuffix(commentPath, "/"+findingPath) {
+			return false
+		}
+		// The bare name must identify exactly one file across both the
+		// comment paths and the reviewed recorded paths.
+		candidates := make(map[string]bool)
+		for _, candidate := range commentPaths {
+			if candidate == findingPath || strings.HasSuffix(candidate, "/"+findingPath) {
+				candidates[candidate] = true
+			}
+		}
+		for _, candidate := range recordedPaths {
+			if candidate == findingPath || strings.HasSuffix(candidate, "/"+findingPath) {
+				candidates[candidate] = true
+			}
+		}
+		return len(candidates) == 1
 	}
 	return false
 }
@@ -936,6 +941,7 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 	var bestSubmitted, bestUpdated time.Time
 	scanned := 0
 	incomplete := false
+	var readErr error
 	for _, item := range candidates {
 		// One second of slack covers filesystem timestamp granularity
 		// rounding a modification time just below its submission time.
@@ -954,6 +960,7 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 			// serving an older job or a false not-found. Entries that
 			// simply disappeared during the scan still skip.
 			incomplete = true
+			readErr = snapshotErr
 			continue
 		}
 		if !exists {
@@ -969,6 +976,9 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 			bestSubmitted = record.SubmittedAt
 			bestUpdated = record.UpdatedAt
 		}
+	}
+	if readErr != nil {
+		return "", false, false, readErr
 	}
 	if incomplete {
 		return "", false, true, nil
@@ -1417,7 +1427,7 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 			continue
 		}
 		comparator := entry.ComparatorFinding
-		if comparator.Author != raw.Author || comparator.File != raw.Path || comparator.Line != raw.Line || comparator.Text != raw.Body {
+		if comparator.Author != raw.Author || comparator.File != raw.Path || comparator.Line != raw.Line {
 			continue
 		}
 		sourceJob := entry.VeriforgeReport.JobID
@@ -1481,6 +1491,11 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	// report or source.
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return eval.Entry{}, errors.New("missed candidate recording was not a completed model review")
+	}
+	for _, warning := range record.Warnings {
+		if warning == openRecordingFindingsTruncatedWarning {
+			return eval.Entry{}, errors.New("missed candidate recording findings were truncated")
+		}
 	}
 	if raw.CommitSHA == "" || record.CommitSHA == "" || raw.CommitSHA != record.CommitSHA {
 		return eval.Entry{}, errors.New("missed candidate was posted on a different head than the reviewed recording")

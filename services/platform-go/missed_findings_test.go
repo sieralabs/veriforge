@@ -439,6 +439,11 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if err := exportErr(hunkOnly); err == nil || !strings.Contains(err.Error(), "outside the reviewed excerpt") {
 		t.Fatalf("hunk-only export err = %v, want rejection because the model never saw the line", err)
 	}
+	trimmedFindings := baseRecord()
+	trimmedFindings.Warnings = []string{openRecordingFindingsTruncatedWarning}
+	if err := exportErr(trimmedFindings); err == nil || !strings.Contains(err.Error(), "findings were truncated") {
+		t.Fatalf("trimmed-findings export err = %v, want rejection because the recorded findings are incomplete", err)
+	}
 	covered := baseRecord()
 	covered.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}}
 	covered.ComparatorComments = append(covered.ComparatorComments, openComparatorComment{ID: 32, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA})
@@ -910,8 +915,8 @@ func TestMissedPRSubmittedLookupReportsUnreadableRecording(t *testing.T) {
 	}
 	svc := &missedService{recorder: recorder}
 	gotJob, ok, limited, err := svc.jobForPullRequest("org/repo", 58)
-	if err != nil || ok || !limited || gotJob != "" {
-		t.Fatalf("unreadable PR lookup = (%q, %v, %v, %v), want an incomplete search instead of not-found", gotJob, ok, limited, err)
+	if err == nil || ok || limited || gotJob != "" {
+		t.Fatalf("unreadable PR lookup = (%q, %v, %v, %v), want a distinct read error instead of not-found or the read bound", gotJob, ok, limited, err)
 	}
 }
 
@@ -1022,6 +1027,11 @@ func TestMissedLegacyLookupFallsBackAcrossRecordingJobs(t *testing.T) {
 	if !found || gotID != legacy.ID {
 		t.Fatalf("cross-job legacy lookup = (%q, %v), want the job A entry %s", gotID, found, legacy.ID)
 	}
+	edited := recordB.ComparatorComments[0]
+	edited.Body = "Race condition (edited) between the check and the later use"
+	if gotID, found := svc.findLegacyExportEntryID(recordB, edited); !found || gotID != legacy.ID {
+		t.Fatalf("edited-comment legacy lookup = (%q, %v), want the job A entry %s", gotID, found, legacy.ID)
+	}
 	duplicate := recordB.ComparatorComments[0]
 	duplicate.ID = 78
 	if gotID, found := svc.findLegacyExportEntryID(recordB, duplicate); found || gotID != "" {
@@ -1054,7 +1064,7 @@ func TestMissedStoreShardsBeyondLegacyFileCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := store.update(key, func(items map[string]missedAdjudication) {
-		for i := 2; i <= 600; i++ {
+		for i := 2; i <= 7000; i++ {
 			id := fmt.Sprintf("coderabbit-%d", i)
 			items[id] = missedAdjudication{ItemID: id, Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC()}
 		}
@@ -1065,16 +1075,23 @@ func TestMissedStoreShardsBeyondLegacyFileCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded) != 600 {
-		t.Fatalf("loaded %d adjudications, want 600 across shards (legacy entry included)", len(loaded))
+	if len(loaded) != 7000 {
+		t.Fatalf("loaded %d adjudications, want 7000 across shards (legacy entry included)", len(loaded))
 	}
 	if loaded["coderabbit-1"].Status != missedStatusConfirmed {
 		t.Fatalf("legacy entry lost in migration: %#v", loaded["coderabbit-1"])
 	}
+	unsharded, err := json.MarshalIndent(missedAdjudicationFile{Key: key, Items: loaded}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unsharded) <= maxMissedAdjudicationFile {
+		t.Fatalf("sharding fixture does not exceed the legacy file cap: %d bytes", len(unsharded))
+	}
 	if err := store.update(key, func(items map[string]missedAdjudication) {
-		item := items["coderabbit-600"]
+		item := items["coderabbit-7000"]
 		item.ExportedEntryID = "vb-0000000000000001"
-		items["coderabbit-600"] = item
+		items["coderabbit-7000"] = item
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1082,8 +1099,8 @@ func TestMissedStoreShardsBeyondLegacyFileCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded["coderabbit-600"].ExportedEntryID != "vb-0000000000000001" || len(loaded) != 600 {
-		t.Fatalf("marker update after sharding failed: %#v count=%d", loaded["coderabbit-600"], len(loaded))
+	if loaded["coderabbit-7000"].ExportedEntryID != "vb-0000000000000001" || len(loaded) != 7000 {
+		t.Fatalf("marker update after sharding failed: %#v count=%d", loaded["coderabbit-7000"], len(loaded))
 	}
 }
 
@@ -1101,5 +1118,17 @@ func TestMissedMatchingBareFindingRootClaimDoesNotSuffixMatch(t *testing.T) {
 	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
 	if missedClassifications(comparison)[missedMatched] != 0 || missedClassifications(comparison)[missedCodeRabbitOnly] != 1 {
 		t.Fatalf("root-claim bare finding matched a nested comment: %#v", comparison.Items)
+	}
+	ambiguousRecord := record
+	ambiguousRecord.Contents = []ReviewContentItem{
+		{Path: "src/auth.go", Content: "package main\n"},
+		{Path: "vendor/auth.go", Content: "package main\n"},
+	}
+	ambiguousRecord.ComparatorComments = []openComparatorComment{
+		{ID: 92, Author: codeRabbitAuthor, Path: "src/auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+	}
+	ambiguous := buildMissedComparison(ambiguousRecord, findings, nil, time.Now().UTC())
+	if missedClassifications(ambiguous)[missedMatched] != 0 {
+		t.Fatalf("bare finding matched one of several reviewed files: %#v", ambiguous.Items)
 	}
 }
