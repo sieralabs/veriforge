@@ -1,4 +1,4 @@
-const DEFAULT_BASE_URL = "http://127.0.0.1:8088";
+const DEFAULT_BASE_URL = "https://veriforge.sieralabs.com";
 const MAX_SERVER_WAIT_SECONDS = 900;
 const SUBMISSION_TIMEOUT_MARGIN_MS = 120_000;
 const MAX_NATIVE_FETCH_WAIT_SECONDS = 180;

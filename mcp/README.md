@@ -7,11 +7,11 @@ account, signup, or bearer token.
 ## Run published package
 
 ```bash
-VERIFORGE_BASE_URL=http://127.0.0.1:8088 npx -y @sieralabsveriforge/mcp
+VERIFORGE_BASE_URL=https://veriforge.sieralabs.com npx -y @sieralabsveriforge/mcp
 ```
 
-The default base URL is already `http://127.0.0.1:8088`, the staging dashboard
-listener on the Veriforge host. Set `VERIFORGE_BASE_URL` when the service is
+The default base URL is already `https://veriforge.sieralabs.com`, the public
+Veriforge service. Set `VERIFORGE_BASE_URL` when the service is
 reachable through another host or reverse proxy. Remote base URLs must use
 HTTPS; plaintext HTTP is accepted only for loopback addresses.
 
@@ -34,7 +34,7 @@ node mcp/bin/veriforge-mcp.js
       "command": "npx",
       "args": ["-y", "@sieralabsveriforge/mcp"],
       "env": {
-        "VERIFORGE_BASE_URL": "http://127.0.0.1:8088"
+        "VERIFORGE_BASE_URL": "https://veriforge.sieralabs.com"
       }
     }
   }
