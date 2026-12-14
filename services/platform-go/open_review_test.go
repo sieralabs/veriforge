@@ -1128,3 +1128,28 @@ func TestPullInputPreservesWhitespaceOnlyRawFile(t *testing.T) {
 		t.Fatalf("whitespace-only raw file was not preserved: %#v", input.contents)
 	}
 }
+
+func TestDiffContentsRejectsOutOfWindowSparsePatches(t *testing.T) {
+	var builder strings.Builder
+	for i := 0; i < 100; i++ {
+		fmt.Fprintf(&builder, "--- a/f%d.go\n+++ b/f%d.go\n@@ -0,0 +999999999,1 @@\n+x\n", i, i)
+	}
+	contents, warnings, truncated := diffContents(parseUnifiedDiff(builder.String()))
+	if len(contents) != 0 || !truncated {
+		t.Fatalf("out-of-window sparse patches were not omitted: contents=%d truncated=%v", len(contents), truncated)
+	}
+	if len(warnings) < 100 {
+		t.Fatalf("out-of-window omission warnings missing: %#v", warnings)
+	}
+}
+
+func TestDiffContentsBoundsAggregateReconstructionWork(t *testing.T) {
+	var builder strings.Builder
+	for i := 0; i < 8; i++ {
+		fmt.Fprintf(&builder, "--- a/f%d.go\n+++ b/f%d.go\n@@ -0,0 +45000,1 @@\n+x\n", i, i)
+	}
+	_, warnings, truncated := diffContents(parseUnifiedDiff(builder.String()))
+	if !truncated || !strings.Contains(strings.Join(warnings, "\n"), "reconstruction work exceeded") {
+		t.Fatalf("aggregate reconstruction budget was not enforced: truncated=%v warnings=%#v", truncated, warnings)
+	}
+}

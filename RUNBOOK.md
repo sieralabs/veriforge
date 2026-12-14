@@ -180,3 +180,5 @@ still caught.
 2026-12-14 07:42 WIB — [review-fix] — comparator GitHub fetches now run outside recorder stripes so unrelated terminal writes remain nonblocking — Go race validation passed.
 2026-12-14 07:47 WIB — [review-fix] — open review excerpts now clip aggregate budgets only at line boundaries, duplicate comparator fetches are coordinated per admission, and eviction markers are fsynced before deletion — Go race and contract validation passed.
 2026-12-14 07:50 WIB — [review-fix] — whitespace-only raw files now remain reviewable unless truncation itself removed every source line — Go race and contract validation passed.
+2026-12-14 07:54 WIB — [review-fix] — open diff reconstruction now skips out-of-window sparse patches under a bounded work budget and retained-byte accounting includes warning metadata — Go race and contract validation passed.
+2026-12-14 07:55 WIB — [stack] — public review page PR absorbed sparse-reconstruction and retained-warning accounting fixes — Go race, contract, and dashboard validation passed.
