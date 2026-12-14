@@ -606,6 +606,21 @@ func plainDiffPath(value string) string {
 	return value
 }
 
+func clipRunesAtLineBoundary(content string, maxChars int) string {
+	if utf8.RuneCountInString(content) <= maxChars {
+		return content
+	}
+	runes := []rune(content)
+	clipped := string(runes[:maxChars])
+	if strings.HasSuffix(clipped, "\n") {
+		return clipped
+	}
+	if index := strings.LastIndexByte(clipped, '\n'); index >= 0 {
+		return clipped[:index+1]
+	}
+	return ""
+}
+
 func diffHunkCount(raw string) int {
 	if raw == "" {
 		return 1
@@ -809,8 +824,7 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		}
 		fileTruncated := false
 		if utf8.RuneCountInString(content) > maxReviewContentChars {
-			runes := []rune(content)
-			content = string(runes[:maxReviewContentChars])
+			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
 			fileTruncated = true
 		}
 		contentChars := utf8.RuneCountInString(content)
@@ -968,9 +982,8 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		}
 		contentChars := utf8.RuneCountInString(content)
 		if contentChars > maxReviewContentChars {
-			runes := []rune(content)
-			content = string(runes[:maxReviewContentChars])
-			contentChars = maxReviewContentChars
+			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
+			contentChars = utf8.RuneCountInString(content)
 			truncated = true
 		}
 		if total+contentChars > maxReviewTotalContentChars {

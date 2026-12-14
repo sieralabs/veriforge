@@ -45,6 +45,19 @@
         "additionalProperties": false
       }
     },
+    "contents": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["path", "content"],
+        "properties": {
+          "path": { "type": "string", "maxLength": 512 },
+          "content": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
     "files_reviewed": { "type": "integer", "minimum": 0, "maximum": 20 },
     "truncated": { "type": "boolean" },
     "warnings": {

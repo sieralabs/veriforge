@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -1726,4 +1727,215 @@ func TestFitOpenReviewRecordDropsComparatorCommentsWithinEncodedBudget(t *testin
 	if (len(record.ComparatorComments) == 200 && !shortened) || !record.ComparatorFetch.Truncated {
 		t.Fatalf("comment content was not bounded and marked: count=%d shortened=%v fetch=%#v", len(record.ComparatorComments), shortened, record.ComparatorFetch)
 	}
+}
+
+func TestOpenReviewRecoveryPromotesStoredComparatorCommentsWithoutRefetch(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := eval.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.evalRecorder = &evalRecorder{store: store, orchestrator: orchestrator, authors: map[string]bool{codeRabbitAuthor: true}, maxEntries: 10, clock: func() time.Time { return time.Now().UTC() }}
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	record := newOpenReviewRecording(job.JobID, 1, now)
+	record.Status = StateCompleted
+	record.Repository = job.Repository
+	record.PullRequest = job.PullRequest
+	record.CommitSHA = job.CommitSHA
+	record.Mode = job.Mode
+	record.ModelStatus = "reviewed"
+	record.Findings = []ReviewFinding{}
+	record.Contents = cloneContentsValue(job.Contents)
+	record.FilesReviewed = len(job.Contents)
+	record.ComparatorFetch = openComparatorFetch{Status: comparatorFetchSuccess, FetchedAt: &now}
+	record.ComparatorComments = []openComparatorComment{{ID: 43, Author: codeRabbitAuthor, Path: "main.go", Line: 1, Side: "RIGHT", Body: "missed defect", CommitSHA: input.commitSHA, CreatedAt: now}}
+	record.CompletedAt = &now
+	if err := writeOpenRecordingAtomic(filepath.Join(dir, job.JobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recoverComparatorRetries(orchestrator)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		listing, err := store.List()
+		if err == nil && len(listing.Entries) == 1 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	listing, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Fatalf("stored comparator comment was not promoted during recovery: %#v", listing.Entries)
+}
+
+func TestOpenReviewTerminalUpdatesExistingRecordingAfterLifecycleEviction(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.admissionID = 7
+	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateQueued})
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.orchestrator = orchestrator
+	result := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed"}
+	recorder.recordTerminalAttemptWithCreateAndTiming(job, result, 0, true, nil)
+	record, exists, err := recorder.snapshot(job.JobID)
+	if err != nil || !exists {
+		t.Fatalf("recording missing after terminal update: exists=%v err=%v", exists, err)
+	}
+	if record.Status != StateCompleted {
+		t.Fatalf("existing recording was not completed after lifecycle eviction: %#v", record.Status)
+	}
+}
+
+func TestFitOpenReviewRecordDropsComparatorCommentsBeforeFindings(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	record := newOpenReviewRecording("fit-order", 1, now)
+	record.Status = StateCompleted
+	record.Repository = "o/r"
+	record.CommitSHA = strings.Repeat("a", 40)
+	record.Findings = []ReviewFinding{{Severity: "high", Title: strings.Repeat("t", 20000), Evidence: strings.Repeat("e", 20000), File: "main.go", Line: 1}}
+	for i := 0; i < 4500; i++ {
+		record.ComparatorComments = append(record.ComparatorComments, openComparatorComment{ID: int64(i + 1), Author: codeRabbitAuthor, Path: "main.go", Line: 1, Body: strings.Repeat("c", 1000), CommitSHA: record.CommitSHA, CreatedAt: now})
+	}
+	if openReviewRecordFits(record) {
+		t.Fatal("oversized recording fixture unexpectedly fit")
+	}
+	originalEvidence := record.Findings[0].Evidence
+	originalTitle := record.Findings[0].Title
+	fitOpenReviewRecord(&record)
+	if !openReviewRecordFits(record) {
+		t.Fatal("recording still exceeds its encoded budget")
+	}
+	if record.Findings[0].Evidence != originalEvidence || record.Findings[0].Title != originalTitle {
+		t.Fatal("findings were shortened even though dropping comparator comments was sufficient")
+	}
+	if len(record.ComparatorComments) == 4500 || !record.ComparatorFetch.Truncated {
+		t.Fatalf("comparator comments were not shortened first: count=%d truncated=%v", len(record.ComparatorComments), record.ComparatorFetch.Truncated)
+	}
+}
+
+func TestFitOpenReviewRecordIncludesBudgetWarningWithinLimit(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	record := newOpenReviewRecording("fit-warning", 1, now)
+	record.Status = StateCompleted
+	record.Repository = "o/r"
+	record.CommitSHA = strings.Repeat("a", 40)
+	record.Findings = []ReviewFinding{{Severity: "high", Title: strings.Repeat("t", maxOpenRecordingBytes), Evidence: strings.Repeat("e", maxOpenRecordingBytes), File: "main.go", Line: 1}}
+	fitOpenReviewRecord(&record)
+	if !openReviewRecordFits(record) {
+		t.Fatalf("recording with warning exceeds budget: %d bytes", len(mustMarshalOpenRecording(t, record)))
+	}
+	if !record.Truncated || !strings.Contains(strings.Join(record.Warnings, "\n"), "recording size limit") {
+		t.Fatalf("budget warning missing: truncated=%v warnings=%#v", record.Truncated, record.Warnings)
+	}
+}
+
+func mustMarshalOpenRecording(t *testing.T, record openReviewRecording) []byte {
+	t.Helper()
+	body, err := json.MarshalIndent(record, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+func TestOpenReviewComparatorWriteRetriesAreBounded(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	var fetches atomic.Int32
+	client := &githubOpenClient{client: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		fetches.Add(1)
+		body := `[{"id":43,"body":"missed defect","path":"main.go","line":1,"side":"RIGHT","commit_id":"` + input.commitSHA + `","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return openTestResponse(body), nil
+	})}}
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.terminalRetryDelay = time.Millisecond
+	baseWrite := recorder.writeRecording
+	recorder.writeRecording = func(path string, record openReviewRecording) error {
+		if record.ComparatorFetch.Status == comparatorFetchSuccess {
+			return errors.New("injected comparator write failure")
+		}
+		return baseWrite(path, record)
+	}
+	recorder.recordSubmission(input, job, queued)
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed"})
+	time.Sleep(100 * time.Millisecond)
+	if got := fetches.Load(); got > maxOpenTerminalWriteRetries+1 {
+		t.Fatalf("comparator write retries were not bounded: %d fetches", got)
+	}
+}
+
+func TestOpenReviewComparatorFetchDoesNotBlockUnrelatedStripeWrites(t *testing.T) {
+	input, template, queued := testRecordingInput()
+	dir := t.TempDir()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var enteredOnce atomic.Int32
+	client := &githubOpenClient{client: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if enteredOnce.CompareAndSwap(0, 1) {
+			close(entered)
+		}
+		<-release
+		return openTestResponse(`[]`), nil
+	})}}
+	recorder, err := newOpenReviewRecorder(dir, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var first, second ReviewJob
+	for i := 0; i < 2000 && (first.JobID == "" || second.JobID == ""); i++ {
+		candidate := template
+		id := fmt.Sprintf("open-%024x", i)
+		candidate.JobID = id
+		if first.JobID == "" {
+			first = candidate
+			continue
+		}
+		if recorder.terminalLock(first.JobID) == recorder.terminalLock(id) {
+			second = candidate
+		}
+	}
+	if first.JobID == "" || second.JobID == "" {
+		t.Fatal("could not find two job IDs sharing a recorder stripe")
+	}
+	first.admissionID = 1
+	second.admissionID = 2
+	recorder.recordSubmission(input, first, queued)
+	recorder.recordSubmission(input, second, queued)
+	firstDone := make(chan struct{})
+	go func() {
+		recorder.recordTerminal(first, ReviewResult{JobID: first.JobID, Status: StateCompleted, ModelStatus: "reviewed"})
+		close(firstDone)
+	}()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("comparator fetch did not start")
+	}
+	second.PullRequest = nil
+	secondDone := make(chan struct{})
+	go func() {
+		recorder.recordTerminal(second, ReviewResult{JobID: second.JobID, Status: StateCompleted, ModelStatus: "reviewed"})
+		close(secondDone)
+	}()
+	select {
+	case <-secondDone:
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("unrelated terminal write stayed blocked behind comparator network fetch")
+	}
+	close(release)
+	<-firstDone
 }
