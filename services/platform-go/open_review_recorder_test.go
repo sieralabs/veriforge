@@ -2168,7 +2168,13 @@ func TestFitOpenReviewRecordDropsComparatorCommentsWithinEncodedBudget(t *testin
 func TestOpenReviewRecoverySurfacesStoredComparatorCommentsWithoutRefetch(t *testing.T) {
 	input, job, _ := testRecordingInput()
 	dir := t.TempDir()
-	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	var requests atomic.Int32
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requests.Add(1)
+		return nil, fmt.Errorf("unexpected GitHub request during recovery: %s", req.URL)
+	})
+	recorder, err := newOpenReviewRecorder(dir, github)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2194,6 +2200,22 @@ func TestOpenReviewRecoverySurfacesStoredComparatorCommentsWithoutRefetch(t *tes
 	comparison := missedComparisonForRecorder(t, recorder, job.JobID)
 	if comparison.Counts.CodeRabbitOnly != 1 {
 		t.Fatalf("stored comparator comment did not surface as a missed candidate: %#v", comparison.Counts)
+	}
+	// Recovery work can run in a goroutine, so give any wrongly scheduled
+	// fetch a bounded window to start before asserting that none did.
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if requests.Load() != 0 {
+			t.Fatalf("recovery refetched comparator comments from GitHub: %d requests", requests.Load())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if requests.Load() != 0 {
+		t.Fatalf("recovery refetched comparator comments from GitHub: %d requests", requests.Load())
+	}
+	comparison = missedComparisonForRecorder(t, recorder, job.JobID)
+	if comparison.Counts.CodeRabbitOnly != 1 {
+		t.Fatalf("stored comparator comment did not survive recovery: %#v", comparison.Counts)
 	}
 }
 func TestOpenReviewTerminalUpdatesExistingRecordingAfterLifecycleEviction(t *testing.T) {

@@ -373,7 +373,7 @@ func missedSeverity(value string) string {
 // pending retry. A failed fetch with no comments and a skipped model review
 // must not read as a clean comparison with zero missed findings.
 func missedComparisonComplete(record openReviewRecording) bool {
-	return record.Status == StateCompleted && record.ModelStatus == "reviewed" && comparatorCollectionFinished(record.ComparatorFetch)
+	return record.Status == StateCompleted && record.ModelStatus == "reviewed" && !record.ComparatorFetch.Truncated && comparatorCollectionFinished(record.ComparatorFetch)
 }
 
 // buildMissedComparison classifies one recording's findings and comments.
@@ -829,9 +829,12 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 			bestUpdated = record.UpdatedAt
 		}
 	}
-	if bestJobID != "" {
+	if bestJobID != "" && !limited {
 		return bestJobID, true, false
 	}
+	// A truncated scan cannot establish that the newest submission inside
+	// the window is the newest overall, so report the limit instead of
+	// silently serving a possibly older review.
 	return "", false, limited
 }
 
@@ -925,6 +928,12 @@ func (s *missedService) loadAuthorized(w http.ResponseWriter, r *http.Request, o
 	return comparison, record, principal, true
 }
 
+// setMissedNoStore marks authenticated missed-finding responses uncacheable
+// so a shared browser cannot reuse one identity's response for another.
+func setMissedNoStore(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+}
+
 func (s *missedService) listHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if s == nil || s.recorder == nil || s.store == nil || s.authorizer == nil {
@@ -966,6 +975,7 @@ func (s *missedService) listHandler() http.HandlerFunc {
 		if !ok {
 			return
 		}
+		setMissedNoStore(w)
 		writeJSON(w, http.StatusOK, comparison)
 	}
 }
@@ -1013,6 +1023,7 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		item.AdjudicatedBy = principal.ID
 		item.AdjudicatedAt = &updated.UpdatedAt
 		item.ExportedEntryID = updated.ExportedEntryID
+		setMissedNoStore(w)
 		writeJSON(w, http.StatusOK, item)
 	}
 }
@@ -1051,6 +1062,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
 				return
 			}
+			setMissedNoStore(w)
 			writeJSON(w, http.StatusOK, map[string]string{"item_id": item.ID, "entry_id": item.ExportedEntryID, "status": "already_exported"})
 			return
 		}
@@ -1134,6 +1146,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset store is unavailable")
 			return
 		}
+		setMissedNoStore(w)
 		writeJSON(w, status, map[string]string{"item_id": item.ID, "entry_id": responseEntryID, "status": outcome})
 	}
 }

@@ -7,9 +7,10 @@ function assertSafeProxyTarget(target: string): string {
   } catch {
     throw new Error(`Invalid VITE_VERIFORGE_OPEN_REVIEW_PROXY_TARGET: ${target}`)
   }
-  const loopback = url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '::1'
-  if (url.protocol === 'http:' && !loopback) {
-    throw new Error('VITE_VERIFORGE_OPEN_REVIEW_PROXY_TARGET must use HTTPS for non-loopback hosts because missed-finding requests carry bearer tokens')
+  const hostname = url.hostname.replace(/^\[|\]$/g, '')
+  const loopback = hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1'
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) {
+    throw new Error('VITE_VERIFORGE_OPEN_REVIEW_PROXY_TARGET must use HTTPS, or HTTP only for a loopback host, because missed-finding requests carry bearer tokens')
   }
   return target
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -620,6 +622,11 @@ func TestMissedComparisonMarksIncompleteInputs(t *testing.T) {
 	if got := buildMissedComparison(failedFetch, nil, nil, now); got.Complete || got.ComparatorStatus != comparatorFetchFailed {
 		t.Fatalf("failed comparator fetch marked complete: %#v", got)
 	}
+	truncated := base
+	truncated.ComparatorFetch = openComparatorFetch{Status: comparatorFetchSuccess, Truncated: true}
+	if got := buildMissedComparison(truncated, nil, nil, now); got.Complete {
+		t.Fatalf("truncated comparator fetch marked complete: %#v", got)
+	}
 }
 
 func TestMissedActionRejectsTrailingJSON(t *testing.T) {
@@ -683,5 +690,41 @@ func TestMissedLoadAuthenticatesBeforeRecordingLookup(t *testing.T) {
 	}
 	if rec := do("/v1/missed-findings?job_id="+missing, "owner-token"); rec.Code != http.StatusNotFound {
 		t.Fatalf("missing job = %d, want 404", rec.Code)
+	}
+}
+
+func TestMissedPRSubmittedLookupReportsTruncatedSearch(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := 58
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	total := maxMissedPRScanFiles + 1
+	for i := 0; i < total; i++ {
+		jobID := fmt.Sprintf("open-%024x", i+1)
+		submitted := base.Add(time.Duration(i) * time.Hour)
+		record := openReviewRecording{
+			Version: openRecordingVersion, JobID: jobID, Status: StateCompleted, Repository: "org/repo",
+			PullRequest: &pr, CommitSHA: strings.Repeat("b", 40), Mode: "review", ModelStatus: "reviewed",
+			Findings: []ReviewFinding{}, ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+			SubmittedAt: submitted, UpdatedAt: submitted,
+		}
+		path := filepath.Join(dir, jobID+".json")
+		if err := writeOpenRecordingAtomic(path, record); err != nil {
+			t.Fatal(err)
+		}
+		// The newest submission carries the oldest modification time, so
+		// it falls outside the bounded newest-files window.
+		modTime := base.Add(time.Duration(total-i) * time.Hour)
+		if err := os.Chtimes(path, modTime, modTime); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := &missedService{recorder: recorder}
+	jobID, ok, limited := svc.jobForPullRequest("org/repo", pr)
+	if ok || !limited || jobID != "" {
+		t.Fatalf("truncated PR lookup = (%q, %v, %v), want no job with the limit reported", jobID, ok, limited)
 	}
 }

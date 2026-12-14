@@ -241,22 +241,41 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   if (item.summary && item.summary !== item.title) article.append(el('p', item.summary, 'evidence'))
   if (item.classification === 'coderabbit_only') {
     const actions = el('div', undefined, 'finding-tags')
-    const makeButton = (label: string, run: () => Promise<void>, disabled: boolean): HTMLButtonElement => {
+    let actionPending = false
+    const applyAdjudication = (result: unknown): void => {
+      const updated = result as MissedItem
+      state.comparison = { ...state.comparison, items: state.comparison.items.map((entry) => (entry.id === updated.id ? updated : entry)) }
+    }
+    const applyExport = (result: unknown): void => {
+      const exported = result as Readonly<{ entry_id: string }>
+      state.comparison = { ...state.comparison, items: state.comparison.items.map((entry) => (entry.id === item.id ? { ...entry, exported_entry_id: exported.entry_id } : entry)) }
+    }
+    const makeButton = (label: string, run: () => Promise<unknown>, disabled: boolean, apply?: (result: unknown) => void): HTMLButtonElement => {
       const btn = el('button', label, 'secondary-button') as HTMLButtonElement
       btn.type = 'button'
       btn.disabled = disabled || state.busy || !state.live
       btn.addEventListener('click', () => {
+        if (actionPending) return
+        actionPending = true
+        actions.querySelectorAll('button').forEach((button) => { button.disabled = true })
         void run()
-          .then(() => { if (renderGeneration === getGeneration()) state.message = undefined })
+          .then((result) => {
+            if (renderGeneration !== getGeneration()) return
+            apply?.(result)
+            state.message = undefined
+          })
           .catch((error: unknown) => { if (renderGeneration === getGeneration()) state.message = error instanceof Error ? error.message : 'The action could not be completed.' })
-          .finally(() => { if (renderGeneration === getGeneration()) void rerender() })
+          .finally(() => {
+            actionPending = false
+            if (renderGeneration === getGeneration()) void rerender()
+          })
       })
       return btn
     }
     actions.append(
-      makeButton('Confirm', async () => { await postMissedAdjudication(fetch, item.id, actionJobId, 'confirmed', actionAuth) }, item.status === 'confirmed'),
-      makeButton('False positive', async () => { await postMissedAdjudication(fetch, item.id, actionJobId, 'false_positive', actionAuth) }, item.status === 'false_positive'),
-      makeButton('Export to bug bank', async () => { await postMissedExport(fetch, item.id, actionJobId, actionAuth) }, item.status !== 'confirmed' || Boolean(item.exported_entry_id)),
+      makeButton('Confirm', () => postMissedAdjudication(fetch, item.id, actionJobId, 'confirmed', actionAuth), item.status === 'confirmed', applyAdjudication),
+      makeButton('False positive', () => postMissedAdjudication(fetch, item.id, actionJobId, 'false_positive', actionAuth), item.status === 'false_positive', applyAdjudication),
+      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth), item.status !== 'confirmed' || Boolean(item.exported_entry_id), applyExport),
     )
     article.append(actions)
     if (!state.live) article.append(el('p', 'Demo data: sign in with an owner or operator token to adjudicate.', 'muted'))
@@ -339,7 +358,13 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
         const comparison = await loadMissedComparison(fetch, state.query, state.auth)
         if (generation !== requestGeneration || sequence !== readSequence) return
         state.comparison = comparison
-      } catch { /* keep the last loaded comparison on a refresh failure */ }
+      } catch {
+        // Keep the last acknowledged state (including any applied action
+        // result) and say the rest of the comparison may be stale.
+        if (generation === requestGeneration && state.message === undefined) {
+          state.message = 'The comparison could not be refreshed. Showing the last acknowledged state; other items may be stale.'
+        }
+      }
     }
     if (generation !== requestGeneration || sequence !== readSequence) return
     renderComparison(output, state, rerender, getGeneration)
