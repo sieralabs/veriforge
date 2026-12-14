@@ -244,6 +244,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   if (item.classification === 'coderabbit_only') {
     const actions = el('div', undefined, 'finding-tags')
     const actionKey = item.pull_request ? `${item.repository}#${item.pull_request}:${item.id}` : `${actionJobId}:${item.id}`
+    const errorKey = `${actionJobId}|${actionKey}`
     const applyAdjudication = (result: unknown): void => {
       const updated = result as MissedItem
       state.comparison = { ...state.comparison, items: state.comparison.items.map((entry) => (entry.id === updated.id ? updated : entry)) }
@@ -258,7 +259,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
       btn.disabled = disabled || state.busy || !state.live || state.pendingActions.has(actionKey)
       btn.addEventListener('click', () => {
         if (state.pendingActions.has(actionKey)) return
-        state.actionErrors.delete(actionKey)
+        state.actionErrors.delete(errorKey)
         state.pendingActions.add(actionKey)
         actions.querySelectorAll('button').forEach((button) => { button.disabled = true })
         void run()
@@ -268,14 +269,14 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             // generation change; never apply an older job's result there.
             if (state.comparison.job_id !== actionJobId) return
             apply?.(result)
-            state.actionErrors.delete(actionKey)
+            state.actionErrors.delete(errorKey)
             if (state.actionErrors.size === 0) state.message = undefined
             paint()
           })
           .catch((error: unknown) => {
             const stillSelected = state.comparison.job_id === actionJobId || state.comparison.items.some((entry) => entry.id === item.id)
             if (renderGeneration === getGeneration() && stillSelected) {
-              state.actionErrors.set(actionKey, error instanceof Error ? error.message : 'The action could not be completed.')
+              state.actionErrors.set(errorKey, error instanceof Error ? error.message : 'The action could not be completed.')
               paint()
             }
           })
@@ -323,7 +324,9 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
     summary.append(el('p', `Partial comparison: the model review status is ${model} and the CodeRabbit fetch status is ${comparator}. Counts may be incomplete until both succeed.`, 'muted'))
   }
   if (state.message) summary.append(el('p', state.message, 'muted'))
-  state.actionErrors.forEach((message) => summary.append(el('p', message, 'muted')))
+  state.actionErrors.forEach((message, key) => {
+    if (key.startsWith(`${comparison.job_id}|`)) summary.append(el('p', message, 'muted'))
+  })
   const list = el('section', undefined, 'panel')
   list.append(el('h2', 'Findings'))
   const items = el('div', undefined, 'finding-list')

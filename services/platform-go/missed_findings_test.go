@@ -439,6 +439,11 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if err := exportErr(hunkOnly); err == nil || !strings.Contains(err.Error(), "outside the reviewed excerpt") {
 		t.Fatalf("hunk-only export err = %v, want rejection because the model never saw the line", err)
 	}
+	legacyBudget := baseRecord()
+	legacyBudget.Warnings = []string{openRecordingBudgetWarning}
+	if err := exportErr(legacyBudget); err == nil || !strings.Contains(err.Error(), "findings were truncated") {
+		t.Fatalf("legacy budget-trimmed export err = %v, want rejection because findings integrity is unproven", err)
+	}
 	trimmedFindings := baseRecord()
 	trimmedFindings.Warnings = []string{openRecordingFindingsTruncatedWarning}
 	if err := exportErr(trimmedFindings); err == nil || !strings.Contains(err.Error(), "findings were truncated") {
@@ -1082,6 +1087,16 @@ func TestMissedLegacyLookupFallsBackAcrossRecordingJobs(t *testing.T) {
 	derivedSvc := &missedService{recorder: derivedRecorder, evalStore: derivedStore, clock: func() time.Time { return time.Now().UTC() }}
 	if gotID, found, legacyErr := derivedSvc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0]); legacyErr != nil || !found || gotID != derivedLegacy.ID {
 		t.Fatalf("derived-admission cross-job lookup = (%q, %v, %v), want the derived entry %s", gotID, found, legacyErr, derivedLegacy.ID)
+	}
+	// Source recording evicted: the unique provenance-matching derived
+	// entry is still adopted instead of duplicating the export.
+	evictedRecorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	evictedSvc := &missedService{recorder: evictedRecorder, evalStore: derivedStore, clock: func() time.Time { return time.Now().UTC() }}
+	if gotID, found, legacyErr := evictedSvc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0]); legacyErr != nil || !found || gotID != derivedLegacy.ID {
+		t.Fatalf("derived lookup with source recording gone = (%q, %v, %v), want the derived entry %s", gotID, found, legacyErr, derivedLegacy.ID)
 	}
 }
 

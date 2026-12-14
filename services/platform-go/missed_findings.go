@@ -414,17 +414,12 @@ func missedSeverity(value string) string {
 // the model review completed and the comparator fetch finished without a
 // pending retry. A failed fetch with no comments and a skipped model review
 // must not read as a clean comparison with zero missed findings.
-func missedComparisonComplete(record openReviewRecording) bool {
-	if record.Status != StateCompleted || record.ModelStatus != "reviewed" || record.ComparatorFetch.Truncated || !comparatorCollectionFinished(record.ComparatorFetch) {
-		return false
-	}
-	// Recorded content paths drive root and basename resolution while
-	// matching. A budget trim that dropped the contents (while keeping
-	// findings intact) changed the matcher's inputs, so the comparison
-	// is partial even though the findings list survived.
-	if record.FilesReviewed > 0 && len(record.Contents) == 0 {
-		return false
-	}
+// missedFindingsIntact reports whether the recording proves its saved
+// findings survived any budget trim: an explicit findings-truncated
+// marker fails, and recordings written before the markers existed (only
+// the general budget warning) are unknown and also fail. New-writer
+// recordings that trimmed only contents carry the intact marker.
+func missedFindingsIntact(record openReviewRecording) bool {
 	hasBudgetWarning := false
 	hasIntactWarning := false
 	for _, warning := range record.Warnings {
@@ -437,14 +432,24 @@ func missedComparisonComplete(record openReviewRecording) bool {
 			hasIntactWarning = true
 		}
 	}
-	// Recordings written before the findings markers existed carry only
-	// the general budget warning; whether their findings survived the
-	// trim is unknown, so they cannot report complete. New-writer
-	// recordings that trimmed only contents carry the intact marker.
 	if hasBudgetWarning && !hasIntactWarning {
 		return false
 	}
 	return true
+}
+
+func missedComparisonComplete(record openReviewRecording) bool {
+	if record.Status != StateCompleted || record.ModelStatus != "reviewed" || record.ComparatorFetch.Truncated || !comparatorCollectionFinished(record.ComparatorFetch) {
+		return false
+	}
+	// Recorded content paths drive root and basename resolution while
+	// matching. A budget trim that dropped the contents (while keeping
+	// findings intact) changed the matcher's inputs, so the comparison
+	// is partial even though the findings list survived.
+	if record.FilesReviewed > 0 && len(record.Contents) == 0 {
+		return false
+	}
+	return missedFindingsIntact(record)
 }
 
 // buildMissedComparison classifies one recording's findings and comments.
@@ -1453,6 +1458,11 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 		upperBound = s.recorder.orchestrator.admissionUpperBound()
 	}
 	upperBound = sequentialLegacyAdmissionUpper(record.AdmissionID, upperBound)
+	type legacyCandidate struct {
+		id        string
+		sourceJob string
+	}
+	var candidates []legacyCandidate
 	for _, entry := range listed.Entries {
 		if entry.Repository != record.Repository || entry.CommitSHA != raw.CommitSHA || entry.Kind != eval.KindFalseNegative {
 			continue
@@ -1471,6 +1481,7 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 		if sourceJob == "" {
 			continue
 		}
+		candidates = append(candidates, legacyCandidate{id: entry.ID, sourceJob: sourceJob})
 		if entry.Origin == missedExportOrigin && eval.EntryID(record.Repository, raw.CommitSHA+"\x00"+sourceJob, raw.Path, raw.Line, raw.ID, raw.Author) == entry.ID {
 			return entry.ID, true, nil
 		}
@@ -1490,6 +1501,19 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 			if admissionID == upperBound {
 				break
 			}
+		}
+	}
+	// Derived-admission entries cannot recompute without the source
+	// recording, which eviction may have removed. When exactly one
+	// provenance-matching entry exists and its source recording is
+	// cleanly absent, adopt it: no exact check remains possible, and
+	// refusing would duplicate the entry. When the source recording is
+	// present, the exact checks above already decided, so text alone
+	// never adopts an entry (duplicate comments stay distinct).
+	if len(candidates) == 1 && s.recorder != nil {
+		candidate := candidates[0]
+		if _, exists, snapshotErr := s.recorder.snapshot(candidate.sourceJob); snapshotErr == nil && !exists {
+			return candidate.id, true, nil
 		}
 	}
 	return "", false, nil
@@ -1534,10 +1558,8 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return eval.Entry{}, errors.New("missed candidate recording was not a completed model review")
 	}
-	for _, warning := range record.Warnings {
-		if warning == openRecordingFindingsTruncatedWarning {
-			return eval.Entry{}, errors.New("missed candidate recording findings were truncated")
-		}
+	if !missedFindingsIntact(record) {
+		return eval.Entry{}, errors.New("missed candidate recording findings were truncated")
 	}
 	if raw.CommitSHA == "" || record.CommitSHA == "" || raw.CommitSHA != record.CommitSHA {
 		return eval.Entry{}, errors.New("missed candidate was posted on a different head than the reviewed recording")

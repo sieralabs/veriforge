@@ -2673,6 +2673,15 @@ func TestPythonNumberedLineToGitLine(t *testing.T) {
 	}
 }
 
+func TestGitNumberedFindingsNormalizesPathSpellings(t *testing.T) {
+	contents := []ReviewContentItem{{Path: "pkg/main.py", Content: "first\u2028second\nthird\n"}}
+	findings := []ReviewFinding{{Severity: "high", File: "./pkg/main.py", Line: 3, Title: "defect"}}
+	got := gitNumberedFindings(findings, contents)
+	if len(got) != 1 || got[0].Line != 2 {
+		t.Fatalf("normalized excerpt lookup mapped line = %#v, want git line 2", got)
+	}
+}
+
 func TestOpenReviewComparatorComparisonUsesGitLineNumbers(t *testing.T) {
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)

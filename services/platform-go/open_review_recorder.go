@@ -1538,11 +1538,11 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 	}
 	byPath := make(map[string]string, len(contents))
 	for _, item := range contents {
-		byPath[item.Path] = item.Content
+		byPath[normalizeMissedPath(item.Path)] = item.Content
 	}
 	out := cloneFindings(findings)
 	for index := range out {
-		content, ok := byPath[out[index].File]
+		content, ok := byPath[normalizeMissedPath(out[index].File)]
 		if ok && out[index].Line > 0 {
 			out[index].Line = pythonNumberedLineToGitLine(content, out[index].Line)
 		}
