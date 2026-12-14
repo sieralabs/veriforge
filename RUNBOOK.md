@@ -236,3 +236,5 @@ still caught.
 2026-12-14 09:45 WIB — [e2e] — rebuilt final head and exercised the unauthenticated endpoint against real public PR 58; HTTP 200 completed with one smoke finding, four exact-content files, model provenance, admission and lifecycle timestamps, and a schema-valid recording, while comparator refresh remained GitHub public-rate-limited — passed with comparator limitation documented.
 2026-12-14 09:55 WIB — [fix] — reduced the initial SDK server wait budget so pull request preparation cannot consume the native fetch headers timeout — 14 SDK tests passed.
 2026-12-14 10:04 WIB — [fix] — preserved the accepted open-review job ID when SDK polling cannot continue — 15 SDK tests passed.
+2026-12-14 10:19 WIB — [stack] — PR #60 and PR #62 merged on owner order (b356570, 222710a); this SDK/MCP PR retargeted to main at fe2c695 with all CI jobs green — local verification passed.
+2026-12-14 10:19 WIB — [e2e] — SDK submit and poll plus MCP launcher tools completed real public PR 58 against the locally built platform at fe2c695 (completed, model reviewed, 4 files) — passed.
