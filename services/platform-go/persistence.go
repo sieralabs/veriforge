@@ -832,10 +832,14 @@ func isPublicOpenReviewRecord(owner string, r *reviewRecord) bool {
 }
 
 func (o *Orchestrator) evictOldestTerminalLocked(publicOnly bool) bool {
+	return o.evictOldestTerminalExceptLocked(publicOnly, "")
+}
+
+func (o *Orchestrator) evictOldestTerminalExceptLocked(publicOnly bool, excludeID string) bool {
 	var oldestID string
 	var oldest time.Time
 	for id, r := range o.jobs {
-		if r.waitPins > 0 || r.durabilityPending || !o.evictableMemoryRecord(r) {
+		if id == excludeID || r.waitPins > 0 || r.durabilityPending || !o.evictableMemoryRecord(r) {
 			continue
 		}
 		if publicOnly && !isPublicOpenReviewRecord(o.owners[id], r) {

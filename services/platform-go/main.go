@@ -442,7 +442,16 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					if publicOpenRestart {
 						limit -= openReservedAuthenticatedContentBytes(limit)
 					}
-					if o.retainedContentBytes-oldBytes+newBytes > limit {
+					capacityExceeded := func() bool {
+						return o.retainedContentBytes-oldBytes+newBytes > limit
+					}
+					if o.store == nil {
+						for capacityExceeded() {
+							if !o.evictOldestTerminalExceptLocked(true, existingID) {
+								return ReviewResult{}, false, errLifecycleCapacity
+							}
+						}
+					} else if capacityExceeded() {
 						return ReviewResult{}, false, errLifecycleCapacity
 					}
 					now := o.now()
