@@ -235,3 +235,4 @@ still caught.
 2026-12-14 09:44 WIB — [stack] — SDK and MCP PR absorbed eviction-marker replacement fixes — Go, 14 SDK, MCP, and workspace build validation passed.
 2026-12-14 09:45 WIB — [e2e] — rebuilt final head and exercised the unauthenticated endpoint against real public PR 58; HTTP 200 completed with one smoke finding, four exact-content files, model provenance, admission and lifecycle timestamps, and a schema-valid recording, while comparator refresh remained GitHub public-rate-limited — passed with comparator limitation documented.
 2026-12-14 09:55 WIB — [fix] — reduced the initial SDK server wait budget so pull request preparation cannot consume the native fetch headers timeout — 14 SDK tests passed.
+2026-12-14 10:04 WIB — [fix] — preserved the accepted open-review job ID when SDK polling cannot continue — 15 SDK tests passed.

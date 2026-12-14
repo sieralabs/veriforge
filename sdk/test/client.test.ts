@@ -219,6 +219,25 @@ test("requests do not follow redirects to unvalidated targets", async () => {
   assert.equal(calls[0]?.init?.redirect, "error");
 });
 
+test("polling failure returns the accepted result with its job id", async () => {
+  const running = { ...resultPayload(), status: "running" as const };
+  let calls = 0;
+  const fetchMock = async (): Promise<Response> => {
+    calls += 1;
+    if (calls > 1) {
+      throw new TypeError("poll connection failed");
+    }
+    return new Response(JSON.stringify(running), { status: 202, headers: { "content-type": "application/json" } });
+  };
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock as typeof fetch });
+
+  const result = await client.submitDiffReview("diff", { waitSeconds: 1 });
+
+  assert.equal(result.job_id, running.job_id);
+  assert.equal(result.status, "running");
+  assert.equal(calls, 2);
+});
+
 test("the initial server wait is capped for native fetch headers", async () => {
   const { fetchMock, calls } = mockFetch(resultPayload());
   const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });

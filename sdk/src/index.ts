@@ -142,9 +142,13 @@ export class VeriforgeClient {
     }
     while (!isTerminalStatus(result.status) && Date.now() < deadline) {
       await sleep(Math.min(POLL_INTERVAL_MS, Math.max(0, deadline - Date.now())));
-      result = await this.request<OpenReviewResult>(`/v1/open/reviews/${encodeURIComponent(result.job_id)}`, {
-        signal: AbortSignal.timeout(30_000),
-      });
+      try {
+        result = await this.request<OpenReviewResult>(`/v1/open/reviews/${encodeURIComponent(result.job_id)}`, {
+          signal: AbortSignal.timeout(30_000),
+        });
+      } catch {
+        return result;
+      }
     }
     return result;
   }
