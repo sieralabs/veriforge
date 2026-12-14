@@ -577,10 +577,7 @@ func splitDiffGitPaths(line string) (string, string, bool) {
 }
 
 func plainDiffPath(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "/dev/null" {
-		return value
-	}
+	value = strings.TrimSuffix(value, "\r")
 	if strings.HasPrefix(value, `"`) {
 		end := 1
 		escaped := false
@@ -599,6 +596,9 @@ func plainDiffPath(value string) string {
 		}
 	} else if index := strings.IndexByte(value, '\t'); index >= 0 {
 		value = value[:index]
+	}
+	if value == "/dev/null" {
+		return value
 	}
 	value = unquoteGitPath(value)
 	return value

@@ -568,6 +568,14 @@ func TestParseUnifiedDiffUsesTextHeadersForUnquotedGitPathsWithSpaces(t *testing
 	}
 }
 
+func TestParseUnifiedDiffPreservesSpaceEndingGitPaths(t *testing.T) {
+	diff := "diff --git a/foo  b/foo \nindex 1111111..2222222 100644\n--- a/foo \t\n+++ b/foo \t\n@@ -1 +1 @@\n-old\n+new\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].newPath != "foo " {
+		t.Fatalf("space-ending git path was not preserved: %#v", files)
+	}
+}
+
 func TestParseUnifiedDiffAcceptsQuotedGitPaths(t *testing.T) {
 	diff := "diff --git \"a/foo bar.go\" \"b/foo bar.go\"\nindex 1111111..2222222 100644\n--- \"a/foo bar.go\"\n+++ \"b/foo bar.go\"\n@@ -1 +1 @@\n-println(\"old\")\n+println(\"new\")\n"
 	files := parseUnifiedDiff(diff)
