@@ -21,6 +21,11 @@ import (
 
 const lifecycleSchemaVersion = 4
 
+// derivedAdmissionIDHighBit keeps admission IDs derived for legacy lifecycle
+// records in a range clear of the small sequential IDs assigned to new
+// submissions.
+const derivedAdmissionIDHighBit = uint64(1) << 63
+
 type persistedLifecycle struct {
 	SchemaVersion  int                         `json:"schema_version"`
 	Jobs           map[string]*reviewRecordDTO `json:"jobs"`
@@ -316,11 +321,16 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 			o.owners[id] = tenant
 		}
 	}
-	if snapshot.NextAdmission > o.nextAdmission {
+	// A counter persisted by an older build can sit in the derived
+	// high-bit range after derived legacy admissions advanced it. Fresh
+	// submissions must never be allocated from that range, or they would
+	// be mistaken for restored legacy runs; sequential records and
+	// recordings re-raise the counter below and at recorder startup.
+	if snapshot.NextAdmission > o.nextAdmission && !admissionIDInDerivedRange(snapshot.NextAdmission) {
 		o.nextAdmission = snapshot.NextAdmission
 	}
 	for _, r := range o.jobs {
-		if r.admissionID >= o.nextAdmission {
+		if !admissionIDInDerivedRange(r.admissionID) && r.admissionID >= o.nextAdmission {
 			o.nextAdmission = r.admissionID + 1
 		}
 	}
@@ -517,7 +527,14 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator) error {
 // new admissions.
 func derivedAdmissionID(fingerprint string, generation uint64) uint64 {
 	sum := sha256.Sum256([]byte(fingerprint))
-	return binary.BigEndian.Uint64(sum[:8]) | 1<<63
+	return binary.BigEndian.Uint64(sum[:8]) | derivedAdmissionIDHighBit
+}
+
+// admissionIDInDerivedRange reports whether admissionID belongs to the
+// high-bit range reserved for admissions derived from legacy lifecycle
+// records rather than assigned to a new submission.
+func admissionIDInDerivedRange(admissionID uint64) bool {
+	return admissionID&derivedAdmissionIDHighBit != 0
 }
 
 // writeContentEntryLocked atomically writes one admission's immutable
@@ -832,10 +849,14 @@ func isPublicOpenReviewRecord(owner string, r *reviewRecord) bool {
 }
 
 func (o *Orchestrator) evictOldestTerminalLocked(publicOnly bool) bool {
+	return o.evictOldestTerminalExceptLocked(publicOnly, "")
+}
+
+func (o *Orchestrator) evictOldestTerminalExceptLocked(publicOnly bool, excludeID string) bool {
 	var oldestID string
 	var oldest time.Time
 	for id, r := range o.jobs {
-		if r.waitPins > 0 || r.durabilityPending || !o.evictableMemoryRecord(r) {
+		if id == excludeID || r.waitPins > 0 || r.durabilityPending || !o.evictableMemoryRecord(r) {
 			continue
 		}
 		if publicOnly && !isPublicOpenReviewRecord(o.owners[id], r) {

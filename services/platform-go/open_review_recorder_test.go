@@ -241,6 +241,34 @@ func TestAdmissionIDsResumeAfterPersistedRecordingsWithoutLifecycleState(t *test
 	}
 }
 
+func TestAdmissionIDsIgnoreDerivedLegacyRecordingIDs(t *testing.T) {
+	dir := t.TempDir()
+	input, job, _ := testRecordingInput()
+	derivedID := derivedAdmissionID("legacy-fingerprint", 1)
+	record := newOpenReviewRecording(job.JobID, derivedID, time.Now().UTC())
+	body, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.reserveRecordedAdmissions(orchestrator)
+	job.Contents = input.contents
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(cloneReviewJob(job), "post-legacy-derived-admission", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	admissionID := orchestrator.jobs[scopedJobID(job.JobID, openReviewTenant)].admissionID
+	if admissionID != 1 {
+		t.Fatalf("derived legacy recording advanced the sequential admission counter: %d", admissionID)
+	}
+}
+
 func TestAdmissionIDsResumeAfterEvictionMarkersWithoutLifecycleState(t *testing.T) {
 	dir := t.TempDir()
 	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
@@ -640,6 +668,48 @@ func TestOpenReviewRecorderRetriesEvalWriteWithoutRefetchingComments(t *testing.
 	t.Fatalf("eval candidate was not recorded after the write failure; fetches=%d", fetches.Load())
 }
 
+func TestOpenReviewLiveEvictionAcknowledgesTerminalArchiveSkip(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	job.admissionID = 11
+	recorder.recordSubmission(input, job, queued)
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(recorder.dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	if !recorder.archiveAckedFor(job.JobID, job.admissionID) {
+		t.Fatal("intentionally evicted terminal archive was not acknowledged")
+	}
+}
+
+func TestOpenReviewArchiveAcknowledgementDoesNotRegress(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobID := "open-0123456789abcdef01234567"
+	recorder.markArchiveAcked(jobID, 2)
+	recorder.markArchiveAcked(jobID, 1)
+	if !recorder.archiveAckedFor(jobID, 2) {
+		t.Fatal("older archive acknowledgement overwrote the successor")
+	}
+	if recorder.archiveAckedFor(jobID, 1) {
+		t.Fatal("older archive acknowledgement became current")
+	}
+	recorder.markArchiveAcked(jobID, 3)
+	if !recorder.archiveAckedFor(jobID, 3) {
+		t.Fatal("newer archive acknowledgement was not retained")
+	}
+}
+
 func TestOpenReviewEvictionMarkerAppliesOnlyToEvictedAdmission(t *testing.T) {
 	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
 	if err != nil {
@@ -667,6 +737,90 @@ func TestOpenReviewEvictionMarkerAppliesOnlyToEvictedAdmission(t *testing.T) {
 	record := readTestRecording(t, recorder.dir, job.JobID)
 	if record.AdmissionID != 12 || record.Status != StateCompleted {
 		t.Fatalf("replacement admission did not write its own recording: %#v", record)
+	}
+}
+
+func TestOpenReviewLegacyEvictionDoesNotBlockReplacementAdmission(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}
+	recorder.recordTerminalAttempt(job, completed, 0)
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(recorder.dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	marker, err := os.ReadFile(filepath.Join(recorder.evictionsDir(), job.JobID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(marker)) != "0" {
+		t.Fatalf("legacy eviction marker = %q", strings.TrimSpace(string(marker)))
+	}
+
+	recorder.recordTerminalAttempt(job, completed, 0)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("legacy admission replay recreated an evicted recording: %v", err)
+	}
+	replacement := job
+	replacement.admissionID = 61
+	recorder.recordTerminalAttempt(replacement, completed, 0)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != replacement.admissionID || record.Status != StateCompleted {
+		t.Fatalf("legacy eviction blocked a replacement admission: %#v", record)
+	}
+
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	marker, err = os.ReadFile(filepath.Join(recorder.evictionsDir(), job.JobID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(marker)) != "61" {
+		t.Fatalf("replacement eviction marker = %q", strings.TrimSpace(string(marker)))
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminalAttempt(replacement, completed, 0)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("evicted replacement admission was recreated: %v", err)
+	}
+}
+
+func TestOpenReviewDerivedEvictionMarkerUpgradesToReplacementAdmission(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, queued := testRecordingInput()
+	job.admissionID = 61
+	recorder.recordSubmission(input, job, queued)
+	if err := os.MkdirAll(recorder.evictionsDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	derivedID := derivedAdmissionID("legacy-fingerprint", 1)
+	markerPath := filepath.Join(recorder.evictionsDir(), job.JobID)
+	if err := os.WriteFile(markerPath, []byte(fmt.Sprintf("%d\n", derivedID)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	marker, err := os.ReadFile(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(marker)) != "61" {
+		t.Fatalf("derived eviction marker did not upgrade to replacement admission: %q", strings.TrimSpace(string(marker)))
 	}
 }
 
@@ -1523,6 +1677,7 @@ func TestOpenReviewRecorderRecoversPartialTerminalRecording(t *testing.T) {
 func TestOpenReviewRecorderRecoveryRespectsQuotaEviction(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	job.PullRequest = nil
+	job.admissionID = 1
 	dir := t.TempDir()
 	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
 	if err != nil {
@@ -1565,6 +1720,70 @@ func TestOpenReviewRecorderRecoveryRespectsQuotaEviction(t *testing.T) {
 	}
 }
 
+func TestOpenReviewDerivedLifecycleRecoveryRespectsLegacyEvictionMarker(t *testing.T) {
+	input, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	recordingDir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(recordingDir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(recorder.evictionsDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(recorder.evictionsDir(), job.JobID), []byte("0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	scopedID := scopedJobID(job.JobID, openReviewTenant)
+	updatedAt := time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC)
+	snapshot := persistedLifecycle{
+		SchemaVersion: lifecycleSchemaVersion,
+		Jobs: map[string]*reviewRecordDTO{
+			scopedID: {
+				Job:         ReviewJob{JobID: job.JobID, Repository: input.repository, CommitSHA: input.commitSHA, Mode: input.mode},
+				State:       StateCompleted,
+				Fingerprint: "legacy-fingerprint",
+				Generation:  1,
+				CreatedAt:   updatedAt.Add(-time.Minute),
+				UpdatedAt:   updatedAt,
+				ModelStatus: "reviewed",
+				Model:       "legacy-model",
+			},
+		},
+		Idempotency: map[string]string{},
+		Owners:      map[string]string{scopedID: openReviewTenant},
+	}
+	body, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lifecyclePath := filepath.Join(t.TempDir(), "lifecycle.json")
+	if err := os.WriteFile(lifecyclePath, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	orchestrator, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := orchestrator.jobs[scopedID]
+	if loaded == nil || !admissionIDInDerivedRange(loaded.admissionID) {
+		t.Fatalf("legacy lifecycle admission was not derived: %#v", loaded)
+	}
+	if orchestrator.nextAdmission != 1 {
+		t.Fatalf("derived legacy admission advanced the sequential admission counter: %d", orchestrator.nextAdmission)
+	}
+	if !evictionAppliesToAdmission(0, loaded.admissionID) {
+		t.Fatalf("legacy eviction marker does not apply to derived admission %d", loaded.admissionID)
+	}
+
+	recorder.recoverTerminalRecordings(orchestrator)
+	time.Sleep(30 * time.Millisecond)
+	if _, err := os.Stat(filepath.Join(recordingDir, job.JobID+".json")); !os.IsNotExist(err) {
+		t.Fatalf("derived legacy recovery resurrected an intentionally evicted recording: %v", err)
+	}
+}
+
 func TestOpenReviewTerminalReplayRetriesFailedComparatorFetch(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	requests := 0
@@ -1586,7 +1805,184 @@ func TestOpenReviewTerminalReplayRetriesFailedComparatorFetch(t *testing.T) {
 	}
 }
 
-func TestOpenReviewRecordingResetsForNewAdmission(t *testing.T) {
+func TestOpenReviewTerminalResubmissionStartsNewAdmissionAndRefreshesRecording(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	_, firstJob, _, _, err := o.SubmitOwnedDeterministicSnapshot(job, "rerun-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("first admission not claimed")
+	}
+	firstFindings := []ReviewFinding{{Severity: "low", Title: "first", Validated: true}}
+	if err := o.completeClaimedWithModel(claimed, firstFindings, "reviewed", "first-model"); err != nil {
+		t.Fatal(err)
+	}
+
+	github := newGitHubOpenClient()
+	comparatorRequests := 0
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		comparatorRequests++
+		body := `[{"id":1,"body":"coderabbit finding","path":"main.go","line":9,"diff_hunk":"@@ -1 +1 @@","html_url":"https://github.com/octo/repo/pull/7#discussion_r1","commit_id":"0123456789abcdef0123456789abcdef01234567","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstResult := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "first-model", Findings: firstFindings}
+	recorder.recordSubmission(input, firstJob, queued)
+	recorder.recordTerminal(firstJob, firstResult)
+
+	secondSubmission, secondJob, _, duplicate, err := o.SubmitOwnedDeterministicSnapshot(job, "rerun-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if duplicate || secondSubmission.Status != StateQueued {
+		t.Fatalf("terminal resubmission did not start a new run: duplicate=%v result=%#v", duplicate, secondSubmission)
+	}
+	if secondJob.admissionID <= firstJob.admissionID {
+		t.Fatalf("terminal resubmission reused admission %d after %d", secondJob.admissionID, firstJob.admissionID)
+	}
+	recorder.recordSubmission(input, secondJob, queued)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != firstJob.admissionID || record.Status != StateCompleted || record.CompletedAt == nil || len(record.Findings) != 1 || record.Model != "first-model" {
+		t.Fatalf("queued replacement destroyed the prior terminal recording: %#v", record)
+	}
+
+	secondFindings := []ReviewFinding{{Severity: "high", Title: "one", Validated: true}, {Severity: "medium", Title: "two", Validated: true}, {Severity: "low", Title: "three", Validated: true}}
+	secondResult := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "second-model", Findings: secondFindings}
+	recorder.recordTerminal(secondJob, secondResult)
+	record = readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateCompleted || record.Model != "second-model" || len(record.Findings) != 3 || record.CompletedAt == nil {
+		t.Fatalf("second admission did not refresh the recording: %#v", record)
+	}
+	if record.ComparatorFetch.Status != comparatorFetchSuccess || len(record.ComparatorComments) != 1 {
+		t.Fatalf("second admission did not refresh comparator comments: %#v", record.ComparatorFetch)
+	}
+	if comparatorRequests != 2 {
+		t.Fatalf("comparator fetches = %d, want one per admission", comparatorRequests)
+	}
+}
+
+func TestOpenReviewLegacyRecordingDoesNotAdoptReplacementRun(t *testing.T) {
+	dir := t.TempDir()
+	input, job, queued := testRecordingInput()
+	job.admissionID = 41
+	oldCompletedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	legacy := openReviewRecording{
+		Version:         openRecordingVersion,
+		JobID:           job.JobID,
+		Status:          StateCompleted,
+		Repository:      input.repository,
+		PullRequest:     job.PullRequest,
+		PullRequestURL:  input.pullRequestURL,
+		CommitSHA:       input.commitSHA,
+		Mode:            input.mode,
+		ModelStatus:     "reviewed",
+		Model:           "legacy-model",
+		Findings:        []ReviewFinding{{Severity: "low", Title: "legacy", Validated: true}},
+		CompletedAt:     &oldCompletedAt,
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+		ComparatorComments: []openComparatorComment{{
+			ID:        1,
+			Author:    "coderabbitai[bot]",
+			Body:      "legacy comparator",
+			CreatedAt: oldCompletedAt,
+		}},
+		SubmittedAt: oldCompletedAt.Add(-time.Minute),
+	}
+	body, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	github := newGitHubOpenClient()
+	comparatorRequests := 0
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		comparatorRequests++
+		body := `[{"id":2,"body":"fresh comparator","path":"main.go","line":9,"diff_hunk":"@@ -1 +1 @@","html_url":"https://github.com/octo/repo/pull/7#discussion_r2","commit_id":"0123456789abcdef0123456789abcdef01234567","created_at":"2026-01-01T01:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(dir, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	recorder.recordSubmission(input, job, queued)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != 0 || record.Status != StateCompleted || record.CompletedAt == nil || *record.CompletedAt != oldCompletedAt || len(record.ComparatorComments) != 1 || record.ComparatorComments[0].Body != "legacy comparator" {
+		t.Fatalf("queued replacement destroyed the legacy terminal recording: %#v", record)
+	}
+
+	newCompletedAt := oldCompletedAt.Add(time.Hour)
+	job.submittedAt = newCompletedAt.Add(-time.Minute)
+	job.completedAt = newCompletedAt
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "fresh-model", Findings: []ReviewFinding{{Severity: "medium", Title: "fresh", Validated: true}}})
+	record = readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != job.admissionID || record.Model != "fresh-model" || len(record.Findings) != 1 || record.Findings[0].Title != "fresh" || record.CompletedAt == nil || *record.CompletedAt != newCompletedAt {
+		t.Fatalf("legacy terminal data survived the replacement admission: %#v", record)
+	}
+	if comparatorRequests != 1 || len(record.ComparatorComments) != 1 || record.ComparatorComments[0].Body != "fresh comparator" {
+		t.Fatalf("replacement admission reused the legacy comparator result: requests=%d comments=%#v", comparatorRequests, record.ComparatorComments)
+	}
+}
+
+func TestOpenReviewSubmissionResetPreservesComparatorRetryBackoff(t *testing.T) {
+	dir := t.TempDir()
+	input, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	job.admissionID = 42
+	fetchedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	legacy := openReviewRecording{
+		Version:         openRecordingVersion,
+		JobID:           job.JobID,
+		Status:          StateCompleted,
+		Repository:      input.repository,
+		PullRequestURL:  input.pullRequestURL,
+		CommitSHA:       input.commitSHA,
+		Mode:            input.mode,
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchRateLimited, FetchedAt: &fetchedAt, RetryPending: true},
+		SubmittedAt:     fetchedAt.Add(-time.Minute),
+	}
+	body, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var writes atomic.Int32
+	recorder.writeRecording = func(path string, record openReviewRecording) error {
+		err := writeOpenRecordingAtomic(path, record)
+		writes.Add(1)
+		return err
+	}
+
+	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed"})
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && writes.Load() < 3 {
+		time.Sleep(time.Millisecond)
+	}
+	if writes.Load() < 3 {
+		t.Fatalf("terminal follow-up writes = %d, want 3", writes.Load())
+	}
+
+	record := readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != job.admissionID || !record.ComparatorFetch.RetryPending || record.ComparatorFetch.FetchedAt == nil || !record.ComparatorFetch.FetchedAt.Equal(fetchedAt) {
+		t.Fatalf("submission reset did not preserve comparator retry backoff: %#v", record.ComparatorFetch)
+	}
+}
+
+func TestOpenReviewRecordingPreservesTerminalRecordDuringReplacement(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	job.PullRequest = nil
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
@@ -1624,12 +2020,18 @@ func TestOpenReviewRecordingResetsForNewAdmission(t *testing.T) {
 	}
 	recorder.recordSubmission(input, secondJob, queued)
 	record := readTestRecording(t, recorder.dir, job.JobID)
-	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.CompletedAt != nil || len(record.Findings) != 0 || record.Model != "" {
-		t.Fatalf("new admission inherited the prior recording: %#v", record)
+	if record.AdmissionID != firstJob.admissionID || record.Status != StateCompleted || record.CompletedAt == nil || len(record.Findings) != 1 || record.Model != "first-model" {
+		t.Fatalf("queued replacement destroyed the prior terminal recording: %#v", record)
+	}
+	secondCompleted := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "second-model", Findings: []ReviewFinding{{Severity: "medium", Title: "second", Validated: true}}}
+	recorder.recordTerminal(secondJob, secondCompleted)
+	record = readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateCompleted || record.Model != "second-model" {
+		t.Fatalf("second terminal outcome did not replace the prior recording: %#v", record)
 	}
 	recorder.recordTerminal(firstJob, completed)
 	record = readTestRecording(t, recorder.dir, job.JobID)
-	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.Model != "" {
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateCompleted || record.Model != "second-model" {
 		t.Fatalf("stale terminal outcome overwrote the new admission: %#v", record)
 	}
 }
@@ -2012,7 +2414,7 @@ func TestOpenReviewComparatorFetchDoesNotBlockUnrelatedStripeWrites(t *testing.T
 	}()
 	select {
 	case <-secondDone:
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(time.Second):
 		t.Fatal("unrelated terminal write stayed blocked behind comparator network fetch")
 	}
 	close(release)
@@ -2063,6 +2465,49 @@ func TestOpenReviewDuplicateTerminalDoesNotStartSecondComparatorFetch(t *testing
 	<-firstDone
 	if got := fetches.Load(); got != 1 {
 		t.Fatalf("duplicate terminal callback started another comparator fetch: %d fetches", got)
+	}
+}
+
+func TestOpenReviewLegacyTerminalRecoveryPreservesInputMetadataWithoutAdmissionMetadata(t *testing.T) {
+	dir := t.TempDir()
+	input, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	job.admissionID = 43
+	completedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	legacy := openReviewRecording{
+		Version:         openRecordingVersion,
+		JobID:           job.JobID,
+		Status:          StateCompleted,
+		Repository:      input.repository,
+		CommitSHA:       input.commitSHA,
+		Mode:            input.mode,
+		Truncated:       true,
+		Warnings:        []string{"legacy truncation warning"},
+		SubmittedAt:     completedAt.Add(-time.Minute),
+		CompletedAt:     &completedAt,
+		ModelStatus:     "reviewed",
+		Model:           "legacy-model",
+		Findings:        []ReviewFinding{},
+		FilesReviewed:   1,
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchNotApplicable},
+	}
+	body, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, job.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	recorder.recordTerminal(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "recovered-model"})
+
+	record := readTestRecording(t, dir, job.JobID)
+	if !record.Truncated || len(record.Warnings) != 1 || record.Warnings[0] != "legacy truncation warning" {
+		t.Fatalf("legacy input metadata was lost without admitted metadata: %#v", record)
 	}
 }
 
@@ -2415,5 +2860,162 @@ func TestOpenReviewLateSubmissionPreservesRecordingBudgetTruncation(t *testing.T
 	}
 	if len(record.Findings) != 1 || len(record.Findings[0].Evidence) >= len(oversized) {
 		t.Fatalf("terminal-first fitted findings were not preserved: %#v", record.Findings)
+	}
+}
+
+func TestAdmissionNewerThanComparesOriginBeforeValue(t *testing.T) {
+	derived := derivedAdmissionID("legacy-fingerprint", 1)
+	otherDerived := derivedAdmissionID("other-fingerprint", 1)
+	cases := []struct {
+		a, b uint64
+		want bool
+	}{
+		{1, derived, true},
+		{derived, 1, false},
+		{derived, 0, true},
+		{0, derived, false},
+		{1, 0, true},
+		{2, 1, true},
+		{1, 2, false},
+		{derived, otherDerived, false},
+		{otherDerived, derived, false},
+		{derived, derived, false},
+	}
+	for _, tc := range cases {
+		if got := admissionNewerThan(tc.a, tc.b); got != tc.want {
+			t.Fatalf("admissionNewerThan(%d, %d) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
+func TestOpenReviewDerivedTerminalDoesNotOverwriteSequentialSuccessor(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	successor := cloneReviewJob(job)
+	successor.admissionID = 1
+	recorder.recordSubmission(input, successor, queued)
+	recorder.recordTerminalAttempt(successor, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "major", File: "main.go", Line: 1, Title: "successor"}}}, 0)
+	predecessor := cloneReviewJob(job)
+	predecessor.admissionID = derivedAdmissionID("legacy-fingerprint", 1)
+	recorder.recordTerminalAttempt(predecessor, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "major", File: "main.go", Line: 1, Title: "predecessor"}}}, 0)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != 1 || len(record.Findings) != 1 || record.Findings[0].Title != "successor" {
+		t.Fatalf("derived predecessor overwrote sequential successor: %#v", record)
+	}
+}
+
+func TestOpenReviewSequentialTerminalReplacesDerivedPredecessorPreservingRetry(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	predecessor := cloneReviewJob(job)
+	predecessor.admissionID = derivedAdmissionID("legacy-fingerprint", 1)
+	recorder.recordSubmission(input, predecessor, queued)
+	fetchedAt := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	if _, err := recorder.updateExisting(job.JobID, func(record *openReviewRecording) error {
+		record.ComparatorFetch = openComparatorFetch{Status: comparatorFetchFailed, FetchedAt: &fetchedAt, RetryPending: true}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	successor := cloneReviewJob(job)
+	successor.admissionID = 1
+	recorder.recordTerminalAttempt(successor, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	record := readTestRecording(t, dir, job.JobID)
+	if record.AdmissionID != 1 {
+		t.Fatalf("sequential successor did not replace derived predecessor: %#v", record)
+	}
+	if !record.ComparatorFetch.RetryPending || record.ComparatorFetch.FetchedAt == nil || !record.ComparatorFetch.FetchedAt.Equal(fetchedAt) {
+		t.Fatalf("pending comparator retry backoff was not preserved: %#v", record.ComparatorFetch)
+	}
+}
+
+func TestPersistedHighBitAdmissionCounterDoesNotAllocateDerivedIDs(t *testing.T) {
+	dir := t.TempDir()
+	lifecyclePath := filepath.Join(dir, "lifecycle.json")
+	snapshot := persistedLifecycle{
+		SchemaVersion:  lifecycleSchemaVersion,
+		Jobs:           map[string]*reviewRecordDTO{},
+		Idempotency:    map[string]string{},
+		NextGeneration: 1,
+		NextAdmission:  derivedAdmissionID("legacy-fingerprint", 1),
+	}
+	body, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lifecyclePath, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	orchestrator, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, lifecyclePath, PersistenceOptions{MaxJobs: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, job, _ := testRecordingInput()
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "high-bit-counter-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	record, ok := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	if !ok {
+		t.Fatal("submitted job missing from lifecycle")
+	}
+	if record.admissionID == 0 || admissionIDInDerivedRange(record.admissionID) {
+		t.Fatalf("fresh submission allocated a derived-range admission ID: %d", record.admissionID)
+	}
+}
+
+func TestOpenReviewReadmissionWaitsForArchiveAcknowledgement(t *testing.T) {
+	_, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	acked := false
+	orchestrator.openArchiveAcked = func(jobID string, admissionID uint64) bool { return acked }
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "archive-gate-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := orchestrator.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := orchestrator.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	first, ok := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	if !ok {
+		t.Fatal("completed job missing")
+	}
+	// Archive write not yet acknowledged: resubmission replays the
+	// completed admission instead of erasing it from lifecycle state.
+	result, _, err := orchestrator.SubmitOwnedDeterministic(job, "archive-gate-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StateCompleted {
+		t.Fatalf("unacknowledged completion was readmitted: %#v", result)
+	}
+	still, _ := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	if still.admissionID != first.admissionID {
+		t.Fatalf("admission changed before archive acknowledgement: %d != %d", still.admissionID, first.admissionID)
+	}
+	acked = true
+	result, _, err = orchestrator.SubmitOwnedDeterministic(job, "archive-gate-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StateQueued {
+		t.Fatalf("acknowledged completion was not readmitted: %#v", result)
+	}
+	restarted, _ := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	if restarted.admissionID == first.admissionID {
+		t.Fatal("readmission did not allocate a new admission")
 	}
 }

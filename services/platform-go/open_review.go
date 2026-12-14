@@ -1144,6 +1144,7 @@ func newOpenReviewService(o *Orchestrator, comparatorRecorders ...*evalRecorder)
 	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv())}
 	if service.recorder != nil {
 		service.recorder.orchestrator = o
+		o.openArchiveAcked = service.recorder.archiveAckedFor
 	}
 	if len(comparatorRecorders) > 0 && service.recorder != nil {
 		service.recorder.evalRecorder = comparatorRecorders[0]

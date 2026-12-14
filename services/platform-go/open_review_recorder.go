@@ -101,6 +101,8 @@ type openReviewRecorder struct {
 	terminalRetryDelay   time.Duration
 	terminalRetryMu      sync.Mutex
 	terminalRetries      map[string]*openTerminalRetryState
+	archiveAckMu         sync.Mutex
+	archiveAcked         map[string]uint64
 	comparatorRetryMu    sync.Mutex
 	comparatorRetries    map[string]bool
 	comparatorFetchMu    sync.Mutex
@@ -151,7 +153,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), archiveAcked: make(map[string]uint64), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -380,8 +382,54 @@ func (r *openReviewRecorder) evictedLocked() map[string]uint64 {
 	return set
 }
 
+// Admission zero identifies recordings written before admission IDs; any
+// nonzero admission assigned to a new submission is newer than that legacy
+// recording. High-bit admissions are not new submissions: they are derived
+// when a pre-admission lifecycle record is restored, so legacy eviction
+// markers still apply to them.
 func evictionAppliesToAdmission(markerAdmissionID, admissionID uint64) bool {
-	return markerAdmissionID == 0 || admissionID == 0 || admissionID <= markerAdmissionID
+	if admissionID == 0 {
+		return true
+	}
+	admissionDerived := admissionIDInDerivedRange(admissionID)
+	if admissionDerived {
+		if markerAdmissionID == 0 {
+			return true
+		}
+		if admissionIDInDerivedRange(markerAdmissionID) {
+			return admissionID == markerAdmissionID
+		}
+		return true
+	}
+	if markerAdmissionID == 0 || admissionIDInDerivedRange(markerAdmissionID) {
+		return false
+	}
+	return admissionID <= markerAdmissionID
+}
+
+// Admission IDs come from three origins that numeric comparison cannot
+// order: zero (recordings written before admission IDs), high-bit IDs
+// derived when a pre-admission lifecycle record is restored, and small
+// sequential IDs assigned to new submissions. A sequential admission is
+// always newer than a derived or legacy one, and a derived admission is
+// newer than a legacy recording. Derived IDs are hashes, so two distinct
+// derived admissions are unordered; only equality identifies the same run.
+func admissionOriginRank(admissionID uint64) int {
+	if admissionID == 0 {
+		return 0
+	}
+	if admissionIDInDerivedRange(admissionID) {
+		return 1
+	}
+	return 2
+}
+
+func admissionNewerThan(admissionID, other uint64) bool {
+	rank, otherRank := admissionOriginRank(admissionID), admissionOriginRank(other)
+	if rank != otherRank {
+		return rank > otherRank
+	}
+	return rank == 2 && admissionID > other
 }
 
 type openEvictionMarkerInfo struct {
@@ -495,7 +543,7 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 		}
 		if body, err := os.ReadFile(path); err == nil {
 			if markerAdmissionID, valid := parseOpenEvictionMarker(body); valid {
-				if markerAdmissionID == 0 || admissionID == 0 || markerAdmissionID >= admissionID {
+				if evictionAppliesToAdmission(markerAdmissionID, admissionID) {
 					continue
 				}
 			}
@@ -665,45 +713,66 @@ func (r *openReviewRecorder) updateTerminal(jobID string, create bool, admission
 	return r.updateWithCreate(jobID, create, true, admissionID, mutate)
 }
 
+type openRecordingSkipReason int
+
+const (
+	openRecordingSkipNone openRecordingSkipReason = iota
+	openRecordingSkipNotCreated
+	openRecordingSkipIntentionalEviction
+	openRecordingSkipStaleAdmission
+)
+
 func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respectEviction bool, admissionID uint64, mutate func(*openReviewRecording) error) (bool, error) {
+	exists, _, err := r.updateWithCreateAndSkipReason(jobID, create, respectEviction, admissionID, mutate)
+	return exists, err
+}
+
+func (r *openReviewRecorder) updateTerminalWithSkipReason(jobID string, create bool, admissionID uint64, mutate func(*openReviewRecording) error) (bool, openRecordingSkipReason, error) {
+	return r.updateWithCreateAndSkipReason(jobID, create, true, admissionID, mutate)
+}
+
+func (r *openReviewRecorder) updateWithCreateAndSkipReason(jobID string, create bool, respectEviction bool, admissionID uint64, mutate func(*openReviewRecording) error) (bool, openRecordingSkipReason, error) {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
 	record, exists, err := r.readLocked(jobID)
 	if err != nil {
-		return false, err
+		return false, openRecordingSkipNone, err
 	}
 	if !exists {
 		markerAdmissionID, evicted := r.evictedLocked()[jobID]
-		if !create || (respectEviction && evicted && evictionAppliesToAdmission(markerAdmissionID, admissionID)) {
-			return false, nil
+		if !create {
+			return false, openRecordingSkipNotCreated, nil
 		}
-		if create && admissionID != 0 && r.orchestrator != nil {
+		if respectEviction && evicted && evictionAppliesToAdmission(markerAdmissionID, admissionID) {
+			return false, openRecordingSkipIntentionalEviction, nil
+		}
+		if admissionID != 0 && r.orchestrator != nil {
 			current, currentExists := r.orchestrator.job(scopedJobID(jobID, openReviewTenant))
 			if currentExists && current.admissionID != admissionID {
-				return false, nil
+				return false, openRecordingSkipStaleAdmission, nil
 			}
 		}
 		record = newOpenReviewRecording(jobID, 0, r.clock().UTC())
 		r.clearEvictedLocked(jobID)
 	}
 	if err := mutate(&record); err != nil {
-		return false, err
+		return false, openRecordingSkipNone, err
 	}
 	record.UpdatedAt = r.clock().UTC()
 	fitOpenReviewRecord(&record)
 	path, err := r.path(jobID)
 	if err != nil {
-		return false, err
+		return false, openRecordingSkipNone, err
 	}
 	var previous []byte
 	if exists {
 		previous, err = os.ReadFile(path)
 		if err != nil {
-			return false, fmt.Errorf("read existing open review recording before replacement: %w", err)
+			return false, openRecordingSkipNone, fmt.Errorf("read existing open review recording before replacement: %w", err)
 		}
 	}
 	if err := r.writeRecording(path, record); err != nil {
-		return false, err
+		return false, openRecordingSkipNone, err
 	}
 	if err := r.enforceQuotaLocked(); err != nil {
 		markerAdmissionID, markerExists := r.evictedLocked()[jobID]
@@ -718,9 +787,9 @@ func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respect
 			}
 			_ = syncDirectory(r.dir)
 		}
-		return true, err
+		return true, openRecordingSkipNone, err
 	}
-	return true, nil
+	return true, openRecordingSkipNone, nil
 }
 
 func recordingTerminal(status JobState) bool {
@@ -758,11 +827,19 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 			intentionallyEvicted := markerExists && evictionAppliesToAdmission(markerAdmissionID, snapshot.job.admissionID)
 			r.writeMu.Unlock()
 			if intentionallyEvicted {
+				// The archive was deliberately evicted; there is no
+				// handoff left to protect, so readmission may proceed.
+				r.markArchiveAcked(snapshot.job.JobID, snapshot.job.admissionID)
 				continue
 			}
 		}
-		complete := err == nil && sameOpenRecordingRun(record, snapshot.job) && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch)
+		if err == nil && exists && recordingTerminal(record.Status) && record.AdmissionID == snapshot.job.admissionID {
+			r.markArchiveAcked(snapshot.job.JobID, snapshot.job.admissionID)
+		}
+		complete := err == nil && exists && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch) &&
+			(record.AdmissionID == snapshot.job.admissionID || (record.AdmissionID == 0 && admissionIDInDerivedRange(snapshot.job.admissionID)))
 		if complete {
+			r.markArchiveAcked(snapshot.job.JobID, snapshot.job.admissionID)
 			continue
 		}
 		go r.recordTerminalAttemptWithCreateAndTiming(snapshot.job, snapshot.result, 0, create, &openRecordingTiming{submittedAt: snapshot.createdAt, completedAt: snapshot.updatedAt})
@@ -801,12 +878,12 @@ func (r *openReviewRecorder) reserveRecordedAdmissions(o *Orchestrator) {
 		var probe struct {
 			AdmissionID uint64 `json:"admission_id"`
 		}
-		if err := json.Unmarshal(body, &probe); err == nil && probe.AdmissionID > maxAdmission {
+		if err := json.Unmarshal(body, &probe); err == nil && !admissionIDInDerivedRange(probe.AdmissionID) && probe.AdmissionID > maxAdmission {
 			maxAdmission = probe.AdmissionID
 		}
 	}
 	for _, admissionID := range r.evictedLocked() {
-		if admissionID > maxAdmission {
+		if !admissionIDInDerivedRange(admissionID) && admissionID > maxAdmission {
 			maxAdmission = admissionID
 		}
 	}
@@ -864,18 +941,32 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		return
 	}
 	err := r.update(result.JobID, job.admissionID, func(record *openReviewRecording) error {
-		if record.AdmissionID != 0 && job.admissionID != 0 && record.AdmissionID > job.admissionID {
+		if record.AdmissionID != 0 && job.admissionID != 0 && admissionNewerThan(record.AdmissionID, job.admissionID) {
 			return errStaleOpenRecordingRun
 		}
 		submittedAt := r.clock().UTC()
 		if !job.submittedAt.IsZero() {
 			submittedAt = job.submittedAt.UTC()
 		}
-		if record.AdmissionID == 0 {
-			record.AdmissionID = job.admissionID
-		}
-		if !sameOpenRecordingRun(*record, job) {
+		legacyAdmission := record.AdmissionID == 0 && job.admissionID != 0
+		if legacyAdmission {
+			if recordingTerminal(record.Status) && !recordingTerminal(result.Status) {
+				return nil
+			}
+			pendingRetry := record.ComparatorFetch
 			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+			if pendingRetry.RetryPending {
+				record.ComparatorFetch = pendingRetry
+			}
+		} else if !sameOpenRecordingRun(*record, job) {
+			if recordingTerminal(record.Status) && !recordingTerminal(result.Status) {
+				return nil
+			}
+			pendingRetry := record.ComparatorFetch
+			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+			if pendingRetry.RetryPending {
+				record.ComparatorFetch = pendingRetry
+			}
 		}
 		record.SubmittedAt = submittedAt
 		alreadyTerminal := recordingTerminal(record.Status)
@@ -932,6 +1023,34 @@ func (r *openReviewRecorder) isCurrentAdmission(job ReviewJob) bool {
 	}
 	current, ok := r.orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
 	return ok && current.admissionID == job.admissionID
+}
+
+// markArchiveAcked records that the terminal archive write for an
+// admission is durable. Readmission of a terminal job is gated on this
+// acknowledgement so a completed replacement cannot be erased from
+// lifecycle state before its archive write lands.
+func (r *openReviewRecorder) markArchiveAcked(jobID string, admissionID uint64) {
+	if r == nil || admissionID == 0 {
+		return
+	}
+	r.archiveAckMu.Lock()
+	defer r.archiveAckMu.Unlock()
+	if r.archiveAcked == nil {
+		r.archiveAcked = make(map[string]uint64)
+	}
+	if existing, ok := r.archiveAcked[jobID]; ok && existing != admissionID && !admissionNewerThan(admissionID, existing) {
+		return
+	}
+	r.archiveAcked[jobID] = admissionID
+}
+
+func (r *openReviewRecorder) archiveAckedFor(jobID string, admissionID uint64) bool {
+	if r == nil {
+		return true
+	}
+	r.archiveAckMu.Lock()
+	defer r.archiveAckMu.Unlock()
+	return r.archiveAcked[jobID] == admissionID
 }
 
 func (r *openReviewRecorder) admissionReplaced(job ReviewJob) bool {
@@ -1139,28 +1258,49 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	comparatorFetch := openComparatorFetch{}
 	storedComments := []openComparatorComment{}
 	mutate := func(record *openReviewRecording) error {
-		if timing != nil && record.AdmissionID == 0 {
-			record.SubmittedAt = submittedAt
+		legacyAdmission := record.AdmissionID == 0 && job.admissionID != 0
+		legacyTruncated := record.Truncated
+		legacyWarnings := append([]string(nil), record.Warnings...)
+		if legacyAdmission {
+			pendingRetry := record.ComparatorFetch
+			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+			if pendingRetry.RetryPending {
+				record.ComparatorFetch = pendingRetry
+			}
+		} else {
+			if timing != nil && record.AdmissionID == 0 {
+				record.SubmittedAt = submittedAt
+			}
 		}
 		if !sameOpenRecordingRun(*record, job) {
+			// A recording admission can also be numerically newer when IDs
+			// were reused across a lifecycle rollback; the live lifecycle
+			// admission stays authoritative in that case. Only late work
+			// that is no longer current is fenced by origin ordering.
+			if record.AdmissionID != 0 && job.admissionID != 0 && admissionNewerThan(record.AdmissionID, job.admissionID) && !r.isCurrentAdmission(job) {
+				return errStaleOpenRecordingRun
+			}
 			if r.admissionReplaced(job) {
 				return errStaleOpenRecordingRun
 			}
 			if !r.isCurrentAdmission(job) {
-				if record.AdmissionID != 0 && job.admissionID != 0 {
-					if record.AdmissionID > job.admissionID {
-						return errStaleOpenRecordingRun
-					}
-				} else {
+				if record.AdmissionID == 0 || job.admissionID == 0 || !admissionNewerThan(job.admissionID, record.AdmissionID) {
 					return errStaleOpenRecordingRun
 				}
 			}
+			pendingRetry := record.ComparatorFetch
 			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+			if pendingRetry.RetryPending {
+				record.ComparatorFetch = pendingRetry
+			}
 		}
 		mergeRecordingJob(record, job, result, completedAt)
 		if admitted != nil {
 			record.Truncated = admitted.Truncated
 			record.Warnings = append([]string(nil), admitted.Warnings...)
+		} else if legacyAdmission {
+			record.Truncated = legacyTruncated
+			record.Warnings = legacyWarnings
 		}
 		comparatorFetch = record.ComparatorFetch
 		storedComments = append([]openComparatorComment(nil), record.ComparatorComments...)
@@ -1170,7 +1310,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	// snapshot, so the first terminal update may create the record. Retries are
 	// different: once their original record was evicted, recreating it would
 	// lose the admitted input metadata and can displace newer recordings.
-	exists, err := r.updateTerminal(job.JobID, create, job.admissionID, mutate)
+	exists, skipReason, err := r.updateTerminalWithSkipReason(job.JobID, create, job.admissionID, mutate)
 	if errors.Is(err, errStaleOpenRecordingRun) {
 		r.clearTerminalRetries(job)
 		return
@@ -1181,8 +1321,12 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		return
 	}
 	if !exists {
+		if skipReason == openRecordingSkipIntentionalEviction {
+			r.markArchiveAcked(job.JobID, job.admissionID)
+		}
 		return
 	}
+	r.markArchiveAcked(job.JobID, job.admissionID)
 	if job.PullRequest == nil || strings.Count(job.Repository, "/") != 1 {
 		_, updateErr := r.updateExisting(job.JobID, func(record *openReviewRecording) error {
 			if !sameOpenRecordingRun(*record, job) {
@@ -1396,10 +1540,15 @@ func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, result Re
 	if r.orchestrator != nil && r.admissionReplaced(job) {
 		return
 	}
-	if record, exists, err := r.snapshot(job.JobID); err == nil && exists && record.AdmissionID != 0 && job.admissionID != 0 && record.AdmissionID != job.admissionID {
+	if record, exists, err := r.snapshot(job.JobID); err == nil && exists &&
+		record.AdmissionID != job.admissionID &&
+		!(record.AdmissionID == 0 && admissionIDInDerivedRange(job.admissionID)) {
 		return
 	}
 	report, ok := r.evalRecorder.orchestrator.reportForJob(openReviewTenant, job)
+	if ok && job.admissionID == 0 && report.admissionID != 0 {
+		ok = false
+	}
 	if !ok {
 		if result.Status != StateCompleted || result.ModelStatus != "reviewed" {
 			return

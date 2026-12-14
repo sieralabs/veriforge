@@ -563,6 +563,117 @@ func TestDeterministicOpenSubmissionReplaysChangedFetchedContents(t *testing.T) 
 	}
 }
 
+func TestDeterministicOpenTerminalResubmissionUsesRefetchedContents(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant); err != nil || duplicate {
+		t.Fatalf("first submit duplicate=%v err=%v", duplicate, err)
+	}
+	_, generation, err := orchestrator.ClaimOwned(job.JobID, openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := orchestrator.CompleteOwned(job.JobID, openReviewTenant, generation); err != nil {
+		t.Fatal(err)
+	}
+	reFetched := job
+	reFetched.Contents = ReviewContents{{Path: "a.go", Content: "fuller content"}}
+	result, admittedJob, _, duplicate, err := orchestrator.SubmitOwnedDeterministicSnapshot(reFetched, "open:test", openReviewTenant)
+	if err != nil || duplicate || result.Status != StateQueued {
+		t.Fatalf("terminal resubmission duplicate=%v result=%#v err=%v", duplicate, result, err)
+	}
+	if len(admittedJob.Contents) != 1 || admittedJob.Contents[0].Content != "fuller content" {
+		t.Fatalf("terminal resubmission did not use refetched contents: %#v", admittedJob)
+	}
+}
+
+func TestDeterministicOpenTerminalResubmissionReclaimsTerminalCapacity(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	metadata := openReviewJobMetadata{}
+	target := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: strings.Repeat("a", 500)}}}
+	other := ReviewJob{JobID: "open-aaaaaaaaaaaaaaaaaaaaaaaa", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "b.go", Content: strings.Repeat("b", 500)}}}
+	complete := func(job ReviewJob, key string) {
+		t.Helper()
+		if _, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, key, openReviewTenant, metadata); err != nil || duplicate {
+			t.Fatalf("submit %s duplicate=%v err=%v", job.JobID, duplicate, err)
+		}
+		_, generation, err := orchestrator.ClaimOwned(job.JobID, openReviewTenant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := orchestrator.CompleteOwned(job.JobID, openReviewTenant, generation); err != nil {
+			t.Fatal(err)
+		}
+	}
+	complete(target, "open:target")
+	complete(other, "open:other")
+
+	targetBytes := reviewJobRetainedBytes(target, &metadata)
+	otherBytes := reviewJobRetainedBytes(other, &metadata)
+	desiredPublicLimit := targetBytes + otherBytes/2
+	limit := int64(-1)
+	for candidate := desiredPublicLimit; candidate < desiredPublicLimit+512; candidate++ {
+		if candidate-openReservedAuthenticatedContentBytes(candidate) == desiredPublicLimit {
+			limit = candidate
+			break
+		}
+	}
+	if limit < 0 {
+		t.Fatal("could not derive a deterministic public content limit")
+	}
+	orchestrator.maxRetainedContentBytes = limit
+
+	result, duplicate, err := orchestrator.SubmitOwnedDeterministic(target, "open:target", openReviewTenant, metadata)
+	if err != nil || duplicate || result.Status != StateQueued {
+		t.Fatalf("terminal resubmission duplicate=%v result=%#v err=%v", duplicate, result, err)
+	}
+	if _, _, _, ok := orchestrator.snapshotOwned(other.JobID, openReviewTenant); ok {
+		t.Fatal("capacity replacement did not evict the other terminal public review")
+	}
+	if _, _, _, ok := orchestrator.snapshotOwned(target.JobID, openReviewTenant); !ok {
+		t.Fatal("capacity replacement evicted the resubmitted review")
+	}
+}
+
+func TestDeterministicOpenTerminalResubmissionWaitsForOutstandingWaiters(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	first, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(job, "open:test", openReviewTenant)
+	if err != nil || duplicate {
+		t.Fatalf("first submit duplicate=%v err=%v", duplicate, err)
+	}
+	_, generation, err := orchestrator.ClaimOwned(job.JobID, openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := orchestrator.CompleteOwned(job.JobID, openReviewTenant, generation); err != nil {
+		t.Fatal(err)
+	}
+	replayed, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(job, "open:test", openReviewTenant)
+	if err != nil || !duplicate {
+		t.Fatalf("pinned terminal resubmission duplicate=%v err=%v", duplicate, err)
+	}
+	if replayed.Status != StateCompleted || replayed.JobID != first.JobID {
+		t.Fatalf("pinned terminal replay = %#v", replayed)
+	}
+	scopedID := scopedJobID(job.JobID, openReviewTenant)
+	if pins := orchestrator.waitPinCount(scopedID); pins != 2 {
+		t.Fatalf("replayed wait pins = %d, want old and replay waiter pins", pins)
+	}
+	orchestrator.unpinJobForWait(scopedID)
+	orchestrator.unpinJobForWait(scopedID)
+	if pins := orchestrator.waitPinCount(scopedID); pins != 0 {
+		t.Fatalf("wait pins after both unpins = %d", pins)
+	}
+	restarted, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant)
+	if err != nil || duplicate {
+		t.Fatalf("unpinned terminal resubmission duplicate=%v err=%v", duplicate, err)
+	}
+	if restarted.Status != StateQueued {
+		t.Fatalf("unpinned terminal resubmission status = %s", restarted.Status)
+	}
+}
+
 func TestDeterministicOpenSubmissionRetainsOriginalInputMetadata(t *testing.T) {
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}

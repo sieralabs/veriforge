@@ -458,7 +458,7 @@ func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenan
 	// cap and both create an entry; the second one observes capacity.
 	r.recordMu.Lock()
 	defer r.recordMu.Unlock()
-	if r.store.Exists(entry.ID) {
+	if r.store.Exists(entry.ID) || (origin == "open-review" && r.legacyOpenReviewEntryExists(event, report, idHeadSHA)) {
 		// File existence alone does not prove the first write's directory
 		// sync completed; acknowledge the redelivery only after the
 		// durability barrier. GitHub does not retry failed deliveries
@@ -533,12 +533,63 @@ func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) 
 	return best, true
 }
 
+// legacyOpenReviewEntryID reproduces the pre-rerun entry identity that
+// included the admission ID, so recordings replayed after the upgrade do
+// not duplicate candidates recorded under the old identity.
+func legacyOpenReviewEntryID(event githubCommentEvent, report headReport, idHeadSHA string) string {
+	return legacyOpenReviewEntryIDForAdmission(event, report, idHeadSHA, report.admissionID)
+}
+
+func legacyOpenReviewEntryIDForAdmission(event githubCommentEvent, report headReport, idHeadSHA string, admissionID uint64) string {
+	legacyHeadSHA := idHeadSHA + "\x00" + report.jobID + "\x00" + strconv.FormatUint(admissionID, 10)
+	return eval.EntryID(event.Repository, legacyHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
+}
+
+// legacyOpenReviewEntryExists checks the exact old-format IDs for every
+// sequential admission this lifecycle can have assigned. Admission IDs are
+// dense sequential integers, so this avoids fuzzy content matching: two distinct
+// GitHub comment IDs remain distinct even when their text and location are
+// identical, while admission-zero and earlier-admission replays still dedupe.
+func sequentialLegacyAdmissionUpper(reportAdmissionID, lifecycleUpper uint64) uint64 {
+	upper := reportAdmissionID
+	if admissionIDInDerivedRange(upper) {
+		upper = 0
+	}
+	if !admissionIDInDerivedRange(lifecycleUpper) && lifecycleUpper > upper {
+		upper = lifecycleUpper
+	}
+	return upper
+}
+
+func (r *evalRecorder) legacyOpenReviewEntryExists(event githubCommentEvent, report headReport, idHeadSHA string) bool {
+	if admissionIDInDerivedRange(report.admissionID) && r.store.Exists(legacyOpenReviewEntryID(event, report, idHeadSHA)) {
+		return true
+	}
+	lifecycleUpper := uint64(0)
+	if r.orchestrator != nil {
+		lifecycleUpper = r.orchestrator.admissionUpperBound()
+	}
+	upper := sequentialLegacyAdmissionUpper(report.admissionID, lifecycleUpper)
+	for admissionID := uint64(0); ; admissionID++ {
+		if r.store.Exists(legacyOpenReviewEntryIDForAdmission(event, report, idHeadSHA, admissionID)) {
+			return true
+		}
+		if admissionID == upper {
+			return false
+		}
+	}
+}
+
 func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language, source string) (eval.Entry, error) {
 	if len(headSHA) < 7 {
 		return eval.Entry{}, errors.New("head sha is required")
 	}
 	if source == "open-review" {
-		idHeadSHA += "\x00" + report.jobID + "\x00" + strconv.FormatUint(report.admissionID, 10)
+		// The deterministic job ID already identifies the reviewed PR head
+		// and mode. Admission IDs are deliberately excluded so a public
+		// resubmission of the same job cannot spend another bug-bank slot
+		// on the same comparator comment.
+		idHeadSHA += "\x00" + report.jobID
 	}
 	id := eval.EntryID(event.Repository, idHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
 	findings := make([]eval.Finding, 0, len(report.findings))
