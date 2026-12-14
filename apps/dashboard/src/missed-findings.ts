@@ -337,7 +337,22 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender, getGeneration, redraw, paint)))
   else items.append(el('p', 'No findings were recorded for this comparison.', 'muted'))
   list.append(items)
+  const active = rootEl.ownerDocument?.activeElement
+  let focusIndex = -1
+  let focusLabel = ''
+  if (active instanceof HTMLButtonElement && rootEl.contains(active)) {
+    const articles = Array.from(rootEl.querySelectorAll('article'))
+    focusIndex = articles.indexOf(active.closest('article') as HTMLElement)
+    focusLabel = active.textContent ?? ''
+  }
   rootEl.replaceChildren(summary, list)
+  if (focusIndex >= 0 && focusLabel) {
+    const articles = Array.from(rootEl.querySelectorAll('article'))
+    const target = articles[focusIndex]
+    target?.querySelectorAll('button').forEach((button) => {
+      if (button.textContent === focusLabel && !button.disabled) button.focus()
+    })
+  }
 }
 
 export function mountMissedFindingsPage(root: HTMLElement): void {
@@ -430,6 +445,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     formMessage.textContent = ''
     requestGeneration += 1
     readSequence += 1
+    state.refreshWarning = undefined
     const generation = requestGeneration
     const token = tokenInput.value.trim()
     const tenant = tenantInput.value.trim() || 'open'

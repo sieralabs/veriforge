@@ -174,18 +174,30 @@ func missedFilesMatch(findingPaths, commentPaths, recordedPaths []string, findin
 				return false
 			}
 		}
+		// Resolve against the reviewed paths first: when they identify
+		// exactly one file, only a comment on that file matches, even
+		// if comparator paths add further candidates. Several reviewed
+		// matches stay ambiguous. Comparator paths are the fallback
+		// only when the reviewed paths establish no location.
+		reviewed := make(map[string]bool)
+		for _, candidate := range recordedPaths {
+			if strings.HasSuffix(candidate, "/"+findingPath) {
+				reviewed[candidate] = true
+			}
+		}
+		if len(reviewed) == 1 {
+			for resolved := range reviewed {
+				return commentPath == resolved
+			}
+		}
+		if len(reviewed) > 1 {
+			return false
+		}
 		if !strings.HasSuffix(commentPath, "/"+findingPath) {
 			return false
 		}
-		// The bare name must identify exactly one file across both the
-		// comment paths and the reviewed recorded paths.
 		candidates := make(map[string]bool)
 		for _, candidate := range commentPaths {
-			if candidate == findingPath || strings.HasSuffix(candidate, "/"+findingPath) {
-				candidates[candidate] = true
-			}
-		}
-		for _, candidate := range recordedPaths {
 			if candidate == findingPath || strings.HasSuffix(candidate, "/"+findingPath) {
 				candidates[candidate] = true
 			}
@@ -222,7 +234,7 @@ func missedTokens(text string) map[string]bool {
 	kept := lines[:0]
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "<!--") || strings.Contains(trimmed, "<picture") || strings.HasPrefix(trimmed, "[") {
+		if strings.HasPrefix(trimmed, "<!--") || strings.Contains(trimmed, "<picture") || (strings.HasPrefix(trimmed, "[") && strings.Contains(trimmed, "](")) {
 			continue
 		}
 		kept = append(kept, line)
@@ -740,24 +752,42 @@ func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
 	return file.Items, nil
 }
 
+func syncMissedDir(parent string) error {
+	dir, err := os.Open(parent)
+	if err != nil {
+		return err
+	}
+	syncErr := dir.Sync()
+	closeErr := dir.Close()
+	if syncErr != nil {
+		return syncErr
+	}
+	return closeErr
+}
+
 func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
-	_, dirErr := os.Stat(s.dir)
+	var created []string
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(dir); err == nil {
+			break
+		}
+		created = append(created, dir)
+		if parent := filepath.Dir(dir); parent == dir {
+			break
+		}
+	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create missed findings directory: %w", err)
 	}
-	if os.IsNotExist(dirErr) {
-		// Sync the parent so the new directory's own entry is durable.
-		parent, err := os.Open(filepath.Dir(s.dir))
-		if err != nil {
-			return fmt.Errorf("open missed findings parent directory: %w", err)
-		}
-		syncErr := parent.Sync()
-		closeErr := parent.Close()
-		if syncErr != nil {
-			return fmt.Errorf("sync missed findings parent directory: %w", syncErr)
-		}
-		if closeErr != nil {
-			return fmt.Errorf("close missed findings parent directory: %w", closeErr)
+	if len(created) == 0 {
+		created = []string{s.dir}
+	}
+	// Sync each created directory's parent (and, on retries where the
+	// directory already exists, the store directory's parent) so the
+	// directory entry itself is durable, not only its contents.
+	for _, dir := range created {
+		if err := syncMissedDir(filepath.Dir(dir)); err != nil {
+			return fmt.Errorf("sync missed findings parent directory: %w", err)
 		}
 	}
 	if err := os.Chmod(s.dir, 0o700); err != nil {

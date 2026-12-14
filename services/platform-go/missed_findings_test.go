@@ -121,6 +121,13 @@ func TestMissedMatchingPathNormalization(t *testing.T) {
 	if missedClassifications(rootComment)[missedMatched] != 0 {
 		t.Fatalf("root comment path suffix-matched a qualified finding: %#v", rootComment.Items)
 	}
+	labeled := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "main.go", Line: 10, Title: "[Concurrency] Missing mutex around cache update", Validated: true}},
+		[]openComparatorComment{{ID: 63, Author: codeRabbitAuthor, Path: "main.go", Line: 13, Body: "Missing mutex around cache update leads to a race"}},
+	)
+	if missedClassifications(labeled)[missedMatched] != 1 {
+		t.Fatalf("bracketed label discarded the defect text: %#v", labeled.Items)
+	}
 	badge := missedTestComparison(
 		[]ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "Security policy bypass", Validated: true}},
 		[]openComparatorComment{{ID: 62, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Body: "**<picture><img src=\"x\"></picture> Minor** · **Security & Privacy** · **Quick win**\n\nPossible null pointer dereference may crash here"}},
@@ -1229,5 +1236,20 @@ func TestMissedMatchingBareFindingRootClaimDoesNotSuffixMatch(t *testing.T) {
 	nestedOnly := buildMissedComparison(nestedOnlyRecord, findings, nil, time.Now().UTC())
 	if missedClassifications(nestedOnly)[missedMatched] != 0 {
 		t.Fatalf("bare equal paths matched an unreviewed root file: %#v", nestedOnly.Items)
+	}
+	reviewedFirstRecord := record
+	reviewedFirstRecord.Contents = []ReviewContentItem{{Path: "src/auth.go", Content: "package main\n"}}
+	reviewedFirstRecord.ComparatorComments = []openComparatorComment{
+		{ID: 96, Author: codeRabbitAuthor, Path: "src/auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+		{ID: 97, Author: codeRabbitAuthor, Path: "auth.go", Line: 10, Body: "An unrelated root level observation about logging output"},
+	}
+	reviewedFirst := buildMissedComparison(reviewedFirstRecord, findings, nil, time.Now().UTC())
+	if missedClassifications(reviewedFirst)[missedMatched] != 1 || missedClassifications(reviewedFirst)[missedCodeRabbitOnly] != 1 {
+		t.Fatalf("reviewed path resolution did not match the nested comment: %#v", reviewedFirst.Items)
+	}
+	for _, item := range reviewedFirst.Items {
+		if item.Classification == missedMatched && item.File != "src/auth.go" {
+			t.Fatalf("matched item is not the reviewed nested comment: %#v", item)
+		}
 	}
 }
