@@ -218,6 +218,7 @@ type Orchestrator struct {
 	retainedContentBytes    int64
 	clock                   func() time.Time
 	finishListeners         []finishListener
+	openArchiveAcked        func(jobID string, admissionID uint64) bool
 	lastClaimedPublic       bool
 }
 
@@ -432,7 +433,8 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					return ReviewResult{}, false, errIdempotencyConflict
 				}
 				publicOpenRestart := tenant == openReviewTenant && strings.HasPrefix(job.JobID, openReviewJobPrefix)
-				if restartTerminal && publicOpenRestart && r.waitPins == 0 && (r.state == StateCompleted || r.state == StateFailed || r.state == StateCancelled) {
+				if restartTerminal && publicOpenRestart && r.waitPins == 0 && (r.state == StateCompleted || r.state == StateFailed || r.state == StateCancelled) &&
+					(o.openArchiveAcked == nil || o.openArchiveAcked(job.JobID, r.admissionID)) {
 					oldBytes := reviewJobRetainedBytes(r.job, r.openInput)
 					newBytes := reviewJobRetainedBytes(job, openInput)
 					limit := o.maxRetainedContentBytes

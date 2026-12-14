@@ -2930,3 +2930,50 @@ func TestPersistedHighBitAdmissionCounterDoesNotAllocateDerivedIDs(t *testing.T)
 		t.Fatalf("fresh submission allocated a derived-range admission ID: %d", record.admissionID)
 	}
 }
+
+func TestOpenReviewReadmissionWaitsForArchiveAcknowledgement(t *testing.T) {
+	_, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	acked := false
+	orchestrator.openArchiveAcked = func(jobID string, admissionID uint64) bool { return acked }
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "archive-gate-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := orchestrator.claimNextQueued()
+	if !ok {
+		t.Fatal("job not claimed")
+	}
+	if err := orchestrator.completeClaimedWithModel(claimed, nil, "reviewed", "exact-model"); err != nil {
+		t.Fatal(err)
+	}
+	first, ok := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	if !ok {
+		t.Fatal("completed job missing")
+	}
+	// Archive write not yet acknowledged: resubmission replays the
+	// completed admission instead of erasing it from lifecycle state.
+	result, _, err := orchestrator.SubmitOwnedDeterministic(job, "archive-gate-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StateCompleted {
+		t.Fatalf("unacknowledged completion was readmitted: %#v", result)
+	}
+	still, _ := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	if still.admissionID != first.admissionID {
+		t.Fatalf("admission changed before archive acknowledgement: %d != %d", still.admissionID, first.admissionID)
+	}
+	acked = true
+	result, _, err = orchestrator.SubmitOwnedDeterministic(job, "archive-gate-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StateQueued {
+		t.Fatalf("acknowledged completion was not readmitted: %#v", result)
+	}
+	restarted, _ := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
+	if restarted.admissionID == first.admissionID {
+		t.Fatal("readmission did not allocate a new admission")
+	}
+}

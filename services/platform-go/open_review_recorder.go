@@ -101,6 +101,8 @@ type openReviewRecorder struct {
 	terminalRetryDelay   time.Duration
 	terminalRetryMu      sync.Mutex
 	terminalRetries      map[string]*openTerminalRetryState
+	archiveAckMu         sync.Mutex
+	archiveAcked         map[string]uint64
 	comparatorRetryMu    sync.Mutex
 	comparatorRetries    map[string]bool
 	comparatorFetchMu    sync.Mutex
@@ -151,7 +153,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), archiveAcked: make(map[string]uint64), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -807,6 +809,9 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 				continue
 			}
 		}
+		if err == nil && exists && recordingTerminal(record.Status) && record.AdmissionID == snapshot.job.admissionID {
+			r.markArchiveAcked(snapshot.job.JobID, snapshot.job.admissionID)
+		}
 		complete := err == nil && exists && recordingTerminal(record.Status) && comparatorCollectionFinished(record.ComparatorFetch) &&
 			(record.AdmissionID == snapshot.job.admissionID || (record.AdmissionID == 0 && admissionIDInDerivedRange(snapshot.job.admissionID)))
 		if complete {
@@ -993,6 +998,31 @@ func (r *openReviewRecorder) isCurrentAdmission(job ReviewJob) bool {
 	}
 	current, ok := r.orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
 	return ok && current.admissionID == job.admissionID
+}
+
+// markArchiveAcked records that the terminal archive write for an
+// admission is durable. Readmission of a terminal job is gated on this
+// acknowledgement so a completed replacement cannot be erased from
+// lifecycle state before its archive write lands.
+func (r *openReviewRecorder) markArchiveAcked(jobID string, admissionID uint64) {
+	if r == nil || admissionID == 0 {
+		return
+	}
+	r.archiveAckMu.Lock()
+	defer r.archiveAckMu.Unlock()
+	if r.archiveAcked == nil {
+		r.archiveAcked = make(map[string]uint64)
+	}
+	r.archiveAcked[jobID] = admissionID
+}
+
+func (r *openReviewRecorder) archiveAckedFor(jobID string, admissionID uint64) bool {
+	if r == nil {
+		return true
+	}
+	r.archiveAckMu.Lock()
+	defer r.archiveAckMu.Unlock()
+	return r.archiveAcked[jobID] == admissionID
 }
 
 func (r *openReviewRecorder) admissionReplaced(job ReviewJob) bool {
@@ -1265,6 +1295,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	if !exists {
 		return
 	}
+	r.markArchiveAcked(job.JobID, job.admissionID)
 	if job.PullRequest == nil || strings.Count(job.Repository, "/") != 1 {
 		_, updateErr := r.updateExisting(job.JobID, func(record *openReviewRecording) error {
 			if !sameOpenRecordingRun(*record, job) {
