@@ -1,5 +1,7 @@
 # Go
 **/bin/
+!mcp/bin/
+!mcp/bin/veriforge-mcp.js
 
 # Rust
 **/target/
@@ -14,6 +16,7 @@
 # Node/Vite
 **/node_modules/
 **/dist/
+**/dist-test/
 *.tsbuildinfo
 
 # Local environment
