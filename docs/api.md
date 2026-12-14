@@ -141,8 +141,8 @@ client for the open endpoints. The `mcp/` workspace contains
 `@sieralabsveriforge/mcp`, a stdio MCP server exposing
 `veriforge_review_pull_request`, `veriforge_review_diff`, and
 `veriforge_get_review` to MCP-capable agents. Neither package uses an API key
-or account credential. Both default to `http://127.0.0.1:8088` and accept
-`VERIFORGE_BASE_URL` for a remote reverse proxy. Remote base URLs must use
+or account credential. Both default to the public service at `https://veriforge.sieralabs.com` and
+accept `VERIFORGE_BASE_URL` to target another deployment or reverse proxy. Remote base URLs must use
 HTTPS; plaintext HTTP is loopback-only. See `sdk/README.md` and
 `mcp/README.md` for client configuration.
 

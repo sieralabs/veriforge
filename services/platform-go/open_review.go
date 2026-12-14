@@ -337,15 +337,22 @@ func (l *ipRateLimiter) unlimitedStatus() openRateStatus {
 	return openRateStatus{Limit: l.limit, Remaining: l.limit, ResetAt: now.Add(l.window), Unlimited: true}
 }
 
-func (s *openReviewService) admissionRate(ip string, untrustedProxy bool) (bool, openRateStatus, time.Duration, uint64) {
-	if !untrustedProxy && s.allowlist.contains(ip) {
+func (s *openReviewService) rateAllowlisted(ip, loopbackProxy string) bool {
+	if s.allowlist.contains(ip) {
+		return true
+	}
+	return loopbackProxy != "" && s.allowlist.contains(loopbackProxy)
+}
+
+func (s *openReviewService) admissionRate(ip, loopbackProxy string, untrustedProxy bool) (bool, openRateStatus, time.Duration, uint64) {
+	if !untrustedProxy && s.rateAllowlisted(ip, loopbackProxy) {
 		return true, s.limiter.unlimitedStatus(), 0, 0
 	}
 	return s.limiter.allowWithCharge(ip)
 }
 
-func (s *openReviewService) statusRate(ip string, untrustedProxy bool) openRateStatus {
-	if !untrustedProxy && s.allowlist.contains(ip) {
+func (s *openReviewService) statusRate(ip, loopbackProxy string, untrustedProxy bool) openRateStatus {
+	if !untrustedProxy && s.rateAllowlisted(ip, loopbackProxy) {
 		return s.limiter.unlimitedStatus()
 	}
 	return s.limiter.status(ip)
@@ -1166,13 +1173,18 @@ func remoteAddrIP(remoteAddr string) string {
 }
 
 func clientIP(r *http.Request, trustForwarded bool) string {
+	ip, _ := clientIPAndLoopbackProxy(r, trustForwarded)
+	return ip
+}
+
+func clientIPAndLoopbackProxy(r *http.Request, trustForwarded bool) (string, string) {
 	remote := remoteAddrIP(r.RemoteAddr)
 	if !trustForwarded {
-		return remote
+		return remote, ""
 	}
 	header := strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
 	if header == "" {
-		return remote
+		return remote, ""
 	}
 	parts := strings.Split(header, ",")
 	index := len(parts) - 1 - trustedProxyCount()
@@ -1180,11 +1192,35 @@ func clientIP(r *http.Request, trustForwarded bool) string {
 		index = len(parts) - 1
 	}
 	if index >= 0 && index < len(parts) {
-		if ip := net.ParseIP(strings.TrimSpace(parts[index])); ip != nil {
-			return ip.String()
+		selected := strings.TrimSpace(parts[index])
+		if ip := net.ParseIP(selected); ip != nil {
+			if len(parts) == 1 {
+				return ip.String(), loopbackForSinglePrivateProxyHop(selected)
+			}
+			return ip.String(), ""
 		}
 	}
-	return remote
+	return remote, ""
+}
+
+// Docker's userland proxy masquerades host-local callers to a loopback-published
+// container as the bridge gateway. A single private forwarding hop cannot be a
+// client-supplied spoof in that topology because a supplied X-Forwarded-For
+// would add another entry; collapse only that hop so the localhost allowlist
+// applies to the VPS itself. Longer chains still resolve to the client address.
+func loopbackForSinglePrivateProxyHop(raw string) string {
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	addr = addr.Unmap()
+	if !addr.IsPrivate() && !addr.IsLinkLocalUnicast() {
+		return ""
+	}
+	if addr.Is4() {
+		return "127.0.0.1"
+	}
+	return "::1"
 }
 
 func openReservedAuthenticatedJobs(limit int) int {
@@ -1483,8 +1519,8 @@ func setRateHeaders(w http.ResponseWriter, rate openRateStatus) {
 func (s *openReviewService) submitHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		trustForwarded := trustForwardedHeaders()
-		ip := clientIP(r, trustForwarded)
-		allowed, rate, retryAfter, charge := s.admissionRate(ip, hasUntrustedForwardedHeaders(r, trustForwarded))
+		ip, loopbackProxy := clientIPAndLoopbackProxy(r, trustForwarded)
+		allowed, rate, retryAfter, charge := s.admissionRate(ip, loopbackProxy, hasUntrustedForwardedHeaders(r, trustForwarded))
 		setRateHeaders(w, rate)
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
@@ -1509,7 +1545,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		case s.preparationSlots <- struct{}{}:
 		default:
 			s.limiter.refund(ip, charge)
-			setRateHeaders(w, s.statusRate(ip, hasUntrustedForwardedHeaders(r, trustForwarded)))
+			setRateHeaders(w, s.statusRate(ip, loopbackProxy, hasUntrustedForwardedHeaders(r, trustForwarded)))
 			writeError(w, http.StatusServiceUnavailable, "preparation_busy", "too many open reviews are being prepared; retry shortly")
 			return
 		}
@@ -1610,7 +1646,8 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			return
 		}
 		trustForwarded := trustForwardedHeaders()
-		rate := s.statusRate(clientIP(r, trustForwarded), hasUntrustedForwardedHeaders(r, trustForwarded))
+		ip, loopbackProxy := clientIPAndLoopbackProxy(r, trustForwarded)
+		rate := s.statusRate(ip, loopbackProxy, hasUntrustedForwardedHeaders(r, trustForwarded))
 		setRateHeaders(w, rate)
 		writeJSON(w, http.StatusOK, openResponseFor(input, result, rate))
 	}
