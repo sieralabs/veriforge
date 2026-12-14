@@ -1458,11 +1458,6 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 		upperBound = s.recorder.orchestrator.admissionUpperBound()
 	}
 	upperBound = sequentialLegacyAdmissionUpper(record.AdmissionID, upperBound)
-	type legacyCandidate struct {
-		id        string
-		sourceJob string
-	}
-	var candidates []legacyCandidate
 	for _, entry := range listed.Entries {
 		if entry.Repository != record.Repository || entry.CommitSHA != raw.CommitSHA || entry.Kind != eval.KindFalseNegative {
 			continue
@@ -1481,7 +1476,6 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 		if sourceJob == "" {
 			continue
 		}
-		candidates = append(candidates, legacyCandidate{id: entry.ID, sourceJob: sourceJob})
 		if entry.Origin == missedExportOrigin && eval.EntryID(record.Repository, raw.CommitSHA+"\x00"+sourceJob, raw.Path, raw.Line, raw.ID, raw.Author) == entry.ID {
 			return entry.ID, true, nil
 		}
@@ -1503,19 +1497,10 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 			}
 		}
 	}
-	// Derived-admission entries cannot recompute without the source
-	// recording, which eviction may have removed. When exactly one
-	// provenance-matching entry exists and its source recording is
-	// cleanly absent, adopt it: no exact check remains possible, and
-	// refusing would duplicate the entry. When the source recording is
-	// present, the exact checks above already decided, so text alone
-	// never adopts an entry (duplicate comments stay distinct).
-	if len(candidates) == 1 && s.recorder != nil {
-		candidate := candidates[0]
-		if _, exists, snapshotErr := s.recorder.snapshot(candidate.sourceJob); snapshotErr == nil && !exists {
-			return candidate.id, true, nil
-		}
-	}
+	// No further adoption: without the source recording a derived
+	// admission ID cannot be recomputed, and text alone never proves
+	// comment identity. A duplicate is preferable to confirming or
+	// acknowledging another comment's entry.
 	return "", false, nil
 }
 

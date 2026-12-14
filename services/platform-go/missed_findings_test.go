@@ -1088,15 +1088,15 @@ func TestMissedLegacyLookupFallsBackAcrossRecordingJobs(t *testing.T) {
 	if gotID, found, legacyErr := derivedSvc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0]); legacyErr != nil || !found || gotID != derivedLegacy.ID {
 		t.Fatalf("derived-admission cross-job lookup = (%q, %v, %v), want the derived entry %s", gotID, found, legacyErr, derivedLegacy.ID)
 	}
-	// Source recording evicted: the unique provenance-matching derived
-	// entry is still adopted instead of duplicating the export.
+	// Source recording evicted: without it the derived admission ID
+	// cannot be recomputed, so the entry is not adopted on text alone.
 	evictedRecorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
 	if err != nil {
 		t.Fatal(err)
 	}
 	evictedSvc := &missedService{recorder: evictedRecorder, evalStore: derivedStore, clock: func() time.Time { return time.Now().UTC() }}
-	if gotID, found, legacyErr := evictedSvc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0]); legacyErr != nil || !found || gotID != derivedLegacy.ID {
-		t.Fatalf("derived lookup with source recording gone = (%q, %v, %v), want the derived entry %s", gotID, found, legacyErr, derivedLegacy.ID)
+	if gotID, found, legacyErr := evictedSvc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0]); legacyErr != nil || found || gotID != "" {
+		t.Fatalf("derived lookup with source recording gone = (%q, %v, %v), want no adoption without identity proof", gotID, found, legacyErr)
 	}
 }
 

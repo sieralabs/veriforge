@@ -276,7 +276,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
           .catch((error: unknown) => {
             const stillSelected = state.comparison.job_id === actionJobId || state.comparison.items.some((entry) => entry.id === item.id)
             if (renderGeneration === getGeneration() && stillSelected) {
-              state.actionErrors.set(errorKey, error instanceof Error ? error.message : 'The action could not be completed.')
+              state.actionErrors.set(`${state.comparison.job_id}|${actionKey}`, error instanceof Error ? error.message : 'The action could not be completed.')
               paint()
             }
           })
@@ -321,7 +321,8 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   if (comparison.complete === false) {
     const model = comparison.model_status || 'unknown'
     const comparator = comparison.comparator_status || 'unknown'
-    summary.append(el('p', `Partial comparison: the model review status is ${model} and the CodeRabbit fetch status is ${comparator}. Counts may be incomplete until both succeed.`, 'muted'))
+    const pending = model === 'pending' || model === 'queued' || comparator === 'pending'
+    summary.append(el('p', `Partial comparison: the model review status is ${model} and the CodeRabbit fetch status is ${comparator}. The recorded inputs may be incomplete${pending ? ' until both inputs succeed' : ''}.`, 'muted'))
   }
   if (state.message) summary.append(el('p', state.message, 'muted'))
   state.actionErrors.forEach((message, key) => {

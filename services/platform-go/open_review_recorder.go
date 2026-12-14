@@ -1537,12 +1537,53 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 		return cloneFindings(findings)
 	}
 	byPath := make(map[string]string, len(contents))
+	ambiguous := make(map[string]bool)
+	recorded := make([]string, 0, len(contents))
 	for _, item := range contents {
-		byPath[normalizeMissedPath(item.Path)] = item.Content
+		key := normalizeMissedPath(item.Path)
+		recorded = append(recorded, key)
+		if existing, ok := byPath[key]; ok && existing != item.Content {
+			// Distinct recorded files can alias to one normalized key
+			// (for example src\\main.go and src/main.go). Never
+			// translate a line with another file's content.
+			ambiguous[key] = true
+			continue
+		}
+		byPath[key] = item.Content
+	}
+	resolveContent := func(file string) (string, bool) {
+		key := normalizeMissedPath(file)
+		if ambiguous[key] {
+			return "", false
+		}
+		if content, ok := byPath[key]; ok {
+			return content, true
+		}
+		if strings.Contains(key, "/") {
+			return "", false
+		}
+		// Bare names resolve only to a unique recorded suffix match
+		// (an exact recorded root path already matched above).
+		match := ""
+		matchContent := ""
+		for _, candidate := range recorded {
+			if ambiguous[candidate] || !strings.HasSuffix(candidate, "/"+key) {
+				continue
+			}
+			if match != "" && match != candidate {
+				return "", false
+			}
+			match = candidate
+			matchContent = byPath[candidate]
+		}
+		if match == "" {
+			return "", false
+		}
+		return matchContent, true
 	}
 	out := cloneFindings(findings)
 	for index := range out {
-		content, ok := byPath[normalizeMissedPath(out[index].File)]
+		content, ok := resolveContent(out[index].File)
 		if ok && out[index].Line > 0 {
 			out[index].Line = pythonNumberedLineToGitLine(content, out[index].Line)
 		}
