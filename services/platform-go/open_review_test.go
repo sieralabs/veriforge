@@ -15,6 +15,37 @@ import (
 	"unicode/utf8"
 )
 
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "veriforge-open-review-test-recordings-")
+	if err != nil {
+		panic(err)
+	}
+	if err := os.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", dir); err != nil {
+		panic(err)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+func newTestHandler(t *testing.T) http.Handler {
+	t.Helper()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	return newHandler()
+}
+
+func newTestHandlerWithOrchestrator(t *testing.T, orchestrator *Orchestrator, authorizer *Authorizer) http.Handler {
+	t.Helper()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	return newHandlerWithOrchestrator(orchestrator, authorizer)
+}
+
+func newIsolatedOpenReviewService(t *testing.T, orchestrator *Orchestrator) *openReviewService {
+	t.Helper()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	return newOpenReviewService(orchestrator)
+}
+
 const openTestDiff = `diff --git a/foo bar.go b/foo bar.go
 index 1111111..2222222 100644
 --- a/foo bar.go
@@ -29,7 +60,7 @@ func TestAuthenticatedReviewCannotUseOpenJobPrefix(t *testing.T) {
 	body := `{"job_id":"open-0123456789abcdef01234567","repository":"org/repo","commit_sha":"abcdef1","mode":"review"}`
 	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
-	newHandler().ServeHTTP(rec, req)
+	newTestHandler(t).ServeHTTP(rec, req)
 	assertErrorResponse(t, rec, http.StatusBadRequest)
 	if !strings.Contains(rec.Body.String(), "reserved") {
 		t.Fatalf("missing reserved-prefix error: %s", rec.Body.String())
@@ -42,7 +73,7 @@ func TestOpenReviewDiffRequiresNoCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
+	handler := newTestHandlerWithOrchestrator(t, NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -68,7 +99,7 @@ func TestOpenReviewStatusFallsBackToRecordingAfterLifecycleEviction(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
+	service := newIsolatedOpenReviewService(t, NewOrchestrator(RetryPolicy{}))
 	service.recorder = recorder
 	if service.recorder == nil {
 		t.Fatal("recorder assignment failed")
@@ -109,7 +140,7 @@ func TestOpenReviewStatusDoesNotResurrectUnfinishedRecording(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
+	service := newIsolatedOpenReviewService(t, NewOrchestrator(RetryPolicy{}))
 	service.recorder = recorder
 	input, job, _ := testRecordingInput()
 	record := openReviewRecording{Version: openRecordingVersion, JobID: job.JobID, Status: StateRunning, Repository: input.repository, PullRequestURL: input.pullRequestURL, CommitSHA: input.commitSHA, Mode: input.mode, Findings: []ReviewFinding{}, FilesReviewed: len(input.contents), ComparatorFetch: openComparatorFetch{Status: comparatorFetchPending}, SubmittedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
@@ -128,7 +159,7 @@ func TestOpenReviewStatusDoesNotResurrectUnfinishedRecording(t *testing.T) {
 }
 
 func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
-	service := newOpenReviewService(NewOrchestrator(RetryPolicy{}))
+	service := newIsolatedOpenReviewService(t, NewOrchestrator(RetryPolicy{}))
 	service.preparationSlots = make(chan struct{}, 1)
 	service.preparationSlots <- struct{}{}
 	service.limiter = newIPRateLimiter(1, time.Hour)
@@ -155,7 +186,7 @@ func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 
 func TestOpenReviewRejectsWaitSecondsAboveSchemaLimit(t *testing.T) {
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false,"wait_seconds":901}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -171,7 +202,7 @@ func TestOpenReviewRejectsWaitSecondsAboveSchemaLimit(t *testing.T) {
 
 func TestOpenReviewRejectsExplicitZeroWaitSecondsWithoutQueueing(t *testing.T) {
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false,"wait_seconds":0}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -250,7 +281,7 @@ func TestOpenReviewStatusRequiresPublicProvenance(t *testing.T) {
 	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "legacy-auth", openReviewTenant); err != nil {
 		t.Fatal(err)
 	}
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	req := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+job.JobID, nil)
 	req.SetPathValue("job_id", job.JobID)
 	rec := httptest.NewRecorder()
@@ -279,7 +310,7 @@ func TestOpenReviewWorkerAlternatesPublicAndAuthenticatedQueuedWork(t *testing.T
 
 func TestOpenReviewCapacityRejectionRemainsMeteredAfterPreparation(t *testing.T) {
 	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	service.limiter = newIPRateLimiter(2, time.Hour)
 	first := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(first))
@@ -301,7 +332,7 @@ func TestOpenReviewCapacityRejectionRemainsMeteredAfterPreparation(t *testing.T)
 
 func TestOpenReviewReplayIsNotBlockedByCapacity(t *testing.T) {
 	orchestrator := NewBoundedOrchestrator(RetryPolicy{MaxAttempts: 1}, 1, time.Hour)
-	service := newOpenReviewService(orchestrator)
+	service := newIsolatedOpenReviewService(t, orchestrator)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	for i := 0; i < 2; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
@@ -344,7 +375,7 @@ func TestOpenReviewRejectsInvalidShapes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 			rec := httptest.NewRecorder()
-			newHandler().ServeHTTP(rec, req)
+			newTestHandler(t).ServeHTTP(rec, req)
 			assertErrorResponse(t, rec, http.StatusBadRequest)
 		})
 	}
@@ -369,7 +400,7 @@ func TestOpenReviewRateLimitIsPerIP(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "2")
 	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "203.0.113.1")
 	t.Setenv("VERIFORGE_OPEN_RATE_WINDOW", "1m")
-	handler := newHandler()
+	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	for i := 0; i < 2; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
@@ -741,7 +772,7 @@ func TestOpenReviewStatusPreservesAdmittedInputMetadata(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "10")
 	large := strings.Repeat("x", maxReviewContentChars+1)
 	diff := "--- a/large.go\n+++ b/large.go\n@@ -0,0 +1 @@\n+" + large + "\n"
-	handler := newHandler()
+	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, diff)
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -867,7 +898,7 @@ func TestOpenReviewUntrustedForwardedHeaderDoesNotUseLoopbackAllowlist(t *testin
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
 	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "")
 	t.Setenv("VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR", "false")
-	handler := newHandler()
+	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	newRequest := func() *http.Request {
 		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
@@ -888,7 +919,7 @@ func TestOpenReviewUntrustedForwardedHeaderDoesNotUseLoopbackAllowlist(t *testin
 func TestOpenReviewAllowlistedIPBypassesRateLimit(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "1")
 	t.Setenv("VERIFORGE_RATE_LIMIT_ALLOWLIST", "192.0.2.10")
-	handler := newHandler()
+	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, openTestDiff)
 	for i := 0; i < 3; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))

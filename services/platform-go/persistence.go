@@ -799,7 +799,7 @@ func (o *Orchestrator) pruneLocked() bool {
 		pruned := false
 		cutoff := o.store.now().Add(-o.store.options.Retention)
 		for id, r := range o.jobs {
-			if r.waitPins == 0 && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
+			if r.waitPins == 0 && !r.durabilityPending && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 				pruned = true
 				o.persistenceDirty = true
 				o.removeRecordLocked(id, r)
@@ -818,7 +818,7 @@ func (o *Orchestrator) pruneLocked() bool {
 	pruned := false
 	cutoff := o.now().Add(-o.memoryRetention)
 	for id, r := range o.jobs {
-		if r.waitPins == 0 && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
+		if r.waitPins == 0 && !r.durabilityPending && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 			pruned = true
 			o.removeRecordLocked(id, r)
 		}
@@ -834,7 +834,7 @@ func (o *Orchestrator) evictOldestTerminalLocked(publicOnly bool) bool {
 	var oldestID string
 	var oldest time.Time
 	for id, r := range o.jobs {
-		if r.waitPins > 0 || !o.evictableMemoryRecord(r) {
+		if r.waitPins > 0 || r.durabilityPending || !o.evictableMemoryRecord(r) {
 			continue
 		}
 		if publicOnly && !isPublicOpenReviewRecord(o.owners[id], r) {
