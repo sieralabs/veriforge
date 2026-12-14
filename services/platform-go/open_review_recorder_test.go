@@ -2293,3 +2293,89 @@ func TestOpenReviewTerminalAcceptsNewerAdmissionAfterLifecycleExpiry(t *testing.
 		t.Fatalf("newer terminal admission was not accepted after lifecycle expiry: %#v", record)
 	}
 }
+
+func TestOpenReviewFitIncludesUpdatedAtSize(t *testing.T) {
+	_, job, _ := testRecordingInput()
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Date(2026, 3, 4, 5, 6, 7, 123456789, time.UTC)
+	recorder.clock = func() time.Time { return clock }
+	build := func(evidenceChars int) openReviewRecording {
+		record := newOpenReviewRecording(job.JobID, 71, clock.Add(-time.Second))
+		record.Status = StateCompleted
+		record.Repository = job.Repository
+		record.CommitSHA = job.CommitSHA
+		record.Mode = job.Mode
+		record.ModelStatus = "reviewed"
+		record.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 1, Title: "defect", Evidence: strings.Repeat("x", evidenceChars), Validated: true}}
+		return record
+	}
+	low, high, best := 0, maxOpenRecordingBytes, -1
+	for low <= high {
+		middle := (low + high) / 2
+		if openReviewRecordFits(build(middle)) {
+			best = middle
+			low = middle + 1
+		} else {
+			high = middle - 1
+		}
+	}
+	if best < 0 {
+		t.Fatal("no boundary payload fit the recording limit")
+	}
+	boundary := build(best)
+	if !openReviewRecordFits(boundary) {
+		t.Fatal("boundary payload did not fit before updated_at assignment")
+	}
+	withUpdatedAt := boundary
+	withUpdatedAt.UpdatedAt = clock
+	if openReviewRecordFits(withUpdatedAt) {
+		t.Fatal("test payload does not cross the recording limit after updated_at assignment")
+	}
+	if _, err := recorder.updateWithCreate(job.JobID, true, true, 71, func(record *openReviewRecording) error {
+		*record = boundary
+		return nil
+	}); err != nil {
+		t.Fatalf("boundary recording was rejected after fitting: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(recorder.dir, job.JobID+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(body) > maxOpenRecordingBytes {
+		t.Fatalf("fitted recording exceeds limit: %d", len(body))
+	}
+}
+
+func TestOpenReviewLateSubmissionPreservesRecordingBudgetTruncation(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	input.truncated = false
+	input.warnings = nil
+	job.PullRequest = nil
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	oversized := strings.Repeat("<", 700000)
+	completed := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{{Severity: "high", File: "main.go", Line: 1, Title: "defect", Evidence: oversized, Validated: true}}}
+	recorder.recordTerminal(job, completed)
+	recorder.recordSubmission(input, job, queued)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if !record.Truncated {
+		t.Fatalf("late queued submission cleared recording-budget truncation: %#v", record)
+	}
+	found := false
+	for _, warning := range record.Warnings {
+		if warning == openRecordingBudgetWarning {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("late queued submission dropped recording-budget warning: %#v", record.Warnings)
+	}
+	if len(record.Findings) != 1 || len(record.Findings[0].Evidence) >= len(oversized) {
+		t.Fatalf("terminal-first fitted findings were not preserved: %#v", record.Findings)
+	}
+}
