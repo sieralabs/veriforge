@@ -834,11 +834,8 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 				truncated = true
 				break
 			}
-			runes := []rune(content)
-			if len(runes) > remaining {
-				content = string(runes[:remaining])
-				contentChars = remaining
-			}
+			content = clipRunesAtLineBoundary(content, remaining)
+			contentChars = utf8.RuneCountInString(content)
 			fileTruncated = true
 		}
 		if fileTruncated {
@@ -992,12 +989,21 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 				truncated = true
 				break
 			}
-			runes := []rune(content)
-			if len(runes) > remaining {
-				content = string(runes[:remaining])
-				contentChars = remaining
-			}
+			content = clipRunesAtLineBoundary(content, remaining)
+			contentChars = utf8.RuneCountInString(content)
 			truncated = true
+		}
+		hasSourceLine := false
+		for _, line := range strings.Split(content, "\n") {
+			if strings.TrimSpace(line) != "" {
+				hasSourceLine = true
+				break
+			}
+		}
+		if !hasSourceLine {
+			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
+			truncated = true
+			continue
 		}
 		contents = append(contents, ReviewContentItem{Path: path, Content: content})
 		paths = append(paths, path)

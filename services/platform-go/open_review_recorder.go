@@ -102,6 +102,8 @@ type openReviewRecorder struct {
 	terminalRetries      map[string]int
 	comparatorRetryMu    sync.Mutex
 	comparatorRetries    map[string]bool
+	comparatorFetchMu    sync.Mutex
+	comparatorFetches    map[string]bool
 	evalRetryDelay       time.Duration
 	evalRetryMu          sync.Mutex
 	evalRetries          map[string]int
@@ -148,7 +150,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]int), comparatorRetries: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]int), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -435,9 +437,14 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 			_ = marker.Close()
 			return fmt.Errorf("record open review eviction marker: %w", err)
 		}
+		if err := marker.Sync(); err != nil {
+			_ = marker.Close()
+			return fmt.Errorf("sync open review eviction marker: %w", err)
+		}
 		if err := marker.Close(); err != nil {
 			return fmt.Errorf("record open review eviction marker: %w", err)
 		}
+		changed = true
 	}
 	if changed {
 		return syncDirectory(r.evictionsDir())
@@ -1030,6 +1037,14 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		}
 	}
 	parts := strings.SplitN(job.Repository, "/", 2)
+	fetchKey := fmt.Sprintf("%s:%d", job.JobID, job.admissionID)
+	r.comparatorFetchMu.Lock()
+	if r.comparatorFetches[fetchKey] {
+		r.comparatorFetchMu.Unlock()
+		return
+	}
+	r.comparatorFetches[fetchKey] = true
+	r.comparatorFetchMu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	// The striped lock only serializes recorder state. GitHub's network latency
 	// must not block terminal writes for unrelated recordings that share a stripe.
@@ -1037,6 +1052,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	comments, truncated, err := r.github.codeRabbitReviewComments(ctx, openPullRequest{Owner: parts[0], Repo: parts[1], Number: *job.PullRequest})
 	cancel()
 	lock.Lock()
+	r.comparatorFetchMu.Lock()
+	delete(r.comparatorFetches, fetchKey)
+	r.comparatorFetchMu.Unlock()
 	fetchedAt := r.clock().UTC()
 	status := comparatorFetchSuccess
 	message := ""

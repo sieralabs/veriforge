@@ -1093,3 +1093,15 @@ func TestOpenReviewAllowlistedIPBypassesRateLimit(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	assertErrorResponse(t, rec, http.StatusTooManyRequests)
 }
+
+func TestClipRunesAtLineBoundaryOmitsPartialLines(t *testing.T) {
+	content := "complete\npartial-line-that-continues"
+	clipped := clipRunesAtLineBoundary(content, len("complete\npartial"))
+	if clipped != "complete\n" {
+		t.Fatalf("partial line was retained: %q", clipped)
+	}
+	complete := "final line without newline"
+	if got := clipRunesAtLineBoundary(complete, len(complete)); got != complete {
+		t.Fatalf("complete final line was not preserved: %q", got)
+	}
+}
