@@ -240,6 +240,30 @@ func TestAdmissionIDsResumeAfterPersistedRecordingsWithoutLifecycleState(t *test
 	}
 }
 
+func TestAdmissionIDsResumeAfterEvictionMarkersWithoutLifecycleState(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, job, _ := testRecordingInput()
+	if err := os.MkdirAll(recorder.evictionsDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(recorder.evictionsDir(), job.JobID), []byte("500\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.reserveRecordedAdmissions(orchestrator)
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(cloneReviewJob(job), "post-restart-eviction-admission", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	admissionID := orchestrator.jobs[scopedJobID(job.JobID, openReviewTenant)].admissionID
+	if admissionID <= 500 {
+		t.Fatalf("post-restart admission reused an eviction marker identifier: %d", admissionID)
+	}
+}
+
 func TestOpenReviewRecorderRecoveryRetriesPendingComparatorWithoutLifecycle(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	var requests atomic.Int32

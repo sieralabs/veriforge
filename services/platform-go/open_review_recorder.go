@@ -569,6 +569,11 @@ func (r *openReviewRecorder) reserveRecordedAdmissions(o *Orchestrator) {
 			maxAdmission = probe.AdmissionID
 		}
 	}
+	for _, admissionID := range r.evictedLocked() {
+		if admissionID > maxAdmission {
+			maxAdmission = admissionID
+		}
+	}
 	if maxAdmission > 0 && maxAdmission < ^uint64(0) {
 		o.reserveAdmissionID(maxAdmission + 1)
 	}
