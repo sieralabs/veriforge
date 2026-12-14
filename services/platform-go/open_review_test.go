@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -111,6 +112,21 @@ func TestOpenReviewWaiterCapSkipsAdditionalSynchronousWaiters(t *testing.T) {
 	}
 	if got := orchestrator.waitPinCount(scopedJobID(job.JobID, openReviewTenant)); got != maxOpenReviewWaitersPerJob {
 		t.Fatalf("waiter cap retained %d pins, want %d", got, maxOpenReviewWaitersPerJob)
+	}
+}
+
+func TestOpenReviewRejectsEmptyPullURLAlongsideDiff(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newOpenReviewService(orchestrator)
+	body := fmt.Sprintf(`{"diff":%q,"pull_request_url":"","wait":false}`, openTestDiff)
+	rec := httptest.NewRecorder()
+	service.submitHandler()(rec, httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body)))
+	assertErrorResponse(t, rec, http.StatusBadRequest)
+	orchestrator.mu.RLock()
+	queued := len(orchestrator.jobs)
+	orchestrator.mu.RUnlock()
+	if queued != 0 {
+		t.Fatalf("empty pull_request_url with diff queued %d reviews", queued)
 	}
 }
 
@@ -312,6 +328,7 @@ func TestOpenReviewRejectsInvalidShapes(t *testing.T) {
 }
 
 func TestOpenClientIPResistsDirectSpoofingAndSupportsTrustedProxyCount(t *testing.T) {
+	t.Setenv("VERIFORGE_OPEN_TRUSTED_PROXY_COUNT", "0")
 	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", nil)
 	req.RemoteAddr = "198.51.100.10:4444"
 	req.Header.Set("X-Forwarded-For", "192.0.2.1, 198.51.100.10")
@@ -540,6 +557,17 @@ func TestOpenInputMetadataSurvivesSchema3Migration(t *testing.T) {
 	}
 }
 
+func TestParseUnifiedDiffUsesTextHeadersForUnquotedGitPathsWithSpaces(t *testing.T) {
+	diff := "diff --git a/src b/example.go b/src b/example.go\nindex 1111111..2222222 100644\n--- a/src b/example.go\n+++ b/src b/example.go\n@@ -1 +1 @@\n-old()\n+new()\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].newPath != "src b/example.go" {
+		t.Fatalf("git text header path was not used: %#v", files)
+	}
+	if !strings.Contains(postimageContent(files[0]), "new()") {
+		t.Fatalf("spaced git path content missing: %q", postimageContent(files[0]))
+	}
+}
+
 func TestParseUnifiedDiffAcceptsQuotedGitPaths(t *testing.T) {
 	diff := "diff --git \"a/foo bar.go\" \"b/foo bar.go\"\nindex 1111111..2222222 100644\n--- \"a/foo bar.go\"\n+++ \"b/foo bar.go\"\n@@ -1 +1 @@\n-println(\"old\")\n+println(\"new\")\n"
 	files := parseUnifiedDiff(diff)
@@ -606,9 +634,12 @@ func TestPostimageContentCapsSparseDiffReconstruction(t *testing.T) {
 	if utf8.RuneCountInString(content) > maxReviewContentChars+2 {
 		t.Fatalf("sparse reconstruction was not capped: %d characters", utf8.RuneCountInString(content))
 	}
-	contents, _, truncated := diffContents(files)
-	if !truncated || len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != maxReviewContentChars {
-		t.Fatalf("sparse content did not truncate predictably: %v %#v", truncated, contents)
+	contents, warnings, truncated := diffContents(files)
+	if !truncated || len(contents) != 0 {
+		t.Fatalf("padding-only sparse content was not omitted: %v %#v", truncated, contents)
+	}
+	if len(warnings) == 0 || !strings.Contains(strings.Join(warnings, "\n"), "removed every source line") {
+		t.Fatalf("padding-only omission warning missing: %#v", warnings)
 	}
 }
 
@@ -636,6 +667,63 @@ func openTestResponse(body string) *http.Response {
 
 func openTestRefs(sha string, number int) string {
 	return "001e# service=git-upload-pack\n0000\n003f" + sha + fmt.Sprintf(" refs/pull/%d/head\n", number)
+}
+
+func TestPullInputPreservesGitHubRateLimitError(t *testing.T) {
+	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusTooManyRequests, Body: io.NopCloser(strings.NewReader("rate limited")), Header: make(http.Header)}, nil
+	})}}
+	_, err := client.inputFromPullRequest(t.Context(), openPullRequest{Owner: "o", Repo: "r", Full: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7"}, "review")
+	var openErr *openAPIError
+	if !errors.As(err, &openErr) || openErr.status != http.StatusTooManyRequests || openErr.code != "github_rate_limited" {
+		t.Fatalf("rate limit was not preserved: %#v", err)
+	}
+}
+
+func TestPullInputReportsUnretrievedTextFile(t *testing.T) {
+	sha := strings.Repeat("4", 40)
+	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(request.URL.Path, "/info/refs"):
+			return openTestResponse(openTestRefs(sha, 7)), nil
+		case strings.HasSuffix(request.URL.Path, ".diff"):
+			return openTestResponse("diff --git a/old.go b/new.go\nsimilarity index 100%\nrename from old.go\nrename to new.go\n"), nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+		}
+	})}}
+	input, err := client.inputFromPullRequest(t.Context(), openPullRequest{Owner: "o", Repo: "r", Full: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7"}, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !input.truncated || len(input.warnings) == 0 || !strings.Contains(strings.Join(input.warnings, "\n"), "omitted new.go") {
+		t.Fatalf("omission was not reported: truncated=%v warnings=%#v", input.truncated, input.warnings)
+	}
+}
+
+func TestPullInputStopsWhenPreparationContextExpires(t *testing.T) {
+	sha := strings.Repeat("5", 40)
+	ctx, cancel := context.WithCancel(t.Context())
+	headCalls := 0
+	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(request.URL.Path, "/info/refs"):
+			headCalls++
+			if headCalls == 2 {
+				cancel()
+			}
+			return openTestResponse(openTestRefs(sha, 7)), nil
+		case strings.HasSuffix(request.URL.Path, ".diff"):
+			return openTestResponse("--- a/a.go\n+++ b/a.go\n@@ -0,0 +1 @@\n+new()\n"), nil
+		default:
+			return openTestResponse("new()\n"), nil
+		}
+	})}}
+	_, err := client.inputFromPullRequest(ctx, openPullRequest{Owner: "o", Repo: "r", Full: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7"}, "review")
+	var openErr *openAPIError
+	if !errors.As(err, &openErr) || openErr.code != "preparation_timeout" {
+		t.Fatalf("context expiry was not propagated: %#v", err)
+	}
 }
 
 func TestPullInputRetriesWhenHeadMovesDuringPreparation(t *testing.T) {

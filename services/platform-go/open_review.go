@@ -50,11 +50,13 @@ var (
 )
 
 type openReviewRequest struct {
-	PullRequestURL string `json:"pull_request_url,omitempty"`
-	Diff           string `json:"diff,omitempty"`
-	Mode           string `json:"mode,omitempty"`
-	Wait           *bool  `json:"wait,omitempty"`
-	WaitSeconds    *int   `json:"wait_seconds,omitempty"`
+	PullRequestURL    string `json:"pull_request_url,omitempty"`
+	Diff              string `json:"diff,omitempty"`
+	Mode              string `json:"mode,omitempty"`
+	Wait              *bool  `json:"wait,omitempty"`
+	WaitSeconds       *int   `json:"wait_seconds,omitempty"`
+	pullRequestURLSet bool
+	diffSet           bool
 }
 
 type openReviewResponse struct {
@@ -457,6 +459,10 @@ func (c *githubOpenClient) pullHeadSHA(ctx context.Context, pr openPullRequest) 
 	requestURL := fmt.Sprintf("https://github.com/%s/%s.git/info/refs?service=git-upload-pack", pr.Owner, pr.Repo)
 	body, err := c.get(ctx, requestURL, maxGitHubRefsBytes)
 	if err != nil {
+		var openErr *openAPIError
+		if errors.As(err, &openErr) && openErr.code == "github_rate_limited" {
+			return "", err
+		}
 		return "", upstreamOpenError("pull request head could not be resolved from GitHub")
 	}
 	candidate, ok := parsePullHeadSHA(body, pr.Number)
@@ -470,6 +476,10 @@ func (c *githubOpenClient) pullDiff(ctx context.Context, pr openPullRequest) (st
 	requestURL := fmt.Sprintf("https://github.com/%s/%s/pull/%d.diff", pr.Owner, pr.Repo, pr.Number)
 	body, err := c.get(ctx, requestURL, maxGitHubDiffBytes)
 	if err != nil {
+		var openErr *openAPIError
+		if errors.As(err, &openErr) && openErr.code == "github_rate_limited" {
+			return "", err
+		}
 		return "", upstreamOpenError("pull request diff could not be fetched from GitHub")
 	}
 	if !utf8.Valid(body) {
@@ -648,9 +658,26 @@ func parseUnifiedDiff(diff string) []diffFile {
 			inGitMetadata = true
 			continue
 		}
-		if currentHunk == nil && !inGitMetadata && strings.HasPrefix(line, "--- ") && index+1 < len(lines) && strings.HasPrefix(lines[index+1], "+++ ") {
+		if currentHunk == nil && strings.HasPrefix(line, "--- ") && index+1 < len(lines) && strings.HasPrefix(lines[index+1], "+++ ") {
 			oldPath := plainDiffPath(strings.TrimPrefix(line, "--- "))
 			newPath := plainDiffPath(strings.TrimPrefix(lines[index+1], "+++ "))
+			if current != nil && inGitMetadata {
+				if strings.HasPrefix(oldPath, "a/") {
+					oldPath = strings.TrimPrefix(oldPath, "a/")
+				}
+				if strings.HasPrefix(newPath, "b/") {
+					newPath = strings.TrimPrefix(newPath, "b/")
+				}
+				current.oldPath = strings.Clone(oldPath)
+				current.newPath = strings.Clone(newPath)
+				current.deleted = newPath == "/dev/null"
+				inGitMetadata = false
+				index++
+				continue
+			}
+			if inGitMetadata {
+				continue
+			}
 			oldUsesGitPrefix := strings.HasPrefix(oldPath, "a/")
 			newUsesGitPrefix := strings.HasPrefix(newPath, "b/")
 			if (oldUsesGitPrefix || oldPath == "/dev/null") && newUsesGitPrefix {
@@ -802,6 +829,18 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 			truncated = true
 			truncatedPaths[path] = true
 		}
+		hasSourceLine := false
+		for _, line := range strings.Split(content, "\n") {
+			if strings.TrimSpace(line) != "" {
+				hasSourceLine = true
+				break
+			}
+		}
+		if !hasSourceLine {
+			truncated = true
+			warnings = append(warnings, "omitted diff excerpt for "+path+" because truncation removed every source line")
+			continue
+		}
 		contents = append(contents, ReviewContentItem{Path: path, Content: content})
 		total += contentChars
 	}
@@ -907,13 +946,21 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		if file.deleted || file.binary || !validGitHubFilePath(path) {
 			continue
 		}
+		if ctx.Err() != nil {
+			return openReviewInput{}, false, &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
+		}
 		content, rawErr := c.rawFile(ctx, pr, headSHA, path)
+		if rawErr != nil && (ctx.Err() != nil || errors.Is(rawErr, context.Canceled) || errors.Is(rawErr, context.DeadlineExceeded)) {
+			return openReviewInput{}, false, &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
+		}
 		if rawErr != nil || content == "" {
 			if fallback, ok := fallbackByPath[path]; ok {
 				content = fallback.content
 				truncated = truncated || fallback.truncated
 				warnings = append(warnings, "used diff excerpts for "+path)
 			} else {
+				warnings = append(warnings, "omitted "+path+" because its content could not be retrieved")
+				truncated = true
 				continue
 			}
 		}
@@ -1101,10 +1148,28 @@ func decodeOpenReviewRequest(w http.ResponseWriter, r *http.Request) (openReview
 	if r.ContentLength > maxOpenReviewBodyBytes {
 		return request, &http.MaxBytesError{Limit: maxOpenReviewBodyBytes}
 	}
+	var wire struct {
+		PullRequestURL *string `json:"pull_request_url,omitempty"`
+		Diff           *string `json:"diff,omitempty"`
+		Mode           string  `json:"mode,omitempty"`
+		Wait           *bool   `json:"wait,omitempty"`
+		WaitSeconds    *int    `json:"wait_seconds,omitempty"`
+	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxOpenReviewBodyBytes))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil {
+	if err := decoder.Decode(&wire); err != nil {
 		return request, err
+	}
+	request.Mode = wire.Mode
+	request.Wait = wire.Wait
+	request.WaitSeconds = wire.WaitSeconds
+	if wire.PullRequestURL != nil {
+		request.PullRequestURL = *wire.PullRequestURL
+		request.pullRequestURLSet = true
+	}
+	if wire.Diff != nil {
+		request.Diff = *wire.Diff
+		request.diffSet = true
 	}
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
@@ -1243,10 +1308,16 @@ func (s *openReviewService) loadInput(ctx context.Context, request openReviewReq
 	if err != nil {
 		return openReviewInput{}, invalidOpenRequest(err.Error())
 	}
-	hasPR := strings.TrimSpace(request.PullRequestURL) != ""
-	hasDiff := request.Diff != ""
+	hasPR := request.pullRequestURLSet
+	hasDiff := request.diffSet
 	if hasPR == hasDiff {
 		return openReviewInput{}, invalidOpenRequest("exactly one of pull_request_url or diff is required")
+	}
+	if hasPR && strings.TrimSpace(request.PullRequestURL) == "" {
+		return openReviewInput{}, invalidOpenRequest("pull_request_url must not be empty")
+	}
+	if hasDiff && request.Diff == "" {
+		return openReviewInput{}, invalidOpenRequest("diff must not be empty")
 	}
 	if hasDiff {
 		input, err := inputFromDiff(request.Diff, mode)
@@ -1312,6 +1383,9 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		}
 		prepareCtx, cancelPrepare := context.WithTimeout(r.Context(), openReviewPrepareTimeout)
 		input, err := s.loadInput(prepareCtx, request)
+		if err == nil && prepareCtx.Err() != nil {
+			err = &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
+		}
 		cancelPrepare()
 		<-s.preparationSlots
 		if err != nil {
