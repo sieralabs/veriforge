@@ -34,6 +34,7 @@ const (
 	comparatorFetchNotApplicable = "not_applicable"
 	comparatorFetchPending       = "pending"
 	codeRabbitAuthor             = "coderabbitai[bot]"
+	openRecordingBudgetWarning   = "recording content was truncated or omitted to fit the recording size limit"
 )
 
 var (
@@ -210,7 +211,7 @@ func openReviewRecordFits(record openReviewRecording) bool {
 
 func markOpenRecordingBudgetTrimmed(record *openReviewRecording) {
 	record.Truncated = true
-	const warning = "recording content was truncated or omitted to fit the recording size limit"
+	warning := openRecordingBudgetWarning
 	for _, existing := range record.Warnings {
 		if existing == warning {
 			return
@@ -483,7 +484,6 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 	if err := r.ensureEvictionsDirLocked(); err != nil {
 		return err
 	}
-	changed := false
 	for _, jobID := range jobIDs {
 		path, err := r.evictionPath(jobID)
 		if err != nil {
@@ -506,12 +506,8 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 		if err := writeOpenEvictionMarkerAtomic(path, admissionID); err != nil {
 			return fmt.Errorf("record open review eviction marker: %w", err)
 		}
-		changed = true
 	}
-	if changed {
-		return syncDirectory(r.evictionsDir())
-	}
-	return nil
+	return syncDirectory(r.evictionsDir())
 }
 
 func (r *openReviewRecorder) clearEvictedLocked(jobID string) {
@@ -691,8 +687,8 @@ func (r *openReviewRecorder) updateWithCreate(jobID string, create bool, respect
 	if err := mutate(&record); err != nil {
 		return false, err
 	}
-	fitOpenReviewRecord(&record)
 	record.UpdatedAt = r.clock().UTC()
+	fitOpenReviewRecord(&record)
 	path, err := r.path(jobID)
 	if err != nil {
 		return false, err
@@ -881,6 +877,13 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		}
 		record.SubmittedAt = submittedAt
 		alreadyTerminal := recordingTerminal(record.Status)
+		budgetTrimmed := false
+		for _, warning := range record.Warnings {
+			if warning == openRecordingBudgetWarning {
+				budgetTrimmed = true
+				break
+			}
+		}
 		record.Repository = input.repository
 		record.PullRequest = input.pullRequest
 		record.PullRequestURL = input.pullRequestURL
@@ -890,6 +893,9 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.FilesReviewed = len(input.contents)
 		record.Truncated = input.truncated
 		record.Warnings = append([]string(nil), input.warnings...)
+		if budgetTrimmed {
+			markOpenRecordingBudgetTrimmed(record)
+		}
 		if alreadyTerminal && !recordingTerminal(result.Status) {
 			return nil
 		}
