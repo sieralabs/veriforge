@@ -432,7 +432,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					return ReviewResult{}, false, errIdempotencyConflict
 				}
 				publicOpenRestart := tenant == openReviewTenant && strings.HasPrefix(job.JobID, openReviewJobPrefix)
-				if restartTerminal && publicOpenRestart && (r.state == StateCompleted || r.state == StateFailed || r.state == StateCancelled) {
+				if restartTerminal && publicOpenRestart && r.waitPins == 0 && (r.state == StateCompleted || r.state == StateFailed || r.state == StateCancelled) {
 					oldBytes := reviewJobRetainedBytes(r.job, r.openInput)
 					newBytes := reviewJobRetainedBytes(job, openInput)
 					limit := o.maxRetainedContentBytes
@@ -477,8 +477,6 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					r.pendingModelStatus = ""
 					r.pendingModel = ""
 					r.durabilityPending = false
-					// Outstanding waiter pins must stay balanced across replacement;
-					// their deferred unpins can otherwise consume pins owned by this run.
 					o.retainedContentBytes += newBytes
 					if err := o.persistLocked(); err != nil {
 						if isUncertainPersistence(err) {

@@ -606,10 +606,11 @@ func TestDeterministicOpenTerminalResubmissionReclaimsTerminalCapacity(t *testin
 	}
 }
 
-func TestDeterministicOpenTerminalResubmissionPreservesWaitPinBalance(t *testing.T) {
+func TestDeterministicOpenTerminalResubmissionWaitsForOutstandingWaiters(t *testing.T) {
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
-	if _, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(job, "open:test", openReviewTenant); err != nil || duplicate {
+	first, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(job, "open:test", openReviewTenant)
+	if err != nil || duplicate {
 		t.Fatalf("first submit duplicate=%v err=%v", duplicate, err)
 	}
 	_, generation, err := orchestrator.ClaimOwned(job.JobID, openReviewTenant)
@@ -619,17 +620,28 @@ func TestDeterministicOpenTerminalResubmissionPreservesWaitPinBalance(t *testing
 	if err := orchestrator.CompleteOwned(job.JobID, openReviewTenant, generation); err != nil {
 		t.Fatal(err)
 	}
-	if _, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(job, "open:test", openReviewTenant); err != nil || duplicate {
-		t.Fatalf("terminal resubmission duplicate=%v err=%v", duplicate, err)
+	replayed, duplicate, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(job, "open:test", openReviewTenant)
+	if err != nil || !duplicate {
+		t.Fatalf("pinned terminal resubmission duplicate=%v err=%v", duplicate, err)
+	}
+	if replayed.Status != StateCompleted || replayed.JobID != first.JobID {
+		t.Fatalf("pinned terminal replay = %#v", replayed)
 	}
 	scopedID := scopedJobID(job.JobID, openReviewTenant)
 	if pins := orchestrator.waitPinCount(scopedID); pins != 2 {
-		t.Fatalf("replacement wait pins = %d, want old and new waiter pins", pins)
+		t.Fatalf("replayed wait pins = %d, want old and replay waiter pins", pins)
 	}
 	orchestrator.unpinJobForWait(scopedID)
 	orchestrator.unpinJobForWait(scopedID)
 	if pins := orchestrator.waitPinCount(scopedID); pins != 0 {
 		t.Fatalf("wait pins after both unpins = %d", pins)
+	}
+	restarted, duplicate, err := orchestrator.SubmitOwnedDeterministic(job, "open:test", openReviewTenant)
+	if err != nil || duplicate {
+		t.Fatalf("unpinned terminal resubmission duplicate=%v err=%v", duplicate, err)
+	}
+	if restarted.Status != StateQueued {
+		t.Fatalf("unpinned terminal resubmission status = %s", restarted.Status)
 	}
 }
 
