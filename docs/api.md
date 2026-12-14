@@ -109,7 +109,8 @@ proxies in front of the dashboard. Staging defaults that count to one because
 the loopback-only dashboard is expected to sit behind one host/TLS proxy for
 public access; set it to the exact trusted hop count and never higher, or
 client-supplied forwarding entries can be trusted. Authenticated `/v1/reviews`
-routes are not proxied by the dashboard.
+routes are not proxied by the dashboard. The static `/review` page uses these
+same-origin routes directly.
 
 ## Review job contract
 

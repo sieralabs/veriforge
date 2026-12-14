@@ -131,6 +131,7 @@ Leave `VERIFORGE_SECURITY_ADMIN_TOKEN` empty to disable the admin endpoints.
 | --- | --- | --- |
 | `VITE_VERIFORGE_DASHBOARD_ADAPTER` | Dashboard build/dev | `live` selects the HTTP adapter; unset uses demo data |
 | `VITE_VERIFORGE_API_BASE_URL` | Dashboard build/dev | Base URL for the live adapter |
+| `VITE_VERIFORGE_OPEN_REVIEW_PROXY_TARGET` | Dashboard dev | Vite proxy target for same-origin `/v1/open/*` calls (default `http://127.0.0.1:8080`) |
 | `VITE_VERIFORGE_REVIEWS_PATH`, `VITE_VERIFORGE_CANCEL_PATH`, `VITE_VERIFORGE_RETRY_PATH`, `VITE_VERIFORGE_LOGS_PATH`, `VITE_VERIFORGE_REPRODUCTION_PATH`, `VITE_VERIFORGE_PROVENANCE_PATH` | Dashboard build/dev | Adapter paths; `:jobId` is substituted per job |
 | `DASHBOARD_PORT` | Compose | Host loopback port for the dashboard (default `8088`) |
 | `COMPOSE_PROJECT_NAME` | Compose | Compose project name (default `veriforge-staging`) |

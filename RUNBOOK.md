@@ -106,27 +106,45 @@ still caught.
   `_SYSTEM_PROMPT`.
 
 2026-12-14 02:20 WIB — [implementation] — open public review API accepts a GitHub pull request URL or unified diff without credentials, with per-IP sliding-window admission and fixed-host GitHub retrieval — implemented with focused Go and contract coverage.
+2026-12-14 02:40 WIB — [implementation] — one-link public review page accepts a GitHub pull request URL at /review without credentials and polls the open review API — implemented with dashboard unit coverage.
+2026-12-14 02:50 WIB — [review-fix] — open review API and public page findings addressed, including redirect bounds, proxy-aware rate identity, deterministic replay, patch parsing, development proxying, and model-status display — validated locally.
 
 2026-12-14 03:18 WIB — [fix] — open review API added owner IP/CIDR allowlist, durable admitted-input metadata, stable-head pull preparation, character-safe truncation, multi-file diff parsing, and runtime nginx upstream resolution — local Go, race, Python contract, and nginx replacement validation passed.
+2026-12-14 03:20 WIB — [stack] — public review page PR absorbed the hardened open API base and retained the owner rate-limit allowlist documentation — Go, Python contract/integration, dashboard unit, typecheck, and build validation passed.
 2026-12-14 03:23 WIB — [review-fix] — open review API sparse-diff reconstruction is memory-bounded and durable warning validation now accepts every admissible fallback warning — Go, race, and Python validation passed.
+2026-12-14 03:24 WIB — [stack] — public review page PR absorbed the memory-bound sparse-diff and durable-warning fixes — Go, dashboard unit, typecheck, and build validation passed.
 2026-12-14 03:42 WIB — [review-fix] — open review rate limiting now normalizes IPv4-mapped allowlist CIDRs, isolates tests from operator env, and documents exact trusted-proxy counting for public staging ingress — Go tests and vet passed.
 2026-12-14 04:06 WIB — [review-fix] — open review lifecycle now versions open-input persistence separately and atomically pins waited admissions against terminal-result eviction — Go, vet, and race validation passed.
 2026-12-14 04:36 WIB — [review-fix] — open review waiter pins are now released only by requests whose pinned submission succeeded — Go, vet, and race validation passed.
+2026-12-14 04:38 WIB — [stack] — public review page PR absorbed the waiter-pin admission fix — Go, dashboard unit, and typecheck validation passed.
 2026-12-14 05:02 WIB — [review-fix] — persistence documentation now accurately accepts schema versions one through four and requires backup-pair rollback with externally reconciled post-checkpoint work — documentation validation passed.
 2026-12-14 05:04 WIB — [review-fix] — open review input preparation is bounded by a configurable worker pool so concurrent public GitHub downloads cannot exhaust memory — Go, vet, race, and documentation validation passed.
 2026-12-14 05:06 WIB — [review-fix] — staging Compose now passes VERIFORGE_OPEN_PREPARATION_CONCURRENCY into the platform container — configuration validation passed.
 2026-12-14 05:26 WIB — [review-fix] — open review busy rejections no longer consume per-IP budget, and preparation concurrency fallback semantics are documented — Go, vet, race, and documentation validation passed.
 2026-12-14 05:29 WIB — [review-fix] — open review rate admission again gates decoding while preparation-busy rejections refund exact sequenced charges — Go, vet, and race validation passed.
 2026-12-14 05:41 WIB — [review-fix] — open review loopback allowlist exemption no longer applies to requests carrying untrusted forwarded headers, while direct owner localhost access remains unlimited — Go, vet, race, and documentation validation passed.
+2026-12-14 05:42 WIB — [review-fix] — the public review page now mounts without constructing operator adapter configuration, and the page branch absorbed the untrusted-proxy rate-limit fix — dashboard typecheck, tests, and build passed.
 2026-12-14 05:56 WIB — [review-fix] — open review capacity now reserves authenticated lifecycle slots, refunded preparation admissions report corrected rate headers, and wait_seconds follows validated smaller-of semantics — Go vet and race validation passed.
+2026-12-14 05:58 WIB — [stack] — public review page PR absorbed authenticated-capacity, refunded-rate-header, and validated-wait fixes while removing stale runbook conflict markers — merge conflict resolution validated.
 2026-12-14 06:06 WIB — [review-fix] — durable capacity admission no longer evicts persisted reviews, invalid wait values are rejected before queueing, and public capacity reservation cannot capture same-named authenticated tenants — focused Go regression validation passed.
+2026-12-14 06:08 WIB — [stack] — public review page PR absorbed durable-capacity, pre-queue wait validation, and authenticated-tenant capacity fixes — merge conflict resolution validated.
 2026-12-14 06:36 WIB — [review-fix] — open review admission now preserves authenticated results during eviction, fairly alternates worker access, requires public provenance for polling, validates explicit zero waits before queueing, refunds capacity-only rejections, preserves literal b directories, and documents trusted proxy header handling — Go vet, race, and contract validation passed.
+2026-12-14 06:38 WIB — [stack] — public review page PR absorbed open capacity, provenance, scheduler, wait validation, and proxy documentation fixes — merge conflict resolution validated.
 2026-12-14 06:47 WIB — [review-fix] — open review capacity is now accounted by public-admission count, memory pressure is preflighted before expensive input preparation, and only pre-preparation capacity rejections are refunded — Go vet and race validation passed.
+2026-12-14 06:49 WIB — [stack] — public review page PR absorbed public-capacity accounting and preparation preflight fixes — merge conflict resolution validated.
 2026-12-14 06:57 WIB — [review-fix] — capacity rejection no longer blocks deterministic replay because expensive preparation is attempted within the per-IP budget and capacity races remain metered — replay and race validation passed.
+2026-12-14 06:59 WIB — [stack] — public review page PR absorbed capacity replay preservation and metered preparation accounting — merge conflict resolution validated.
 2026-12-14 07:13 WIB — [review-fix] — open admission now confirms uncertain cancellations before replay, bounds aggregate retained review bytes, and caps synchronous waiters per job — Go vet, race, and focused regression validation passed.
+2026-12-14 07:15 WIB — [stack] — public review page PR absorbed cancellation-durability, retained-content, and waiter-cap fixes — merge conflict resolution validated.
 2026-12-14 07:24 WIB — [review-fix] — public retained-content pressure now prefers public eviction, reserves authenticated byte headroom, and cloned diff paths no longer retain whole input diffs — Go vet and race validation passed.
 2026-12-14 07:19 WIB — [fix] — Hardened open review input contracts, diff parsing, preparation cancellation, and omission reporting for PR #59 — go race tests and contract tests passed.
+2026-12-14 07:26 WIB — [stack] — public review page PR absorbed authenticated byte-headroom, public-eviction, and diff-backing fixes — merge conflict resolution validated.
+2026-12-14 07:32 WIB — [review-fix] — dashboard development proxy configuration now honors Vite environment files while preserving process-environment precedence — dashboard tests and build passed.
+2026-12-14 07:36 WIB — [stack] — public review page PR absorbed open review preparation and contract hardening — merge conflict resolution validated.
 2026-12-14 07:22 WIB — [review-fix] — open review metadata warnings are capped within durable snapshot limits — focused regression validation passed.
 2026-12-14 07:23 WIB — [review-fix] — unified diff parsing now preserves filenames ending in spaces — parser regression validation passed.
+2026-12-14 07:23 WIB — [stack] — public review page PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
 2026-12-14 07:54 WIB — [review-fix] — open diff reconstruction now skips out-of-window sparse patches under a bounded work budget and retained-byte accounting includes warning metadata — Go race and contract validation passed.
+2026-12-14 07:55 WIB — [stack] — public review page PR absorbed sparse-reconstruction and retained-warning accounting fixes — Go race, contract, and dashboard validation passed.
 2026-12-14 07:56 WIB — [review-fix] — mixed sparse hunks now mark excerpts truncated when out-of-window changes are omitted — Go race validation passed.
+2026-12-14 07:57 WIB — [stack] — public review page PR absorbed mixed sparse-hunk truncation reporting — Go race, contract, and dashboard validation passed.
