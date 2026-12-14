@@ -197,7 +197,7 @@ type reviewRecord struct {
 	// eviction while an open-review waiter is still observing this admission.
 	waitPins int
 }
-type finishListener func(ReviewJob, ReviewResult)
+type finishListener func(ReviewJob, ReviewResult, time.Time, time.Time)
 
 type Orchestrator struct {
 	mu                      sync.RWMutex
@@ -300,7 +300,7 @@ func (o *Orchestrator) notifyFinishListenersLocked(r *reviewRecord) {
 	job := reviewJobForRecord(r)
 	result := resultFor(r)
 	for _, listener := range o.finishListeners {
-		go listener(job, result)
+		go listener(job, result, r.createdAt, r.updatedAt)
 	}
 }
 
@@ -853,6 +853,16 @@ func (o *Orchestrator) reserveAdmissionID(next uint64) {
 	if next > o.nextAdmission {
 		o.nextAdmission = next
 	}
+}
+
+func (o *Orchestrator) openInputMetadataForAdmission(jobID string, admissionID uint64) (openReviewJobMetadata, bool) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	r, ok := o.jobs[jobID]
+	if !ok || r.openInput == nil || (admissionID != 0 && r.admissionID != admissionID) {
+		return openReviewJobMetadata{}, false
+	}
+	return *cloneOpenReviewJobMetadata(r.openInput), true
 }
 
 func (o *Orchestrator) openInputMetadata(jobID string) (openReviewJobMetadata, bool) {

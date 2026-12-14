@@ -202,3 +202,5 @@ still caught.
 2026-12-14 07:23 WIB — [stack] — public review page PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
 2026-12-14 07:24 WIB — [stack] — open review recording PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
 2026-12-14 07:25 WIB — [stack] — SDK and MCP PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
+2026-12-14 07:33 WIB — [review-fix] — open review recording now bounds encoded content, retries terminal writes deterministically, resumes startup comparator work, preserves admission ordering, and scopes promotion comparisons — Go race and contract validation passed.
+2026-12-14 07:33 WIB — [stack] — SDK and MCP PR absorbed open review recording recovery hardening — merge conflict resolution validated.

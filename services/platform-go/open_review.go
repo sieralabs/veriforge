@@ -1074,7 +1074,9 @@ func newOpenReviewService(o *Orchestrator, comparatorRecorders ...*evalRecorder)
 	if service.recorder != nil {
 		recorder := service.recorder
 		recorder.reserveRecordedAdmissions(o)
-		o.addFinishListener(func(job ReviewJob, result ReviewResult) { recorder.recordTerminal(job, result) })
+		o.addFinishListener(func(job ReviewJob, result ReviewResult, createdAt, finishedAt time.Time) {
+			recorder.recordTerminalAttemptWithCreateAndTiming(job, result, 0, true, &openRecordingTiming{submittedAt: createdAt, completedAt: finishedAt})
+		})
 		go recorder.recoverTerminalRecordings(o)
 		go recorder.recoverComparatorRetries(o)
 	}

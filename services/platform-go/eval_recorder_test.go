@@ -628,3 +628,52 @@ func TestWebhookConcurrentCommentsRespectDatasetCap(t *testing.T) {
 		t.Fatalf("accepted = %d, at capacity = %d; want 1 and 1", accepted, atCapacity)
 	}
 }
+
+func TestFindingCoversExactDoesNotUseSuffixForPinnedReports(t *testing.T) {
+	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "covered"}}
+	if findingCoversExact(findings, "cmd/main.go", 3) {
+		t.Fatal("exact pinned coverage matched a different file by suffix")
+	}
+	if !findingCovers(findings, "cmd/main.go", 3) {
+		t.Fatal("legacy webhook suffix coverage was not preserved")
+	}
+}
+
+func TestOpenReviewEntryIDIncludesReportIdentity(t *testing.T) {
+	recorder := &evalRecorder{clock: func() time.Time { return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC) }}
+	event := githubCommentEvent{Repository: "org/repo", PRNumber: 7, HeadSHA: "abcdef1234567", CommentID: 91, Author: codeRabbitAuthor, Body: "missed defect", Path: "main.go", Line: 1, HasLocation: true}
+	base := headReport{repository: "org/repo", commitSHA: "abcdef1234567", status: StateCompleted, contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n"}}}
+	firstReport := base
+	firstReport.jobID = "open-first"
+	secondReport := base
+	secondReport.jobID = "open-second"
+	first, err := recorder.buildEntry(event, firstReport, event.HeadSHA, event.HeadSHA, "Go", "open-review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := recorder.buildEntry(event, secondReport, event.HeadSHA, event.HeadSHA, "Go", "open-review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID == second.ID {
+		t.Fatalf("distinct open-review reports collided on %s", first.ID)
+	}
+	retry, err := recorder.buildEntry(event, firstReport, event.HeadSHA, event.HeadSHA, "Go", "open-review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retry.ID != first.ID {
+		t.Fatalf("same open-review report is not idempotent: %s != %s", retry.ID, first.ID)
+	}
+	webhookFirst, err := recorder.buildEntry(event, firstReport, event.HeadSHA, event.HeadSHA, "Go", "webhook")
+	if err != nil {
+		t.Fatal(err)
+	}
+	webhookSecond, err := recorder.buildEntry(event, secondReport, event.HeadSHA, event.HeadSHA, "Go", "webhook")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if webhookFirst.ID != webhookSecond.ID {
+		t.Fatal("webhook redelivery identity no longer stays comment-based")
+	}
+}
