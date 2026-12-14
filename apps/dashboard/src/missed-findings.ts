@@ -224,7 +224,7 @@ type MissedPageState = {
   query?: string
 }
 
-function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void): HTMLElement {
+function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void, paint: () => void): HTMLElement {
   const actionJobId = state.comparison.job_id
   const actionAuth = state.auth
   const renderGeneration = getGeneration()
@@ -242,7 +242,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   if (item.summary && item.summary !== item.title) article.append(el('p', item.summary, 'evidence'))
   if (item.classification === 'coderabbit_only') {
     const actions = el('div', undefined, 'finding-tags')
-    const actionKey = `${actionJobId}:${item.id}`
+    const actionKey = item.pull_request ? `${item.repository}#${item.pull_request}:${item.id}` : `${actionJobId}:${item.id}`
     const applyAdjudication = (result: unknown): void => {
       const updated = result as MissedItem
       state.comparison = { ...state.comparison, items: state.comparison.items.map((entry) => (entry.id === updated.id ? updated : entry)) }
@@ -267,6 +267,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             if (state.comparison.job_id !== actionJobId) return
             apply?.(result)
             state.message = undefined
+            paint()
           })
           .catch((error: unknown) => {
             if (renderGeneration === getGeneration() && state.comparison.job_id === actionJobId) {
@@ -292,7 +293,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   return article
 }
 
-function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void): void {
+function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void, paint: () => void): void {
   const comparison = state.comparison
   const summary = el('section', undefined, 'panel')
   summary.append(el('h2', `${comparison.repository}${comparison.pull_request ? ` · PR #${comparison.pull_request}` : ''} · ${shortSha(comparison.commit_sha)}`))
@@ -320,7 +321,7 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   const list = el('section', undefined, 'panel')
   list.append(el('h2', 'Findings'))
   const items = el('div', undefined, 'finding-list')
-  if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender, getGeneration, redraw)))
+  if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender, getGeneration, redraw, paint)))
   else items.append(el('p', 'No findings were recorded for this comparison.', 'muted'))
   list.append(items)
   rootEl.replaceChildren(summary, list)
@@ -361,6 +362,9 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   let readSequence = 0
   const getGeneration = (): number => requestGeneration
   let refreshAfterLoad = false
+  const paint = (): void => {
+    if (!state.busy) renderComparison(output, state, rerender, getGeneration, redraw, paint)
+  }
   const redraw = (): void => {
     // A stale action settled: never apply its response, but do refresh
     // the current selection with the current token once any load that
@@ -388,9 +392,9 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       }
     }
     if (generation !== requestGeneration || sequence !== readSequence) return
-    renderComparison(output, state, rerender, getGeneration, redraw)
+    renderComparison(output, state, rerender, getGeneration, redraw, paint)
   }
-  renderComparison(output, state, rerender, getGeneration, redraw)
+  renderComparison(output, state, rerender, getGeneration, redraw, paint)
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -405,7 +409,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
         return
       }
       formMessage.textContent = ''
-      renderComparison(output, state, rerender, getGeneration, redraw)
+      renderComparison(output, state, rerender, getGeneration, redraw, paint)
       return
     }
     formMessage.textContent = ''
@@ -420,7 +424,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       state.live = false
       state.comparison = demoMissedComparison
       state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'
-      renderComparison(output, state, rerender, getGeneration, redraw)
+      renderComparison(output, state, rerender, getGeneration, redraw, paint)
       return
     }
     const query = missedComparisonQuery({
@@ -440,7 +444,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       .finally(() => {
         if (generation !== requestGeneration) return
         state.busy = false
-        renderComparison(output, state, rerender, getGeneration, redraw)
+        renderComparison(output, state, rerender, getGeneration, redraw, paint)
         if (refreshAfterLoad) { refreshAfterLoad = false; void rerender() }
       })
   })

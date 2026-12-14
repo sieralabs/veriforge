@@ -708,6 +708,12 @@ func TestMissedComparisonMarksIncompleteInputs(t *testing.T) {
 	if got := buildMissedComparison(intactBudget, nil, nil, now); !got.Complete {
 		t.Fatalf("budget-trimmed recording with intact findings marked incomplete: %#v", got)
 	}
+	contentsDropped := base
+	contentsDropped.Warnings = []string{openRecordingBudgetWarning, openRecordingFindingsIntactWarning}
+	contentsDropped.FilesReviewed = 3
+	if got := buildMissedComparison(contentsDropped, nil, nil, now); got.Complete {
+		t.Fatalf("contents-dropped recording marked complete although matching inputs changed: %#v", got)
+	}
 }
 
 func TestMissedActionRejectsTrailingJSON(t *testing.T) {
@@ -1023,18 +1029,21 @@ func TestMissedLegacyLookupFallsBackAcrossRecordingJobs(t *testing.T) {
 	}
 	svc := &missedService{evalStore: datasetStore, clock: func() time.Time { return time.Now().UTC() }}
 	recordB := recordFor(jobB)
-	gotID, found := svc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0])
+	gotID, found, legacyErr := svc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0])
+	if legacyErr != nil {
+		t.Fatal(legacyErr)
+	}
 	if !found || gotID != legacy.ID {
 		t.Fatalf("cross-job legacy lookup = (%q, %v), want the job A entry %s", gotID, found, legacy.ID)
 	}
 	edited := recordB.ComparatorComments[0]
 	edited.Body = "Race condition (edited) between the check and the later use"
-	if gotID, found := svc.findLegacyExportEntryID(recordB, edited); !found || gotID != legacy.ID {
+	if gotID, found, legacyErr := svc.findLegacyExportEntryID(recordB, edited); legacyErr != nil || !found || gotID != legacy.ID {
 		t.Fatalf("edited-comment legacy lookup = (%q, %v), want the job A entry %s", gotID, found, legacy.ID)
 	}
 	duplicate := recordB.ComparatorComments[0]
 	duplicate.ID = 78
-	if gotID, found := svc.findLegacyExportEntryID(recordB, duplicate); found || gotID != "" {
+	if gotID, found, legacyErr := svc.findLegacyExportEntryID(recordB, duplicate); legacyErr != nil || found || gotID != "" {
 		t.Fatalf("duplicate comment adopted the existing entry by text alone: (%q, %v)", gotID, found)
 	}
 }
@@ -1130,5 +1139,14 @@ func TestMissedMatchingBareFindingRootClaimDoesNotSuffixMatch(t *testing.T) {
 	ambiguous := buildMissedComparison(ambiguousRecord, findings, nil, time.Now().UTC())
 	if missedClassifications(ambiguous)[missedMatched] != 0 {
 		t.Fatalf("bare finding matched one of several reviewed files: %#v", ambiguous.Items)
+	}
+	rootRecord := record
+	rootRecord.ComparatorComments = []openComparatorComment{
+		{ID: 93, Author: codeRabbitAuthor, Path: "auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+		{ID: 94, Author: codeRabbitAuthor, Path: "src/auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+	}
+	rootComparison := buildMissedComparison(rootRecord, findings, nil, time.Now().UTC())
+	if missedClassifications(rootComparison)[missedMatched] != 1 || missedClassifications(rootComparison)[missedCodeRabbitOnly] != 1 {
+		t.Fatalf("confirmed root pair did not match exactly: %#v", rootComparison.Items)
 	}
 }

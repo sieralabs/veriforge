@@ -133,9 +133,17 @@ func missedFilesMatch(findingPaths, commentPaths, recordedPaths []string, findin
 		if strings.Contains(findingPath, "/") {
 			return true
 		}
-		// Two bare names are equal strings but not necessarily the same
-		// file: if a qualified recorded path ends with the same bare
-		// name, the bare claim is ambiguous and must not match.
+		// A bare name that exactly names a reviewed root file is a
+		// confirmed root path and matches the exact root comment even
+		// when a nested file shares the basename.
+		for _, recorded := range recordedPaths {
+			if recorded == findingPath {
+				return true
+			}
+		}
+		// Otherwise two bare names are equal strings but not necessarily
+		// the same file: if a qualified recorded path ends with the same
+		// bare name, the bare claim is ambiguous and must not match.
 		qualified := make(map[string]bool)
 		for _, candidate := range findingPaths {
 			if strings.HasSuffix(candidate, "/"+findingPath) {
@@ -403,6 +411,13 @@ func missedSeverity(value string) string {
 // must not read as a clean comparison with zero missed findings.
 func missedComparisonComplete(record openReviewRecording) bool {
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" || record.ComparatorFetch.Truncated || !comparatorCollectionFinished(record.ComparatorFetch) {
+		return false
+	}
+	// Recorded content paths drive root and basename resolution while
+	// matching. A budget trim that dropped the contents (while keeping
+	// findings intact) changed the matcher's inputs, so the comparison
+	// is partial even though the findings list survived.
+	if record.FilesReviewed > 0 && len(record.Contents) == 0 {
 		return false
 	}
 	hasBudgetWarning := false
@@ -1087,6 +1102,7 @@ func setMissedNoStore(w http.ResponseWriter) {
 
 func (s *missedService) listHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		setMissedNoStore(w)
 		if s == nil || s.recorder == nil || s.store == nil || s.authorizer == nil {
 			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
 			return
@@ -1257,7 +1273,13 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// existing-entry handling on write.
 		legacyID, legacyFound := "", false
 		if item.ExportedEntryID == "" {
-			legacyID, legacyFound = s.findLegacyExportEntryID(record, rawComment)
+			var legacyErr error
+			legacyID, legacyFound, legacyErr = s.findLegacyExportEntryID(record, rawComment)
+			if legacyErr != nil {
+				log.Printf("veriforge platform: could not look up legacy export entry for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(legacyErr.Error()))
+				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+				return
+			}
 		}
 		storeKey := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
 		err = s.store.withLock(storeKey, func(items map[string]missedAdjudication) error {
@@ -1280,8 +1302,12 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 					return nil
 				}
 				// The marker was persisted by an attempt that stopped before
-				// creating its entry. Create the missing entry under the
-				// marker identity so any recording job recovers the same ID.
+				// creating its entry. Make the recovered marker durable
+				// before creating the entry under its identity, so a
+				// crash after the entry write cannot lose the marker.
+				if err := s.store.Confirm(); err != nil {
+					return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+				}
 				entry.ID = markerID
 				responseEntryID = markerID
 			}
@@ -1377,15 +1403,15 @@ func missedRawComment(record openReviewRecording, itemID string) (openComparator
 // admission-scoped identity for this comment. Such entries predate the
 // admission-free export identity, so export must confirm and return the
 // legacy entry instead of creating a duplicate.
-func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw openComparatorComment) (string, bool) {
+func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw openComparatorComment) (string, bool, error) {
 	if s.evalStore == nil || raw.ID == 0 {
-		return "", false
+		return "", false, nil
 	}
 	event := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}
 	report := headReport{jobID: record.JobID, admissionID: record.AdmissionID}
 	if admissionIDInDerivedRange(record.AdmissionID) {
 		if id := legacyOpenReviewEntryID(event, report, raw.CommitSHA); s.evalStore.Exists(id) {
-			return id, true
+			return id, true, nil
 		}
 	}
 	upper := uint64(0)
@@ -1396,7 +1422,7 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 	for admissionID := uint64(0); ; admissionID++ {
 		id := legacyOpenReviewEntryIDForAdmission(event, report, raw.CommitSHA, admissionID)
 		if s.evalStore.Exists(id) {
-			return id, true
+			return id, true, nil
 		}
 		if admissionID == upper {
 			break
@@ -1412,7 +1438,7 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 	// finding export identity.
 	listed, err := s.evalStore.List()
 	if err != nil {
-		return "", false
+		return "", false, err
 	}
 	upperBound := upper
 	if s.recorder != nil && s.recorder.orchestrator != nil {
@@ -1438,19 +1464,19 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 			continue
 		}
 		if entry.Origin == missedExportOrigin && eval.EntryID(record.Repository, raw.CommitSHA+"\x00"+sourceJob, raw.Path, raw.Line, raw.ID, raw.Author) == entry.ID {
-			return entry.ID, true
+			return entry.ID, true, nil
 		}
 		sourceEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}
 		for admissionID := uint64(0); ; admissionID++ {
 			if legacyOpenReviewEntryIDForAdmission(sourceEvent, headReport{jobID: sourceJob}, raw.CommitSHA, admissionID) == entry.ID {
-				return entry.ID, true
+				return entry.ID, true, nil
 			}
 			if admissionID == upperBound {
 				break
 			}
 		}
 	}
-	return "", false
+	return "", false, nil
 }
 
 // confirmExistingEntry promotes a pre-existing candidate entry with the
