@@ -179,7 +179,10 @@ ranges on this route, so direct origin requests cannot bypass the forwarding
 chain assumed by open-review rate limiting; keep those ranges synchronized
 with Cloudflare's published list. The dashboard rebuilds the public forwarding
 chain from Cloudflare's edge-controlled `CF-Connecting-IP` header because this
-Traefik deployment does not trust incoming `X-Forwarded-For` entries:
+Traefik deployment does not trust incoming `X-Forwarded-For` entries. For
+non-Cloudflare loopback traffic, nginx discards inbound forwarding entries and
+forwards only the immediate trusted proxy address, so applying the overlay does
+not change the platform container or its trusted-proxy count:
 
 ```bash
 sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d --build
@@ -206,11 +209,11 @@ sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.stag
 
 Put TLS and any reverse proxy in front of the dashboard before exposing
 staging beyond the local host. The staging default
-`VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=1` matches exactly one trusted proxy that
-forwards the client address; set it to the real trusted hop count, never
-higher, when the ingress topology differs. The host/TLS proxy must replace a
-client-supplied `X-Forwarded-For` header with the client address or append the
-client address to it; it must not forward a client-supplied value unchanged.
+`VERIFORGE_OPEN_TRUSTED_PROXY_COUNT=2` matches the dashboard's normalized
+forwarding contract: Cloudflare traffic carries the real client followed by
+two trusted forwarding entries, while direct/local traffic is reduced to the
+immediate trusted proxy and cannot supply extra trusted entries. Do not lower
+or raise that count unless the dashboard forwarding contract changes.
 
 ## Example: a review from submit to completion
 
