@@ -80,7 +80,7 @@ test("diff submission posts the unified diff", async () => {
 
   await client.submitDiffReview("diff --git a/a.go b/a.go\n");
 
-  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff --git a/a.go b/a.go\n", wait: true, wait_seconds: 240 });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff --git a/a.go b/a.go\n", wait: true, wait_seconds: 180 });
 });
 
 test("requested wait includes the initial server wait", async () => {
@@ -225,5 +225,5 @@ test("the initial server wait is capped for native fetch headers", async () => {
 
   await client.submitDiffReview("diff", { waitSeconds: 900 });
 
-  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff", wait: true, wait_seconds: 240 });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff", wait: true, wait_seconds: 180 });
 });
