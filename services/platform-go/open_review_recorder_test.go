@@ -1629,8 +1629,8 @@ func TestOpenReviewTerminalResubmissionStartsNewAdmissionAndRefreshesRecording(t
 	}
 	recorder.recordSubmission(input, secondJob, queued)
 	record := readTestRecording(t, recorder.dir, job.JobID)
-	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.CompletedAt != nil || len(record.Findings) != 0 || record.Model != "" {
-		t.Fatalf("new admission inherited the prior recording: %#v", record)
+	if record.AdmissionID != firstJob.admissionID || record.Status != StateCompleted || record.CompletedAt == nil || len(record.Findings) != 1 || record.Model != "first-model" {
+		t.Fatalf("queued replacement destroyed the prior terminal recording: %#v", record)
 	}
 
 	secondFindings := []ReviewFinding{{Severity: "high", Title: "one", Validated: true}, {Severity: "medium", Title: "two", Validated: true}, {Severity: "low", Title: "three", Validated: true}}
@@ -1648,7 +1648,7 @@ func TestOpenReviewTerminalResubmissionStartsNewAdmissionAndRefreshesRecording(t
 	}
 }
 
-func TestOpenReviewRecordingResetsForNewAdmission(t *testing.T) {
+func TestOpenReviewRecordingPreservesTerminalRecordDuringReplacement(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	job.PullRequest = nil
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
@@ -1686,12 +1686,18 @@ func TestOpenReviewRecordingResetsForNewAdmission(t *testing.T) {
 	}
 	recorder.recordSubmission(input, secondJob, queued)
 	record := readTestRecording(t, recorder.dir, job.JobID)
-	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.CompletedAt != nil || len(record.Findings) != 0 || record.Model != "" {
-		t.Fatalf("new admission inherited the prior recording: %#v", record)
+	if record.AdmissionID != firstJob.admissionID || record.Status != StateCompleted || record.CompletedAt == nil || len(record.Findings) != 1 || record.Model != "first-model" {
+		t.Fatalf("queued replacement destroyed the prior terminal recording: %#v", record)
+	}
+	secondCompleted := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "second-model", Findings: []ReviewFinding{{Severity: "medium", Title: "second", Validated: true}}}
+	recorder.recordTerminal(secondJob, secondCompleted)
+	record = readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateCompleted || record.Model != "second-model" {
+		t.Fatalf("second terminal outcome did not replace the prior recording: %#v", record)
 	}
 	recorder.recordTerminal(firstJob, completed)
 	record = readTestRecording(t, recorder.dir, job.JobID)
-	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.Model != "" {
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateCompleted || record.Model != "second-model" {
 		t.Fatalf("stale terminal outcome overwrote the new admission: %#v", record)
 	}
 }

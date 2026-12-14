@@ -101,7 +101,9 @@ review comments from the GitHub REST API and stores them in the same record
 for offline comparison. Repeating a submission while that deterministic job is
 still queued or running returns the in-flight admission; repeating it after a
 terminal state starts a new admission and replaces the record with the latest
-findings and comparator fetch. An empty comparator result is retried once after two
+findings and comparator fetch. While that replacement is still running, the
+prior terminal record remains available as a crash fallback; the completed
+replacement then supersedes it. An empty comparator result is retried once after two
 minutes because CodeRabbit often finishes after the local review. Current-head CodeRabbit comments that the reviewed model
 did not cover are also promoted into the eval bug bank as candidate entries.
 Recording is downstream of review execution; recorded

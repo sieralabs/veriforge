@@ -875,6 +875,9 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 			record.AdmissionID = job.admissionID
 		}
 		if !sameOpenRecordingRun(*record, job) {
+			if recordingTerminal(record.Status) && !recordingTerminal(result.Status) {
+				return nil
+			}
 			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
 		}
 		record.SubmittedAt = submittedAt
