@@ -458,7 +458,7 @@ func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenan
 	// cap and both create an entry; the second one observes capacity.
 	r.recordMu.Lock()
 	defer r.recordMu.Unlock()
-	if r.store.Exists(entry.ID) {
+	if r.store.Exists(entry.ID) || (origin == "open-review" && report.admissionID != 0 && r.store.Exists(legacyOpenReviewEntryID(event, report, idHeadSHA))) {
 		// File existence alone does not prove the first write's directory
 		// sync completed; acknowledge the redelivery only after the
 		// durability barrier. GitHub does not retry failed deliveries
@@ -531,6 +531,14 @@ func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) 
 		return "", false
 	}
 	return best, true
+}
+
+// legacyOpenReviewEntryID reproduces the pre-rerun entry identity that
+// included the admission ID, so recordings replayed after the upgrade do
+// not duplicate candidates recorded under the old identity.
+func legacyOpenReviewEntryID(event githubCommentEvent, report headReport, idHeadSHA string) string {
+	legacyHeadSHA := idHeadSHA + "\x00" + report.jobID + "\x00" + strconv.FormatUint(report.admissionID, 10)
+	return eval.EntryID(event.Repository, legacyHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
 }
 
 func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language, source string) (eval.Entry, error) {
