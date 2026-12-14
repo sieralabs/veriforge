@@ -382,7 +382,7 @@ func (o *Orchestrator) Submit(job ReviewJob, key string) (ReviewResult, bool, er
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return o.submitLocked(job, key, fingerprint, "", nil, nil, false, false)
+	return o.submitLocked(job, key, fingerprint, "", nil, nil, false, false, false)
 }
 
 func scopedJobID(id, tenant string) string {
@@ -399,7 +399,7 @@ func scopedIdempotencyKey(key, tenant string) string {
 	return tenant + "\x00" + key
 }
 
-func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error, openInput *openReviewJobMetadata, replayFingerprintMismatch bool, pinForWait bool) (ReviewResult, bool, error) {
+func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant string, reserve func() error, openInput *openReviewJobMetadata, replayFingerprintMismatch bool, restartTerminal bool, pinForWait bool) (ReviewResult, bool, error) {
 	state := o.captureState()
 	committed := false
 	defer func() {
@@ -430,6 +430,59 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 				}
 				if r.fingerprint != fingerprint && !replayFingerprintMismatch {
 					return ReviewResult{}, false, errIdempotencyConflict
+				}
+				publicOpenRestart := tenant == openReviewTenant && strings.HasPrefix(job.JobID, openReviewJobPrefix)
+				if restartTerminal && publicOpenRestart && (r.state == StateCompleted || r.state == StateFailed || r.state == StateCancelled) {
+					oldBytes := reviewJobRetainedBytes(r.job, r.openInput)
+					newBytes := reviewJobRetainedBytes(job, openInput)
+					limit := o.maxRetainedContentBytes
+					if limit < 1 {
+						limit = defaultMaxRetainedContentBytes
+					}
+					if publicOpenRestart {
+						limit -= openReservedAuthenticatedContentBytes(limit)
+					}
+					if o.retainedContentBytes-oldBytes+newBytes > limit {
+						return ReviewResult{}, false, errLifecycleCapacity
+					}
+					now := o.now()
+					o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
+					o.retainedContentBytes -= oldBytes
+					r.job = cloneReviewJob(job)
+					r.openInput = cloneOpenReviewJobMetadata(openInput)
+					r.state = StateQueued
+					r.findings = nil
+					r.createdAt = now
+					r.updatedAt = now
+					r.attempts = 0
+					r.generation = o.nextGeneration
+					o.nextGeneration++
+					r.fingerprint = fingerprint
+					r.admissionID = o.nextAdmission
+					o.nextAdmission++
+					r.modelStatus = ""
+					r.model = ""
+					r.pendingState = ""
+					r.pendingFindings = nil
+					r.pendingGeneration = 0
+					r.pendingModelStatus = ""
+					r.pendingModel = ""
+					r.durabilityPending = false
+					// Outstanding waiter pins must stay balanced across replacement;
+					// their deferred unpins can otherwise consume pins owned by this run.
+					o.retainedContentBytes += newBytes
+					if err := o.persistLocked(); err != nil {
+						if isUncertainPersistence(err) {
+							r.durabilityPending = true
+							committed = true
+						}
+						return ReviewResult{}, false, err
+					}
+					committed = true
+					if pinForWait {
+						r.waitPins++
+					}
+					return resultFor(r), false, nil
 				}
 				if r.durabilityPending {
 					if o.store != nil && o.store.snapshotPending {
@@ -902,7 +955,7 @@ func (o *Orchestrator) SubmitOwned(job ReviewJob, key, tenant string) (ReviewRes
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, nil, false, false)
+	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, nil, false, false, false)
 	return result, duplicate, err
 }
 
@@ -913,10 +966,12 @@ func openInputMetadataValue(values []openReviewJobMetadata) *openReviewJobMetada
 	return &values[0]
 }
 
-// SubmitOwnedDeterministic replays an existing record when the deterministic
-// key and job identity match even if re-fetched source excerpts differ. It is
-// for derived keys only; caller-supplied idempotency keys must keep strict
-// payload fingerprint comparison.
+// SubmitOwnedDeterministic replays an existing non-terminal record when the
+// deterministic key and job identity match even if re-fetched source excerpts
+// differ. A terminal record is readmitted as a new run so an explicit
+// resubmission refreshes the recording. It is for derived keys only;
+// caller-supplied idempotency keys must keep strict payload fingerprint
+// comparison.
 func (o *Orchestrator) SubmitOwnedDeterministic(job ReviewJob, key, tenant string, openInput ...openReviewJobMetadata) (ReviewResult, bool, error) {
 	result, _, _, duplicate, err := o.submitOwnedDeterministicSnapshot(job, key, tenant, false, openInput...)
 	return result, duplicate, err
@@ -939,7 +994,7 @@ func (o *Orchestrator) submitOwnedDeterministicSnapshot(job ReviewJob, key, tena
 	fingerprint := jobFingerprint(job)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, openInputMetadataValue(openInput), true, pinForWait)
+	result, duplicate, err := o.submitLocked(job, key, fingerprint, tenant, nil, openInputMetadataValue(openInput), true, true, pinForWait)
 	if err != nil {
 		return result, ReviewJob{}, openReviewJobMetadata{}, duplicate, err
 	}
@@ -963,7 +1018,7 @@ func (o *Orchestrator) SubmitOwnedWithReservation(job ReviewJob, key, tenant str
 			return nil
 		}
 		return errTenantQuotaExceeded
-	}, nil, false, false)
+	}, nil, false, false, false)
 	return result, duplicate, err
 }
 func (o *Orchestrator) owner(jobID string) (string, bool) {

@@ -1586,6 +1586,68 @@ func TestOpenReviewTerminalReplayRetriesFailedComparatorFetch(t *testing.T) {
 	}
 }
 
+func TestOpenReviewTerminalResubmissionStartsNewAdmissionAndRefreshesRecording(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	_, firstJob, _, _, err := o.SubmitOwnedDeterministicSnapshot(job, "rerun-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("first admission not claimed")
+	}
+	firstFindings := []ReviewFinding{{Severity: "low", Title: "first", Validated: true}}
+	if err := o.completeClaimedWithModel(claimed, firstFindings, "reviewed", "first-model"); err != nil {
+		t.Fatal(err)
+	}
+
+	github := newGitHubOpenClient()
+	comparatorRequests := 0
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		comparatorRequests++
+		body := `[{"id":1,"body":"coderabbit finding","path":"main.go","line":9,"diff_hunk":"@@ -1 +1 @@","html_url":"https://github.com/octo/repo/pull/7#discussion_r1","commit_id":"0123456789abcdef0123456789abcdef01234567","created_at":"2026-01-01T00:00:00Z","user":{"login":"coderabbitai[bot]"}}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(t.TempDir(), github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstResult := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "first-model", Findings: firstFindings}
+	recorder.recordSubmission(input, firstJob, queued)
+	recorder.recordTerminal(firstJob, firstResult)
+
+	secondSubmission, secondJob, _, duplicate, err := o.SubmitOwnedDeterministicSnapshot(job, "rerun-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if duplicate || secondSubmission.Status != StateQueued {
+		t.Fatalf("terminal resubmission did not start a new run: duplicate=%v result=%#v", duplicate, secondSubmission)
+	}
+	if secondJob.admissionID <= firstJob.admissionID {
+		t.Fatalf("terminal resubmission reused admission %d after %d", secondJob.admissionID, firstJob.admissionID)
+	}
+	recorder.recordSubmission(input, secondJob, queued)
+	record := readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateQueued || record.CompletedAt != nil || len(record.Findings) != 0 || record.Model != "" {
+		t.Fatalf("new admission inherited the prior recording: %#v", record)
+	}
+
+	secondFindings := []ReviewFinding{{Severity: "high", Title: "one", Validated: true}, {Severity: "medium", Title: "two", Validated: true}, {Severity: "low", Title: "three", Validated: true}}
+	secondResult := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "second-model", Findings: secondFindings}
+	recorder.recordTerminal(secondJob, secondResult)
+	record = readTestRecording(t, recorder.dir, job.JobID)
+	if record.AdmissionID != secondJob.admissionID || record.Status != StateCompleted || record.Model != "second-model" || len(record.Findings) != 3 || record.CompletedAt == nil {
+		t.Fatalf("second admission did not refresh the recording: %#v", record)
+	}
+	if record.ComparatorFetch.Status != comparatorFetchSuccess || len(record.ComparatorComments) != 1 {
+		t.Fatalf("second admission did not refresh comparator comments: %#v", record.ComparatorFetch)
+	}
+	if comparatorRequests != 2 {
+		t.Fatalf("comparator fetches = %d, want one per admission", comparatorRequests)
+	}
+}
+
 func TestOpenReviewRecordingResetsForNewAdmission(t *testing.T) {
 	input, job, queued := testRecordingInput()
 	job.PullRequest = nil

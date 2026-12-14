@@ -98,7 +98,10 @@ committed. Records live in `VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR` (default
 deterministic job and follow `contracts/open-review-recording.schema.json`.
 For public pull requests, the platform separately fetches public CodeRabbit
 review comments from the GitHub REST API and stores them in the same record
-for offline comparison. An empty comparator result is retried once after two
+for offline comparison. Repeating a submission while that deterministic job is
+still queued or running returns the in-flight admission; repeating it after a
+terminal state starts a new admission and replaces the record with the latest
+findings and comparator fetch. An empty comparator result is retried once after two
 minutes because CodeRabbit often finishes after the local review. Current-head CodeRabbit comments that the reviewed model
 did not cover are also promoted into the eval bug bank as candidate entries.
 Recording is downstream of review execution; recorded
