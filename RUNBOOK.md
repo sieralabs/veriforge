@@ -210,3 +210,4 @@ still caught.
 2026-12-14 07:43 WIB — [stack] — SDK and MCP PR absorbed recording evidence, bounded retry, and nonblocking comparator fixes — Go race, contract, SDK, and workspace build validation passed.
 ||||||| 43ac471
 2026-12-14 07:47 WIB — [review-fix] — open review excerpts now clip aggregate budgets only at line boundaries, duplicate comparator fetches are coordinated per admission, and eviction markers are fsynced before deletion — Go race and contract validation passed.
+2026-12-14 07:48 WIB — [stack] — SDK and MCP PR absorbed comparator coordination, line-boundary clipping, and durable eviction fixes — Go race, contract, SDK, and workspace build validation passed.
