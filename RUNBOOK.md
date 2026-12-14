@@ -136,3 +136,5 @@ still caught.
 2026-12-14 06:59 WIB — [stack] — public review page PR absorbed capacity replay preservation and metered preparation accounting — merge conflict resolution validated.
 2026-12-14 07:13 WIB — [review-fix] — open admission now confirms uncertain cancellations before replay, bounds aggregate retained review bytes, and caps synchronous waiters per job — Go vet, race, and focused regression validation passed.
 2026-12-14 07:15 WIB — [stack] — public review page PR absorbed cancellation-durability, retained-content, and waiter-cap fixes — merge conflict resolution validated.
+2026-12-14 07:24 WIB — [review-fix] — public retained-content pressure now prefers public eviction, reserves authenticated byte headroom, and cloned diff paths no longer retain whole input diffs — Go vet and race validation passed.
+2026-12-14 07:26 WIB — [stack] — public review page PR absorbed authenticated byte-headroom, public-eviction, and diff-backing fixes — merge conflict resolution validated.
