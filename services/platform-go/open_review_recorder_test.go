@@ -690,6 +690,26 @@ func TestOpenReviewLiveEvictionAcknowledgesTerminalArchiveSkip(t *testing.T) {
 	}
 }
 
+func TestOpenReviewArchiveAcknowledgementDoesNotRegress(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobID := "open-0123456789abcdef01234567"
+	recorder.markArchiveAcked(jobID, 2)
+	recorder.markArchiveAcked(jobID, 1)
+	if !recorder.archiveAckedFor(jobID, 2) {
+		t.Fatal("older archive acknowledgement overwrote the successor")
+	}
+	if recorder.archiveAckedFor(jobID, 1) {
+		t.Fatal("older archive acknowledgement became current")
+	}
+	recorder.markArchiveAcked(jobID, 3)
+	if !recorder.archiveAckedFor(jobID, 3) {
+		t.Fatal("newer archive acknowledgement was not retained")
+	}
+}
+
 func TestOpenReviewEvictionMarkerAppliesOnlyToEvictedAdmission(t *testing.T) {
 	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
 	if err != nil {

@@ -1038,6 +1038,9 @@ func (r *openReviewRecorder) markArchiveAcked(jobID string, admissionID uint64) 
 	if r.archiveAcked == nil {
 		r.archiveAcked = make(map[string]uint64)
 	}
+	if existing, ok := r.archiveAcked[jobID]; ok && existing != admissionID && !admissionNewerThan(admissionID, existing) {
+		return
+	}
 	r.archiveAcked[jobID] = admissionID
 }
 

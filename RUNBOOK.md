@@ -246,3 +246,4 @@ still caught.
 2026-12-14 23:40 WIB — [fix] — legacy open-review eval entries now dedupe through exact zero and earlier admission IDs without fuzzy content matching — result: unit, vet, and focused race validation passed.
 2026-12-14 23:58 WIB — [fix] — derived legacy admissions no longer trigger sequential legacy ID scans, and live intentional eviction now acknowledges terminal archive skips — result: unit, vet, and focused race validation passed.
 2026-12-15 00:23 WIB — [fix] — recorder comparator-concurrency regression test now uses a scheduling-tolerant deadline — result: repeated focused test and vet passed.
+2026-12-15 00:32 WIB — [fix] — archive acknowledgements are monotonic so delayed callbacks or startup recovery cannot overwrite a newer admission acknowledgement — result: unit, vet, and focused race validation passed.
