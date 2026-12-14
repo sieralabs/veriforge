@@ -1032,7 +1032,14 @@ func TestMissedLegacyLookupFallsBackAcrossRecordingJobs(t *testing.T) {
 	if err := datasetStore.Put(legacy); err != nil {
 		t.Fatal(err)
 	}
-	svc := &missedService{evalStore: datasetStore, clock: func() time.Time { return time.Now().UTC() }}
+	crossJobRecorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeOpenRecordingAtomic(filepath.Join(crossJobRecorder.dir, jobA+".json"), recordA); err != nil {
+		t.Fatal(err)
+	}
+	svc := &missedService{recorder: crossJobRecorder, evalStore: datasetStore, clock: func() time.Time { return time.Now().UTC() }}
 	recordB := recordFor(jobB)
 	gotID, found, legacyErr := svc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0])
 	if legacyErr != nil {

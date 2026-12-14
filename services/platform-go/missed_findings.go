@@ -1421,43 +1421,27 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 		return "", false, nil
 	}
 	event := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}
+	// Same-job fast path: a legacy entry for this recording was written
+	// under this recording's own admission ID (sequential or derived,
+	// both stored on the record), so one exact recompute suffices.
 	report := headReport{jobID: record.JobID, admissionID: record.AdmissionID}
-	if admissionIDInDerivedRange(record.AdmissionID) {
-		if id := legacyOpenReviewEntryID(event, report, raw.CommitSHA); s.evalStore.Exists(id) {
-			return id, true, nil
-		}
+	if id := legacyOpenReviewEntryID(event, report, raw.CommitSHA); s.evalStore.Exists(id) {
+		return id, true, nil
 	}
-	upper := uint64(0)
-	if s.recorder != nil && s.recorder.orchestrator != nil {
-		upper = s.recorder.orchestrator.admissionUpperBound()
-	}
-	upper = sequentialLegacyAdmissionUpper(record.AdmissionID, upper)
-	for admissionID := uint64(0); ; admissionID++ {
-		id := legacyOpenReviewEntryIDForAdmission(event, report, raw.CommitSHA, admissionID)
-		if s.evalStore.Exists(id) {
-			return id, true, nil
-		}
-		if admissionID == upper {
-			break
-		}
-	}
-	// Cross-job fallback: a legacy entry written under an earlier
-	// recording job of the same PR and head encodes that job's ID, which
-	// this record does not know. Text and location alone never prove
-	// comment identity (distinct GitHub comments can share both), so an
-	// entry found by provenance fields is adopted only when its own ID
-	// recomputes exactly for this comment ID under the source job named
-	// in its stored report, over the admission range or the missed-
-	// finding export identity.
+	// Cross-job fallback bounded by the retained entries: a legacy entry
+	// written under an earlier recording job of the same PR and head
+	// encodes that job's ID, which this record does not know. Text and
+	// location alone never prove comment identity (distinct GitHub
+	// comments can share both), so an entry found by provenance fields
+	// is adopted only when its own ID recomputes exactly for this
+	// comment ID under the source job named in its stored report (via
+	// the source recording's admission) or the missed-finding export
+	// identity. Lookup cost follows the retained entries, not the
+	// lifetime admission count.
 	listed, err := s.evalStore.List()
 	if err != nil {
 		return "", false, err
 	}
-	upperBound := upper
-	if s.recorder != nil && s.recorder.orchestrator != nil {
-		upperBound = s.recorder.orchestrator.admissionUpperBound()
-	}
-	upperBound = sequentialLegacyAdmissionUpper(record.AdmissionID, upperBound)
 	for _, entry := range listed.Entries {
 		if entry.Repository != record.Repository || entry.CommitSHA != raw.CommitSHA || entry.Kind != eval.KindFalseNegative {
 			continue
@@ -1479,22 +1463,17 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 		if entry.Origin == missedExportOrigin && eval.EntryID(record.Repository, raw.CommitSHA+"\x00"+sourceJob, raw.Path, raw.Line, raw.ID, raw.Author) == entry.ID {
 			return entry.ID, true, nil
 		}
-		sourceEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}
-		if s.recorder != nil {
-			if sourceRecord, exists, snapshotErr := s.recorder.snapshot(sourceJob); snapshotErr == nil && exists {
-				sourceReport := headReport{jobID: sourceJob, admissionID: sourceRecord.AdmissionID}
-				if legacyOpenReviewEntryID(sourceEvent, sourceReport, raw.CommitSHA) == entry.ID {
-					return entry.ID, true, nil
-				}
-			}
+		if s.recorder == nil {
+			continue
 		}
-		for admissionID := uint64(0); ; admissionID++ {
-			if legacyOpenReviewEntryIDForAdmission(sourceEvent, headReport{jobID: sourceJob}, raw.CommitSHA, admissionID) == entry.ID {
-				return entry.ID, true, nil
-			}
-			if admissionID == upperBound {
-				break
-			}
+		sourceRecord, exists, snapshotErr := s.recorder.snapshot(sourceJob)
+		if snapshotErr != nil || !exists {
+			continue
+		}
+		sourceEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}
+		sourceReport := headReport{jobID: sourceJob, admissionID: sourceRecord.AdmissionID}
+		if legacyOpenReviewEntryID(sourceEvent, sourceReport, raw.CommitSHA) == entry.ID {
+			return entry.ID, true, nil
 		}
 	}
 	// No further adoption: without the source recording a derived

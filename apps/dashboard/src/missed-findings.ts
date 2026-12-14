@@ -274,16 +274,17 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             paint()
           })
           .catch((error: unknown) => {
-            const stillSelected = state.comparison.job_id === actionJobId || state.comparison.items.some((entry) => entry.id === item.id)
-            if (renderGeneration === getGeneration() && stillSelected) {
-              state.actionErrors.set(`${state.comparison.job_id}|${actionKey}`, error instanceof Error ? error.message : 'The action could not be completed.')
+            if (renderGeneration === getGeneration() && state.comparison.job_id === actionJobId) {
+              state.actionErrors.set(errorKey, error instanceof Error ? error.message : 'The action could not be completed.')
               paint()
             }
           })
           .finally(() => {
             state.pendingActions.delete(actionKey)
-            if (renderGeneration === getGeneration()) void rerender()
-            else redraw()
+            if (renderGeneration === getGeneration()) {
+              paint()
+              void rerender()
+            } else redraw()
           })
       })
       return btn
