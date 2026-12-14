@@ -160,11 +160,11 @@ func missedFilesMatch(findingPaths, commentPaths []string, findingPath, commentP
 		}
 		return count
 	}
+	// Only a bare finding path resolves against qualified comment paths.
+	// Comment paths come from GitHub in repository-relative form, so a
+	// bare comment path names the root file and never resolves by suffix.
 	if !strings.Contains(findingPath, "/") && strings.Contains(commentPath, "/") {
 		return strings.HasSuffix(commentPath, "/"+findingPath) && countMatches(commentPaths, findingPath) == 1
-	}
-	if !strings.Contains(commentPath, "/") && strings.Contains(findingPath, "/") {
-		return strings.HasSuffix(findingPath, "/"+commentPath) && countMatches(findingPaths, commentPath) == 1
 	}
 	return false
 }
@@ -392,10 +392,24 @@ func missedComparisonComplete(record openReviewRecording) bool {
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" || record.ComparatorFetch.Truncated || !comparatorCollectionFinished(record.ComparatorFetch) {
 		return false
 	}
+	hasBudgetWarning := false
+	hasIntactWarning := false
 	for _, warning := range record.Warnings {
-		if warning == openRecordingFindingsTruncatedWarning {
+		switch warning {
+		case openRecordingFindingsTruncatedWarning:
 			return false
+		case openRecordingBudgetWarning:
+			hasBudgetWarning = true
+		case openRecordingFindingsIntactWarning:
+			hasIntactWarning = true
 		}
+	}
+	// Recordings written before the findings markers existed carry only
+	// the general budget warning; whether their findings survived the
+	// trim is unknown, so they cannot report complete. New-writer
+	// recordings that trimmed only contents carry the intact marker.
+	if hasBudgetWarning && !hasIntactWarning {
+		return false
 	}
 	return true
 }
@@ -790,7 +804,20 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 		return missedComparison{}, err
 	}
 	findings := gitNumberedFindings(record.Findings, record.Contents)
-	return buildMissedComparison(record, findings, adjudications, s.clock().UTC()), nil
+	comparison := buildMissedComparison(record, findings, adjudications, s.clock().UTC())
+	// The adjudication marker is persisted before its entry is created so
+	// a crashed attempt can recover the same identity. Until that entry
+	// exists, do not present the candidate as exported: an absent entry
+	// behind a visible badge would disable the retry path in the
+	// dashboard. The marker itself stays in the store for recovery.
+	if s.evalStore != nil {
+		for i := range comparison.Items {
+			if entryID := comparison.Items[i].ExportedEntryID; entryID != "" && !s.evalStore.Exists(entryID) {
+				comparison.Items[i].ExportedEntryID = ""
+			}
+		}
+	}
+	return comparison, nil
 }
 
 // jobForPullRequest resolves the newest recording for a repository pull
@@ -849,7 +876,15 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 		}
 		scanned++
 		record, exists, snapshotErr := s.recorder.snapshot(item.jobID)
-		if snapshotErr != nil || !exists {
+		if snapshotErr != nil {
+			// An unreadable candidate could be the newest review for
+			// this PR; report the search incomplete instead of silently
+			// serving an older job or a false not-found. Entries that
+			// simply disappeared during the scan still skip.
+			incomplete = true
+			continue
+		}
+		if !exists {
 			continue
 		}
 		if record.Repository != repository || record.PullRequest == nil || *record.PullRequest != pullRequest {
@@ -1107,6 +1142,15 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
 				return
 			}
+			// The entry file may have been linked by an attempt whose
+			// dataset directory sync failed; sync it before reporting
+			// the export complete so a crash cannot lose the entry
+			// while the marker still claims it exists.
+			if err := s.evalStore.Confirm(); err != nil {
+				log.Printf("veriforge platform: could not confirm dataset durability for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
+				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+				return
+			}
 			setMissedNoStore(w)
 			writeJSON(w, http.StatusOK, map[string]string{"item_id": item.ID, "entry_id": item.ExportedEntryID, "status": "already_exported"})
 			return
@@ -1143,6 +1187,9 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			if markerID != "" {
 				if s.evalStore.Exists(markerID) {
 					if err := s.store.Confirm(); err != nil {
+						return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+					}
+					if err := s.evalStore.Confirm(); err != nil {
 						return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 					}
 					responseEntryID = markerID
@@ -1270,9 +1317,40 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 			return id, true
 		}
 		if admissionID == upper {
-			return "", false
+			break
 		}
 	}
+	// Cross-job fallback: a legacy entry written under an earlier
+	// recording job of the same PR and head encodes that job's ID, which
+	// this record does not know. Match stored comment provenance exactly
+	// (repository, head, file, line, author, and text) over legacy-origin
+	// false-negative entries, and accept the match only when exactly one
+	// entry qualifies, so identical duplicate comments stay distinct.
+	listed, err := s.evalStore.List()
+	if err != nil {
+		return "", false
+	}
+	match := ""
+	for _, entry := range listed.Entries {
+		if entry.Repository != record.Repository || entry.CommitSHA != raw.CommitSHA || entry.Kind != eval.KindFalseNegative {
+			continue
+		}
+		if entry.Origin != "open-review" && entry.Origin != missedExportOrigin {
+			continue
+		}
+		comparator := entry.ComparatorFinding
+		if comparator.Author != raw.Author || comparator.File != raw.Path || comparator.Line != raw.Line || comparator.Text != raw.Body {
+			continue
+		}
+		if match != "" && match != entry.ID {
+			return "", false
+		}
+		match = entry.ID
+	}
+	if match != "" {
+		return match, true
+	}
+	return "", false
 }
 
 // confirmExistingEntry promotes a pre-existing candidate entry with the

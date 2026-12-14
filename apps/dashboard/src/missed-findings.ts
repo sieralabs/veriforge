@@ -400,6 +400,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     const tenant = tenantInput.value.trim() || 'open'
     state.auth = { token, tenant }
     if (!token) {
+      state.busy = false
       state.live = false
       state.comparison = demoMissedComparison
       state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'

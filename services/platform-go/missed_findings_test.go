@@ -105,11 +105,21 @@ func TestMissedMatchingUnmatchedBothSides(t *testing.T) {
 
 func TestMissedMatchingPathNormalization(t *testing.T) {
 	comparison := missedTestComparison(
-		[]ReviewFinding{{Severity: "high", File: "./cmd//main.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
-		[]openComparatorComment{{ID: 6, Author: codeRabbitAuthor, Path: "main.go", Line: 11, Body: "The error return value is unchecked and ignored"}},
+		[]ReviewFinding{{Severity: "high", File: "main.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
+		[]openComparatorComment{{ID: 6, Author: codeRabbitAuthor, Path: "./cmd//main.go", Line: 11, Body: "The error return value is unchecked and ignored"}},
 	)
 	if missedClassifications(comparison)[missedMatched] != 1 {
-		t.Fatalf("normalized paths did not match: %#v", comparison.Items)
+		t.Fatalf("bare finding path did not resolve to the normalized comment path: %#v", comparison.Items)
+	}
+	// Comment paths are repository-relative and authoritative: a bare
+	// comment path names the root file and never suffix-matches a
+	// qualified finding path.
+	rootComment := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "cmd/main.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
+		[]openComparatorComment{{ID: 61, Author: codeRabbitAuthor, Path: "main.go", Line: 11, Body: "The error return value is unchecked and ignored"}},
+	)
+	if missedClassifications(rootComment)[missedMatched] != 0 {
+		t.Fatalf("root comment path suffix-matched a qualified finding: %#v", rootComment.Items)
 	}
 }
 
@@ -620,11 +630,11 @@ func TestMissedMatchingDistinctRepoPathsDoNotMatchBySuffix(t *testing.T) {
 		t.Fatalf("ambiguous basename matched: %#v", ambiguous.Items)
 	}
 	unique := missedTestComparison(
-		[]ReviewFinding{{Severity: "high", File: "vendor/src/auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
-		[]openComparatorComment{{ID: 23, Author: codeRabbitAuthor, Path: "auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"}},
+		[]ReviewFinding{{Severity: "high", File: "auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
+		[]openComparatorComment{{ID: 23, Author: codeRabbitAuthor, Path: "vendor/src/auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"}},
 	)
 	if missedClassifications(unique)[missedMatched] != 1 {
-		t.Fatalf("unique basename did not match: %#v", unique.Items)
+		t.Fatalf("unique bare finding basename did not match: %#v", unique.Items)
 	}
 	bareAmbiguous := missedTestComparison(
 		[]ReviewFinding{{Severity: "high", File: "auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
@@ -682,6 +692,16 @@ func TestMissedComparisonMarksIncompleteInputs(t *testing.T) {
 	inputTrimmed.Truncated = true
 	if got := buildMissedComparison(inputTrimmed, nil, nil, now); !got.Complete {
 		t.Fatalf("input-only truncated recording marked incomplete: %#v", got)
+	}
+	legacyBudget := base
+	legacyBudget.Warnings = []string{openRecordingBudgetWarning}
+	if got := buildMissedComparison(legacyBudget, nil, nil, now); got.Complete {
+		t.Fatalf("legacy budget-trimmed recording without findings markers marked complete: %#v", got)
+	}
+	intactBudget := base
+	intactBudget.Warnings = []string{openRecordingBudgetWarning, openRecordingFindingsIntactWarning}
+	if got := buildMissedComparison(intactBudget, nil, nil, now); !got.Complete {
+		t.Fatalf("budget-trimmed recording with intact findings marked incomplete: %#v", got)
 	}
 }
 
@@ -875,5 +895,131 @@ func TestMissedExportRecoversAcrossRecordingJobs(t *testing.T) {
 	}
 	if count, err := store.Count(); err != nil || count != 1 {
 		t.Fatalf("dataset count after cross-job export = %d err=%v, want exactly 1", count, err)
+	}
+}
+
+func TestMissedPRSubmittedLookupReportsUnreadableRecording(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobID := "open-" + strings.Repeat("3", 24)
+	if err := os.WriteFile(filepath.Join(dir, jobID+".json"), []byte("not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	svc := &missedService{recorder: recorder}
+	gotJob, ok, limited, err := svc.jobForPullRequest("org/repo", 58)
+	if err != nil || ok || !limited || gotJob != "" {
+		t.Fatalf("unreadable PR lookup = (%q, %v, %v, %v), want an incomplete search instead of not-found", gotJob, ok, limited, err)
+	}
+}
+
+func TestMissedComparisonHidesMissingExportedEntry(t *testing.T) {
+	recordingDir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(recordingDir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobID := "open-" + strings.Repeat("4", 24)
+	headSHA := strings.Repeat("d", 40)
+	prNumber := 58
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted, Repository: "org/repo",
+		PullRequest: &prNumber, CommitSHA: headSHA, Mode: "review", ModelStatus: "reviewed", FilesReviewed: 1,
+		Contents:        []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}},
+		Findings:        []ReviewFinding{},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+		ComparatorComments: []openComparatorComment{
+			{ID: 55, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+		},
+		SubmittedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	}
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	store, err := newMissedStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.update(missedStoreKey(record.Repository, record.PullRequest, record.JobID), func(items map[string]missedAdjudication) {
+		items["coderabbit-55"] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), ExportedEntryID: "vb-0000000000000000"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	datasetStore, err := eval.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &missedService{recorder: recorder, store: store, evalStore: datasetStore, clock: func() time.Time { return time.Now().UTC() }}
+	comparison, _, exists, err := svc.comparisonForJob(jobID)
+	if err != nil || !exists {
+		t.Fatalf("comparison: exists=%v err=%v", exists, err)
+	}
+	item, found := findMissedItem(comparison, "coderabbit-55")
+	if !found {
+		t.Fatal("candidate missing")
+	}
+	if item.ExportedEntryID != "" {
+		t.Fatalf("missing entry presented as exported: %#v", item)
+	}
+	adjudications, err := store.load(missedStoreKey(record.Repository, record.PullRequest, record.JobID))
+	if err != nil || adjudications["coderabbit-55"].ExportedEntryID != "vb-0000000000000000" {
+		t.Fatalf("recovery marker lost: %v %#v", err, adjudications)
+	}
+}
+
+func TestMissedLegacyLookupFallsBackAcrossRecordingJobs(t *testing.T) {
+	datasetDir := t.TempDir()
+	headSHA := strings.Repeat("e", 40)
+	prNumber := 58
+	contentLines := make([]string, 0, 50)
+	for i := 1; i <= 50; i++ {
+		contentLines = append(contentLines, fmt.Sprintf("line %d content", i))
+	}
+	recordFor := func(jobID string) openReviewRecording {
+		return openReviewRecording{
+			Version: openRecordingVersion, JobID: jobID, AdmissionID: 7, Status: StateCompleted, Repository: "org/repo",
+			PullRequest: &prNumber, CommitSHA: headSHA, Mode: "review", ModelStatus: "reviewed", FilesReviewed: 1,
+			Contents:        []ReviewContentItem{{Path: "main.go", Content: strings.Join(contentLines, "\n") + "\n"}},
+			Findings:        []ReviewFinding{},
+			ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+			ComparatorComments: []openComparatorComment{
+				{ID: 77, Author: codeRabbitAuthor, Path: "main.go", Line: 40, Side: "RIGHT", Body: "Race condition between the check and the later use", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+			},
+			SubmittedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		}
+	}
+	jobA := "open-" + strings.Repeat("a", 24)
+	jobB := "open-" + strings.Repeat("b", 24)
+	recordA := recordFor(jobA)
+	builder := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	comparisonA := buildMissedComparison(recordA, recordA.Findings, nil, time.Now().UTC())
+	itemA, ok := findMissedItem(comparisonA, "coderabbit-77")
+	if !ok {
+		t.Fatal("candidate missing")
+	}
+	legacy, err := builder.buildExportEntry(recordA, itemA, "seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy.Status = eval.StatusCandidate
+	legacy.ConfirmedAt = nil
+	legacy.ConfirmedBy = ""
+	legacy.Origin = "open-review"
+	legacyEvent := githubCommentEvent{Repository: recordA.Repository, HeadSHA: headSHA, Path: "main.go", Line: 40, CommentID: 77, Author: codeRabbitAuthor}
+	legacy.ID = legacyOpenReviewEntryIDForAdmission(legacyEvent, headReport{jobID: jobA, admissionID: 7}, headSHA, 7)
+	datasetStore, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := datasetStore.Put(legacy); err != nil {
+		t.Fatal(err)
+	}
+	svc := &missedService{evalStore: datasetStore, clock: func() time.Time { return time.Now().UTC() }}
+	recordB := recordFor(jobB)
+	gotID, found := svc.findLegacyExportEntryID(recordB, recordB.ComparatorComments[0])
+	if !found || gotID != legacy.ID {
+		t.Fatalf("cross-job legacy lookup = (%q, %v), want the job A entry %s", gotID, found, legacy.ID)
 	}
 }

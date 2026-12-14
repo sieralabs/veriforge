@@ -2268,6 +2268,18 @@ func TestFitOpenReviewRecordDropsComparatorCommentsBeforeFindings(t *testing.T) 
 			t.Fatalf("findings-truncated warning present although findings were intact: %#v", record.Warnings)
 		}
 	}
+	foundIntactWarning := false
+	for _, warning := range record.Warnings {
+		if warning == openRecordingFindingsIntactWarning {
+			foundIntactWarning = true
+		}
+	}
+	if !foundIntactWarning {
+		t.Fatalf("findings-intact warning missing although only comments were trimmed: %#v", record.Warnings)
+	}
+	if !openReviewRecordFits(record) {
+		t.Fatal("recording with markers exceeds its encoded budget")
+	}
 	if len(record.ComparatorComments) == 4500 || !record.ComparatorFetch.Truncated {
 		t.Fatalf("comparator comments were not shortened first: count=%d truncated=%v", len(record.ComparatorComments), record.ComparatorFetch.Truncated)
 	}
