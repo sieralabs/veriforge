@@ -208,6 +208,11 @@ still caught.
 2026-12-14 07:40 WIB — [review-fix] — open review recording recovery now preserves completed evidence after lifecycle eviction, bounds comparator write retries, and fits recordings without sacrificing primary evidence — Go race and contract validation passed.
 2026-12-14 07:42 WIB — [review-fix] — comparator GitHub fetches now run outside recorder stripes so unrelated terminal writes remain nonblocking — Go race validation passed.
 2026-12-14 07:43 WIB — [stack] — SDK and MCP PR absorbed recording evidence, bounded retry, and nonblocking comparator fixes — Go race, contract, SDK, and workspace build validation passed.
-||||||| 43ac471
 2026-12-14 07:47 WIB — [review-fix] — open review excerpts now clip aggregate budgets only at line boundaries, duplicate comparator fetches are coordinated per admission, and eviction markers are fsynced before deletion — Go race and contract validation passed.
 2026-12-14 07:48 WIB — [stack] — SDK and MCP PR absorbed comparator coordination, line-boundary clipping, and durable eviction fixes — Go race, contract, SDK, and workspace build validation passed.
+2026-12-14 07:50 WIB — [review-fix] — whitespace-only raw files now remain reviewable unless truncation itself removed every source line — Go race and contract validation passed.
+2026-12-14 07:54 WIB — [review-fix] — open diff reconstruction now skips out-of-window sparse patches under a bounded work budget and retained-byte accounting includes warning metadata — Go race and contract validation passed.
+2026-12-14 07:55 WIB — [stack] — public review page PR absorbed sparse-reconstruction and retained-warning accounting fixes — Go race, contract, and dashboard validation passed.
+2026-12-14 07:56 WIB — [review-fix] — mixed sparse hunks now mark excerpts truncated when out-of-window changes are omitted — Go race validation passed.
+2026-12-14 07:57 WIB — [stack] — public review page PR absorbed mixed sparse-hunk truncation reporting — Go race, contract, and dashboard validation passed.
+2026-12-14 07:58 WIB — [stack] — open review recording PR absorbed sparse-reconstruction, warning-accounting, and mixed-hunk truncation fixes — Go race and contract validation passed.

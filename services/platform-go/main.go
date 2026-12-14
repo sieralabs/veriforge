@@ -476,7 +476,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		_ = existing
 		return ReviewResult{}, false, errors.New("job_id already exists")
 	}
-	if err := o.admissionCapacityLocked(tenant, job); err != nil {
+	if err := o.admissionCapacityLocked(tenant, job, openInput); err != nil {
 		return ReviewResult{}, false, err
 	}
 	if reserve != nil {
@@ -490,7 +490,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	o.nextAdmission++
 	r.updatedAt = admittedAt
 	o.jobs[storageID] = r
-	o.retainedContentBytes += reviewJobRetainedBytes(job)
+	o.retainedContentBytes += reviewJobRetainedBytes(job, r.openInput)
 	if tenant != "" {
 		o.owners[storageID] = tenant
 	}
@@ -980,7 +980,7 @@ func (o *Orchestrator) delete(jobID string) {
 		o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
 	}
 	if r, ok := o.jobs[jobID]; ok {
-		o.retainedContentBytes -= reviewJobRetainedBytes(r.job)
+		o.retainedContentBytes -= reviewJobRetainedBytes(r.job, r.openInput)
 	}
 	delete(o.jobs, jobID)
 	delete(o.owners, jobID)

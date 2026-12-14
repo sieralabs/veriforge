@@ -23,6 +23,8 @@ import (
 	"unicode/utf8"
 )
 
+const maxOpenDiffReconstructionLines = maxReviewTotalContentChars * 2
+
 const (
 	maxOpenRateLimiterIPs      = 10000
 	openReviewPrepareTimeout   = 90 * time.Second
@@ -756,12 +758,26 @@ func parseUnifiedDiff(diff string) []diffFile {
 }
 
 func postimageContent(file diffFile) string {
-	if file.deleted || file.binary {
-		return ""
+	content, _, _ := postimageContentWithinLineBudget(file, maxReviewContentChars)
+	return content
+}
+
+func hunkWithinReconstructionWindow(hunk openDiffHunk) bool {
+	return hunk.newStart <= maxReviewContentChars
+}
+
+func postimageContentWithinLineBudget(file diffFile, maxLines int) (string, int, bool) {
+	if file.deleted || file.binary || maxLines <= 0 {
+		return "", 0, false
 	}
 	lines := make(map[int]string)
 	maxLine := 0
+	skippedOutOfWindow := false
 	for _, hunk := range file.hunks {
+		if !hunkWithinReconstructionWindow(hunk) {
+			skippedOutOfWindow = true
+			continue
+		}
 		lineNumber := hunk.newStart
 		for _, line := range hunk.lines {
 			switch {
@@ -783,17 +799,16 @@ func postimageContent(file diffFile) string {
 		}
 	}
 	if maxLine == 0 {
-		return ""
+		return "", 0, false
 	}
+	availableLines := maxLine - 1
+	limit := min(availableLines, maxLines, maxReviewContentChars)
 	var builder strings.Builder
-	for lineNumber := 1; lineNumber < maxLine; lineNumber++ {
+	for lineNumber := 1; lineNumber <= limit; lineNumber++ {
 		builder.WriteString(lines[lineNumber])
 		builder.WriteByte('\n')
-		if lineNumber > maxReviewContentChars {
-			break
-		}
 	}
-	return builder.String()
+	return builder.String(), limit, skippedOutOfWindow || availableLines > limit
 }
 
 type reconstructedDiffContents struct {
@@ -809,6 +824,8 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 	truncated := false
 	truncatedPaths := make(map[string]bool)
 	total := 0
+	reconstructionLinesRemaining := maxOpenDiffReconstructionLines
+	reconstructionBudgetWarned := false
 	for _, file := range files {
 		if len(contents) >= maxReviewContents {
 			truncated = true
@@ -818,11 +835,34 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		if file.deleted || file.binary || !validGitHubFilePath(path) {
 			continue
 		}
-		content := postimageContent(file)
+		if reconstructionLinesRemaining <= 0 {
+			truncated = true
+			if !reconstructionBudgetWarned {
+				warnings = append(warnings, "omitted remaining diff excerpts because reconstruction work exceeded the review limits")
+				reconstructionBudgetWarned = true
+			}
+			break
+		}
+		if len(file.hunks) > 0 {
+			withinWindow := false
+			for _, hunk := range file.hunks {
+				if hunkWithinReconstructionWindow(hunk) {
+					withinWindow = true
+					break
+				}
+			}
+			if !withinWindow {
+				truncated = true
+				warnings = append(warnings, "omitted diff excerpt for "+path+" because truncation removed every source line")
+				continue
+			}
+		}
+		content, reconstructionLines, lineTruncated := postimageContentWithinLineBudget(file, reconstructionLinesRemaining)
+		reconstructionLinesRemaining -= reconstructionLines
 		if content == "" {
 			continue
 		}
-		fileTruncated := false
+		fileTruncated := lineTruncated
 		if utf8.RuneCountInString(content) > maxReviewContentChars {
 			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
 			fileTruncated = true
@@ -978,10 +1018,12 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 			}
 		}
 		contentChars := utf8.RuneCountInString(content)
+		contentTruncated := false
 		if contentChars > maxReviewContentChars {
 			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
 			contentChars = utf8.RuneCountInString(content)
 			truncated = true
+			contentTruncated = true
 		}
 		if total+contentChars > maxReviewTotalContentChars {
 			remaining := maxReviewTotalContentChars - total
@@ -992,6 +1034,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 			content = clipRunesAtLineBoundary(content, remaining)
 			contentChars = utf8.RuneCountInString(content)
 			truncated = true
+			contentTruncated = true
 		}
 		hasSourceLine := false
 		for _, line := range strings.Split(content, "\n") {
@@ -1000,7 +1043,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 				break
 			}
 		}
-		if !hasSourceLine {
+		if contentTruncated && !hasSourceLine {
 			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
 			truncated = true
 			continue

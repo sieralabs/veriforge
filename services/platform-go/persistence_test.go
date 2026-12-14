@@ -1717,3 +1717,18 @@ func TestPersistentSchemaTwoMigrationDoesNotRemoveSnapshotNamedLikeLegacySidecar
 		t.Fatalf("other store job missing after schema-2 migration: %#v, ok=%v", result, ok)
 	}
 }
+
+func TestRetainedContentCapacityIncludesOpenWarnings(t *testing.T) {
+	job := testJob()
+	metadata := &openReviewJobMetadata{Warnings: []string{strings.Repeat("w", 128)}}
+	base := reviewJobRetainedBytes(job, nil)
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = base + 127
+	if err := o.admissionCapacityLocked("tenant", job, metadata); err == nil {
+		t.Fatal("warning-heavy admission was not counted against retained content capacity")
+	}
+	o.maxRetainedContentBytes = base + 128
+	if err := o.admissionCapacityLocked("tenant", job, metadata); err != nil {
+		t.Fatalf("warning-sized admission was rejected within capacity: %v", err)
+	}
+}

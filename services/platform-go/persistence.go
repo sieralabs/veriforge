@@ -782,7 +782,7 @@ func (o *Orchestrator) evictableMemoryRecord(r *reviewRecord) bool {
 
 func (o *Orchestrator) removeRecordLocked(id string, r *reviewRecord) {
 	o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
-	o.retainedContentBytes -= reviewJobRetainedBytes(r.job)
+	o.retainedContentBytes -= reviewJobRetainedBytes(r.job, r.openInput)
 	delete(o.jobs, id)
 	delete(o.owners, id)
 	for key, mappedID := range o.idempotency {
@@ -863,7 +863,7 @@ func (o *Orchestrator) publicOpenReviewCountLocked() int {
 	return count
 }
 
-func reviewJobRetainedBytes(job ReviewJob) int64 {
+func reviewJobRetainedBytes(job ReviewJob, openInput *openReviewJobMetadata) int64 {
 	total := int64(len(job.JobID) + len(job.Repository) + len(job.CommitSHA) + len(job.Mode))
 	for _, file := range job.Files {
 		total += int64(len(file))
@@ -871,13 +871,18 @@ func reviewJobRetainedBytes(job ReviewJob) int64 {
 	for _, item := range job.Contents {
 		total += int64(len(item.Path) + len(item.Content))
 	}
+	if openInput != nil {
+		for _, warning := range openInput.Warnings {
+			total += int64(len(warning))
+		}
+	}
 	return total
 }
 
 func (o *Orchestrator) recomputeRetainedContentBytesLocked() {
 	var total int64
 	for _, r := range o.jobs {
-		total += reviewJobRetainedBytes(r.job)
+		total += reviewJobRetainedBytes(r.job, r.openInput)
 	}
 	o.retainedContentBytes = total
 }
@@ -896,7 +901,7 @@ func openReservedAuthenticatedContentBytes(limit int64) int64 {
 	return reserved
 }
 
-func (o *Orchestrator) contentCapacityExceededLocked(job ReviewJob, publicAdmission bool) bool {
+func (o *Orchestrator) contentCapacityExceededLocked(job ReviewJob, openInput *openReviewJobMetadata, publicAdmission bool) bool {
 	limit := o.maxRetainedContentBytes
 	if limit < 1 {
 		limit = defaultMaxRetainedContentBytes
@@ -904,10 +909,10 @@ func (o *Orchestrator) contentCapacityExceededLocked(job ReviewJob, publicAdmiss
 	if publicAdmission {
 		limit -= openReservedAuthenticatedContentBytes(limit)
 	}
-	return o.retainedContentBytes+reviewJobRetainedBytes(job) > limit
+	return o.retainedContentBytes+reviewJobRetainedBytes(job, openInput) > limit
 }
 
-func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob) error {
+func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob, openInput *openReviewJobMetadata) error {
 	totalLimit := o.memoryMaxJobs
 	if o.store != nil {
 		totalLimit = o.store.options.MaxJobs
@@ -915,12 +920,12 @@ func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob) err
 	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(job.JobID, openReviewJobPrefix)
 	if !publicAdmission {
 		if o.store != nil {
-			if len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, publicAdmission) {
+			if len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
 				return errLifecycleCapacity
 			}
 			return nil
 		}
-		for len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, publicAdmission) {
+		for len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
 			if !o.evictOldestTerminalLocked(false) {
 				return errLifecycleCapacity
 			}
@@ -929,7 +934,7 @@ func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob) err
 	}
 	publicLimit := totalLimit - openReservedAuthenticatedJobs(totalLimit)
 	if o.store != nil {
-		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit || o.contentCapacityExceededLocked(job, publicAdmission) {
+		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
 			return errLifecycleCapacity
 		}
 		return nil
@@ -939,7 +944,7 @@ func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob) err
 			return errLifecycleCapacity
 		}
 	}
-	for o.contentCapacityExceededLocked(job, publicAdmission) {
+	for o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
 		if !o.evictOldestTerminalLocked(true) {
 			return errLifecycleCapacity
 		}

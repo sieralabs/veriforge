@@ -1105,3 +1105,62 @@ func TestClipRunesAtLineBoundaryOmitsPartialLines(t *testing.T) {
 		t.Fatalf("complete final line was not preserved: %q", got)
 	}
 }
+
+func TestPullInputPreservesWhitespaceOnlyRawFile(t *testing.T) {
+	sha := strings.Repeat("4", 40)
+	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(request.URL.Path, "/info/refs"):
+			return openTestResponse(openTestRefs(sha, 8)), nil
+		case strings.HasSuffix(request.URL.Path, ".diff"):
+			return openTestResponse("--- a/ws.txt\n+++ b/ws.txt\n@@ -1 +1 @@\n- \n+  \n"), nil
+		case strings.Contains(request.URL.Host, "raw.githubusercontent.com"):
+			return openTestResponse("  \n\t\n"), nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+		}
+	})}}
+	input, err := client.inputFromPullRequest(t.Context(), openPullRequest{Owner: "o", Repo: "r", Full: "o/r", Number: 8, URL: "https://github.com/o/r/pull/8"}, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.contents) != 1 || input.contents[0].Content != "  \n\t\n" {
+		t.Fatalf("whitespace-only raw file was not preserved: %#v", input.contents)
+	}
+}
+
+func TestDiffContentsRejectsOutOfWindowSparsePatches(t *testing.T) {
+	var builder strings.Builder
+	for i := 0; i < 100; i++ {
+		fmt.Fprintf(&builder, "--- a/f%d.go\n+++ b/f%d.go\n@@ -0,0 +999999999,1 @@\n+x\n", i, i)
+	}
+	contents, warnings, truncated := diffContents(parseUnifiedDiff(builder.String()))
+	if len(contents) != 0 || !truncated {
+		t.Fatalf("out-of-window sparse patches were not omitted: contents=%d truncated=%v", len(contents), truncated)
+	}
+	if len(warnings) < 100 {
+		t.Fatalf("out-of-window omission warnings missing: %#v", warnings)
+	}
+}
+
+func TestDiffContentsBoundsAggregateReconstructionWork(t *testing.T) {
+	var builder strings.Builder
+	for i := 0; i < 8; i++ {
+		fmt.Fprintf(&builder, "--- a/f%d.go\n+++ b/f%d.go\n@@ -0,0 +45000,1 @@\n+x\n", i, i)
+	}
+	_, warnings, truncated := diffContents(parseUnifiedDiff(builder.String()))
+	if !truncated || !strings.Contains(strings.Join(warnings, "\n"), "reconstruction work exceeded") {
+		t.Fatalf("aggregate reconstruction budget was not enforced: truncated=%v warnings=%#v", truncated, warnings)
+	}
+}
+
+func TestDiffContentsMarksMixedOutOfWindowPatchTruncated(t *testing.T) {
+	diff := "--- a/mixed.go\n+++ b/mixed.go\n@@ -0,0 +1 @@\n+early\n@@ -0,0 +999999999,1 @@\n+late\n"
+	contents, warnings, truncated := diffContents(parseUnifiedDiff(diff))
+	if len(contents) != 1 || !truncated {
+		t.Fatalf("mixed out-of-window patch was not marked truncated: contents=%#v truncated=%v", contents, truncated)
+	}
+	if len(warnings) == 0 {
+		t.Fatal("mixed out-of-window truncation warning missing")
+	}
+}
