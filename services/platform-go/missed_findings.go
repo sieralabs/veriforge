@@ -90,6 +90,8 @@ type missedItem struct {
 	VeriforgeFinding  *ReviewFinding       `json:"veriforge_finding,omitempty"`
 	CodeRabbitComment *missedCodeRabbitRef `json:"coderabbit_comment,omitempty"`
 	ExportedEntryID   string               `json:"exported_entry_id,omitempty"`
+	ExportEligible    bool                 `json:"export_eligible,omitempty"`
+	ExportReason      string               `json:"export_reason,omitempty"`
 	AdjudicatedBy     string               `json:"adjudicated_by,omitempty"`
 	AdjudicatedAt     *time.Time           `json:"adjudicated_at,omitempty"`
 }
@@ -477,6 +479,28 @@ func missedComparisonComplete(record openReviewRecording) bool {
 	return missedFindingsIntact(record)
 }
 
+// missedExportBlockReason reports why a candidate cannot be exported
+// from this recording, or "" when it can. It mirrors the buildExportEntry
+// gates that are knowable from the recording alone.
+func missedExportBlockReason(record openReviewRecording, comment openComparatorComment) string {
+	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
+		return "Model review did not complete"
+	}
+	if !missedFindingsIntact(record) {
+		return "Recorded findings are incomplete"
+	}
+	if comment.CommitSHA == "" || record.CommitSHA == "" || comment.CommitSHA != record.CommitSHA {
+		return "Posted on a different head"
+	}
+	if _, ok := eval.LanguageFromPath(comment.Path); !ok {
+		return "Unsupported file type for export"
+	}
+	if _, _, err := missedExportExcerpt(record, comment); err != nil {
+		return "Line was not in the reviewed excerpt"
+	}
+	return ""
+}
+
 // buildMissedComparison classifies one recording's findings and comments.
 // LEFT-side comments anchor pre-image lines the reviewed source cannot map,
 // so they are excluded; comments without a path cannot be located and are
@@ -559,6 +583,8 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 				item.AdjudicatedAt = &at
 			}
 		}
+		item.ExportReason = missedExportBlockReason(record, comment)
+		item.ExportEligible = item.ExportReason == ""
 		comparison.Items = append(comparison.Items, item)
 		comparison.Counts.CodeRabbitOnly++
 	}

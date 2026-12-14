@@ -1253,3 +1253,31 @@ func TestMissedMatchingBareFindingRootClaimDoesNotSuffixMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestMissedExportEligibilityReasons(t *testing.T) {
+	now := time.Now().UTC()
+	makeComparison := func(modelStatus string) missedComparison {
+		pr := 58
+		headSHA := strings.Repeat("f", 40)
+		record := openReviewRecording{
+			Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+			Repository: "org/repo", PullRequest: &pr, CommitSHA: headSHA, Mode: "review", ModelStatus: modelStatus,
+			FilesReviewed:   1,
+			Contents:        []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}},
+			Findings:        []ReviewFinding{},
+			ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+			ComparatorComments: []openComparatorComment{
+				{ID: 88, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored here", CommitSHA: headSHA},
+			},
+		}
+		return buildMissedComparison(record, record.Findings, nil, now)
+	}
+	skippedItem, found := findMissedItem(makeComparison("skipped"), "coderabbit-88")
+	if !found || skippedItem.ExportEligible || !strings.Contains(skippedItem.ExportReason, "Model review did not complete") {
+		t.Fatalf("skipped-model eligibility = %#v found=%v", skippedItem, found)
+	}
+	reviewedItem, found := findMissedItem(makeComparison("reviewed"), "coderabbit-88")
+	if !found || !reviewedItem.ExportEligible || reviewedItem.ExportReason != "" {
+		t.Fatalf("reviewed eligibility = %#v found=%v", reviewedItem, found)
+	}
+}

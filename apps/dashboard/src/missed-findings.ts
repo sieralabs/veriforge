@@ -15,6 +15,8 @@ export type MissedItem = Readonly<{
   same_head: boolean
   similarity: number
   exported_entry_id?: string
+  export_eligible?: boolean
+  export_reason?: string
 }>
 
 export type MissedComparison = Readonly<{
@@ -86,6 +88,8 @@ export function normalizeMissedItem(entry: unknown): MissedItem {
     same_head: item.same_head === true,
     similarity: typeof item.similarity === 'number' ? item.similarity : 0,
     exported_entry_id: optionalStringOf(item.exported_entry_id),
+    export_eligible: typeof item.export_eligible === 'boolean' ? item.export_eligible : undefined,
+    export_reason: optionalStringOf(item.export_reason),
   }
 }
 
@@ -231,6 +235,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   const actionAuth = state.auth
   const renderGeneration = getGeneration()
   const article = el('article', undefined, 'finding')
+  article.dataset.itemId = item.id
   const top = el('div', undefined, 'finding-header')
   top.append(el('h3', item.title || item.summary || item.id), badge(missedClassificationLabel(item.classification), `status-${item.classification === 'matched' ? 'completed' : 'queued'}`))
   const tags = el('div', undefined, 'finding-tags')
@@ -293,8 +298,11 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
     actions.append(
       makeButton('Confirm', () => postMissedAdjudication(fetch, item.id, actionJobId, 'confirmed', actionAuth), item.status === 'confirmed', applyAdjudication),
       makeButton('False positive', () => postMissedAdjudication(fetch, item.id, actionJobId, 'false_positive', actionAuth), item.status === 'false_positive', applyAdjudication),
-      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth), item.status !== 'confirmed' || (!item.same_head && !item.exported_entry_id), applyExport),
+      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth), item.status !== 'confirmed' || (!item.same_head && !item.exported_entry_id) || item.export_eligible === false, applyExport),
     )
+    if (item.export_eligible === false && item.export_reason) {
+      actions.append(el('span', `Export unavailable: ${item.export_reason}`, 'muted'))
+    }
     article.append(actions)
     if (!state.live) article.append(el('p', 'Demo data: sign in with an owner or operator token to adjudicate.', 'muted'))
   }
@@ -332,26 +340,34 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
     if (key.startsWith(`${comparison.job_id}|`)) summary.append(el('p', message, 'muted'))
   })
   const list = el('section', undefined, 'panel')
-  list.append(el('h2', 'Findings'))
+  const listHeading = el('h2', 'Findings')
+  listHeading.tabIndex = -1
+  list.append(listHeading)
   const items = el('div', undefined, 'finding-list')
   if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender, getGeneration, redraw, paint)))
   else items.append(el('p', 'No findings were recorded for this comparison.', 'muted'))
   list.append(items)
   const active = rootEl.ownerDocument?.activeElement
-  let focusIndex = -1
+  let focusItemId = ''
   let focusLabel = ''
   if (active instanceof HTMLButtonElement && rootEl.contains(active)) {
-    const articles = Array.from(rootEl.querySelectorAll('article'))
-    focusIndex = articles.indexOf(active.closest('article') as HTMLElement)
+    const article = active.closest('article') as HTMLElement | null
+    focusItemId = article?.dataset.itemId ?? ''
     focusLabel = active.textContent ?? ''
   }
   rootEl.replaceChildren(summary, list)
-  if (focusIndex >= 0 && focusLabel) {
-    const articles = Array.from(rootEl.querySelectorAll('article'))
-    const target = articles[focusIndex]
+  if (focusItemId && focusLabel) {
+    const target = Array.from(rootEl.querySelectorAll('article')).find(
+      (article) => (article as HTMLElement).dataset.itemId === focusItemId,
+    )
+    let restored = false
     target?.querySelectorAll('button').forEach((button) => {
-      if (button.textContent === focusLabel && !button.disabled) button.focus()
+      if (!restored && button.textContent === focusLabel && !button.disabled) {
+        button.focus()
+        restored = true
+      }
     })
+    if (!restored) listHeading.focus()
   }
 }
 

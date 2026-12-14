@@ -1044,19 +1044,18 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.SubmittedAt = submittedAt
 		alreadyTerminal := recordingTerminal(record.Status)
 		budgetTrimmed := false
-		findingsTrimmed := false
 		findingsIntact := false
 		for _, warning := range record.Warnings {
 			if warning == openRecordingBudgetWarning {
 				budgetTrimmed = true
 			}
-			if warning == openRecordingFindingsTruncatedWarning {
-				findingsTrimmed = true
-			}
 			if warning == openRecordingFindingsIntactWarning {
 				findingsIntact = true
 			}
 		}
+		// The findings-truncated marker is deliberately not restored:
+		// this path replaces the findings wholesale, and the fit pass
+		// recomputes the marker from the new findings.
 		record.Repository = input.repository
 		record.PullRequest = input.pullRequest
 		record.PullRequestURL = input.pullRequestURL
@@ -1068,9 +1067,6 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Warnings = append([]string(nil), input.warnings...)
 		if budgetTrimmed {
 			markOpenRecordingBudgetTrimmed(record)
-		}
-		if findingsTrimmed {
-			markOpenRecordingFindingsTruncated(record)
 		}
 		if findingsIntact {
 			markOpenRecordingFindingsIntact(record)
