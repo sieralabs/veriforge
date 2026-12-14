@@ -200,25 +200,28 @@ type reviewRecord struct {
 type finishListener func(ReviewJob, ReviewResult)
 
 type Orchestrator struct {
-	mu                sync.RWMutex
-	jobs              map[string]*reviewRecord
-	idempotency       map[string]string
-	owners            map[string]string
-	nextGeneration    uint64
-	nextAdmission     uint64
-	retry             RetryPolicy
-	store             *fileLifecycleStore
-	persistenceDirty  bool
-	memoryMaxJobs     int
-	memoryRetention   time.Duration
-	clock             func() time.Time
-	finishListeners   []finishListener
-	lastClaimedPublic bool
+	mu                      sync.RWMutex
+	jobs                    map[string]*reviewRecord
+	idempotency             map[string]string
+	owners                  map[string]string
+	nextGeneration          uint64
+	nextAdmission           uint64
+	retry                   RetryPolicy
+	store                   *fileLifecycleStore
+	persistenceDirty        bool
+	memoryMaxJobs           int
+	memoryRetention         time.Duration
+	maxRetainedContentBytes int64
+	retainedContentBytes    int64
+	clock                   func() time.Time
+	finishListeners         []finishListener
+	lastClaimedPublic       bool
 }
 
 const (
-	defaultMemoryMaxJobs   = 10000
-	defaultMemoryRetention = 30 * time.Minute
+	defaultMemoryMaxJobs           = 10000
+	defaultMemoryRetention         = 30 * time.Minute
+	defaultMaxRetainedContentBytes = int64(128 << 20)
 )
 
 var errTenantQuotaExceeded = errors.New("tenant quota exceeded")
@@ -237,7 +240,7 @@ func NewBoundedOrchestrator(policy RetryPolicy, maxJobs int, retention time.Dura
 	if retention < 0 {
 		retention = defaultMemoryRetention
 	}
-	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, nextAdmission: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention, lastClaimedPublic: true}
+	return &Orchestrator{jobs: make(map[string]*reviewRecord), idempotency: make(map[string]string), owners: make(map[string]string), nextGeneration: 1, nextAdmission: 1, retry: policy.normalize(), store: nil, memoryMaxJobs: maxJobs, memoryRetention: retention, maxRetainedContentBytes: defaultMaxRetainedContentBytes, lastClaimedPublic: true}
 }
 
 // addFinishListener registers a process-local terminal-job observer. The
@@ -280,6 +283,7 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 		store.clearLegacyContentsFileLocked()
 		return nil, err
 	}
+	o.recomputeRetainedContentBytesLocked()
 	return o, nil
 }
 
@@ -472,7 +476,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 		_ = existing
 		return ReviewResult{}, false, errors.New("job_id already exists")
 	}
-	if err := o.admissionCapacityLocked(tenant, job.JobID); err != nil {
+	if err := o.admissionCapacityLocked(tenant, job); err != nil {
 		return ReviewResult{}, false, err
 	}
 	if reserve != nil {
@@ -486,6 +490,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	o.nextAdmission++
 	r.updatedAt = admittedAt
 	o.jobs[storageID] = r
+	o.retainedContentBytes += reviewJobRetainedBytes(job)
 	if tenant != "" {
 		o.owners[storageID] = tenant
 	}
@@ -764,6 +769,17 @@ func reviewStatusHandler(o *Orchestrator, authorizer *Authorizer) http.HandlerFu
 		writeJSON(w, 200, result)
 	}
 }
+
+func (o *Orchestrator) waitPinCount(jobID string) int {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	r, ok := o.jobs[jobID]
+	if !ok {
+		return 0
+	}
+	return r.waitPins
+}
+
 func (o *Orchestrator) unpinJobForWait(jobID string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -953,6 +969,9 @@ func (o *Orchestrator) delete(jobID string) {
 	if r, ok := o.jobs[jobID]; ok {
 		o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
 	}
+	if r, ok := o.jobs[jobID]; ok {
+		o.retainedContentBytes -= reviewJobRetainedBytes(r.job)
+	}
 	delete(o.jobs, jobID)
 	delete(o.owners, jobID)
 	for key, id := range o.idempotency {
@@ -995,8 +1014,18 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 
 func orchestratorFromEnv() (*Orchestrator, error) {
 	path := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_STATE_PATH"))
+	maxContentBytes := defaultMaxRetainedContentBytes
+	if value := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_MAX_CONTENT_BYTES")); value != "" {
+		parsed, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || parsed < 1 {
+			return nil, errors.New("VERIFORGE_PLATFORM_MAX_CONTENT_BYTES must be a positive integer")
+		}
+		maxContentBytes = parsed
+	}
 	if path == "" {
-		return NewOrchestrator(RetryPolicy{MaxAttempts: 3}), nil
+		o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
+		o.maxRetainedContentBytes = maxContentBytes
+		return o, nil
 	}
 	maxJobs := 1000
 	if value := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_MAX_JOBS")); value != "" {
@@ -1014,10 +1043,15 @@ func orchestratorFromEnv() (*Orchestrator, error) {
 		}
 		retention = parsed
 	}
-	return NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 3}, path, PersistenceOptions{
 		MaxJobs:   maxJobs,
 		Retention: retention,
 	})
+	if err != nil {
+		return nil, err
+	}
+	o.maxRetainedContentBytes = maxContentBytes
+	return o, nil
 }
 func newHandler() http.Handler {
 	a, _ := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{Token: "test-token", Principal: Principal{ID: "test-user", TenantID: "test-tenant", Repository: "org/repo", Role: RoleOwner}}}, defaultTenantQuota)

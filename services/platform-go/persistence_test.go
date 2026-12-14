@@ -227,6 +227,77 @@ func TestPersistentRetentionKeepsUnconfirmedTerminalNotification(t *testing.T) {
 	}
 }
 
+func TestUncertainCancellationReplayWaitsForDurabilityConfirmation(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, 0)
+	job := testJob()
+	if _, _, err := o.SubmitOwnedDeterministic(job, "cancel-open-key", openReviewTenant); err != nil {
+		t.Fatal(err)
+	}
+	authorizer, err := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{Token: "open-token", Principal: Principal{ID: "open-user", TenantID: openReviewTenant, Repository: job.Repository, Role: RoleOwner}}}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal := Principal{ID: "open-user", TenantID: openReviewTenant, Repository: job.Repository, Role: RoleOwner}
+	o.store.syncDirectory = func(string) error { return errors.New("directory sync uncertain") }
+	if _, err := o.cancelOwned(job.JobID, openReviewTenant, principal, authorizer); err == nil {
+		t.Fatal("uncertain cancellation unexpectedly succeeded")
+	}
+	if _, duplicate, err := o.SubmitOwnedDeterministic(job, "cancel-open-key", openReviewTenant); err == nil || duplicate {
+		t.Fatalf("unconfirmed cancellation replay was acknowledged: duplicate=%v err=%v", duplicate, err)
+	}
+	o.store.syncDirectory = syncDirectory
+	result, duplicate, err := o.SubmitOwnedDeterministic(job, "cancel-open-key", openReviewTenant)
+	if err != nil || !duplicate || result.Status != StateCancelled {
+		t.Fatalf("confirmed cancellation replay = %#v duplicate=%v err=%v", result, duplicate, err)
+	}
+}
+
+func TestRetainedContentCapacityEvictsTerminalRecords(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = 256
+	first := testJob()
+	first.Contents = []ReviewContentItem{{Path: "first.go", Content: strings.Repeat("a", 180)}}
+	if _, _, err := o.Submit(first, "content-first"); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.Claim(first.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Complete(first.JobID, token); err != nil {
+		t.Fatal(err)
+	}
+	second := testJob()
+	second.JobID = "job-2"
+	second.Contents = []ReviewContentItem{{Path: "second.go", Content: strings.Repeat("b", 180)}}
+	if _, _, err := o.Submit(second, "content-second"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := o.Get(first.JobID); ok {
+		t.Fatal("terminal record was not evicted to satisfy retained content capacity")
+	}
+	if _, ok := o.Get(second.JobID); !ok {
+		t.Fatal("new admission missing after terminal eviction")
+	}
+}
+
+func TestRetainedContentCapacityRejectsWhenNoTerminalRecordCanBeEvicted(t *testing.T) {
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	o.maxRetainedContentBytes = 170
+	first := testJob()
+	first.Contents = []ReviewContentItem{{Path: "first.go", Content: strings.Repeat("a", 100)}}
+	if _, _, err := o.Submit(first, "content-first"); err != nil {
+		t.Fatal(err)
+	}
+	second := testJob()
+	second.JobID = "job-2"
+	second.Contents = []ReviewContentItem{{Path: "second.go", Content: strings.Repeat("b", 100)}}
+	if _, _, err := o.Submit(second, "content-second"); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("over-capacity queued admission error = %v", err)
+	}
+}
+
 func TestPersistentMutationRollsBackWhenSnapshotPersistenceFails(t *testing.T) {
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	o := newTestPersistent(t, &now, 2, 0)

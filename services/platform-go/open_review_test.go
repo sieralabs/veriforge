@@ -184,6 +184,32 @@ func TestOpenReviewPreparationSlotsApplyBackpressure(t *testing.T) {
 	}
 }
 
+func TestOpenReviewWaiterCapSkipsAdditionalSynchronousWaiters(t *testing.T) {
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newOpenReviewService(orchestrator)
+	service.waitTimeout = 30 * time.Millisecond
+	input, err := inputFromDiff(openTestDiff, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, key := openJobFor(input)
+	for i := 0; i < maxOpenReviewWaitersPerJob; i++ {
+		if _, _, err := orchestrator.SubmitOwnedDeterministicWithWaitPin(job, key, openReviewTenant, openReviewJobMetadata{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := fmt.Sprintf(`{"diff":%q,"wait":true,"wait_seconds":1}`, openTestDiff)
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	service.submitHandler()(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if got := orchestrator.waitPinCount(scopedJobID(job.JobID, openReviewTenant)); got != maxOpenReviewWaitersPerJob {
+		t.Fatalf("waiter cap retained %d pins, want %d", got, maxOpenReviewWaitersPerJob)
+	}
+}
+
 func TestOpenReviewRejectsWaitSecondsAboveSchemaLimit(t *testing.T) {
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	service := newIsolatedOpenReviewService(t, orchestrator)
