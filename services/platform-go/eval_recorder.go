@@ -415,7 +415,11 @@ func (r *evalRecorder) recordForTenantWithReport(event githubCommentEvent, tenan
 		// The id derives from the comment's own identity, so a GitHub
 		// redelivery maps to the same entry.
 		idHeadSHA = event.HeadSHA
-		if findingCovers(report.findings, event.Path, event.Line) {
+		covered := findingCovers(report.findings, event.Path, event.Line)
+		if pinned != nil {
+			covered = findingCoversExact(report.findings, event.Path, event.Line)
+		}
+		if covered {
 			return ignored("pipeline reported a finding at this location")
 		}
 	} else {
@@ -530,6 +534,9 @@ func (r *evalRecorder) languageFor(event githubCommentEvent, report headReport) 
 func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, headSHA, idHeadSHA, language, source string) (eval.Entry, error) {
 	if len(headSHA) < 7 {
 		return eval.Entry{}, errors.New("head sha is required")
+	}
+	if source == "open-review" {
+		idHeadSHA += "\x00" + report.jobID
 	}
 	id := eval.EntryID(event.Repository, idHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
 	findings := make([]eval.Finding, 0, len(report.findings))
@@ -670,6 +677,21 @@ var diffHunkStart = regexp.MustCompile(`@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
 // sourcePathInText finds source file paths mentioned in comment text, for
 // example services/tool/main.go or src/lib.rs.
 var sourcePathInText = regexp.MustCompile(`[\w./-]+\.(?:go|rs|ts|tsx|py|gno)\b`)
+
+func findingCoversExact(findings []ReviewFinding, path string, line int) bool {
+	if path == "" {
+		return false
+	}
+	for _, f := range findings {
+		if isSpeculative(f) || strings.TrimSpace(f.File) != strings.TrimSpace(path) {
+			continue
+		}
+		if line == 0 || f.Line == 0 || f.Line == line {
+			return true
+		}
+	}
+	return false
+}
 
 // findingCovers reports whether a pipeline finding already points at the
 // comment's file and line, meaning the comparator comment is not a miss.
