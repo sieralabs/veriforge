@@ -643,6 +643,37 @@ func TestOpenReviewEvictionMarkerAppliesOnlyToEvictedAdmission(t *testing.T) {
 	}
 }
 
+func TestOpenReviewStaleAdmissionDoesNotClearReplacementEvictionMarker(t *testing.T) {
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, job, _ := testRecordingInput()
+	job.PullRequest = nil
+	job.admissionID = 11
+	replacement := job
+	replacement.admissionID = 12
+	recorder.recordTerminalAttempt(replacement, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(recorder.dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("stale admission recreated a replacement-evicted recording: %v", err)
+	}
+	marker, err := os.ReadFile(filepath.Join(recorder.evictionsDir(), job.JobID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(marker)) != "12" {
+		t.Fatalf("replacement eviction marker = %q", strings.TrimSpace(string(marker)))
+	}
+}
+
 func TestOpenReviewReplayDoesNotRecreateRecordingEvictedForSameAdmission(t *testing.T) {
 	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
 	if err != nil {

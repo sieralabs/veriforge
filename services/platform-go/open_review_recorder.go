@@ -277,7 +277,7 @@ func (r *openReviewRecorder) evictedLocked() map[string]uint64 {
 }
 
 func evictionAppliesToAdmission(markerAdmissionID, admissionID uint64) bool {
-	return markerAdmissionID == 0 || admissionID == 0 || markerAdmissionID == admissionID
+	return markerAdmissionID == 0 || admissionID == 0 || admissionID <= markerAdmissionID
 }
 
 func (r *openReviewRecorder) pruneEvictedLocked(o *Orchestrator) error {
