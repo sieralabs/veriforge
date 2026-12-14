@@ -568,6 +568,14 @@ func TestParseUnifiedDiffUsesTextHeadersForUnquotedGitPathsWithSpaces(t *testing
 	}
 }
 
+func TestParseUnifiedDiffPreservesSpaceEndingGitPaths(t *testing.T) {
+	diff := "diff --git a/foo  b/foo \nindex 1111111..2222222 100644\n--- a/foo \t\n+++ b/foo \t\n@@ -1 +1 @@\n-old\n+new\n"
+	files := parseUnifiedDiff(diff)
+	if len(files) != 1 || files[0].newPath != "foo " {
+		t.Fatalf("space-ending git path was not preserved: %#v", files)
+	}
+}
+
 func TestParseUnifiedDiffAcceptsQuotedGitPaths(t *testing.T) {
 	diff := "diff --git \"a/foo bar.go\" \"b/foo bar.go\"\nindex 1111111..2222222 100644\n--- \"a/foo bar.go\"\n+++ \"b/foo bar.go\"\n@@ -1 +1 @@\n-println(\"old\")\n+println(\"new\")\n"
 	files := parseUnifiedDiff(diff)
@@ -814,6 +822,28 @@ func TestOpenReviewStatusPreservesAdmittedInputMetadata(t *testing.T) {
 	}
 	if !polled.Truncated || len(polled.Warnings) != len(submitted.Warnings) || polled.Warnings[0] != submitted.Warnings[0] {
 		t.Fatalf("polling did not preserve admitted metadata: submitted=%#v polled=%#v", submitted, polled)
+	}
+}
+
+func TestCapOpenWarningsStaysWithinDurableSnapshotLimits(t *testing.T) {
+	warnings := make([]string, 0, maxOpenInputWarnings+8)
+	for i := 0; i < maxOpenInputWarnings+8; i++ {
+		warnings = append(warnings, strings.Repeat("x", maxOpenInputWarningChars+8))
+	}
+	capped := capOpenWarnings(warnings)
+	if len(capped) > maxOpenInputWarnings {
+		t.Fatalf("warning count exceeds durable limit: %d", len(capped))
+	}
+	total := 0
+	for _, warning := range capped {
+		chars := utf8.RuneCountInString(warning)
+		if chars > maxOpenInputWarningChars {
+			t.Fatalf("warning length exceeds durable limit: %d", chars)
+		}
+		total += chars
+	}
+	if total > maxOpenInputWarningTotalChars {
+		t.Fatalf("warning total exceeds durable limit: %d", total)
 	}
 }
 
