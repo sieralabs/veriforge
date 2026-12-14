@@ -87,6 +87,7 @@ func newEvalRecorderFromEnv(o *Orchestrator, tenant string) *evalRecorder {
 // initial report in the entry.
 type headReport struct {
 	jobID       string
+	admissionID uint64
 	repository  string
 	commitSHA   string
 	status      JobState
@@ -107,6 +108,7 @@ func isReviewedReport(r *reviewRecord) bool {
 func headReportForRecord(r *reviewRecord) headReport {
 	return headReport{
 		jobID:       r.job.JobID,
+		admissionID: r.admissionID,
 		repository:  r.job.Repository,
 		commitSHA:   r.job.CommitSHA,
 		status:      r.state,
@@ -536,7 +538,7 @@ func (r *evalRecorder) buildEntry(event githubCommentEvent, report headReport, h
 		return eval.Entry{}, errors.New("head sha is required")
 	}
 	if source == "open-review" {
-		idHeadSHA += "\x00" + report.jobID
+		idHeadSHA += "\x00" + report.jobID + "\x00" + strconv.FormatUint(report.admissionID, 10)
 	}
 	id := eval.EntryID(event.Repository, idHeadSHA, event.Path, event.Line, event.CommentID, event.Author)
 	findings := make([]eval.Finding, 0, len(report.findings))

@@ -647,6 +647,8 @@ func TestOpenReviewEntryIDIncludesReportIdentity(t *testing.T) {
 	firstReport.jobID = "open-first"
 	secondReport := base
 	secondReport.jobID = "open-second"
+	firstReport.admissionID = 11
+	secondReport.admissionID = 11
 	first, err := recorder.buildEntry(event, firstReport, event.HeadSHA, event.HeadSHA, "Go", "open-review")
 	if err != nil {
 		t.Fatal(err)
@@ -664,6 +666,15 @@ func TestOpenReviewEntryIDIncludesReportIdentity(t *testing.T) {
 	}
 	if retry.ID != first.ID {
 		t.Fatalf("same open-review report is not idempotent: %s != %s", retry.ID, first.ID)
+	}
+	readmittedReport := firstReport
+	readmittedReport.admissionID = 12
+	readmitted, err := recorder.buildEntry(event, readmittedReport, event.HeadSHA, event.HeadSHA, "Go", "open-review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if readmitted.ID == first.ID {
+		t.Fatalf("distinct open-review admissions collided on %s", first.ID)
 	}
 	webhookFirst, err := recorder.buildEntry(event, firstReport, event.HeadSHA, event.HeadSHA, "Go", "webhook")
 	if err != nil {
