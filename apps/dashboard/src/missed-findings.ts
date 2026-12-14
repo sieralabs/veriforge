@@ -223,7 +223,12 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
       const btn = el('button', label, 'secondary-button') as HTMLButtonElement
       btn.type = 'button'
       btn.disabled = disabled || state.busy || !state.live
-      btn.addEventListener('click', () => { void run().then(rerender).catch(() => undefined) })
+      btn.addEventListener('click', () => {
+        void run()
+          .then(() => { state.message = undefined })
+          .catch((error: unknown) => { state.message = error instanceof Error ? error.message : 'The action could not be completed.' })
+          .finally(() => { void rerender() })
+      })
       return btn
     }
     actions.append(
@@ -296,16 +301,25 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   root.replaceChildren(main)
 
   const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false }
+  let requestGeneration = 0
   const rerender = async (): Promise<void> => {
+    const generation = requestGeneration
     if (state.live && state.query) {
-      try { state.comparison = await loadMissedComparison(fetch, state.query, state.auth) } catch { /* keep the last loaded comparison on a refresh failure */ }
+      try {
+        const comparison = await loadMissedComparison(fetch, state.query, state.auth)
+        if (generation !== requestGeneration) return
+        state.comparison = comparison
+      } catch { /* keep the last loaded comparison on a refresh failure */ }
     }
+    if (generation !== requestGeneration) return
     renderComparison(output, state, rerender)
   }
   renderComparison(output, state, rerender)
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
+    requestGeneration += 1
+    const generation = requestGeneration
     const token = tokenInput.value.trim()
     const tenant = tenantInput.value.trim() || 'open'
     state.auth = { token, tenant }
@@ -327,9 +341,9 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     state.query = query
     void rerender()
     void loadMissedComparison(fetch, query, state.auth)
-      .then((comparison) => { state.comparison = comparison; state.live = true })
-      .catch((error: unknown) => { state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
-      .finally(() => { state.busy = false; void rerender() })
+      .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.live = true })
+      .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
+      .finally(() => { if (generation !== requestGeneration) return; state.busy = false; void rerender() })
   })
 }
 

@@ -241,6 +241,7 @@ type missedPair struct {
 	commentIdx int
 	similarity float64
 	lineDelta  int
+	sameHead   bool
 }
 
 // matchMissedFindings classifies findings against comments with a greedy
@@ -248,9 +249,12 @@ type missedPair struct {
 // normalized file, line proximity within missedLineTolerance when both lines
 // are known, and token similarity at or above the threshold. When either
 // text carries no comparable tokens, only an exact file and line match is
-// eligible. Pairs are consumed in descending similarity order (then nearest
-// line, then input order), so the assignment is fully deterministic.
-func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComment) []missedPair {
+// eligible. Comments anchored to the reviewed head are matched before
+// stale-head comments so a superseded duplicate cannot claim a finding the
+// current head already reported. Within each group pairs are consumed in
+// descending similarity order (then nearest line, then input order), so the
+// assignment is fully deterministic.
+func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComment, headSHA string) []missedPair {
 	findingTokens := make([]map[string]bool, len(findings))
 	for i, finding := range findings {
 		findingTokens[i] = missedTokens(finding.Title + " " + finding.Evidence)
@@ -284,10 +288,13 @@ func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComm
 			} else if similarity < missedSimilarityThreshold {
 				continue
 			}
-			pairs = append(pairs, missedPair{findingIdx: fi, commentIdx: ci, similarity: similarity, lineDelta: lineDelta})
+			pairs = append(pairs, missedPair{findingIdx: fi, commentIdx: ci, similarity: similarity, lineDelta: lineDelta, sameHead: headSHA != "" && comment.CommitSHA == headSHA})
 		}
 	}
 	sort.Slice(pairs, func(i, j int) bool {
+		if pairs[i].sameHead != pairs[j].sameHead {
+			return pairs[i].sameHead
+		}
 		if pairs[i].similarity != pairs[j].similarity {
 			return pairs[i].similarity > pairs[j].similarity
 		}
@@ -339,7 +346,7 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 		}
 		comments = append(comments, comment)
 	}
-	pairs := matchMissedFindings(findings, comments)
+	pairs := matchMissedFindings(findings, comments, record.CommitSHA)
 	matchedFinding := make(map[int]missedPair)
 	matchedComment := make(map[int]missedPair)
 	for _, pair := range pairs {
@@ -470,11 +477,24 @@ type missedAdjudication struct {
 }
 
 type missedAdjudicationFile struct {
-	JobID string                        `json:"job_id"`
+	Key   string                        `json:"key"`
 	Items map[string]missedAdjudication `json:"items"`
 }
 
-// missedStore persists adjudications as one JSON file per recording job in a
+var missedStoreKeyPattern = regexp.MustCompile(`^(open-[0-9a-f]{24}|pr-[0-9a-f]{12})$`)
+
+// missedStoreKey scopes adjudications to a pull request rather than one
+// recording job, so decisions survive a push that reviews a new head under
+// a new job ID. Diff-only recordings without a pull request fall back to
+// their job ID.
+func missedStoreKey(repository string, pullRequest *int, jobID string) string {
+	if pullRequest != nil && *pullRequest >= 1 && strings.TrimSpace(repository) != "" {
+		return "pr-" + missedShortHash(repository, strconv.Itoa(*pullRequest))
+	}
+	return jobID
+}
+
+// missedStore persists adjudications as one JSON file per missed-store key in a
 // dedicated directory beside the recordings. It never holds findings or
 // comments, so a comparison refresh cannot resurrect a decided candidate.
 type missedStore struct {
@@ -509,21 +529,21 @@ func newMissedStoreFromEnv() *missedStore {
 	return store
 }
 
-func (s *missedStore) path(jobID string) (string, error) {
-	if !openRecordingJobPattern.MatchString(jobID) {
-		return "", errors.New("invalid missed findings job id")
+func (s *missedStore) path(key string) (string, error) {
+	if !missedStoreKeyPattern.MatchString(key) {
+		return "", errors.New("invalid missed findings store key")
 	}
-	return filepath.Join(s.dir, jobID+".json"), nil
+	return filepath.Join(s.dir, key+".json"), nil
 }
 
-func (s *missedStore) loadLocked(jobID string) (missedAdjudicationFile, error) {
-	path, err := s.path(jobID)
+func (s *missedStore) loadLocked(key string) (missedAdjudicationFile, error) {
+	path, err := s.path(key)
 	if err != nil {
 		return missedAdjudicationFile{}, err
 	}
 	body, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return missedAdjudicationFile{JobID: jobID, Items: map[string]missedAdjudication{}}, nil
+		return missedAdjudicationFile{Key: key, Items: map[string]missedAdjudication{}}, nil
 	}
 	if err != nil {
 		return missedAdjudicationFile{}, err
@@ -535,7 +555,7 @@ func (s *missedStore) loadLocked(jobID string) (missedAdjudicationFile, error) {
 	if err := json.Unmarshal(body, &file); err != nil {
 		return missedAdjudicationFile{}, err
 	}
-	if file.JobID != jobID {
+	if file.Key != key {
 		return missedAdjudicationFile{}, errors.New("missed findings adjudication identity is invalid")
 	}
 	if file.Items == nil {
@@ -544,25 +564,25 @@ func (s *missedStore) loadLocked(jobID string) (missedAdjudicationFile, error) {
 	return file, nil
 }
 
-func (s *missedStore) load(jobID string) (map[string]missedAdjudication, error) {
+func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	file, err := s.loadLocked(jobID)
+	file, err := s.loadLocked(key)
 	if err != nil {
 		return nil, err
 	}
 	return file.Items, nil
 }
 
-func (s *missedStore) saveLocked(jobID string, items map[string]missedAdjudication) error {
+func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
 	if len(items) > missedMaxAdjudicationItems {
 		return errors.New("missed findings adjudication exceeds maximum items")
 	}
-	target, err := s.path(jobID)
+	target, err := s.path(key)
 	if err != nil {
 		return err
 	}
-	body, err := json.MarshalIndent(missedAdjudicationFile{JobID: jobID, Items: items}, "", "  ")
+	body, err := json.MarshalIndent(missedAdjudicationFile{Key: key, Items: items}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -581,15 +601,31 @@ func (s *missedStore) saveLocked(jobID string, items map[string]missedAdjudicati
 // update applies mutate to one job's adjudications under a single lock so
 // concurrent adjudications of different candidates cannot lose each other's
 // writes through a load-modify-save cycle.
-func (s *missedStore) update(jobID string, mutate func(map[string]missedAdjudication)) error {
+func (s *missedStore) update(key string, mutate func(map[string]missedAdjudication)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	file, err := s.loadLocked(jobID)
+	file, err := s.loadLocked(key)
 	if err != nil {
 		return err
 	}
 	mutate(file.Items)
-	return s.saveLocked(jobID, file.Items)
+	return s.saveLocked(key, file.Items)
+}
+
+// withLock runs fn with one key's adjudications loaded and holds the store
+// lock until fn's mutations are saved, so a multi-step operation such as
+// bug-bank export cannot interleave with a concurrent adjudication change.
+func (s *missedStore) withLock(key string, fn func(map[string]missedAdjudication) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	file, err := s.loadLocked(key)
+	if err != nil {
+		return err
+	}
+	if err := fn(file.Items); err != nil {
+		return err
+	}
+	return s.saveLocked(key, file.Items)
 }
 
 func validMissedStatus(status string) bool {
@@ -601,6 +637,12 @@ func validMissedStatus(status string) bool {
 	}
 }
 
+var (
+	errMissedNotConfirmed     = errors.New("missed candidate is not confirmed")
+	errMissedCapacity         = errors.New("eval dataset is at capacity")
+	errMissedStoreUnavailable = errors.New("eval dataset store is unavailable")
+)
+
 type missedService struct {
 	recorder   *openReviewRecorder
 	store      *missedStore
@@ -608,9 +650,13 @@ type missedService struct {
 	authorizer *Authorizer
 	maxEntries int
 	clock      func() time.Time
+	// writeMu, when set, is the eval recorder's write lock. Holding it during
+	// export capacity checks and entry creation keeps the dataset cap
+	// enforceable across the webhook and export writers.
+	writeMu *sync.Mutex
 }
 
-func newMissedService(recorder *openReviewRecorder, authorizer *Authorizer, evalStore *eval.Store) *missedService {
+func newMissedService(recorder *openReviewRecorder, authorizer *Authorizer, evalStore *eval.Store, writeMu *sync.Mutex) *missedService {
 	return &missedService{
 		recorder:   recorder,
 		store:      newMissedStoreFromEnv(),
@@ -618,7 +664,15 @@ func newMissedService(recorder *openReviewRecorder, authorizer *Authorizer, eval
 		authorizer: authorizer,
 		maxEntries: datasetMaxEntriesFromEnv(os.Getenv),
 		clock:      func() time.Time { return time.Now().UTC() },
+		writeMu:    writeMu,
 	}
+}
+
+func missedWriteMu(recorder *evalRecorder) *sync.Mutex {
+	if recorder == nil {
+		return nil
+	}
+	return &recorder.recordMu
 }
 
 func missedEvalStore(recorder *evalRecorder) *eval.Store {
@@ -644,7 +698,7 @@ func (s *missedService) comparisonForJob(jobID string) (missedComparison, openRe
 	if err != nil || !exists {
 		return missedComparison{}, openReviewRecording{}, exists, err
 	}
-	adjudications, err := s.store.load(jobID)
+	adjudications, err := s.store.load(missedStoreKey(record.Repository, record.PullRequest, record.JobID))
 	if err != nil {
 		return missedComparison{}, record, true, err
 	}
@@ -655,14 +709,15 @@ func (s *missedService) comparisonForJob(jobID string) (missedComparison, openRe
 // jobForPullRequest resolves the newest recording for a repository pull
 // request by scanning recording file modification times. The scan is bounded
 // to the newest maxMissedPRScanFiles files so a large recordings directory
-// cannot turn one lookup into an unbounded read.
-func (s *missedService) jobForPullRequest(repository string, pullRequest int) (string, bool) {
+// cannot turn one lookup into an unbounded read; the third result reports
+// whether that bound truncated the search.
+func (s *missedService) jobForPullRequest(repository string, pullRequest int) (string, bool, bool) {
 	if s == nil || s.recorder == nil {
-		return "", false
+		return "", false, false
 	}
 	entries, err := os.ReadDir(s.recorder.dir)
 	if err != nil {
-		return "", false
+		return "", false, false
 	}
 	type candidate struct {
 		jobID   string
@@ -685,7 +740,8 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 		}
 		return candidates[i].jobID < candidates[j].jobID
 	})
-	if len(candidates) > maxMissedPRScanFiles {
+	limited := len(candidates) > maxMissedPRScanFiles
+	if limited {
 		candidates = candidates[:maxMissedPRScanFiles]
 	}
 	for _, item := range candidates {
@@ -694,10 +750,10 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 			continue
 		}
 		if record.Repository == repository && record.PullRequest != nil && *record.PullRequest == pullRequest {
-			return item.jobID, true
+			return item.jobID, true, false
 		}
 	}
-	return "", false
+	return "", false, limited
 }
 
 func findMissedItem(comparison missedComparison, itemID string) (missedItem, bool) {
@@ -777,14 +833,17 @@ func (s *missedService) listHandler() http.HandlerFunc {
 				writeError(w, http.StatusBadRequest, "invalid_missed_request", "job_id or repository and pull_request are required")
 				return
 			}
-			resolved, ok := s.jobForPullRequest(repository, prNumber)
+			// Authenticate before scanning recordings so unauthenticated
+			// lookups cannot force repeated recording reads.
+			principal, _, authed := s.authenticateTenant(r)
+			if !authed || !s.authorizer.Authorize(principal, "review_read", openReviewTenant, repository) {
+				writeDenied(w)
+				return
+			}
+			resolved, ok, limited := s.jobForPullRequest(repository, prNumber)
 			if !ok {
-				// Authorization is checked against the requested
-				// repository before revealing whether a recording
-				// exists, matching the tenant-scoped read contract.
-				principal, _, authed := s.authenticateTenant(r)
-				if !authed || !s.authorizer.Authorize(principal, "review_read", openReviewTenant, repository) {
-					writeDenied(w)
+				if limited {
+					writeError(w, http.StatusConflict, "missed_search_limited", "pull request recording search was limited to the newest recordings; retry with job_id")
 					return
 				}
 				writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
@@ -819,7 +878,7 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			return
 		}
 		itemID := r.PathValue("item_id")
-		comparison, _, principal, ok := s.loadAuthorized(w, r, "missed_adjudicate", req.JobID)
+		comparison, record, principal, ok := s.loadAuthorized(w, r, "missed_adjudicate", req.JobID)
 		if !ok {
 			return
 		}
@@ -833,7 +892,7 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			return
 		}
 		updated := missedAdjudication{ItemID: item.ID, Status: req.Status, UpdatedBy: principal.ID, UpdatedAt: s.clock().UTC()}
-		if err := s.store.update(req.JobID, func(items map[string]missedAdjudication) {
+		if err := s.store.update(missedStoreKey(record.Repository, record.PullRequest, record.JobID), func(items map[string]missedAdjudication) {
 			if previous, exists := items[item.ID]; exists {
 				updated.ExportedEntryID = previous.ExportedEntryID
 			}
@@ -892,44 +951,90 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			writeError(w, http.StatusConflict, "missed_not_exportable", err.Error())
 			return
 		}
-		alreadyExported := s.evalStore.Exists(entry.ID)
-		if !alreadyExported && s.maxEntries > 0 {
-			count, err := s.evalStore.Count()
-			if err != nil {
-				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset store is unavailable")
-				return
-			}
-			if count >= s.maxEntries {
-				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset is at capacity")
-				return
-			}
-		}
-		status := http.StatusCreated
 		outcome := "exported"
-		if alreadyExported {
-			status = http.StatusOK
-			outcome = "already_exported"
-		} else if err := s.evalStore.Put(entry); err != nil {
-			if !strings.Contains(err.Error(), "already exists") {
-				log.Printf("veriforge platform: could not export missed candidate %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
-				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset store is unavailable")
-				return
+		status := http.StatusCreated
+		err = s.store.withLock(missedStoreKey(record.Repository, record.PullRequest, record.JobID), func(items map[string]missedAdjudication) error {
+			current, exists := items[item.ID]
+			if !exists || current.Status != missedStatusConfirmed {
+				return errMissedNotConfirmed
 			}
-			status = http.StatusOK
-			outcome = "already_exported"
+			if current.ExportedEntryID != "" {
+				outcome = "already_exported"
+				status = http.StatusOK
+				return nil
+			}
+			if s.writeMu != nil {
+				s.writeMu.Lock()
+				defer s.writeMu.Unlock()
+			}
+			var putErr error
+			if s.evalStore.Exists(entry.ID) {
+				putErr = s.confirmExistingEntry(entry.ID, principal.ID)
+				outcome = "already_exported"
+				status = http.StatusOK
+			} else {
+				if s.maxEntries > 0 {
+					count, countErr := s.evalStore.Count()
+					if countErr != nil {
+						return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(countErr.Error()))
+					}
+					if count >= s.maxEntries {
+						return errMissedCapacity
+					}
+				}
+				putErr = s.evalStore.Put(entry)
+				if putErr != nil && strings.Contains(putErr.Error(), "already exists") {
+					putErr = s.confirmExistingEntry(entry.ID, principal.ID)
+					outcome = "already_exported"
+					status = http.StatusOK
+				}
+			}
+			if putErr != nil {
+				return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(putErr.Error()))
+			}
+			// Preserve the adjudicator and decision time; export only adds
+			// the entry marker to the confirmed decision.
+			current.ExportedEntryID = entry.ID
+			items[item.ID] = current
+			return nil
+		})
+		if errors.Is(err, errMissedNotConfirmed) {
+			writeError(w, http.StatusConflict, "missed_not_confirmed", "only confirmed missed candidates can be exported to the bug bank")
+			return
 		}
-		updated := missedAdjudication{ItemID: item.ID, Status: missedStatusConfirmed, UpdatedBy: principal.ID, UpdatedAt: s.clock().UTC(), ExportedEntryID: entry.ID}
-		if err := s.store.update(req.JobID, func(items map[string]missedAdjudication) {
-			items[item.ID] = updated
-		}); err != nil {
-			log.Printf("veriforge platform: exported missed candidate %s as %s but could not persist the export marker: %s", sanitizeForLog(item.ID), entry.ID, sanitizeForLog(err.Error()))
-			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+		if errors.Is(err, errMissedCapacity) {
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset is at capacity")
+			return
+		}
+		if err != nil {
+			log.Printf("veriforge platform: could not export missed candidate %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset store is unavailable")
 			return
 		}
 		writeJSON(w, status, map[string]string{"item_id": item.ID, "entry_id": entry.ID, "status": outcome})
 	}
 }
 
+// confirmExistingEntry promotes a pre-existing candidate entry with the
+// export identity to confirmed (or confirms durability when it already is)
+// so acknowledging an export never leaves a confirmed candidate backed only
+// by a candidate dataset entry that replay would skip.
+func (s *missedService) confirmExistingEntry(entryID, confirmedBy string) error {
+	existing, err := s.evalStore.Get(entryID)
+	if err != nil {
+		return err
+	}
+	if existing.Status == eval.StatusCandidate {
+		now := s.clock().UTC()
+		existing.Status = eval.StatusConfirmed
+		existing.ConfirmedAt = &now
+		existing.ConfirmedBy = confirmedBy
+		if err := s.evalStore.Update(existing); err != nil {
+			return err
+		}
+	}
+	return s.evalStore.Confirm()
+}
 func (s *missedService) buildExportEntry(record openReviewRecording, item missedItem, confirmedBy string) (eval.Entry, error) {
 	comment := item.CodeRabbitComment
 	var raw openComparatorComment
@@ -942,19 +1047,28 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	if raw.ID == 0 && comment.ID == 0 {
 		return eval.Entry{}, errors.New("missed candidate comment has no stable identity")
 	}
+	// A false-negative export certifies that a completed review of the same
+	// head and location produced no finding. Stale-head comments stay
+	// visible for triage but cannot be certified against another head's
+	// report or source.
+	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
+		return eval.Entry{}, errors.New("missed candidate recording was not a completed model review")
+	}
+	if raw.CommitSHA == "" || record.CommitSHA == "" || raw.CommitSHA != record.CommitSHA {
+		return eval.Entry{}, errors.New("missed candidate was posted on a different head than the reviewed recording")
+	}
 	language, ok := eval.LanguageFromPath(raw.Path)
 	if !ok {
 		return eval.Entry{}, errors.New("missed candidate does not map to a supported language")
 	}
 	headSHA := raw.CommitSHA
-	if headSHA == "" {
-		headSHA = record.CommitSHA
-	}
 	if len(headSHA) < 7 {
 		return eval.Entry{}, errors.New("missed candidate head sha is required")
 	}
-	event := githubCommentEvent{Path: raw.Path, Line: raw.Line, DiffHunk: raw.DiffHunk, HasLocation: raw.Path != ""}
-	excerpt, startLine := excerptAround(record.Contents, event)
+	excerpt, startLine, excerptErr := missedExportExcerpt(record, raw)
+	if excerptErr != nil {
+		return eval.Entry{}, excerptErr
+	}
 	findings := make([]eval.Finding, 0, len(record.Findings))
 	for _, finding := range record.Findings {
 		findings = append(findings, eval.Finding{Severity: finding.Severity, File: finding.File, Line: finding.Line, Title: finding.Title, Evidence: finding.Evidence})
@@ -989,4 +1103,59 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 		entry.PRNumber = record.PullRequest
 	}
 	return entry, nil
+}
+
+// missedExportExcerpt returns replay source that provably contains the
+// commented line: the reviewed excerpt when the line was actually reviewed,
+// otherwise the comment's own diff hunk when it covers the line. Source from
+// another head or a clamped excerpt tail that omits the line is rejected.
+func missedExportExcerpt(record openReviewRecording, comment openComparatorComment) (string, int, error) {
+	for _, item := range record.Contents {
+		if item.Path != comment.Path {
+			continue
+		}
+		if !reviewedLineCovered(item.Content, comment.Line) {
+			return "", 0, errors.New("missed candidate line is outside the reviewed excerpt")
+		}
+		excerpt, startLine := excerptFromContent(item.Content, comment.Line)
+		return excerpt, startLine, nil
+	}
+	if comment.DiffHunk != "" {
+		if !missedDiffHunkCovers(comment.DiffHunk, comment.Line) {
+			return "", 0, errors.New("missed candidate line is outside the commented diff hunk")
+		}
+		excerpt, startLine := excerptFromDiffHunk(comment.DiffHunk)
+		return excerpt, startLine, nil
+	}
+	return "", 0, errors.New("missed candidate has no reviewed excerpt or diff hunk to export")
+}
+
+var missedHunkHeaderPattern = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
+
+// missedDiffHunkCovers reports whether any hunk's new side spans line.
+func missedDiffHunkCovers(hunk string, line int) bool {
+	if line < 1 {
+		return false
+	}
+	for _, raw := range strings.Split(hunk, "\n") {
+		match := missedHunkHeaderPattern.FindStringSubmatch(strings.TrimSpace(raw))
+		if match == nil {
+			continue
+		}
+		start, err := strconv.Atoi(match[1])
+		if err != nil {
+			continue
+		}
+		count := 1
+		if match[2] != "" {
+			count, err = strconv.Atoi(match[2])
+			if err != nil {
+				continue
+			}
+		}
+		if line >= start && line <= start+count-1 {
+			return true
+		}
+	}
+	return false
 }

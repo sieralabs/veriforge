@@ -2643,6 +2643,15 @@ func TestOpenReviewComparatorComparisonUsesGitLineNumbers(t *testing.T) {
 	if comparison.Counts.Matched != 1 || comparison.Counts.CodeRabbitOnly != 0 {
 		t.Fatalf("comment covered by the git-numbered model finding was not matched: %#v", comparison.Counts)
 	}
+	matchedLine := 0
+	for _, item := range comparison.Items {
+		if item.Classification == missedMatched && item.VeriforgeFinding != nil {
+			matchedLine = item.VeriforgeFinding.Line
+		}
+	}
+	if matchedLine != 2 {
+		t.Fatalf("matched finding line = %d, want the git-numbered line 2", matchedLine)
+	}
 }
 
 func TestOpenReviewIncompleteEvictionMarkerIsRepairedBeforeDeletion(t *testing.T) {

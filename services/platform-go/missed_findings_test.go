@@ -352,3 +352,214 @@ func TestMissedFindingsAPIAdjudicationAndExport(t *testing.T) {
 		t.Fatalf("rejected candidate = %#v", byID["coderabbit-103"])
 	}
 }
+
+func TestMissedMatchingPrefersCurrentHeadComment(t *testing.T) {
+	headSHA := strings.Repeat("a", 40)
+	comparison := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "cmd/main.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
+		[]openComparatorComment{
+			{ID: 21, Author: codeRabbitAuthor, Path: "cmd/main.go", Line: 10, Body: "The error return value is unchecked and ignored", CommitSHA: strings.Repeat("c", 40)},
+			{ID: 22, Author: codeRabbitAuthor, Path: "cmd/main.go", Line: 10, Body: "The error return value is unchecked and ignored", CommitSHA: headSHA},
+		},
+	)
+	var matchedID int64
+	var staleOnly bool
+	for _, item := range comparison.Items {
+		if item.Classification == missedMatched && item.CodeRabbitComment != nil {
+			matchedID = item.CodeRabbitComment.ID
+		}
+		if item.Classification == missedCodeRabbitOnly && item.ID == "coderabbit-21" {
+			staleOnly = true
+		}
+	}
+	if matchedID != 22 || !staleOnly {
+		t.Fatalf("matched comment = %d staleOnly=%v, want the current-head comment matched first: %#v", matchedID, staleOnly, comparison.Items)
+	}
+}
+
+func TestMissedExportEntryGates(t *testing.T) {
+	headSHA := strings.Repeat("d", 40)
+	svc := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	baseRecord := func() openReviewRecording {
+		pr := 58
+		return openReviewRecording{
+			Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+			Repository: "org/repo", PullRequest: &pr, CommitSHA: headSHA, ModelStatus: "reviewed",
+			Contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}},
+			Findings: []ReviewFinding{},
+			ComparatorComments: []openComparatorComment{
+				{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+			},
+		}
+	}
+	exportErr := func(record openReviewRecording) error {
+		comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+		item, ok := findMissedItem(comparison, "coderabbit-31")
+		if !ok {
+			t.Fatalf("candidate missing: %#v", comparison.Items)
+		}
+		_, err := svc.buildExportEntry(record, item, "owner-1")
+		return err
+	}
+	if err := exportErr(baseRecord()); err != nil {
+		t.Fatalf("valid export entry rejected: %v", err)
+	}
+	failed := baseRecord()
+	failed.Status = StateFailed
+	failed.ModelStatus = "skipped"
+	if err := exportErr(failed); err == nil || !strings.Contains(err.Error(), "completed model review") {
+		t.Fatalf("failed recording export err = %v", err)
+	}
+	stale := baseRecord()
+	stale.ComparatorComments[0].CommitSHA = strings.Repeat("e", 40)
+	if err := exportErr(stale); err == nil || !strings.Contains(err.Error(), "different head") {
+		t.Fatalf("stale head export err = %v", err)
+	}
+	beyond := baseRecord()
+	beyond.ComparatorComments[0].Line = 99
+	if err := exportErr(beyond); err == nil || !strings.Contains(err.Error(), "outside the reviewed excerpt") {
+		t.Fatalf("beyond excerpt export err = %v", err)
+	}
+	hunkOnly := baseRecord()
+	hunkOnly.Contents = nil
+	hunkOnly.ComparatorComments[0].DiffHunk = "@@ -1,2 +1,2 @@\n package main\n+func main() {}\n"
+	hunkOnly.ComparatorComments[0].Line = 2
+	if err := exportErr(hunkOnly); err != nil {
+		t.Fatalf("hunk-covered export rejected: %v", err)
+	}
+	hunkMiss := baseRecord()
+	hunkMiss.Contents = nil
+	hunkMiss.ComparatorComments[0].DiffHunk = "@@ -1,2 +1,2 @@\n package main\n+func main() {}\n"
+	hunkMiss.ComparatorComments[0].Line = 99
+	if err := exportErr(hunkMiss); err == nil || !strings.Contains(err.Error(), "outside the commented diff hunk") {
+		t.Fatalf("hunk-miss export err = %v", err)
+	}
+}
+
+func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
+	recordingDir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(recordingDir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := newMissedStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &missedService{recorder: recorder, store: store, clock: func() time.Time { return time.Now().UTC() }}
+	headSHA := strings.Repeat("f", 40)
+	pr := 58
+	for _, jobID := range []string{"open-0123456789abcdef01234567", "open-89abcdef0123456789abcdef"} {
+		record := openReviewRecording{
+			Version: openRecordingVersion, JobID: jobID, Repository: "org/repo", PullRequest: &pr,
+			CommitSHA: headSHA, Findings: []ReviewFinding{},
+			ComparatorComments: []openComparatorComment{
+				{ID: 55, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+			},
+		}
+		if err := writeOpenRecordingAtomic(recordingDir+"/"+jobID+".json", record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record, exists, err := recorder.snapshot("open-0123456789abcdef01234567")
+	if err != nil || !exists {
+		t.Fatalf("snapshot: exists=%v err=%v", exists, err)
+	}
+	key := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
+	if err := store.update(key, func(items map[string]missedAdjudication) {
+		items["coderabbit-55"] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusFalsePositive, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC()}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	comparison, _, exists, err := svc.comparisonForJob("open-89abcdef0123456789abcdef")
+	if err != nil || !exists {
+		t.Fatalf("comparison: exists=%v err=%v", exists, err)
+	}
+	item, ok := findMissedItem(comparison, "coderabbit-55")
+	if !ok || item.Status != missedStatusFalsePositive {
+		t.Fatalf("decision did not survive the new job: %#v ok=%v", item, ok)
+	}
+}
+
+func TestMissedExportConfirmsLegacyCandidateEntry(t *testing.T) {
+	recordingDir := t.TempDir()
+	missedDir := t.TempDir()
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
+	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", missedDir)
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+
+	jobID := "open-0123456789abcdef01234567"
+	headSHA := strings.Repeat("1", 40)
+	prNumber := 58
+	contentLines := make([]string, 0, 50)
+	for i := 1; i <= 50; i++ {
+		contentLines = append(contentLines, fmt.Sprintf("line %d content", i))
+	}
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted, Repository: "org/repo",
+		PullRequest: &prNumber, CommitSHA: headSHA, Mode: "review", ModelStatus: "reviewed", FilesReviewed: 1,
+		Contents:        []ReviewContentItem{{Path: "main.go", Content: strings.Join(contentLines, "\n") + "\n"}},
+		Findings:        []ReviewFinding{},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+		ComparatorComments: []openComparatorComment{
+			{ID: 201, Author: codeRabbitAuthor, Path: "main.go", Line: 40, Side: "RIGHT", Body: "Race condition between the check and the later use", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+		},
+		SubmittedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	}
+	if err := writeOpenRecordingAtomic(recordingDir+"/"+jobID+".json", record); err != nil {
+		t.Fatal(err)
+	}
+	// Seed the legacy candidate entry the former promotion would have written.
+	builder := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+	item, ok := findMissedItem(comparison, "coderabbit-201")
+	if !ok {
+		t.Fatal("candidate missing")
+	}
+	legacy, err := builder.buildExportEntry(record, item, "seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy.Status = eval.StatusCandidate
+	legacy.ConfirmedAt = nil
+	legacy.ConfirmedBy = ""
+	legacy.Origin = "open-review"
+	datasetStore, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := datasetStore.Put(legacy); err != nil {
+		t.Fatal(err)
+	}
+
+	authorizer, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{
+		{Token: "owner-token", Principal: Principal{ID: "owner-1", TenantID: openReviewTenant, Repository: "org/repo", Role: RoleOwner}},
+	}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer owner-token")
+		req.Header.Set("X-Veriforge-Tenant", openReviewTenant)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-201/adjudicate", `{"job_id":"`+jobID+`","status":"confirmed"}`); rec.Code != http.StatusOK {
+		t.Fatalf("adjudicate = %d: %s", rec.Code, rec.Body.String())
+	}
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-201/export", `{"job_id":"`+jobID+`"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("export of legacy candidate = %d: %s", rec.Code, rec.Body.String())
+	}
+	stored, err := datasetStore.Get(legacy.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Status != eval.StatusConfirmed || stored.ConfirmedBy != "owner-1" || stored.ConfirmedAt == nil {
+		t.Fatalf("legacy entry after export = %#v", stored)
+	}
+}
