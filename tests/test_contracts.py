@@ -49,7 +49,12 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(request["properties"]["wait_seconds"]["maximum"], 900)
         self.assertEqual(len(request["oneOf"]), 2)
         jsonschema.validate({"pull_request_url": "https://github.com/sieralabs/veriforge/pull/58"}, request)
+        jsonschema.validate({"pull_request_url": "https://github.com/sieralabs/veriforge/pull/58/"}, request)
         jsonschema.validate({"diff": "diff --git a/a.go b/a.go\n"}, request)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({"pull_request_url": "https://github.com/siera labs/veriforge/pull/58"}, request)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({"pull_request_url": "", "diff": "diff --git a/a.go b/a.go\n"}, request)
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate({"pull_request_url": "https://github.com/sieralabs/veriforge/pull/58", "diff": "x"}, request)
         with self.assertRaises(jsonschema.ValidationError):
