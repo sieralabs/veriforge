@@ -817,6 +817,28 @@ func TestOpenReviewStatusPreservesAdmittedInputMetadata(t *testing.T) {
 	}
 }
 
+func TestCapOpenWarningsStaysWithinDurableSnapshotLimits(t *testing.T) {
+	warnings := make([]string, 0, maxOpenInputWarnings+8)
+	for i := 0; i < maxOpenInputWarnings+8; i++ {
+		warnings = append(warnings, strings.Repeat("x", maxOpenInputWarningChars+8))
+	}
+	capped := capOpenWarnings(warnings)
+	if len(capped) > maxOpenInputWarnings {
+		t.Fatalf("warning count exceeds durable limit: %d", len(capped))
+	}
+	total := 0
+	for _, warning := range capped {
+		chars := utf8.RuneCountInString(warning)
+		if chars > maxOpenInputWarningChars {
+			t.Fatalf("warning length exceeds durable limit: %d", chars)
+		}
+		total += chars
+	}
+	if total > maxOpenInputWarningTotalChars {
+		t.Fatalf("warning total exceeds durable limit: %d", total)
+	}
+}
+
 func TestInputFromDiffDerivesStableIdentity(t *testing.T) {
 	first, err := inputFromDiff(openTestDiff, "review")
 	if err != nil {

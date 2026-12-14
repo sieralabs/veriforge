@@ -126,3 +126,4 @@ still caught.
 2026-12-14 07:13 WIB — [review-fix] — open admission now confirms uncertain cancellations before replay, bounds aggregate retained review bytes, and caps synchronous waiters per job — Go vet, race, and focused regression validation passed.
 2026-12-14 07:24 WIB — [review-fix] — public retained-content pressure now prefers public eviction, reserves authenticated byte headroom, and cloned diff paths no longer retain whole input diffs — Go vet and race validation passed.
 2026-12-14 07:19 WIB — [fix] — Hardened open review input contracts, diff parsing, preparation cancellation, and omission reporting for PR #59 — go race tests and contract tests passed.
+2026-12-14 07:22 WIB — [review-fix] — open review metadata warnings are capped within durable snapshot limits — focused regression validation passed.
