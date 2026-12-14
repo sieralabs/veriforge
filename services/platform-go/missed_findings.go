@@ -52,12 +52,12 @@ const (
 )
 
 const (
-	missedStatusCandidate      = "candidate"
-	missedStatusConfirmed      = "confirmed"
-	missedStatusFalsePositive  = "false_positive"
-	missedSeverityUnknown      = "unknown"
-	missedExportOrigin         = "missed-finding"
-	missedMaxAdjudicationItems = 512
+	missedStatusCandidate     = "candidate"
+	missedStatusConfirmed     = "confirmed"
+	missedStatusFalsePositive = "false_positive"
+	missedSeverityUnknown     = "unknown"
+	missedExportOrigin        = "missed-finding"
+	missedStoreShards         = 16
 )
 
 type missedCounts struct {
@@ -125,7 +125,7 @@ func normalizeMissedPath(value string) string {
 // exactly, so src/auth.go never matches vendor/src/auth.go. A bare file
 // name from either reviewer resolves against the other side's recorded
 // paths and matches only when it identifies exactly one of them.
-func missedFilesMatch(findingPaths, commentPaths []string, findingPath, commentPath string) bool {
+func missedFilesMatch(findingPaths, commentPaths, recordedPaths []string, findingPath, commentPath string) bool {
 	if findingPath == "" || commentPath == "" {
 		return false
 	}
@@ -164,6 +164,14 @@ func missedFilesMatch(findingPaths, commentPaths []string, findingPath, commentP
 	// Comment paths come from GitHub in repository-relative form, so a
 	// bare comment path names the root file and never resolves by suffix.
 	if !strings.Contains(findingPath, "/") && strings.Contains(commentPath, "/") {
+		// A bare finding that exactly names a reviewed root file is a
+		// root claim; resolve exact root paths first and never fall
+		// back to a nested suffix match for it.
+		for _, recorded := range recordedPaths {
+			if recorded == findingPath {
+				return false
+			}
+		}
 		return strings.HasSuffix(commentPath, "/"+findingPath) && countMatches(commentPaths, findingPath) == 1
 	}
 	return false
@@ -296,7 +304,7 @@ type missedPair struct {
 // current head already reported. Within each group pairs are consumed in
 // descending similarity order (then nearest line, then input order), so the
 // assignment is fully deterministic.
-func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComment, headSHA string) []missedPair {
+func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComment, headSHA string, recordedPaths []string) []missedPair {
 	findingTokens := make([]map[string]bool, len(findings))
 	for i, finding := range findings {
 		findingTokens[i] = missedTokens(finding.Title + " " + finding.Evidence)
@@ -317,7 +325,7 @@ func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComm
 	for fi := range findings {
 		findingPath := findingPaths[fi]
 		for ci, comment := range comments {
-			if !missedFilesMatch(findingPaths, commentPaths, findingPath, commentPaths[ci]) {
+			if !missedFilesMatch(findingPaths, commentPaths, recordedPaths, findingPath, commentPaths[ci]) {
 				continue
 			}
 			lineDelta := -1
@@ -426,7 +434,11 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 		}
 		comments = append(comments, comment)
 	}
-	pairs := matchMissedFindings(findings, comments, record.CommitSHA)
+	recordedPaths := make([]string, 0, len(record.Contents))
+	for _, content := range record.Contents {
+		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
+	}
+	pairs := matchMissedFindings(findings, comments, record.CommitSHA, recordedPaths)
 	matchedFinding := make(map[int]missedPair)
 	matchedComment := make(map[int]missedPair)
 	for _, pair := range pairs {
@@ -564,7 +576,7 @@ type missedAdjudicationFile struct {
 	Items map[string]missedAdjudication `json:"items"`
 }
 
-var missedStoreKeyPattern = regexp.MustCompile(`^(open-[0-9a-f]{24}|pr-[0-9a-f]{12})$`)
+var missedStoreKeyPattern = regexp.MustCompile(`^(open-[0-9a-f]{24}|pr-[0-9a-f]{12})(-shard-[0-9]{1,2})?$`)
 
 // missedStoreKey scopes adjudications to a pull request rather than one
 // recording job, so decisions survive a push that reviews a new head under
@@ -619,32 +631,60 @@ func (s *missedStore) path(key string) (string, error) {
 	return filepath.Join(s.dir, key+".json"), nil
 }
 
+func missedShardKey(key string, shard int) string {
+	return fmt.Sprintf("%s-shard-%d", key, shard)
+}
+
+func missedShardFor(itemID string) int {
+	value, err := strconv.ParseUint(missedShortHash(itemID)[:2], 16, 8)
+	if err != nil {
+		return 0
+	}
+	return int(value % missedStoreShards)
+}
+
+// loadLocked merges the legacy single file (when present) with the shard
+// files, shard entries winning. Decisions are partitioned by candidate ID
+// across missedStoreShards files so a long-lived PR keeps accepting new
+// adjudications after any one file reaches its size bound.
 func (s *missedStore) loadLocked(key string) (missedAdjudicationFile, error) {
-	path, err := s.path(key)
-	if err != nil {
+	merged := map[string]missedAdjudication{}
+	mergeFile := func(fileKey string) error {
+		path, err := s.path(fileKey)
+		if err != nil {
+			return err
+		}
+		body, err := os.ReadFile(path)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if len(body) > maxMissedAdjudicationFile {
+			return errors.New("missed findings adjudication file exceeds maximum size")
+		}
+		var file missedAdjudicationFile
+		if err := json.Unmarshal(body, &file); err != nil {
+			return err
+		}
+		if file.Key != fileKey {
+			return errors.New("missed findings adjudication identity is invalid")
+		}
+		for itemID, item := range file.Items {
+			merged[itemID] = item
+		}
+		return nil
+	}
+	if err := mergeFile(key); err != nil {
 		return missedAdjudicationFile{}, err
 	}
-	body, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return missedAdjudicationFile{Key: key, Items: map[string]missedAdjudication{}}, nil
+	for shard := 0; shard < missedStoreShards; shard++ {
+		if err := mergeFile(missedShardKey(key, shard)); err != nil {
+			return missedAdjudicationFile{}, err
+		}
 	}
-	if err != nil {
-		return missedAdjudicationFile{}, err
-	}
-	if len(body) > maxMissedAdjudicationFile {
-		return missedAdjudicationFile{}, errors.New("missed findings adjudication file exceeds maximum size")
-	}
-	var file missedAdjudicationFile
-	if err := json.Unmarshal(body, &file); err != nil {
-		return missedAdjudicationFile{}, err
-	}
-	if file.Key != key {
-		return missedAdjudicationFile{}, errors.New("missed findings adjudication identity is invalid")
-	}
-	if file.Items == nil {
-		file.Items = map[string]missedAdjudication{}
-	}
-	return file, nil
+	return missedAdjudicationFile{Key: key, Items: merged}, nil
 }
 
 func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
@@ -658,27 +698,51 @@ func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
 }
 
 func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
-	if len(items) > missedMaxAdjudicationItems {
-		return errors.New("missed findings adjudication exceeds maximum items")
-	}
-	target, err := s.path(key)
-	if err != nil {
-		return err
-	}
-	body, err := json.MarshalIndent(missedAdjudicationFile{Key: key, Items: items}, "", "  ")
-	if err != nil {
-		return err
-	}
-	if len(body) > maxMissedAdjudicationFile {
-		return errors.New("missed findings adjudication exceeds maximum size")
-	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create missed findings directory: %w", err)
 	}
 	if err := os.Chmod(s.dir, 0o700); err != nil {
 		return fmt.Errorf("protect missed findings directory: %w", err)
 	}
-	return writeOpenRecordingBytesAtomic(target, body)
+	shards := make([]map[string]missedAdjudication, missedStoreShards)
+	for i := range shards {
+		shards[i] = map[string]missedAdjudication{}
+	}
+	for itemID, item := range items {
+		shard := missedShardFor(itemID)
+		shards[shard][itemID] = item
+	}
+	for shard, shardItems := range shards {
+		shardKey := missedShardKey(key, shard)
+		target, err := s.path(shardKey)
+		if err != nil {
+			return err
+		}
+		if len(shardItems) == 0 {
+			if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+			continue
+		}
+		body, err := json.MarshalIndent(missedAdjudicationFile{Key: shardKey, Items: shardItems}, "", "  ")
+		if err != nil {
+			return err
+		}
+		if len(body) > maxMissedAdjudicationFile {
+			return errors.New("missed findings adjudication file exceeds maximum size")
+		}
+		if err := writeOpenRecordingBytesAtomic(target, body); err != nil {
+			return err
+		}
+	}
+	// The legacy single file has been superseded by the shards now that
+	// every shard write succeeded; remove it so stale entries cannot
+	// resurface. A crash before this point is safe because shard
+	// entries win the merge in loadLocked.
+	if legacyPath, err := s.path(key); err == nil {
+		_ = os.Remove(legacyPath)
+	}
+	return nil
 }
 
 // update applies mutate to one job's adjudications under a single lock so
@@ -796,6 +860,16 @@ func (s *missedService) comparisonForJob(jobID string) (missedComparison, openRe
 	return comparison, record, true, err
 }
 
+// visibleExportedEntryID returns the marker only when its entry exists.
+// A marker persisted before a crashed or capacity-stopped attempt stays
+// in the store for recovery but is not presented as a completed export.
+func (s *missedService) visibleExportedEntryID(entryID string) string {
+	if entryID == "" || s.evalStore == nil || s.evalStore.Exists(entryID) {
+		return entryID
+	}
+	return ""
+}
+
 // comparisonFromRecord derives the comparison for an already loaded
 // recording, loading only its adjudications.
 func (s *missedService) comparisonFromRecord(record openReviewRecording) (missedComparison, error) {
@@ -812,9 +886,7 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 	// dashboard. The marker itself stays in the store for recovery.
 	if s.evalStore != nil {
 		for i := range comparison.Items {
-			if entryID := comparison.Items[i].ExportedEntryID; entryID != "" && !s.evalStore.Exists(entryID) {
-				comparison.Items[i].ExportedEntryID = ""
-			}
+			comparison.Items[i].ExportedEntryID = s.visibleExportedEntryID(comparison.Items[i].ExportedEntryID)
 		}
 	}
 	return comparison, nil
@@ -1096,7 +1168,7 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		item.Status = req.Status
 		item.AdjudicatedBy = principal.ID
 		item.AdjudicatedAt = &updated.UpdatedAt
-		item.ExportedEntryID = updated.ExportedEntryID
+		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID)
 		setMissedNoStore(w)
 		writeJSON(w, http.StatusOK, item)
 	}
@@ -1322,15 +1394,21 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 	}
 	// Cross-job fallback: a legacy entry written under an earlier
 	// recording job of the same PR and head encodes that job's ID, which
-	// this record does not know. Match stored comment provenance exactly
-	// (repository, head, file, line, author, and text) over legacy-origin
-	// false-negative entries, and accept the match only when exactly one
-	// entry qualifies, so identical duplicate comments stay distinct.
+	// this record does not know. Text and location alone never prove
+	// comment identity (distinct GitHub comments can share both), so an
+	// entry found by provenance fields is adopted only when its own ID
+	// recomputes exactly for this comment ID under the source job named
+	// in its stored report, over the admission range or the missed-
+	// finding export identity.
 	listed, err := s.evalStore.List()
 	if err != nil {
 		return "", false
 	}
-	match := ""
+	upperBound := upper
+	if s.recorder != nil && s.recorder.orchestrator != nil {
+		upperBound = s.recorder.orchestrator.admissionUpperBound()
+	}
+	upperBound = sequentialLegacyAdmissionUpper(record.AdmissionID, upperBound)
 	for _, entry := range listed.Entries {
 		if entry.Repository != record.Repository || entry.CommitSHA != raw.CommitSHA || entry.Kind != eval.KindFalseNegative {
 			continue
@@ -1342,13 +1420,25 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 		if comparator.Author != raw.Author || comparator.File != raw.Path || comparator.Line != raw.Line || comparator.Text != raw.Body {
 			continue
 		}
-		if match != "" && match != entry.ID {
-			return "", false
+		sourceJob := entry.VeriforgeReport.JobID
+		if sourceJob == "" {
+			sourceJob = entry.VeriforgeReport.Reference
 		}
-		match = entry.ID
-	}
-	if match != "" {
-		return match, true
+		if sourceJob == "" {
+			continue
+		}
+		if entry.Origin == missedExportOrigin && eval.EntryID(record.Repository, raw.CommitSHA+"\x00"+sourceJob, raw.Path, raw.Line, raw.ID, raw.Author) == entry.ID {
+			return entry.ID, true
+		}
+		sourceEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}
+		for admissionID := uint64(0); ; admissionID++ {
+			if legacyOpenReviewEntryIDForAdmission(sourceEvent, headReport{jobID: sourceJob}, raw.CommitSHA, admissionID) == entry.ID {
+				return entry.ID, true
+			}
+			if admissionID == upperBound {
+				break
+			}
+		}
 	}
 	return "", false
 }
@@ -1431,8 +1521,12 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 		commentPaths[i] = normalizeMissedPath(candidate.Path)
 	}
 	targetTokens := missedTokens(target.Body)
+	recordedPaths := make([]string, 0, len(record.Contents))
+	for _, content := range record.Contents {
+		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
+	}
 	for fi, finding := range coveringFindings {
-		if !missedFilesMatch(findingPaths, commentPaths, findingPaths[fi], commentPaths[targetIndex]) {
+		if !missedFilesMatch(findingPaths, commentPaths, recordedPaths, findingPaths[fi], commentPaths[targetIndex]) {
 			continue
 		}
 		lineDelta := -1

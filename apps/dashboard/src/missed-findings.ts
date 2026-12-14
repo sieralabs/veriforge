@@ -284,7 +284,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
     actions.append(
       makeButton('Confirm', () => postMissedAdjudication(fetch, item.id, actionJobId, 'confirmed', actionAuth), item.status === 'confirmed', applyAdjudication),
       makeButton('False positive', () => postMissedAdjudication(fetch, item.id, actionJobId, 'false_positive', actionAuth), item.status === 'false_positive', applyAdjudication),
-      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth), item.status !== 'confirmed' || Boolean(item.exported_entry_id), applyExport),
+      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth), item.status !== 'confirmed', applyExport),
     )
     article.append(actions)
     if (!state.live) article.append(el('p', 'Demo data: sign in with an owner or operator token to adjudicate.', 'muted'))
@@ -350,7 +350,8 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   const submit = el('button', 'Load comparison', 'primary-button') as HTMLButtonElement
   submit.type = 'submit'
   form.append(repositoryInput, prInput, jobInput, tenantInput, tokenInput, submit)
-  formCard.append(form, el('p', 'Reads require a bearer token for the recorded repository. Adjudication and export additionally require the owner or operator role. The token stays in this page memory only.', 'muted'))
+  const formMessage = el('p', '', 'muted')
+  formCard.append(form, el('p', 'Reads require a bearer token for the recorded repository. Adjudication and export additionally require the owner or operator role. The token stays in this page memory only.', 'muted'), formMessage)
   const output = el('div')
   main.append(header, formCard, output)
   root.replaceChildren(main)
@@ -359,8 +360,16 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   let requestGeneration = 0
   let readSequence = 0
   const getGeneration = (): number => requestGeneration
+  let refreshAfterLoad = false
   const redraw = (): void => {
-    if (!state.busy) renderComparison(output, state, rerender, getGeneration, redraw)
+    // A stale action settled: never apply its response, but do refresh
+    // the current selection with the current token once any load that
+    // may have read pre-action state has finished.
+    if (state.busy) {
+      refreshAfterLoad = true
+      return
+    }
+    void rerender()
   }
   const rerender = async (): Promise<void> => {
     const generation = requestGeneration
@@ -390,9 +399,16 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     const prNumber = !jobValue && prText !== '' ? missedPullRequestNumber(prText) : undefined
     if (!jobValue && prText !== '' && prNumber === undefined) {
       state.message = 'Enter a numeric pull request number, or leave it empty and use a job ID.'
+      if (state.busy) {
+        // Keep the loading output visible; show the error by the form.
+        formMessage.textContent = state.message
+        return
+      }
+      formMessage.textContent = ''
       renderComparison(output, state, rerender, getGeneration, redraw)
       return
     }
+    formMessage.textContent = ''
     requestGeneration += 1
     readSequence += 1
     const generation = requestGeneration
@@ -421,7 +437,12 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     void loadMissedComparison(fetch, query, state.auth)
       .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.live = true })
       .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
-      .finally(() => { if (generation !== requestGeneration) return; state.busy = false; renderComparison(output, state, rerender, getGeneration, redraw) })
+      .finally(() => {
+        if (generation !== requestGeneration) return
+        state.busy = false
+        renderComparison(output, state, rerender, getGeneration, redraw)
+        if (refreshAfterLoad) { refreshAfterLoad = false; void rerender() }
+      })
   })
 }
 

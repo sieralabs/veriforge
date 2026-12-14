@@ -2310,6 +2310,34 @@ func TestFitOpenReviewRecordIncludesBudgetWarningWithinLimit(t *testing.T) {
 	}
 }
 
+func TestFitOpenReviewRecordKeepsTrimMarkersAtWarningCap(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	record := newOpenReviewRecording("fit-cap", 1, now)
+	record.Status = StateCompleted
+	record.Repository = "o/r"
+	record.CommitSHA = strings.Repeat("a", 40)
+	record.Findings = []ReviewFinding{{Severity: "high", Title: strings.Repeat("t", maxOpenRecordingBytes), Evidence: strings.Repeat("e", maxOpenRecordingBytes), File: "main.go", Line: 1}}
+	for i := 0; i < maxOpenInputWarnings; i++ {
+		record.Warnings = append(record.Warnings, fmt.Sprintf("input warning %d", i))
+	}
+	fitOpenReviewRecord(&record)
+	hasBudget, hasFindings := false, false
+	for _, warning := range record.Warnings {
+		if warning == openRecordingBudgetWarning {
+			hasBudget = true
+		}
+		if warning == openRecordingFindingsTruncatedWarning {
+			hasFindings = true
+		}
+	}
+	if !hasBudget || !hasFindings {
+		t.Fatalf("trim markers lost at the warning cap: budget=%v findings=%v warnings=%#v", hasBudget, hasFindings, record.Warnings)
+	}
+	if !openReviewRecordFits(record) {
+		t.Fatalf("recording with markers at the cap exceeds budget: %d bytes", len(mustMarshalOpenRecording(t, record)))
+	}
+}
+
 func mustMarshalOpenRecording(t *testing.T, record openReviewRecording) []byte {
 	t.Helper()
 	body, err := json.MarshalIndent(record, "", "  ")

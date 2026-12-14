@@ -214,61 +214,64 @@ func openReviewRecordFits(record openReviewRecording) bool {
 	return err == nil && len(body) <= maxOpenRecordingBytes
 }
 
-func markOpenRecordingBudgetTrimmed(record *openReviewRecording) {
-	record.Truncated = true
-	warning := openRecordingBudgetWarning
+func isOpenRecordingTrimWarning(warning string) bool {
+	switch warning {
+	case openRecordingBudgetWarning, openRecordingFindingsTruncatedWarning, openRecordingFindingsIntactWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// addOpenRecordingTrimWarning appends a trim marker without ever
+// overwriting another trim marker: at the warning cap it replaces the
+// last ordinary warning instead, so the budget reason and the findings
+// marker both survive the pass.
+func addOpenRecordingTrimWarning(record *openReviewRecording, warning string) {
 	for _, existing := range record.Warnings {
 		if existing == warning {
 			return
 		}
 	}
-	if len(record.Warnings) >= maxOpenInputWarnings {
-		record.Warnings[len(record.Warnings)-1] = warning
+	if len(record.Warnings) < maxOpenInputWarnings {
+		record.Warnings = append(record.Warnings, warning)
 		return
 	}
+	for i := len(record.Warnings) - 1; i >= 0; i-- {
+		if !isOpenRecordingTrimWarning(record.Warnings[i]) {
+			record.Warnings[i] = warning
+			return
+		}
+	}
 	record.Warnings = append(record.Warnings, warning)
+}
+
+func removeOpenRecordingWarning(record *openReviewRecording, warning string) {
+	filtered := record.Warnings[:0]
+	for _, existing := range record.Warnings {
+		if existing != warning {
+			filtered = append(filtered, existing)
+		}
+	}
+	record.Warnings = filtered
+}
+
+func markOpenRecordingBudgetTrimmed(record *openReviewRecording) {
+	record.Truncated = true
+	addOpenRecordingTrimWarning(record, openRecordingBudgetWarning)
 }
 
 func markOpenRecordingFindingsTruncated(record *openReviewRecording) {
-	warning := openRecordingFindingsTruncatedWarning
-	for _, existing := range record.Warnings {
-		if existing == warning {
-			return
-		}
-	}
-	if len(record.Warnings) >= maxOpenInputWarnings {
-		record.Warnings[len(record.Warnings)-1] = warning
-		return
-	}
-	record.Warnings = append(record.Warnings, warning)
+	addOpenRecordingTrimWarning(record, openRecordingFindingsTruncatedWarning)
 }
 
 func markOpenRecordingFindingsIntact(record *openReviewRecording) {
-	warning := openRecordingFindingsIntactWarning
-	for _, existing := range record.Warnings {
-		if existing == warning {
-			return
-		}
-	}
-	if len(record.Warnings) >= maxOpenInputWarnings {
-		record.Warnings[len(record.Warnings)-1] = warning
-		return
-	}
-	record.Warnings = append(record.Warnings, warning)
+	addOpenRecordingTrimWarning(record, openRecordingFindingsIntactWarning)
 }
-
-// openRecordingWarningReserveBytes bytes are held back by the fit checks
-// inside fitOpenReviewRecord so the findings marker added at the end of a
-// trimming pass cannot push the record over the size limit by itself.
-const openRecordingWarningReserveBytes = 256
 
 func fitOpenReviewRecord(record *openReviewRecording) {
 	if openReviewRecordFits(*record) {
 		return
-	}
-	fits := func(candidate openReviewRecording) bool {
-		body, err := json.MarshalIndent(candidate, "", "  ")
-		return err == nil && len(body) <= maxOpenRecordingBytes-openRecordingWarningReserveBytes
 	}
 	markOpenRecordingBudgetTrimmed(record)
 	// Reviewed excerpts are recovery metadata, not part of the required
@@ -279,14 +282,14 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 	// Comparator comments are the additive payload. Omit trailing comments
 	// before touching the saved review findings; the fetch is explicitly
 	// marked truncated when any comment is omitted.
-	if !fits(*record) && len(record.ComparatorComments) > 0 {
+	if !openReviewRecordFits(*record) && len(record.ComparatorComments) > 0 {
 		original := len(record.ComparatorComments)
 		low, high, best := 0, original, -1
 		for low <= high {
 			middle := (low + high) / 2
 			candidate := *record
 			candidate.ComparatorComments = record.ComparatorComments[:middle]
-			if fits(candidate) {
+			if openReviewRecordFits(candidate) {
 				best = middle
 				low = middle + 1
 			} else {
@@ -303,7 +306,7 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 		}
 	}
 	findingsShortened := false
-	if !fits(*record) {
+	if !openReviewRecordFits(*record) {
 		for _, limit := range []int{1024, 256, 64} {
 			for i := range record.Findings {
 				if value, truncated := clampRecordingText(record.Findings[i].Evidence, limit); truncated {
@@ -315,19 +318,19 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 					findingsShortened = true
 				}
 			}
-			if fits(*record) {
+			if openReviewRecordFits(*record) {
 				break
 			}
 		}
 	}
-	if !fits(*record) && len(record.Findings) > 0 {
+	if !openReviewRecordFits(*record) && len(record.Findings) > 0 {
 		original := len(record.Findings)
 		low, high, best := 0, original, -1
 		for low <= high {
 			middle := (low + high) / 2
 			candidate := *record
 			candidate.Findings = record.Findings[:middle]
-			if fits(candidate) {
+			if openReviewRecordFits(candidate) {
 				best = middle
 				low = middle + 1
 			} else {
@@ -345,13 +348,20 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 	}
 	if findingsShortened {
 		markOpenRecordingFindingsTruncated(record)
-		// The reserve should already cover the marker; drop trailing
-		// findings if a record still lands over the limit with it.
+		// Drop trailing findings if the marker itself tips a record
+		// that the trim decisions left just under the limit.
 		for len(record.Findings) > 0 && !openReviewRecordFits(*record) {
 			record.Findings = record.Findings[:len(record.Findings)-1]
 		}
 	} else {
 		markOpenRecordingFindingsIntact(record)
+		if !openReviewRecordFits(*record) {
+			// The intact marker alone tips the record over the limit.
+			// Drop the marker (the budget warning then reads as an
+			// unknown legacy trim) instead of discarding findings
+			// that fit without it.
+			removeOpenRecordingWarning(record, openRecordingFindingsIntactWarning)
+		}
 	}
 }
 
