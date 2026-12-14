@@ -180,7 +180,7 @@ chain assumed by open-review rate limiting; keep those ranges synchronized
 with Cloudflare's published list:
 
 ```bash
-docker compose -f docker-compose.staging.yml -f docker-compose.public.yml up -d
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d
 ```
 
 Provision the required secrets in a root-owned, mode-`0600` file outside the
