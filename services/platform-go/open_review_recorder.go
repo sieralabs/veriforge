@@ -383,29 +383,92 @@ func evictionAppliesToAdmission(markerAdmissionID, admissionID uint64) bool {
 	return markerAdmissionID == 0 || admissionID == 0 || admissionID <= markerAdmissionID
 }
 
-func (r *openReviewRecorder) pruneEvictedLocked(o *Orchestrator) error {
-	if o == nil {
+type openEvictionMarkerInfo struct {
+	jobID       string
+	admissionID uint64
+	modTime     time.Time
+	active      bool
+}
+
+const (
+	maxOpenEvictionMarkers         = maxOpenRecordingFiles
+	openEvictionMarkerMinRetention = 24 * time.Hour
+)
+
+func (r *openReviewRecorder) evictionMarkersLocked(o *Orchestrator) []openEvictionMarkerInfo {
+	entries, err := os.ReadDir(r.evictionsDir())
+	if err != nil {
 		return nil
 	}
-	pruned := false
-	var pruneErr error
-	for jobID, markerAdmissionID := range r.evictedLocked() {
-		current, exists := o.job(scopedJobID(jobID, openReviewTenant))
-		if exists && evictionAppliesToAdmission(markerAdmissionID, current.admissionID) {
+	markers := make([]openEvictionMarkerInfo, 0, len(entries))
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() || !openRecordingJobPattern.MatchString(entry.Name()) {
 			continue
 		}
-		if err := r.removeEvictedLocked(jobID); err != nil {
-			if pruneErr == nil {
-				pruneErr = err
+		body, err := os.ReadFile(filepath.Join(r.evictionsDir(), entry.Name()))
+		if err != nil {
+			continue
+		}
+		admissionID, _ := strconv.ParseUint(strings.TrimSpace(string(body)), 10, 64)
+		marker := openEvictionMarkerInfo{jobID: entry.Name(), admissionID: admissionID, modTime: info.ModTime()}
+		if o != nil {
+			if current, exists := o.job(scopedJobID(entry.Name(), openReviewTenant)); exists && evictionAppliesToAdmission(admissionID, current.admissionID) {
+				marker.active = true
 			}
+		}
+		markers = append(markers, marker)
+	}
+	return markers
+}
+
+func (r *openReviewRecorder) pruneEvictedLocked(o *Orchestrator) error {
+	markers := r.evictionMarkersLocked(o)
+	inactive := make([]openEvictionMarkerInfo, 0, len(markers))
+	activeCount := 0
+	now := r.clock().UTC()
+	for _, marker := range markers {
+		if marker.active {
+			activeCount++
 			continue
 		}
-		pruned = true
+		inactive = append(inactive, marker)
 	}
-	if pruned {
-		if err := syncDirectory(r.evictionsDir()); err != nil && pruneErr == nil {
+	sort.Slice(inactive, func(i, j int) bool {
+		if inactive[i].modTime.Equal(inactive[j].modTime) {
+			return inactive[i].jobID < inactive[j].jobID
+		}
+		return inactive[i].modTime.Before(inactive[j].modTime)
+	})
+	prune := make(map[string]bool)
+	remaining := len(markers)
+	for _, marker := range inactive {
+		if now.Sub(marker.modTime) < openEvictionMarkerMinRetention {
+			break
+		}
+		prune[marker.jobID] = true
+		remaining--
+	}
+	for _, marker := range inactive {
+		if remaining <= maxOpenEvictionMarkers || activeCount >= remaining {
+			break
+		}
+		if !prune[marker.jobID] {
+			prune[marker.jobID] = true
+			remaining--
+		}
+	}
+	if len(prune) == 0 {
+		return nil
+	}
+	var pruneErr error
+	for jobID := range prune {
+		if err := r.removeEvictedLocked(jobID); err != nil && pruneErr == nil {
 			pruneErr = err
 		}
+	}
+	if err := syncDirectory(r.evictionsDir()); err != nil && pruneErr == nil {
+		pruneErr = err
 	}
 	return pruneErr
 }

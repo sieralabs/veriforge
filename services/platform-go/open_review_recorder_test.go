@@ -1193,6 +1193,10 @@ func TestOpenReviewRecorderPrunesEvictionMarkersForExpiredJobs(t *testing.T) {
 	orchestrator.mu.Lock()
 	delete(orchestrator.jobs, scopedJobID(job.JobID, openReviewTenant))
 	orchestrator.mu.Unlock()
+	expired := time.Now().Add(-openEvictionMarkerMinRetention - time.Minute)
+	if err := os.Chtimes(filepath.Join(dir, ".evicted", job.JobID), expired, expired); err != nil {
+		t.Fatal(err)
+	}
 	otherJobID := "open-ffffffffffffffffffffffff"
 	if err := recorder.markEvictedLocked([]string{otherJobID}); err != nil {
 		t.Fatal(err)
@@ -1202,6 +1206,42 @@ func TestOpenReviewRecorderPrunesEvictionMarkersForExpiredJobs(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".evicted", otherJobID)); err != nil {
 		t.Fatalf("current eviction marker missing: %v", err)
+	}
+}
+
+func TestOpenReviewFreshEvictionMarkerSurvivesLifecycleExpiry(t *testing.T) {
+	input, job, queued := testRecordingInput()
+	job.PullRequest = nil
+	job.admissionID = 31
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	recorder.orchestrator = orchestrator
+	_, admittedJob, _, _, err := orchestrator.SubmitOwnedDeterministicSnapshot(job, "fresh-eviction-key", openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job = admittedJob
+	recorder.recordSubmission(input, job, queued)
+	if err := recorder.markEvictedLocked([]string{job.JobID}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, job.JobID+".json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	orchestrator.mu.Lock()
+	delete(orchestrator.jobs, scopedJobID(job.JobID, openReviewTenant))
+	orchestrator.mu.Unlock()
+	if err := recorder.markEvictedLocked([]string{"open-eeeeeeeeeeeeeeeeeeeeeeee"}); err != nil {
+		t.Fatal(err)
+	}
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: []ReviewFinding{}}, 0)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("freshly evicted terminal recording was resurrected after lifecycle expiry: %v", err)
 	}
 }
 
