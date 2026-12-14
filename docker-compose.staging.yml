@@ -19,38 +19,16 @@ services:
       # full-width number pasted from a document, a unit suffix) falls
       # back to 300 s; an oversized finite value is clamped to 3570.
       VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
-      # Bug-bank dataset directory (webhook-recorded entries, replay input)
-      # plus the open-review recording subdirectory. The host path is mounted
-      # at the same in-container path so entries survive container restarts
-      # and the replay CLI reads the same files.
+      # Bug-bank dataset directory (webhook-recorded entries, replay input).
+      # The host path is mounted at the same in-container path so entries
+      # survive container restarts and the replay CLI reads the same files.
       VERIFORGE_EVAL_DATASET_DIR: "/var/lib/veriforge/eval-dataset"
-      VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR: "/var/lib/veriforge/eval-dataset/open-reviews"
-      VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
-      # Open review admission is public and unauthenticated; these bounded
-      # per-IP limits are its only abuse control. The dashboard proxy is the
-      # public ingress, so X-Forwarded-For is trusted only inside this Compose
-      # topology where the platform itself is not host-published.
-      VERIFORGE_OPEN_RATE_LIMIT_PER_IP: "${VERIFORGE_OPEN_RATE_LIMIT_PER_IP:-30}"
-      VERIFORGE_OPEN_RATE_WINDOW: "${VERIFORGE_OPEN_RATE_WINDOW:-1h}"
-      # Owner/operator allowlist entries bypass only this public limiter.
-      # Set the comma-separated value in the droplet env to add the owner's
-      # current local IP or CIDR; no residential IP belongs in the repo.
-      VERIFORGE_RATE_LIMIT_ALLOWLIST: "${VERIFORGE_RATE_LIMIT_ALLOWLIST:-159.89.197.202,localhost}"
-      VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT: "${VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT:-10m}"
-      VERIFORGE_OPEN_PREPARATION_CONCURRENCY: "${VERIFORGE_OPEN_PREPARATION_CONCURRENCY:-4}"
-      VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR: "true"
-      # The loopback-only dashboard is expected behind one trusted host/TLS
-      # proxy for public access. Set this to the exact trusted hop count;
-      # a higher value can trust client-supplied forwarding entries.
-      VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-1}"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     expose: ["8080"]
-    # platform_net stays internal; ai_net lets platform reach the ai service.
-    # egress_net is required for the open reviewer to fetch public GitHub pull
-    # requests and public CodeRabbit comments from fixed github.com,
-    # patch-diff/raw.githubusercontent.com, and api.github.com endpoints.
-    networks: [platform_net, ai_net, egress_net]
+    # platform_net stays internal; ai_net lets platform reach the ai service
+    # without giving platform internet egress (only ai joins the egress network).
+    networks: [platform_net, ai_net]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 10s
@@ -135,26 +113,7 @@ services:
       security: {condition: service_healthy}
     ports:
       - "127.0.0.1:${DASHBOARD_PORT:-8088}:8080"
-    labels:
-      traefik.enable: "true"
-      traefik.docker.network: coolify
-      traefik.http.middlewares.veriforge-redirect.redirectscheme.scheme: https
-      traefik.http.middlewares.veriforge-gzip.compress: "true"
-      traefik.http.routers.veriforge-http.entrypoints: http
-      traefik.http.routers.veriforge-http.middlewares: veriforge-redirect
-      traefik.http.routers.veriforge-http.rule: Host(`veriforge.sieralabs.com`)
-      traefik.http.routers.veriforge-http.service: veriforge-dashboard
-      traefik.http.routers.veriforge-https.entrypoints: https
-      traefik.http.routers.veriforge-https.middlewares: veriforge-gzip
-      traefik.http.routers.veriforge-https.rule: Host(`veriforge.sieralabs.com`)
-      traefik.http.routers.veriforge-https.service: veriforge-dashboard
-      traefik.http.routers.veriforge-https.tls: "true"
-      traefik.http.routers.veriforge-https.tls.certresolver: letsencrypt
-      traefik.http.services.veriforge-dashboard.loadbalancer.server.port: "8080"
-    # platform_net carries only the open-review proxy route from nginx to the
-    # platform; the platform remains unpublished on the host. coolify carries
-    # only the public host/TLS route to the dashboard.
-    networks: [dashboard_net, platform_net, coolify]
+    networks: [dashboard_net]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 10s
@@ -178,4 +137,3 @@ networks:
   # Keep this network non-internal so Docker programs the loopback host-port
   # publication for the dashboard. Backend-only networks remain internal.
   dashboard_net: {}
-  coolify: {external: true}

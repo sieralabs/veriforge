@@ -167,10 +167,18 @@ npm run dev
 
 The staging bundle in `docker-compose.staging.yml` builds all four services.
 Only the dashboard has a host port, bound to loopback (`127.0.0.1:8088` by
-default); it also joins the droplet's external `coolify` network so the
-bundled Traefik labels can serve `https://veriforge.sieralabs.com` with a
-Let's Encrypt certificate. Platform, AI, and security stay on internal
-Compose networks.
+default); platform, AI, and security stay on internal Compose networks.
+Loopback-only staging therefore does not depend on the droplet's public
+ingress network.
+
+On the staging droplet, add `docker-compose.public.yml` as a second Compose
+file. The overlay joins the dashboard to the external `coolify` network and
+adds the Traefik labels that serve `https://veriforge.sieralabs.com` with a
+Let's Encrypt certificate:
+
+```bash
+docker compose -f docker-compose.staging.yml -f docker-compose.public.yml up -d
+```
 
 Provision the required secrets in a root-owned, mode-`0600` file outside the
 repository (the full procedure is in
@@ -323,7 +331,7 @@ services/ai-python/        Python analyze service, pipeline, model adapter
 services/security-rust/    Rust security gateway (validate, scan, admin tokens)
 services/sandbox-boundary/ Rust sandbox-boundary crate (workspace member)
 tests/                     Contract fixtures and integration tests
-docker-compose.staging.yml Staging stack (dashboard on loopback plus veriforge.sieralabs.com HTTPS)
+docker-compose.staging.yml Loopback-only staging stack\ndocker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 ```
 
 ## Limitations

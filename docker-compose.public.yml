@@ -1,0 +1,28 @@
+# Optional public ingress overlay for the staging droplet. Keep this separate
+# from docker-compose.staging.yml so loopback-only staging does not require
+# the droplet's external Coolify network.
+services:
+  dashboard:
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.middlewares.veriforge-redirect.redirectscheme.scheme: https
+      traefik.http.middlewares.veriforge-gzip.compress: "true"
+      traefik.http.routers.veriforge-http.entrypoints: http
+      traefik.http.routers.veriforge-http.middlewares: veriforge-redirect
+      traefik.http.routers.veriforge-http.rule: Host(`veriforge.sieralabs.com`)
+      traefik.http.routers.veriforge-http.service: veriforge-dashboard
+      traefik.http.routers.veriforge-https.entrypoints: https
+      traefik.http.routers.veriforge-https.middlewares: veriforge-gzip
+      traefik.http.routers.veriforge-https.rule: Host(`veriforge.sieralabs.com`)
+      traefik.http.routers.veriforge-https.service: veriforge-dashboard
+      traefik.http.routers.veriforge-https.tls: "true"
+      traefik.http.routers.veriforge-https.tls.certresolver: letsencrypt
+      traefik.http.services.veriforge-dashboard.loadbalancer.server.port: "8080"
+    networks:
+      dashboard_net: {}
+      platform_net: {}
+      coolify: {}
+
+networks:
+  coolify: {external: true}

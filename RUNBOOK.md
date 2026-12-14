@@ -239,3 +239,4 @@ still caught.
 2026-12-14 10:19 WIB — [stack] — PR #60 and PR #62 merged on owner order (b356570, 222710a); this SDK/MCP PR retargeted to main at fe2c695 with all CI jobs green — local verification passed.
 2026-12-14 10:19 WIB — [e2e] — SDK submit and poll plus MCP launcher tools completed real public PR 58 against the locally built platform at fe2c695 (completed, model reviewed, 4 files) — passed.
 2026-12-14 17:00 WIB — [routing] — staging Compose now joins the Coolify network and publishes veriforge.sieralabs.com through Traefik HTTPS while keeping backend services internal — result: Compose render passed and external HTTPS review-page verification returned HTTP 200.
+2026-12-14 17:08 WIB — [routing] — moved the public Traefik/Coolify configuration into optional docker-compose.public.yml so loopback-only staging does not require the external ingress network — result: base and combined Compose renders passed, and the droplet route still returned HTTP 200.
