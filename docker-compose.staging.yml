@@ -39,11 +39,10 @@ services:
       VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT: "${VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT:-10m}"
       VERIFORGE_OPEN_PREPARATION_CONCURRENCY: "${VERIFORGE_OPEN_PREPARATION_CONCURRENCY:-4}"
       VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR: "true"
-      # Dashboard nginx normalizes forwarding before proxying to platform:
-      # Cloudflare traffic carries two trusted entries after the client, while
-      # direct/local traffic is reduced to the immediate trusted proxy. Keep
-      # this count aligned with that contract in both base and public overlays.
-      VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-2}"
+      # The loopback-only dashboard is expected behind one trusted host/TLS
+      # proxy for operator access. Set this to the exact trusted hop count;
+      # a higher value can trust client-supplied forwarding entries.
+      VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-1}"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     expose: ["8080"]

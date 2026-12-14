@@ -2,7 +2,17 @@
 # from docker-compose.staging.yml so loopback-only staging does not require
 # the droplet's external Coolify network.
 services:
+  platform:
+    environment:
+      # Public ingress adds Cloudflare and Traefik forwarding hops before
+      # dashboard nginx. The overlay removes the loopback host publication so
+      # this two-hop trust policy cannot be applied to a separate host proxy.
+      VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-2}"
+
   dashboard:
+    # Public ingress replaces the base loopback publication; keeping both would
+    # expose one dashboard through two incompatible trusted-proxy chains.
+    ports: !override []
     labels:
       traefik.enable: "true"
       traefik.docker.network: coolify
