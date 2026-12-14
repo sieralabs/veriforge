@@ -182,7 +182,7 @@ chain from Cloudflare's edge-controlled `CF-Connecting-IP` header because this
 Traefik deployment does not trust incoming `X-Forwarded-For` entries:
 
 ```bash
-sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d
+sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d --build
 ```
 
 Provision the required secrets in a root-owned, mode-`0600` file outside the
