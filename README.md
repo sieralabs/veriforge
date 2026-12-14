@@ -174,7 +174,10 @@ ingress network.
 On the staging droplet, add `docker-compose.public.yml` as a second Compose
 file. The overlay joins the dashboard to the external `coolify` network and
 adds the Traefik labels that serve `https://veriforge.sieralabs.com` with a
-Let's Encrypt certificate:
+Let's Encrypt certificate. Traefik also allows only Cloudflare edge source
+ranges on this route, so direct origin requests cannot bypass the forwarding
+chain assumed by open-review rate limiting; keep those ranges synchronized
+with Cloudflare's published list:
 
 ```bash
 docker compose -f docker-compose.staging.yml -f docker-compose.public.yml up -d
