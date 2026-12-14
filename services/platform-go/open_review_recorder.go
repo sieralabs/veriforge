@@ -381,12 +381,25 @@ func (r *openReviewRecorder) evictedLocked() map[string]uint64 {
 }
 
 // Admission zero identifies recordings written before admission IDs; any
-// nonzero admission is newer than that legacy recording.
+// nonzero admission assigned to a new submission is newer than that legacy
+// recording. High-bit admissions are not new submissions: they are derived
+// when a pre-admission lifecycle record is restored, so legacy eviction
+// markers still apply to them.
 func evictionAppliesToAdmission(markerAdmissionID, admissionID uint64) bool {
 	if admissionID == 0 {
 		return true
 	}
-	if markerAdmissionID == 0 {
+	admissionDerived := admissionIDInDerivedRange(admissionID)
+	if admissionDerived {
+		if markerAdmissionID == 0 {
+			return true
+		}
+		if admissionIDInDerivedRange(markerAdmissionID) {
+			return admissionID == markerAdmissionID
+		}
+		return true
+	}
+	if markerAdmissionID == 0 || admissionIDInDerivedRange(markerAdmissionID) {
 		return false
 	}
 	return admissionID <= markerAdmissionID
@@ -503,7 +516,7 @@ func (r *openReviewRecorder) markEvictedLocked(jobIDs []string) error {
 		}
 		if body, err := os.ReadFile(path); err == nil {
 			if markerAdmissionID, valid := parseOpenEvictionMarker(body); valid {
-				if admissionID == 0 || (markerAdmissionID != 0 && markerAdmissionID >= admissionID) {
+				if evictionAppliesToAdmission(markerAdmissionID, admissionID) {
 					continue
 				}
 			}
@@ -809,12 +822,12 @@ func (r *openReviewRecorder) reserveRecordedAdmissions(o *Orchestrator) {
 		var probe struct {
 			AdmissionID uint64 `json:"admission_id"`
 		}
-		if err := json.Unmarshal(body, &probe); err == nil && probe.AdmissionID > maxAdmission {
+		if err := json.Unmarshal(body, &probe); err == nil && !admissionIDInDerivedRange(probe.AdmissionID) && probe.AdmissionID > maxAdmission {
 			maxAdmission = probe.AdmissionID
 		}
 	}
 	for _, admissionID := range r.evictedLocked() {
-		if admissionID > maxAdmission {
+		if !admissionIDInDerivedRange(admissionID) && admissionID > maxAdmission {
 			maxAdmission = admissionID
 		}
 	}
@@ -884,12 +897,20 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 			if recordingTerminal(record.Status) && !recordingTerminal(result.Status) {
 				return nil
 			}
+			pendingRetry := record.ComparatorFetch
 			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+			if pendingRetry.RetryPending {
+				record.ComparatorFetch = pendingRetry
+			}
 		} else if !sameOpenRecordingRun(*record, job) {
 			if recordingTerminal(record.Status) && !recordingTerminal(result.Status) {
 				return nil
 			}
+			pendingRetry := record.ComparatorFetch
 			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
+			if pendingRetry.RetryPending {
+				record.ComparatorFetch = pendingRetry
+			}
 		}
 		record.SubmittedAt = submittedAt
 		alreadyTerminal := recordingTerminal(record.Status)
@@ -1154,6 +1175,8 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	storedComments := []openComparatorComment{}
 	mutate := func(record *openReviewRecording) error {
 		legacyAdmission := record.AdmissionID == 0 && job.admissionID != 0
+		legacyTruncated := record.Truncated
+		legacyWarnings := append([]string(nil), record.Warnings...)
 		if legacyAdmission {
 			pendingRetry := record.ComparatorFetch
 			*record = newOpenReviewRecording(job.JobID, job.admissionID, submittedAt)
@@ -1184,6 +1207,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		if admitted != nil {
 			record.Truncated = admitted.Truncated
 			record.Warnings = append([]string(nil), admitted.Warnings...)
+		} else if legacyAdmission {
+			record.Truncated = legacyTruncated
+			record.Warnings = legacyWarnings
 		}
 		comparatorFetch = record.ComparatorFetch
 		storedComments = append([]openComparatorComment(nil), record.ComparatorComments...)
