@@ -197,3 +197,8 @@ still caught.
 2026-12-14 07:36 WIB — [stack] — public review page PR absorbed open review preparation and contract hardening — merge conflict resolution validated.
 2026-12-14 07:20 WIB — [stack] — open review recording PR absorbed dashboard proxy, preparation, and contract hardening — merge conflict resolution validated.
 2026-12-14 07:21 WIB — [stack] — SDK and MCP PR absorbed dashboard proxy, preparation, and contract hardening — merge conflict resolution validated.
+2026-12-14 07:22 WIB — [review-fix] — open review metadata warnings are capped within durable snapshot limits — focused regression validation passed.
+2026-12-14 07:23 WIB — [review-fix] — unified diff parsing now preserves filenames ending in spaces — parser regression validation passed.
+2026-12-14 07:23 WIB — [stack] — public review page PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
+2026-12-14 07:24 WIB — [stack] — open review recording PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.
+2026-12-14 07:25 WIB — [stack] — SDK and MCP PR absorbed warning-cap and space-ending-path fixes — merge conflict resolution validated.

@@ -579,10 +579,7 @@ func splitDiffGitPaths(line string) (string, string, bool) {
 }
 
 func plainDiffPath(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "/dev/null" {
-		return value
-	}
+	value = strings.TrimSuffix(value, "\r")
 	if strings.HasPrefix(value, `"`) {
 		end := 1
 		escaped := false
@@ -601,6 +598,9 @@ func plainDiffPath(value string) string {
 		}
 	} else if index := strings.IndexByte(value, '\t'); index >= 0 {
 		value = value[:index]
+	}
+	if value == "/dev/null" {
+		return value
 	}
 	value = unquoteGitPath(value)
 	return value
@@ -1376,6 +1376,24 @@ func (s *openReviewService) loadInput(ctx context.Context, request openReviewReq
 	return s.github.inputFromPullRequest(ctx, pr, mode)
 }
 
+func capOpenWarnings(warnings []string) []string {
+	capped := make([]string, 0, min(len(warnings), maxOpenInputWarnings))
+	total := 0
+	for _, warning := range warnings {
+		if utf8.RuneCountInString(warning) > maxOpenInputWarningChars {
+			runes := []rune(warning)
+			warning = string(runes[:maxOpenInputWarningChars])
+		}
+		chars := utf8.RuneCountInString(warning)
+		if len(capped) >= maxOpenInputWarnings || total+chars > maxOpenInputWarningTotalChars {
+			break
+		}
+		capped = append(capped, warning)
+		total += chars
+	}
+	return capped
+}
+
 func writeOpenError(w http.ResponseWriter, err error) {
 	var openErr *openAPIError
 	if errors.As(err, &openErr) {
@@ -1444,7 +1462,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		if request.Wait != nil {
 			wait = *request.Wait
 		}
-		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: append([]string(nil), input.warnings...)}
+		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings)}
 		submit := s.orchestrator.SubmitOwnedDeterministicSnapshot
 		if wait {
 			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPinSnapshot
