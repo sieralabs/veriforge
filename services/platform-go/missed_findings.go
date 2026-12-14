@@ -612,6 +612,17 @@ func (s *missedStore) update(key string, mutate func(map[string]missedAdjudicati
 	return s.saveLocked(key, file.Items)
 }
 
+// Confirm syncs the adjudication directory so a previously renamed marker
+// file is durable before an export retry acknowledges it.
+func (s *missedStore) Confirm() error {
+	dir, err := os.Open(s.dir)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.Sync()
+}
+
 // withLock runs fn with one key's adjudications loaded and holds the store
 // lock until fn's mutations are saved, so a multi-step operation such as
 // bug-bank export cannot interleave with a concurrent adjudication change.
@@ -744,14 +755,30 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 	if limited {
 		candidates = candidates[:maxMissedPRScanFiles]
 	}
+	// Select among the scanned recordings by submission time, not file
+	// modification time: a late comparator fetch can rewrite an older
+	// recording after a newer head was recorded, which must not make the
+	// older review win the lookup.
+	bestJobID := ""
+	var bestSubmitted, bestUpdated time.Time
 	for _, item := range candidates {
 		record, exists, err := s.recorder.snapshot(item.jobID)
 		if err != nil || !exists {
 			continue
 		}
-		if record.Repository == repository && record.PullRequest != nil && *record.PullRequest == pullRequest {
-			return item.jobID, true, false
+		if record.Repository != repository || record.PullRequest == nil || *record.PullRequest != pullRequest {
+			continue
 		}
+		if bestJobID == "" || record.SubmittedAt.After(bestSubmitted) ||
+			(record.SubmittedAt.Equal(bestSubmitted) && (record.UpdatedAt.After(bestUpdated) ||
+				(record.UpdatedAt.Equal(bestUpdated) && item.jobID < bestJobID))) {
+			bestJobID = item.jobID
+			bestSubmitted = record.SubmittedAt
+			bestUpdated = record.UpdatedAt
+		}
+	}
+	if bestJobID != "" {
+		return bestJobID, true, false
 	}
 	return "", false, limited
 }
@@ -939,6 +966,11 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			return
 		}
 		if item.ExportedEntryID != "" {
+			if err := s.store.Confirm(); err != nil {
+				log.Printf("veriforge platform: could not confirm missed marker durability for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
+				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+				return
+			}
 			writeJSON(w, http.StatusOK, map[string]string{"item_id": item.ID, "entry_id": item.ExportedEntryID, "status": "already_exported"})
 			return
 		}
@@ -953,12 +985,18 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		}
 		outcome := "exported"
 		status := http.StatusCreated
+		responseEntryID := entry.ID
+		rawComment, _ := missedRawComment(record, item.ID)
 		err = s.store.withLock(missedStoreKey(record.Repository, record.PullRequest, record.JobID), func(items map[string]missedAdjudication) error {
 			current, exists := items[item.ID]
 			if !exists || current.Status != missedStatusConfirmed {
 				return errMissedNotConfirmed
 			}
 			if current.ExportedEntryID != "" {
+				if err := s.store.Confirm(); err != nil {
+					return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+				}
+				responseEntryID = current.ExportedEntryID
 				outcome = "already_exported"
 				status = http.StatusOK
 				return nil
@@ -970,6 +1008,11 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			var putErr error
 			if s.evalStore.Exists(entry.ID) {
 				putErr = s.confirmExistingEntry(entry.ID, principal.ID)
+				outcome = "already_exported"
+				status = http.StatusOK
+			} else if legacyID, found := s.findLegacyExportEntryID(record, rawComment); found {
+				putErr = s.confirmExistingEntry(legacyID, principal.ID)
+				responseEntryID = legacyID
 				outcome = "already_exported"
 				status = http.StatusOK
 			} else {
@@ -994,7 +1037,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			}
 			// Preserve the adjudicator and decision time; export only adds
 			// the entry marker to the confirmed decision.
-			current.ExportedEntryID = entry.ID
+			current.ExportedEntryID = responseEntryID
 			items[item.ID] = current
 			return nil
 		})
@@ -1011,7 +1054,47 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "eval dataset store is unavailable")
 			return
 		}
-		writeJSON(w, status, map[string]string{"item_id": item.ID, "entry_id": entry.ID, "status": outcome})
+		writeJSON(w, status, map[string]string{"item_id": item.ID, "entry_id": responseEntryID, "status": outcome})
+	}
+}
+
+func missedRawComment(record openReviewRecording, itemID string) (openComparatorComment, bool) {
+	for _, candidate := range record.ComparatorComments {
+		if missedCodeRabbitItemID(candidate) == itemID {
+			return candidate, true
+		}
+	}
+	return openComparatorComment{}, false
+}
+
+// findLegacyExportEntryID resolves a bug-bank entry written under the former
+// admission-scoped identity for this comment. Such entries predate the
+// admission-free export identity, so export must confirm and return the
+// legacy entry instead of creating a duplicate.
+func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw openComparatorComment) (string, bool) {
+	if s.evalStore == nil || raw.ID == 0 {
+		return "", false
+	}
+	event := githubCommentEvent{Repository: record.Repository, HeadSHA: raw.CommitSHA, Path: raw.Path, Line: raw.Line, CommentID: raw.ID, Author: raw.Author}
+	report := headReport{jobID: record.JobID, admissionID: record.AdmissionID}
+	if admissionIDInDerivedRange(record.AdmissionID) {
+		if id := legacyOpenReviewEntryID(event, report, raw.CommitSHA); s.evalStore.Exists(id) {
+			return id, true
+		}
+	}
+	upper := uint64(0)
+	if s.recorder != nil && s.recorder.orchestrator != nil {
+		upper = s.recorder.orchestrator.admissionUpperBound()
+	}
+	upper = sequentialLegacyAdmissionUpper(record.AdmissionID, upper)
+	for admissionID := uint64(0); ; admissionID++ {
+		id := legacyOpenReviewEntryIDForAdmission(event, report, raw.CommitSHA, admissionID)
+		if s.evalStore.Exists(id) {
+			return id, true
+		}
+		if admissionID == upper {
+			return "", false
+		}
 	}
 }
 
@@ -1106,9 +1189,9 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 }
 
 // missedExportExcerpt returns replay source that provably contains the
-// commented line: the reviewed excerpt when the line was actually reviewed,
-// otherwise the comment's own diff hunk when it covers the line. Source from
-// another head or a clamped excerpt tail that omits the line is rejected.
+// commented line from the recorded review input. A same-head diff hunk
+// proves the line exists in the diff, not that the model saw it, so hunk
+// text alone never qualifies a false-negative export.
 func missedExportExcerpt(record openReviewRecording, comment openComparatorComment) (string, int, error) {
 	for _, item := range record.Contents {
 		if item.Path != comment.Path {
@@ -1120,42 +1203,5 @@ func missedExportExcerpt(record openReviewRecording, comment openComparatorComme
 		excerpt, startLine := excerptFromContent(item.Content, comment.Line)
 		return excerpt, startLine, nil
 	}
-	if comment.DiffHunk != "" {
-		if !missedDiffHunkCovers(comment.DiffHunk, comment.Line) {
-			return "", 0, errors.New("missed candidate line is outside the commented diff hunk")
-		}
-		excerpt, startLine := excerptFromDiffHunk(comment.DiffHunk)
-		return excerpt, startLine, nil
-	}
-	return "", 0, errors.New("missed candidate has no reviewed excerpt or diff hunk to export")
-}
-
-var missedHunkHeaderPattern = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
-
-// missedDiffHunkCovers reports whether any hunk's new side spans line.
-func missedDiffHunkCovers(hunk string, line int) bool {
-	if line < 1 {
-		return false
-	}
-	for _, raw := range strings.Split(hunk, "\n") {
-		match := missedHunkHeaderPattern.FindStringSubmatch(strings.TrimSpace(raw))
-		if match == nil {
-			continue
-		}
-		start, err := strconv.Atoi(match[1])
-		if err != nil {
-			continue
-		}
-		count := 1
-		if match[2] != "" {
-			count, err = strconv.Atoi(match[2])
-			if err != nil {
-				continue
-			}
-		}
-		if line >= start && line <= start+count-1 {
-			return true
-		}
-	}
-	return false
+	return "", 0, errors.New("missed candidate line is outside the reviewed excerpt")
 }

@@ -302,16 +302,18 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
 
   const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false }
   let requestGeneration = 0
+  let readSequence = 0
   const rerender = async (): Promise<void> => {
     const generation = requestGeneration
+    const sequence = ++readSequence
     if (state.live && state.query) {
       try {
         const comparison = await loadMissedComparison(fetch, state.query, state.auth)
-        if (generation !== requestGeneration) return
+        if (generation !== requestGeneration || sequence !== readSequence) return
         state.comparison = comparison
       } catch { /* keep the last loaded comparison on a refresh failure */ }
     }
-    if (generation !== requestGeneration) return
+    if (generation !== requestGeneration || sequence !== readSequence) return
     renderComparison(output, state, rerender)
   }
   renderComparison(output, state, rerender)
@@ -319,6 +321,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     requestGeneration += 1
+    readSequence += 1
     const generation = requestGeneration
     const token = tokenInput.value.trim()
     const tenant = tenantInput.value.trim() || 'open'
@@ -327,7 +330,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       state.live = false
       state.comparison = demoMissedComparison
       state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'
-      void rerender()
+      renderComparison(output, state, rerender)
       return
     }
     const prNumber = Number.parseInt(prInput.value.trim(), 10)
@@ -339,11 +342,11 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     state.busy = true
     state.message = undefined
     state.query = query
-    void rerender()
+    renderComparison(output, state, rerender)
     void loadMissedComparison(fetch, query, state.auth)
       .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.live = true })
       .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
-      .finally(() => { if (generation !== requestGeneration) return; state.busy = false; void rerender() })
+      .finally(() => { if (generation !== requestGeneration) return; state.busy = false; renderComparison(output, state, rerender) })
   })
 }
 

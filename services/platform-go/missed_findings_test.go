@@ -424,15 +424,8 @@ func TestMissedExportEntryGates(t *testing.T) {
 	hunkOnly.Contents = nil
 	hunkOnly.ComparatorComments[0].DiffHunk = "@@ -1,2 +1,2 @@\n package main\n+func main() {}\n"
 	hunkOnly.ComparatorComments[0].Line = 2
-	if err := exportErr(hunkOnly); err != nil {
-		t.Fatalf("hunk-covered export rejected: %v", err)
-	}
-	hunkMiss := baseRecord()
-	hunkMiss.Contents = nil
-	hunkMiss.ComparatorComments[0].DiffHunk = "@@ -1,2 +1,2 @@\n package main\n+func main() {}\n"
-	hunkMiss.ComparatorComments[0].Line = 99
-	if err := exportErr(hunkMiss); err == nil || !strings.Contains(err.Error(), "outside the commented diff hunk") {
-		t.Fatalf("hunk-miss export err = %v", err)
+	if err := exportErr(hunkOnly); err == nil || !strings.Contains(err.Error(), "outside the reviewed excerpt") {
+		t.Fatalf("hunk-only export err = %v, want rejection because the model never saw the line", err)
 	}
 }
 
@@ -497,7 +490,7 @@ func TestMissedExportConfirmsLegacyCandidateEntry(t *testing.T) {
 		contentLines = append(contentLines, fmt.Sprintf("line %d content", i))
 	}
 	record := openReviewRecording{
-		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted, Repository: "org/repo",
+		Version: openRecordingVersion, JobID: jobID, AdmissionID: 7, Status: StateCompleted, Repository: "org/repo",
 		PullRequest: &prNumber, CommitSHA: headSHA, Mode: "review", ModelStatus: "reviewed", FilesReviewed: 1,
 		Contents:        []ReviewContentItem{{Path: "main.go", Content: strings.Join(contentLines, "\n") + "\n"}},
 		Findings:        []ReviewFinding{},
@@ -525,6 +518,8 @@ func TestMissedExportConfirmsLegacyCandidateEntry(t *testing.T) {
 	legacy.ConfirmedAt = nil
 	legacy.ConfirmedBy = ""
 	legacy.Origin = "open-review"
+	legacyEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: headSHA, Path: "main.go", Line: 40, CommentID: 201, Author: codeRabbitAuthor}
+	legacy.ID = legacyOpenReviewEntryIDForAdmission(legacyEvent, headReport{jobID: jobID, admissionID: 7}, headSHA, 7)
 	datasetStore, err := eval.NewStore(datasetDir)
 	if err != nil {
 		t.Fatal(err)
@@ -554,6 +549,16 @@ func TestMissedExportConfirmsLegacyCandidateEntry(t *testing.T) {
 	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-201/export", `{"job_id":"`+jobID+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("export of legacy candidate = %d: %s", rec.Code, rec.Body.String())
+	}
+	var exportResult struct {
+		EntryID string `json:"entry_id"`
+		Status  string `json:"status"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &exportResult); err != nil {
+		t.Fatal(err)
+	}
+	if exportResult.EntryID != legacy.ID || exportResult.Status != "already_exported" {
+		t.Fatalf("export result = %#v, want the legacy entry %s", exportResult, legacy.ID)
 	}
 	stored, err := datasetStore.Get(legacy.ID)
 	if err != nil {
