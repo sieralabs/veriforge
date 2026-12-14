@@ -39,10 +39,11 @@ services:
       VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT: "${VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT:-10m}"
       VERIFORGE_OPEN_PREPARATION_CONCURRENCY: "${VERIFORGE_OPEN_PREPARATION_CONCURRENCY:-4}"
       VERIFORGE_OPEN_TRUST_X_FORWARDED_FOR: "true"
-      # The loopback-only dashboard is expected behind one trusted host/TLS
-      # proxy for public access. Set this to the exact trusted hop count;
-      # a higher value can trust client-supplied forwarding entries.
-      VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-1}"
+      # Public access reaches the loopback-only dashboard through Cloudflare
+      # and the host/TLS proxy, so two trusted forwarding hops are skipped.
+      # Set this to the exact trusted hop count; a higher value can trust
+      # client-supplied forwarding entries.
+      VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-2}"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     expose: ["8080"]

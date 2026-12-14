@@ -238,3 +238,4 @@ still caught.
 2026-12-14 10:04 WIB — [fix] — preserved the accepted open-review job ID when SDK polling cannot continue — 15 SDK tests passed.
 2026-12-14 10:19 WIB — [stack] — PR #60 and PR #62 merged on owner order (b356570, 222710a); this SDK/MCP PR retargeted to main at fe2c695 with all CI jobs green — local verification passed.
 2026-12-14 10:19 WIB — [e2e] — SDK submit and poll plus MCP launcher tools completed real public PR 58 against the locally built platform at fe2c695 (completed, model reviewed, 4 files) — passed.
+2026-12-14 16:48 WIB — [fix] — open-review rate limiting now classifies Docker loopback host-proxy traffic as localhost and uses the two-hop Cloudflare plus host/TLS forwarding chain — result: Go tests, vet, race tests, Compose render, and real-PR local E2E passed; allowlisted owner/local traffic stayed unlimited while a public test IP was limited.

@@ -1179,11 +1179,37 @@ func clientIP(r *http.Request, trustForwarded bool) string {
 		index = len(parts) - 1
 	}
 	if index >= 0 && index < len(parts) {
-		if ip := net.ParseIP(strings.TrimSpace(parts[index])); ip != nil {
+		selected := strings.TrimSpace(parts[index])
+		if ip := net.ParseIP(selected); ip != nil {
+			if len(parts) == 1 {
+				if loopback := loopbackForSinglePrivateProxyHop(selected); loopback != "" {
+					return loopback
+				}
+			}
 			return ip.String()
 		}
 	}
 	return remote
+}
+
+// Docker's userland proxy masquerades host-local callers to a loopback-published
+// container as the bridge gateway. A single private forwarding hop cannot be a
+// client-supplied spoof in that topology because a supplied X-Forwarded-For
+// would add another entry; collapse only that hop so the localhost allowlist
+// applies to the VPS itself. Longer chains still resolve to the client address.
+func loopbackForSinglePrivateProxyHop(raw string) string {
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	addr = addr.Unmap()
+	if !addr.IsPrivate() && !addr.IsLinkLocalUnicast() {
+		return ""
+	}
+	if addr.Is4() {
+		return "127.0.0.1"
+	}
+	return "::1"
 }
 
 func openReservedAuthenticatedJobs(limit int) int {
