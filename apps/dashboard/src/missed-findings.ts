@@ -24,6 +24,9 @@ export type MissedComparison = Readonly<{
   pull_request_url?: string
   commit_sha: string
   generated_at: string
+  model_status?: string
+  comparator_status?: string
+  complete?: boolean
   counts: Readonly<{ matched: number; veriforge_only: number; coderabbit_only: number }>
   items: readonly MissedItem[]
 }>
@@ -44,6 +47,18 @@ function stringOf(value: unknown, field: string): string {
 function optionalStringOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined
 }
+function fileOf(value: unknown): string {
+  // A finding may carry no file location; an empty file must not reject
+  // the whole comparison.
+  if (typeof value !== 'string') throw new Error('The missed-finding service returned an invalid file.')
+  return value
+}
+export function missedPullRequestNumber(value: string): number | undefined {
+  const trimmed = value.trim()
+  if (!/^[0-9]+$/.test(trimmed)) return undefined
+  const parsed = Number(trimmed)
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : undefined
+}
 function countOf(value: unknown, field: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new Error(`The missed-finding service returned an invalid ${field}.`)
   return value
@@ -63,7 +78,7 @@ export function normalizeMissedItem(entry: unknown): MissedItem {
     status: status as MissedStatus | undefined,
     repository: stringOf(item.repository, 'repository'),
     pull_request: typeof item.pull_request === 'number' ? item.pull_request : undefined,
-    file: stringOf(item.file, 'file'),
+    file: fileOf(item.file),
     line: item.line as number | undefined,
     severity: stringOf(item.severity, 'severity'),
     title: typeof item.title === 'string' ? item.title : '',
@@ -87,6 +102,9 @@ export function normalizeMissedComparison(value: unknown): MissedComparison {
     pull_request_url: optionalStringOf(raw.pull_request_url),
     commit_sha: stringOf(raw.commit_sha, 'commit SHA'),
     generated_at: stringOf(raw.generated_at, 'generated timestamp'),
+    model_status: optionalStringOf(raw.model_status),
+    comparator_status: optionalStringOf(raw.comparator_status),
+    complete: typeof raw.complete === 'boolean' ? raw.complete : undefined,
     counts: {
       matched: countOf(counts.matched, 'matched count'),
       veriforge_only: countOf(counts.veriforge_only, 'veriforge-only count'),
@@ -205,7 +223,10 @@ type MissedPageState = {
   query?: string
 }
 
-function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>): HTMLElement {
+function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number): HTMLElement {
+  const actionJobId = state.comparison.job_id
+  const actionAuth = state.auth
+  const renderGeneration = getGeneration()
   const article = el('article', undefined, 'finding')
   const top = el('div', undefined, 'finding-header')
   top.append(el('h3', item.title || item.summary || item.id), badge(missedClassificationLabel(item.classification), `status-${item.classification === 'matched' ? 'completed' : 'queued'}`))
@@ -215,7 +236,8 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   if (item.exported_entry_id) tags.append(badge('Exported', 'validated'))
   top.append(tags)
   article.append(top)
-  article.append(el('p', `${item.file}${item.line ? `:${item.line}` : ''} · ${item.repository}${item.pull_request ? ` · PR #${item.pull_request}` : ''}${item.same_head ? ' · reviewed head' : ''}`, 'code-location'))
+  const location = item.file ? `${item.file}${item.line ? `:${item.line}` : ''}` : 'Location not reported'
+  article.append(el('p', `${location} · ${item.repository}${item.pull_request ? ` · PR #${item.pull_request}` : ''}${item.same_head ? ' · reviewed head' : ''}`, 'code-location'))
   if (item.summary && item.summary !== item.title) article.append(el('p', item.summary, 'evidence'))
   if (item.classification === 'coderabbit_only') {
     const actions = el('div', undefined, 'finding-tags')
@@ -225,16 +247,16 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
       btn.disabled = disabled || state.busy || !state.live
       btn.addEventListener('click', () => {
         void run()
-          .then(() => { state.message = undefined })
-          .catch((error: unknown) => { state.message = error instanceof Error ? error.message : 'The action could not be completed.' })
-          .finally(() => { void rerender() })
+          .then(() => { if (renderGeneration === getGeneration()) state.message = undefined })
+          .catch((error: unknown) => { if (renderGeneration === getGeneration()) state.message = error instanceof Error ? error.message : 'The action could not be completed.' })
+          .finally(() => { if (renderGeneration === getGeneration()) void rerender() })
       })
       return btn
     }
     actions.append(
-      makeButton('Confirm', async () => { await postMissedAdjudication(fetch, item.id, state.comparison.job_id, 'confirmed', state.auth) }, item.status === 'confirmed'),
-      makeButton('False positive', async () => { await postMissedAdjudication(fetch, item.id, state.comparison.job_id, 'false_positive', state.auth) }, item.status === 'false_positive'),
-      makeButton('Export to bug bank', async () => { await postMissedExport(fetch, item.id, state.comparison.job_id, state.auth) }, item.status !== 'confirmed' || Boolean(item.exported_entry_id)),
+      makeButton('Confirm', async () => { await postMissedAdjudication(fetch, item.id, actionJobId, 'confirmed', actionAuth) }, item.status === 'confirmed'),
+      makeButton('False positive', async () => { await postMissedAdjudication(fetch, item.id, actionJobId, 'false_positive', actionAuth) }, item.status === 'false_positive'),
+      makeButton('Export to bug bank', async () => { await postMissedExport(fetch, item.id, actionJobId, actionAuth) }, item.status !== 'confirmed' || Boolean(item.exported_entry_id)),
     )
     article.append(actions)
     if (!state.live) article.append(el('p', 'Demo data: sign in with an owner or operator token to adjudicate.', 'muted'))
@@ -242,7 +264,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   return article
 }
 
-function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender: () => Promise<void>): void {
+function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number): void {
   const comparison = state.comparison
   const summary = el('section', undefined, 'panel')
   summary.append(el('h2', `${comparison.repository}${comparison.pull_request ? ` · PR #${comparison.pull_request}` : ''} · ${shortSha(comparison.commit_sha)}`))
@@ -261,11 +283,16 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
     link.rel = 'noopener noreferrer'
     summary.append(link)
   }
+  if (comparison.complete === false) {
+    const model = comparison.model_status || 'unknown'
+    const comparator = comparison.comparator_status || 'unknown'
+    summary.append(el('p', `Partial comparison: the model review status is ${model} and the CodeRabbit fetch status is ${comparator}. Counts may be incomplete until both succeed.`, 'muted'))
+  }
   if (state.message) summary.append(el('p', state.message, 'muted'))
   const list = el('section', undefined, 'panel')
   list.append(el('h2', 'Findings'))
   const items = el('div', undefined, 'finding-list')
-  if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender)))
+  if (comparison.items.length) comparison.items.forEach((item) => items.append(renderMissedItem(item, state, rerender, getGeneration)))
   else items.append(el('p', 'No findings were recorded for this comparison.', 'muted'))
   list.append(items)
   rootEl.replaceChildren(summary, list)
@@ -303,6 +330,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false }
   let requestGeneration = 0
   let readSequence = 0
+  const getGeneration = (): number => requestGeneration
   const rerender = async (): Promise<void> => {
     const generation = requestGeneration
     const sequence = ++readSequence
@@ -314,12 +342,20 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       } catch { /* keep the last loaded comparison on a refresh failure */ }
     }
     if (generation !== requestGeneration || sequence !== readSequence) return
-    renderComparison(output, state, rerender)
+    renderComparison(output, state, rerender, getGeneration)
   }
-  renderComparison(output, state, rerender)
+  renderComparison(output, state, rerender, getGeneration)
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
+    const jobValue = jobInput.value.trim()
+    const prText = prInput.value.trim()
+    const prNumber = !jobValue && prText !== '' ? missedPullRequestNumber(prText) : undefined
+    if (!jobValue && prText !== '' && prNumber === undefined) {
+      state.message = 'Enter a numeric pull request number, or leave it empty and use a job ID.'
+      renderComparison(output, state, rerender, getGeneration)
+      return
+    }
     requestGeneration += 1
     readSequence += 1
     const generation = requestGeneration
@@ -330,23 +366,22 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       state.live = false
       state.comparison = demoMissedComparison
       state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'
-      renderComparison(output, state, rerender)
+      renderComparison(output, state, rerender, getGeneration)
       return
     }
-    const prNumber = Number.parseInt(prInput.value.trim(), 10)
     const query = missedComparisonQuery({
-      jobId: jobInput.value.trim() || undefined,
+      jobId: jobValue || undefined,
       repository: repositoryInput.value.trim(),
-      pullRequest: Number.isInteger(prNumber) && prNumber >= 1 ? prNumber : undefined,
+      pullRequest: prNumber,
     })
     state.busy = true
     state.message = undefined
     state.query = query
-    renderComparison(output, state, rerender)
+    renderComparison(output, state, rerender, getGeneration)
     void loadMissedComparison(fetch, query, state.auth)
       .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.live = true })
       .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
-      .finally(() => { if (generation !== requestGeneration) return; state.busy = false; renderComparison(output, state, rerender) })
+      .finally(() => { if (generation !== requestGeneration) return; state.busy = false; renderComparison(output, state, rerender, getGeneration) })
   })
 }
 

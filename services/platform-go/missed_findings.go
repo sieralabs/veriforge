@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -95,14 +96,17 @@ type missedItem struct {
 }
 
 type missedComparison struct {
-	JobID          string       `json:"job_id"`
-	Repository     string       `json:"repository"`
-	PullRequest    *int         `json:"pull_request,omitempty"`
-	PullRequestURL string       `json:"pull_request_url,omitempty"`
-	CommitSHA      string       `json:"commit_sha"`
-	GeneratedAt    time.Time    `json:"generated_at"`
-	Counts         missedCounts `json:"counts"`
-	Items          []missedItem `json:"items"`
+	JobID            string       `json:"job_id"`
+	Repository       string       `json:"repository"`
+	PullRequest      *int         `json:"pull_request,omitempty"`
+	PullRequestURL   string       `json:"pull_request_url,omitempty"`
+	CommitSHA        string       `json:"commit_sha"`
+	GeneratedAt      time.Time    `json:"generated_at"`
+	ModelStatus      string       `json:"model_status,omitempty"`
+	ComparatorStatus string       `json:"comparator_status,omitempty"`
+	Complete         bool         `json:"complete"`
+	Counts           missedCounts `json:"counts"`
+	Items            []missedItem `json:"items"`
 }
 
 // normalizeMissedPath canonicalizes a reviewer-reported path for comparison:
@@ -117,14 +121,36 @@ func normalizeMissedPath(value string) string {
 	return strings.TrimPrefix(cleaned, "/")
 }
 
-// sameMissedFile reports whether two normalized paths name the same file,
-// accepting the suffix variation the model may produce (a bare file name
-// against a repository-relative path), mirroring sameReviewFile.
-func sameMissedFile(a, b string) bool {
-	if a == "" || b == "" {
+// missedFilesMatch reports whether a normalized finding path and comment
+// path name the same file. Distinct repository-relative paths must match
+// exactly, so src/auth.go never matches vendor/src/auth.go. A bare file
+// name from either reviewer resolves against the other side's recorded
+// paths and matches only when it identifies exactly one of them.
+func missedFilesMatch(findingPaths, commentPaths []string, findingPath, commentPath string) bool {
+	if findingPath == "" || commentPath == "" {
 		return false
 	}
-	return a == b || strings.HasSuffix(a, "/"+b) || strings.HasSuffix(b, "/"+a)
+	if findingPath == commentPath {
+		return true
+	}
+	countMatches := func(paths []string, bare string) int {
+		seen := make(map[string]bool)
+		count := 0
+		for _, candidate := range paths {
+			if (candidate == bare || strings.HasSuffix(candidate, "/"+bare)) && !seen[candidate] {
+				seen[candidate] = true
+				count++
+			}
+		}
+		return count
+	}
+	if !strings.Contains(findingPath, "/") && strings.Contains(commentPath, "/") {
+		return strings.HasSuffix(commentPath, "/"+findingPath) && countMatches(commentPaths, findingPath) == 1
+	}
+	if !strings.Contains(commentPath, "/") && strings.Contains(findingPath, "/") {
+		return strings.HasSuffix(findingPath, "/"+commentPath) && countMatches(findingPaths, commentPath) == 1
+	}
+	return false
 }
 
 var (
@@ -263,16 +289,24 @@ func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComm
 	for i, comment := range comments {
 		commentTokens[i] = missedTokens(comment.Body)
 	}
+	findingPaths := make([]string, len(findings))
+	for i, finding := range findings {
+		findingPaths[i] = normalizeMissedPath(finding.File)
+	}
+	commentPaths := make([]string, len(comments))
+	for i, comment := range comments {
+		commentPaths[i] = normalizeMissedPath(comment.Path)
+	}
 	var pairs []missedPair
-	for fi, finding := range findings {
-		findingPath := normalizeMissedPath(finding.File)
+	for fi := range findings {
+		findingPath := findingPaths[fi]
 		for ci, comment := range comments {
-			if !sameMissedFile(findingPath, normalizeMissedPath(comment.Path)) {
+			if !missedFilesMatch(findingPaths, commentPaths, findingPath, commentPaths[ci]) {
 				continue
 			}
 			lineDelta := -1
-			if finding.Line > 0 && comment.Line > 0 {
-				lineDelta = finding.Line - comment.Line
+			if findings[fi].Line > 0 && comment.Line > 0 {
+				lineDelta = findings[fi].Line - comment.Line
 				if lineDelta < 0 {
 					lineDelta = -lineDelta
 				}
@@ -334,6 +368,14 @@ func missedSeverity(value string) string {
 	return strings.ToLower(strings.TrimSpace(value))
 }
 
+// missedComparisonComplete reports whether both comparison inputs finished:
+// the model review completed and the comparator fetch finished without a
+// pending retry. A failed fetch with no comments and a skipped model review
+// must not read as a clean comparison with zero missed findings.
+func missedComparisonComplete(record openReviewRecording) bool {
+	return record.Status == StateCompleted && record.ModelStatus == "reviewed" && comparatorCollectionFinished(record.ComparatorFetch)
+}
+
 // buildMissedComparison classifies one recording's findings and comments.
 // LEFT-side comments anchor pre-image lines the reviewed source cannot map,
 // so they are excluded; comments without a path cannot be located and are
@@ -354,13 +396,16 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 		matchedComment[pair.commentIdx] = pair
 	}
 	comparison := missedComparison{
-		JobID:          record.JobID,
-		Repository:     record.Repository,
-		PullRequest:    record.PullRequest,
-		PullRequestURL: record.PullRequestURL,
-		CommitSHA:      record.CommitSHA,
-		GeneratedAt:    generatedAt,
-		Items:          []missedItem{},
+		JobID:            record.JobID,
+		Repository:       record.Repository,
+		PullRequest:      record.PullRequest,
+		PullRequestURL:   record.PullRequestURL,
+		CommitSHA:        record.CommitSHA,
+		GeneratedAt:      generatedAt,
+		ModelStatus:      record.ModelStatus,
+		ComparatorStatus: record.ComparatorFetch.Status,
+		Complete:         missedComparisonComplete(record),
+		Items:            []missedItem{},
 	}
 	for ci, comment := range comments {
 		summary := missedSummary(comment.Body)
@@ -709,12 +754,19 @@ func (s *missedService) comparisonForJob(jobID string) (missedComparison, openRe
 	if err != nil || !exists {
 		return missedComparison{}, openReviewRecording{}, exists, err
 	}
+	comparison, err := s.comparisonFromRecord(record)
+	return comparison, record, true, err
+}
+
+// comparisonFromRecord derives the comparison for an already loaded
+// recording, loading only its adjudications.
+func (s *missedService) comparisonFromRecord(record openReviewRecording) (missedComparison, error) {
 	adjudications, err := s.store.load(missedStoreKey(record.Repository, record.PullRequest, record.JobID))
 	if err != nil {
-		return missedComparison{}, record, true, err
+		return missedComparison{}, err
 	}
 	findings := gitNumberedFindings(record.Findings, record.Contents)
-	return buildMissedComparison(record, findings, adjudications, s.clock().UTC()), record, true, nil
+	return buildMissedComparison(record, findings, adjudications, s.clock().UTC()), nil
 }
 
 // jobForPullRequest resolves the newest recording for a repository pull
@@ -794,7 +846,7 @@ func findMissedItem(comparison missedComparison, itemID string) (missedItem, boo
 
 func (s *missedService) authenticateTenant(r *http.Request) (Principal, string, bool) {
 	tenant := strings.TrimSpace(r.Header.Get("X-Veriforge-Tenant"))
-	if s.authorizer == nil || tenant == "" {
+	if s == nil || s.authorizer == nil || tenant == "" {
 		return Principal{}, "", false
 	}
 	principal, ok := s.authorizer.Authenticate(r)
@@ -811,9 +863,14 @@ type missedActionRequest struct {
 
 func decodeMissedAction(w http.ResponseWriter, r *http.Request) (missedActionRequest, bool) {
 	var req missedActionRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16))
+	body := bufio.NewReader(http.MaxBytesReader(w, r.Body, 1<<16))
+	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_missed_request", "missed finding request is invalid")
+		return req, false
+	}
+	if err := rejectTrailingJSON(decoder.Buffered(), body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_missed_request", "missed finding request is invalid")
 		return req, false
 	}
@@ -827,7 +884,18 @@ func decodeMissedAction(w http.ResponseWriter, r *http.Request) (missedActionReq
 }
 
 func (s *missedService) loadAuthorized(w http.ResponseWriter, r *http.Request, operation, jobID string) (missedComparison, openReviewRecording, Principal, bool) {
-	comparison, record, exists, err := s.comparisonForJob(jobID)
+	// Authenticate before any recording lookup so unauthenticated callers
+	// cannot force recording reads or probe which job IDs exist.
+	principal, _, ok := s.authenticateTenant(r)
+	if !ok {
+		writeDenied(w)
+		return missedComparison{}, openReviewRecording{}, Principal{}, false
+	}
+	if s == nil || s.recorder == nil || s.store == nil {
+		writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+		return missedComparison{}, openReviewRecording{}, Principal{}, false
+	}
+	record, exists, err := s.recorder.snapshot(jobID)
 	if err != nil {
 		log.Printf("veriforge platform: could not load missed comparison for %s: %s", sanitizeJobIDForLog(jobID), sanitizeForLog(err.Error()))
 		writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
@@ -837,9 +905,21 @@ func (s *missedService) loadAuthorized(w http.ResponseWriter, r *http.Request, o
 		writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
 		return missedComparison{}, openReviewRecording{}, Principal{}, false
 	}
-	principal, _, ok := s.authenticateTenant(r)
-	if !ok || !s.authorizer.Authorize(principal, operation, openReviewTenant, record.Repository) {
+	if !s.authorizer.Authorize(principal, operation, openReviewTenant, record.Repository) {
+		// A caller bound to another repository gets the same response as
+		// a missing recording, so cross-repository job IDs stay hidden.
+		// Role denial on the caller's own repository remains a 403.
+		if principal.Repository != record.Repository {
+			writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
+			return missedComparison{}, openReviewRecording{}, Principal{}, false
+		}
 		writeDenied(w)
+		return missedComparison{}, openReviewRecording{}, Principal{}, false
+	}
+	comparison, err := s.comparisonFromRecord(record)
+	if err != nil {
+		log.Printf("veriforge platform: could not load missed comparison for %s: %s", sanitizeJobIDForLog(jobID), sanitizeForLog(err.Error()))
+		writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
 		return missedComparison{}, openReviewRecording{}, Principal{}, false
 	}
 	return comparison, record, principal, true

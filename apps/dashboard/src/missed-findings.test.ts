@@ -3,6 +3,7 @@ import {
   loadMissedComparison,
   missedActionPath,
   missedComparisonQuery,
+  missedPullRequestNumber,
   normalizeMissedComparison,
   postMissedAdjudication,
   postMissedExport,
@@ -38,12 +39,34 @@ describe('normalizeMissedComparison', () => {
     expect(() => normalizeMissedComparison({ ...payload, items: [{ ...payload.items[0], status: 'done' }] })).toThrow('status')
     expect(() => normalizeMissedComparison({ ...payload, counts: { matched: -1, veriforge_only: 0, coderabbit_only: 0 } })).toThrow('matched count')
   })
+  it('accepts a finding with no file location and incomplete input statuses', () => {
+    const comparison = normalizeMissedComparison({
+      ...payload,
+      model_status: 'skipped',
+      comparator_status: 'failed',
+      complete: false,
+      items: [{ ...payload.items[0], file: '' }],
+    })
+    expect(comparison.items[0]?.file).toBe('')
+    expect(comparison.complete).toBe(false)
+    expect(comparison.model_status).toBe('skipped')
+    expect(comparison.comparator_status).toBe('failed')
+  })
 })
 
 describe('missed request helpers', () => {
   it('builds pull request and job queries', () => {
     expect(missedComparisonQuery({ repository: 'org/repo', pullRequest: 58 })).toBe('repository=org%2Frepo&pull_request=58')
     expect(missedComparisonQuery({ jobId: 'open-abc', repository: 'org/repo', pullRequest: 58 })).toBe('job_id=open-abc')
+  })
+  it('rejects malformed pull request numbers instead of truncating them', () => {
+    expect(missedPullRequestNumber('58')).toBe(58)
+    expect(missedPullRequestNumber(' 58 ')).toBe(58)
+    expect(missedPullRequestNumber('58abc')).toBeUndefined()
+    expect(missedPullRequestNumber('')).toBeUndefined()
+    expect(missedPullRequestNumber('0')).toBeUndefined()
+    expect(missedPullRequestNumber('-3')).toBeUndefined()
+    expect(missedPullRequestNumber('5.5')).toBeUndefined()
   })
   it('encodes action paths', () => {
     expect(missedActionPath('coderabbit-9', 'export')).toBe('/v1/missed-findings/coderabbit-9/export')

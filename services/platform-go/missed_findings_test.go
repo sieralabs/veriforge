@@ -568,3 +568,120 @@ func TestMissedExportConfirmsLegacyCandidateEntry(t *testing.T) {
 		t.Fatalf("legacy entry after export = %#v", stored)
 	}
 }
+
+func TestMissedMatchingDistinctRepoPathsDoNotMatchBySuffix(t *testing.T) {
+	comparison := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "src/auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
+		[]openComparatorComment{{ID: 21, Author: codeRabbitAuthor, Path: "vendor/src/auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"}},
+	)
+	counts := missedClassifications(comparison)
+	if counts[missedMatched] != 0 || counts[missedVeriforgeOnly] != 1 || counts[missedCodeRabbitOnly] != 1 {
+		t.Fatalf("distinct repo paths matched by suffix: counts = %v", counts)
+	}
+	ambiguous := missedTestComparison(
+		[]ReviewFinding{
+			{Severity: "high", File: "src/auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true},
+			{Severity: "high", File: "vendor/src/auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true},
+		},
+		[]openComparatorComment{{ID: 22, Author: codeRabbitAuthor, Path: "auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"}},
+	)
+	if missedClassifications(ambiguous)[missedMatched] != 0 {
+		t.Fatalf("ambiguous basename matched: %#v", ambiguous.Items)
+	}
+	unique := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "vendor/src/auth.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}},
+		[]openComparatorComment{{ID: 23, Author: codeRabbitAuthor, Path: "auth.go", Line: 10, Body: "The error return value is unchecked and ignored here"}},
+	)
+	if missedClassifications(unique)[missedMatched] != 1 {
+		t.Fatalf("unique basename did not match: %#v", unique.Items)
+	}
+}
+
+func TestMissedComparisonMarksIncompleteInputs(t *testing.T) {
+	pr := 58
+	base := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567",
+		Status: StateCompleted, Repository: "org/repo", PullRequest: &pr,
+		CommitSHA: strings.Repeat("a", 40), ModelStatus: "reviewed",
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	complete := buildMissedComparison(base, nil, nil, now)
+	if !complete.Complete || complete.ModelStatus != "reviewed" || complete.ComparatorStatus != comparatorFetchSuccess {
+		t.Fatalf("complete comparison = %#v", complete)
+	}
+	skipped := base
+	skipped.ModelStatus = "skipped"
+	if got := buildMissedComparison(skipped, nil, nil, now); got.Complete {
+		t.Fatalf("skipped model review marked complete: %#v", got)
+	}
+	failedFetch := base
+	failedFetch.ComparatorFetch = openComparatorFetch{Status: comparatorFetchFailed}
+	if got := buildMissedComparison(failedFetch, nil, nil, now); got.Complete || got.ComparatorStatus != comparatorFetchFailed {
+		t.Fatalf("failed comparator fetch marked complete: %#v", got)
+	}
+}
+
+func TestMissedActionRejectsTrailingJSON(t *testing.T) {
+	jobID := "open-0123456789abcdef01234567"
+	decode := func(body string) (missedActionRequest, bool, int) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/v1/missed-findings/coderabbit-1/adjudicate", strings.NewReader(body))
+		decoded, ok := decodeMissedAction(rec, req)
+		return decoded, ok, rec.Code
+	}
+	if _, ok, code := decode(`{"job_id":"` + jobID + `","status":"confirmed"} {"extra":1}`); ok || code != http.StatusBadRequest {
+		t.Fatalf("trailing JSON accepted: ok=%v code=%d", ok, code)
+	}
+	decoded, ok, _ := decode("{\"job_id\":\"" + jobID + "\",\"status\":\"confirmed\"} \n")
+	if !ok || decoded.JobID != jobID || decoded.Status != "confirmed" {
+		t.Fatalf("trailing whitespace rejected: ok=%v decoded=%#v", ok, decoded)
+	}
+}
+
+func TestMissedLoadAuthenticatesBeforeRecordingLookup(t *testing.T) {
+	recordingDir := t.TempDir()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
+	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", t.TempDir())
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", t.TempDir())
+	jobID := "open-0123456789abcdef01234567"
+	prNumber := 58
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted, Repository: "org/repo",
+		PullRequest: &prNumber, CommitSHA: strings.Repeat("b", 40), Mode: "review", ModelStatus: "reviewed",
+		Findings:        []ReviewFinding{},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+		SubmittedAt:     time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	}
+	if err := writeOpenRecordingAtomic(recordingDir+"/"+jobID+".json", record); err != nil {
+		t.Fatal(err)
+	}
+	authorizer, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{
+		{Token: "owner-token", Principal: Principal{ID: "owner-1", TenantID: openReviewTenant, Repository: "org/repo", Role: RoleOwner}},
+		{Token: "other-token", Principal: Principal{ID: "owner-2", TenantID: openReviewTenant, Repository: "other/repo", Role: RoleOwner}},
+	}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
+	do := func(path, token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		req.Header.Set("X-Veriforge-Tenant", openReviewTenant)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	missing := "open-" + strings.Repeat("f", 24)
+	if rec := do("/v1/missed-findings?job_id="+missing, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("unauthenticated missing job = %d, want 403 without a recording lookup", rec.Code)
+	}
+	if rec := do("/v1/missed-findings?job_id="+jobID, "other-token"); rec.Code != http.StatusNotFound {
+		t.Fatalf("cross-repository job = %d, want 404 like a missing recording", rec.Code)
+	}
+	if rec := do("/v1/missed-findings?job_id="+missing, "owner-token"); rec.Code != http.StatusNotFound {
+		t.Fatalf("missing job = %d, want 404", rec.Code)
+	}
+}
