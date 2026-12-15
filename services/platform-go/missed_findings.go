@@ -2831,10 +2831,23 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			// candidate at the marker ID: remove it under this lock
 			// so its dataset slot is freed instead of blocking
 			// unrelated evidence at capacity. A later re-confirm
-			// and export recreates the entry.
-			if req.Status != missedStatusConfirmed && updated.ExportedEntryID != "" && s.evalStore != nil {
-				if _, err := s.evalStore.DeleteCandidate(updated.ExportedEntryID, missedExportOrigin); err != nil {
-					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+			// and export recreates the entry. The same reclaim
+			// applies to staged candidates left behind by obsolete
+			// revisions of this item, whose markers no longer carry
+			// over to the current decision.
+			if s.evalStore != nil {
+				if req.Status != missedStatusConfirmed && updated.ExportedEntryID != "" {
+					if _, err := s.evalStore.DeleteCandidate(updated.ExportedEntryID, missedExportOrigin); err != nil {
+						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+					}
+				}
+				for key, decision := range items {
+					if key == decisionKey || !strings.HasPrefix(key, item.ID+"@") || decision.ExportedEntryID == "" {
+						continue
+					}
+					if _, err := s.evalStore.DeleteCandidate(decision.ExportedEntryID, missedExportOrigin); err != nil {
+						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+					}
 				}
 			}
 			return false, nil

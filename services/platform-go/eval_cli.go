@@ -74,6 +74,14 @@ func runConfirm(args []string) int {
 		fmt.Printf("confirm: entry %s is already confirmed (by %s)\n", entry.ID, entry.ConfirmedBy)
 		return 0
 	}
+	// Export-staged candidates belong to the platform export flow:
+	// promotion happens there only after the completion marker is
+	// durable. Confirming one here would publish staged evidence
+	// behind that flow's back.
+	if entry.Origin == missedExportOrigin {
+		fmt.Fprintf(os.Stderr, "confirm: entry %s is an export-staged candidate; confirm it through the missed-findings export instead\n", entry.ID)
+		return 1
+	}
 	now := time.Now().UTC()
 	confirmedBy := ""
 	switch {
@@ -115,7 +123,7 @@ func runConfirm(args []string) int {
 		if existing.Status == eval.StatusConfirmed {
 			return existing, false, nil
 		}
-		if existing.CommitSHA != entry.CommitSHA || existing.FileContext.Path != entry.FileContext.Path || existing.FileContext.Excerpt != entry.FileContext.Excerpt || existing.FileContext.StartLine != entry.FileContext.StartLine || existing.ComparatorFinding.Line != entry.ComparatorFinding.Line || existing.ComparatorFinding.Text != entry.ComparatorFinding.Text {
+		if existing.Origin != entry.Origin || existing.CommitSHA != entry.CommitSHA || existing.FileContext.Path != entry.FileContext.Path || existing.FileContext.Excerpt != entry.FileContext.Excerpt || existing.FileContext.StartLine != entry.FileContext.StartLine || existing.ComparatorFinding.Line != entry.ComparatorFinding.Line || existing.ComparatorFinding.Text != entry.ComparatorFinding.Text {
 			return existing, false, fmt.Errorf("entry changed during confirm; retry")
 		}
 		existing.Status = eval.StatusConfirmed

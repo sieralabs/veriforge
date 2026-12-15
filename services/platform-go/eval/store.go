@@ -198,6 +198,11 @@ func (s *Store) Update(entry Entry) error {
 // the dataset slot of an export staged candidate that will never be
 // promoted (its decision was withdrawn).
 func (s *Store) DeleteCandidate(id, origin string) (bool, error) {
+	// An uncreated dataset holds no candidate; do not initialize
+	// one (the lock file creation would) just to delete from it.
+	if _, err := os.Stat(s.dir); errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
 	unlock, err := s.lock()
 	if err != nil {
 		return false, err
@@ -206,6 +211,12 @@ func (s *Store) DeleteCandidate(id, origin string) (bool, error) {
 	entry, err := s.Get(id)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
+			// Already absent: still retry the directory sync so a
+			// removal whose sync previously failed is not left
+			// silently undurable.
+			if syncErr := s.syncDir(); syncErr != nil {
+				return false, syncErr
+			}
 			return false, nil
 		}
 		return false, err
