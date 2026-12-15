@@ -1827,6 +1827,22 @@ func TestMissedExportRetriesAfterAdoptedLegacyEntryMissing(t *testing.T) {
 	}
 }
 
+func TestMissedTokensIgnoreTildeFencedBlocks(t *testing.T) {
+	body := "Intro\n~~~\ncredential leaked words <!-- literal\n~~~\nunchecked error return value ignored here\n"
+	if got := stripMissedHTMLComments(body); !strings.Contains(got, "unchecked error return value ignored here") {
+		t.Fatalf("stripped text lost prose after the tilde fence: %q", got)
+	}
+	tokens := missedTokens(body)
+	if tokens["credential"] || tokens["leaked"] {
+		t.Fatalf("tokens %v leaked words from inside the tilde fence", tokens)
+	}
+	for _, want := range []string{"unchecked", "error", "return", "value", "ignored"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q from prose after the tilde fence", tokens, want)
+		}
+	}
+}
+
 func TestMissedTokensKeepProseAfterFencedCommentOpener(t *testing.T) {
 	body := "Intro text\n```\n<!-- literal opener inside code\n```\nunchecked error return value ignored here\n"
 	tokens := missedTokens(body)

@@ -246,18 +246,20 @@ export function mergeMissedAdjudicationAck(base: MissedItem, result: MissedItem)
   // for responses predating versions.
   if (base.adjudicated_seq !== undefined || result.adjudicated_seq !== undefined) {
     // A legacy decision without a version counts as version zero, so a
-    // versioned response always outranks it (and vice versa).
+    // versioned response always outranks it (and vice versa). A stale
+    // response keeps the displayed export marker; the response marker
+    // only fills in when none is displayed.
     const baseSeq = base.adjudicated_seq ?? 0
     const resultSeq = result.adjudicated_seq ?? 0
     if (baseSeq >= resultSeq) {
-      return { ...base, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
+      return { ...base, exported_entry_id: base.exported_entry_id ?? result.exported_entry_id }
     }
     return { ...result, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
   }
   const baseAt = base.adjudicated_at ?? ''
   const resultAt = result.adjudicated_at ?? ''
   if (baseAt !== '' && (resultAt === '' || compareMissedTimestamps(baseAt, resultAt) >= 0)) {
-    return { ...base, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
+    return { ...base, exported_entry_id: base.exported_entry_id ?? result.exported_entry_id }
   }
   return { ...result, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
 }
@@ -486,6 +488,7 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
     focusLabel = ''
   }
   let focusHref = ''
+  let focusPRLink = false
   let focusHeading = false
   if (!focusItemId && active !== null && rootEl.contains(active)) {
     if (active instanceof HTMLButtonElement) {
@@ -493,13 +496,25 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
       focusItemId = article?.dataset.itemId ?? ''
       focusLabel = active.textContent ?? ''
     } else if (active instanceof HTMLAnchorElement) {
-      focusHref = active.getAttribute('href') ?? ''
+      if (active.textContent === 'Open the pull request') {
+        focusPRLink = true
+      } else {
+        focusHref = active.getAttribute('href') ?? ''
+      }
     } else if (active instanceof HTMLHeadingElement && active.textContent === 'Findings') {
       focusHeading = true
     }
   }
   rootEl.replaceChildren(summary, list)
-  if (focusHref) {
+  if (focusPRLink) {
+    // The URL may have changed with the recording; restore by role.
+    const link = Array.from(rootEl.querySelectorAll('a')).find((anchor) => anchor.textContent === 'Open the pull request')
+    if (link) {
+      link.focus()
+    } else {
+      listHeading.focus()
+    }
+  } else if (focusHref) {
     const link = Array.from(rootEl.querySelectorAll('a')).find((anchor) => anchor.getAttribute('href') === focusHref)
     if (link) link.focus()
   } else if (focusHeading) {

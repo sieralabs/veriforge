@@ -235,12 +235,22 @@ func (s *Store) initJournalPath(anchor string) string {
 // non-empty with every line an absolute directory path. A partial copy
 // left by a failed write is invalid and must not suppress an intact
 // ancestor journal.
+// initJournalLines splits journal contents on their terminating
+// newline only, preserving any trailing space in directory names.
+func initJournalLines(data []byte) []string {
+	lines := strings.Split(string(data), "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	return lines
+}
+
 func validInitJournal(data []byte) bool {
-	trimmed := strings.TrimSpace(string(data))
-	if trimmed == "" {
+	lines := initJournalLines(data)
+	if len(lines) == 0 {
 		return false
 	}
-	for _, dir := range strings.Split(trimmed, "\n") {
+	for _, dir := range lines {
 		if dir == "" {
 			return false
 		}
@@ -284,7 +294,7 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 	var lines []string
 	seen := make(map[string]bool)
 	collect := func(data []byte) {
-		for _, dir := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		for _, dir := range initJournalLines(data) {
 			if dir != "" && !seen[dir] {
 				seen[dir] = true
 				lines = append(lines, dir)

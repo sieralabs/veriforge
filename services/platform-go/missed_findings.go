@@ -309,6 +309,88 @@ func removeMissedCodeSpans(text string) string {
 	return out.String()
 }
 
+// missedTildeFenceAt finds the first tilde fence opening at a line start
+// (at most three leading spaces) and returns its span through the
+// closing line. The closing fence must use the same character with at
+// least the opening run length and nothing else on its line. An
+// unclosed fence extends to the end of the text.
+func missedTildeFenceAt(text string) (int, int, bool) {
+	for lineStart := 0; lineStart <= len(text); {
+		j := lineStart
+		spaces := 0
+		for j < len(text) && text[j] == ' ' && spaces < 4 {
+			j++
+			spaces++
+		}
+		if spaces <= 3 && j < len(text) && text[j] == '~' {
+			n := 0
+			for j+n < len(text) && text[j+n] == '~' {
+				n++
+			}
+			if n >= 3 {
+				if end, ok := missedFenceClose(text, j, '~', n); ok {
+					return j, end, true
+				}
+			}
+		}
+		nl := strings.IndexByte(text[lineStart:], '\n')
+		if nl < 0 {
+			break
+		}
+		lineStart += nl + 1
+	}
+	return 0, 0, false
+}
+
+func missedFenceClose(text string, runStart int, ch byte, n int) (int, bool) {
+	nl := strings.IndexByte(text[runStart:], '\n')
+	if nl < 0 {
+		return len(text), true
+	}
+	pos := runStart + nl + 1
+	for pos <= len(text) {
+		lineEnd := strings.IndexByte(text[pos:], '\n')
+		line := text[pos:]
+		end := len(text)
+		if lineEnd >= 0 {
+			line = text[pos : pos+lineEnd]
+			end = pos + lineEnd + 1
+		}
+		trimmed := strings.TrimLeft(line, " ")
+		if len(line)-len(trimmed) <= 3 {
+			run := 0
+			for run < len(trimmed) && trimmed[run] == ch {
+				run++
+			}
+			if run >= n && strings.TrimSpace(trimmed[run:]) == "" {
+				return end, true
+			}
+		}
+		if lineEnd < 0 {
+			break
+		}
+		pos = end
+	}
+	return len(text), true
+}
+
+// removeMissedTildeFences blanks tilde-fenced blocks so their words
+// contribute no tokens.
+func removeMissedTildeFences(text string) string {
+	var out strings.Builder
+	for {
+		start, end, ok := missedTildeFenceAt(text)
+		if !ok {
+			out.WriteString(text)
+			break
+		}
+		out.WriteString(text[:start])
+		out.WriteString(" ")
+		text = text[end:]
+	}
+	return out.String()
+}
+
 func stripMissedHTMLComments(text string) string {
 	var stripped strings.Builder
 	inComment := false
@@ -325,6 +407,11 @@ func stripMissedHTMLComments(text string) string {
 		}
 		commentStart := strings.Index(text, "<!--")
 		codeStart := strings.Index(text, "`")
+		if fenceStart, fenceEnd, ok := missedTildeFenceAt(text); ok && (commentStart < 0 || fenceStart < commentStart) && (codeStart < 0 || fenceStart < codeStart) {
+			stripped.WriteString(text[:fenceEnd])
+			text = text[fenceEnd:]
+			continue
+		}
 		switch {
 		case commentStart < 0 && codeStart < 0:
 			stripped.WriteString(text)
@@ -377,6 +464,7 @@ func missedTokens(text string) map[string]bool {
 		kept = append(kept, line)
 	}
 	text = strings.Join(kept, "\n")
+	text = removeMissedTildeFences(text)
 	// Inline spans first: a multi-backtick span may contain a literal
 	// three-backtick run that the fence pattern would otherwise stop at.
 	text = removeMissedCodeSpans(text)
@@ -1568,12 +1656,22 @@ func (s *missedStore) prepareDirLocked() error {
 // validMissedInitJournal reports whether journal contents are a complete
 // plan (non-empty, every line an absolute path). A partial copy from a
 // failed write is invalid and must not suppress an intact ancestor plan.
+// missedJournalLines splits journal contents on their terminating
+// newline only, preserving any trailing space in directory names.
+func missedJournalLines(data []byte) []string {
+	lines := strings.Split(string(data), "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	return lines
+}
+
 func validMissedInitJournal(data []byte) bool {
-	trimmed := strings.TrimSpace(string(data))
-	if trimmed == "" {
+	lines := missedJournalLines(data)
+	if len(lines) == 0 {
 		return false
 	}
-	for _, dir := range strings.Split(trimmed, "\n") {
+	for _, dir := range lines {
 		if dir == "" {
 			return false
 		}
@@ -1655,7 +1753,7 @@ func (s *missedStore) createDirLocked() error {
 	// is an ancestor once the store directory exists).
 	foundJournalPath := ""
 	queueJournal := func(data []byte) {
-		for _, dir := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		for _, dir := range missedJournalLines(data) {
 			if dir == "" {
 				continue
 			}
@@ -1836,8 +1934,24 @@ func (s *missedStore) update(key string, mutate func(map[string]missedAdjudicati
 	// leaves the previous decisions readable and a post-commit
 	// failure is logged by publishShardLocked instead of failing a
 	// decision that is already stored.
+	if err := s.publishChangedShardsLocked(key, before, file.Items); err != nil {
+		return err
+	}
+	// Always finish with a directory sync: a retry whose manifest
+	// rename already landed finds no changed shards, but the failed
+	// sync from the first attempt must still be retried before the
+	// decision is acknowledged.
+	if err := syncMissedDir(s.dir); err != nil {
+		return fmt.Errorf("sync missed findings directory: %w", err)
+	}
+	return nil
+}
+
+// publishChangedShardsLocked publishes only the shards whose contents
+// differ between before and after.
+func (s *missedStore) publishChangedShardsLocked(key string, before, after map[string]missedAdjudication) error {
 	beforeShards := partitionMissedShards(before)
-	afterShards := partitionMissedShards(file.Items)
+	afterShards := partitionMissedShards(after)
 	for shard := range afterShards {
 		if reflect.DeepEqual(beforeShards[shard], afterShards[shard]) {
 			continue
@@ -1845,6 +1959,19 @@ func (s *missedStore) update(key string, mutate func(map[string]missedAdjudicati
 		if _, err := s.publishShardLocked(key, shard, afterShards[shard]); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// saveChangedLocked publishes only changed shards and syncs the store
+// directory, for callers already holding the store lock with a
+// before-snapshot of the items map.
+func (s *missedStore) saveChangedLocked(key string, before, after map[string]missedAdjudication) error {
+	if err := s.publishChangedShardsLocked(key, before, after); err != nil {
+		return err
+	}
+	if err := syncMissedDir(s.dir); err != nil {
+		return fmt.Errorf("sync missed findings directory: %w", err)
 	}
 	return nil
 }
@@ -1872,6 +1999,7 @@ func (s *missedStore) withLockPersist(key string, fn func(map[string]missedAdjud
 	if err != nil {
 		return false, err
 	}
+	before := copyMissedAdjudications(file.Items)
 	persist, err := fn(file.Items)
 	if err != nil {
 		return false, err
@@ -1879,10 +2007,18 @@ func (s *missedStore) withLockPersist(key string, fn func(map[string]missedAdjud
 	if !persist {
 		return false, nil
 	}
-	if err := s.saveLocked(key, file.Items); err != nil {
+	if err := s.saveChangedLocked(key, before, file.Items); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+func copyMissedAdjudications(items map[string]missedAdjudication) map[string]missedAdjudication {
+	copied := make(map[string]missedAdjudication, len(items))
+	for key, item := range items {
+		copied[key] = item
+	}
+	return copied
 }
 
 func (s *missedStore) Confirm() error {
@@ -2374,6 +2510,7 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		// refresh cannot land between validation and commit. Lock order
 		// is store lock, then recorder lock (matching export).
 		_, err := s.store.withLockPersist(storeKey, func(items map[string]missedAdjudication) (bool, error) {
+			before := copyMissedAdjudications(items)
 			if s.recorder != nil {
 				s.recorder.writeMu.Lock()
 				defer s.recorder.writeMu.Unlock()
@@ -2407,7 +2544,7 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			}
 			updated.Seq = maxSeq + 1
 			items[decisionKey] = updated
-			if err := s.store.saveLocked(storeKey, items); err != nil {
+			if err := s.store.saveChangedLocked(storeKey, before, items); err != nil {
 				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 			}
 			return false, nil
@@ -2575,6 +2712,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			}
 		}
 		_, err = s.store.withLockPersist(storeKey, func(items map[string]missedAdjudication) (bool, error) {
+			before := copyMissedAdjudications(items)
 			decisionKey := missedAdjudicationKey(item.ID, entryRevision)
 			current, exists := items[decisionKey]
 			if !exists || current.Status != missedStatusConfirmed || current.Revision != entryRevision {
@@ -2768,7 +2906,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				current.ExportSourceJobID = entry.VeriforgeReport.JobID
 				current.ExportCompleted = false
 				items[decisionKey] = current
-				if err := s.store.saveLocked(storeKey, items); err != nil {
+				if err := s.store.saveChangedLocked(storeKey, before, items); err != nil {
 					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 				}
 				if err := s.store.Confirm(); err != nil {
@@ -2794,7 +2932,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			// without this the completion flag would never reach the
 			// store; a failure keeps the pending marker and a retry
 			// recovers the same entry.
-			if err := s.store.saveLocked(storeKey, items); err != nil {
+			if err := s.store.saveChangedLocked(storeKey, before, items); err != nil {
 				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 			}
 			return false, nil

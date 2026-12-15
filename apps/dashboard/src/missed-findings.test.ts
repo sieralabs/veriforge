@@ -165,9 +165,13 @@ describe('missed API client', () => {
     // A delayed export ack adds only its marker to the newer decision.
     expect(mergeMissedExportAck(base, 'entry-1')).toEqual({ ...base, exported_entry_id: 'entry-1' })
     // A delayed adjudication snapshot older than the displayed decision
-    // must not replace it.
+    // must not replace it or its export marker.
     const staleResult: MissedItem = { ...base, status: 'confirmed', adjudicated_by: 'owner-1', adjudicated_at: '2026-01-01T00:00:00Z' }
     expect(mergeMissedAdjudicationAck(base, staleResult).status).toBe('false_positive')
+    const staleWithMarker: MissedItem = { ...staleResult, exported_entry_id: 'entry-old' }
+    const displayed: MissedItem = { ...base, exported_entry_id: 'entry-new' }
+    expect(mergeMissedAdjudicationAck(displayed, staleWithMarker).exported_entry_id).toBe('entry-new')
+    expect(mergeMissedAdjudicationAck(base, staleWithMarker).exported_entry_id).toBe('entry-old')
     // A newer adjudication response wins, keeping any export marker the
     // displayed item already carried.
     const withMarker: MissedItem = { ...base, exported_entry_id: 'entry-9' }
