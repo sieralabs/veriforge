@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -1477,5 +1479,85 @@ func TestOpenReviewResponseCoverageJSONShape(t *testing.T) {
 	}
 	if !strings.Contains(string(body), `"failed_chunks":[]`) {
 		t.Fatalf("failed_chunks did not serialize as []: %s", body)
+	}
+}
+
+func TestOpenReviewResponseCoverageMatchesPublishedSchema(t *testing.T) {
+	schemaPath := filepath.Join("..", "..", "contracts", "open-review-result.schema.json")
+	schemaBytes, err := os.ReadFile(schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Required   []string `json:"required"`
+		Properties map[string]struct {
+			Required             []string                   `json:"required"`
+			Properties           map[string]json.RawMessage `json:"properties"`
+			AdditionalProperties *bool                      `json:"additionalProperties"`
+		} `json:"properties"`
+		AdditionalProperties *bool `json:"additionalProperties"`
+	}
+	if err := json.Unmarshal(schemaBytes, &schema); err != nil {
+		t.Fatal(err)
+	}
+	topProperties := schema.Properties
+	if topProperties["coverage"].Properties == nil {
+		t.Fatal("schema does not declare a coverage object under properties")
+	}
+	for _, field := range schema.Required {
+		if field == "coverage" {
+			t.Fatal("coverage must stay optional at the top level so older responses remain valid")
+		}
+	}
+	if schema.AdditionalProperties == nil || *schema.AdditionalProperties {
+		t.Fatal("top-level additionalProperties must stay false")
+	}
+	coverageAdditional := topProperties["coverage"].AdditionalProperties
+	if coverageAdditional == nil || *coverageAdditional {
+		t.Fatal("coverage object must set additionalProperties to false")
+	}
+	coverageProperties := make(map[string]bool)
+	for field := range topProperties["coverage"].Properties {
+		coverageProperties[field] = true
+	}
+
+	input, err := inputFromDiff(openTestDiff, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := openResponseFor(input, ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted, Findings: []ReviewFinding{}}, openRateStatus{Limit: 10, Remaining: 9})
+	body, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire map[string]json.RawMessage
+	if err := json.Unmarshal(body, &wire); err != nil {
+		t.Fatal(err)
+	}
+	for key := range wire {
+		if _, declared := topProperties[key]; !declared {
+			t.Fatalf("serialized response emitted top-level key %q that the published schema does not declare; validating clients reject the whole response", key)
+		}
+	}
+	coverageBytes, ok := wire["coverage"]
+	if !ok {
+		t.Fatalf("coverage was missing from serialized response: %s", body)
+	}
+	var wireCoverage map[string]json.RawMessage
+	if err := json.Unmarshal(coverageBytes, &wireCoverage); err != nil {
+		t.Fatal(err)
+	}
+	serializedCoverage := make([]string, 0, len(wireCoverage))
+	for key := range wireCoverage {
+		serializedCoverage = append(serializedCoverage, key)
+	}
+	sort.Strings(serializedCoverage)
+	declaredCoverage := make([]string, 0, len(coverageProperties))
+	for field := range coverageProperties {
+		declaredCoverage = append(declaredCoverage, field)
+	}
+	sort.Strings(declaredCoverage)
+	if !reflect.DeepEqual(serializedCoverage, declaredCoverage) {
+		t.Fatalf("serialized coverage keys %v do not match schema-declared coverage properties %v", serializedCoverage, declaredCoverage)
 	}
 }

@@ -42,6 +42,20 @@
         "unlimited": { "type": "boolean" }
       },
       "additionalProperties": false
+    },
+    "coverage": {
+      "type": "object",
+      "required": ["chunks_total", "chunks_reviewed", "chunks_failed", "files_total", "files_reviewed", "complete", "failed_chunks"],
+      "properties": {
+        "chunks_total": { "type": "integer", "minimum": 0 },
+        "chunks_reviewed": { "type": "integer", "minimum": 0 },
+        "chunks_failed": { "type": "integer", "minimum": 0 },
+        "files_total": { "type": "integer", "minimum": 0 },
+        "files_reviewed": { "type": "integer", "minimum": 0 },
+        "complete": { "type": "boolean" },
+        "failed_chunks": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false
