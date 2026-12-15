@@ -389,10 +389,11 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 			record.Findings = record.Findings[:len(record.Findings)-1]
 		}
 		// The truncation keeps a prefix of the findings, so the surviving
-		// unmappable indexes stay valid; drop the ones past the new end.
+		// unmappable indexes stay valid; drop the ones past the new end
+		// and any negative index a corrupt recording carried in.
 		kept := record.UnmappableFindings[:0]
 		for _, index := range record.UnmappableFindings {
-			if index < len(record.Findings) {
+			if index >= 0 && index < len(record.Findings) {
 				kept = append(kept, index)
 			}
 		}
@@ -1267,6 +1268,25 @@ func (r *openReviewRecorder) admissionReplaced(job ReviewJob) bool {
 	return ok && current.admissionID != job.admissionID
 }
 
+// sameFindingsIgnoringUnmappable reports whether the recovered findings are
+// value-identical to the saved ones. The unexported lineUnmappable flag is
+// ignored: it is derived provenance that never survives the recording's
+// JSON round trip, so an archive copy recovered by a comparator retry
+// differs from the saved findings in the flag alone.
+func sameFindingsIgnoringUnmappable(saved, recovered []ReviewFinding) bool {
+	if len(saved) != len(recovered) {
+		return false
+	}
+	for i := range saved {
+		left, right := saved[i], recovered[i]
+		left.lineUnmappable, right.lineUnmappable = false, false
+		if left != right {
+			return false
+		}
+	}
+	return true
+}
+
 func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result ReviewResult, completedAt time.Time) {
 	if record.AdmissionID == 0 {
 		record.AdmissionID = job.admissionID
@@ -1288,16 +1308,23 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 	// findings as intact. Only fresh findings get their marker
 	// recomputed (the fit pass adds the truncated marker back if it has
 	// to shorten them).
-	archivedFindings := len(record.Findings) == len(result.Findings)
+	archivedFindings := sameFindingsIgnoringUnmappable(record.Findings, result.Findings)
+	savedUnmappable := append([]int(nil), record.UnmappableFindings...)
+	setRecordingFindings(record, result.Findings)
 	if archivedFindings {
-		for i := range record.Findings {
-			if record.Findings[i] != result.Findings[i] {
-				archivedFindings = false
-				break
+		// The retry re-stores the saved findings verbatim, but the
+		// archive round trip lost the in-memory lineUnmappable flags
+		// the recomputation above reads, so it cleared every saved
+		// marker. Keep the saved indexes — they describe this exact
+		// findings list — filtered to the list's bounds.
+		kept := record.UnmappableFindings[:0]
+		for _, index := range savedUnmappable {
+			if index >= 0 && index < len(record.Findings) {
+				kept = append(kept, index)
 			}
 		}
+		record.UnmappableFindings = kept
 	}
-	setRecordingFindings(record, result.Findings)
 	if !archivedFindings {
 		removeOpenRecordingWarning(record, openRecordingFindingsTruncatedWarning)
 		for _, warning := range record.Warnings {

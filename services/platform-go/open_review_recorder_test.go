@@ -3486,6 +3486,79 @@ func TestOversizedInputWithoutCoverageNeverReportsComplete(t *testing.T) {
 	}
 }
 
+func TestMergeRecordingJobComparatorRetryKeepsSavedUnmappableMarkers(t *testing.T) {
+	// A comparator retry recovers the findings from the archive: identical
+	// values, but the JSON round trip lost the unexported lineUnmappable
+	// flags. Re-storing them must not clear the recording's saved
+	// unmappable-line indexes with an empty recomputation.
+	findings := []ReviewFinding{
+		{Severity: "high", File: "main.go", Line: 3, Title: "checked", Validated: true},
+		{Severity: "low", File: "main.go", Line: 0, Title: "unchecked error ignored", Validated: true, lineUnmappable: true},
+		{Severity: "low", File: "other.go", Line: 2, Title: "kept", Validated: true},
+	}
+	var record openReviewRecording
+	record.Chunked = true
+	setRecordingFindings(&record, findings)
+	if len(record.UnmappableFindings) != 1 || record.UnmappableFindings[0] != 1 {
+		t.Fatalf("unmappable indexes = %v; want [1]", record.UnmappableFindings)
+	}
+	encoded, err := json.Marshal(findings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var archived []ReviewFinding
+	if err := json.Unmarshal(encoded, &archived); err != nil {
+		t.Fatal(err)
+	}
+	job := ReviewJob{JobID: "retry-job"}
+	completedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	mergeRecordingJob(&record, job, ReviewResult{JobID: "retry-job", Status: StateCompleted, ModelStatus: "reviewed", Findings: archived}, completedAt)
+	if len(record.UnmappableFindings) != 1 || record.UnmappableFindings[0] != 1 {
+		t.Fatalf("comparator retry cleared the saved unmappable indexes: %v; want [1]", record.UnmappableFindings)
+	}
+	restored := recordedFindingsForComparison(record)
+	if !restored[1].lineUnmappable {
+		t.Fatal("restored index no longer flags the unmappable finding")
+	}
+	// Fresh findings (different values) still get their markers recomputed
+	// from the in-memory flags instead of inheriting the saved indexes.
+	fresh := append([]ReviewFinding(nil), archived...)
+	fresh = append(fresh, ReviewFinding{Severity: "low", File: "new.go", Line: 0, Title: "new", Validated: true, lineUnmappable: true})
+	mergeRecordingJob(&record, job, ReviewResult{JobID: "retry-job", Status: StateCompleted, ModelStatus: "reviewed", Findings: fresh}, completedAt)
+	if len(record.UnmappableFindings) != 1 || record.UnmappableFindings[0] != 3 {
+		t.Fatalf("fresh findings recomputed unmappable indexes = %v; want [3]", record.UnmappableFindings)
+	}
+}
+
+func TestFitOpenReviewRecordDropsNegativeUnmappableIndexes(t *testing.T) {
+	// A corrupt or hand-written recording can carry a negative unmappable
+	// index; the budget trim drops it together with the out-of-range ones
+	// instead of keeping it as a valid index into Findings.
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	big := newOpenReviewRecording("fit-negative-unmappable", 1, now)
+	big.Status = StateCompleted
+	big.Repository = "o/r"
+	big.CommitSHA = strings.Repeat("a", 40)
+	bigFindings := make([]ReviewFinding, 0, 40000)
+	for i := 0; i < 40000; i++ {
+		bigFindings = append(bigFindings, ReviewFinding{Severity: "high", File: fmt.Sprintf("file-%06d.go", i), Line: i + 1, Title: "t", Evidence: strings.Repeat("e", 40)})
+	}
+	setRecordingFindings(&big, bigFindings)
+	big.UnmappableFindings = append(big.UnmappableFindings, -1, len(bigFindings))
+	if openReviewRecordFits(big) {
+		t.Fatal("fixture premise broken: the oversized recording fits its budget")
+	}
+	fitOpenReviewRecord(&big)
+	if len(big.Findings) == len(bigFindings) {
+		t.Fatal("fixture premise broken: no finding was dropped")
+	}
+	for _, index := range big.UnmappableFindings {
+		if index < 0 || index >= len(big.Findings) {
+			t.Fatalf("surviving unmappable index %d is outside the %d kept findings", index, len(big.Findings))
+		}
+	}
+}
+
 // --- Regression: unmappable-line markers survive the recording round trip ---
 
 func TestRecordingFindingsRoundTripKeepsUnmappableMarkers(t *testing.T) {

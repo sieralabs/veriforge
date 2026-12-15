@@ -352,10 +352,12 @@ var sensitiveAssignmentPrefix = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token
 
 // pemBlockPattern matches a PEM private-key block from its BEGIN marker to
 // its END marker (or to the end of the content when the block is cut off).
-// The three capture groups — BEGIN header, body, END marker — give the
-// masking pass the exact header/body boundary: the END marker alone cannot,
-// because the body may contain anything.
-var pemBlockPattern = regexp.MustCompile(`(-----BEGIN [A-Z ]*PRIVATE KEY-----)([\s\S]*?)(-----END [A-Z ]*PRIVATE KEY-----|\z)`)
+// The header grammar covers the real marker spellings: words, digits (the
+// SSH2 markers), and spaces around PRIVATE KEY, plus a trailing word such
+// as BLOCK on the PGP markers. The three capture groups — BEGIN header,
+// body, END marker — give the masking pass the exact header/body boundary:
+// the END marker alone cannot, because the body may contain anything.
+var pemBlockPattern = regexp.MustCompile(`(-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----)([\s\S]*?)(-----END [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----|\z)`)
 
 // secretLineBreaks are the characters the Python prompt numbering
 // (str.splitlines) treats as line separators. maskSecretSpan keeps them so
@@ -438,35 +440,99 @@ func maskMultilineCredentialAssignments(content string) string {
 
 // continuationState carries the scanner state across the lines of one
 // continued credential statement: the open string literal (if any), whether
-// that literal is triple-quoted, and the open bracket depth. Bracket depth
-// and literal state decide when the statement ends.
+// that literal is triple-quoted, the open bracket depth, and whether a
+// block comment is open. Bracket depth, literal state, and the open block
+// comment decide when the statement ends. lineCodeEnd records where the
+// last processed line's trailing comment begins (or the line length), so
+// the continuation check reads the operators before the comment and never
+// the comment text. pendingOperator remembers a continuation operator that
+// sits before an open block comment; carriedOperator applies it to the
+// line after the comment closes with no code following it.
 type continuationState struct {
-	quote  byte
-	triple bool
-	depth  int
+	quote           byte
+	triple          bool
+	depth           int
+	blockComment    bool
+	lineCodeEnd     int
+	pendingOperator bool
+	carriedOperator bool
+}
+
+// continuationOperators are the line-final operators that continue a
+// credential statement outside open brackets: the explicit continuation
+// backslash and the concatenation, call-chain, comma, assignment, and pipe
+// operators whose operand lines follow. The line's trailing comment is
+// stripped before this check, so an operator inside a comment never
+// continues a statement the code ended.
+var continuationOperators = []string{"\\", "+", ",", ".", "=", "|"}
+
+// codeEndsWithContinuationOperator reports whether a line's code — with any
+// trailing comment already stripped — ends with a continuation operator.
+func codeEndsWithContinuationOperator(code string) bool {
+	trimmed := strings.TrimRight(code, " \t\r")
+	for _, operator := range continuationOperators {
+		if strings.HasSuffix(trimmed, operator) {
+			return true
+		}
+	}
+	return false
 }
 
 // continues reports whether the statement continues past the end of the
-// processed line: a literal is still open (it continues on the next line),
-// a bracket is still open, or the line ends with an explicit continuation
-// operator. Trailing whitespace and a CRLF carriage return are not
-// operators. A trailing comma inside open brackets is covered by the depth.
+// processed line: a literal or block comment is still open (it continues on
+// the next line), a bracket is still open, the line's code — everything
+// before its trailing comment — ends with a continuation operator, or an
+// operator before a block comment still awaits its operand. Trailing
+// whitespace and a CRLF carriage return are not operators. A trailing
+// comma inside open brackets is covered by the depth.
 func (s *continuationState) continues(line string) bool {
-	if s.quote != 0 || s.depth > 0 {
+	if s.quote != 0 || s.depth > 0 || s.blockComment || s.carriedOperator {
 		return true
 	}
-	trimmed := strings.TrimRight(line, " \t\r")
-	return strings.HasSuffix(trimmed, "\\") || strings.HasSuffix(trimmed, "+")
+	codeEnd := s.lineCodeEnd
+	if codeEnd < 0 || codeEnd > len(line) {
+		codeEnd = len(line)
+	}
+	return codeEndsWithContinuationOperator(line[:codeEnd])
 }
 
 // maskContinuationLine masks the contents of every string literal on one
 // line of a continued credential statement, keeping quotes, brackets,
 // operators, indentation, and every other byte in place, and updates the
-// cross-line state. It reports whether a single-quoted literal opened on
-// (or before) this line never closes: the value then runs to the end of
-// the content and the caller masks the rest.
+// cross-line state. Comments are not code: a # or // line comment outside a
+// literal is copied verbatim and ends the line's scan (an apostrophe inside
+// a comment must not open a literal that then masks the rest of the
+// content), and an open block comment is copied verbatim until its closing
+// delimiter, across as many lines as it spans. It reports whether a
+// single-quoted literal opened on (or before) this line never closes: the
+// value then runs to the end of the content and the caller masks the rest.
 func maskContinuationLine(b *strings.Builder, line string, state *continuationState) bool {
+	state.lineCodeEnd = len(line)
+	state.carriedOperator = false
+	codeEnd := len(line)
 	for i := 0; i < len(line); {
+		if state.blockComment {
+			end := strings.Index(line[i:], "*/")
+			if end < 0 {
+				// The block comment continues on the next line.
+				b.WriteString(line[i:])
+				i = len(line)
+				continue
+			}
+			b.WriteString(line[i : i+end+2])
+			i += end + 2
+			state.blockComment = false
+			// A continuation operator before the comment still awaits
+			// its operand: when the comment's closing line carries no
+			// code after it, the statement continues on the next line.
+			if state.pendingOperator {
+				state.pendingOperator = false
+				if strings.TrimSpace(line[i:]) == "" {
+					state.carriedOperator = true
+				}
+			}
+			continue
+		}
 		if state.quote != 0 {
 			quote := string(state.quote)
 			if state.triple {
@@ -492,8 +558,8 @@ func maskContinuationLine(b *strings.Builder, line string, state *continuationSt
 			continue
 		}
 		switch r, size := utf8.DecodeRuneInString(line[i:]); {
-		case r == '"' || r == '\'':
-			if strings.HasPrefix(line[i:], `"""`) || strings.HasPrefix(line[i:], "'''") {
+		case r == '"' || r == '\'' || r == '`':
+			if r != '`' && (strings.HasPrefix(line[i:], `"""`) || strings.HasPrefix(line[i:], "'''")) {
 				state.quote = byte(r)
 				state.triple = true
 				b.WriteString(line[i : i+3])
@@ -513,11 +579,29 @@ func maskContinuationLine(b *strings.Builder, line string, state *continuationSt
 			}
 			b.WriteString(line[i : i+size])
 			i += size
+		case r == '#':
+			// A line comment is never code: copy its text verbatim and
+			// record where it starts, so the continuation check reads
+			// only the operators before it. No literal state is opened
+			// from inside the comment.
+			codeEnd = i
+			b.WriteString(line[i:])
+			i = len(line)
+		case r == '/' && strings.HasPrefix(line[i:], "//"):
+			codeEnd = i
+			b.WriteString(line[i:])
+			i = len(line)
+		case r == '/' && strings.HasPrefix(line[i:], "/*"):
+			state.pendingOperator = codeEndsWithContinuationOperator(line[:i])
+			state.blockComment = true
+			b.WriteString(line[i : i+2])
+			i += 2
 		default:
 			b.WriteString(line[i : i+size])
 			i += size
 		}
 	}
+	state.lineCodeEnd = codeEnd
 	return false
 }
 
@@ -525,8 +609,9 @@ func maskContinuationLine(b *strings.Builder, line string, state *continuationSt
 // credential statement starting at pos (the remainder of the value's own
 // line, then the continuation lines), keeping every other byte and the line
 // structure in place. The scan stops after the first line that leaves the
-// statement closed — no open literal, bracket depth 0, and no trailing
-// continuation operator — and returns the position just past it, so the
+// statement closed — no open literal or block comment, bracket depth 0, and
+// no continuation operator before the line's trailing comment — and returns
+// the position just past it, so the
 // caller's assignment scan resumes there and later secrets are still
 // masked. An unterminated single-quoted literal masks the rest of the
 // content (the value cannot be distinguished from the code that follows)

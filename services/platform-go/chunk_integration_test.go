@@ -1600,6 +1600,158 @@ func TestMaskPEMPrivateKeysMasksEveryBlockAndKeepsStructure(t *testing.T) {
 	assertMaskingKeepsLineStructure(t, input, masked)
 }
 
+func TestMaskMultilineCredentialsApostropheInTrailingCommentDoesNotOverMask(t *testing.T) {
+	// An apostrophe inside a trailing comment is not code: the old scanner
+	// read it as an opening single quote, the unterminated literal masked
+	// every following line to the end of the content.
+	input := "api_key = \"start\" +\n\"SECRET_TAIL\"  # user's token\nafter = \"safe\"\nmore = \"also safe\"\n"
+	masked := maskMultilineCredentials(input)
+	if strings.Contains(masked, "SECRET_TAIL") {
+		t.Fatalf("secret fragment survived masking: %q", masked)
+	}
+	if !strings.Contains(masked, "# user's token") {
+		t.Fatalf("trailing comment was not kept verbatim: %q", masked)
+	}
+	for _, keep := range []string{"after = \"safe\"\n", "more = \"also safe\"\n"} {
+		if !strings.Contains(masked, keep) {
+			t.Fatalf("ordinary code after the comment was masked: %q", masked)
+		}
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskMultilineCredentialsCommentAfterOperatorDoesNotLeakContinuation(t *testing.T) {
+	// A comment between the operator and the next line is not a statement
+	// end: the old continuation check read the comment text as the line's
+	// last code and stopped masking, leaking the continued literal.
+	input := "api_key = \"start\" +  # concatenate with the next line\n\"SECRET_TAIL_BODY\"\nafter = \"safe\"\n"
+	masked := maskMultilineCredentials(input)
+	if strings.Contains(masked, "SECRET_TAIL_BODY") {
+		t.Fatalf("continued literal leaked past a trailing comment: %q", masked)
+	}
+	if !strings.Contains(masked, "# concatenate with the next line") {
+		t.Fatalf("comment between the lines was not kept: %q", masked)
+	}
+	if !strings.Contains(masked, "after = \"safe\"\n") {
+		t.Fatalf("code after the closed statement was altered: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskMultilineCredentialsMasksBacktickContinuationLiteral(t *testing.T) {
+	// A backtick raw string on a continuation line: the old scanner only
+	// knew single and double quotes, so the raw literal leaked.
+	input := "api_key = \"start\" +\n`SECRET_RAW_BODY`\nafter = \"safe\"\n"
+	masked := maskMultilineCredentials(input)
+	if strings.Contains(masked, "SECRET_RAW_BODY") {
+		t.Fatalf("raw string literal survived masking: %q", masked)
+	}
+	if strings.Count(masked, "`") != 2 {
+		t.Fatalf("backtick delimiters were not kept in place: %q", masked)
+	}
+	if !strings.Contains(masked, "after = \"safe\"\n") {
+		t.Fatalf("code after the closed statement was altered: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskMultilineCredentialsMasksDotContinuedChainLiteral(t *testing.T) {
+	// A call chain continued by a trailing dot: the old continuation check
+	// only knew backslash and plus, so the chained line's literal leaked.
+	input := "api_key = decode(\"start\").\n  replace(\"SECRET_BODY_ONE\", \"x\")\nafter = \"safe\"\n"
+	masked := maskMultilineCredentials(input)
+	if strings.Contains(masked, "SECRET_BODY_ONE") {
+		t.Fatalf("dot-continued literal leaked: %q", masked)
+	}
+	if !strings.Contains(masked, "after = \"safe\"\n") {
+		t.Fatalf("code after the closed statement was altered: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskPEMPrivateKeysMasksSSH2AndPGPBlocks(t *testing.T) {
+	// The BEGIN/END grammar covers more header spellings than "words and
+	// spaces around PRIVATE KEY": SSH2 markers carry a digit, the PGP
+	// marker carries a trailing BLOCK word, and a cut-off block still runs
+	// to the end of the content.
+	ssh2 := "-----BEGIN SSH2 ENCRYPTED PRIVATE KEY-----\nSSH2_SECRET_BODY\n-----END SSH2 ENCRYPTED PRIVATE KEY-----"
+	pgp := "-----BEGIN PGP PRIVATE KEY BLOCK-----\nPGP_SECRET_BODY\n-----END PGP PRIVATE KEY BLOCK-----"
+	input := "before\n" + ssh2 + "\nmiddle\n" + pgp + "\nafter\n"
+	masked := maskPEMPrivateKeys(input)
+	for _, fragment := range []string{"SSH2_SECRET_BODY", "PGP_SECRET_BODY"} {
+		if strings.Contains(masked, fragment) {
+			t.Fatalf("key body %q survived masking: %q", fragment, masked)
+		}
+	}
+	for _, marker := range []string{
+		"-----BEGIN SSH2 ENCRYPTED PRIVATE KEY-----", "-----END SSH2 ENCRYPTED PRIVATE KEY-----",
+		"-----BEGIN PGP PRIVATE KEY BLOCK-----", "-----END PGP PRIVATE KEY BLOCK-----",
+	} {
+		if !strings.Contains(masked, marker) {
+			t.Fatalf("marker %q was not kept: %q", marker, masked)
+		}
+	}
+	for _, keep := range []string{"before\n", "middle\n", "after\n"} {
+		if !strings.Contains(masked, keep) {
+			t.Fatalf("text around the blocks was altered: %q", masked)
+		}
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+	// A cut-off block with no END marker masks to the end of the content.
+	cut := "-----BEGIN PGP PRIVATE KEY BLOCK-----\nPGP_CUT_BODY"
+	masked = maskPEMPrivateKeys(cut)
+	if strings.Contains(masked, "PGP_CUT_BODY") {
+		t.Fatalf("cut-off key body survived masking: %q", masked)
+	}
+	if !strings.Contains(masked, "-----BEGIN PGP PRIVATE KEY BLOCK-----") {
+		t.Fatalf("cut-off block's BEGIN marker was not kept: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, cut, masked)
+}
+
+func TestMaskMultilineCredentialsBlockCommentKeepsContinuationAndStopsMasking(t *testing.T) {
+	// A block comment may carry apostrophes and span lines; it is not
+	// code. The scanner must not open a literal from inside it, and a
+	// continuation operator before the comment still reaches the operand
+	// line after the comment closes — while code after the statement ends
+	// stays verbatim.
+	input := "api_key = \"start\" + /* user's\nmulti-line note */\n\"SECRET_TAIL\"\nafter = \"safe\"\n"
+	masked := maskMultilineCredentials(input)
+	if strings.Contains(masked, "SECRET_TAIL") {
+		t.Fatalf("literal after the closed block comment leaked: %q", masked)
+	}
+	for _, keep := range []string{"/* user's", "multi-line note */", "after = \"safe\"\n"} {
+		if !strings.Contains(masked, keep) {
+			t.Fatalf("comment text or later code was altered: %q", masked)
+		}
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+	// Without a continuation operator before the comment, the statement
+	// ends at the comment and a following literal is a separate statement
+	// that must not be masked.
+	plain := "api_key = \"start\" /* note's */\n\"not part of the value\"\n"
+	masked = maskMultilineCredentials(plain)
+	if !strings.Contains(masked, "\"not part of the value\"") {
+		t.Fatalf("separate statement after a closed statement was masked: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, plain, masked)
+}
+
+func TestMaskMultilineCredentialsBacktickRawStringShieldsCommentMarkers(t *testing.T) {
+	// Comment markers inside a raw string literal are literal text: the
+	// raw string stays open across them and the continued literal on the
+	// next line is still masked.
+	input := "api_key = `http://x # not a comment` +\n`SECRET_RAW_BODY`\nafter = \"safe\"\n"
+	masked := maskMultilineCredentials(input)
+	if strings.Contains(masked, "SECRET_RAW_BODY") {
+		t.Fatalf("raw string literal survived masking: %q", masked)
+	}
+	if !strings.Contains(masked, "after = \"safe\"\n") {
+		t.Fatalf("code after the closed statement was altered: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
 // --- Regression: cancelled claims stop dispatching chunks ---
 
 func TestChunkedAnalyzeStopsDispatchingWhenClaimCancelled(t *testing.T) {
