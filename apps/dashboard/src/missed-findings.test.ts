@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  compareMissedTimestamps,
   loadMissedComparison,
   mergeMissedAdjudicationAck,
   mergeMissedExportAck,
@@ -106,6 +107,21 @@ describe('missed API client', () => {
     const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls as [string, RequestInit][]
     expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', status: 'confirmed', recording_revision: 'rev-1' })
     expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', recording_revision: 'rev-1' })
+  })
+  it('compares timestamps below millisecond precision', () => {
+    expect(compareMissedTimestamps('2026-01-01T00:00:00.123100Z', '2026-01-01T00:00:00.123900Z')).toBeLessThan(0)
+    expect(compareMissedTimestamps('2026-01-01T00:00:00.123900Z', '2026-01-01T00:00:00.123100Z')).toBeGreaterThan(0)
+    expect(compareMissedTimestamps('2026-01-01T00:00:00.123Z', '2026-01-01T00:00:00.123000Z')).toBe(0)
+    expect(compareMissedTimestamps('2026-01-01T00:00:01Z', '2026-01-01T00:00:00.999999999Z')).toBeGreaterThan(0)
+    // Equal at millisecond precision but newer below it: the newer
+    // acknowledgment must win instead of being discarded as stale.
+    const base: MissedItem = {
+      id: 'coderabbit-9', classification: 'coderabbit_only', status: 'false_positive', repository: 'org/repo',
+      file: 'main.go', severity: 'unknown', title: 'Race condition', same_head: true, similarity: 0,
+      adjudicated_at: '2026-01-01T00:00:00.123100Z',
+    }
+    const newer: MissedItem = { ...base, status: 'confirmed', adjudicated_at: '2026-01-01T00:00:00.123900Z' }
+    expect(mergeMissedAdjudicationAck(base, newer).status).toBe('confirmed')
   })
   it('prunes action errors only when the recording revision changes', () => {
     const errors = new Map([['open-job|open-job:coderabbit-9', 'boom'], ['other-job|other-job:coderabbit-9', 'keep']])

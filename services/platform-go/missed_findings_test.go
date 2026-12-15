@@ -1766,8 +1766,8 @@ func TestMissedAdjudicationBindsToRecordingRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	rejectStale := fmt.Sprintf(`{"job_id":"%s","status":"false_positive","recording_revision":"%s"}`, jobID, revision1)
-	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/adjudicate", "owner-token", openReviewTenant, rejectStale); rec.Code != http.StatusConflict {
-		t.Fatalf("adjudicate at stale revision = %d, want 409: %s", rec.Code, rec.Body.String())
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/adjudicate", "owner-token", openReviewTenant, rejectStale); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"code":"missed_stale_revision"`) {
+		t.Fatalf("adjudicate at stale revision = %d, want 409 missed_stale_revision: %s", rec.Code, rec.Body.String())
 	}
 	comparison = missedComparisonViaHandler(t, do, jobID)
 	if comparison.RecordingRevision == revision1 {
@@ -1778,8 +1778,8 @@ func TestMissedAdjudicationBindsToRecordingRevision(t *testing.T) {
 		t.Fatalf("pre-refresh confirmation carried onto new evidence: %#v ok=%v", item, ok)
 	}
 	exportStale := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, revision1)
-	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/export", "owner-token", openReviewTenant, exportStale); rec.Code != http.StatusConflict {
-		t.Fatalf("export at stale revision = %d, want 409", rec.Code)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/export", "owner-token", openReviewTenant, exportStale); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"code":"missed_stale_revision"`) {
+		t.Fatalf("export at stale revision = %d, want 409 missed_stale_revision: %s", rec.Code, rec.Body.String())
 	}
 	confirm2 := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobID, comparison.RecordingRevision)
 	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/adjudicate", "owner-token", openReviewTenant, confirm2); rec.Code != http.StatusOK {
@@ -1977,11 +1977,17 @@ func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := &missedService{evalStore: datasetStore}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true); got != "" {
-		t.Fatalf("marker visible after failed durability sync: %q", got)
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true, false); got != "" {
+		t.Fatalf("pending marker visible after failed durability sync: %q", got)
 	}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false); got != "" {
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false, false); got != "" {
 		t.Fatalf("missing entry marker visible: %q", got)
+	}
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true, true); got != "vb-0000000000000000" {
+		t.Fatalf("completed marker hidden after a later sync failure: %q", got)
+	}
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false, true); got != "" {
+		t.Fatalf("completed marker with missing entry visible: %q", got)
 	}
 	// A durably synced existing entry stays visible.
 	headSHA := strings.Repeat("1", 40)
@@ -1999,10 +2005,10 @@ func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
 	if err := datasetStore.Put(entry); err != nil {
 		t.Fatal(err)
 	}
-	if got := svc.visibleExportedEntryID(entry.ID, false, true); got != "" {
+	if got := svc.visibleExportedEntryID(entry.ID, false, true, false); got != "" {
 		t.Fatalf("existing entry visible after failed durability sync: %q", got)
 	}
-	if got := svc.visibleExportedEntryID(entry.ID, true, true); got != entry.ID {
+	if got := svc.visibleExportedEntryID(entry.ID, true, true, false); got != entry.ID {
 		t.Fatalf("durable existing entry hidden: %q", got)
 	}
 }

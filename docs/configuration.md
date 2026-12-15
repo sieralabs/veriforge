@@ -77,6 +77,8 @@ token to one principal, tenant, and repository:
 
 Valid roles are `owner`, `operator`, `reviewer`, and `service`.
 
+Missed-finding adjudication and export additionally require a separate identity bound to the `open` tenant and the recorded repository with the `owner` or `operator` role; the staging example above (tenant `staging-tenant`) cannot use the missed-findings page. Provision one alongside it, for example `{"token":"replace-with-a-generated-secret","id":"staging-missed-owner","tenant_id":"open","repository":"org/repo","role":"owner"}`.
+
 Each submitted open review is atomically rewritten as one `open-<job>.json` record containing the PR URL, repository, findings, timestamps, model status and model identifier, and public CodeRabbit review comments when present (with one two-minute retry after an empty fetch). Comparator comments are retained for comparison only: they enter the bug bank only after an owner or operator confirms the candidate and explicitly exports it. In staging the default directory is inside the existing eval-dataset bind mount and must be writable by UID 10001.
 
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:

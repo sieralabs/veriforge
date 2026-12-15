@@ -877,6 +877,27 @@ func (r *openReviewRecorder) snapshot(jobID string) (openReviewRecording, bool, 
 	return r.readLocked(jobID)
 }
 
+// probeRepository best-effort reads only the repository field of a stored
+// recording whose full decode failed, so callers can scope-mask the error
+// response without learning whether another scope's recording exists.
+func (r *openReviewRecorder) probeRepository(jobID string) (string, error) {
+	path, err := r.path(jobID)
+	if err != nil {
+		return "", err
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	var probe struct {
+		Repository string `json:"repository"`
+	}
+	if err := json.Unmarshal(body, &probe); err != nil {
+		return "", err
+	}
+	return probe.Repository, nil
+}
+
 func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 	if r == nil || o == nil {
 		return
@@ -1578,6 +1599,11 @@ func pythonNumberedLineToGitLine(content string, line int) (int, bool) {
 			gitLine++
 		}
 		if logicalLine == line {
+			if index+width >= len(runes) {
+				// The requested logical line is the empty tail after
+				// the final break: it has no Git line in the excerpt.
+				return 0, false
+			}
 			return gitLine, true
 		}
 		index += width - 1

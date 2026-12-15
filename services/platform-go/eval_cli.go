@@ -75,11 +75,10 @@ func runConfirm(args []string) int {
 		return 0
 	}
 	now := time.Now().UTC()
+	confirmedBy := ""
 	switch {
 	case *reproduced:
-		entry.Status = eval.StatusConfirmed
-		entry.ConfirmedAt = &now
-		entry.ConfirmedBy = "manual" + confirmBySuffix(*by)
+		confirmedBy = "manual" + confirmBySuffix(*by)
 	case entry.FileContext.Path == "":
 		fmt.Fprintf(os.Stderr, "confirm: entry %s has no file location; pass --reproduced to confirm a reproduced failure\n", entry.ID)
 		return 1
@@ -105,15 +104,35 @@ func runConfirm(args []string) int {
 			fmt.Printf("confirm: entry %s stays candidate; no follow-up commit touches %s near line %d\n", entry.ID, entry.FileContext.Path, line)
 			return 1
 		}
-		entry.Status = eval.StatusConfirmed
-		entry.ConfirmedAt = &now
-		entry.ConfirmedBy = "fix-commit" + confirmBySuffix(*by)
+		confirmedBy = "fix-commit" + confirmBySuffix(*by)
 	}
-	if err := store.Update(entry); err != nil {
+	// Re-validate against the locked current state so a concurrent
+	// export adoption cannot be overwritten by this stale read (or
+	// vice versa): the platform routes its conditional replace through
+	// the same store lock.
+	flipped := false
+	final, err := store.UpdateFunc(entry.ID, func(existing eval.Entry) (eval.Entry, bool, error) {
+		if existing.Status == eval.StatusConfirmed {
+			return existing, false, nil
+		}
+		if existing.CommitSHA != entry.CommitSHA || existing.FileContext.Path != entry.FileContext.Path || existing.ComparatorFinding.Line != entry.ComparatorFinding.Line || existing.ComparatorFinding.Text != entry.ComparatorFinding.Text {
+			return existing, false, fmt.Errorf("entry changed during confirm; retry")
+		}
+		existing.Status = eval.StatusConfirmed
+		existing.ConfirmedAt = &now
+		existing.ConfirmedBy = confirmedBy
+		flipped = true
+		return existing, true, nil
+	})
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "confirm: %v\n", err)
 		return 1
 	}
-	fmt.Printf("confirm: entry %s is now confirmed (by %s)\n", entry.ID, entry.ConfirmedBy)
+	if !flipped {
+		fmt.Printf("confirm: entry %s is already confirmed (by %s)\n", final.ID, final.ConfirmedBy)
+		return 0
+	}
+	fmt.Printf("confirm: entry %s is now confirmed (by %s)\n", final.ID, final.ConfirmedBy)
 	return 0
 }
 

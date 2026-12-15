@@ -2684,6 +2684,14 @@ func TestPythonNumberedLineToGitLine(t *testing.T) {
 	if got, ok := pythonNumberedLineToGitLine(content, 300); ok {
 		t.Fatalf("out-of-range line 300 mapped to git line %d, want unmappable", got)
 	}
+	// The empty logical line after a trailing LF has no Git line, while
+	// a real third line maps normally.
+	if got, ok := pythonNumberedLineToGitLine("alpha\nbeta\n", 3); ok {
+		t.Fatalf("trailing-LF empty line 3 mapped to git line %d, want unmappable", got)
+	}
+	if got, ok := pythonNumberedLineToGitLine("alpha\nbeta\ngamma\n", 3); !ok || got != 3 {
+		t.Fatalf("real line 3 mapped to %d (ok=%v), want 3", got, ok)
+	}
 	// An unmappable finding keeps its original line instead of being
 	// moved to the excerpt's last Git line.
 	findings := gitNumberedFindings(

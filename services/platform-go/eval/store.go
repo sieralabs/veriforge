@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 // Store is the on-disk dataset directory: one JSON file per entry, named
@@ -101,22 +102,14 @@ func (s *Store) Put(entry Entry) error {
 	if _, statErr := os.Stat(path); statErr == nil {
 		return fmt.Errorf("entry %s already exists", entry.ID)
 	}
-	// Record which ancestors are missing before creating them so their
-	// directory entries can be synced afterwards (see syncCreatedParents).
-	var missing []string
-	for dir := s.dir; ; dir = filepath.Dir(dir) {
-		if _, err := os.Stat(dir); err == nil {
-			break
-		}
-		missing = append(missing, dir)
-		if filepath.Dir(dir) == dir {
-			break
-		}
-	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create dataset directory: %w", err)
 	}
-	if err := syncCreatedParents(missing); err != nil {
+	// First-write initialization is retryable: until the parent chain
+	// has been synced and the initialized marker written, every Put
+	// re-attempts the parent syncs instead of treating a visible but
+	// unsynced directory as established.
+	if err := s.ensureInitialized(); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(entry, "", "  ")
@@ -195,17 +188,94 @@ func syncDirPath(dir string) error {
 	return nil
 }
 
-// syncCreatedParents syncs the parent of each directory MkdirAll just
-// created (deepest first), so a crash cannot lose a newly created
-// dataset directory chain after Put has returned success. Directories
-// that already existed are not re-synced.
-func syncCreatedParents(missing []string) error {
-	for _, dir := range missing {
-		if err := syncDirPath(filepath.Dir(dir)); err != nil {
+func (s *Store) initializedPath() string {
+	return filepath.Join(s.dir, ".store-initialized")
+}
+
+// ensureInitialized syncs the dataset directory's parent chain once, so
+// a crash cannot lose a newly created dataset directory after a write
+// returned success. Completion is recorded with a marker file; a failed
+// sync leaves the marker absent so the next write retries the chain
+// instead of acknowledging on the leaf sync alone.
+func (s *Store) ensureInitialized() error {
+	if _, err := os.Stat(s.initializedPath()); err == nil {
+		return nil
+	}
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		parent := filepath.Dir(dir)
+		if err := syncDirPath(parent); err != nil {
 			return err
 		}
+		if parent == dir {
+			break
+		}
 	}
-	return nil
+	marker, err := os.OpenFile(s.initializedPath(), os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("create dataset initialization marker: %w", err)
+	}
+	if err := marker.Close(); err != nil {
+		return fmt.Errorf("close dataset initialization marker: %w", err)
+	}
+	return s.syncDir()
+}
+
+// lock acquires the store-wide file lock serializing conditional updates
+// across processes (the platform and the eval CLI).
+func (s *Store) lock() (func(), error) {
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return nil, fmt.Errorf("create dataset directory: %w", err)
+	}
+	file, err := os.OpenFile(filepath.Join(s.dir, ".store.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open dataset lock file: %w", err)
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		file.Close()
+		return nil, fmt.Errorf("lock dataset store: %w", err)
+	}
+	return func() {
+		_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
+		file.Close()
+	}, nil
+}
+
+// UpdateFunc atomically re-reads an entry, applies mutate to the current
+// stored state, and writes the result when mutate reports a change.
+// Both dataset writers (the platform and the eval CLI) route status
+// changes through it so a stale read can never overwrite a concurrent
+// confirmation. The returned entry is the stored state after the call.
+func (s *Store) UpdateFunc(id string, mutate func(existing Entry) (updated Entry, changed bool, err error)) (Entry, error) {
+	unlock, err := s.lock()
+	if err != nil {
+		return Entry{}, err
+	}
+	defer unlock()
+	existing, err := s.Get(id)
+	if err != nil {
+		return Entry{}, err
+	}
+	updated, changed, err := mutate(existing)
+	if err != nil {
+		return Entry{}, err
+	}
+	if !changed {
+		if err := s.syncDir(); err != nil {
+			return Entry{}, err
+		}
+		return existing, nil
+	}
+	if updated.ID != id {
+		return Entry{}, fmt.Errorf("dataset entry id %q does not match update target %q", updated.ID, id)
+	}
+	path, err := s.pathFor(id)
+	if err != nil {
+		return Entry{}, err
+	}
+	if err := s.write(path, updated); err != nil {
+		return Entry{}, err
+	}
+	return updated, nil
 }
 
 // Get loads and validates one entry by id.

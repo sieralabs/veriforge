@@ -220,10 +220,28 @@ export function mergeMissedExportAck(base: MissedItem, entryId: string): MissedI
 // An adjudication acknowledgment must not replace a decision the server
 // stamped newer than the response snapshot. The newer decision wins;
 // the response can still contribute an export marker neither side had.
+// Compares server RFC 3339 timestamps without losing fractional-second
+// precision (Date.parse truncates to milliseconds, which would make two
+// decisions committed within one millisecond look simultaneous). Server
+// timestamps are UTC, so the seconds prefix compares directly and the
+// fractional part is zero-padded to nanoseconds.
+export function compareMissedTimestamps(a: string, b: string): number {
+  const parse = (value: string): readonly [string, string] => {
+    const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?/.exec(value)
+    if (!match) return [value, '']
+    return [match[1] ?? value, (match[2] ?? '').padEnd(9, '0').slice(0, 9)]
+  }
+  const [aSecond, aFrac] = parse(a)
+  const [bSecond, bFrac] = parse(b)
+  if (aSecond !== bSecond) return aSecond < bSecond ? -1 : 1
+  if (aFrac === bFrac) return 0
+  return aFrac < bFrac ? -1 : 1
+}
+
 export function mergeMissedAdjudicationAck(base: MissedItem, result: MissedItem): MissedItem {
-  const baseAt = base.adjudicated_at ? Date.parse(base.adjudicated_at) : Number.NaN
-  const resultAt = result.adjudicated_at ? Date.parse(result.adjudicated_at) : Number.NaN
-  if (!Number.isNaN(baseAt) && (Number.isNaN(resultAt) || baseAt >= resultAt)) {
+  const baseAt = base.adjudicated_at ?? ''
+  const resultAt = result.adjudicated_at ?? ''
+  if (baseAt !== '' && (resultAt === '' || compareMissedTimestamps(baseAt, resultAt) >= 0)) {
     return { ...base, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
   }
   return { ...result, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
