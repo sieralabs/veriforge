@@ -91,6 +91,37 @@ func validateOpenReviewJobMetadata(metadata *openReviewJobMetadata) error {
 	if total > maxOpenInputWarningTotalChars {
 		return errors.New("open input warnings are too long in total")
 	}
+	return validateOpenReviewCoverage(metadata.Coverage)
+}
+
+// validateOpenReviewCoverage bounds a stored chunk coverage summary so a
+// corrupt lifecycle snapshot or recording cannot leak impossible numbers
+// into responses: counts are non-negative, reviewed plus failed chunks fit
+// within the chunk total, the chunk total stays sane, and every failed
+// index is within range in a bounded list.
+func validateOpenReviewCoverage(coverage *openReviewCoverage) error {
+	if coverage == nil {
+		return nil
+	}
+	if coverage.ChunksTotal < 0 || coverage.ChunksReviewed < 0 || coverage.ChunksFailed < 0 || coverage.FilesTotal < 0 || coverage.FilesReviewed < 0 {
+		return errors.New("open review coverage counts must be non-negative")
+	}
+	if coverage.ChunksTotal > maxOpenReviewCoverageChunks {
+		return errors.New("open review coverage names too many chunks")
+	}
+	// Subtract instead of adding: with hostile snapshot integers the sum
+	// could overflow past the total and bypass the check.
+	if coverage.ChunksReviewed > coverage.ChunksTotal || coverage.ChunksFailed > coverage.ChunksTotal-coverage.ChunksReviewed {
+		return errors.New("open review coverage reviewed and failed chunks exceed the chunk total")
+	}
+	if len(coverage.FailedChunks) > coverage.ChunksTotal {
+		return errors.New("open review coverage failed chunk list exceeds the chunk total")
+	}
+	for _, index := range coverage.FailedChunks {
+		if index < 0 || index >= coverage.ChunksTotal {
+			return errors.New("open review coverage failed chunk index is out of range")
+		}
+	}
 	return nil
 }
 
@@ -1091,6 +1122,7 @@ func cloneRecord(r *reviewRecord) *reviewRecord {
 	c.openInput = cloneOpenReviewJobMetadata(r.openInput)
 	c.findings = cloneFindings(r.findings)
 	c.pendingFindings = cloneFindings(r.pendingFindings)
+	c.pendingCoverage = cloneOpenReviewCoverage(r.pendingCoverage)
 	return &c
 }
 func cloneMap(in map[string]string) map[string]string {

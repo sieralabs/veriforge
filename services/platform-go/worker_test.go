@@ -63,9 +63,16 @@ func TestValidateReviewJobContentsLimits(t *testing.T) {
 	}
 
 	oversized := base()
-	oversized.Contents = []ReviewContentItem{{Path: "main.go", Content: strings.Repeat("x", maxReviewContentChars+1)}}
+	oversized.Contents = []ReviewContentItem{{Path: "main.go", Content: strings.Repeat("x", maxChunkedReviewTotalContentChars+1)}}
 	if err := validateReviewJob(oversized); err == nil {
-		t.Fatal("content over 50000 chars must be rejected")
+		t.Fatal("content over 2000000 chars must be rejected")
+	}
+	// A single file between the single-pass per-item cap and the chunked
+	// per-item cap is now valid: the worker splits it into chunks.
+	chunked := base()
+	chunked.Contents = []ReviewContentItem{{Path: "main.go", Content: strings.Repeat("x", maxReviewContentChars+1)}}
+	if err := validateReviewJob(chunked); err != nil {
+		t.Fatalf("content over 50000 chars must stay valid under the chunked caps: %v", err)
 	}
 
 	longPath := base()
@@ -118,7 +125,7 @@ func TestReviewRouteRejectsInvalidContents(t *testing.T) {
 	}{
 		{"too_many_items", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[` +
 			strings.Repeat(`{"path":"a.go","content":"x"},`, maxReviewContents) + `{"path":"a.go","content":"x"}]}`},
-		{"oversized_content", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":"` + strings.Repeat("x", maxReviewContentChars+1) + `"}]}`},
+		{"oversized_content", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":"` + strings.Repeat("x", maxChunkedReviewTotalContentChars+1) + `"}]}`},
 		{"empty_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"","content":"x"}]}`},
 		{"long_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"` + strings.Repeat("a", maxReviewContentPathChars+1) + `","content":"x"}]}`},
 		{"unknown_content_field", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":"x","extra":1}]}`},
@@ -652,47 +659,84 @@ func TestValidateReviewJobAggregateContentLimit(t *testing.T) {
 	base := func() ReviewJob {
 		return ReviewJob{JobID: "job-agg", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
 	}
-	// Just above the shared 100,000-character aggregate budget: three files
-	// of 34,000 characters each pass every per-file limit but must be
-	// rejected at admission, otherwise the AI adapter rejects them before
-	// analysis and the review silently completes with no findings.
+	// Just above the chunked 2,000,000-character aggregate budget: 20
+	// files of 105,000 characters each pass every per-file limit but must
+	// be rejected at admission, otherwise accepted jobs could plan far
+	// more chunks than the worker will ever review.
 	above := base()
-	for _, path := range []string{"a.go", "b.go", "c.go"} {
-		above.Contents = append(above.Contents, ReviewContentItem{Path: path, Content: strings.Repeat("x", 34000)})
+	for i := 0; i < maxReviewContents; i++ {
+		above.Contents = append(above.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", 105000)})
 	}
 	if err := validateReviewJob(above); err == nil {
-		t.Fatal("contents totaling 102000 chars must be rejected at admission")
+		t.Fatal("contents totaling 2100000 chars must be rejected at admission")
 	}
 
-	// Exactly at the budget stays valid.
+	// Exactly at the chunked total cap stays valid when the split stays
+	// within the chunk cap: each file is a 50,000-character line plus a
+	// 49,999-character line, so the chunker produces exactly two segments
+	// per file and 20 chunks of at most 100k characters for the 20 files.
 	atLimit := base()
-	for _, path := range []string{"a.go", "b.go", "c.go", "d.go"} {
-		atLimit.Contents = append(atLimit.Contents, ReviewContentItem{Path: path, Content: strings.Repeat("x", 25000)})
+	for i := 0; i < maxReviewContents; i++ {
+		atLimit.Contents = append(atLimit.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxReviewContentChars) + "\n" + strings.Repeat("x", maxReviewContentChars-1)})
+	}
+	if total := func() int {
+		sum := 0
+		for _, item := range atLimit.Contents {
+			sum += len([]rune(item.Content))
+		}
+		return sum
+	}(); total != maxChunkedReviewTotalContentChars {
+		t.Fatalf("test fixture totals %d chars; want exactly %d", total, maxChunkedReviewTotalContentChars)
 	}
 	if err := validateReviewJob(atLimit); err != nil {
-		t.Fatalf("contents totaling exactly 100000 chars must stay valid: %v", err)
+		t.Fatalf("contents totaling exactly 2000000 chars must stay valid: %v", err)
+	}
+	if plan := len(planJobChunks(atLimit.Contents)); plan != maxChunkedReviewChunks {
+		t.Fatalf("at-limit fixture plans %d chunks; want exactly %d", plan, maxChunkedReviewChunks)
 	}
 
-	// One character over the budget is rejected.
+	// One character over the chunked total is rejected.
 	justOver := base()
-	justOver.Contents = []ReviewContentItem{
-		{Path: "a.go", Content: strings.Repeat("x", 50000)},
-		{Path: "b.go", Content: strings.Repeat("x", 50000)},
-		{Path: "c.go", Content: "x"},
+	for i := 0; i < maxReviewContents; i++ {
+		justOver.Contents = append(justOver.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", 100001)})
 	}
 	if err := validateReviewJob(justOver); err == nil {
-		t.Fatal("contents totaling 100001 chars must be rejected")
+		t.Fatal("contents totaling 2000020 chars must be rejected")
+	}
+
+	// A total within the chunked cap but a chunk plan over the chunk cap
+	// is rejected too: overlap context counts against chunk budgets, so
+	// multi-line files waste plan capacity and 20 such files cannot fit
+	// into 20 chunks.
+	overPlan := base()
+	for i := 0; i < maxReviewContents; i++ {
+		overPlan.Contents = append(overPlan.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat(strings.Repeat("x", 9900)+"\n", 10)})
+	}
+	if total := func() int {
+		sum := 0
+		for _, item := range overPlan.Contents {
+			sum += len([]rune(item.Content))
+		}
+		return sum
+	}(); total > maxChunkedReviewTotalContentChars {
+		t.Fatalf("plan fixture totals %d chars; must stay within %d", total, maxChunkedReviewTotalContentChars)
+	}
+	if plan := len(planJobChunks(overPlan.Contents)); plan <= maxChunkedReviewChunks {
+		t.Fatalf("plan fixture plans only %d chunks; want more than %d", plan, maxChunkedReviewChunks)
+	}
+	if err := validateReviewJob(overPlan); err == nil {
+		t.Fatal("contents whose chunk plan exceeds the chunk count cap must be rejected")
 	}
 }
 
 func TestReviewRouteRejectsAggregateOverLimit(t *testing.T) {
 	var sb strings.Builder
 	sb.WriteString(`{"job_id":"job-agg","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[`)
-	for i, path := range []string{"a.go", "b.go", "c.go"} {
+	for i := 0; i < maxReviewContents; i++ {
 		if i > 0 {
 			sb.WriteString(",")
 		}
-		sb.WriteString(`{"path":"` + path + `","content":"` + strings.Repeat("x", 34000) + `"}`)
+		sb.WriteString(`{"path":"f` + strconv.Itoa(i) + `.go","content":"` + strings.Repeat("x", 105000) + `"}`)
 	}
 	sb.WriteString(`]}`)
 	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(sb.String()))

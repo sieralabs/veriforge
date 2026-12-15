@@ -38,8 +38,13 @@ Matched routes return structured JSON errors, with two exceptions: an
 unmatched platform route returns the Go mux's plain-text 404, and a matched
 security-gateway request that exceeds five seconds returns an empty `408`
 body. Clients should not parse every error body as JSON. Resources are bounded:
-request-size caps, content limits (at most 20 files, 50,000 characters each,
-100,000 in total), timeouts, and a tenant quota (100 submissions by default).
+request-size caps, content limits (at most 20 files and 2,000,000 characters
+in total; single-call jobs stay capped at 50,000 characters per file and
+100,000 in total, and an oversized input is split automatically into review
+chunks of at most 100,000 characters each — the split must fit at most 20
+chunks, so both limits are checked independently and a public PR or diff
+input is truncated until both hold), timeouts, and a tenant quota (100
+submissions by default).
 
 ## Open public review
 
@@ -79,8 +84,11 @@ only from public GitHub locations, while pasted diffs are caller-supplied.
 For a public GitHub pull request URL the platform resolves the head SHA from
 GitHub's public upload-pack refs endpoint, downloads the public `.diff`, and
 fetches changed text files from `raw.githubusercontent.com` at that head. It
-reviews at most the existing contract budget (20 files, 50,000 characters per
-file, 100,000 characters total); oversized inputs are truncated and reported
+reviews at most the chunked content budget: 20 files and 2,000,000
+characters in total, split automatically into review chunks of at most
+100,000 characters each with at most 20 chunks (both limits are enforced
+independently, so oversized inputs are truncated until both hold); truncated
+inputs are reported
 in the response metadata. Only fixed GitHub hosts are contacted, including the patch-diff redirect target used for public pull request diffs and `api.github.com` for public comparator comments; redirects to any other host are rejected.
 
 By default the POST waits up to ten minutes for a terminal result
@@ -161,8 +169,12 @@ HTTPS; plaintext HTTP is loopback-only. See `sdk/README.md` and
 fields are `job_id`, `repository`, `commit_sha` (min length 7), and `mode`
 (`review`, `security`, or `qa`); optional fields are `pull_request` (integer
 ≥ 1), `files` (string array), and `contents` (at most 20 `{path, content}`
-excerpts; path ≤ 512 chars, content ≤ 50,000 chars each, ≤ 100,000 chars in
-total). Excerpt paths must be unique — the schema permits duplicates but the
+excerpts; path ≤ 512 chars, content ≤ 2,000,000 chars each and ≤ 2,000,000
+chars in total; inputs above the single-call budget of 50,000 chars per file
+and 100,000 in total are split automatically, and the split must fit at most
+20 chunks of 100,000 chars — both limits are checked independently and the
+submission is rejected when either is exceeded).
+Excerpt paths must be unique — the schema permits duplicates but the
 platform rejects them with `400 invalid_review_job`. Unknown fields are
 rejected.
 

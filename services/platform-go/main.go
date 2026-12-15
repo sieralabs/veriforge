@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -19,7 +20,11 @@ import (
 	"unicode/utf8"
 )
 
-const maxReviewBodyBytes int64 = 1 << 20
+// maxReviewBodyBytes bounds the authenticated review submission body. It is
+// raised to 8 MiB for the chunked large-diff path: a chunked job can carry
+// up to 2,000,000 content characters, and JSON escaping can roughly
+// quadruple them, which aligns with maxGitHubDiffBytes (8 MiB).
+const maxReviewBodyBytes int64 = 8 << 20
 
 const (
 	maxReviewContents         = 20
@@ -155,9 +160,15 @@ type ErrorResponse struct {
 	Error ErrorDetail `json:"error"`
 }
 
+// openReviewJobMetadata carries the admitted open-review input metadata in
+// the lifecycle record (and on the job handed to finish listeners). Coverage
+// is the chunked review coverage stored by the worker at completion or
+// terminal failure; it is nil for single-pass jobs and until a worker
+// finishes the job.
 type openReviewJobMetadata struct {
-	Truncated bool     `json:"truncated,omitempty"`
-	Warnings  []string `json:"warnings,omitempty"`
+	Truncated bool                `json:"truncated,omitempty"`
+	Warnings  []string            `json:"warnings,omitempty"`
+	Coverage  *openReviewCoverage `json:"coverage,omitempty"`
 }
 
 func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadata {
@@ -168,6 +179,7 @@ func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadat
 	if in.Warnings != nil {
 		out.Warnings = append([]string(nil), in.Warnings...)
 	}
+	out.Coverage = cloneOpenReviewCoverage(in.Coverage)
 	return &out
 }
 
@@ -190,6 +202,9 @@ type reviewRecord struct {
 	pendingGeneration  uint64
 	pendingModelStatus string
 	pendingModel       string
+	// pendingCoverage preserves the chunk coverage of a pending finish
+	// outcome so a retried persistence keeps the same coverage.
+	pendingCoverage *openReviewCoverage
 	// modelStatus records the AI model execution status stored when the
 	// job completes, so the platform result carries the same field the
 	// AI service returns. Empty until a worker finishes the job.
@@ -618,6 +633,9 @@ func (o *Orchestrator) Retry(jobID string) error {
 	}
 	r.state = StateQueued
 	r.generation++
+	// Stale coverage from the failed attempt must never describe the
+	// retried run.
+	clearRecordCoverage(r)
 	r.updatedAt = o.now()
 	if err := o.persistLocked(); err != nil {
 		if isUncertainPersistence(err) {
@@ -690,20 +708,40 @@ func validateReviewJob(job ReviewJob) error {
 		}
 		seenPaths[item.Path] = true
 		contentChars := utf8.RuneCountInString(item.Content)
-		if contentChars > maxReviewContentChars {
-			return errors.New("contents content must be at most 50000 characters")
+		if contentChars > maxChunkedReviewTotalContentChars {
+			return errors.New("contents content must be at most 2000000 characters")
 		}
 		totalContentChars += contentChars
-		if totalContentChars > maxReviewTotalContentChars {
-			return errors.New("contents total must be at most 100000 characters")
+		if totalContentChars > maxChunkedReviewTotalContentChars {
+			return errors.New("contents total must be at most 2000000 characters")
 		}
 	}
-	// The forwarded job must fit the AI service body limit after JSON
-	// encoding; the incoming body size alone does not guarantee that
-	// because escaping can expand the payload. Reject here so an
-	// oversized job is never accepted and retried to failure.
-	if _, err := encodeReviewJobForAI(job); err != nil {
-		return errors.New("review job exceeds the maximum forwarded size")
+	// A single-pass job keeps the exact old forwarded-size check: it is
+	// still forwarded whole, so it must fit the AI service body limit
+	// after JSON encoding. The incoming body size alone does not
+	// guarantee that because escaping can expand the payload.
+	if isSinglePassContents(job.Contents) {
+		if _, err := encodeReviewJobForAI(job); err != nil {
+			return errors.New("review job exceeds the maximum forwarded size")
+		}
+		return nil
+	}
+	// An oversized job is reviewed chunk by chunk. The split must stay
+	// within the chunk count cap, and every chunk sub-job (exactly as the
+	// worker will forward it) must fit the AI service body limit, so an
+	// oversized job is never accepted and then retried to failure.
+	plan := planJobChunks(job.Contents)
+	if len(plan) > maxChunkedReviewChunks {
+		return fmt.Errorf("contents total must split into at most %d chunks; this input would need %d chunks", maxChunkedReviewChunks, len(plan))
+	}
+	jobPaths := make(map[string]bool, len(job.Contents))
+	for _, item := range job.Contents {
+		jobPaths[item.Path] = true
+	}
+	for index, chunk := range plan {
+		if _, err := encodeReviewJobForAI(chunkSubJob(job, chunk, index, chunkSegmentAliases(chunk, index, jobPaths))); err != nil {
+			return fmt.Errorf("chunk %d of the split review exceeds the maximum forwarded size", index+1)
+		}
 	}
 	return nil
 }
@@ -750,6 +788,16 @@ func isJSONWhitespace(value byte) bool {
 
 func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Authenticate before decoding: the body can now carry up to
+		// maxReviewBodyBytes and validation plans chunks for oversized
+		// jobs, so unauthenticated requests must never trigger that
+		// work. Authenticate reads only headers. Authorize stays after
+		// decoding because it needs job.Repository.
+		principal, ok := authorizer.Authenticate(r)
+		if !ok {
+			writeDenied(w)
+			return
+		}
 		job, err := decodeReviewJob(w, r)
 		if err != nil {
 			var maxBytesError *http.MaxBytesError
@@ -767,8 +815,7 @@ func reviewsHandlerWith(o *Orchestrator, authorizer *Authorizer) http.HandlerFun
 			writeError(w, http.StatusBadRequest, "invalid_review_job", "job_id prefix open- is reserved for open reviews")
 			return
 		}
-		principal, ok := authorizer.Authenticate(r)
-		if !ok || !authorizer.Authorize(principal, "review_submit", r.Header.Get("X-Veriforge-Tenant"), job.Repository) {
+		if !authorizer.Authorize(principal, "review_submit", r.Header.Get("X-Veriforge-Tenant"), job.Repository) {
 			writeDenied(w)
 			return
 		}

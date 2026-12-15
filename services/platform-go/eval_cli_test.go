@@ -1009,7 +1009,9 @@ func TestReplayAdmissionFailureIsAnErrorNotAMiss(t *testing.T) {
 	confirmedAt := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
 	entry.ConfirmedAt = &confirmedAt
 	entry.ConfirmedBy = "test"
-	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: strings.Repeat("x", 50_001)}
+	// One character over the chunked per-item cap (2,000,000) so admission
+	// still rejects the entry: replay counts it as errored, never a miss.
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: strings.Repeat("x", 2_000_001)}
 	datasetDir := t.TempDir()
 	store, err := eval.NewStore(datasetDir)
 	if err != nil {

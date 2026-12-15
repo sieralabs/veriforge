@@ -893,13 +893,22 @@ func TestPostimageContentCapsSparseDiffReconstruction(t *testing.T) {
 }
 
 func TestDiffContentsTruncatesByCharactersNotBytes(t *testing.T) {
-	diff := "--- a/unicode.go\n+++ b/unicode.go\n@@ -0,0 +1,2 @@\n+" + strings.Repeat("😀", 32) + "\n+" + strings.Repeat("😀", maxReviewContentChars+1) + "\n"
+	// The first line is emoji-dense (4 bytes per rune); the second line
+	// pushes the rune total over the chunked cap. Truncation must count
+	// runes, not bytes, and must fall back to a whole-line boundary, so
+	// the surviving content is exactly the first line as valid UTF-8.
+	firstLine := strings.Repeat("😀", 750000)
+	secondLine := strings.Repeat("x", 1400000)
+	diff := "--- a/unicode.go\n+++ b/unicode.go\n@@ -0,0 +1,2 @@\n+" + firstLine + "\n+" + secondLine + "\n"
 	contents, warnings, truncated := diffContents(parseUnifiedDiff(diff))
 	if !truncated || len(warnings) == 0 {
 		t.Fatalf("unicode input was not marked truncated: %v %#v", truncated, warnings)
 	}
-	if len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != 33 || !utf8.ValidString(contents[0].Content) {
-		t.Fatalf("unexpected unicode line-boundary truncation: %#v", contents)
+	if len(contents) != 1 || utf8.RuneCountInString(contents[0].Content) != 750001 || !utf8.ValidString(contents[0].Content) {
+		t.Fatalf("unexpected unicode line-boundary truncation: %d runes, %#v", utf8.RuneCountInString(contents[0].Content), contents)
+	}
+	if !strings.HasSuffix(contents[0].Content, "\n") || !strings.HasPrefix(contents[0].Content, "😀") {
+		t.Fatal("unicode truncation did not keep whole lines of the first line")
 	}
 }
 
@@ -1008,12 +1017,16 @@ func TestPullInputRetriesWhenHeadMovesDuringPreparation(t *testing.T) {
 
 func TestPullInputPreservesFallbackTruncationMetadata(t *testing.T) {
 	sha := strings.Repeat("3", 40)
+	// The raw file fetch fails (404), so the diff excerpt fallback is
+	// used. The fallback postimage exceeds the chunked total cap, and the
+	// last line does not fit the remaining budget, so the excerpt is
+	// truncated at a line boundary in runes exactly as before.
 	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		switch {
 		case strings.Contains(request.URL.Path, "/info/refs"):
 			return openTestResponse(openTestRefs(sha, 7)), nil
 		case strings.HasSuffix(request.URL.Path, ".diff"):
-			return openTestResponse("--- a/big.go\n+++ b/big.go\n@@ -0,0 +1,2 @@\n+" + strings.Repeat("x", 32) + "\n+" + strings.Repeat("x", maxReviewContentChars+1) + "\n"), nil
+			return openTestResponse("--- a/big.go\n+++ b/big.go\n@@ -0,0 +1,3 @@\n+" + strings.Repeat("x", 32) + "\n+" + strings.Repeat("x", maxChunkedReviewTotalContentChars) + "\n+" + strings.Repeat("x", 100) + "\n"), nil
 		default:
 			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
 		}
@@ -1032,7 +1045,7 @@ func TestPullInputPreservesFallbackTruncationMetadata(t *testing.T) {
 
 func TestOpenReviewStatusPreservesAdmittedInputMetadata(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_RATE_LIMIT_PER_IP", "10")
-	large := strings.Repeat("x", maxReviewContentChars+1)
+	large := strings.Repeat("x", maxChunkedReviewTotalContentChars+1)
 	diff := "--- a/large.go\n+++ b/large.go\n@@ -0,0 +1 @@\n+" + large + "\n"
 	handler := newTestHandler(t)
 	body := fmt.Sprintf(`{"diff":%q,"wait":false}`, diff)
@@ -1358,9 +1371,15 @@ func TestDiffContentsRejectsOutOfWindowSparsePatches(t *testing.T) {
 }
 
 func TestDiffContentsBoundsAggregateReconstructionWork(t *testing.T) {
+	// Each hunk sits at the edge of the chunked reconstruction window, so
+	// one file consumes 1,999,999 reconstruction lines of blank padding.
+	// Two files exhaust the aggregate 2,000,000-line reconstruction
+	// budget; the third file is then omitted with the reconstruction
+	// warning, proving the aggregate budget still bounds sparse-hunk
+	// padding at the chunked scale.
 	var builder strings.Builder
-	for i := 0; i < 8; i++ {
-		fmt.Fprintf(&builder, "--- a/f%d.go\n+++ b/f%d.go\n@@ -0,0 +45000,1 @@\n+x\n", i, i)
+	for i := 0; i < 3; i++ {
+		fmt.Fprintf(&builder, "--- a/f%d.go\n+++ b/f%d.go\n@@ -0,0 +2000000,1 @@\n+x\n", i, i)
 	}
 	_, warnings, truncated := diffContents(parseUnifiedDiff(builder.String()))
 	if !truncated || !strings.Contains(strings.Join(warnings, "\n"), "reconstruction work exceeded") {

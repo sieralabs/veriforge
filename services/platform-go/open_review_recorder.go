@@ -72,22 +72,26 @@ type openComparatorComment struct {
 }
 
 type openReviewRecording struct {
-	Version            int                     `json:"version"`
-	JobID              string                  `json:"job_id"`
-	AdmissionID        uint64                  `json:"admission_id,omitempty"`
-	Status             JobState                `json:"status"`
-	Repository         string                  `json:"repository"`
-	PullRequest        *int                    `json:"pull_request,omitempty"`
-	PullRequestURL     string                  `json:"pull_request_url,omitempty"`
-	CommitSHA          string                  `json:"commit_sha"`
-	Mode               string                  `json:"mode"`
-	ModelStatus        string                  `json:"model_status,omitempty"`
-	Model              string                  `json:"model,omitempty"`
-	Findings           []ReviewFinding         `json:"findings"`
-	Contents           []ReviewContentItem     `json:"contents,omitempty"`
-	FilesReviewed      int                     `json:"files_reviewed"`
-	Truncated          bool                    `json:"truncated"`
-	Warnings           []string                `json:"warnings,omitempty"`
+	Version        int                 `json:"version"`
+	JobID          string              `json:"job_id"`
+	AdmissionID    uint64              `json:"admission_id,omitempty"`
+	Status         JobState            `json:"status"`
+	Repository     string              `json:"repository"`
+	PullRequest    *int                `json:"pull_request,omitempty"`
+	PullRequestURL string              `json:"pull_request_url,omitempty"`
+	CommitSHA      string              `json:"commit_sha"`
+	Mode           string              `json:"mode"`
+	ModelStatus    string              `json:"model_status,omitempty"`
+	Model          string              `json:"model,omitempty"`
+	Findings       []ReviewFinding     `json:"findings"`
+	Contents       []ReviewContentItem `json:"contents,omitempty"`
+	FilesReviewed  int                 `json:"files_reviewed"`
+	Truncated      bool                `json:"truncated"`
+	Warnings       []string            `json:"warnings,omitempty"`
+	// Coverage carries the stored chunk coverage so the recording fallback
+	// reports real numbers after lifecycle eviction. Nil on recordings
+	// written before this field existed (omitempty keeps them loadable).
+	Coverage           *openReviewCoverage     `json:"coverage,omitempty"`
 	ComparatorFetch    openComparatorFetch     `json:"comparator_fetch"`
 	ComparatorComments []openComparatorComment `json:"comparator_comments,omitempty"`
 	SubmittedAt        time.Time               `json:"submitted_at"`
@@ -1126,8 +1130,13 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 				markOpenRecordingFindingsTruncated(record)
 				removeOpenRecordingWarning(record, openRecordingFindingsIntactWarning)
 			}
+			// The saved run's terminal state, findings, and stored
+			// coverage are kept: a fast worker can finish a chunked
+			// job before the handler's submission snapshot lands, and
+			// the submit-time input never carries worker coverage.
 			return nil
 		}
+		record.Coverage = cloneOpenReviewCoverage(input.coverage)
 		record.Status = result.Status
 		record.ModelStatus = result.ModelStatus
 		record.Model = result.Model
@@ -1466,6 +1475,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		if admitted != nil {
 			record.Truncated = admitted.Truncated
 			record.Warnings = append([]string(nil), admitted.Warnings...)
+			record.Coverage = cloneOpenReviewCoverage(admitted.Coverage)
 		} else if legacyAdmission {
 			record.Truncated = legacyTruncated
 			record.Warnings = legacyWarnings

@@ -87,10 +87,13 @@ type reviewWorker struct {
 // outcome) whose durable save failed. It is retried without rerunning
 // analysis; finishClaimed rejects it if the generation token went stale
 // (job cancelled or already retried).
+// analysisOutcome is one analyze result. Coverage is the chunked review
+// coverage; it is nil for single-pass jobs.
 type analysisOutcome struct {
 	findings    []ReviewFinding
 	modelStatus string
 	model       string
+	coverage    *openReviewCoverage
 }
 
 type pendingFinish struct {
@@ -99,6 +102,7 @@ type pendingFinish struct {
 	findings    []ReviewFinding
 	modelStatus string
 	model       string
+	coverage    *openReviewCoverage
 }
 
 // newReviewWorker builds a worker that POSTs to analyzeURL. timeout separate
@@ -273,7 +277,7 @@ func (w *reviewWorker) retryPendingFinish() bool {
 		return false
 	}
 	pending := w.pendingFinish
-	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings, pending.modelStatus, pending.model)
+	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings, pending.modelStatus, pending.model, pending.coverage)
 	if err == nil {
 		w.pendingFinish = nil
 		return true
@@ -318,38 +322,51 @@ func (w *reviewWorker) runClaimed(ctx context.Context, claimed claimedJob) {
 	}
 	outcome, err := w.analyze(ctx, claimed.job)
 	if err != nil {
-		w.failClaimed(claimed, err)
+		w.failClaimedWithCoverage(claimed, err, outcome.coverage)
 		return
 	}
-	if err := w.orchestrator.completeClaimedWithModel(claimed, outcome.findings, outcome.modelStatus, outcome.model); err != nil {
+	if err := w.orchestrator.completeClaimedWithCoverage(claimed, outcome.findings, outcome.modelStatus, outcome.model, outcome.coverage); err != nil {
 		log.Printf("veriforge platform: could not complete job %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(err.Error()))
 		if w.orchestrator.hasPendingOutcome(claimed) {
-			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(outcome.findings), modelStatus: outcome.modelStatus, model: outcome.model}
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(outcome.findings), modelStatus: outcome.modelStatus, model: outcome.model, coverage: cloneOpenReviewCoverage(outcome.coverage)}
 		}
 	}
 }
 
 func (w *reviewWorker) failClaimed(claimed claimedJob, cause error) {
-	if err := w.orchestrator.failClaimed(claimed); err != nil {
-		log.Printf("veriforge platform: could not fail job %s after %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(cause.Error()), sanitizeForLog(err.Error()))
+	w.failClaimedWithCoverage(claimed, cause, nil)
+}
+
+// failClaimedWithCoverage marks the claimed job failed, attaching the chunk
+// coverage computed before the failure so terminal status keeps naming the
+// failed chunks (or the chunks that were about to be reviewed).
+func (w *reviewWorker) failClaimedWithCoverage(claimed claimedJob, cause error, coverage *openReviewCoverage) {
+	causeText := "unknown cause"
+	if cause != nil {
+		causeText = cause.Error()
+	}
+	if err := w.orchestrator.failClaimedWithCoverage(claimed, coverage); err != nil {
+		log.Printf("veriforge platform: could not fail job %s after %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(causeText), sanitizeForLog(err.Error()))
 		if w.orchestrator.hasPendingOutcome(claimed) {
-			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateFailed}
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateFailed, coverage: cloneOpenReviewCoverage(coverage)}
 		}
 	}
 }
 
 // finishWithOutcome applies a finish outcome, preferring a preserved
 // pending outcome on the record when one exists for this generation.
-func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string) error {
+func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage) error {
 	if finalState == StateCompleted {
-		return w.orchestrator.completeClaimedWithModel(claimed, findings, modelStatus, model)
+		return w.orchestrator.completeClaimedWithCoverage(claimed, findings, modelStatus, model, coverage)
 	}
-	return w.orchestrator.failClaimed(claimed)
+	return w.orchestrator.failClaimedWithCoverage(claimed, coverage)
 }
 
-// analyze POSTs the full job (including contents) to the AI service and
-// returns the mapped findings on a completed response.
-func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
+// analyzeOnce POSTs the full job (including contents) to the AI service in
+// one call and returns the mapped findings on a completed response. It is
+// the unchanged single-call path; analyze dispatches to it for single-pass
+// jobs and to analyzeChunked for oversized ones.
+func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
 	body, err := encodeReviewJobForAI(job)
 	if err != nil {
 		return analysisOutcome{}, err
@@ -591,14 +608,56 @@ func (o *Orchestrator) completeClaimed(claimed claimedJob, findings []ReviewFind
 	return o.completeClaimedWithModel(claimed, findings, modelStatus, "")
 }
 
+// completeClaimedWithModel completes a claimed job without chunk coverage
+// (the single-pass shape). It stays as the stable wrapper signature.
 func (o *Orchestrator) completeClaimedWithModel(claimed claimedJob, findings []ReviewFinding, modelStatus, model string) error {
-	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus, model)
+	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus, model, nil)
+}
+
+// completeClaimedWithCoverage completes a claimed job and stores the chunked
+// review coverage in the record's open-input metadata. For authenticated
+// jobs (no open input) the holder is created solely to carry coverage; this
+// cannot misclassify the job as a public open record because
+// isPublicOpenReviewRecord also requires the open tenant and the open-
+// job-id prefix.
+func (o *Orchestrator) completeClaimedWithCoverage(claimed claimedJob, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage) error {
+	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus, model, coverage)
 }
 
 // failClaimed marks the claimed job failed, or re-queues it for another
 // attempt while RetryPolicy still allows one.
 func (o *Orchestrator) failClaimed(claimed claimedJob) error {
-	return o.finishClaimed(claimed, StateFailed, nil, "", "")
+	return o.finishClaimed(claimed, StateFailed, nil, "", "", nil)
+}
+
+// failClaimedWithCoverage marks the claimed job failed with the coverage
+// computed before the failure, or re-queues it (clearing the coverage) while
+// RetryPolicy still allows one.
+func (o *Orchestrator) failClaimedWithCoverage(claimed claimedJob, coverage *openReviewCoverage) error {
+	return o.finishClaimed(claimed, StateFailed, nil, "", "", coverage)
+}
+
+// storeRecordCoverage stores chunk coverage in the record's open-input
+// metadata, creating the holder if needed. For authenticated jobs (no open
+// input) the holder exists solely to carry coverage; this cannot misclassify
+// the job as a public open record because isPublicOpenReviewRecord also
+// requires the open tenant and the open- job-id prefix.
+func storeRecordCoverage(r *reviewRecord, coverage *openReviewCoverage) {
+	if coverage == nil {
+		return
+	}
+	if r.openInput == nil {
+		r.openInput = &openReviewJobMetadata{}
+	}
+	r.openInput.Coverage = cloneOpenReviewCoverage(coverage)
+}
+
+// clearRecordCoverage drops stored coverage so a requeued retry or a fresh
+// admission never exposes stale coverage that describes an earlier attempt.
+func clearRecordCoverage(r *reviewRecord) {
+	if r.openInput != nil {
+		r.openInput.Coverage = nil
+	}
 }
 
 // validModelStatuses are the model_status values the AI service may return
@@ -626,7 +685,7 @@ func normalizeModelName(model string) string {
 	return model
 }
 
-func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string) error {
+func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	previous := o.captureState()
@@ -641,6 +700,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 		finalState = r.pendingState
 		modelStatus = r.pendingModelStatus
 		model = r.pendingModel
+		coverage = cloneOpenReviewCoverage(r.pendingCoverage)
 		if finalState == StateCompleted {
 			findings = cloneFindings(r.pendingFindings)
 		}
@@ -655,19 +715,24 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 		r.state = StateCompleted
 		r.modelStatus = modelStatus
 		r.model = model
+		storeRecordCoverage(r, coverage)
 	} else if o.retry.CanRetry(r.attempts) {
 		// Retry within the worker: failed -> queued transition semantics
-		// without exposing an intermediate failed state.
+		// without exposing an intermediate failed state. Stale coverage
+		// from the failed attempt must never describe the new one.
 		r.state = StateQueued
 		r.generation++
+		clearRecordCoverage(r)
 	} else {
 		r.state = StateFailed
+		storeRecordCoverage(r, coverage)
 	}
 	r.pendingState = ""
 	r.pendingFindings = nil
 	r.pendingGeneration = 0
 	r.pendingModelStatus = ""
 	r.pendingModel = ""
+	r.pendingCoverage = nil
 	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
@@ -685,6 +750,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 				restored.pendingGeneration = claimed.generation
 				restored.pendingModelStatus = modelStatus
 				restored.pendingModel = model
+				restored.pendingCoverage = cloneOpenReviewCoverage(coverage)
 			}
 		}
 		return err
@@ -714,11 +780,12 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 	var findings []ReviewFinding
 	var modelStatus string
 	var model string
+	var coverage *openReviewCoverage
 	for id, r := range o.jobs {
 		if r.pendingState != "" && r.state == StateRunning && r.generation == r.pendingGeneration {
 			targetID = id
 			target = claimedJob{storageID: id, job: cloneReviewJob(r.job), generation: r.pendingGeneration}
-			state, findings, modelStatus, model = r.pendingState, cloneFindings(r.pendingFindings), r.pendingModelStatus, r.pendingModel
+			state, findings, modelStatus, model, coverage = r.pendingState, cloneFindings(r.pendingFindings), r.pendingModelStatus, r.pendingModel, cloneOpenReviewCoverage(r.pendingCoverage)
 			break
 		}
 	}
@@ -726,7 +793,7 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 	if targetID == "" {
 		return false
 	}
-	if err := o.finishClaimed(target, state, findings, modelStatus, model); err != nil {
+	if err := o.finishClaimed(target, state, findings, modelStatus, model, coverage); err != nil {
 		if isPersistenceFailure(err) {
 			return true
 		}
@@ -739,6 +806,7 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 			r.pendingGeneration = 0
 			r.pendingModelStatus = ""
 			r.pendingModel = ""
+			r.pendingCoverage = nil
 		}
 		o.mu.Unlock()
 		return true
