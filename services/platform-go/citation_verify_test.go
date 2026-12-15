@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -918,6 +919,30 @@ func TestOpenReviewZeroCitationCountsSurviveNoFindingsCompletion(t *testing.T) {
 	}
 	if strings.Contains(string(data), "citations_verified") || strings.Contains(string(data), "citations_dropped") {
 		t.Fatalf("queued response claimed citation counts: %s", data)
+	}
+
+	// The worker is still draining the queued job when the test body ends,
+	// and the recorder persists terminal outcomes from the orchestrator's
+	// finish listener after a review finishes — two writes for these
+	// PR-less jobs: the terminal outcome, then the comparator-fetch
+	// finalization. Both target the recording directory, which is this
+	// test's TempDir, so returning before they land lets the TempDir
+	// cleanup race the recorder's atomic rewrite (the CI "directory not
+	// empty" flake). Wait for both writes of both jobs, the same
+	// deterministic recording wait the eviction test uses.
+	recordings := os.Getenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR")
+	for _, jobID := range []string{response.JobID, queued.JobID} {
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			record := readTestRecording(t, recordings, jobID)
+			if record.Status == StateCompleted && comparatorCollectionFinished(record.ComparatorFetch) {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("recording for %s never reached its final write: status=%s comparator_fetch=%s", jobID, record.Status, record.ComparatorFetch.Status)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
 	}
 }
 
