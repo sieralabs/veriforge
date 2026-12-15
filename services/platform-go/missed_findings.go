@@ -1529,12 +1529,37 @@ func (s *missedStore) loadLocked(key string) (missedAdjudicationFile, error) {
 	return missedAdjudicationFile{Key: key, Items: merged}, nil
 }
 
+// flockSharedRead takes the shared lock for a read without ever
+// creating anything: a store directory or lock file that does not
+// exist yet means no writer has initialized the store, so the read
+// simply observes an empty store instead of initializing it.
+func (s *missedStore) flockSharedRead() (func(), bool, error) {
+	file, err := os.OpenFile(filepath.Join(s.dir, "missed-store.lock"), os.O_RDONLY, 0)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_SH); err != nil {
+		file.Close()
+		return nil, false, err
+	}
+	return func() {
+		_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
+		file.Close()
+	}, true, nil
+}
+
 func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	unlock, err := s.flockShared()
+	unlock, acquired, err := s.flockSharedRead()
 	if err != nil {
 		return nil, err
+	}
+	if !acquired {
+		return map[string]missedAdjudication{}, nil
 	}
 	defer unlock()
 	file, err := s.loadLocked(key)
@@ -1835,6 +1860,21 @@ func missedPathOnStoreChain(dir, storeDir string) bool {
 }
 
 func validMissedInitJournal(data []byte) bool {
+	// A journal that opens as JSON must parse as JSON: falling back
+	// to legacy line splitting would let a truncated plan pass (and
+	// suppress an intact ancestor copy) with fragment paths.
+	if strings.HasPrefix(strings.TrimSpace(string(data)), "[") {
+		var dirs []string
+		if err := json.Unmarshal([]byte(strings.TrimSpace(string(data))), &dirs); err != nil || len(dirs) == 0 {
+			return false
+		}
+		for _, dir := range dirs {
+			if dir == "" {
+				return false
+			}
+		}
+		return true
+	}
 	lines := missedJournalLines(data)
 	if len(lines) == 0 {
 		return false
@@ -2329,24 +2369,32 @@ func (s *missedService) visibleExportedEntryID(entryID string, durable, exists, 
 	if entryID == "" || s.evalStore == nil {
 		return entryID
 	}
-	if completed {
-		// A completed export already finished its durability barrier;
-		// a later sync failure cannot un-complete it. The entry must
-		// also be confirmed: a completed marker whose promotion was
-		// interrupted leaves a candidate that replay excludes, so it
-		// stays unbadged (and retryable) until promotion succeeds.
-		if exists && confirmed {
-			return entryID
-		}
-		return ""
-	}
-	// Pending markers stay hidden until the entry is verified to hold
-	// confirmed evidence: a candidate file at the marker ID (created by
-	// the webhook writer before the export ran) is not an export.
+	// Every marker, pending or completed, stays hidden until the
+	// entry is verified: it must hold the approved payload in
+	// confirmed form (callers compute confirmed via
+	// exportedEntryVerified, so an interrupted promotion's candidate
+	// and any foreign payload stay unbadged and retryable), and the
+	// dataset directory sync must currently succeed, so a promotion
+	// whose own sync failed is not presented as durable.
 	if !durable || !exists || !confirmed {
 		return ""
 	}
 	return entryID
+}
+
+// exportedEntryVerified reports whether the stored entry at entryID
+// is confirmed and its payload evidence equals the entry built from
+// the approved recording evidence for this item.
+func (s *missedService) exportedEntryVerified(record openReviewRecording, item missedItem, entryID string) bool {
+	stored, err := s.evalStore.Get(entryID)
+	if err != nil || stored.Status != eval.StatusConfirmed {
+		return false
+	}
+	approved, err := s.buildExportEntry(record, item, "")
+	if err != nil {
+		return false
+	}
+	return missedEntryEvidenceEqual(stored, approved)
 }
 
 // comparisonFromRecord derives the comparison for an already loaded
@@ -2368,13 +2416,13 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 		confirmed := make(map[string]bool)
 		needsSync := false
 		for _, item := range comparison.Items {
-			if item.ExportedEntryID != "" && s.evalStore.Exists(item.ExportedEntryID) {
-				existing[item.ExportedEntryID] = true
-				if !item.exportCompleted {
-					needsSync = true
-				}
-				if entry, err := s.evalStore.Get(item.ExportedEntryID); err == nil && entry.Status == eval.StatusConfirmed {
-					confirmed[item.ExportedEntryID] = true
+			if item.ExportedEntryID != "" {
+				needsSync = true
+				if s.evalStore.Exists(item.ExportedEntryID) {
+					existing[item.ExportedEntryID] = true
+					if s.exportedEntryVerified(record, item, item.ExportedEntryID) {
+						confirmed[item.ExportedEntryID] = true
+					}
 				}
 			}
 		}
@@ -2757,13 +2805,9 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		confirmed := false
 		if updated.ExportedEntryID != "" && s.evalStore != nil {
 			exists = s.evalStore.Exists(updated.ExportedEntryID)
-			if !updated.ExportCompleted {
-				durable = s.exportDurable()
-			}
+			durable = s.exportDurable()
 			if exists {
-				if entry, err := s.evalStore.Get(updated.ExportedEntryID); err == nil && entry.Status == eval.StatusConfirmed {
-					confirmed = true
-				}
+				confirmed = s.exportedEntryVerified(record, item, updated.ExportedEntryID)
 			}
 		}
 		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID, durable, exists, updated.ExportCompleted, confirmed)

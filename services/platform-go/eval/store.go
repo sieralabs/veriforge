@@ -326,6 +326,21 @@ func pathOnStoreChain(dir, storeDir string) bool {
 }
 
 func validInitJournal(data []byte) bool {
+	// A journal that opens as JSON must parse as JSON: falling back
+	// to legacy line splitting would let a truncated plan pass (and
+	// suppress an intact ancestor copy) with fragment paths.
+	if strings.HasPrefix(strings.TrimSpace(string(data)), "[") {
+		var dirs []string
+		if err := json.Unmarshal([]byte(strings.TrimSpace(string(data))), &dirs); err != nil || len(dirs) == 0 {
+			return false
+		}
+		for _, dir := range dirs {
+			if dir == "" {
+				return false
+			}
+		}
+		return true
+	}
 	lines := initJournalLines(data)
 	if len(lines) == 0 {
 		return false
@@ -438,7 +453,14 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 	if len(lines) == 0 {
 		return ownPath, nil, false
 	}
-	return ownPath, []byte(strings.Join(lines, "\n") + "\n"), true
+	// Transport the aggregated plan as JSON too: joining with
+	// newlines would split a directory name containing one into
+	// separate records before the caller re-parses it.
+	encoded, err := json.Marshal(lines)
+	if err != nil {
+		return ownPath, nil, false
+	}
+	return ownPath, append(encoded, '\n'), true
 }
 
 func (s *Store) ensureInitialized(missing []string, anchor string) error {
