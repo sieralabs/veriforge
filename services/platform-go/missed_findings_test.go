@@ -2434,3 +2434,69 @@ func TestRecordedChunkedFindingsAreNotReconverted(t *testing.T) {
 		t.Fatalf("coverage = %t/%t; want the line-3 comment covered by the recorded finding", covered, ambiguous)
 	}
 }
+
+// --- Regression: failed chunks make export uncertifiable ---
+
+func TestMissedExportRefusedWhenChunkCoverageIncomplete(t *testing.T) {
+	// When some chunks failed, the archived excerpts still hold the full
+	// admitted text, but the model never reviewed the failed chunks' lines.
+	// A comparator comment on such a line must not be exported as a
+	// confirmed false negative, and the comparison must not be labelled
+	// complete. Complete coverage keeps exporting.
+	headSHA := strings.Repeat("d", 40)
+	svc := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	baseRecord := func(coverage *openReviewCoverage) openReviewRecording {
+		pr := 58
+		return openReviewRecording{
+			Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+			Repository: "org/repo", PullRequest: &pr, CommitSHA: headSHA, ModelStatus: "reviewed",
+			Contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}},
+			Findings: []ReviewFinding{},
+			Coverage: coverage,
+			ComparatorComments: []openComparatorComment{
+				{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+			},
+			ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+		}
+	}
+	complete := &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 3, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	partial := &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 2, ChunksFailed: 1, FilesTotal: 1, FilesReviewed: 1, Complete: false, FailedChunks: []int{1}}
+
+	// The comment under test, in its raw recorded form.
+	rawComment := openComparatorComment{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA}
+
+	// Complete coverage still exports and reads as a complete comparison.
+	completeRecord := baseRecord(complete)
+	comparison := buildMissedComparison(completeRecord, completeRecord.Findings, nil, time.Now().UTC())
+	if !comparison.Complete {
+		t.Fatalf("complete-coverage comparison = %#v; want complete", comparison)
+	}
+	item, ok := findMissedItem(comparison, "coderabbit-31")
+	if !ok {
+		t.Fatalf("candidate missing: %#v", comparison.Items)
+	}
+	if _, err := svc.buildExportEntry(completeRecord, item, "owner-1"); err != nil {
+		t.Fatalf("complete-coverage export rejected: %v", err)
+	}
+	if reason := missedExportBlockReason(completeRecord, rawComment, item.ID); reason != "" {
+		t.Fatalf("complete-coverage export blocked: %s", reason)
+	}
+
+	// Partial coverage: the comment sits on a line inside the archived
+	// excerpt, but that line may belong to the failed chunk.
+	partialRecord := baseRecord(partial)
+	comparison = buildMissedComparison(partialRecord, partialRecord.Findings, nil, time.Now().UTC())
+	if comparison.Complete {
+		t.Fatalf("partial-coverage comparison marked complete: %#v", comparison)
+	}
+	item, ok = findMissedItem(comparison, "coderabbit-31")
+	if !ok {
+		t.Fatalf("candidate missing: %#v", comparison.Items)
+	}
+	if _, err := svc.buildExportEntry(partialRecord, item, "owner-1"); err == nil || !strings.Contains(err.Error(), "chunk coverage incomplete") {
+		t.Fatalf("partial-coverage export err = %v; want refusal", err)
+	}
+	if reason := missedExportBlockReason(partialRecord, rawComment, item.ID); reason != "Chunk coverage was incomplete" {
+		t.Fatalf("partial-coverage block reason = %q; want the coverage reason", reason)
+	}
+}

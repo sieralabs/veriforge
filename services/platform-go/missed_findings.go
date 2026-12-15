@@ -835,6 +835,13 @@ func missedComparisonComplete(record openReviewRecording) bool {
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" || record.ComparatorFetch.Truncated || !comparatorCollectionFinished(record.ComparatorFetch) {
 		return false
 	}
+	// Stored chunk coverage is the record of what the review actually
+	// covered. A chunked job with failed or unreviewed chunks (or one whose
+	// input was truncated) did not see the whole change, so the comparison
+	// is partial no matter how complete the archived excerpts look.
+	if record.Coverage != nil && !record.Coverage.Complete {
+		return false
+	}
 	// Recorded content paths drive root and basename resolution while
 	// matching. A budget trim that dropped the contents (while keeping
 	// findings intact) changed the matcher's inputs, so the comparison
@@ -1064,6 +1071,9 @@ func missedExportBlockReasonIndexed(record openReviewRecording, comment openComp
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return "Model review did not complete"
 	}
+	if record.Coverage != nil && !record.Coverage.Complete {
+		return "Chunk coverage was incomplete"
+	}
 	if !missedFindingsIntact(record) {
 		return "Recorded findings are incomplete"
 	}
@@ -1127,6 +1137,15 @@ func missedRecordingRevision(record openReviewRecording) string {
 	write("contents")
 	if data, err := json.Marshal(record.Contents); err == nil {
 		write(string(data))
+	}
+	// Stored chunk coverage shapes classification and export eligibility
+	// (an incomplete coverage forbids certification), so it is part of the
+	// evidence a decision binds to.
+	write("coverage")
+	if record.Coverage != nil {
+		if data, err := json.Marshal(*record.Coverage); err == nil {
+			write(string(data))
+		}
 	}
 	write("comparator-fetch", record.ComparatorFetch.Status, strconv.FormatBool(record.ComparatorFetch.Truncated), strconv.FormatBool(record.ComparatorFetch.RetryPending))
 	write("comparator-comments")
@@ -3563,6 +3582,14 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	// report or source.
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return eval.Entry{}, errors.New("missed candidate recording was not a completed model review")
+	}
+	// A false-negative export certifies that the review saw and cleared the
+	// exact line. Stored chunk coverage records what the review actually
+	// covered: an incomplete coverage (failed or unreviewed chunks, or a
+	// truncated input) means the archived excerpt alone proves nothing, so
+	// the candidate is not certifiable.
+	if record.Coverage != nil && !record.Coverage.Complete {
+		return eval.Entry{}, errors.New("missed candidate review did not cover the whole input (chunk coverage incomplete)")
 	}
 	if !missedFindingsIntact(record) {
 		return eval.Entry{}, errors.New("missed candidate recording findings were truncated")
