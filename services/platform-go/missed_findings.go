@@ -377,10 +377,12 @@ func missedTokens(text string) map[string]bool {
 		kept = append(kept, line)
 	}
 	text = strings.Join(kept, "\n")
+	// Inline spans first: a multi-backtick span may contain a literal
+	// three-backtick run that the fence pattern would otherwise stop at.
+	text = removeMissedCodeSpans(text)
 	text = missedFencePattern.ReplaceAllString(text, " ")
 	text = missedURLPattern.ReplaceAllString(text, " ")
 	text = missedHTMLTagPattern.ReplaceAllString(text, " ")
-	text = removeMissedCodeSpans(text)
 	tokens := make(map[string]bool)
 	for _, token := range missedTokenPattern.FindAllString(strings.ToLower(text), -1) {
 		if len(token) < 3 || missedStopWords[token] {
@@ -777,9 +779,7 @@ func (index missedCoverageIndex) coverage(raw openComparatorComment, itemID stri
 		if !fileMatches && !missedPathCouldCover(index.findingPaths[fi], targetPath, index.recordedPaths, finding.File, target.Path, index.recordedRawPaths) {
 			continue
 		}
-		if finding.lineUnmappable && target.Line > 0 {
-			continue
-		}
+		unmappableLocated := finding.lineUnmappable && target.Line > 0
 		lineDelta := -1
 		if finding.Line > 0 && target.Line > 0 {
 			lineDelta = finding.Line - target.Line
@@ -803,6 +803,15 @@ func (index missedCoverageIndex) coverage(raw openComparatorComment, itemID stri
 			eligible = missedSimilarity(findingTokens, targetTokens) >= missedSimilarityThreshold
 		}
 		if !eligible {
+			continue
+		}
+		if unmappableLocated {
+			// An invalid finding line cannot prove the model reported
+			// this located defect, but a same-file token match means it
+			// possibly did: possible coverage, never definite.
+			if fileMatches {
+				ambiguous = true
+			}
 			continue
 		}
 		if fileMatches {
@@ -1156,8 +1165,13 @@ func newMissedStore(dir string) (*missedStore, error) {
 	}
 	// The directory is created lazily on the first write so merely
 	// constructing a handler (for example in unrelated tests) never touches
-	// the production path.
-	return &missedStore{dir: filepath.Clean(dir), clock: func() time.Time { return time.Now().UTC() }}, nil
+	// the production path. Resolve relative paths so journal plans always
+	// record absolute directories a later process can discover.
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve missed findings directory: %w", err)
+	}
+	return &missedStore{dir: abs, clock: func() time.Time { return time.Now().UTC() }}, nil
 }
 
 func newMissedStoreFromEnv() *missedStore {
@@ -1560,7 +1574,7 @@ func validMissedInitJournal(data []byte) bool {
 		return false
 	}
 	for _, dir := range strings.Split(trimmed, "\n") {
-		if !filepath.IsAbs(dir) {
+		if dir == "" {
 			return false
 		}
 	}
@@ -1642,7 +1656,15 @@ func (s *missedStore) createDirLocked() error {
 	foundJournalPath := ""
 	queueJournal := func(data []byte) {
 		for _, dir := range strings.Split(strings.TrimSpace(string(data)), "\n") {
-			if dir != "" && !queued[dir] {
+			if dir == "" {
+				continue
+			}
+			if !filepath.IsAbs(dir) {
+				if abs, err := filepath.Abs(dir); err == nil {
+					dir = abs
+				}
+			}
+			if !queued[dir] {
 				todo = append(todo, dir)
 				queued[dir] = true
 			}
@@ -1666,6 +1688,27 @@ func (s *missedStore) createDirLocked() error {
 			if filepath.Dir(dir) == dir {
 				break
 			}
+		}
+	}
+	// Sweep ancestors for other stores' journals (the eval dataset
+	// store defaults above this directory and may have created a shared
+	// ancestor whose sync is still pending): syncing their listed
+	// parents here coordinates the two initializers without either
+	// store claiming the other's marker.
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		if entries, err := os.ReadDir(dir); err == nil {
+			for _, entry := range entries {
+				name := entry.Name()
+				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == journalName {
+					continue
+				}
+				if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil && validMissedInitJournal(data) {
+					queueJournal(data)
+				}
+			}
+		}
+		if filepath.Dir(dir) == dir {
+			break
 		}
 	}
 	for _, dir := range created {
@@ -1698,7 +1741,7 @@ func (s *missedStore) createDirLocked() error {
 		}
 	}
 	for i, dir := range todo {
-		if err := syncMissedDir(dir); err != nil {
+		if err := syncMissedDir(dir); err != nil && !errors.Is(err, os.ErrNotExist) {
 			s.pendingDirSyncs = append([]string{}, todo[i:]...)
 			return fmt.Errorf("sync created missed findings directory: %w", err)
 		}
@@ -2086,7 +2129,7 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 			// whose probed scope is provably another repository/PR
 			// cannot be the requested recording, so its unreadability
 			// must not block this PR's lookup.
-			if repo, pr, probeErr := s.recorder.probeScope(item.jobID); probeErr == nil && repo != "" && (repo != repository || (pr != nil && *pr != pullRequest)) {
+			if repo, pr, probeErr := s.recorder.probeScope(item.jobID); probeErr == nil && ((repo != "" && repo != repository) || (pr != nil && *pr != pullRequest)) {
 				continue
 			}
 			incomplete = true
@@ -2497,8 +2540,16 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// report would certify this report under another attempt's
 		// identity.
 		if persistedMarker != "" && entry.ID != persistedMarker && !s.evalStore.Exists(persistedMarker) && !pendingSourceUnusable {
-			writeError(w, http.StatusConflict, "missed_export_conflict", "the pending export identity does not match this recording; refresh and adjudicate again")
-			return
+			if persistedSourceJob != "" && entryRecord.JobID == persistedSourceJob {
+				// The marker names an adopted legacy entry that is now
+				// missing: abandon it and export under the canonical
+				// identity rather than deadlocking behind refresh
+				// advice that preserves the same marker.
+				pendingSourceUnusable = true
+			} else {
+				writeError(w, http.StatusConflict, "missed_export_conflict", "the pending export identity does not match this recording; refresh and adjudicate again")
+				return
+			}
 		}
 		outcome := "exported"
 		status := http.StatusCreated

@@ -28,7 +28,13 @@ func NewStore(dir string) (*Store, error) {
 	if dir == "" {
 		return nil, errors.New("dataset directory is required")
 	}
-	return &Store{dir: filepath.Clean(dir)}, nil
+	// Resolve relative paths once so journal plans always record
+	// absolute directories that later processes can discover.
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve dataset directory: %w", err)
+	}
+	return &Store{dir: abs}, nil
 }
 
 // Dir returns the dataset directory path.
@@ -235,7 +241,7 @@ func validInitJournal(data []byte) bool {
 		return false
 	}
 	for _, dir := range strings.Split(trimmed, "\n") {
-		if !filepath.IsAbs(dir) {
+		if dir == "" {
 			return false
 		}
 	}
@@ -273,41 +279,87 @@ func writeInitJournal(path string, dirs []string) error {
 // from the leaf upward (the creating writer's anchor is an ancestor
 // once the dataset directory exists). Incomplete copies are skipped in
 // favor of an intact ancestor plan.
-func (s *Store) findInitJournal() (string, []byte) {
-	if path := s.initJournalPath(s.dir); path != "" {
-		if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
-			return path, data
+func (s *Store) findInitJournal() (string, []byte, bool) {
+	ownPath := ""
+	var lines []string
+	seen := make(map[string]bool)
+	collect := func(data []byte) {
+		for _, dir := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+			if dir != "" && !seen[dir] {
+				seen[dir] = true
+				lines = append(lines, dir)
+			}
 		}
 	}
-	for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
-		path := s.initJournalPath(dir)
+	ownName := filepath.Base(s.initJournalPath(s.dir))
+	if path := s.initJournalPath(s.dir); path != "" {
 		if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
-			return path, data
+			ownPath = path
+			collect(data)
+		}
+	}
+	// Sweep every ancestor for any store's initialization journal: the
+	// adjudication store defaults under the dataset directory and may
+	// have created a shared ancestor whose sync is still pending, and
+	// vice versa through the missed store's own sweep.
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		entries, err := os.ReadDir(dir)
+		if err == nil {
+			for _, entry := range entries {
+				name := entry.Name()
+				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == ownName {
+					continue
+				}
+				if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil && validInitJournal(data) {
+					collect(data)
+				}
+			}
 		}
 		if filepath.Dir(dir) == dir {
 			break
 		}
 	}
-	return "", nil
+	if ownPath == "" {
+		for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
+			path := s.initJournalPath(dir)
+			if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
+				ownPath = path
+				collect(data)
+				break
+			}
+			if filepath.Dir(dir) == dir {
+				break
+			}
+		}
+	}
+	if len(lines) == 0 {
+		return ownPath, nil, false
+	}
+	return ownPath, []byte(strings.Join(lines, "\n") + "\n"), true
 }
 
 func (s *Store) ensureInitialized(missing []string, anchor string) error {
 	journalPath := s.initJournalPath(anchor)
 	leafJournalPath := s.initJournalPath(s.dir)
 	_, initErr := os.Stat(s.initializedPath())
-	foundPath, journalData := s.findInitJournal()
-	if initErr == nil && foundPath == "" && len(missing) == 0 {
+	foundPath, journalData, anyJournal := s.findInitJournal()
+	if initErr == nil && !anyJournal && len(missing) == 0 {
 		return nil
 	}
 	todo := []string{}
 	queued := make(map[string]bool)
 	queue := func(dir string) {
+		if !filepath.IsAbs(dir) {
+			if abs, err := filepath.Abs(dir); err == nil {
+				dir = abs
+			}
+		}
 		if !queued[dir] {
 			queued[dir] = true
 			todo = append(todo, dir)
 		}
 	}
-	if foundPath != "" {
+	if anyJournal {
 		for _, dir := range strings.Split(strings.TrimSpace(string(journalData)), "\n") {
 			if dir != "" {
 				queue(dir)
@@ -335,7 +387,7 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 		}
 	}
 	for _, parent := range todo {
-		if err := syncDirPath(parent); err != nil {
+		if err := syncDirPath(parent); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}

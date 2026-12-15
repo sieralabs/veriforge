@@ -3198,14 +3198,15 @@ func TestMergeRecordingJobPreservesTruncationForArchivedFindings(t *testing.T) {
 func TestOpenReviewRecorderSubmissionMarksReplacementFindingsIntact(t *testing.T) {
 	dir := t.TempDir()
 	github := newGitHubOpenClient()
+	input, job, _ := testRecordingInput()
+	commentBody := fmt.Sprintf(`[{"id":31,"user":{"login":%q},"path":"main.go","line":3,"body":"unchecked error return value ignored","commit_id":%q,"original_commit_id":%q,"side":"RIGHT"}]`, codeRabbitAuthor, input.commitSHA, input.commitSHA)
 	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`[]`)), Header: make(http.Header)}, nil
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(commentBody)), Header: make(http.Header)}, nil
 	})
 	recorder, err := newOpenReviewRecorder(dir, github)
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, job, _ := testRecordingInput()
 	saved := openReviewRecording{
 		Version: openRecordingVersion, JobID: job.JobID, Status: StateCompleted, Repository: input.repository,
 		PullRequest: job.PullRequest, CommitSHA: input.commitSHA, Mode: input.mode, ModelStatus: "reviewed",
@@ -3220,7 +3221,7 @@ func TestOpenReviewRecorderSubmissionMarksReplacementFindingsIntact(t *testing.T
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		record, exists, err := recorder.snapshot(job.JobID)
-		if err == nil && exists {
+		if err == nil && exists && comparatorCollectionFinished(record.ComparatorFetch) {
 			if len(record.Findings) != len(fresh) || (len(fresh) > 0 && record.Findings[0] != fresh[0]) {
 				t.Fatalf("submission did not store the replacement findings: %#v", record.Findings)
 			}
@@ -3241,7 +3242,7 @@ func TestOpenReviewRecorderSubmissionMarksReplacementFindingsIntact(t *testing.T
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("replacement findings not marked intact: exists=%v err=%v warnings=%v", exists, err, record.Warnings)
+			t.Fatalf("replacement findings not marked intact: exists=%v err=%v warnings=%v fetch=%+v", exists, err, record.Warnings, record.ComparatorFetch)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

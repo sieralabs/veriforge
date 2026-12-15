@@ -1755,6 +1755,78 @@ func TestMissedTokensKeepProseAfterDoubleBacktickSpan(t *testing.T) {
 	}
 }
 
+func TestMissedTokensKeepProseAfterFourBacktickSpan(t *testing.T) {
+	body := "Intro ````code ``` credential inside ```` unchecked error return value ignored here\n"
+	tokens := missedTokens(body)
+	if tokens["credential"] {
+		t.Fatalf("tokens %v leaked credential from inside the four-backtick span", tokens)
+	}
+	for _, want := range []string{"unchecked", "error", "return", "value", "ignored"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q from prose after the span", tokens, want)
+		}
+	}
+}
+
+func TestMissedExportRetriesAfterAdoptedLegacyEntryMissing(t *testing.T) {
+	datasetDir := t.TempDir()
+	do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+	jobID := "open-0123456789abcdef01234567"
+	headSHA := strings.Repeat("1", 40)
+	record := missedExportTestRecord(jobID, headSHA, 309)
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	builder := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+	item, ok := findMissedItem(comparison, "coderabbit-309")
+	if !ok {
+		t.Fatal("candidate missing")
+	}
+	legacy, err := builder.buildExportEntry(record, item, "seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy.Origin = "open-review"
+	legacyEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: headSHA, Path: "main.go", Line: 40, CommentID: 309, Author: codeRabbitAuthor}
+	legacy.ID = legacyOpenReviewEntryIDForAdmission(legacyEvent, headReport{jobID: jobID, admissionID: 7}, headSHA, 7)
+	datasetStore, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := datasetStore.Put(legacy); err != nil {
+		t.Fatal(err)
+	}
+	revision := missedRecordingRevision(record)
+	confirmBody := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobID, revision)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-309/adjudicate", "owner-token", openReviewTenant, confirmBody); rec.Code != http.StatusOK {
+		t.Fatalf("adjudicate = %d: %s", rec.Code, rec.Body.String())
+	}
+	exportBody := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, revision)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-309/export", "owner-token", openReviewTenant, exportBody); rec.Code != http.StatusOK {
+		t.Fatalf("adopting export = %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := os.Remove(filepath.Join(datasetDir, legacy.ID+".json")); err != nil {
+		t.Fatal(err)
+	}
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-309/export", "owner-token", openReviewTenant, exportBody)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("retry after legacy entry missing = %d, want 201: %s", rec.Code, rec.Body.String())
+	}
+	var result struct {
+		EntryID string `json:"entry_id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.EntryID == legacy.ID {
+		t.Fatalf("retry kept the missing legacy identity %s", result.EntryID)
+	}
+	if _, err := datasetStore.Get(result.EntryID); err != nil {
+		t.Fatalf("canonical entry missing after retry: %v", err)
+	}
+}
+
 func TestMissedTokensKeepProseAfterFencedCommentOpener(t *testing.T) {
 	body := "Intro text\n```\n<!-- literal opener inside code\n```\nunchecked error return value ignored here\n"
 	tokens := missedTokens(body)
