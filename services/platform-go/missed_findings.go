@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sieralabs/veriforge/services/platform-go/eval"
 )
@@ -391,7 +392,15 @@ func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComm
 	for i, comment := range comments {
 		commentPaths[i] = normalizeMissedPath(comment.Path)
 	}
-	aliasKeys := missedAliasKeys(recordedRawPaths)
+	aliasSpellings := make([]string, 0, len(recordedRawPaths)+len(findings)+len(comments))
+	aliasSpellings = append(aliasSpellings, recordedRawPaths...)
+	for _, finding := range findings {
+		aliasSpellings = append(aliasSpellings, finding.File)
+	}
+	for _, comment := range comments {
+		aliasSpellings = append(aliasSpellings, comment.Path)
+	}
+	aliasKeys := missedAliasKeys(aliasSpellings)
 	var pairs []missedPair
 	for fi := range findings {
 		findingPath := findingPaths[fi]
@@ -562,7 +571,15 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
 		recordedRawPaths = append(recordedRawPaths, content.Path)
 	}
-	aliasKeys := missedAliasKeys(recordedRawPaths)
+	aliasSpellings := make([]string, 0, len(recordedRawPaths)+len(coveringFindings)+len(eligibleComments))
+	aliasSpellings = append(aliasSpellings, recordedRawPaths...)
+	for _, finding := range coveringFindings {
+		aliasSpellings = append(aliasSpellings, finding.File)
+	}
+	for _, candidate := range eligibleComments {
+		aliasSpellings = append(aliasSpellings, candidate.Path)
+	}
+	aliasKeys := missedAliasKeys(aliasSpellings)
 	targetTokens := missedTokens(target.Body)
 	for fi, finding := range coveringFindings {
 		fileMatches := missedFilesMatch(findingPaths, commentPaths, recordedPaths, aliasKeys, finding.File, target.Path, findingPaths[fi], commentPaths[targetIndex])
@@ -575,7 +592,10 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 			if lineDelta < 0 {
 				lineDelta = -lineDelta
 			}
-			if lineDelta > missedLineTolerance {
+			// Only a resolved file match may rule coverage out by line
+			// distance: an ambiguous finding's line may be unconverted
+			// (Python separators), so distance proves nothing there.
+			if fileMatches && lineDelta > missedLineTolerance {
 				continue
 			}
 		}
@@ -598,6 +618,17 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 	return covered, ambiguous
 }
 
+// missedCommentBodyTruncated reports whether this comment's own body
+// was shortened. Newer recordings carry the per-comment flag; older
+// recordings only have the fetch-level flag, where a body saved at
+// exactly the clamp length cannot be proven intact.
+func missedCommentBodyTruncated(record openReviewRecording, comment openComparatorComment) bool {
+	if comment.BodyTruncated {
+		return true
+	}
+	return record.ComparatorFetch.Truncated && utf8.RuneCountInString(comment.Body) >= maxComparatorCommentChars
+}
+
 // missedExportBlockReason reports why a candidate cannot be exported
 // from this recording, or "" when it can. It mirrors the buildExportEntry
 // gates that are knowable from the recording alone.
@@ -608,7 +639,7 @@ func missedExportBlockReason(record openReviewRecording, comment openComparatorC
 	if !missedFindingsIntact(record) {
 		return "Recorded findings are incomplete"
 	}
-	if comment.BodyTruncated {
+	if missedCommentBodyTruncated(record, comment) {
 		return "Comment body was truncated"
 	}
 	covered, ambiguous := missedCoverage(record, comment, itemID)
@@ -1760,7 +1791,7 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	// but cannot certify a false negative. An ambiguous finding path
 	// that could cover the candidate also blocks certification, because
 	// the entry would assert that no recorded finding covers it.
-	if raw.BodyTruncated {
+	if missedCommentBodyTruncated(record, raw) {
 		return eval.Entry{}, errors.New("missed candidate comment body was truncated")
 	}
 	covered, ambiguous := missedCoverage(record, raw, item.ID)

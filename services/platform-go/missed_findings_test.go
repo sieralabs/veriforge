@@ -512,6 +512,24 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if err := exportErr(truncatedBody); err == nil || !strings.Contains(err.Error(), "body was truncated") {
 		t.Fatalf("truncated-body export err = %v, want rejection", err)
 	}
+	legacyTruncatedBody := baseRecord()
+	legacyTruncatedBody.ComparatorFetch.Truncated = true
+	legacyTruncatedBody.ComparatorComments[0].Body = strings.Repeat("x", maxComparatorCommentChars)
+	if err := exportErr(legacyTruncatedBody); err == nil || !strings.Contains(err.Error(), "body was truncated") {
+		t.Fatalf("legacy truncated-body export err = %v, want rejection without per-comment proof", err)
+	}
+	unconverted := baseRecord()
+	unconverted.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 9, Title: "unchecked error ignored", Validated: true}}
+	unconverted.Contents = []ReviewContentItem{
+		{Path: "src/main.go", Content: "a\nb\u2028c\u2028d\u2028e\u2028f\u2028g\u2028h\ni\n"},
+		{Path: "vendor/main.go", Content: "package main\n\nfunc main() {}\n"},
+	}
+	unconverted.ComparatorComments = []openComparatorComment{
+		{ID: 44, Author: codeRabbitAuthor, Path: "src/main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+	}
+	if _, err := svc.buildExportEntry(unconverted, mustMissedItem(t, unconverted, "coderabbit-44"), "owner-1"); err == nil || !strings.Contains(err.Error(), "ambiguous path") {
+		t.Fatalf("unconverted ambiguous export err = %v, want rejection because the finding may cover the candidate", err)
+	}
 }
 
 func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
@@ -1336,5 +1354,22 @@ func TestMissedMatchingPathAliasesStayDistinct(t *testing.T) {
 	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
 	if missedClassifications(comparison)[missedMatched] != 0 {
 		t.Fatalf("aliased paths merged distinct recorded files: %#v", comparison.Items)
+	}
+}
+
+func TestMissedMatchingComparatorAliasStaysDistinct(t *testing.T) {
+	pr := 58
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Repository: "org/repo",
+		PullRequest: &pr, CommitSHA: strings.Repeat("a", 40),
+		Contents: []ReviewContentItem{{Path: "src/main.go", Content: "package main\n"}},
+		ComparatorComments: []openComparatorComment{
+			{ID: 72, Author: codeRabbitAuthor, Path: "src\\main.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+		},
+	}
+	findings := []ReviewFinding{{Severity: "high", File: "src/main.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}}
+	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
+	if missedClassifications(comparison)[missedMatched] != 0 {
+		t.Fatalf("comparator alias spelling merged with the reviewed path: %#v", comparison.Items)
 	}
 }
