@@ -688,7 +688,7 @@ func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
 	}
 	key := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
 	if err := store.update(key, func(items map[string]missedAdjudication) {
-		items["coderabbit-55"] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusFalsePositive, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), Revision: missedRecordingRevision(record)}
+		items[missedAdjudicationKey("coderabbit-55", missedRecordingRevision(record))] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusFalsePositive, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), Revision: missedRecordingRevision(record)}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1142,7 +1142,7 @@ func TestMissedComparisonHidesMissingExportedEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := store.update(missedStoreKey(record.Repository, record.PullRequest, record.JobID), func(items map[string]missedAdjudication) {
-		items["coderabbit-55"] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), ExportedEntryID: "vb-0000000000000000", Revision: missedRecordingRevision(record)}
+		items[missedAdjudicationKey("coderabbit-55", missedRecordingRevision(record))] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), ExportedEntryID: "vb-0000000000000000", Revision: missedRecordingRevision(record)}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1163,7 +1163,7 @@ func TestMissedComparisonHidesMissingExportedEntry(t *testing.T) {
 		t.Fatalf("missing entry presented as exported: %#v", item)
 	}
 	adjudications, err := store.load(missedStoreKey(record.Repository, record.PullRequest, record.JobID))
-	if err != nil || adjudications["coderabbit-55"].ExportedEntryID != "vb-0000000000000000" {
+	if err != nil || adjudications[missedAdjudicationKey("coderabbit-55", missedRecordingRevision(record))].ExportedEntryID != "vb-0000000000000000" {
 		t.Fatalf("recovery marker lost: %v %#v", err, adjudications)
 	}
 }
@@ -1878,7 +1878,7 @@ func TestMissedExportMarkerSourceRecordingMissing(t *testing.T) {
 	pr := 58
 	key := missedStoreKey("org/repo", &pr, jobID)
 	if err := store.update(key, func(items map[string]missedAdjudication) {
-		items["coderabbit-303"] = missedAdjudication{
+		items[missedAdjudicationKey("coderabbit-303", missedRecordingRevision(record))] = missedAdjudication{
 			ItemID: "coderabbit-303", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(),
 			ExportedEntryID: "vb-pending0000000000", ExportSourceJobID: "open-999999999999999999999999",
 			Revision: missedRecordingRevision(record),
@@ -1908,7 +1908,7 @@ func TestMissedFirstExportCreatesDatasetDir(t *testing.T) {
 	pr := 58
 	key := missedStoreKey("org/repo", &pr, jobID)
 	if err := store.update(key, func(items map[string]missedAdjudication) {
-		items["coderabbit-304"] = missedAdjudication{
+		items[missedAdjudicationKey("coderabbit-304", missedRecordingRevision(record))] = missedAdjudication{
 			ItemID: "coderabbit-304", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(),
 			Revision: missedRecordingRevision(record),
 		}
@@ -1986,5 +1986,89 @@ func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
 	}
 	if got := svc.visibleExportedEntryID(entry.ID, true); got != entry.ID {
 		t.Fatalf("durable existing entry hidden: %q", got)
+	}
+}
+
+func TestMissedPendingMarkerNotCarriedAcrossRevisions(t *testing.T) {
+	datasetDir := t.TempDir()
+	do, recordingDir, missedDir := setupMissedExportHandler(t, datasetDir, nil)
+	jobID := "open-0123456789abcdef01234567"
+	headSHA := strings.Repeat("1", 40)
+	record := missedExportTestRecord(jobID, headSHA, 307)
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	// A pending export marker (entry never created) tied to revision 1.
+	store, err := newMissedStore(missedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := 58
+	key := missedStoreKey("org/repo", &pr, jobID)
+	revision1 := missedRecordingRevision(record)
+	if err := store.update(key, func(items map[string]missedAdjudication) {
+		items[missedAdjudicationKey("coderabbit-307", revision1)] = missedAdjudication{
+			ItemID: "coderabbit-307", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(),
+			ExportedEntryID: "vb-pending0000000000", ExportSourceJobID: jobID, Revision: revision1,
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Refresh the recording to new evidence and confirm that instead.
+	refreshed := record
+	refreshed.Findings = []ReviewFinding{{Severity: "low", File: "other.go", Line: 1, Title: "unrelated finding elsewhere", Validated: true}}
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), refreshed); err != nil {
+		t.Fatal(err)
+	}
+	comparison := missedComparisonViaHandler(t, do, jobID)
+	revision2 := comparison.RecordingRevision
+	if revision2 == revision1 {
+		t.Fatal("refresh did not change the revision")
+	}
+	confirmBody := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobID, revision2)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-307/adjudicate", "owner-token", openReviewTenant, confirmBody); rec.Code != http.StatusOK {
+		t.Fatalf("confirm new evidence = %d: %s", rec.Code, rec.Body.String())
+	}
+	exportBody := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, revision2)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-307/export", "owner-token", openReviewTenant, exportBody); rec.Code != http.StatusCreated {
+		t.Fatalf("export new evidence past obsolete pending marker = %d, want 201: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestMissedOlderRecordingDecisionDoesNotOverwriteNewer(t *testing.T) {
+	datasetDir := t.TempDir()
+	do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+	jobA := "open-" + strings.Repeat("a", 24)
+	jobB := "open-" + strings.Repeat("b", 24)
+	headSHA := strings.Repeat("1", 40)
+	recordA := missedExportTestRecord(jobA, headSHA, 308)
+	recordB := missedExportTestRecord(jobB, headSHA, 308)
+	recordB.Findings = []ReviewFinding{{Severity: "low", File: "other.go", Line: 1, Title: "unrelated finding elsewhere", Validated: true}}
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobA+".json"), recordA); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobB+".json"), recordB); err != nil {
+		t.Fatal(err)
+	}
+	revisionA := missedRecordingRevision(recordA)
+	revisionB := missedRecordingRevision(recordB)
+	if revisionA == revisionB {
+		t.Fatal("job evidence revisions unexpectedly equal")
+	}
+	confirmB := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobB, revisionB)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-308/adjudicate", "owner-token", openReviewTenant, confirmB); rec.Code != http.StatusOK {
+		t.Fatalf("confirm via newer job B = %d: %s", rec.Code, rec.Body.String())
+	}
+	rejectA := fmt.Sprintf(`{"job_id":"%s","status":"false_positive","recording_revision":"%s"}`, jobA, revisionA)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-308/adjudicate", "owner-token", openReviewTenant, rejectA); rec.Code != http.StatusOK {
+		t.Fatalf("reject via older job A = %d: %s", rec.Code, rec.Body.String())
+	}
+	comparisonB := missedComparisonViaHandler(t, do, jobB)
+	if item, ok := findMissedItem(comparisonB, "coderabbit-308"); !ok || item.Status != missedStatusConfirmed {
+		t.Fatalf("older job decision overwrote newer evidence decision: %#v ok=%v", item, ok)
+	}
+	comparisonA := missedComparisonViaHandler(t, do, jobA)
+	if item, ok := findMissedItem(comparisonA, "coderabbit-308"); !ok || item.Status != missedStatusFalsePositive {
+		t.Fatalf("older job decision not visible on its own evidence: %#v ok=%v", item, ok)
 	}
 }

@@ -1094,8 +1094,10 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Findings = cloneFindings(result.Findings)
 		// The replacement findings are intact unless the fit pass trims
 		// them (which adds its own marker). Without this, a fitting
-		// replacement after a budget trim would read as unknown.
-		if budgetTrimmed && !findingsTrimmed {
+		// replacement after a budget trim would read as unknown. The
+		// old record's truncated marker describes the old list, not
+		// this replacement, so it must not suppress the intact marker.
+		if budgetTrimmed {
 			markOpenRecordingFindingsIntact(record)
 		}
 		if recordingTerminal(result.Status) && record.CompletedAt == nil {

@@ -3167,3 +3167,34 @@ func TestMergeRecordingJobPreservesTruncationForArchivedFindings(t *testing.T) {
 		t.Fatalf("fresh findings missing intact marker: %v", record.Warnings)
 	}
 }
+
+func TestOpenReviewRecorderSubmissionMarksReplacementFindingsIntact(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, job, _ := testRecordingInput()
+	saved := openReviewRecording{
+		Version: openRecordingVersion, JobID: job.JobID, Status: StateCompleted, Repository: input.repository,
+		PullRequest: job.PullRequest, CommitSHA: input.commitSHA, Mode: input.mode, ModelStatus: "reviewed",
+		Findings: []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "trimmed finding", Evidence: "ev", Validated: true}},
+		Warnings: []string{openRecordingBudgetWarning, openRecordingFindingsTruncatedWarning},
+	}
+	if err := writeOpenRecordingAtomic(filepath.Join(dir, job.JobID+".json"), saved); err != nil {
+		t.Fatal(err)
+	}
+	fresh := []ReviewFinding{{Severity: "low", File: "other.go", Line: 1, Title: "fresh fitting finding", Evidence: "ev", Validated: true}}
+	recorder.recordSubmission(input, job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "m", Findings: fresh})
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		record, exists, err := recorder.snapshot(job.JobID)
+		if err == nil && exists && missedFindingsIntact(record) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("replacement findings not marked intact: exists=%v err=%v warnings=%v", exists, err, record.Warnings)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

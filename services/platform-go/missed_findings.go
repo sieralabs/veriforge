@@ -940,7 +940,7 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 		// (or a decision stored before revisions existed) no longer
 		// applies: the candidate returns to unadjudicated instead of
 		// carrying a confirmation onto different evidence.
-		if adjudication, ok := adjudications[item.ID]; ok && adjudication.Revision == revision {
+		if adjudication, ok := adjudications[missedAdjudicationKey(item.ID, revision)]; ok && adjudication.Revision == revision {
 			item.Status = adjudication.Status
 			item.ExportedEntryID = adjudication.ExportedEntryID
 			item.AdjudicatedBy = adjudication.UpdatedBy
@@ -1650,7 +1650,21 @@ var (
 	// payload differs from the evidence approved for export while the
 	// entry is already confirmed. The stored entry is left unchanged.
 	errMissedExportConflict = errors.New("existing bug-bank entry holds different evidence for this comment")
+	// errMissedStaleRevision marks a mutation whose displayed recording
+	// revision no longer matches the recording at commit time.
+	errMissedStaleRevision = errors.New("recording revision changed")
 )
+
+// missedAdjudicationKey scopes a decision to its evidence revision within
+// the PR/item slot. Decisions for different evidence coexist without
+// overwriting each other; jobs with identical evidence share a revision
+// and therefore a decision.
+func missedAdjudicationKey(itemID, revision string) string {
+	if revision == "" {
+		return itemID
+	}
+	return itemID + "@" + revision
+}
 
 type missedService struct {
 	recorder   *openReviewRecorder
@@ -2054,13 +2068,44 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			return
 		}
 		updated := missedAdjudication{ItemID: item.ID, Status: req.Status, UpdatedBy: principal.ID, UpdatedAt: s.clock().UTC(), Revision: revision}
-		if err := s.store.update(missedStoreKey(record.Repository, record.PullRequest, record.JobID), func(items map[string]missedAdjudication) {
-			if previous, exists := items[item.ID]; exists {
+		storeKey := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
+		decisionKey := missedAdjudicationKey(item.ID, revision)
+		// Fence the commit against a recording rewrite: hold the recorder
+		// lock from the revision recheck through the decision save, so a
+		// refresh cannot land between validation and commit. Lock order
+		// is store lock, then recorder lock (matching export).
+		_, err := s.store.withLockPersist(storeKey, func(items map[string]missedAdjudication) (bool, error) {
+			if s.recorder != nil {
+				s.recorder.writeMu.Lock()
+				defer s.recorder.writeMu.Unlock()
+				currentRecord, exists, readErr := s.recorder.readLocked(record.JobID)
+				if readErr != nil {
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(readErr.Error()))
+				}
+				if !exists || missedRecordingRevision(currentRecord) != revision {
+					return false, errMissedStaleRevision
+				}
+			}
+			// Pending export markers carry over only within the same
+			// evidence revision: a marker tied to older evidence must
+			// not deadlock new evidence behind a missing or changed
+			// source job. Decisions for other revisions keep their own
+			// keys and are neither overwritten nor consulted here.
+			if previous, exists := items[decisionKey]; exists {
 				updated.ExportedEntryID = previous.ExportedEntryID
 				updated.ExportSourceJobID = previous.ExportSourceJobID
 			}
-			items[item.ID] = updated
-		}); err != nil {
+			items[decisionKey] = updated
+			if err := s.store.saveLocked(storeKey, items); err != nil {
+				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+			}
+			return false, nil
+		})
+		if errors.Is(err, errMissedStaleRevision) {
+			writeError(w, http.StatusConflict, "missed_stale_revision", "the recording changed since it was displayed; refresh before adjudicating")
+			return
+		}
+		if err != nil {
 			log.Printf("veriforge platform: could not save missed adjudication for %s: %s", sanitizeJobIDForLog(req.JobID), sanitizeForLog(err.Error()))
 			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
 			return
@@ -2113,7 +2158,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		storeKey := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
 		persistedMarker, persistedSourceJob := "", ""
 		if persistedItems, loadErr := s.store.load(storeKey); loadErr == nil {
-			if persisted, ok := persistedItems[item.ID]; ok {
+			if persisted, ok := persistedItems[missedAdjudicationKey(item.ID, missedRecordingRevision(record))]; ok {
 				persistedMarker = persisted.ExportedEntryID
 				persistedSourceJob = persisted.ExportSourceJobID
 			}
@@ -2124,6 +2169,13 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// the marker ID to another job's evidence. The source evidence
 		// must still be the evidence the operator confirmed.
 		entryRecord := record
+		// Prefer the marker's source report when it is still available
+		// with the confirmed evidence, so the entry identity and payload
+		// stay paired. The source recording is required only for a
+		// pending export whose entry does not exist yet and must be
+		// rebuilt from the source report; a completed export (its entry
+		// is already in the dataset) is verified against the stored
+		// payload below, even if the source recording was evicted.
 		if persistedMarker != "" && persistedSourceJob != "" {
 			sourceRecord, exists, snapshotErr := s.recorder.snapshot(persistedSourceJob)
 			if snapshotErr != nil {
@@ -2131,15 +2183,15 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
 				return
 			}
-			if !exists || missedRecordingRevision(sourceRecord) != missedRecordingRevision(record) {
+			_, commentPresent := missedRawComment(sourceRecord, item.ID)
+			sourceUsable := exists && commentPresent && missedRecordingRevision(sourceRecord) == missedRecordingRevision(record)
+			switch {
+			case sourceUsable:
+				entryRecord = sourceRecord
+			case !s.evalStore.Exists(persistedMarker):
 				writeError(w, http.StatusConflict, "missed_export_conflict", "the recording that started this export changed or is no longer available; refresh and adjudicate again")
 				return
 			}
-			if _, ok := missedRawComment(sourceRecord, item.ID); !ok {
-				writeError(w, http.StatusConflict, "missed_export_conflict", "the recording that started this export changed or is no longer available; refresh and adjudicate again")
-				return
-			}
-			entryRecord = sourceRecord
 		}
 		if item.CodeRabbitComment == nil {
 			writeError(w, http.StatusConflict, "missed_not_exportable", "missed candidate has no comparator comment to export")
@@ -2214,11 +2266,51 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		}
 		persist := true
 		_, err = s.store.withLockPersist(storeKey, func(items map[string]missedAdjudication) (bool, error) {
-			current, exists := items[item.ID]
+			// Fence against a recording rewrite: hold the recorder lock
+			// from the revision recheck through entry creation so a
+			// refresh cannot land between validation and commit. Lock
+			// order is store lock, then recorder lock (matching
+			// adjudication).
+			if s.recorder != nil {
+				s.recorder.writeMu.Lock()
+				defer s.recorder.writeMu.Unlock()
+				currentRecord, currentExists, readErr := s.recorder.readLocked(record.JobID)
+				if readErr != nil {
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(readErr.Error()))
+				}
+				if !currentExists || missedRecordingRevision(currentRecord) != req.RecordingRevision {
+					return false, errMissedStaleRevision
+				}
+			}
+			decisionKey := missedAdjudicationKey(item.ID, entryRevision)
+			current, exists := items[decisionKey]
 			if !exists || current.Status != missedStatusConfirmed || current.Revision != entryRevision {
 				return false, errMissedNotConfirmed
 			}
 			markerID := current.ExportedEntryID
+			// A pending marker created after preparation (by a
+			// concurrent export under another job) names its own
+			// source report. Rebuild the entry from that source
+			// instead of substituting only the marker ID onto the
+			// prepared report.
+			if markerID != "" && current.ExportSourceJobID != "" && current.ExportSourceJobID != entryRecord.JobID && !s.evalStore.Exists(markerID) && s.recorder != nil {
+				sourceRecord, sourceExists, sourceErr := s.recorder.readLocked(current.ExportSourceJobID)
+				if sourceErr != nil {
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(sourceErr.Error()))
+				}
+				if !sourceExists || missedRecordingRevision(sourceRecord) != entryRevision {
+					return false, errMissedExportConflict
+				}
+				if _, ok := missedRawComment(sourceRecord, item.ID); !ok {
+					return false, errMissedExportConflict
+				}
+				rebuilt, buildErr := s.buildExportEntry(sourceRecord, item, principal.ID)
+				if buildErr != nil {
+					return false, errMissedExportConflict
+				}
+				entry = rebuilt
+				entryRecord = sourceRecord
+			}
 			if markerID != "" {
 				if s.evalStore.Exists(markerID) {
 					if err := s.store.Confirm(); err != nil {
@@ -2292,7 +2384,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				// job whose report the entry is built from.
 				current.ExportedEntryID = entry.ID
 				current.ExportSourceJobID = entry.VeriforgeReport.JobID
-				items[item.ID] = current
+				items[decisionKey] = current
 				if err := s.store.saveLocked(storeKey, items); err != nil {
 					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 				}
@@ -2313,9 +2405,13 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			}
 			current.ExportedEntryID = responseEntryID
 			current.ExportSourceJobID = entry.VeriforgeReport.JobID
-			items[item.ID] = current
+			items[decisionKey] = current
 			return persist, nil
 		})
+		if errors.Is(err, errMissedStaleRevision) {
+			writeError(w, http.StatusConflict, "missed_stale_revision", "the recording changed since it was displayed; refresh before exporting")
+			return
+		}
 		if errors.Is(err, errMissedNotConfirmed) {
 			writeError(w, http.StatusConflict, "missed_not_confirmed", "only confirmed missed candidates can be exported to the bug bank")
 			return
@@ -2428,9 +2524,12 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 }
 
 // missedEntryEvidenceEqual reports whether two entries carry the same
-// replay evidence: report, excerpt, comparator text, and the provenance
-// fields replay trusts. Identity, origin, status, and confirmation
-// metadata are adoption concerns, not evidence, and are excluded.
+// replay evidence: report findings and statuses, excerpt, comparator
+// text, and the provenance fields replay trusts. Identity, origin,
+// status, confirmation metadata, and the report's job reference are
+// adoption concerns, not evidence, and are excluded: the same findings
+// recorded under another job's report are the same evidence, and replay
+// reads the stored findings either way.
 func missedEntryEvidenceEqual(a, b eval.Entry) bool {
 	if a.Repository != b.Repository || a.CommitSHA != b.CommitSHA || a.Kind != b.Kind || a.Language != b.Language || a.DefectPattern != b.DefectPattern || a.DiffHunk != b.DiffHunk {
 		return false
@@ -2445,7 +2544,7 @@ func missedEntryEvidenceEqual(a, b eval.Entry) bool {
 		return false
 	}
 	ra, rb := a.VeriforgeReport, b.VeriforgeReport
-	if ra.Reference != rb.Reference || ra.JobID != rb.JobID || ra.Status != rb.Status || ra.ModelStatus != rb.ModelStatus {
+	if ra.Status != rb.Status || ra.ModelStatus != rb.ModelStatus {
 		return false
 	}
 	if len(ra.Findings) != len(rb.Findings) {

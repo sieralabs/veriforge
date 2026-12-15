@@ -190,6 +190,14 @@ export async function postMissedExport(fetchImpl: typeof fetch, itemId: string, 
   return { entry_id: stringOf(raw.entry_id, 'entry id'), status: optionalStringOf(raw.status) ?? 'exported' }
 }
 
+// An action acknowledgment applies only while the displayed comparison
+// still carries the recording revision the action was taken against. A
+// refresh that changed the evidence (same job, new revision) must not
+// inherit a decision made for the previous snapshot.
+export function missedAckApplies(actionRecordingRevision: string, displayedRecordingRevision: string | undefined): boolean {
+  return actionRecordingRevision === (displayedRecordingRevision ?? '')
+}
+
 // An export acknowledgment only adds its export marker to the latest
 // displayed item. Overlaying the render-time snapshot would undo a
 // decision a newer comparison already showed.
@@ -321,24 +329,33 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             // action: overlay the acknowledged item until the settle
             // path's fresh read reconciles it, so a failed refresh
             // cannot resurrect the pre-action status.
-            // Merge into the latest displayed item (an accepted newer
-            // comparison or an earlier acknowledgment), never into the
-            // snapshot captured at render time.
-            const latest = state.acknowledged.get(item.id) ?? state.comparison.items.find((entry) => entry.id === item.id) ?? item
-            const updated = apply?.(result, latest)
-            if (updated) {
-              if (state.revision === startRevision) {
-                state.comparison = { ...state.comparison, items: state.comparison.items.map((entry) => (entry.id === updated.id ? updated : entry)) }
-              } else {
-                state.acknowledged.set(updated.id, updated)
+            // A refresh that changed the recording evidence makes this
+            // acknowledgment stale: do not apply it to the new snapshot.
+            // The settle refresh below still reconciles with the server.
+            if (missedAckApplies(actionRecordingRevision, state.comparison.recording_revision)) {
+              // Merge into the latest displayed item (an accepted newer
+              // comparison or an earlier acknowledgment), never into the
+              // snapshot captured at render time.
+              const latest = state.acknowledged.get(item.id) ?? state.comparison.items.find((entry) => entry.id === item.id) ?? item
+              const updated = apply?.(result, latest)
+              if (updated) {
+                if (state.acknowledged.has(updated.id)) {
+                  // An overlay from an earlier action wins rendering over
+                  // the comparison item, so replace the overlay itself.
+                  state.acknowledged.set(updated.id, updated)
+                } else if (state.revision === startRevision) {
+                  state.comparison = { ...state.comparison, items: state.comparison.items.map((entry) => (entry.id === updated.id ? updated : entry)) }
+                } else {
+                  state.acknowledged.set(updated.id, updated)
+                }
               }
+              state.actionErrors.delete(errorKey)
+              if (state.actionErrors.size === 0) state.message = undefined
             }
-            state.actionErrors.delete(errorKey)
-            if (state.actionErrors.size === 0) state.message = undefined
             paint()
           })
           .catch((error: unknown) => {
-            if (renderGeneration === getGeneration() && state.comparison.job_id === actionJobId) {
+            if (renderGeneration === getGeneration() && state.comparison.job_id === actionJobId && missedAckApplies(actionRecordingRevision, state.comparison.recording_revision)) {
               state.actionErrors.set(errorKey, error instanceof Error ? error.message : 'The action could not be completed.')
               paint()
             }

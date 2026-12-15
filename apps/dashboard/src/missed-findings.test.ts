@@ -3,6 +3,7 @@ import {
   loadMissedComparison,
   mergeMissedAdjudicationAck,
   mergeMissedExportAck,
+  missedAckApplies,
   missedActionPath,
   missedComparisonQuery,
   missedPullRequestNumber,
@@ -104,6 +105,12 @@ describe('missed API client', () => {
     const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls as [string, RequestInit][]
     expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', status: 'confirmed', recording_revision: 'rev-1' })
     expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', recording_revision: 'rev-1' })
+  })
+  it('rejects acknowledgments from a different recording revision', () => {
+    expect(missedAckApplies('rev-1', 'rev-1')).toBe(true)
+    expect(missedAckApplies('rev-1', 'rev-2')).toBe(false)
+    expect(missedAckApplies('', undefined)).toBe(true)
+    expect(missedAckApplies('rev-1', undefined)).toBe(false)
   })
   it('merges action acknowledgments without reverting newer decisions', () => {
     const base: MissedItem = {
