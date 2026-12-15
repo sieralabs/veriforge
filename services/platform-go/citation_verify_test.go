@@ -1160,3 +1160,88 @@ func TestCitationDriftScanStopsOnCanceledContext(t *testing.T) {
 		t.Fatalf("live matches = %d; want one per identical line", len(live))
 	}
 }
+
+func TestVerifyFindingCitationsVerifiesWrappedCredentialAssignmentQuote(t *testing.T) {
+	// The assignment's value starts on the line after its key: the AI
+	// service's redactor matches the separator's trailing whitespace across
+	// the line break, so the model sees the value's own line masked as
+	// "[REDACTED]; // hardcoded credential" even though that source line
+	// carries no secret-bearing context of its own. The assignment opener
+	// on the previous line makes the value's line redactable, so an honest
+	// quote of what the model saw still verifies.
+	contents := []ReviewContentItem{{Path: "creds.js", Content: "const password =\n    \"example-value\"; // hardcoded credential\nuse(password)\n"}}
+	findings := []ReviewFinding{{Severity: "high", File: "creds.js", Line: 2, Title: "hardcoded credential", Evidence: "[REDACTED]; // hardcoded credential"}}
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 2 {
+		t.Fatalf("kept = %#v, stats = %+v; want the wrapped-assignment quote kept at line 2", kept, stats)
+	}
+	if kept[0].Evidence != "[REDACTED]; // hardcoded credential" {
+		t.Fatalf("evidence = %q; want the redacted text preserved (no secret leak)", kept[0].Evidence)
+	}
+	// The redactor's whitespace run spans blank lines too, so the value
+	// masked after a blank-line gap verifies the same way.
+	contents = []ReviewContentItem{{Path: "creds.js", Content: "const password =\n\n    \"example-value\"; // marked\nuse(password)\n"}}
+	findings = []ReviewFinding{{Severity: "high", File: "creds.js", Line: 3, Title: "hardcoded credential", Evidence: "[REDACTED]; // marked"}}
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 3 {
+		t.Fatalf("kept = %#v, stats = %+v; want the gap-wrapped quote kept at line 3", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsDropsFabricatedMarkerOnWrappedPlainValue(t *testing.T) {
+	// A wrapped value whose key is not secret-bearing is never masked, so
+	// a [REDACTED] marker over its line is padding the model invented: the
+	// opener signal only fires for the redactor's sensitive key list.
+	contents := []ReviewContentItem{{Path: "copy.js", Content: "const title =\n    \"hello world\"; // wrapped\nuse(title)\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "copy.js", Line: 2, Title: "wrapped", Evidence: "[REDACTED]; // wrapped"}}
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the fabricated wrapped-marker quote dropped", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsPrefersVerbatimEntryOverDeNumberedFragment(t *testing.T) {
+	// Two adjacent entries share a value. The model quotes line 3 verbatim
+	// (403: "Access denied",) but claims line 2: stripping the leading
+	// numeric key leaves "Access denied", — a fragment that line 2 also
+	// contains, so the de-numbered variant must not pin the finding to the
+	// claimed entry ahead of the unique verbatim quote on the adjacent
+	// line.
+	contents := []ReviewContentItem{{Path: "codes.go", Content: "var codes = map[int]string{\n\t401: \"Access denied\",\n\t403: \"Access denied\",\n}\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "codes.go", Line: 2, Title: "codes", Evidence: "403: \"Access denied\","}}
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the finding kept", kept, stats)
+	}
+	if kept[0].Line != 3 {
+		t.Fatalf("line = %d; want corrected to the verbatim entry on line 3, not the claimed line 2", kept[0].Line)
+	}
+	// A genuine prompt-numbered quote still verifies at its claimed line.
+	findings = []ReviewFinding{{Severity: "low", File: "codes.go", Line: 3, Title: "codes", Evidence: "3: 403: \"Access denied\","}}
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 3 {
+		t.Fatalf("kept = %#v, stats = %+v; want the prompt-numbered quote kept at line 3", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsDropsPunctuationOnlyRedactedQuote(t *testing.T) {
+	// "[REDACTED];" covers a redactable line ending in a semicolon, but
+	// its only literal segment is the semicolon: no identifying content,
+	// so the quote fits every similar credential assignment and must not
+	// verify as a citation of this one.
+	contents := []ReviewContentItem{{Path: "auth.go", Content: "func run() {\n\tpassword = \"example-value\";\n\tuse(password)\n}\n"}}
+	findings := []ReviewFinding{{Severity: "high", File: "auth.go", Line: 2, Title: "hardcoded password", Evidence: "[REDACTED];"}}
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the punctuation-only redacted quote dropped", kept, stats)
+	}
+	// A redacted quote that keeps identifying literal content around the
+	// marker still verifies, even when its literals alone fall short of
+	// the strength minimum (the anchored wildcard covers the whole line).
+	contents = []ReviewContentItem{{Path: "tok.go", Content: "token=\"demo-value\";\nuse(token)\n"}}
+	findings = []ReviewFinding{{Severity: "high", File: "tok.go", Line: 1, Title: "hardcoded token", Evidence: "token=[REDACTED];"}}
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the identifying redacted quote kept at line 1", kept, stats)
+	}
+}

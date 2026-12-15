@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -132,6 +133,15 @@ var redactionAssignmentPattern = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?toke
 // "bearer" label followed by a non-whitespace credential is masked even
 // outside an assignment.
 var redactionBearerPattern = regexp.MustCompile(`(?i)bearer\s+\S`)
+
+// redactionAssignmentOpenerPattern is the same secret-bearing key trigger
+// as redactionAssignmentPattern, anchored at the end of a line: the
+// separator is the line's last code rune (an opening quote may follow, for
+// a value that wraps after the quote). The redactor's separator-to-value
+// gap is `\s*` and spans line breaks, so a line that ends this way has its
+// value — and the marker that replaces it — on a following line (see
+// lineBeginsRedactedValue).
+var redactionAssignmentOpenerPattern = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd))\b["']?\s*[:=]\s*["']?\s*$`)
 
 // redactionSensitiveLine reports whether the redaction pipeline would mask
 // part of this raw source line: a secret-bearing assignment or a bearer
@@ -299,10 +309,11 @@ func stripFenceInfoLine(body string) string {
 
 // Match-quality tiers for one evidence line against one source line,
 // weakest first. The ordering matters (see verifyCitationInSource): a
-// citationMatchExact match — a full-line quotation or a verbatim fragment
-// the source line contains — outranks a citationMatchContainment match,
-// where the quote merely embeds the whole source line inside longer
-// evidence.
+// citationMatchVerbatim match — the quote is the whole source line, or a
+// redacted quote whose anchored wildcards cover it — outranks a
+// citationMatchExact match, a verbatim fragment the source line contains;
+// that in turn outranks a citationMatchContainment match, where the quote
+// merely embeds the whole source line inside longer evidence.
 const (
 	// citationMatchNone is no match at all.
 	citationMatchNone = iota
@@ -311,9 +322,17 @@ const (
 	// context. It identifies the line only weakly, so it never displaces
 	// an exact-quality match elsewhere.
 	citationMatchContainment
-	// citationMatchExact is an exact full-line quotation or a verbatim
-	// fragment: the source line contains the evidence as-is.
+	// citationMatchExact is a verbatim fragment: the source line contains
+	// the evidence as-is. It identifies real quoted text, but a fragment
+	// left after stripping a prompt line number (see
+	// prepareEvidenceLines) can fit several adjacent lines, so it never
+	// displaces a citationMatchVerbatim match elsewhere.
 	citationMatchExact
+	// citationMatchVerbatim is a full-line quotation: the evidence is the
+	// entire source line, or a redacted quote whose anchored [REDACTED...]
+	// wildcards cover it (see wildcardFullLine). It identifies the line as
+	// precisely as a quote can.
+	citationMatchVerbatim
 )
 
 // lineMatchQuality ranks how one normalized source line matches one
@@ -328,7 +347,10 @@ func lineMatchQuality(line, evidence string) int {
 	if line == "" || evidence == "" {
 		return citationMatchNone
 	}
-	if line == evidence || strings.Contains(line, evidence) {
+	if line == evidence {
+		return citationMatchVerbatim
+	}
+	if strings.Contains(line, evidence) {
 		return citationMatchExact
 	}
 	if utf8.RuneCountInString(line) >= minEvidenceRunes &&
@@ -466,7 +488,7 @@ func redactedFullLineMatch(source, evidence string) bool {
 // when no literal match exists and the line is one the redaction pipeline
 // would actually mask (lineRedactable) — the [REDACTED...] wildcard match.
 // A wildcard that covers the whole line through anchored markers
-// (wildcardFullLine) ranks as exact, because it identifies the line as
+// (wildcardFullLine) ranks as verbatim, because it identifies the line as
 // precisely as a full-line quotation; any other wildcard match ranks as
 // containment: the markers stand in for text, but the literals were not
 // found verbatim.
@@ -484,7 +506,7 @@ func (s citationSource) evidenceLineQuality(i int, evidence string) int {
 		return best
 	}
 	if s.wildcardFullLine(i, evidence) {
-		return citationMatchExact
+		return citationMatchVerbatim
 	}
 	if redactedSegmentsMatch(s.lines[i], evidence) {
 		return citationMatchContainment
@@ -504,11 +526,15 @@ func (s citationSource) evidenceLineMatches(i int, evidence string) bool {
 // lineRedactable reports whether the redaction pipeline would mask part of
 // source line i: the worker itself masked the line (its multiline-credential
 // variant differs from the raw line), the raw line already carries a
-// [REDACTED...] marker, or the line's literal context is secret-bearing
-// (redactionSensitiveLine). Only such a line may certify a [REDACTED...]
-// wildcard in evidence: the model saw every other line unmasked, so a
-// marker over that line's text is padding the model invented, not text it
-// could not quote.
+// [REDACTED...] marker, the line's literal context is secret-bearing
+// (redactionSensitiveLine), or the line begins the value of a secret-bearing
+// assignment whose opener ends an earlier line (lineBeginsRedactedValue) —
+// the redactor matches the separator's trailing whitespace across the line
+// break, so the wrapped value's own line is masked even though it carries no
+// sensitive context of its own. Only such a line may certify a [REDACTED...]
+// wildcard in evidence: the model saw every other line unmasked, so a marker
+// over that line's text is padding the model invented, not text it could not
+// quote.
 func (s citationSource) lineRedactable(i int) bool {
 	if i < 0 || i >= len(s.lines) {
 		return false
@@ -519,7 +545,32 @@ func (s citationSource) lineRedactable(i int) bool {
 	if redactedSegmentPattern.MatchString(s.lines[i]) {
 		return true
 	}
-	return redactionSensitiveLine(s.lines[i])
+	if redactionSensitiveLine(s.lines[i]) {
+		return true
+	}
+	return s.lineBeginsRedactedValue(i)
+}
+
+// lineBeginsRedactedValue reports whether source line i is where the value
+// of a secret-bearing assignment begins when the assignment's opener ends
+// an earlier line. The redactor's separator-to-value gap is `\s*`, which
+// spans line breaks and blank lines but stops at the first non-whitespace
+// rune, so the value it masks starts on the first non-blank line after the
+// opener: the walk back skips blank lines only, and a non-blank line that
+// does not end in an opener means the assignment was not left open. The
+// opener key list is the redactor's sensitive list, so a wrapped value
+// under any other key is never masked and its line stays unredactable. This
+// can overapproximate (an opener-shaped line the redactor would not
+// continue), never underapproximate the wrapped-value mask, which is the
+// safe direction for wildcard certification.
+func (s citationSource) lineBeginsRedactedValue(i int) bool {
+	for j := i - 1; j >= 0; j-- {
+		if s.lines[j] == "" {
+			continue
+		}
+		return redactionAssignmentOpenerPattern.MatchString(s.lines[j])
+	}
+	return false
 }
 
 // lineContainsMarker reports whether source line i (in either variant)
@@ -552,7 +603,15 @@ func (s citationSource) exactFullLine(i int, evidence string) bool {
 // line i (in either variant) through anchored [REDACTED...] wildcards (see
 // redactedFullLineMatch), qualifying it as a full-line quotation for the
 // strength rule even when its literal runs are short. The wildcards may
-// stand only for text the redaction pipeline masked (lineRedactable).
+// stand only for text the redaction pipeline masked (lineRedactable), and
+// the quote must keep at least one literal segment with
+// minIdentifyingSegmentRunes of identifying runes (see identifyingRunes):
+// a quote whose literals are punctuation alone — for example "[REDACTED];"
+// — covers the line only structurally, names none of its code, and would
+// fit every similar credential assignment, so it cannot carry a citation.
+// A quote that equals the masked line outright is a literal match, not a
+// wildcard (see evidenceLineQuality), so a line the pipeline really did
+// reduce to a bare marker still verifies through that path.
 func (s citationSource) wildcardFullLine(i int, evidence string) bool {
 	if i < 0 || i >= len(s.lines) || utf8.RuneCountInString(evidence) < minFullLineRunes {
 		return false
@@ -560,10 +619,41 @@ func (s citationSource) wildcardFullLine(i int, evidence string) bool {
 	if !s.lineRedactable(i) {
 		return false
 	}
+	if !evidenceHasIdentifyingSegment(evidence) {
+		return false
+	}
 	if redactedFullLineMatch(s.lines[i], evidence) {
 		return true
 	}
 	return i < len(s.maskedLines) && redactedFullLineMatch(s.maskedLines[i], evidence)
+}
+
+// evidenceHasIdentifyingSegment reports whether the evidence keeps at least
+// one literal segment with minIdentifyingSegmentRunes of identifying runes
+// outside its [REDACTED...] markers.
+func evidenceHasIdentifyingSegment(evidence string) bool {
+	for _, segment := range literalEvidenceSegments(evidence) {
+		if identifyingRunes(segment) >= minIdentifyingSegmentRunes {
+			return true
+		}
+	}
+	return false
+}
+
+// identifyingRunes counts the runes of one literal evidence segment that
+// identify code: letters, digits, and the underscore that joins compound
+// identifiers. Punctuation and symbol runes match by shape — a semicolon
+// or a brace ends many lines — so they carry no identifying content, and a
+// segment of punctuation alone cannot bring a redacted quote up to the
+// identifying minimum (see minIdentifyingSegmentRunes).
+func identifyingRunes(segment string) int {
+	total := 0
+	for _, r := range segment {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
+			total++
+		}
+	}
+	return total
 }
 
 // citationMatchQualityAt checks the whole evidence against consecutive
@@ -585,7 +675,7 @@ func citationMatchQualityAt(source citationSource, candidate int, evidenceLines 
 	if start < 0 || start >= len(source.lines) || len(evidenceLines) > len(source.lines)-start {
 		return citationMatchNone
 	}
-	quality := citationMatchExact
+	quality := citationMatchVerbatim
 	totalRunes := 0
 	fullLine := false
 	for i, evidence := range evidenceLines {
@@ -772,21 +862,27 @@ func evidenceWithinQuoteLimits(evidence string) bool {
 // checked at each step before the next step runs, so a match at the
 // claimed line in either form always outranks a drift correction):
 //
-//  1. An exact-quality match at the claimed line (either variant) keeps the
-//     finding there. Exact quality means an exact/full-line quotation or a
-//     verbatim fragment the line contains, including a redacted quote whose
-//     anchored wildcards cover the whole line (see evidenceLineQuality).
-//  2. Otherwise, a unique exact-quality match within citationDriftWindow
-//     of the claimed line — and failing that, in the whole file — corrects
-//     the line: a unique exact quote outranks a weaker match at the
-//     claimed line, so a finding that quotes another line verbatim lands
-//     on that line instead of staying put through the short-context
-//     allowance. Several exact matches are ambiguous at equal quality and
-//     correct nothing; the weaker rules below still apply.
-//  3. Otherwise, a containment-quality match at the claimed line keeps the
-//     finding there: a genuine quote of the line plus short trailing
+//  1. A verbatim match at the claimed line (either variant) keeps the
+//     finding there. Verbatim means the quote is the whole source line —
+//     a full-line quotation, including a redacted quote whose anchored
+//     wildcards cover the line (see evidenceLineQuality).
+//  2. Otherwise, a unique verbatim match within citationDriftWindow of the
+//     claimed line — and failing that, in the whole file — corrects the
+//     line: a quote that names another line in full outranks a weaker
+//     match at the claimed line, so a fragment left after stripping a
+//     real numeric key (see prepareEvidenceLines) cannot pin the finding
+//     to an adjacent entry that merely shares the quoted value. Several
+//     verbatim matches are ambiguous at equal quality and match nothing;
+//     the weaker rules below still apply.
+//  3. Otherwise, an exact-quality match at the claimed line keeps the
+//     finding there: a verbatim fragment the line contains.
+//  4. Otherwise, a unique exact-quality match within the window — and
+//     failing that, in the whole file — corrects the line, with the same
+//     ambiguity rule as step 2.
+//  5. Otherwise, a containment-quality match at the claimed line keeps
+//     the finding there: a genuine quote of the line plus short trailing
 //     context, with no exact match anywhere else.
-//  4. Otherwise, the drift search over the remaining (containment-quality)
+//  6. Otherwise, the drift search over the remaining (containment-quality)
 //     matches keeps the historical rules: a unique window match corrects
 //     the line, several window matches are ambiguous and drop the
 //     finding, and a unique whole-file match corrects it.
@@ -798,7 +894,17 @@ func evidenceWithinQuoteLimits(evidence string) bool {
 // evidence matches exactly one line of the whole file.
 func verifyCitationInSource(ctx context.Context, source citationSource, claimed int, variants [][]string) (int, bool) {
 	for _, evidenceLines := range variants {
-		if citationMatchQualityAt(source, claimed, evidenceLines) == citationMatchExact {
+		if citationMatchQualityAt(source, claimed, evidenceLines) == citationMatchVerbatim {
+			return claimed, true
+		}
+	}
+	for _, evidenceLines := range variants {
+		if line, ok := uniqueQualityMatch(ctx, source, evidenceLines, claimed, citationMatchVerbatim); ok {
+			return line, true
+		}
+	}
+	for _, evidenceLines := range variants {
+		if citationMatchQualityAt(source, claimed, evidenceLines) >= citationMatchExact {
 			return claimed, true
 		}
 	}
@@ -825,10 +931,10 @@ func verifyCitationInSource(ctx context.Context, source citationSource, claimed 
 	return 0, false
 }
 
-// uniqueQualityMatch looks for exactly one candidate of the given match
-// quality within citationDriftWindow of the claimed line, falling back to
-// the whole file. Several candidates of that quality are ambiguous at
-// equal quality and match nothing.
+// uniqueQualityMatch looks for exactly one candidate of at least the given
+// match quality within citationDriftWindow of the claimed line, falling
+// back to the whole file. Several candidates of that quality are ambiguous
+// at equal quality and match nothing.
 func uniqueQualityMatch(ctx context.Context, source citationSource, evidenceLines []string, claimed, quality int) (int, bool) {
 	if window := citationMatchesBetweenQuality(ctx, source, evidenceLines, claimed-citationDriftWindow, claimed+citationDriftWindow, quality); len(window) == 1 {
 		return window[0], true
@@ -853,11 +959,14 @@ func citationMatchesBetween(ctx context.Context, source citationSource, evidence
 }
 
 // citationMatchesBetweenQuality is citationMatchesBetween restricted to
-// matches of one quality tier: citationMatchNone means any quality. The
-// candidate loop checks ctx every iteration, so a cancelled job stops the
-// whole-file drift scan immediately; the partial match list it returns is
-// never acted on — verifyFindingCitations observes the same cancellation
-// and reports the context error, discarding the aborted pass.
+// matches of at least one quality tier: citationMatchNone means any
+// quality, and a candidate qualifies when its whole-evidence quality
+// reaches the requested tier (the tiers are ordered, so a verbatim match
+// qualifies for an exact-quality search). The candidate loop checks ctx
+// every iteration, so a cancelled job stops the whole-file drift scan
+// immediately; the partial match list it returns is never acted on —
+// verifyFindingCitations observes the same cancellation and reports the
+// context error, discarding the aborted pass.
 func citationMatchesBetweenQuality(ctx context.Context, source citationSource, evidenceLines []string, from, to, quality int) []int {
 	matches := []int{}
 	if from < 1 {
@@ -870,11 +979,7 @@ func citationMatchesBetweenQuality(ctx context.Context, source citationSource, e
 		if ctx.Err() != nil {
 			return matches
 		}
-		if quality == citationMatchNone {
-			if !matchCitationAt(source, candidate, evidenceLines) {
-				continue
-			}
-		} else if citationMatchQualityAt(source, candidate, evidenceLines) != quality {
+		if matchQuality := citationMatchQualityAt(source, candidate, evidenceLines); matchQuality == citationMatchNone || (quality != citationMatchNone && matchQuality < quality) {
 			continue
 		}
 		matches = append(matches, candidate)
