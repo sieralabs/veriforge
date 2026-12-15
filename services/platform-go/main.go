@@ -732,9 +732,16 @@ func validateReviewJob(job ReviewJob) error {
 	// A single-pass job keeps the exact old forwarded-size check: it is
 	// still forwarded whole, so it must fit the AI service body limit
 	// after JSON encoding. The incoming body size alone does not
-	// guarantee that because escaping can expand the payload.
+	// guarantee that because escaping can expand the payload. The check
+	// runs on the MASKED contents the worker dispatches: masking can grow
+	// content ([REDACTED] markers are longer than the secrets they
+	// replace, and standalone PEM blocks are only removed worker-side),
+	// so an admitted job must not fail encode at dispatch. The stored job
+	// keeps the raw contents.
 	if isSinglePassContents(job.Contents) {
-		if _, err := encodeReviewJobForAI(job); err != nil {
+		masked := job
+		masked.Contents = maskedReviewContents(job.Contents)
+		if _, err := encodeReviewJobForAI(masked); err != nil {
 			return errors.New("review job exceeds the maximum forwarded size")
 		}
 		return nil

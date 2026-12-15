@@ -2241,3 +2241,203 @@ func TestAggregatedChunkModelJoinsDistinctModelsInChunkOrder(t *testing.T) {
 		t.Fatalf("aggregatedChunkModel without models = %q; want empty", got)
 	}
 }
+
+// --- Devin review round: single-pass claim cancellation + masking ---
+
+func TestSinglePassAnalyzeCancelsWithClaim(t *testing.T) {
+	// A cancelled single-pass review must abort its in-flight analyze call
+	// like a chunked one does, so the cancelled review cannot keep the
+	// sole worker busy until the AI service responds. The error wraps
+	// context.Canceled, and the worker proceeds to the next queued job.
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := testJob()
+	if _, _, err := o.Submit(job, ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job was not claimed")
+	}
+
+	release := make(chan struct{})
+	releaseOnce := sync.Once{}
+	defer releaseOnce.Do(func() { close(release) })
+	var mu sync.Mutex
+	arrivals := 0
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := readLimitedBody(r)
+		var sub ReviewJob
+		_ = json.Unmarshal(data, &sub)
+		mu.Lock()
+		arrivals++
+		mu.Unlock()
+		// Blocks until released, so the abort is observable: the client
+		// must leave through the derived context, not the response.
+		<-release
+		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []map[string]any{}})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer ai.Close()
+
+	worker := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	type analyzeResult struct {
+		outcome analysisOutcome
+		err     error
+	}
+	done := make(chan analyzeResult, 1)
+	go func() {
+		outcome, err := worker.analyzeClaimed(ctx, claimed)
+		done <- analyzeResult{outcome, err}
+	}()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		mu.Lock()
+		seen := arrivals
+		mu.Unlock()
+		if seen >= 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("single-pass analyze call never reached the AI service")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	// Cancel through the exact state transition cancelOwned performs on
+	// the claimed record.
+	o.mu.Lock()
+	record := o.jobs[claimed.storageID]
+	if record.state != StateRunning || record.generation != claimed.generation {
+		o.mu.Unlock()
+		t.Fatalf("claim not active: state=%s generation=%d want %d", record.state, record.generation, claimed.generation)
+	}
+	record.state = StateCancelled
+	record.updatedAt = o.now()
+	o.mu.Unlock()
+
+	// The derived job context aborts the blocked call within the watcher
+	// tick, long before the handler is released.
+	result := <-done
+	if result.err == nil || !errors.Is(result.err, context.Canceled) {
+		t.Fatalf("error = %v; want it to wrap context.Canceled", result.err)
+	}
+
+	// Unblock the stranded handler; the arrival count must stay stable.
+	releaseOnce.Do(func() { close(release) })
+	time.Sleep(300 * time.Millisecond)
+	mu.Lock()
+	after := arrivals
+	mu.Unlock()
+	if after != 1 {
+		t.Fatalf("backend received %d requests; no request may follow the cancellation", after)
+	}
+
+	// The worker proceeds: a fresh single-pass job claims, runs, and
+	// completes after the cancelled review stopped.
+	job2 := testJob()
+	job2.JobID = "job-2"
+	if _, _, err := o.Submit(job2, ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed2, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("worker could not claim the next job after cancellation")
+	}
+	done2 := make(chan error, 1)
+	go func() {
+		_, err := worker.analyzeClaimed(context.Background(), claimed2)
+		done2 <- err
+	}()
+	if err := <-done2; err != nil {
+		t.Fatalf("next job analyze failed: %v", err)
+	}
+}
+
+func TestSinglePassAnalyzeMasksCredentialsBeforeDispatch(t *testing.T) {
+	// A single-pass job carrying a standalone PEM private key block and a
+	// multiline secret must reach the AI service masked: the Python
+	// redactor does not remove standalone PEM blocks, and the raised
+	// per-call caps route previously-chunked excerpts single-pass. Masking
+	// preserves the line structure, so findings keep their line numbers.
+	pem := "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQ\nsecond-key-material-line\n-----END PRIVATE KEY-----\n"
+	content := pem + "password = \"\"\"a\nb\n\"\"\"\n" + "after = 1\n"
+	passwordLine := 1 + strings.Count(content[:strings.Index(content, "password")], "\n")
+
+	for _, tc := range []struct {
+		name string
+		run  func(*reviewWorker, claimedJob, ReviewJob) (analysisOutcome, error)
+	}{
+		{"analyze", func(w *reviewWorker, _ claimedJob, job ReviewJob) (analysisOutcome, error) {
+			return w.analyze(context.Background(), job)
+		}},
+		{"analyzeClaimed", func(w *reviewWorker, claimed claimedJob, _ ReviewJob) (analysisOutcome, error) {
+			return w.analyzeClaimed(context.Background(), claimed)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+			job := testJob()
+			job.Contents = []ReviewContentItem{{Path: "secret.go", Content: content}}
+			var claimed claimedJob
+			if tc.name == "analyzeClaimed" {
+				if _, _, err := o.Submit(job, ""); err != nil {
+					t.Fatal(err)
+				}
+				var ok bool
+				claimed, ok = o.claimNextQueued()
+				if !ok {
+					t.Fatal("job was not claimed")
+				}
+			}
+
+			var mu sync.Mutex
+			var bodies []string
+			ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				data, _ := readLimitedBody(r)
+				mu.Lock()
+				bodies = append(bodies, string(data))
+				mu.Unlock()
+				response, _ := json.Marshal(map[string]any{"job_id": "job-1", "status": "completed", "model_status": "reviewed", "findings": []map[string]any{
+					{"severity": "high", "file": "secret.go", "line": passwordLine, "title": "masked assignment", "evidence": "[REDACTED]"},
+				}})
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(response)
+			}))
+			defer ai.Close()
+
+			worker := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+			outcome, err := tc.run(worker, claimed, job)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(bodies) != 1 {
+				t.Fatalf("ai requests = %d; want 1", len(bodies))
+			}
+			if strings.Contains(bodies[0], "MIIEvQ") || strings.Contains(bodies[0], "second-key-material-line") {
+				t.Fatal("PEM private key material reached the AI service unmasked")
+			}
+			// The triple-quoted value a\nb\n is masked to """[REDACTED]
+			// with its line breaks preserved, so the escaped secret body
+			// "a\nb\n" must not appear anywhere in the forwarded body.
+			if strings.Contains(bodies[0], `a\nb\n`) {
+				t.Fatal("multiline secret reached the AI service unmasked")
+			}
+			if !strings.Contains(bodies[0], "[REDACTED]") {
+				t.Fatal("dispatched content carries no [REDACTED] markers")
+			}
+			// The forwarded excerpt keeps the raw line structure, so the
+			// finding's line number still maps to the original source.
+			if strings.Count(bodies[0], "\\n") != strings.Count(content, "\n") {
+				t.Fatalf("forwarded excerpt line structure changed: %d escaped newlines; want %d", strings.Count(bodies[0], "\\n"), strings.Count(content, "\n"))
+			}
+			if len(outcome.findings) != 1 || outcome.findings[0].Line != passwordLine {
+				t.Fatalf("findings = %#v; want the line-%d mapping through the masked excerpt", outcome.findings, passwordLine)
+			}
+		})
+	}
+}

@@ -159,42 +159,42 @@ func workerHTTPTimeoutFromEnv() time.Duration {
 }
 
 // derivedWorkerHTTPTimeout is the worst case one analyze call can take: the AI
-// service runs two provider attempts (max_retries=1), each inside a pipeline
-// budget of the provider socket timeout plus 30s of headroom (server.py), plus
-// 30s for transport. Each attempt is also floored at 150s, the AI pipeline's
-// own per-attempt minimum: a very small provider budget still leaves the
-// service free to spend up to 150s per attempt, so the worker deadline must
-// not shrink below two of those. It reads the same
+// service runs the primary attempts (initial + max_retries=1 retry) inside a
+// pipeline budget of the provider socket timeout plus 30s of headroom
+// (server.py), plus 30s for transport. Each attempt is also floored at 150s,
+// the AI pipeline's own per-attempt minimum: a very small provider budget
+// still leaves the service free to spend up to 150s per attempt, so the
+// worker deadline must not shrink below two of those. It reads the same
 // VERIFORGE_AI_MODEL_TIMEOUT_SECONDS the AI service reads, so both sides move
 // together when the provider budget changes. When a fallback model is
 // configured (signalled by the non-secret VERIFORGE_AI_FALLBACK_MODEL_NAME;
 // the key never reaches this container), the AI service may spend one extra
-// provider attempt after primary timeout exhaustion, so one fallback attempt
-// budget (fallback timeout + 30s headroom, same 150s floor; an unset fallback
-// timeout inherits the primary one, mirroring build_fallback_adapter_from_env)
-// is added.
+// provider attempt after primary timeout exhaustion. The pipeline wait is
+// then SHARED by every attempt: server.py derives one budget from the larger
+// of the two provider timeouts, so all three attempts must be budgeted at
+// that shared wait — budgeting the primary attempts at the shorter primary
+// timeout would let the worker abandon a valid fallback that the service is
+// still waiting on. An unset fallback timeout inherits the primary one
+// (mirroring build_fallback_adapter_from_env).
 func derivedWorkerHTTPTimeout() time.Duration {
 	provider := defaultAIProviderTimeout
 	if seconds := providerTimeoutFromEnv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS"); seconds > 0 {
 		provider = seconds
 	}
+	attempts := 2
+	if strings.TrimSpace(os.Getenv("VERIFORGE_AI_FALLBACK_MODEL_NAME")) != "" {
+		attempts = 3
+		if seconds := providerTimeoutFromEnv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS"); seconds > provider {
+			// The shared pipeline wait follows the larger provider
+			// timeout; a smaller fallback timeout never shortens it.
+			provider = seconds
+		}
+	}
 	attempt := provider + 30*time.Second
 	if attempt < aiMinAttemptBudget {
 		attempt = aiMinAttemptBudget
 	}
-	deadline := 2*attempt + 30*time.Second
-	if strings.TrimSpace(os.Getenv("VERIFORGE_AI_FALLBACK_MODEL_NAME")) == "" {
-		return deadline
-	}
-	fallbackProvider := provider
-	if seconds := providerTimeoutFromEnv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS"); seconds > 0 {
-		fallbackProvider = seconds
-	}
-	fallbackAttempt := fallbackProvider + 30*time.Second
-	if fallbackAttempt < aiMinAttemptBudget {
-		fallbackAttempt = aiMinAttemptBudget
-	}
-	return deadline + fallbackAttempt
+	return time.Duration(attempts)*attempt + 30*time.Second
 }
 
 // providerTimeoutFromEnv parses a provider-timeout env value with the same
@@ -729,7 +729,8 @@ func normalizeModelStatus(status string) string {
 // maxJoinedModelNameRunes bounds an aggregated chunk model label ("a+b+c").
 // Up to maxChunkedReviewChunks distinct models of up to 128 runes each plus
 // separators cannot exceed 20*129-1 = 2579 runes, so 4096 keeps every
-// possible join while the field stays bounded.
+// possible join while the field stays bounded; it is also the whole-label
+// validation bound in normalizeModelName.
 const maxJoinedModelNameRunes = 4096
 
 func normalizeModelName(model string) string {
@@ -743,19 +744,14 @@ func normalizeModelName(model string) string {
 			return ""
 		}
 	}
-	// A single model name keeps the 128-rune limit. A "+"-joined aggregate
-	// (aggregatedChunkModel) is accepted when every segment is itself a
-	// valid single name, so a primary+fallback join survives storage,
-	// recordings and the open-review response while arbitrary long junk
-	// still does not.
-	if runes <= 128 {
-		return model
-	}
-	for _, segment := range strings.Split(model, "+") {
-		if segment == "" || utf8.RuneCountInString(segment) > 128 {
-			return ""
-		}
-	}
+	// The label is validated as a whole: bounded length, no control
+	// characters. "+" is never reinterpreted as a join separator, because
+	// it can be part of a valid model identifier — a primary name ending
+	// in "+" joined with the fallback's name would contain "++" and a
+	// segment-split validation would drop the whole label. Single names
+	// are already bounded at 128 runes by the AI service before they are
+	// reported; a longer label here is the platform's own aggregatedChunk
+	// join over those already-validated names.
 	return model
 }
 

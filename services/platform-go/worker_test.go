@@ -1557,12 +1557,18 @@ func TestReviewWorkerStoresModelProvenance(t *testing.T) {
 }
 
 func TestNormalizeModelNameCountsRunes(t *testing.T) {
+	// The single-name 128-rune limit is enforced by the AI service before
+	// reporting; the platform bound is the joined-label limit of 4096.
 	model := strings.Repeat(string(rune(0x20ac)), 128)
 	if got := normalizeModelName(model); got != model {
 		t.Fatalf("128-rune unicode model was rejected: %q", got)
 	}
-	if got := normalizeModelName(model + "x"); got != "" {
-		t.Fatalf("129-rune unicode model was accepted: %q", got)
+	long := strings.Repeat(string(rune(0x20ac)), 4096)
+	if got := normalizeModelName(long); got != long {
+		t.Fatalf("4096-rune model was rejected: %d runes", utf8.RuneCountInString(got))
+	}
+	if got := normalizeModelName(long + "x"); got != "" {
+		t.Fatalf("4097-rune model was accepted: %d runes", utf8.RuneCountInString(got))
 	}
 }
 
@@ -1713,23 +1719,20 @@ func TestDerivedWorkerHTTPTimeoutCoversFallbackAttempt(t *testing.T) {
 		t.Fatalf("fallback key without a name changed the deadline to %v; want %v", got, base)
 	}
 	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_API_KEY", "")
-	// With a fallback name the deadline adds one fallback attempt budget;
-	// an unset fallback timeout inherits the primary provider timeout
-	// (mirroring build_fallback_adapter_from_env).
+	// With a fallback name the deadline adds one attempt at the SHARED
+	// pipeline wait: server.py derives one wait from the larger of the two
+	// provider timeouts, so with equal budgets the deadline is
+	// 3*(provider+30s)+30s; an unset fallback timeout inherits the primary
+	// one (mirroring build_fallback_adapter_from_env).
 	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_NAME", "muse-spark-contributor")
 	if got := derivedWorkerHTTPTimeout(); got != base+defaultAIProviderTimeout+30*time.Second {
 		t.Fatalf("derivedWorkerHTTPTimeout with fallback = %v; want %v", got, base+defaultAIProviderTimeout+30*time.Second)
 	}
-	// An explicit fallback timeout overrides the inherited one, with the
-	// same 150s per-attempt floor as the primary attempt: 120s + 30s
-	// headroom lands exactly on the floor, 60s + 30s is floored to it.
+	// A smaller fallback timeout never shortens the shared wait: the AI
+	// service still waits up to the primary budget on every attempt.
 	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", "120")
-	if got := derivedWorkerHTTPTimeout(); got != base+aiMinAttemptBudget {
-		t.Fatalf("fallback timeout 120s deadline = %v; want %v", got, base+aiMinAttemptBudget)
-	}
-	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", "60")
-	if got := derivedWorkerHTTPTimeout(); got != base+aiMinAttemptBudget {
-		t.Fatalf("fallback timeout 60s deadline = %v; want the floored %v", got, base+aiMinAttemptBudget)
+	if got := derivedWorkerHTTPTimeout(); got != base+defaultAIProviderTimeout+30*time.Second {
+		t.Fatalf("fallback timeout 120s deadline = %v; want the shared %v", got, base+defaultAIProviderTimeout+30*time.Second)
 	}
 	// Hexadecimal forms are refused for the fallback timeout exactly like
 	// the primary one: Python's float grammar rejects them.
@@ -1739,16 +1742,64 @@ func TestDerivedWorkerHTTPTimeoutCoversFallbackAttempt(t *testing.T) {
 	}
 }
 
+func TestDerivedWorkerHTTPTimeoutBudgetsUnequalFallbackTimeoutsAtTheSharedWait(t *testing.T) {
+	// server.py's pipeline wait is shared: max(primary, fallback) + 30s of
+	// headroom applies to EVERY attempt, so with unequal timeouts all three
+	// attempts must be budgeted at the larger wait in both directions —
+	// budgeting the primary attempts at the shorter primary timeout would
+	// let the worker abandon a valid fallback the service still waits on.
+	for _, tc := range []struct {
+		primary, fallback string
+		want              time.Duration
+	}{
+		// primary 300s, fallback 900s: 3*(900+30)+30 = 2820s (budgeting
+		// the primary attempts at 330s each would total 1020s and abandon
+		// a fallback the service still waits up to 930s for).
+		{"300", "900", 3*930*time.Second + 30*time.Second},
+		// Reversed: the shared wait follows the larger primary budget.
+		{"900", "300", 3*930*time.Second + 30*time.Second},
+	} {
+		t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", tc.primary)
+		t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_NAME", "muse-spark-contributor")
+		t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", tc.fallback)
+		if got := derivedWorkerHTTPTimeout(); got != tc.want {
+			t.Fatalf("primary %s fallback %s: derivedWorkerHTTPTimeout = %v; want %v", tc.primary, tc.fallback, got, tc.want)
+		}
+	}
+}
+
 func TestNormalizeModelNameAcceptsBoundedJoinedAggregate(t *testing.T) {
 	joined := "muse-ember-1.1+muse-spark-contributor"
 	if got := normalizeModelName(joined); got != joined {
 		t.Fatalf("joined aggregate = %q; want %q", got, joined)
 	}
-	// A join of two maximal single names (257 runes) survives the 128-rune
+	// A join of two maximal single names (257 runes) survives the
 	// single-name limit inside the joined bound.
 	twoMaximal := strings.Repeat("m", 128) + "+" + strings.Repeat("s", 128)
 	if got := normalizeModelName(twoMaximal); got != twoMaximal {
 		t.Fatalf("join of two 128-rune names was rejected: %q", got)
+	}
+	// "+" inside an already-validated identifier is never reinterpreted
+	// as a join separator: a primary name ending in "+" joined with the
+	// fallback's name contains "++" and must survive normalization (the
+	// segment-split validation used to drop the whole label as an empty
+	// segment).
+	plusNamed := "muse-ember-1.1++muse-spark-contributor"
+	if got := normalizeModelName(plusNamed); got != plusNamed {
+		t.Fatalf("aggregate containing \"++\" = %q; want %q", got, plusNamed)
+	}
+	// The aggregate path produces exactly that label when the primary
+	// model name itself ends in "+".
+	executions := []chunkExecution{
+		{httpOK: true, modelStatus: "reviewed", model: "muse-ember-1.1+"},
+		{httpOK: true, modelStatus: "reviewed", model: "muse-spark-contributor"},
+	}
+	aggregated := aggregatedChunkModel(executions)
+	if aggregated != plusNamed {
+		t.Fatalf("aggregatedChunkModel = %q; want %q", aggregated, plusNamed)
+	}
+	if got := normalizeModelName(aggregated); got != plusNamed {
+		t.Fatalf("aggregated label did not survive normalization: %q", got)
 	}
 	// Past the joined bound the label is dropped.
 	over := strings.Repeat("m", 128)
@@ -1761,17 +1812,43 @@ func TestNormalizeModelNameAcceptsBoundedJoinedAggregate(t *testing.T) {
 	if got := normalizeModelName(over); got != "" {
 		t.Fatalf("over-bound joined aggregate was accepted: %d runes", utf8.RuneCountInString(got))
 	}
-	// A long value that is not a join of valid names stays rejected.
-	if got := normalizeModelName(strings.Repeat("m", 129)); got != "" {
-		t.Fatalf("129-rune single name was accepted: %q", got)
+	// Control characters stay rejected at any length.
+	if got := normalizeModelName("muse-ember-1.1+bad\x07model"); got != "" {
+		t.Fatalf("label with a control character was accepted: %q", got)
 	}
-	if got := normalizeModelName(strings.Repeat("m", 200) + "+x"); got != "" {
-		t.Fatalf("join with an oversized segment was accepted: %q", got)
+}
+
+func TestValidateReviewJobRejectsMaskedForwardedSizeOverAILimit(t *testing.T) {
+	// The single-pass forwarded-size check runs on the MASKED contents the
+	// worker dispatches: multiline secrets grow under masking (each
+	// triple-quoted value gains 8 runes), so a job whose raw encoding fits
+	// the 4 MiB AI limit can exceed it once masked. Admission must reject
+	// it; the stored job keeps the raw contents either way.
+	job := ReviewJob{JobID: "job-809", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
+	// Two files of 198,000 runes, each 9,000 triple-quoted secrets of 22
+	// runes: raw total 396,000 runes (JSON-escaped ~556 KB), masked 540,000
+	// (9,000 x 8 growth per file, ~702 KB escaped). The 7,100 file paths
+	// add ~3.57 MB to both encodings, so the raw encoding stays under the
+	// 4 MiB limit while the masked one crosses it.
+	for _, path := range []string{"a.go", "b.go"} {
+		job.Contents = append(job.Contents, ReviewContentItem{
+			Path:    path,
+			Content: strings.Repeat("password = \"\"\"a\nb\n\"\"\"\n", 9000),
+		})
 	}
-	if got := normalizeModelName(strings.Repeat("m", 64) + "++" + strings.Repeat("s", 64)); got != "" {
-		t.Fatalf("long join with an empty segment was accepted: %q", got)
+	for i := 0; i < 7100; i++ {
+		job.Files = append(job.Files, strings.Repeat("a", 500))
 	}
-	if got := normalizeModelName(strings.Repeat("m", 64) + "+bad\x07model"); got != "" {
-		t.Fatalf("long join with a control character was accepted: %q", got)
+	if _, err := encodeReviewJobForAI(job); err != nil {
+		t.Fatalf("raw fixture must fit the AI limit: %v", err)
+	}
+	if err := validateReviewJob(job); err == nil {
+		t.Fatal("a job whose masked forwarded encoding exceeds the AI limit must be rejected at admission")
+	}
+	// The raw contents were never mutated by admission.
+	for _, item := range job.Contents {
+		if strings.Contains(item.Content, "[REDACTED]") {
+			t.Fatalf("file %q was mutated by admission", item.Path)
+		}
 	}
 }

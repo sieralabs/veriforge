@@ -47,7 +47,7 @@
     },
     "contents": {
       "type": "array",
-      "maxItems": 20,
+      "maxItems": 50,
       "items": {
         "type": "object",
         "required": ["path", "content"],
@@ -58,7 +58,7 @@
         "additionalProperties": false
       }
     },
-    "files_reviewed": { "type": "integer", "minimum": 0, "maximum": 20 },
+    "files_reviewed": { "type": "integer", "minimum": 0, "maximum": 50 },
     "truncated": { "type": "boolean" },
     "admission_truncated": { "type": "boolean" },
     "chunked": { "type": "boolean" },

@@ -1205,24 +1205,61 @@ func (w *reviewWorker) analyzeChunk(ctx context.Context, parent ReviewJob, chunk
 	return result, execution
 }
 
-// analyze reviews one job. A single-pass job keeps the old behavior
-// byte-for-byte: one analyze call for the whole job and no chunk coverage.
-// An oversized job is split by planJobChunks and reviewed chunk by chunk.
+// analyze reviews one job. A single-pass job keeps one analyze call for the
+// whole job and no chunk coverage, with the contents masked exactly like the
+// chunked path (the Python redactor does not remove standalone PEM private
+// keys, and the raised per-call caps route previously-chunked excerpts
+// single-pass). An oversized job is split by planJobChunks and reviewed
+// chunk by chunk.
 func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
 	if isSinglePassContents(job.Contents) {
+		job.Contents = maskedReviewContents(job.Contents)
 		return w.analyzeOnce(ctx, job)
 	}
 	return w.analyzeChunked(ctx, job, nil)
 }
 
-// analyzeClaimed reviews one claimed job, tying chunked dispatch to the
-// claim's liveness: cancelOwned's state transition (or any generation
-// change) stops further chunk dispatches and cancels the in-flight chunk
-// calls, so a cancelled review cannot keep the worker busy. The generation
-// check before publishing results stays in finishClaimed.
+// analyzeClaimed reviews one claimed job, tying dispatch to the claim's
+// liveness: cancelOwned's state transition (or any generation change) stops
+// further chunk dispatches and cancels the in-flight calls — for chunked and
+// single-pass reviews alike, so a cancelled single-pass review cannot keep
+// the sole worker busy until the AI service responds. The generation check
+// before publishing results stays in finishClaimed.
 func (w *reviewWorker) analyzeClaimed(ctx context.Context, claimed claimedJob) (analysisOutcome, error) {
 	if isSinglePassContents(claimed.job.Contents) {
-		return w.analyzeOnce(ctx, claimed.job)
+		job := claimed.job
+		job.Contents = maskedReviewContents(job.Contents)
+		cancelCheck := func() bool { return !w.orchestrator.claimActive(claimed.storageID, claimed.generation) }
+		// Same watcher pattern as the chunked path: the derived context
+		// aborts the in-flight analyze call; defer stop/close releases the
+		// watcher so it never leaks.
+		jobCtx, jobCancel := context.WithCancel(ctx)
+		defer jobCancel()
+		stopWatching := make(chan struct{})
+		defer close(stopWatching)
+		go func() {
+			ticker := time.NewTicker(50 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-stopWatching:
+					return
+				case <-ticker.C:
+					if cancelCheck() {
+						jobCancel()
+						return
+					}
+				}
+			}
+		}()
+		outcome, err := w.analyzeOnce(jobCtx, job)
+		if ctxErr := jobCtx.Err(); ctxErr != nil && ctx.Err() == nil {
+			// The claim died and aborted the call: report cancellation
+			// like the chunked path does instead of a transport error
+			// that would read as a provider failure.
+			return analysisOutcome{}, fmt.Errorf("analyze canceled: %w", ctxErr)
+		}
+		return outcome, err
 	}
 	cancelCheck := func() bool { return !w.orchestrator.claimActive(claimed.storageID, claimed.generation) }
 	return w.analyzeChunked(ctx, claimed.job, cancelCheck)
