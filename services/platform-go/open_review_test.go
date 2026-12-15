@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -1374,5 +1376,188 @@ func TestDiffContentsMarksMixedOutOfWindowPatchTruncated(t *testing.T) {
 	}
 	if len(warnings) == 0 {
 		t.Fatal("mixed out-of-window truncation warning missing")
+	}
+}
+
+func TestOpenResponseForReportsSingleChunkCoverage(t *testing.T) {
+	input, err := inputFromDiff(openTestDiff, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input.truncated {
+		t.Fatal("test diff unexpectedly truncated")
+	}
+	response := openResponseFor(input, ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted, Findings: []ReviewFinding{}}, openRateStatus{Limit: 10, Remaining: 9})
+	if response.Coverage == nil {
+		t.Fatal("coverage was missing from the response")
+	}
+	coverage := response.Coverage
+	if coverage.ChunksTotal != 1 || coverage.ChunksReviewed != 1 || coverage.ChunksFailed != 0 {
+		t.Fatalf("unexpected single-chunk coverage: %#v", coverage)
+	}
+	if coverage.FilesTotal != len(input.contents) || coverage.FilesReviewed != len(input.contents) {
+		t.Fatalf("coverage file counts did not match input: coverage=%d/%d contents=%d", coverage.FilesTotal, coverage.FilesReviewed, len(input.contents))
+	}
+	if coverage.FilesReviewed != response.FilesReviewed {
+		t.Fatalf("coverage files_reviewed=%d contradicted top-level files_reviewed=%d", coverage.FilesReviewed, response.FilesReviewed)
+	}
+	if !coverage.Complete {
+		t.Fatal("non-truncated input was not reported complete")
+	}
+	if coverage.FailedChunks == nil || len(coverage.FailedChunks) != 0 {
+		t.Fatalf("failed_chunks was not an empty non-nil slice: %#v", coverage.FailedChunks)
+	}
+}
+
+func TestOpenResponseForCoverageMatchesRecordedInputWithoutFilePaths(t *testing.T) {
+	input, _, result := testRecordingInput()
+	record := openReviewRecording{Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted, Repository: input.repository, PullRequest: cloneOpenPullRequest(input.pullRequest), PullRequestURL: input.pullRequestURL, CommitSHA: input.commitSHA, Mode: input.mode, FilesReviewed: len(input.contents), Truncated: input.truncated, Warnings: input.warnings}
+	recordedInput := openInputFromRecording(record)
+	response := openResponseFor(recordedInput, result, openRateStatus{})
+	if response.FilesReviewed != len(input.contents) {
+		t.Fatalf("recorded files_reviewed=%d did not match input contents=%d", response.FilesReviewed, len(input.contents))
+	}
+	if response.Coverage == nil {
+		t.Fatal("coverage was missing from the recorded response")
+	}
+	if response.Coverage.FilesTotal != response.FilesReviewed || response.Coverage.FilesReviewed != response.FilesReviewed {
+		t.Fatalf("recorded coverage file counts=%d/%d contradicted files_reviewed=%d", response.Coverage.FilesTotal, response.Coverage.FilesReviewed, response.FilesReviewed)
+	}
+	if response.Coverage.Complete {
+		t.Fatal("truncated recorded input was reported complete")
+	}
+}
+
+func TestOpenResponseForMarksTruncatedInputIncomplete(t *testing.T) {
+	input, err := inputFromDiff(openTestDiff, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.truncated = true
+	response := openResponseFor(input, ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted}, openRateStatus{})
+	if response.Coverage == nil || response.Coverage.Complete {
+		t.Fatalf("truncated input was reported complete: coverage=%#v", response.Coverage)
+	}
+}
+
+func TestOpenReviewResponseCoverageJSONShape(t *testing.T) {
+	input, err := inputFromDiff(openTestDiff, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := openResponseFor(input, ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted}, openRateStatus{})
+	body, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire struct {
+		Coverage *struct {
+			ChunksTotal    int    `json:"chunks_total"`
+			ChunksReviewed int    `json:"chunks_reviewed"`
+			ChunksFailed   int    `json:"chunks_failed"`
+			FilesTotal     int    `json:"files_total"`
+			FilesReviewed  int    `json:"files_reviewed"`
+			Complete       bool   `json:"complete"`
+			FailedChunks   *[]int `json:"failed_chunks"`
+		} `json:"coverage"`
+		FilesReviewed int `json:"files_reviewed"`
+	}
+	if err := json.Unmarshal(body, &wire); err != nil {
+		t.Fatal(err)
+	}
+	if wire.Coverage == nil {
+		t.Fatalf("coverage was missing from serialized response: %s", body)
+	}
+	if wire.Coverage.ChunksTotal != 1 || wire.Coverage.ChunksReviewed != 1 || wire.Coverage.ChunksFailed != 0 {
+		t.Fatalf("unexpected serialized chunk coverage: %#v", wire.Coverage)
+	}
+	if wire.Coverage.FilesTotal != wire.FilesReviewed || wire.Coverage.FilesReviewed != wire.FilesReviewed {
+		t.Fatalf("serialized coverage files=%d/%d contradicted files_reviewed=%d", wire.Coverage.FilesTotal, wire.Coverage.FilesReviewed, wire.FilesReviewed)
+	}
+	if wire.Coverage.FailedChunks == nil || len(*wire.Coverage.FailedChunks) != 0 {
+		t.Fatal("failed_chunks did not serialize as []")
+	}
+	if !strings.Contains(string(body), `"failed_chunks":[]`) {
+		t.Fatalf("failed_chunks did not serialize as []: %s", body)
+	}
+}
+
+func TestOpenReviewResponseCoverageMatchesPublishedSchema(t *testing.T) {
+	schemaPath := filepath.Join("..", "..", "contracts", "open-review-result.schema.json")
+	schemaBytes, err := os.ReadFile(schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Required   []string `json:"required"`
+		Properties map[string]struct {
+			Required             []string                   `json:"required"`
+			Properties           map[string]json.RawMessage `json:"properties"`
+			AdditionalProperties *bool                      `json:"additionalProperties"`
+		} `json:"properties"`
+		AdditionalProperties *bool `json:"additionalProperties"`
+	}
+	if err := json.Unmarshal(schemaBytes, &schema); err != nil {
+		t.Fatal(err)
+	}
+	topProperties := schema.Properties
+	if topProperties["coverage"].Properties == nil {
+		t.Fatal("schema does not declare a coverage object under properties")
+	}
+	for _, field := range schema.Required {
+		if field == "coverage" {
+			t.Fatal("coverage must stay optional at the top level so older responses remain valid")
+		}
+	}
+	if schema.AdditionalProperties == nil || *schema.AdditionalProperties {
+		t.Fatal("top-level additionalProperties must stay false")
+	}
+	coverageAdditional := topProperties["coverage"].AdditionalProperties
+	if coverageAdditional == nil || *coverageAdditional {
+		t.Fatal("coverage object must set additionalProperties to false")
+	}
+	coverageProperties := make(map[string]bool)
+	for field := range topProperties["coverage"].Properties {
+		coverageProperties[field] = true
+	}
+
+	input, err := inputFromDiff(openTestDiff, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := openResponseFor(input, ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted, Findings: []ReviewFinding{}}, openRateStatus{Limit: 10, Remaining: 9})
+	body, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire map[string]json.RawMessage
+	if err := json.Unmarshal(body, &wire); err != nil {
+		t.Fatal(err)
+	}
+	for key := range wire {
+		if _, declared := topProperties[key]; !declared {
+			t.Fatalf("serialized response emitted top-level key %q that the published schema does not declare; validating clients reject the whole response", key)
+		}
+	}
+	coverageBytes, ok := wire["coverage"]
+	if !ok {
+		t.Fatalf("coverage was missing from serialized response: %s", body)
+	}
+	var wireCoverage map[string]json.RawMessage
+	if err := json.Unmarshal(coverageBytes, &wireCoverage); err != nil {
+		t.Fatal(err)
+	}
+	serializedCoverage := make([]string, 0, len(wireCoverage))
+	for key := range wireCoverage {
+		serializedCoverage = append(serializedCoverage, key)
+	}
+	sort.Strings(serializedCoverage)
+	declaredCoverage := make([]string, 0, len(coverageProperties))
+	for field := range coverageProperties {
+		declaredCoverage = append(declaredCoverage, field)
+	}
+	sort.Strings(declaredCoverage)
+	if !reflect.DeepEqual(serializedCoverage, declaredCoverage) {
+		t.Fatalf("serialized coverage keys %v do not match schema-declared coverage properties %v", serializedCoverage, declaredCoverage)
 	}
 }
