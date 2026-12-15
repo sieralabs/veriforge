@@ -45,10 +45,17 @@ LOGGER = logging.getLogger("veriforge.ai.model")
 DEFAULT_BASE_URL = "https://api.meta.ai/v1"
 DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_TIMEOUT_SECONDS = 300.0
-MAX_FILES = 20
-MAX_FILE_CHARS = 50_000
-MAX_TOTAL_CHARS = 100_000
-MAX_FINDINGS = 20
+# Per-call caps sized for the Ember 500k-token context window: 400,000
+# characters of code is roughly 100-130k tokens, and with the system
+# prompt plus the 130k max_tokens output budget the worst-case call stays
+# well inside 500k tokens. Mirrored in the Go platform (maxReviewContents /
+# maxReviewContentChars / maxReviewTotalContentChars in
+# services/platform-go/main.go) and server.py (MAX_CONTENT_CHARS_PER_FILE /
+# MAX_CONTENT_CHARS_TOTAL); the chunked admission caps stay 2,000,000 / 20.
+MAX_FILES = 50
+MAX_FILE_CHARS = 200_000
+MAX_TOTAL_CHARS = 400_000
+MAX_FINDINGS = 50
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_TOKENS = 130000
 
@@ -284,6 +291,45 @@ def _urlopen_with_redirect_guard(request: urllib.request.Request, base_origin: t
     return opener.open(request, timeout=timeout)
 
 
+def _parse_timeout(raw: str | None, default: float) -> float:
+    """Parse an ASCII-float timeout env value, mirroring the worker's grammar.
+
+    Invalid, non-finite, or non-positive values fall back to *default*;
+    a finite value above the provider cap is clamped (not discarded) so
+    the operator's intent survives.
+    """
+    # Strip first: the worker trims surrounding whitespace (including a
+    # pasted non-breaking space) before parsing, so do the same here
+    # or the two sides of the budget would read different values.
+    raw = (raw or "").strip()
+    try:
+        if raw and not raw.isascii():
+            # float() accepts Unicode decimal digits (a full-width "450"),
+            # which the worker's parser rejects; refusing them here keeps
+            # both services on the same ASCII grammar and budget.
+            raise ValueError("non-ascii timeout")
+        timeout = float(raw) if raw else default
+    except ValueError:
+        return default
+    if not (timeout > 0 and math.isfinite(timeout)):
+        # An unbounded or non-positive value would reach the review wait,
+        # where queue.get refuses it (OverflowError for inf and for values
+        # beyond CPython's timed-wait range), so use the default.
+        return default
+    if timeout > MAX_PROVIDER_TIMEOUT_SECONDS:
+        # The provider must stay one pipeline headroom below the pipeline
+        # cap. Clamp an oversized request rather than discarding the
+        # operator's intent and dropping back to the default, which can be
+        # an order of magnitude shorter than the value they asked for.
+        LOGGER.warning(
+            "model timeout %.1fs exceeds the provider cap %.1fs; clamping",
+            timeout,
+            MAX_PROVIDER_TIMEOUT_SECONDS,
+        )
+        return MAX_PROVIDER_TIMEOUT_SECONDS
+    return timeout
+
+
 @dataclass(frozen=True)
 class ModelConfig:
     base_url: str = DEFAULT_BASE_URL
@@ -294,35 +340,7 @@ class ModelConfig:
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "ModelConfig":
         env = os.environ if environ is None else environ
-        # Strip first: the worker trims surrounding whitespace (including a
-        # pasted non-breaking space) before parsing, so do the same here
-        # or the two sides of the budget would read different values.
-        timeout_raw = env.get("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "").strip()
-        try:
-            if timeout_raw and not timeout_raw.isascii():
-                # float() accepts Unicode decimal digits (a full-width "450"),
-                # which the worker's parser rejects; refusing them here keeps
-                # both services on the same ASCII grammar and budget.
-                raise ValueError("non-ascii timeout")
-            timeout = float(timeout_raw) if timeout_raw else DEFAULT_TIMEOUT_SECONDS
-        except ValueError:
-            timeout = DEFAULT_TIMEOUT_SECONDS
-        if not (timeout > 0 and math.isfinite(timeout)):
-            # An unbounded or non-positive value would reach the review wait,
-            # where queue.get refuses it (OverflowError for inf and for values
-            # beyond CPython's timed-wait range), so use the default.
-            timeout = DEFAULT_TIMEOUT_SECONDS
-        elif timeout > MAX_PROVIDER_TIMEOUT_SECONDS:
-            # The provider must stay one pipeline headroom below the pipeline
-            # cap. Clamp an oversized request rather than discarding the
-            # operator's intent and dropping back to the default, which can be
-            # an order of magnitude shorter than the value they asked for.
-            LOGGER.warning(
-                "model timeout %.1fs exceeds the provider cap %.1fs; clamping",
-                timeout,
-                MAX_PROVIDER_TIMEOUT_SECONDS,
-            )
-            timeout = MAX_PROVIDER_TIMEOUT_SECONDS
+        timeout = _parse_timeout(env.get("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS"), DEFAULT_TIMEOUT_SECONDS)
         return cls(
             base_url=env.get("VERIFORGE_AI_MODEL_BASE_URL", DEFAULT_BASE_URL).strip()
             or DEFAULT_BASE_URL,
@@ -334,6 +352,28 @@ class ModelConfig:
     @property
     def enabled(self) -> bool:
         return bool(self.api_key)
+
+
+def _is_timeout_failure(exc: BaseException) -> bool:
+    """Report whether a transport failure is a timeout.
+
+    A socket TimeoutError is a timeout directly (since Python 3.10
+    socket.timeout is the same class). A URLError is a timeout when its
+    underlying reason is one, or when that reason is the classic resolver
+    "timed out" text. Everything else — DNS failure, refused connection,
+    TLS error — is not: misclassifying it as a timeout would hand the
+    request to the fallback model when the primary endpoint is simply
+    unreachable, and the fallback must run only after real timeout
+    exhaustion.
+    """
+    if isinstance(exc, TimeoutError):
+        return True
+    if isinstance(exc, urllib.error.URLError):
+        reason = exc.reason
+        if isinstance(reason, TimeoutError):
+            return True
+        return "timed out" in str(reason).lower()
+    return False
 
 
 def _numbered(content: str) -> str:
@@ -555,10 +595,25 @@ class EmberModelAdapter:
             with self._open(request) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
+            # The error body is never read on this path; close it so the
+            # socket is not held open until garbage collection, without
+            # changing the status classification below.
+            exc.close()
+            # 408/504 are the provider's own timeout signals: they must be
+            # classified like a socket timeout (code "model_timeout") so the
+            # pipeline can distinguish "retry, then try the fallback model"
+            # from a plain model_error, which must never trigger the
+            # fallback. Other HTTP statuses keep the existing behaviour.
             LOGGER.info("model request failed: http %s", exc.code)
+            if exc.code in (408, 504):
+                raise ModelAdapterError(
+                    "model_timeout", f"model request timed out with HTTP {exc.code}"
+                ) from exc
             raise ModelAdapterError("model_error", f"model request failed with HTTP {exc.code}") from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             LOGGER.info("model request failed: %s", type(exc).__name__)
+            if _is_timeout_failure(exc):
+                raise ModelAdapterError("model_timeout", "model request timed out") from exc
             raise ModelAdapterError("model_error", "model request failed") from exc
         if len(raw) > MAX_RESPONSE_BYTES:
             raise ModelAdapterError("adapter_invalid_output", "model response exceeded limit", retryable=False)
@@ -594,4 +649,42 @@ def build_adapter_from_env(environ: Mapping[str, str] | None = None) -> EmberMod
         # job that does reach a provider is still re-validated per
         # request, so the outbound check stays fail-closed.
         LOGGER.error("model adapter disabled: invalid model configuration")
+        return None
+
+
+def build_fallback_adapter_from_env(environ: Mapping[str, str] | None = None) -> EmberModelAdapter | None:
+    """Build the fallback model adapter (intended for Muse Spark Contributor).
+
+    The fallback is inert unless BOTH VERIFORGE_AI_FALLBACK_MODEL_NAME and
+    VERIFORGE_AI_FALLBACK_MODEL_API_KEY are set: there is no hardcoded
+    fallback model name, and it must never become the default or primary.
+    The base URL defaults to the primary base URL and the timeout to the
+    primary timeout, so configuring only name + key reuses the approved
+    endpoint and budget. The same URL/credential validation and the same
+    containment as build_adapter_from_env apply: an invalid fallback
+    configuration is logged (without the URL or key) and the fallback
+    stays disabled rather than breaking the primary path.
+    """
+    env = os.environ if environ is None else environ
+    name = env.get("VERIFORGE_AI_FALLBACK_MODEL_NAME", "").strip()
+    api_key = env.get("VERIFORGE_AI_FALLBACK_MODEL_API_KEY", "").strip()
+    if not name or not api_key:
+        LOGGER.info("model fallback disabled: fallback model name and API key are not both set")
+        return None
+    primary = ModelConfig.from_env(environ)
+    # Timeout-only inheritance from the primary: an unset fallback timeout
+    # follows the primary budget so both attempts fit the pipeline deadline.
+    fallback_timeout = _parse_timeout(
+        env.get("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS"), primary.timeout_seconds
+    )
+    config = ModelConfig(
+        base_url=env.get("VERIFORGE_AI_FALLBACK_MODEL_BASE_URL", "").strip() or primary.base_url,
+        model=name,
+        api_key=api_key,
+        timeout_seconds=fallback_timeout,
+    )
+    try:
+        return EmberModelAdapter(config)
+    except ModelAdapterError:
+        LOGGER.error("model fallback disabled: invalid fallback model configuration")
         return None

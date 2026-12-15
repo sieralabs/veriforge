@@ -28,7 +28,7 @@
     "commit_sha": { "type": "string", "minLength": 7, "maxLength": 64 },
     "mode": { "type": "string", "enum": ["review", "security", "qa"] },
     "model_status": { "type": "string", "enum": ["reviewed", "skipped", "failed"] },
-    "model": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "model": { "type": "string", "minLength": 1, "maxLength": 4096 },
     "findings": {
       "type": "array",
       "items": {
@@ -47,7 +47,7 @@
     },
     "contents": {
       "type": "array",
-      "maxItems": 20,
+      "maxItems": 50,
       "items": {
         "type": "object",
         "required": ["path", "content"],
@@ -58,7 +58,7 @@
         "additionalProperties": false
       }
     },
-    "files_reviewed": { "type": "integer", "minimum": 0, "maximum": 20 },
+    "files_reviewed": { "type": "integer", "minimum": 0, "maximum": 50 },
     "truncated": { "type": "boolean" },
     "admission_truncated": { "type": "boolean" },
     "chunked": { "type": "boolean" },

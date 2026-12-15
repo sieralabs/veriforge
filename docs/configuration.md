@@ -101,6 +101,17 @@ trusted network or block the port at the firewall.
 | `VERIFORGE_AI_MODEL_BASE_URL` | No | `https://api.meta.ai/v1` | Model provider base URL |
 | `VERIFORGE_AI_MODEL_NAME` | No | `muse-ember-1.1` | Model name sent to the provider |
 | `VERIFORGE_AI_MODEL_TIMEOUT_SECONDS` | No | `300` | Provider socket timeout (clamped to the 3570s provider cap) |
+| `VERIFORGE_AI_FALLBACK_MODEL_NAME` | For fallback model | empty | Fallback model name (intended for Muse Spark Contributor). Inert unless this AND `VERIFORGE_AI_FALLBACK_MODEL_API_KEY` are set; there is no hardcoded default |
+| `VERIFORGE_AI_FALLBACK_MODEL_API_KEY` | For fallback model | empty | Fallback provider key. Never passed to the platform container |
+| `VERIFORGE_AI_FALLBACK_MODEL_BASE_URL` | No | primary base URL | Fallback provider base URL; must pass the same HTTPS/origin validation as the primary |
+| `VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS` | No | primary timeout | Fallback provider socket timeout (same grammar and clamp as the primary) |
+
+The fallback model runs only after primary timeout exhaustion (adapter
+`model_timeout` classification or the pipeline queue timeout), never on
+other model errors, and never as the default review path. When it is
+configured, the platform also learns of it through
+`VERIFORGE_AI_FALLBACK_MODEL_NAME` (name and timeout only — never the key)
+so its derived analyze deadline covers the extra attempt.
 
 The AI service has no built-in authentication. Keep it on loopback or an
 internal network, as the Compose file does.

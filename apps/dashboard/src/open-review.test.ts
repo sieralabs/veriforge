@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFindingsMessage, isTerminalOpenStatus, mergePolledOpenReview, normalizeGitHubPullRequestUrl, openReviewCoverageSummary, openReviewErrorMessage, type OpenReviewCoverage, type OpenReviewResult } from './open-review'
+import { emptyFindingsMessage, isTerminalOpenStatus, mergePolledOpenReview, modelSummary, normalizeGitHubPullRequestUrl, openReviewCoverageSummary, openReviewErrorMessage, type OpenReviewCoverage, type OpenReviewResult } from './open-review'
 
 describe('normalizeGitHubPullRequestUrl', () => {
   it('canonicalizes a direct public pull request URL', () => {
@@ -74,5 +74,13 @@ describe('emptyFindingsMessage', () => {
     expect(emptyFindingsMessage('skipped')).toContain('skipped')
     expect(emptyFindingsMessage('failed')).toContain('failed')
     expect(emptyFindingsMessage('reviewed')).toContain('No findings')
+  })
+})
+
+describe('modelSummary', () => {
+  it('shows the model name next to the model status when present', () => {
+    expect(modelSummary('reviewed', 'muse-ember-1.1+muse-spark-contributor')).toBe('reviewed (muse-ember-1.1+muse-spark-contributor)')
+    expect(modelSummary('skipped', undefined)).toBe('skipped')
+    expect(modelSummary(undefined, undefined)).toBe('not reported')
   })
 })

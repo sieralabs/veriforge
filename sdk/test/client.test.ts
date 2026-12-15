@@ -15,6 +15,7 @@ function resultPayload(): OpenReviewResult {
     status: "completed",
     findings: [],
     model_status: "reviewed",
+    model: "muse-ember-1.1",
     repository: "octo/repo",
     pull_request: 7,
     pull_request_url: "https://github.com/octo/repo/pull/7",

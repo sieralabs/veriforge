@@ -101,10 +101,10 @@ Design rules enforced in code:
    `const x = "s3cr3tvalue"` is not masked and would reach the model
    provider unchanged. Never submit excerpts that contain secrets.
 4. Every service exposes `/healthz` and returns structured JSON errors.
-5. Resources are bounded: request-size caps, content limits (at most 20
+5. Resources are bounded: request-size caps, content limits (at most 50
    files and 2,000,000 characters in total; inputs above the single-call
-   review budget of 50,000 characters per file and 100,000 in total are
-   split automatically into review chunks of at most 100,000 characters
+   review budget of 200,000 characters per file and 400,000 in total are
+   split automatically into review chunks of at most 400,000 characters
    each, and the split must fit at most 20 chunks — both limits are checked
    independently, and submissions that exceed either are rejected while
    public PR/diff inputs are truncated until both hold), timeouts, and a
@@ -385,7 +385,10 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 - **Model reviews are opt-in.** Without `VERIFORGE_AI_MODEL_API_KEY` (or
   without excerpts in the job), the AI service returns `completed` with
   empty findings via the deterministic fallback. Empty findings therefore
-  do not prove a change is defect-free.
+  do not prove a change is defect-free. An optional fallback model
+  (`VERIFORGE_AI_FALLBACK_MODEL_NAME` + key, intended for Muse Spark
+  Contributor) runs only after the primary model times out; it is inert
+  unless both are configured and is never the default review path.
 - **Dashboard live mode needs a `dashboard-adapter/v1` backend.** In this
   repository only the dashboard defines that contract; the Go platform
   returns the `review-result` contract instead. The staging dashboard image

@@ -36,6 +36,7 @@ export interface OpenReviewResult {
   status: ReviewStatus;
   findings: ReviewFinding[];
   model_status?: "reviewed" | "skipped" | "failed";
+  model?: string;
   repository: string;
   pull_request?: number;
   pull_request_url?: string;

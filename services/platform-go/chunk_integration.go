@@ -25,10 +25,10 @@ const (
 	// up to 2,000,000 characters is exactly the input this path exists for.
 	maxChunkedReviewTotalContentChars = 2_000_000
 	// maxChunkedReviewChunks bounds how many chunks one job may be split
-	// into. The chunker packs at most maxReviewTotalContentChars (100k)
+	// into. The chunker packs at most maxReviewTotalContentChars (400k)
 	// runes per chunk, but overlap context counts against chunk budgets,
 	// so an input at the total cap can plan more than
-	// maxChunkedReviewTotalContentChars/100k chunks; the plan-length cap is
+	// maxChunkedReviewTotalContentChars/400k chunks; the plan-length cap is
 	// therefore enforced separately (at admission and by the input trim
 	// helper below), never derived from the total cap.
 	maxChunkedReviewChunks = 20
@@ -315,8 +315,8 @@ func chunkAliasOrigins(chunks []reviewChunk, aliasList [][]string) map[string]st
 }
 
 // isSinglePassContents reports whether contents fit one analyze call under
-// the unchanged single-pass caps (at most 20 items, at most 50k runes per
-// item, at most 100k runes in total). Single-pass behavior must stay
+// the unchanged single-pass caps (at most 50 items, at most 200k runes per
+// item, at most 400k runes in total). Single-pass behavior must stay
 // byte-for-byte the old behavior.
 func isSinglePassContents(contents []ReviewContentItem) bool {
 	if len(contents) > maxReviewContents {
@@ -337,7 +337,8 @@ func isSinglePassContents(contents []ReviewContentItem) bool {
 }
 
 // planJobChunks plans the chunk split with the pinned production budgets:
-// planReviewChunks(contents, 50000, 100000, 20).
+// planReviewChunks(contents, 200000, 400000, 50). The chunking admission
+// caps stay 2,000,000 total runes / 20 chunks.
 func planJobChunks(contents []ReviewContentItem) []reviewChunk {
 	return planReviewChunks(contents, maxReviewContentChars, maxReviewTotalContentChars, maxReviewContents)
 }
@@ -994,16 +995,25 @@ func aggregatedChunkModelStatus(executions []chunkExecution) string {
 	return "failed"
 }
 
-// aggregatedChunkModel returns the first non-empty normalized model name in
-// chunk order, so the reported model does not depend on call completion
-// order.
+// aggregatedChunkModel returns every distinct non-empty normalized model
+// name that produced chunk findings, in chunk order and joined with "+"
+// (for example "muse-ember-1.1+muse-spark-1.0"): a chunked review may mix
+// the primary and fallback models when the primary times out on some
+// chunks, and the label must not depend on call completion order. Each
+// per-chunk model is already normalizeModelName-clean (analyzeOnce), so
+// the join only concatenates valid single names; normalizeModelName
+// accepts the joined form up to maxJoinedModelNameRunes.
 func aggregatedChunkModel(executions []chunkExecution) string {
+	seen := make(map[string]bool)
+	models := make([]string, 0, len(executions))
 	for _, execution := range executions {
-		if execution.model != "" {
-			return execution.model
+		if execution.model == "" || seen[execution.model] {
+			continue
 		}
+		seen[execution.model] = true
+		models = append(models, execution.model)
 	}
-	return ""
+	return strings.Join(models, "+")
 }
 
 // analyzeChunked reviews an oversized job with one analyze call per chunk,
@@ -1195,24 +1205,61 @@ func (w *reviewWorker) analyzeChunk(ctx context.Context, parent ReviewJob, chunk
 	return result, execution
 }
 
-// analyze reviews one job. A single-pass job keeps the old behavior
-// byte-for-byte: one analyze call for the whole job and no chunk coverage.
-// An oversized job is split by planJobChunks and reviewed chunk by chunk.
+// analyze reviews one job. A single-pass job keeps one analyze call for the
+// whole job and no chunk coverage, with the contents masked exactly like the
+// chunked path (the Python redactor does not remove standalone PEM private
+// keys, and the raised per-call caps route previously-chunked excerpts
+// single-pass). An oversized job is split by planJobChunks and reviewed
+// chunk by chunk.
 func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
 	if isSinglePassContents(job.Contents) {
+		job.Contents = maskedReviewContents(job.Contents)
 		return w.analyzeOnce(ctx, job)
 	}
 	return w.analyzeChunked(ctx, job, nil)
 }
 
-// analyzeClaimed reviews one claimed job, tying chunked dispatch to the
-// claim's liveness: cancelOwned's state transition (or any generation
-// change) stops further chunk dispatches and cancels the in-flight chunk
-// calls, so a cancelled review cannot keep the worker busy. The generation
-// check before publishing results stays in finishClaimed.
+// analyzeClaimed reviews one claimed job, tying dispatch to the claim's
+// liveness: cancelOwned's state transition (or any generation change) stops
+// further chunk dispatches and cancels the in-flight calls — for chunked and
+// single-pass reviews alike, so a cancelled single-pass review cannot keep
+// the sole worker busy until the AI service responds. The generation check
+// before publishing results stays in finishClaimed.
 func (w *reviewWorker) analyzeClaimed(ctx context.Context, claimed claimedJob) (analysisOutcome, error) {
 	if isSinglePassContents(claimed.job.Contents) {
-		return w.analyzeOnce(ctx, claimed.job)
+		job := claimed.job
+		job.Contents = maskedReviewContents(job.Contents)
+		cancelCheck := func() bool { return !w.orchestrator.claimActive(claimed.storageID, claimed.generation) }
+		// Same watcher pattern as the chunked path: the derived context
+		// aborts the in-flight analyze call; defer stop/close releases the
+		// watcher so it never leaks.
+		jobCtx, jobCancel := context.WithCancel(ctx)
+		defer jobCancel()
+		stopWatching := make(chan struct{})
+		defer close(stopWatching)
+		go func() {
+			ticker := time.NewTicker(50 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-stopWatching:
+					return
+				case <-ticker.C:
+					if cancelCheck() {
+						jobCancel()
+						return
+					}
+				}
+			}
+		}()
+		outcome, err := w.analyzeOnce(jobCtx, job)
+		if ctxErr := jobCtx.Err(); ctxErr != nil && ctx.Err() == nil {
+			// The claim died and aborted the call: report cancellation
+			// like the chunked path does instead of a transport error
+			// that would read as a provider failure.
+			return analysisOutcome{}, fmt.Errorf("analyze canceled: %w", ctxErr)
+		}
+		return outcome, err
 	}
 	cancelCheck := func() bool { return !w.orchestrator.claimActive(claimed.storageID, claimed.generation) }
 	return w.analyzeChunked(ctx, claimed.job, cancelCheck)

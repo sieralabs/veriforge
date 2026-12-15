@@ -33,6 +33,12 @@ services:
       # full-width number pasted from a document, a unit suffix) falls
       # back to 300 s; an oversized finite value is clamped to 3570.
       VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
+      # Timeout coordination only: the presence of a fallback model name
+      # (never the key) tells the worker to add one fallback attempt to its
+      # derived analyze deadline, so it does not give up before the AI
+      # service has spent the fallback attempt.
+      VERIFORGE_AI_FALLBACK_MODEL_NAME: "${VERIFORGE_AI_FALLBACK_MODEL_NAME:-}"
+      VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS:-}"
       # Bug-bank dataset directory (webhook-recorded entries, replay input)
       # plus the open-review recording subdirectory. The host path is mounted
       # at the same in-container path so entries survive container restarts
@@ -96,6 +102,15 @@ services:
       # An unusable or non-ASCII value (full-width digits) falls back to
       # the 300 s default; an oversized finite value is clamped to 3570.
       VERIFORGE_AI_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_MODEL_TIMEOUT_SECONDS:-300}"
+      # Fallback model (intended for Muse Spark Contributor). All four are
+      # optional and the fallback is inert unless BOTH the name and the key
+      # are set; it runs only after primary timeout exhaustion, never as
+      # the default. The base URL defaults to the primary base URL and the
+      # timeout to the primary timeout.
+      VERIFORGE_AI_FALLBACK_MODEL_NAME: "${VERIFORGE_AI_FALLBACK_MODEL_NAME:-}"
+      VERIFORGE_AI_FALLBACK_MODEL_BASE_URL: "${VERIFORGE_AI_FALLBACK_MODEL_BASE_URL:-}"
+      VERIFORGE_AI_FALLBACK_MODEL_API_KEY: "${VERIFORGE_AI_FALLBACK_MODEL_API_KEY:-}"
+      VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS: "${VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS:-}"
     expose: ["8090"]
     networks: [ai_net, egress_net]
     healthcheck:

@@ -19,13 +19,15 @@ import (
 
 const (
 	chunkTestFile       = "big.txt"
-	chunkTestLines      = 8000
+	chunkTestLines      = 30000
 	chunkTestMarker     = "VERIFORGE_MARKER"
 	chunkTestMarkerLine = 7900
 )
 
 // chunkTestLine returns one 40-character postimage line; line
-// chunkTestMarkerLine carries the unique marker near the end of the file.
+// chunkTestMarkerLine carries the unique marker inside the file (its chunk
+// placement follows from the plan, the tests only need it forwarded by
+// exactly one chunk's primary range).
 func chunkTestLine(number int) string {
 	if number == chunkTestMarkerLine {
 		return chunkTestMarker + strings.Repeat("p", 40-len(chunkTestMarker))
@@ -360,11 +362,12 @@ func TestChunkedOpenReviewAllChunksFail(t *testing.T) {
 // --- Worker level: duplicate segment aliasing maps to original lines ---
 
 func TestChunkedAnalyzeMapsDuplicateSegmentFindings(t *testing.T) {
-	// dup.go is 7000 lines of 10 runes (70,000 runes): it splits into a
-	// 50,000-rune segment and a remainder segment. The remainder plus
-	// other.go (25,000 runes) fit the same chunk, so one chunk carries two
-	// segments of dup.go and the aliases must disambiguate them.
-	dupLines := make([]string, 7000)
+	// dup.go is 25,000 lines of 10 runes (250,000 runes): it exceeds the
+	// 200,000-rune per-call item cap, so it splits into a 200,000-rune
+	// segment and a remainder segment. The remainder plus other.go
+	// (25,000 runes) fit the same 400,000-rune chunk, so one chunk carries
+	// two segments of dup.go and the aliases must disambiguate them.
+	dupLines := make([]string, 25000)
 	for i := range dupLines {
 		dupLines[i] = strings.Repeat("d", 9)
 	}
@@ -466,16 +469,20 @@ func chunkSegmentSuffixIndex(path string) int {
 // --- Worker level: defensive plan over the chunk cap ---
 
 func TestChunkedAnalyzeDefensivePlanOverTwenty(t *testing.T) {
-	// 20 multi-line files of ~100k runes each: total within the chunked
-	// cap but the plan exceeds maxChunkedReviewChunks. Admission rejects
-	// such jobs; a legacy persisted job can still carry one, so the worker
-	// must review the first 20 chunks and name the rest as failed.
+	// A legacy persisted job whose plan exceeds maxChunkedReviewChunks.
+	// Admission can no longer produce one: at the raised per-call budget
+	// every item of at most 200,000 runes packs whole and two of them fit
+	// in every 400,000-rune chunk, so the 2,000,000-rune admission total
+	// caps the raw plan near ten chunks. The fixture is therefore over the
+	// chunked total as well (a persisted pre-cap job); the worker must
+	// review the first maxChunkedReviewChunks chunks and name the rest as
+	// failed.
 	job := testJob()
 	for i := 0; i < maxReviewContents; i++ {
-		job.Contents = append(job.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat(strings.Repeat("x", 9900)+"\n", 10)})
+		job.Contents = append(job.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat(strings.Repeat("x", 19900)+"\n", 10)})
 	}
-	if total := len(job.Contents) * 99010; total > maxChunkedReviewTotalContentChars {
-		t.Fatalf("fixture totals %d runes; must stay within %d", total, maxChunkedReviewTotalContentChars)
+	if total := len(job.Contents) * 199010; total <= maxChunkedReviewTotalContentChars {
+		t.Fatalf("fixture totals %d runes; must exceed the chunked cap (admission rejects it)", total)
 	}
 	plan := planJobChunks(job.Contents)
 	if len(plan) <= maxChunkedReviewChunks {
@@ -526,17 +533,18 @@ func TestChunkedAnalyzeDefensivePlanOverTwenty(t *testing.T) {
 // --- Worker level: single-pass boundary stays a single call ---
 
 func TestSinglePassBoundaryMakesOneCall(t *testing.T) {
-	// Exactly the single-pass caps: two items of 50,000 runes each,
-	// 100,000 runes in total (the item cap of 20 is covered by the
-	// aggregate-limit tests). The job must take exactly one analyze call
-	// and produce no chunk coverage.
+	// Exactly the single-pass caps: two items of maxReviewContentChars
+	// runes each, maxReviewTotalContentChars runes in total (the item cap
+	// of maxReviewContents is covered by the aggregate-limit tests). The
+	// job must take exactly one analyze call and produce no chunk
+	// coverage.
 	job := testJob()
 	job.Contents = []ReviewContentItem{
 		{Path: "a.go", Content: strings.Repeat("x", maxReviewContentChars)},
 		{Path: "b.go", Content: strings.Repeat("x", maxReviewContentChars)},
 	}
 	if total := len(job.Contents) * maxReviewContentChars; total != maxReviewTotalContentChars {
-		t.Fatalf("fixture totals %d runes; want the 100000 single-pass cap", total)
+		t.Fatalf("fixture totals %d runes; want the single-pass total cap", total)
 	}
 	var mu sync.Mutex
 	var calls []ReviewJob
@@ -603,11 +611,13 @@ func TestTrimContentsToChunkedCaps(t *testing.T) {
 		t.Fatal("trimmed contents still plan more than the chunk cap")
 	}
 
-	// Plan over the chunk cap with a total within the cap: trailing items
-	// are clipped/dropped until the plan fits.
+	// Plan over the chunk cap: with the raised per-call budget this needs
+	// contents over the chunked total too (whole items of at most 200,000
+	// runes pack two per 400,000-rune chunk, so 50 such items plan 25
+	// chunks); trailing items are clipped/dropped until the plan fits.
 	overPlan := make([]ReviewContentItem, 0, maxReviewContents)
 	for i := 0; i < maxReviewContents; i++ {
-		overPlan = append(overPlan, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat(strings.Repeat("x", 9900)+"\n", 10)})
+		overPlan = append(overPlan, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat(strings.Repeat("x", 19900)+"\n", 10)})
 	}
 	if len(planJobChunks(overPlan)) <= maxChunkedReviewChunks {
 		t.Fatal("fixture must plan more than the chunk cap before trimming")
@@ -652,9 +662,8 @@ func TestTrimContentsToChunkedCaps(t *testing.T) {
 // --- Open-input truncation honesty ---
 
 func TestOpenInputDiffTruncationHonesty(t *testing.T) {
-	// Twenty multi-line files of ~99k characters: the total stays within
-	// the chunked cap, but overlap pushes the chunk plan past the chunk
-	// count cap, so the tail is trimmed: the input is marked truncated
+	// Fifty multi-line files of ~99k characters: the total exceeds the
+	// chunked cap, so the tail is trimmed: the input is marked truncated
 	// with a warning naming the chunked limits, and the surviving contents
 	// satisfy both bounds.
 	var builder strings.Builder
@@ -673,8 +682,8 @@ func TestOpenInputDiffTruncationHonesty(t *testing.T) {
 		t.Fatal("over-cap diff input was not marked truncated")
 	}
 	joined := strings.Join(input.warnings, "\n")
-	if !strings.Contains(joined, "chunked review limit") {
-		t.Fatalf("chunked-limit warning missing: %#v", input.warnings)
+	if !strings.Contains(joined, "diff input was truncated to the review content limits") {
+		t.Fatalf("truncation warning missing: %#v", input.warnings)
 	}
 	total := 0
 	for _, item := range input.contents {
@@ -697,7 +706,7 @@ func TestOpenInputDiffTruncationHonesty(t *testing.T) {
 
 func TestPullInputKeepsLargeRawFile(t *testing.T) {
 	sha := strings.Repeat("5", 40)
-	raw := strings.Repeat("r", 300000)
+	raw := strings.Repeat("r", 500000)
 	client := &githubOpenClient{client: &http.Client{Transport: openRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		switch {
 		case strings.Contains(request.URL.Path, "/info/refs"):
@@ -713,13 +722,13 @@ func TestPullInputKeepsLargeRawFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if input.truncated {
-		t.Fatal("a 300k raw file within the chunked cap must not be marked truncated")
+		t.Fatal("a 500k raw file within the chunked cap must not be marked truncated")
 	}
 	if len(input.contents) != 1 || utf8.RuneCountInString(input.contents[0].Content) != len(raw) {
 		t.Fatalf("large raw file was not kept in full: %#v", input.contents)
 	}
 	if len(planJobChunks(input.contents)) < 2 {
-		t.Fatal("a 300k raw file must plan more than one chunk")
+		t.Fatal("a 500k raw file must plan more than one chunk")
 	}
 }
 
@@ -1178,7 +1187,7 @@ func TestChunkedAnalyzeKeepsPerSegmentFindingsDistinct(t *testing.T) {
 	// Two chunks of one file each report a line-1 finding with the same
 	// title: the remap sends them to different original lines and both
 	// must survive aggregation and dedupe.
-	contents := []ReviewContentItem{{Path: "big.go", Content: strings.Repeat(strings.Repeat("x", 9900)+"\n", 11)}}
+	contents := []ReviewContentItem{{Path: "big.go", Content: strings.Repeat(strings.Repeat("x", 19900)+"\n", 26)}}
 	plan := planJobChunks(contents)
 	if len(plan) < 2 {
 		t.Fatal("fixture must split into at least two chunks")
@@ -1783,10 +1792,11 @@ func TestChunkedAnalyzeStopsDispatchingWhenClaimCancelled(t *testing.T) {
 	// transition must stop chunk dispatch: chunks that already reached the
 	// AI service may finish (here they are aborted with the derived
 	// context), but no new chunk request may arrive after cancellation,
-	// and the worker must proceed to other jobs. 80 lines of exactly
-	// 10,000 runes plan 20 chunks, far more than the concurrency of 4, so
-	// undispatched chunks exist at cancellation time.
-	denseLines := make([]string, 80)
+	// and the worker must proceed to other jobs. 240 lines of exactly
+	// 10,000 runes plan 6 chunks (40 lines per 400,000-rune chunk), far
+	// more than the concurrency of 4, so undispatched chunks exist at
+	// cancellation time.
+	denseLines := make([]string, 240)
 	for i := range denseLines {
 		denseLines[i] = fmt.Sprintf("L%04d %s", i, strings.Repeat("a", 9993))
 	}
@@ -1956,13 +1966,14 @@ func TestChunkedAnalyzeStopsDispatchingWhenClaimCancelled(t *testing.T) {
 // --- Regression: a queued one-chunk plan reports status-aware coverage ---
 
 func TestOpenReviewQueuedOneChunkPlanCoverage(t *testing.T) {
-	// One file of 50,010 runes exceeds the 50,000 per-item cap, so the
-	// input is chunked even though it fits a single chunk. While queued,
+	// One file over the per-item single-pass cap (one rune past
+	// maxReviewContentChars), so the input is chunked even though it fits
+	// a single chunk. While queued,
 	// the coverage must follow the job status (nothing reviewed yet), not
 	// the single-pass shape that reports one reviewed chunk.
 	var builder strings.Builder
-	builder.WriteString("--- a/one.txt\n+++ b/one.txt\n@@ -0,0 +1,5001 @@\n")
-	for i := 1; i <= 5001; i++ {
+	builder.WriteString("--- a/one.txt\n+++ b/one.txt\n@@ -0,0 +1,20001 @@\n")
+	for i := 1; i <= 20001; i++ {
 		builder.WriteString("+")
 		builder.WriteString(fmt.Sprintf("%010d", i))
 		builder.WriteString("\n")
@@ -1994,11 +2005,14 @@ func TestChunkedAnalyzeRemapsFindingsAcrossUnicodeSeparators(t *testing.T) {
 	// chunk 1's first primary line makes the model's line numbers run one
 	// ahead of the physical lines for the rest of the chunk: the old
 	// arithmetic misplaces the finding after the separator and drops the
-	// chunk's last-line finding past EndLine.
-	denseLines := make([]string, 80)
+	// chunk's last-line finding past EndLine. 240 lines of exactly 10,000
+	// runes plan 8 chunks (40 lines per 400,000-rune chunk, 20-line
+	// segments with a 4-line overlap); the U+2028 sits on physical line
+	// 37, chunk 1's first primary line.
+	denseLines := make([]string, 240)
 	for i := range denseLines {
 		body := strings.Repeat("a", 9993)
-		if i == 9 {
+		if i == 36 {
 			body = strings.Repeat("a", 4996) + "\u2028" + strings.Repeat("b", 4996)
 		}
 		denseLines[i] = fmt.Sprintf("L%04d %s", i, body)
@@ -2008,7 +2022,7 @@ func TestChunkedAnalyzeRemapsFindingsAcrossUnicodeSeparators(t *testing.T) {
 	if len(plan) < 5 {
 		t.Fatalf("fixture plans %d chunks; needs several", len(plan))
 	}
-	if plan[1].Spans[0].ContentStartLine != 9 || plan[1].Spans[0].StartLine != 10 || plan[1].Spans[0].EndLine != 13 {
+	if plan[1].Spans[0].ContentStartLine != 33 || plan[1].Spans[0].StartLine != 37 || plan[1].Spans[0].EndLine != 52 {
 		t.Fatalf("unexpected chunk 1 span: %+v; fixture premise broken", plan[1].Spans[0])
 	}
 
@@ -2045,8 +2059,8 @@ func TestChunkedAnalyzeRemapsFindingsAcrossUnicodeSeparators(t *testing.T) {
 	}
 	// Every chunk reports its last primary line (the span EndLines) and
 	// chunk 1 additionally reports the second half of the U+2028 line (its
-	// first primary line, 10). The old arithmetic produced line 11 for it
-	// and dropped the line-13 finding past EndLine.
+	// first primary line, 37). The old arithmetic produced line 38 for it
+	// and dropped the line-52 finding past EndLine.
 	expected := map[int]bool{plan[1].Spans[0].StartLine: true}
 	for chunk := 0; chunk < len(plan); chunk++ {
 		for _, span := range plan[chunk].Spans {
@@ -2070,11 +2084,13 @@ func TestChunkedAnalyzeRemapsFindingsAcrossUnicodeSeparators(t *testing.T) {
 // --- Regression: trimming keeps a fitting prefix, not half ---
 
 func TestTrimContentsToChunkedCapsKeepsFittingPrefix(t *testing.T) {
-	// 169 lines of exactly 10,000 runes plan 21 chunks: one over the chunk
-	// cap with the total well within the rune cap. Halving the file (the
-	// old behavior) kept only ~11 chunks' worth of lines; trimming to the
-	// maximal fitting prefix must keep a full 20 chunks' worth.
-	lines := make([]string, 169)
+	// 651 lines of exactly 10,000 runes plan 21 chunks: each
+	// 400,000-rune chunk advances 32 lines (two 20-line segments minus the
+	// 4-line overlap), so the total sits far past the 2,000,000-rune cap.
+	// Halving the file (the old behavior) would drop almost everything;
+	// trimming to the maximal fitting prefix must keep a line-aligned clip
+	// close to the full 2,000,000-rune budget.
+	lines := make([]string, 651)
 	for i := range lines {
 		lines[i] = fmt.Sprintf("L%04d %s", i, strings.Repeat("a", 9993))
 	}
@@ -2085,21 +2101,24 @@ func TestTrimContentsToChunkedCapsKeepsFittingPrefix(t *testing.T) {
 	}
 	trimmed, trimmedPaths, changed := trimContentsToChunkedCaps(contents)
 	if !changed {
-		t.Fatal("over-plan contents were not trimmed")
+		t.Fatal("over-cap contents were not trimmed")
 	}
 	if !contentsWithinChunkedCaps(trimmed) {
 		t.Fatal("trimmed contents violate the chunked caps")
 	}
 	plan := planJobChunks(trimmed)
-	if len(plan) != maxChunkedReviewChunks {
-		t.Fatalf("trimmed plan = %d chunks; want the maximal %d", len(plan), maxChunkedReviewChunks)
+	// The clip is line-aligned to the total cap; the overlap-aware plan
+	// over the surviving lines sits between the minimal packing (2M runes
+	// at 400k per chunk) and the chunk cap.
+	if minPlan := maxChunkedReviewTotalContentChars / maxReviewTotalContentChars; len(plan) < minPlan || len(plan) > maxChunkedReviewChunks {
+		t.Fatalf("trimmed plan = %d chunks; want between %d and %d", len(plan), minPlan, maxChunkedReviewChunks)
 	}
 	keptRunes := 0
 	for _, item := range trimmed {
 		keptRunes += utf8.RuneCountInString(item.Content)
 	}
-	if keptRunes*100 < originalRunes*85 {
-		t.Fatalf("trim kept %d of %d runes (%d%%); a fitting prefix keeps close to %d chunks' worth", keptRunes, originalRunes, keptRunes*100/originalRunes, maxChunkedReviewChunks)
+	if keptRunes < maxChunkedReviewTotalContentChars-10000 {
+		t.Fatalf("trim kept %d of %d runes; a fitting prefix keeps close to the %d-rune budget", keptRunes, originalRunes, maxChunkedReviewTotalContentChars)
 	}
 	if len(trimmedPaths) != 1 || !trimmedPaths["big.txt"] {
 		t.Fatalf("trimmed paths = %#v; must name the clipped file", trimmedPaths)
@@ -2109,15 +2128,15 @@ func TestTrimContentsToChunkedCapsKeepsFittingPrefix(t *testing.T) {
 // --- Regression: blank excerpts are dropped after trimming ---
 
 func TestTrimmedBlankExcerptDroppedFromInput(t *testing.T) {
-	// File a.txt plans 19 chunks (153 lines of 10,000 runes). File b.txt is
-	// 100,000 blank lines followed by one content line: the combined plan
-	// exceeds the chunk cap, so the trim keeps a prefix of b.txt that is
-	// nothing but blank lines. Such an excerpt has no reviewable code: it
-	// must be dropped, the path marked truncated, and the truncation
-	// warning kept.
+	// File a.txt holds 199 lines of 10,000 runes (1,990,000 runes). File
+	// b.txt is 100,000 blank lines followed by one content line, which
+	// pushes the combined total past the chunked cap, so b.txt is clipped
+	// at a line boundary to the remaining budget — landing entirely inside
+	// the blank lines. Such an excerpt has no reviewable code: it must be
+	// dropped, the path marked truncated, and the truncation warning kept.
 	var builder strings.Builder
-	builder.WriteString("--- a/a.txt\n+++ b/a.txt\n@@ -0,0 +1,153 @@\n")
-	for i := 1; i <= 153; i++ {
+	builder.WriteString("--- a/a.txt\n+++ b/a.txt\n@@ -0,0 +1,199 @@\n")
+	for i := 1; i <= 199; i++ {
 		builder.WriteString("+")
 		builder.WriteString(fmt.Sprintf("L%04d %s", i, strings.Repeat("a", 9993)))
 		builder.WriteString("\n")
@@ -2141,8 +2160,8 @@ func TestTrimmedBlankExcerptDroppedFromInput(t *testing.T) {
 	if !strings.Contains(joined, "omitted diff excerpt for b.txt because truncation removed every source line") {
 		t.Fatalf("blank-excerpt warning missing: %#v", input.warnings)
 	}
-	if !strings.Contains(joined, "chunked review limit") {
-		t.Fatalf("chunked-limit warning missing: %#v", input.warnings)
+	if !strings.Contains(joined, "diff input was truncated to the review content limits") {
+		t.Fatalf("truncation warning missing: %#v", input.warnings)
 	}
 	for _, item := range input.contents {
 		if item.Path == "b.txt" {
@@ -2198,5 +2217,227 @@ func TestTrimContentsToChunkedCapsTrimsToTheMaskedBounds(t *testing.T) {
 		if strings.Contains(item.Content, "[REDACTED]") {
 			t.Fatalf("trim returned masked contents for %q", item.Path)
 		}
+	}
+}
+
+// --- Caps + fallback lane: chunk model provenance ---
+
+func TestAggregatedChunkModelJoinsDistinctModelsInChunkOrder(t *testing.T) {
+	// A chunked review may mix the primary and fallback models when the
+	// primary times out on some chunks: the label reports every distinct
+	// model in chunk order, joined with "+", and skips chunks that
+	// reported no model (skipped chunks, failed transports).
+	executions := []chunkExecution{
+		{httpOK: true, modelStatus: "reviewed", model: "muse-ember-1.1"},
+		{httpOK: true, modelStatus: "skipped"},
+		{httpOK: true, modelStatus: "reviewed", model: "muse-spark-contributor"},
+		{httpOK: true, modelStatus: "reviewed", model: "muse-ember-1.1"},
+		{httpOK: false, modelStatus: "", model: ""},
+	}
+	if got := aggregatedChunkModel(executions); got != "muse-ember-1.1+muse-spark-contributor" {
+		t.Fatalf("aggregatedChunkModel = %q; want the distinct join in chunk order", got)
+	}
+	if got := aggregatedChunkModel([]chunkExecution{{httpOK: true, modelStatus: "skipped"}}); got != "" {
+		t.Fatalf("aggregatedChunkModel without models = %q; want empty", got)
+	}
+}
+
+// --- Devin review round: single-pass claim cancellation + masking ---
+
+func TestSinglePassAnalyzeCancelsWithClaim(t *testing.T) {
+	// A cancelled single-pass review must abort its in-flight analyze call
+	// like a chunked one does, so the cancelled review cannot keep the
+	// sole worker busy until the AI service responds. The error wraps
+	// context.Canceled, and the worker proceeds to the next queued job.
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := testJob()
+	if _, _, err := o.Submit(job, ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job was not claimed")
+	}
+
+	release := make(chan struct{})
+	releaseOnce := sync.Once{}
+	defer releaseOnce.Do(func() { close(release) })
+	var mu sync.Mutex
+	arrivals := 0
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := readLimitedBody(r)
+		var sub ReviewJob
+		_ = json.Unmarshal(data, &sub)
+		mu.Lock()
+		arrivals++
+		mu.Unlock()
+		// Blocks until released, so the abort is observable: the client
+		// must leave through the derived context, not the response.
+		<-release
+		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []map[string]any{}})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer ai.Close()
+
+	worker := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	type analyzeResult struct {
+		outcome analysisOutcome
+		err     error
+	}
+	done := make(chan analyzeResult, 1)
+	go func() {
+		outcome, err := worker.analyzeClaimed(ctx, claimed)
+		done <- analyzeResult{outcome, err}
+	}()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		mu.Lock()
+		seen := arrivals
+		mu.Unlock()
+		if seen >= 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("single-pass analyze call never reached the AI service")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	// Cancel through the exact state transition cancelOwned performs on
+	// the claimed record.
+	o.mu.Lock()
+	record := o.jobs[claimed.storageID]
+	if record.state != StateRunning || record.generation != claimed.generation {
+		o.mu.Unlock()
+		t.Fatalf("claim not active: state=%s generation=%d want %d", record.state, record.generation, claimed.generation)
+	}
+	record.state = StateCancelled
+	record.updatedAt = o.now()
+	o.mu.Unlock()
+
+	// The derived job context aborts the blocked call within the watcher
+	// tick, long before the handler is released.
+	result := <-done
+	if result.err == nil || !errors.Is(result.err, context.Canceled) {
+		t.Fatalf("error = %v; want it to wrap context.Canceled", result.err)
+	}
+
+	// Unblock the stranded handler; the arrival count must stay stable.
+	releaseOnce.Do(func() { close(release) })
+	time.Sleep(300 * time.Millisecond)
+	mu.Lock()
+	after := arrivals
+	mu.Unlock()
+	if after != 1 {
+		t.Fatalf("backend received %d requests; no request may follow the cancellation", after)
+	}
+
+	// The worker proceeds: a fresh single-pass job claims, runs, and
+	// completes after the cancelled review stopped.
+	job2 := testJob()
+	job2.JobID = "job-2"
+	if _, _, err := o.Submit(job2, ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed2, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("worker could not claim the next job after cancellation")
+	}
+	done2 := make(chan error, 1)
+	go func() {
+		_, err := worker.analyzeClaimed(context.Background(), claimed2)
+		done2 <- err
+	}()
+	if err := <-done2; err != nil {
+		t.Fatalf("next job analyze failed: %v", err)
+	}
+}
+
+func TestSinglePassAnalyzeMasksCredentialsBeforeDispatch(t *testing.T) {
+	// A single-pass job carrying a standalone PEM private key block and a
+	// multiline secret must reach the AI service masked: the Python
+	// redactor does not remove standalone PEM blocks, and the raised
+	// per-call caps route previously-chunked excerpts single-pass. Masking
+	// preserves the line structure, so findings keep their line numbers.
+	pem := "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQ\nsecond-key-material-line\n-----END PRIVATE KEY-----\n"
+	content := pem + "password = \"\"\"a\nb\n\"\"\"\n" + "after = 1\n"
+	passwordLine := 1 + strings.Count(content[:strings.Index(content, "password")], "\n")
+
+	for _, tc := range []struct {
+		name string
+		run  func(*reviewWorker, claimedJob, ReviewJob) (analysisOutcome, error)
+	}{
+		{"analyze", func(w *reviewWorker, _ claimedJob, job ReviewJob) (analysisOutcome, error) {
+			return w.analyze(context.Background(), job)
+		}},
+		{"analyzeClaimed", func(w *reviewWorker, claimed claimedJob, _ ReviewJob) (analysisOutcome, error) {
+			return w.analyzeClaimed(context.Background(), claimed)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+			job := testJob()
+			job.Contents = []ReviewContentItem{{Path: "secret.go", Content: content}}
+			var claimed claimedJob
+			if tc.name == "analyzeClaimed" {
+				if _, _, err := o.Submit(job, ""); err != nil {
+					t.Fatal(err)
+				}
+				var ok bool
+				claimed, ok = o.claimNextQueued()
+				if !ok {
+					t.Fatal("job was not claimed")
+				}
+			}
+
+			var mu sync.Mutex
+			var bodies []string
+			ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				data, _ := readLimitedBody(r)
+				mu.Lock()
+				bodies = append(bodies, string(data))
+				mu.Unlock()
+				response, _ := json.Marshal(map[string]any{"job_id": "job-1", "status": "completed", "model_status": "reviewed", "findings": []map[string]any{
+					{"severity": "high", "file": "secret.go", "line": passwordLine, "title": "masked assignment", "evidence": "[REDACTED]"},
+				}})
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(response)
+			}))
+			defer ai.Close()
+
+			worker := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+			outcome, err := tc.run(worker, claimed, job)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(bodies) != 1 {
+				t.Fatalf("ai requests = %d; want 1", len(bodies))
+			}
+			if strings.Contains(bodies[0], "MIIEvQ") || strings.Contains(bodies[0], "second-key-material-line") {
+				t.Fatal("PEM private key material reached the AI service unmasked")
+			}
+			// The triple-quoted value a\nb\n is masked to """[REDACTED]
+			// with its line breaks preserved, so the escaped secret body
+			// "a\nb\n" must not appear anywhere in the forwarded body.
+			if strings.Contains(bodies[0], `a\nb\n`) {
+				t.Fatal("multiline secret reached the AI service unmasked")
+			}
+			if !strings.Contains(bodies[0], "[REDACTED]") {
+				t.Fatal("dispatched content carries no [REDACTED] markers")
+			}
+			// The forwarded excerpt keeps the raw line structure, so the
+			// finding's line number still maps to the original source.
+			if strings.Count(bodies[0], "\\n") != strings.Count(content, "\n") {
+				t.Fatalf("forwarded excerpt line structure changed: %d escaped newlines; want %d", strings.Count(bodies[0], "\\n"), strings.Count(content, "\n"))
+			}
+			if len(outcome.findings) != 1 || outcome.findings[0].Line != passwordLine {
+				t.Fatalf("findings = %#v; want the line-%d mapping through the masked excerpt", outcome.findings, passwordLine)
+			}
+		})
 	}
 }

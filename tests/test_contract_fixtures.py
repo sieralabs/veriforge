@@ -53,9 +53,40 @@ class ContractFixtureTests(unittest.TestCase):
         self.assertFalse(
             is_valid(
                 "review-result.schema.json",
-                {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "reviewed", "model": "x" * 129},
+                {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "reviewed", "model": "x" * 4097},
             )
         )
+        # A chunked review joins the distinct chunk models with "+"; the
+        # label is bounded at 4096 runes like the open-review schemas, past
+        # the 128-rune single-model limit.
+        validate_instance(
+            "review-result.schema.json",
+            {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "reviewed", "model": "muse-ember-1.1+" + "x" * 128},
+        )
+        validate_instance(
+            "review-result.schema.json",
+            {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "reviewed", "model": "x" * 4096},
+        )
+
+    def test_open_review_result_schema_accepts_model_provenance(self):
+        base = {
+            "job_id": "open-0123456789abcdef01234567",
+            "status": "completed",
+            "findings": [],
+            "model_status": "reviewed",
+            "repository": "org/repo",
+            "commit_sha": "abcdef1234567",
+            "mode": "review",
+            "files_reviewed": 1,
+            "truncated": False,
+            "rate_limit": {"limit": 30, "remaining": 29, "reset_at": "2026-12-14T00:00:00Z"},
+        }
+        # A chunked review may report a "+"-joined model label bounded at
+        # 4096 runes.
+        validate_instance("open-review-result.schema.json", {**base, "model": "muse-ember-1.1+muse-spark-contributor"})
+        validate_instance("open-review-result.schema.json", {**base, "model": "x" * 4096})
+        self.assertFalse(is_valid("open-review-result.schema.json", {**base, "model": "x" * 4097}))
+        self.assertFalse(is_valid("open-review-result.schema.json", {**base, "model": ""}))
 
     def test_open_review_recording_schema_accepts_minimal_terminal_recording(self):
         validate_instance(
@@ -93,6 +124,58 @@ class ContractFixtureTests(unittest.TestCase):
                 "updated_at": "2026-12-14T00:00:00Z",
                 "completed_at": "2026-12-14T00:00:00Z",
             },
+        )
+
+    def test_open_review_recording_schema_accepts_fifty_file_recording(self):
+        # Open reviews retain up to 50 files since the per-call caps were
+        # raised; the recording schema's excerpt array and files_reviewed
+        # bounds must accept a full 50-file recording.
+        contents = [{"path": f"f{i}.go", "content": "package main\n"} for i in range(50)]
+        validate_instance(
+            "open-review-recording.schema.json",
+            {
+                "version": 1,
+                "job_id": "open-0123456789abcdef01234567",
+                "status": "completed",
+                "repository": "org/repo",
+                "pull_request": 7,
+                "pull_request_url": "https://github.com/org/repo/pull/7",
+                "commit_sha": "abcdef1234567",
+                "mode": "review",
+                "model_status": "reviewed",
+                "model": "muse-ember-1.1",
+                "findings": [],
+                "contents": contents,
+                "files_reviewed": 50,
+                "truncated": False,
+                "comparator_fetch": {
+                    "status": "success",
+                    "fetched_at": "2026-12-14T00:00:00Z",
+                    "truncated": False,
+                },
+                "submitted_at": "2026-12-14T00:00:00Z",
+                "updated_at": "2026-12-14T00:00:00Z",
+            },
+        )
+        self.assertFalse(
+            is_valid(
+                "open-review-recording.schema.json",
+                {
+                    "version": 1,
+                    "job_id": "open-0123456789abcdef01234567",
+                    "status": "completed",
+                    "repository": "org/repo",
+                    "commit_sha": "abcdef1234567",
+                    "mode": "review",
+                    "findings": [],
+                    "contents": [{"path": f"f{i}.go", "content": "x"} for i in range(51)],
+                    "files_reviewed": 51,
+                    "truncated": False,
+                    "comparator_fetch": {"status": "success", "truncated": False},
+                    "submitted_at": "2026-12-14T00:00:00Z",
+                    "updated_at": "2026-12-14T00:00:00Z",
+                },
+            )
         )
 
     def test_open_review_recording_schema_rejects_extra_review_input(self):
