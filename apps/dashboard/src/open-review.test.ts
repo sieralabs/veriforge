@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFindingsMessage, isTerminalOpenStatus, mergePolledOpenReview, modelSummary, normalizeGitHubPullRequestUrl, openReviewCoverageSummary, openReviewErrorMessage, type OpenReviewCoverage, type OpenReviewResult } from './open-review'
+import { emptyFindingsMessage, findingBadges, isTerminalOpenStatus, mergePolledOpenReview, modelSummary, normalizeGitHubPullRequestUrl, openReviewCoverageSummary, openReviewErrorMessage, type OpenReviewCoverage, type OpenReviewResult } from './open-review'
 
 describe('normalizeGitHubPullRequestUrl', () => {
   it('canonicalizes a direct public pull request URL', () => {
@@ -82,5 +82,30 @@ describe('modelSummary', () => {
     expect(modelSummary('reviewed', 'muse-ember-1.1+muse-spark-contributor')).toBe('reviewed (muse-ember-1.1+muse-spark-contributor)')
     expect(modelSummary('skipped', undefined)).toBe('skipped')
     expect(modelSummary(undefined, undefined)).toBe('not reported')
+  })
+})
+
+describe('openReviewCoverageSummary with citation counts', () => {
+  const base: OpenReviewCoverage = { chunks_total: 1, chunks_reviewed: 1, chunks_failed: 0, files_total: 4, files_reviewed: 4, complete: true, failed_chunks: [] }
+  it('omits the citation part when verification did not run', () => {
+    expect(openReviewCoverageSummary(base)).toBe('Coverage: 1/1 chunks reviewed · 4/4 files reviewed · complete')
+  })
+  it('reports citations verified and dropped when present', () => {
+    const coverage: OpenReviewCoverage = { ...base, citations_verified: 3, citations_dropped: 1 }
+    expect(openReviewCoverageSummary(coverage)).toBe('Coverage: 1/1 chunks reviewed · 4/4 files reviewed · citations verified 3, dropped 1 · complete')
+  })
+  it('reports a zero drop count when only verified is present', () => {
+    const coverage: OpenReviewCoverage = { ...base, citations_verified: 2 }
+    expect(openReviewCoverageSummary(coverage)).toContain('citations verified 2, dropped 0')
+  })
+})
+
+describe('findingBadges', () => {
+  it('marks findings whose citation was verified', () => {
+    expect(findingBadges({ severity: 'high', title: 't', citation_verified: true })).toEqual(['high', 'citation verified'])
+  })
+  it('keeps unverified findings unmarked', () => {
+    expect(findingBadges({ severity: 'low', title: 't' })).toEqual(['low'])
+    expect(findingBadges({ severity: 'low', title: 't', citation_verified: false })).toEqual(['low'])
   })
 })

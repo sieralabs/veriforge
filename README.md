@@ -298,6 +298,28 @@ chunk; these same fields are the reporting shape for multi-chunk review of
 large diffs. The `/review` dashboard page shows this coverage line next to the
 result summary.
 
+## Deterministic citation verification
+
+Every finding must cite the code it is about: the model is asked to return a
+verbatim quote of the claimed line as `evidence`, and the platform
+machine-checks that quote against the exact content the analyze call
+dispatched before the finding is stored or displayed. The check normalizes
+whitespace, strips a leading line-number prefix and markdown wrapping, and
+treats the `[REDACTED]` markers the model sees in place of secrets as
+wildcards, so redacted output still verifies against the real source without
+the secret ever being copied anywhere. A finding whose evidence quotes the
+claimed line is stored with `citation_verified: true` (and `validated: true`,
+which now means citation-validated).
+
+When the quote does not match the claimed line, the platform looks for a
+unique match nearby (within five lines, then the whole file) and corrects the
+line number; when the quote matches several lines or nothing at all, the
+finding is ambiguous or unsupported and is dropped. Drops are never silent:
+for a completed review the response coverage carries `citations_verified` and
+`citations_dropped` counts, and when anything was dropped the response adds a
+warning saying so. Findings from a review whose citations could not be
+checked (for example a queued or running job) carry no such counts.
+
 ## Dashboard and demo
 
 `npm run dev` in `apps/dashboard` starts the Vite dev server on port 5173.

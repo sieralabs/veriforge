@@ -200,6 +200,41 @@ class ContractFixtureTests(unittest.TestCase):
             )
         )
 
+    def test_open_review_recording_schema_accepts_persisted_citation_counts(self):
+        # New recordings persist the citation-verification counts as
+        # optional top-level fields; old recordings without them stay valid.
+        base = {
+            "version": 1,
+            "job_id": "open-0123456789abcdef01234567",
+            "status": "completed",
+            "repository": "org/repo",
+            "commit_sha": "abcdef1234567",
+            "mode": "review",
+            "findings": [],
+            "files_reviewed": 1,
+            "truncated": False,
+            "comparator_fetch": {"status": "success", "truncated": False},
+            "submitted_at": "2026-12-14T00:00:00Z",
+            "updated_at": "2026-12-14T00:00:00Z",
+        }
+        validate_instance(
+            "open-review-recording.schema.json",
+            {
+                **base,
+                "chunked": False,
+                "citations_run": True,
+                "citations_verified": 1,
+                "citations_dropped": 1,
+            },
+        )
+        validate_instance("open-review-recording.schema.json", base)
+        self.assertFalse(
+            is_valid(
+                "open-review-recording.schema.json",
+                {**base, "citations_verified": -1},
+            )
+        )
+
     def test_eval_dataset_entry_schema_accepts_synthetic_minimal_entry(self):
         # Synthetic placeholder only: the bug bank never stores real dataset
         # entries in the repository, so the instance is a one-line dummy.

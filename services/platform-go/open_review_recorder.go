@@ -105,6 +105,18 @@ type openReviewRecording struct {
 	// reports real numbers after lifecycle eviction. Nil on recordings
 	// written before this field existed (omitempty keeps them loadable).
 	Coverage *openReviewCoverage `json:"coverage,omitempty"`
+	// CitationsRun/CitationsVerified/CitationsDropped persist the
+	// deterministic citation-verification counts from the admitted job
+	// metadata at terminal recording time, so a recording-backed status
+	// response keeps reporting the counts (and the drop warning) after
+	// the lifecycle job expires. They are separate omitempty fields, not
+	// coverage: a single-pass job never grows stored chunk coverage (its
+	// presence marks chunked recordings elsewhere). Zero on recordings
+	// written before these fields existed; those restore as verification
+	// not run.
+	CitationsRun      bool `json:"citations_run,omitempty"`
+	CitationsVerified int  `json:"citations_verified,omitempty"`
+	CitationsDropped  int  `json:"citations_dropped,omitempty"`
 	// UnmappableFindings records the indexes into Findings whose line the
 	// chunk remapper could not map to an original-file line (see
 	// ReviewFinding.lineUnmappable, which is unexported and never
@@ -1578,6 +1590,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			record.Chunked = record.Chunked || admitted.Oversized
 			record.Warnings = append([]string(nil), admitted.Warnings...)
 			record.Coverage = cloneOpenReviewCoverage(admitted.Coverage)
+			record.CitationsRun = admitted.CitationsRun
+			record.CitationsVerified = admitted.CitationsVerified
+			record.CitationsDropped = admitted.CitationsDropped
 		} else if legacyAdmission {
 			record.Truncated = legacyTruncated
 			record.Warnings = legacyWarnings

@@ -26,9 +26,14 @@ func workerFindingsFor(jobID string) string {
 	return strings.Replace(workerTestFindingsJSON, `"job_id":"job-1"`, `"job_id":`+strconv.Quote(jobID), 1)
 }
 
+// workerTestFindingsJSON is the standard success fixture echoing the request
+// job ID, as the real AI service does (server.py result_for returns the
+// pipeline result carrying the submitted job_id). Both findings cite
+// "package main" at main.go line 1 so they pass deterministic citation
+// verification against the "package main" contents the tests dispatch.
 const workerTestFindingsJSON = `{"job_id":"job-1","status":"completed","model_status":"reviewed","findings":[` +
-	`{"severity":"high","file":"main.go","line":12,"title":"SQL injection risk","evidence":"user input concatenated into query","validated":true},` +
-	`{"severity":"medium","file":"util.go","line":3,"title":"Missing error check","evidence":"error ignored","validated":false}` +
+	`{"severity":"high","file":"main.go","line":1,"title":"SQL injection risk","evidence":"package main","validated":true},` +
+	`{"severity":"medium","file":"main.go","line":1,"title":"Missing error check","evidence":"package main","validated":false}` +
 	`]}`
 
 func newWorkerTestWorker(o *Orchestrator, url string) *reviewWorker {
@@ -253,9 +258,12 @@ func TestReviewWorkerHappyPathCompletesWithFindings(t *testing.T) {
 	if len(result.Findings) != 2 {
 		t.Fatalf("findings = %#v; want 2", result.Findings)
 	}
-	want0 := ReviewFinding{Severity: "high", File: "main.go", Line: 12, Title: "SQL injection risk", Evidence: "user input concatenated into query", Validated: false}
+	want0 := ReviewFinding{Severity: "high", File: "main.go", Line: 1, Title: "SQL injection risk", Evidence: "package main", Validated: true, CitationVerified: true}
 	if result.Findings[0] != want0 {
 		t.Fatalf("finding[0] = %#v; want %#v", result.Findings[0], want0)
+	}
+	if !result.Findings[1].Validated || !result.Findings[1].CitationVerified {
+		t.Fatalf("finding[1] = %#v; want citation-verified", result.Findings[1])
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -295,13 +303,15 @@ func TestReviewWorkerDropsInvalidFindingsButCompletes(t *testing.T) {
 		_, _ = w.Write([]byte(`{"job_id":"job-1","status":"completed","findings":[` +
 			`{"severity":"bogus","file":"a.go","line":1,"title":"bad severity"},` +
 			`{"severity":"low","file":"b.go","line":0,"title":"zero line"},` +
-			`{"severity":"info","file":"c.go","line":5,"title":"kept","validated":true}` +
+			`{"severity":"info","file":"c.go","line":2,"title":"kept","evidence":"func main() {}","validated":true}` +
 			`]}`))
 	}))
 	defer ai.Close()
 
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
+	job := testJob()
+	job.Contents = []ReviewContentItem{{Path: "c.go", Content: "package main\nfunc main() {}"}}
+	if _, _, err := o.Submit(job, ""); err != nil {
 		t.Fatal(err)
 	}
 	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
@@ -310,8 +320,8 @@ func TestReviewWorkerDropsInvalidFindingsButCompletes(t *testing.T) {
 	go w.run(ctx)
 
 	result := waitForStatus(t, o, "job-1", StateCompleted)
-	if len(result.Findings) != 1 || result.Findings[0].Title != "kept" || result.Findings[0].Validated {
-		t.Fatalf("findings = %#v; want only the valid one, unvalidated", result.Findings)
+	if len(result.Findings) != 1 || result.Findings[0].Title != "kept" || !result.Findings[0].Validated || !result.Findings[0].CitationVerified {
+		t.Fatalf("findings = %#v; want only the valid, citation-verified one", result.Findings)
 	}
 }
 
@@ -331,7 +341,9 @@ func TestReviewWorkerRetriesAfterFailureThenCompletes(t *testing.T) {
 	defer ai.Close()
 
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
+	job := testJob()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main"}}
+	if _, _, err := o.Submit(job, ""); err != nil {
 		t.Fatal(err)
 	}
 	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
@@ -502,8 +514,8 @@ func TestReviewWorkerPersistsFindingsAcrossRestart(t *testing.T) {
 	if result.ModelStatus != "reviewed" {
 		t.Fatalf("recovered model_status = %q; want reviewed (must survive restart)", result.ModelStatus)
 	}
-	if result.Findings[0].Validated {
-		t.Fatalf("recovered finding must stay unvalidated: %#v", result.Findings[0])
+	if !result.Findings[0].Validated || !result.Findings[0].CitationVerified {
+		t.Fatalf("recovered finding must keep its citation verification: %#v", result.Findings[0])
 	}
 	// Contents survive the round trip for idempotent replay fingerprinting.
 	stored, ok := recovered.job("job-1")
@@ -565,7 +577,7 @@ func TestReviewWorkerEndToEndOverHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 		if result.Status == StateCompleted {
-			if len(result.Findings) != 2 || result.Findings[0].Severity != "high" || result.Findings[0].Validated {
+			if len(result.Findings) != 2 || result.Findings[0].Severity != "high" || !result.Findings[0].Validated || !result.Findings[0].CitationVerified {
 				t.Fatalf("completed result = %#v", result)
 			}
 			break
@@ -773,7 +785,9 @@ func TestReviewWorkerCompletesSlowProviderResponse(t *testing.T) {
 	defer ai.Close()
 
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
+	job := testJob()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main"}}
+	if _, _, err := o.Submit(job, ""); err != nil {
 		t.Fatal(err)
 	}
 	// Timeout comfortably above the artificial delay, with the production
@@ -855,7 +869,9 @@ func TestReviewWorkerRecoversAfterSnapshotWriteFailure(t *testing.T) {
 	}
 	orch = o
 	badPath = t.TempDir()
-	if _, _, err := o.Submit(testJob(), "recover-key"); err != nil {
+	recoverJob := testJob()
+	recoverJob.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main"}}
+	if _, _, err := o.Submit(recoverJob, "recover-key"); err != nil {
 		t.Fatal(err)
 	}
 	goodPath := o.store.path // read before the worker goroutine starts
@@ -1186,7 +1202,7 @@ func TestReviewWorkerDropsMalformedFindingKeepsSibling(t *testing.T) {
 	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"job_id":"job-1","status":"completed","findings":[` +
-			`{"severity":"high","file":"main.go","line":12,"title":"kept sibling"},` +
+			`{"severity":"high","file":"main.go","line":1,"title":"kept sibling","evidence":"package main"},` +
 			`{"severity":"low","file":"b.go","line":1.5,"title":"fractional line"},` +
 			`{"severity":"low","file":"c.go","line":"wat","title":"string line"}` +
 			`]}`))
@@ -1194,7 +1210,9 @@ func TestReviewWorkerDropsMalformedFindingKeepsSibling(t *testing.T) {
 	defer ai.Close()
 
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 3})
-	if _, _, err := o.Submit(testJob(), ""); err != nil {
+	job := testJob()
+	job.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main"}}
+	if _, _, err := o.Submit(job, ""); err != nil {
 		t.Fatal(err)
 	}
 	w := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
@@ -1693,7 +1711,7 @@ func TestCompleteClaimedWithCoverageRefusesCompleteOnTruncatedAdmission(t *testi
 		t.Fatal("job was not claimable")
 	}
 	coverage := &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
-	if err := orchestrator.completeClaimedWithCoverage(claimed, []ReviewFinding{}, "reviewed", "", coverage); err != nil {
+	if err := orchestrator.completeClaimedWithCoverage(claimed, []ReviewFinding{}, "reviewed", "", coverage, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, _, metadata, ok := orchestrator.openSnapshotOwned(jobID, openReviewTenant)
