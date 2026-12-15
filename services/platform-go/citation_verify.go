@@ -156,14 +156,28 @@ var lineNumberPrefix = regexp.MustCompile(`^[0-9]{1,7}: `)
 
 // prepareEvidenceLines normalizes raw model evidence into the lines to
 // match: markdown wrappers that enclose the whole evidence are stripped
-// (including the language tag of a fenced block), each line loses a leading
-// prompt line-number prefix, and every line is whitespace-normalized.
-// Leading and trailing blank lines carry no quotable code and are dropped,
-// but interior blank lines are kept: a multi-line quote that contains a
-// blank line must line up with the blank source line at the same position
-// (see matchCitationAt), or every line after it would be matched against
-// the wrong source line.
+// (including the info string of a fenced block, which sits on the opening
+// delimiter line), each line loses a leading prompt line-number prefix, and
+// every line is whitespace-normalized. Leading and trailing blank lines
+// carry no quotable code and are dropped, but interior blank lines are
+// kept: a multi-line quote that contains a blank line must line up with
+// the blank source line at the same position (see matchCitationAt), or
+// every line after it would be matched against the wrong source line.
+// verifyCitationLine also tries preparePrefixedEvidenceLines, the same
+// normalization without the prefix stripping, first.
 func prepareEvidenceLines(evidence string) []string {
+	return prepareEvidenceLinesStrippingLineNumbers(evidence, true)
+}
+
+// preparePrefixedEvidenceLines is prepareEvidenceLines with each line's
+// leading "123: " prompt prefix left in place: a real code line can begin
+// with the same shape (for example a Go map literal "404: nil,"), and
+// stripping the prefix would gut an exact quote of it.
+func preparePrefixedEvidenceLines(evidence string) []string {
+	return prepareEvidenceLinesStrippingLineNumbers(evidence, false)
+}
+
+func prepareEvidenceLinesStrippingLineNumbers(evidence string, stripLineNumbers bool) []string {
 	trimmed := strings.TrimSpace(evidence)
 	if trimmed == "" {
 		return nil
@@ -172,7 +186,7 @@ func prepareEvidenceLines(evidence string) []string {
 	// evidence are markdown wrapping, not quoted code. Only whole-evidence
 	// wrappers are stripped: backticks inside a quote stay verbatim.
 	if len(trimmed) >= 6 && strings.HasPrefix(trimmed, "```") && strings.HasSuffix(trimmed, "```") {
-		trimmed = stripFenceLanguage(strings.TrimSpace(trimmed[3 : len(trimmed)-3]))
+		trimmed = strings.TrimSpace(stripFenceInfoLine(trimmed[3 : len(trimmed)-3]))
 	} else if len(trimmed) >= 2 && strings.HasPrefix(trimmed, "`") && strings.HasSuffix(trimmed, "`") {
 		trimmed = strings.TrimSpace(trimmed[1 : len(trimmed)-1])
 	}
@@ -181,7 +195,10 @@ func prepareEvidenceLines(evidence string) []string {
 	}
 	out := []string{}
 	for _, line := range pythonSplitLines(trimmed) {
-		out = append(out, normalizeCitationText(lineNumberPrefix.ReplaceAllString(line, "")))
+		if stripLineNumbers {
+			line = lineNumberPrefix.ReplaceAllString(line, "")
+		}
+		out = append(out, normalizeCitationText(line))
 	}
 	for len(out) > 0 && out[0] == "" {
 		out = out[1:]
@@ -200,31 +217,38 @@ func prepareEvidenceLines(evidence string) []string {
 // letters, digits and tag punctuation, no whitespace.
 var fenceLanguagePattern = regexp.MustCompile(`^[A-Za-z0-9_+#.-]{1,20}$`)
 
-// stripFenceLanguage drops the language tag from a fenced block whose
-// ```-fences were already removed: in "```go\n<code>\n```" the tag is
-// markdown metadata, not quoted code, and left in place it would become the
-// first evidence line and break the match. Only a lone tag directly before
-// the first newline is dropped; any other first line is quoted code and
-// stays.
-func stripFenceLanguage(evidence string) string {
-	newline := strings.IndexByte(evidence, '\n')
+// stripFenceInfoLine drops the info string of a fenced block whose
+// ```-fences were already removed: in "```go\n<code>\n```" the tag sits on
+// the opening delimiter line, is markdown metadata rather than quoted
+// code, and left in place would become the first evidence line and break
+// the match. The info string is recognized only on that opening delimiter
+// line, parsed before the body is trimmed: an untagged fence whose first
+// body line happens to look like a language tag (for example a bare
+// "continue") is quoted code and stays.
+func stripFenceInfoLine(body string) string {
+	newline := strings.IndexByte(body, '\n')
 	if newline < 0 {
-		return evidence
+		return body
 	}
-	if fenceLanguagePattern.MatchString(strings.TrimSpace(evidence[:newline])) {
-		return evidence[newline+1:]
+	if fenceLanguagePattern.MatchString(strings.TrimSpace(body[:newline])) {
+		return body[newline+1:]
 	}
-	return evidence
+	return body
 }
 
 // lineMatchesEvidence reports whether one normalized source line matches one
 // normalized evidence line: the source contains the quoted fragment, or the
 // quote contains the full source line with at most citationEvidenceSlack
 // extra runes (an evidence much longer than the line is padded fabrication
-// and does not match). [REDACTED] markers in the evidence
-// act as wildcards (see redactedMarker), so a quote of redacted output
-// matches the line that still holds the real secret. An empty source line
-// matches nothing: blank lines carry no quotable code.
+// and does not match). The quote-contains-line direction additionally
+// requires the source line itself to reach minEvidenceRunes: a tiny line
+// such as "}" is contained in any quote that mentions a brace, so without
+// that bound a wrong claimed brace line would verify and incidental short
+// lines would compete with the exact line in the drift search. [REDACTED]
+// markers in the evidence act as wildcards (see redactedMarker), so a
+// quote of redacted output matches the line that still holds the real
+// secret. An empty source line matches nothing: blank lines carry no
+// quotable code.
 func lineMatchesEvidence(source, evidence string) bool {
 	if source == "" || evidence == "" {
 		return false
@@ -232,7 +256,8 @@ func lineMatchesEvidence(source, evidence string) bool {
 	if strings.Contains(source, evidence) {
 		return true
 	}
-	if strings.Contains(evidence, source) && utf8.RuneCountInString(evidence) <= utf8.RuneCountInString(source)+citationEvidenceSlack {
+	if utf8.RuneCountInString(source) >= minEvidenceRunes &&
+		strings.Contains(evidence, source) && utf8.RuneCountInString(evidence) <= utf8.RuneCountInString(source)+citationEvidenceSlack {
 		return true
 	}
 	return redactedSegmentsMatch(source, evidence)
@@ -303,6 +328,45 @@ func redactedSegmentsMatch(source, evidence string) bool {
 	return identified
 }
 
+// redactedFullLineMatch reports whether redacted evidence covers the whole
+// source line: its literal segments appear disjointly and in order, a
+// literal at the start of the evidence is anchored to the start of the
+// line, a literal at the end of the evidence is anchored to the end of the
+// line, and the [REDACTED...] markers in between (and over the unanchored
+// ends) stand for the masked text. Such a quote is the whole line with only
+// its secrets replaced, so it identifies the line as exactly as a full-line
+// quotation and counts as one for strength (see matchCitationAt) even
+// when its literal runs alone fall short of minEvidenceRunes. Evidence
+// with no literal segment — marker-only or whitespace-segment quotes —
+// identifies nothing and never covers a line.
+func redactedFullLineMatch(source, evidence string) bool {
+	if !redactedSegmentPattern.MatchString(evidence) {
+		return false
+	}
+	segments := literalEvidenceSegments(evidence)
+	if len(segments) == 0 {
+		return false
+	}
+	spans := redactedSegmentPattern.FindAllStringIndex(evidence, -1)
+	startsWithMarker := spans[0][0] == 0
+	endsWithMarker := spans[len(spans)-1][1] == len(evidence)
+	pos := 0
+	for _, segment := range segments {
+		index := strings.Index(source[pos:], segment)
+		if index < 0 {
+			return false
+		}
+		pos += index + len(segment)
+	}
+	if !startsWithMarker && !strings.HasPrefix(source, segments[0]) {
+		return false
+	}
+	if !endsWithMarker && pos != len(source) {
+		return false
+	}
+	return true
+}
+
 // evidenceLineMatches reports whether one evidence line matches source line
 // i of a citation source, in either the raw or the masked variant.
 func (s citationSource) evidenceLineMatches(i int, evidence string) bool {
@@ -341,11 +405,26 @@ func (s citationSource) exactFullLine(i int, evidence string) bool {
 	return i < len(s.maskedLines) && evidence == s.maskedLines[i]
 }
 
+// wildcardFullLine reports whether the evidence covers the whole source
+// line i (in either variant) through anchored [REDACTED...] wildcards (see
+// redactedFullLineMatch), qualifying it as a full-line quotation for the
+// strength rule even when its literal runs are short.
+func (s citationSource) wildcardFullLine(i int, evidence string) bool {
+	if i < 0 || i >= len(s.lines) || utf8.RuneCountInString(evidence) < minFullLineRunes {
+		return false
+	}
+	if redactedFullLineMatch(s.lines[i], evidence) {
+		return true
+	}
+	return i < len(s.maskedLines) && redactedFullLineMatch(s.maskedLines[i], evidence)
+}
+
 // matchCitationAt checks the whole evidence against consecutive source lines
 // starting at the 1-based line candidate. It reports whether every evidence
 // line matches its source line and the citation is strong enough: at least
 // minEvidenceRunes of counted text in total, or an exact full-line quotation
-// of a source line of at least minFullLineRunes (see the constants for why).
+// of a source line of at least minFullLineRunes — including a redacted
+// quote whose anchored wildcards cover the whole line (see wildcardFullLine).
 // A blank evidence line matches only a blank source line at that position,
 // and [REDACTED...] markers count toward the strength minimum only against a
 // source line that itself carries a marker (see evidenceStrengthRunes), so
@@ -371,7 +450,7 @@ func matchCitationAt(source citationSource, candidate int, evidenceLines []strin
 			return false
 		}
 		totalRunes += evidenceStrengthRunes(source, index, evidence)
-		if source.exactFullLine(index, evidence) {
+		if source.exactFullLine(index, evidence) || source.wildcardFullLine(index, evidence) {
 			fullLine = true
 		}
 	}
@@ -463,9 +542,22 @@ func verifyFindingCitations(findings []ReviewFinding, contents []ReviewContentIt
 }
 
 // verifyCitationLine verifies one finding against its file's sources and
-// returns the verified (possibly drift-corrected) line.
+// returns the verified (possibly drift-corrected) line. The evidence is
+// tried in two variants: first with each line's leading "123: " prompt
+// prefix preserved — a real code line can begin with that shape, and an
+// exact quote of it must not lose the prefix — and then, as a fallback,
+// with the prefixes stripped, which is what a quote copied from the
+// numbered prompt needs.
 func verifyCitationLine(finding ReviewFinding, sources map[string][]citationSource) (int, bool) {
-	evidenceLines := prepareEvidenceLines(finding.Evidence)
+	if line, ok := verifyEvidenceLines(finding, sources, preparePrefixedEvidenceLines(finding.Evidence)); ok {
+		return line, true
+	}
+	return verifyEvidenceLines(finding, sources, prepareEvidenceLines(finding.Evidence))
+}
+
+// verifyEvidenceLines runs the claimed-line check and drift search for one
+// prepared evidence variant; see verifyFindingCitations for the rules.
+func verifyEvidenceLines(finding ReviewFinding, sources map[string][]citationSource, evidenceLines []string) (int, bool) {
 	if len(evidenceLines) == 0 {
 		return 0, false
 	}
