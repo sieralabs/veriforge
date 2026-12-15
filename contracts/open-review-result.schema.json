@@ -60,6 +60,29 @@
         "citations_dropped": { "type": "integer", "minimum": 0, "description": "Findings removed because their quoted evidence did not match the reviewed code. Omitted when citation verification did not run." }
       },
       "additionalProperties": false
+    },
+    "bug_bank": {
+      "type": "object",
+      "required": ["assisted", "entries"],
+      "properties": {
+        "assisted": { "type": "boolean" },
+        "entries": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["id", "class", "language", "similarity"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "class": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "language": { "type": "string", "enum": ["Go", "Rust", "TypeScript", "Python", "Gno"] },
+              "similarity": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

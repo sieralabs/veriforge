@@ -94,6 +94,7 @@ type openReviewResponse struct {
 	Warnings       []string            `json:"warnings,omitempty"`
 	RateLimit      openRateStatus      `json:"rate_limit"`
 	Coverage       *openReviewCoverage `json:"coverage,omitempty"`
+	BugBank        *BugBankMetadata    `json:"bug_bank,omitempty"`
 }
 
 // openReviewCoverage reports how much of the review input was included for
@@ -199,6 +200,7 @@ type openReviewInput struct {
 	citationsRun      bool
 	citationsVerified int
 	citationsDropped  int
+	bugBank           *BugBankMetadata
 }
 
 type openAPIError struct {
@@ -1538,6 +1540,7 @@ func applyOpenInputMetadata(input *openReviewInput, metadata openReviewJobMetada
 	input.citationsRun = metadata.CitationsRun
 	input.citationsVerified = metadata.CitationsVerified
 	input.citationsDropped = metadata.CitationsDropped
+	input.bugBank = cloneBugBankMetadata(metadata.BugBank)
 }
 
 // applyRecordingCitationFallback restores the persisted citation counts
@@ -1606,12 +1609,16 @@ func openInputFromRecording(record openReviewRecording) openReviewInput {
 		citationsRun:      record.CitationsRun,
 		citationsVerified: record.CitationsVerified,
 		citationsDropped:  record.CitationsDropped,
+		bugBank:           cloneBugBankMetadata(record.BugBank),
 	}
 }
 
 func openResultFromRecording(record openReviewRecording) ReviewResult {
 	result := ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
 	applyCitationResultFields(&result, record.CitationsRun, record.CitationsVerified, record.CitationsDropped)
+	if record.Status == StateCompleted && record.BugBank != nil && record.BugBank.Assisted {
+		result.BugBank = cloneBugBankMetadata(record.BugBank)
+	}
 	return result
 }
 
@@ -1731,6 +1738,14 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 			warnings = append(warnings, warning)
 		}
 	}
+	var bugBank *BugBankMetadata
+	if result.Status == StateCompleted {
+		if result.BugBank != nil && result.BugBank.Assisted {
+			bugBank = cloneBugBankMetadata(result.BugBank)
+		} else if input.bugBank != nil && input.bugBank.Assisted {
+			bugBank = cloneBugBankMetadata(input.bugBank)
+		}
+	}
 	return openReviewResponse{
 		JobID:          result.JobID,
 		Status:         result.Status,
@@ -1747,6 +1762,7 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 		Warnings:       warnings,
 		RateLimit:      rate,
 		Coverage:       coverage,
+		BugBank:        bugBank,
 	}
 }
 

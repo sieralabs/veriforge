@@ -93,6 +93,7 @@ type chunkResult struct {
 	Failed    bool
 	Failure   string
 	Citations citationStats
+	BugBank   *BugBankMetadata
 }
 
 // chunkCoverageSummary reports how completely the chunks covered the diff.

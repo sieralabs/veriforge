@@ -57,6 +57,11 @@ internal networks.
 | `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp; only `1`, `true`, or `yes` (case-insensitive) enable it |
 | `VERIFORGE_EVAL_DATASET_MAX_ENTRIES` | No | `10000` | Cap on recorded eval dataset entries (`0` disables; invalid values fall back to the default; at the cap, further recordings receive 503) |
 | `VERIFORGE_EVAL_COMPARATOR_AUTHORS` | No | `coderabbitai[bot],devin-ai-integration[bot]` | Comma-separated external reviewer bots whose PR comments feed the bug bank |
+| `VERIFORGE_BUGBANK_ENABLED` | No | `false` | Opt-in flag enabling pre-model retrieval from the production bug bank (`1`, `true`, or `yes`, case-insensitive); default `false` injects nothing |
+| `VERIFORGE_BUGBANK_PRODUCTION_DIR` | No | `<VERIFORGE_EVAL_DATASET_DIR>/production` | Directory containing production bug-bank JSON files (`contracts/bug-bank-entry.schema.json`); missing or empty directories safely inject nothing, and measurement/held-out paths or entries are rejected |
+| `VERIFORGE_BUGBANK_MIN_SIMILARITY` | No | `0.25` | Minimum cosine similarity in `(0, 1]` required before a production bug-bank entry is injected; diffs below the floor receive zero injections |
+| `VERIFORGE_BUGBANK_MAX_ENTRIES` | No | `5` | Maximum compressed bug-bank entries injected per review call (clamped to `1..5`, deduplicated by bug class) |
+| `VERIFORGE_BUGBANK_MAX_TOKENS` | No | `450` | Maximum estimated prompt tokens across injected bug-bank entries per review call (clamped to `1..450`) |
 | `VERIFORGE_OPEN_RATE_LIMIT_PER_IP` | No | `30` | Open review submissions admitted per client IP in each window |
 | `VERIFORGE_OPEN_RATE_WINDOW` | No | `1h` | Sliding per-IP open review rate-limit window, e.g. `10m` |
 | `VERIFORGE_RATE_LIMIT_ALLOWLIST` | No | `159.89.197.202,localhost` | Comma-separated IPs/CIDRs (plus the `localhost` token) with unlimited open-review access; invalid entries are ignored. The exemption applies only to direct clients or trusted proxy chains, not to requests carrying untrusted `X-Forwarded-For` headers |
@@ -80,6 +85,8 @@ Valid roles are `owner`, `operator`, `reviewer`, and `service`.
 Missed-finding adjudication and export additionally require a separate identity bound to the `open` tenant and the recorded repository with the `owner` or `operator` role; the staging example above (tenant `staging-tenant`) cannot use the missed-findings page. Provision one alongside it, for example `{"token":"replace-with-a-generated-secret","id":"staging-missed-owner","tenant_id":"open","repository":"org/repo","role":"owner"}`.
 
 Each submitted open review is atomically rewritten as one `open-<job>.json` record containing the PR URL, repository, findings, timestamps, model status and model identifier, and public CodeRabbit review comments when present (with one two-minute retry after an empty fetch). Comparator comments are retained for comparison only: they enter the bug bank only after an owner or operator confirms the candidate and explicitly exports it. In staging the default directory is inside the existing eval-dataset bind mount and must be writable by UID 10001.
+
+Production bug-bank retrieval (`VERIFORGE_BUGBANK_ENABLED=true`) reads ONLY validated `bank: "production"` entries from `VERIFORGE_BUGBANK_PRODUCTION_DIR` (never the eval-dataset root `vb-*.json` fixtures, `open-reviews/`, `missed-findings/`, or any measurement/held-out bank). Entries use a brutally compressed five-field format (`class`, `trigger`, `guard_missing`, `example`, `trap`, ~60–90 tokens each); offline `provenance` is stored on disk and never included in model prompts. In v1, embeddings are computed locally with a zero-dependency deterministic 384-dim signed hashed n-gram TF vector (`HashedNGramEmbedder`, L2-normalized) behind the `bugbank.Embedder` interface — this is not a neural embedding model, and no paid embedding API is called.
 
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
 jobs are retained for 30 minutes after their last update, capped at 10,000

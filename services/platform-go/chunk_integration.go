@@ -1161,12 +1161,17 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 	// aggregator's dedupe were each verified before dedupe, so the counts
 	// describe verification events, not the final deduplicated list.)
 	citations := citationStats{}
+	var chunkBugBanks []*BugBankMetadata
 	for _, result := range results {
 		if !result.Failed {
 			citations.Verified += result.Citations.Verified
 			citations.Dropped += result.Citations.Dropped
+			if result.BugBank != nil {
+				chunkBugBanks = append(chunkBugBanks, result.BugBank)
+			}
 		}
 	}
+	bugBank := mergeBugBankMetadata(chunkBugBanks)
 
 	if err := jobCtx.Err(); err != nil {
 		// Cancellation must fail the job like a single-pass analyze
@@ -1194,7 +1199,7 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 		return analysisOutcome{coverage: &coverage}, errors.New(message)
 	}
 	model := aggregatedChunkModel(executions)
-	return analysisOutcome{findings: findings, modelStatus: aggregatedChunkModelStatus(executions), model: model, coverage: &coverage, citations: citations}, nil
+	return analysisOutcome{findings: findings, modelStatus: aggregatedChunkModelStatus(executions), model: model, coverage: &coverage, citations: citations, bugBank: bugBank}, nil
 }
 
 // analyzeChunk runs one chunk's analyze call and classifies the outcome as
@@ -1223,6 +1228,7 @@ func (w *reviewWorker) analyzeChunk(ctx context.Context, parent ReviewJob, chunk
 	// its counts so the job total reports the drops honestly. A chunk that
 	// failed above discards its findings and its counts together.
 	result.Citations = outcome.citations
+	result.BugBank = cloneBugBankMetadata(outcome.bugBank)
 	result.Findings = remapChunkFindingsToAliases(outcome.findings, chunk, aliases)
 	return result, execution
 }

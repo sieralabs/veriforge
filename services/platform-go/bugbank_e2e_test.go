@@ -1,0 +1,517 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
+)
+
+// All bug-bank fixtures in this E2E test file are TEST-ONLY synthetic entries.
+
+func writeTestOnlyProductionEntry(t *testing.T, dir, filename string, entry bugbank.Entry) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.MarshalIndent(entry, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, filename), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func makeTestOnlyProductionBank(t *testing.T) (string, bugbank.Entry) {
+	t.Helper()
+	prodDir := filepath.Join(t.TempDir(), "production")
+	pr := 109
+	prodEntry := bugbank.Entry{
+		Version:      bugbank.EntryVersion,
+		ID:           "pb-test-e2e-go-traversal",
+		Bank:         bugbank.BankProduction,
+		Language:     "Go",
+		Class:        "path-traversal",
+		Trigger:      "Joining request file path with filepath.Join(baseDir, reqPath) before os.ReadFile",
+		GuardMissing: "filepath.Clean and filepath.Rel prefix check preventing .. traversal escapes",
+		Example:      "target := filepath.Join(baseDir, r.URL.Query().Get(\"file\")); os.ReadFile(target)",
+		Trap:         "Do not flag when filepath.Rel verifies confinement inside baseDir",
+		Provenance: &bugbank.Provenance{
+			Source:        "test-only-e2e",
+			Repository:    "private/secret-provenance-repo",
+			CommitSHA:     "cafebabe0123456789",
+			PRNumber:      &pr,
+			AdjudicatedBy: "secret-adjudicator-handle",
+			Note:          "provenance-must-never-enter-prompt",
+			Tags:          []string{"test-only"},
+		},
+	}
+	writeTestOnlyProductionEntry(t, prodDir, "pb-test-e2e-go-traversal.json", prodEntry)
+
+	// Also drop a measurement / PR #52 held-out file into the same directory to
+	// prove E2E that measurement entries are never loaded or injected.
+	pr52 := 52
+	measEntry := bugbank.Entry{
+		Version:      bugbank.EntryVersion,
+		ID:           "pb-test-e2e-meas-pr52",
+		Bank:         bugbank.BankProduction,
+		Language:     "Go",
+		Class:        "measurement-pr52-sentinel",
+		Trigger:      "measurementSentinelPR52Func calling unsafeMeasurementOp(secretArg)",
+		GuardMissing: "measurementSentinelGuard check before unsafeMeasurementOp",
+		Example:      "measurementSentinelPR52Func(secretArg); unsafeMeasurementOp(secretArg)",
+		Trap:         "Do not flag safe callers",
+		Provenance: &bugbank.Provenance{
+			Source:   "measurement-held-out",
+			PRNumber: &pr52,
+			HeldOut:  true,
+		},
+	}
+	writeTestOnlyProductionEntry(t, prodDir, "pb-test-e2e-meas-pr52.json", measEntry)
+
+	return prodDir, prodEntry
+}
+
+func newCapturingAnalyzeServer(t *testing.T) (*httptest.Server, *[]ReviewJob, *[]string, *sync.Mutex) {
+	t.Helper()
+	var mu sync.Mutex
+	var captured []ReviewJob
+	var rawBodies []string
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var bodyBuf bytes.Buffer
+		_, _ = bodyBuf.ReadFrom(r.Body)
+		raw := bodyBuf.String()
+
+		var job ReviewJob
+		if err := json.Unmarshal([]byte(raw), &job); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		captured = append(captured, job)
+		rawBodies = append(rawBodies, raw)
+		mu.Unlock()
+
+		// Return a citation-verifiable finding referencing line 1 of the first
+		// content item when hints were injected, or empty findings otherwise.
+		findings := []ReviewFinding{}
+		if len(job.Contents) > 0 && len(job.BugBankHints) > 0 {
+			firstLine := strings.Split(job.Contents[0].Content, "\n")[0]
+			findings = append(findings, ReviewFinding{
+				Severity:  "high",
+				File:      job.Contents[0].Path,
+				Line:      1,
+				Title:     "Potential " + job.BugBankHints[0].Class,
+				Evidence:  strings.TrimSpace(firstLine),
+				Validated: false,
+			})
+		}
+
+		resp := map[string]any{
+			"job_id":       job.JobID,
+			"status":       "completed",
+			"findings":     findings,
+			"model_status": "reviewed",
+			"model":        "fake-test-model",
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(resp)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &captured, &rawBodies, &mu
+}
+
+func TestBugBankE2E_InjectFlagUnrelatedAndMeasurementExclusion(t *testing.T) {
+	prodDir, prodEntry := makeTestOnlyProductionBank(t)
+	aiServer, captured, rawBodies, mu := newCapturingAnalyzeServer(t)
+
+	entries, _, err := bugbank.LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	retriever := bugbank.NewRetriever(bugbank.NewHashedNGramEmbedder(), entries, bugbank.DefaultMinSimilarity, bugbank.MaxInjectedEntries, bugbank.MaxInjectedTokens)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newWorkerTestWorker(o, aiServer.URL)
+	w.bugBank = retriever
+
+	// --- Case 1: Diff matching known production bank pattern ---
+	matchingJob := ReviewJob{
+		JobID:      "job-bugbank-match",
+		Repository: "org/repo",
+		CommitSHA:  "1111111abcdef",
+		Mode:       "review",
+		Files:      []string{"pkg/files.go"},
+		Contents: ReviewContents{{
+			Path: "pkg/files.go",
+			Content: `target := filepath.Join(baseDir, r.URL.Query().Get("file"))
+data, err := os.ReadFile(target)
+if err != nil { return err }`,
+		}},
+	}
+	if _, _, err := o.Submit(matchingJob, "k-match"); err != nil {
+		t.Fatalf("Submit match failed: %v", err)
+	}
+	if !w.processOnce(context.Background()) {
+		t.Fatal("worker did not claim matching job")
+	}
+
+	resMatch, ok := o.Get(matchingJob.JobID)
+	if !ok || resMatch.Status != StateCompleted {
+		t.Fatalf("matching job status = %+v, ok=%v", resMatch, ok)
+	}
+	if resMatch.BugBank == nil || !resMatch.BugBank.Assisted || len(resMatch.BugBank.Entries) != 1 {
+		t.Fatalf("expected bank-assisted metadata with 1 entry, got %+v", resMatch.BugBank)
+	}
+	gotEntry := resMatch.BugBank.Entries[0]
+	if gotEntry.ID != prodEntry.ID || gotEntry.Class != prodEntry.Class || gotEntry.Language != "Go" || gotEntry.Similarity < bugbank.DefaultMinSimilarity {
+		t.Fatalf("unexpected bug_bank trace entry: %+v", gotEntry)
+	}
+
+	// Verify exact forwarded AI payload: compressed hint present, provenance ABSENT.
+	mu.Lock()
+	if len(*captured) != 1 {
+		mu.Unlock()
+		t.Fatalf("captured %d AI calls, want 1", len(*captured))
+	}
+	sentMatch := (*captured)[0]
+	rawMatch := (*rawBodies)[0]
+	mu.Unlock()
+
+	if len(sentMatch.BugBankHints) != 1 {
+		t.Fatalf("expected 1 injected hint in AI request, got %d", len(sentMatch.BugBankHints))
+	}
+	if sentMatch.BugBankHints[0].Class != prodEntry.Class {
+		t.Fatalf("hint class = %q, want %q", sentMatch.BugBankHints[0].Class, prodEntry.Class)
+	}
+	for _, forbidden := range []string{
+		"secret-provenance-repo",
+		"cafebabe0123456789",
+		"secret-adjudicator-handle",
+		"provenance-must-never-enter-prompt",
+		prodEntry.ID,
+	} {
+		if strings.Contains(rawMatch, forbidden) {
+			t.Fatalf("provenance/id %q leaked into AI request body: %s", forbidden, rawMatch)
+		}
+	}
+
+	// --- Case 2: Unrelated diff injects NOTHING ---
+	unrelatedJob := ReviewJob{
+		JobID:      "job-bugbank-unrelated",
+		Repository: "org/repo",
+		CommitSHA:  "2222222abcdef",
+		Mode:       "review",
+		Files:      []string{"math/fib.go"},
+		Contents: ReviewContents{{
+			Path:    "math/fib.go",
+			Content: "func fib(n int) int {\n\tif n <= 1 { return n }\n\treturn fib(n-1) + fib(n-2)\n}",
+		}},
+	}
+	if _, _, err := o.Submit(unrelatedJob, "k-unrelated"); err != nil {
+		t.Fatalf("Submit unrelated failed: %v", err)
+	}
+	if !w.processOnce(context.Background()) {
+		t.Fatal("worker did not claim unrelated job")
+	}
+
+	resUnrel, ok := o.Get(unrelatedJob.JobID)
+	if !ok || resUnrel.Status != StateCompleted {
+		t.Fatalf("unrelated job status = %+v, ok=%v", resUnrel, ok)
+	}
+	if resUnrel.BugBank != nil {
+		t.Fatalf("unrelated diff must not carry bug_bank metadata, got %+v", resUnrel.BugBank)
+	}
+	mu.Lock()
+	sentUnrel := (*captured)[1]
+	rawUnrel := (*rawBodies)[1]
+	mu.Unlock()
+	if len(sentUnrel.BugBankHints) != 0 || strings.Contains(rawUnrel, "bug_bank_hints") {
+		t.Fatalf("unrelated diff injected hints into AI request: %s", rawUnrel)
+	}
+
+	// --- Case 3: Measurement / PR #52 pattern NEVER injected ---
+	measJob := ReviewJob{
+		JobID:      "job-bugbank-measurement",
+		Repository: "org/repo",
+		CommitSHA:  "3333333abcdef",
+		Mode:       "review",
+		Files:      []string{"pkg/meas.go"},
+		Contents: ReviewContents{{
+			Path:    "pkg/meas.go",
+			Content: "func run(secretArg string) {\n\tmeasurementSentinelPR52Func(secretArg)\n\tunsafeMeasurementOp(secretArg)\n}",
+		}},
+	}
+	if _, _, err := o.Submit(measJob, "k-meas"); err != nil {
+		t.Fatalf("Submit measurement job failed: %v", err)
+	}
+	if !w.processOnce(context.Background()) {
+		t.Fatal("worker did not claim measurement job")
+	}
+
+	resMeas, ok := o.Get(measJob.JobID)
+	if !ok || resMeas.Status != StateCompleted {
+		t.Fatalf("measurement job status = %+v, ok=%v", resMeas, ok)
+	}
+	if resMeas.BugBank != nil {
+		t.Fatalf("measurement entry must NEVER be injected, got %+v", resMeas.BugBank)
+	}
+	mu.Lock()
+	sentMeas := (*captured)[2]
+	rawMeas := (*rawBodies)[2]
+	mu.Unlock()
+	if len(sentMeas.BugBankHints) != 0 || strings.Contains(rawMeas, "measurement-pr52-sentinel") {
+		t.Fatalf("measurement entry leaked into AI request: %s", rawMeas)
+	}
+}
+
+func TestBugBankE2E_FlagDefaultSafeAndClientSpoofRejected(t *testing.T) {
+	prodDir, _ := makeTestOnlyProductionBank(t)
+	aiServer, captured, _, mu := newCapturingAnalyzeServer(t)
+
+	// Point env at populated production dir, but leave VERIFORGE_BUGBANK_ENABLED unset.
+	t.Setenv("VERIFORGE_BUGBANK_ENABLED", "")
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", prodDir)
+	t.Setenv("VERIFORGE_AI_ANALYZE_URL", aiServer.URL)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newReviewWorkerFromEnv(o)
+	if w.bugBank != nil {
+		t.Fatalf("expected bugBank retriever to be nil when VERIFORGE_BUGBANK_ENABLED is unset")
+	}
+
+	job := ReviewJob{
+		JobID:      "job-flag-off",
+		Repository: "org/repo",
+		CommitSHA:  "4444444abcdef",
+		Mode:       "review",
+		Files:      []string{"pkg/files.go"},
+		Contents: ReviewContents{{
+			Path:    "pkg/files.go",
+			Content: `target := filepath.Join(baseDir, r.URL.Query().Get("file")); os.ReadFile(target)`,
+		}},
+	}
+	if _, _, err := o.Submit(job, "k-flag-off"); err != nil {
+		t.Fatal(err)
+	}
+	w.processOnce(context.Background())
+
+	res, _ := o.Get(job.JobID)
+	if res.BugBank != nil {
+		t.Fatalf("flag-off run must not set bug_bank metadata: %+v", res.BugBank)
+	}
+	mu.Lock()
+	if len(*captured) != 1 || len((*captured)[0].BugBankHints) != 0 {
+		mu.Unlock()
+		t.Fatalf("flag-off run must not inject hints")
+	}
+	mu.Unlock()
+
+	// External HTTP callers on POST /v1/reviews cannot spoof bug_bank_hints.
+	handler := newHandler()
+	spoofPayload := `{
+		"job_id": "job-spoof-1",
+		"repository": "org/repo",
+		"commit_sha": "5555555abcdef",
+		"mode": "review",
+		"bug_bank_hints": [{
+			"class": "spoof",
+			"trigger": "t",
+			"guard_missing": "g",
+			"example": "e",
+			"trap": "x"
+		}]
+	}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(spoofPayload))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST /v1/reviews with client bug_bank_hints status = %d, want 400; body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestBugBankE2E_OpenReviewMetadataFlagged(t *testing.T) {
+	prodDir, prodEntry := makeTestOnlyProductionBank(t)
+	aiServer, _, _, _ := newCapturingAnalyzeServer(t)
+
+	entries, _, err := bugbank.LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newWorkerTestWorker(o, aiServer.URL)
+	w.bugBank = bugbank.NewRetriever(bugbank.NewHashedNGramEmbedder(), entries, bugbank.DefaultMinSimilarity, bugbank.MaxInjectedEntries, bugbank.MaxInjectedTokens)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		ticker := time.NewTicker(10 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				w.processOnce(ctx)
+			}
+		}
+	}()
+
+	recDir := filepath.Join(t.TempDir(), "open-reviews")
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recDir)
+	auth, err := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{
+		Token:     "tok",
+		Principal: Principal{ID: "u", TenantID: "t", Repository: "org/repo", Role: RoleOwner},
+	}}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandlerWithOrchestrator(o, auth)
+
+	diff := `diff --git a/pkg/files.go b/pkg/files.go
+new file mode 100644
+--- /dev/null
++++ b/pkg/files.go
+@@ -0,0 +1,4 @@
++package files
++func read(baseDir string, r *http.Request) ([]byte, error) {
++	target := filepath.Join(baseDir, r.URL.Query().Get("file"))
++	return os.ReadFile(target)
++}
+`
+	body, _ := json.Marshal(map[string]any{"diff": diff, "wait": true, "wait_seconds": 10})
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "127.0.0.1:12345"
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /v1/open/reviews status = %d, want 200; body=%s", rec.Code, rec.Body.String())
+	}
+	var resp openReviewResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode open review response: %v", err)
+	}
+	if resp.Status != StateCompleted {
+		t.Fatalf("open review status = %q, want completed", resp.Status)
+	}
+	if resp.BugBank == nil || !resp.BugBank.Assisted || len(resp.BugBank.Entries) != 1 || resp.BugBank.Entries[0].ID != prodEntry.ID {
+		t.Fatalf("open review missing expected bug_bank metadata: %+v", resp.BugBank)
+	}
+
+	// Wait for the async terminal recording to settle so both recording
+	// persistence of bug_bank is verified and t.TempDir cleanup never races.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		raw, err := os.ReadFile(filepath.Join(recDir, resp.JobID+".json"))
+		if err == nil {
+			var archived openReviewRecording
+			if json.Unmarshal(raw, &archived) == nil && archived.Status == StateCompleted && archived.ComparatorFetch.Status == comparatorFetchNotApplicable {
+				if archived.BugBank == nil || !archived.BugBank.Assisted || len(archived.BugBank.Entries) != 1 || archived.BugBank.Entries[0].ID != prodEntry.ID {
+					t.Fatalf("archived open recording bug_bank = %+v, want [%s]", archived.BugBank, prodEntry.ID)
+				}
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for open review recording %s", resp.JobID)
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+}
+
+func TestBugBankE2E_ChunkedAggregationAndPersistence(t *testing.T) {
+	prodDir, prodEntry := makeTestOnlyProductionBank(t)
+	aiServer, captured, _, mu := newCapturingAnalyzeServer(t)
+
+	entries, _, err := bugbank.LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, statePath, PersistenceOptions{MaxJobs: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newWorkerTestWorker(o, aiServer.URL)
+	w.bugBank = bugbank.NewRetriever(bugbank.NewHashedNGramEmbedder(), entries, bugbank.DefaultMinSimilarity, bugbank.MaxInjectedEntries, bugbank.MaxInjectedTokens)
+
+	// Build a two-file job that exceeds single-pass total cap (400k runes) so
+	// analyzeChunked splits it into 2 chunks: chunk 0 matches the production
+	// path-traversal pattern; chunk 1 is unrelated padding.
+	padLine := "// filler comment line for chunk splitting 0123456789abcdef0123456789abcdef\n"
+	pad := strings.Repeat(padLine, 3500) // ~262k runes > 200k per file? keep under 200k per file -> 2500*75 = 187,500
+	pad = strings.Repeat(padLine, 2500)
+	matchContent := "package files\nfunc read(baseDir string, r *http.Request) ([]byte, error) {\n\ttarget := filepath.Join(baseDir, r.URL.Query().Get(\"file\"))\n\treturn os.ReadFile(target)\n}\n" + pad
+	unrelContent := "package mathx\nfunc add(a, b int) int { return a + b }\n" + pad
+	extraContent := "package mathy\nfunc sub(a, b int) int { return a - b }\n" + pad
+
+	job := ReviewJob{
+		JobID:      "job-bugbank-chunked",
+		Repository: "org/repo",
+		CommitSHA:  "6666666abcdef",
+		Mode:       "review",
+		Files:      []string{"pkg/files.go", "pkg/mathx.go", "pkg/mathy.go"},
+		Contents: ReviewContents{
+			{Path: "pkg/files.go", Content: matchContent},
+			{Path: "pkg/mathx.go", Content: unrelContent},
+			{Path: "pkg/mathy.go", Content: extraContent},
+		},
+	}
+	if _, _, err := o.Submit(job, "k-chunked"); err != nil {
+		t.Fatalf("Submit chunked failed: %v", err)
+	}
+	if !w.processOnce(context.Background()) {
+		t.Fatal("worker did not claim chunked job")
+	}
+
+	res, ok := o.Get(job.JobID)
+	if !ok || res.Status != StateCompleted {
+		t.Fatalf("chunked job status = %+v, ok=%v", res, ok)
+	}
+	if res.BugBank == nil || !res.BugBank.Assisted || len(res.BugBank.Entries) != 1 || res.BugBank.Entries[0].ID != prodEntry.ID {
+		t.Fatalf("chunked job bug_bank = %+v, want [%s]", res.BugBank, prodEntry.ID)
+	}
+
+	// Verify chunked calls happened (>1 AI call) and only the matching chunk got hints.
+	mu.Lock()
+	calls := len(*captured)
+	hintedCalls := 0
+	for _, c := range *captured {
+		if len(c.BugBankHints) > 0 {
+			hintedCalls++
+		}
+	}
+	mu.Unlock()
+	if calls < 2 {
+		t.Fatalf("expected >=2 chunked AI calls, got %d", calls)
+	}
+	if hintedCalls != 1 {
+		t.Fatalf("expected exactly 1 chunk call to receive hints, got %d of %d", hintedCalls, calls)
+	}
+
+	// Reload persisted orchestrator from disk and confirm bug_bank metadata survives restart.
+	reloaded, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 1}, statePath, PersistenceOptions{MaxJobs: 10})
+	if err != nil {
+		t.Fatalf("reload orchestrator: %v", err)
+	}
+	resReloaded, ok := reloaded.Get(job.JobID)
+	if !ok || resReloaded.BugBank == nil || !resReloaded.BugBank.Assisted || len(resReloaded.BugBank.Entries) != 1 || resReloaded.BugBank.Entries[0].ID != prodEntry.ID {
+		t.Fatalf("reloaded bug_bank metadata = %+v, want [%s]", resReloaded.BugBank, prodEntry.ID)
+	}
+}

@@ -117,6 +117,9 @@ type openReviewRecording struct {
 	CitationsRun      bool `json:"citations_run,omitempty"`
 	CitationsVerified int  `json:"citations_verified,omitempty"`
 	CitationsDropped  int  `json:"citations_dropped,omitempty"`
+	// BugBank persists the bank-assisted tracing metadata when production
+	// bug-bank hints were injected before the model call.
+	BugBank *BugBankMetadata `json:"bug_bank,omitempty"`
 	// UnmappableFindings records the indexes into Findings whose line the
 	// chunk remapper could not map to an original-file line (see
 	// ReviewFinding.lineUnmappable, which is unexported and never
@@ -1593,6 +1596,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			record.CitationsRun = admitted.CitationsRun
 			record.CitationsVerified = admitted.CitationsVerified
 			record.CitationsDropped = admitted.CitationsDropped
+			record.BugBank = cloneBugBankMetadata(admitted.BugBank)
 		} else if legacyAdmission {
 			record.Truncated = legacyTruncated
 			record.Warnings = legacyWarnings

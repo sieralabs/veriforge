@@ -8,7 +8,7 @@ from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from server import Handler, MAX_BODY_BYTES, RequestTimeoutHTTPServer, validate_review_job
+from server import Handler, InvalidReviewJob, MAX_BODY_BYTES, RequestTimeoutHTTPServer, validate_review_job
 
 
 VALID_JOB = {
@@ -16,6 +16,14 @@ VALID_JOB = {
     "repository": "org/repo",
     "commit_sha": "abcdef1234567",
     "mode": "review",
+}
+
+VALID_HINT = {
+    "class": "unchecked-close-error",
+    "trigger": "deferred f.Close() after writes",
+    "guard_missing": "check and return f.Close() error",
+    "example": "defer f.Close() in writeFile",
+    "trap": "read-only file close does not drop data",
 }
 
 
@@ -61,6 +69,58 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_review_job({**VALID_JOB, "files": ["ok.py", 7]})
         self.assertEqual(len(validate_review_job({**VALID_JOB, "files": ["a"] * 1001})["files"]), 1001)
+
+    def test_bug_bank_hints_valid_cases_are_accepted(self):
+        self.assertNotIn("bug_bank_hints", validate_review_job(VALID_JOB))
+        empty = validate_review_job({**VALID_JOB, "bug_bank_hints": []})
+        self.assertEqual(empty["bug_bank_hints"], [])
+        five = validate_review_job({**VALID_JOB, "bug_bank_hints": [VALID_HINT] * 5})
+        self.assertEqual(len(five["bug_bank_hints"]), 5)
+        self.assertEqual(five["bug_bank_hints"][0], VALID_HINT)
+        # Exactly 3000 total characters across 5 hints (600 chars per hint).
+        at_total_cap = {
+            "class": "c" * 120,
+            "trigger": "t" * 120,
+            "guard_missing": "g" * 120,
+            "example": "e" * 120,
+            "trap": "p" * 120,
+        }
+        validated = validate_review_job({**VALID_JOB, "bug_bank_hints": [at_total_cap] * 5})
+        self.assertEqual(len(validated["bug_bank_hints"]), 5)
+
+    def test_bug_bank_hints_invalid_cases_are_rejected(self):
+        at_total_cap = {
+            "class": "c" * 120,
+            "trigger": "t" * 120,
+            "guard_missing": "g" * 120,
+            "example": "e" * 120,
+            "trap": "p" * 120,
+        }
+        over_total_cap = {**at_total_cap, "trap": "p" * 121}
+        invalid_cases = [
+            None,
+            "not-a-list",
+            {},
+            [VALID_HINT] * 6,
+            ["not-a-dict"],
+            [{**VALID_HINT, "provenance": {"repository": "org/repo"}}],
+            [{**VALID_HINT, "id": "pb-01"}],
+            [{**VALID_HINT, "extra": "nope"}],
+            [{k: v for k, v in VALID_HINT.items() if k != "trap"}],
+            [{**VALID_HINT, "class": ""}],
+            [{**VALID_HINT, "trigger": "   \t\n  "}],
+            [{**VALID_HINT, "class": 123}],
+            [{**VALID_HINT, "class": "c" * 121}],
+            [{**VALID_HINT, "trigger": "t" * 241}],
+            [{**VALID_HINT, "guard_missing": "g" * 241}],
+            [{**VALID_HINT, "example": "e" * 241}],
+            [{**VALID_HINT, "trap": "p" * 241}],
+            [at_total_cap, at_total_cap, at_total_cap, at_total_cap, over_total_cap],
+        ]
+        for hints in invalid_cases:
+            with self.subTest(hints=hints):
+                with self.assertRaisesRegex(InvalidReviewJob, "invalid bug_bank_hints"):
+                    validate_review_job({**VALID_JOB, "bug_bank_hints": hints})
 
 
 class HTTPTests(unittest.TestCase):
@@ -525,6 +585,27 @@ class HTTPTests(unittest.TestCase):
         status, payload = self.request("POST", "/v1/unknown", b"{}", {"Content-Length": "2"})
         self.assertEqual(status, 404)
         self.assertEqual(payload, {"error": "not found"})
+
+    def test_analyze_accepts_valid_bug_bank_hints_and_rejects_provenance(self):
+        valid_body = json.dumps({**VALID_JOB, "bug_bank_hints": [VALID_HINT]}).encode()
+        status, payload = self.request(
+            "POST", "/v1/analyze", valid_body, {"Content-Length": str(len(valid_body))}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["status"], "completed")
+
+        bad_body = json.dumps(
+            {**VALID_JOB, "bug_bank_hints": [{**VALID_HINT, "provenance": {"source": "audit"}}]}
+        ).encode()
+        provider_calls = []
+        with mock.patch("server.PIPELINE") as pipeline:
+            pipeline.run.side_effect = lambda j: provider_calls.append(j)
+            status, payload = self.request(
+                "POST", "/v1/analyze", bad_body, {"Content-Length": str(len(bad_body))}
+            )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload, {"error": "invalid review job"})
+        self.assertEqual(provider_calls, [])
 
     def test_absolute_form_target_is_not_routed_to_analysis(self):
         body = json.dumps(VALID_JOB).encode()
