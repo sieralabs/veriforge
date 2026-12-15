@@ -78,19 +78,20 @@ func (p RetryPolicy) normalize() RetryPolicy {
 func (p RetryPolicy) CanRetry(attempts int) bool { return attempts < p.normalize().MaxAttempts }
 
 type ReviewJob struct {
-	JobID        string         `json:"job_id"`
-	Repository   string         `json:"repository"`
-	PullRequest  *int           `json:"pull_request,omitempty"`
-	CommitSHA    string         `json:"commit_sha"`
-	Mode         string         `json:"mode"`
-	Files        []string       `json:"files,omitempty"`
-	Contents     ReviewContents `json:"contents,omitempty"`
-	BugBankHints []BugBankHint  `json:"bug_bank_hints,omitempty"`
-	contentKind  bugbank.ContentKind
-	admissionID  uint64
-	openInput    *openReviewJobMetadata
-	submittedAt  time.Time
-	completedAt  time.Time
+	JobID                string         `json:"job_id"`
+	Repository           string         `json:"repository"`
+	PullRequest          *int           `json:"pull_request,omitempty"`
+	CommitSHA            string         `json:"commit_sha"`
+	Mode                 string         `json:"mode"`
+	Files                []string       `json:"files,omitempty"`
+	Contents             ReviewContents `json:"contents,omitempty"`
+	BugBankHints         []BugBankHint  `json:"bug_bank_hints,omitempty"`
+	contentKind          bugbank.ContentKind
+	contentOriginalPaths []string
+	admissionID          uint64
+	openInput            *openReviewJobMetadata
+	submittedAt          time.Time
+	completedAt          time.Time
 }
 
 // ReviewContents carries source excerpts with a review job. Its decoder

@@ -134,14 +134,17 @@ func chunkSubJob(parent ReviewJob, chunk reviewChunk, chunkIndex int, aliases []
 	}
 	seen := make(map[string]bool, len(chunk.Contents))
 	contents := make([]ReviewContentItem, len(chunk.Contents))
+	originalPaths := make([]string, len(chunk.Contents))
 	for i, item := range chunk.Contents {
 		contents[i] = ReviewContentItem{Path: aliases[i], Content: item.Content}
+		originalPaths[i] = item.Path
 		if !seen[item.Path] {
 			seen[item.Path] = true
 			sub.Files = append(sub.Files, item.Path)
 		}
 	}
 	sub.Contents = contents
+	sub.contentOriginalPaths = originalPaths
 	return sub
 }
 

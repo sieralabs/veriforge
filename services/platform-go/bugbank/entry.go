@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -265,6 +266,10 @@ func validateCompressedField(name, value string, maxChars int) error {
 	return nil
 }
 
+func isPromptWhitespace(r rune) bool {
+	return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
+}
+
 func collapseWhitespace(s string) string {
-	return strings.Join(strings.Fields(strings.TrimSpace(s)), " ")
+	return strings.Join(strings.FieldsFunc(s, isPromptWhitespace), " ")
 }

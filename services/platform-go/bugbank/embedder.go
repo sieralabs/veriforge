@@ -19,6 +19,7 @@ package bugbank
 import (
 	"hash/fnv"
 	"math"
+	"sort"
 	"strings"
 	"unicode"
 )
@@ -120,8 +121,15 @@ func (*HashedNGramEmbedder) Embed(text string) []float32 {
 		}
 	}
 
+	features := make([]string, 0, len(counts))
+	for feature := range counts {
+		features = append(features, feature)
+	}
+	sort.Strings(features)
+
 	var accum [EmbeddingDim]float64
-	for feature, f := range counts {
+	for _, feature := range features {
+		f := counts[feature]
 		tf := 1.0 + math.Log(float64(f.count))
 		bucket, sign := signedFeatureHash(feature)
 		accum[bucket] += sign * tf * f.weight

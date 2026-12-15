@@ -453,7 +453,7 @@ func TestConfigFromEnvDefaultsSafe(t *testing.T) {
 		t.Fatalf("ProductionDir = %q, want .../production", cfg.ProductionDir)
 	}
 
-	// Enabled + custom bounds clamped safely.
+	// Enabled + valid custom bounds are accepted; out-of-range values fall back to defaults.
 	env := map[string]string{
 		"VERIFORGE_BUGBANK_ENABLED":        "true",
 		"VERIFORGE_BUGBANK_PRODUCTION_DIR": "/custom/prod",
@@ -464,6 +464,31 @@ func TestConfigFromEnvDefaultsSafe(t *testing.T) {
 	cfg2 := ConfigFromEnv(func(k string) string { return env[k] })
 	if !cfg2.Enabled || cfg2.ProductionDir != "/custom/prod" || cfg2.MinSimilarity != 0.35 || cfg2.MaxEntries != 3 || cfg2.MaxTokens != 300 {
 		t.Fatalf("unexpected custom config: %+v", cfg2)
+	}
+
+	// Out-of-range values for MAX_ENTRIES and MAX_TOKENS fall back to defaults
+	// (5 and 450), not clamped to 1.
+	for _, raw := range []string{"0", "-1", "6", "999"} {
+		badEntriesCfg := ConfigFromEnv(func(k string) string {
+			if k == "VERIFORGE_BUGBANK_MAX_ENTRIES" {
+				return raw
+			}
+			return ""
+		})
+		if badEntriesCfg.MaxEntries != MaxInjectedEntries {
+			t.Fatalf("VERIFORGE_BUGBANK_MAX_ENTRIES=%q: got MaxEntries=%d, want default %d", raw, badEntriesCfg.MaxEntries, MaxInjectedEntries)
+		}
+	}
+	for _, raw := range []string{"0", "-1", "451", "999"} {
+		badTokensCfg := ConfigFromEnv(func(k string) string {
+			if k == "VERIFORGE_BUGBANK_MAX_TOKENS" {
+				return raw
+			}
+			return ""
+		})
+		if badTokensCfg.MaxTokens != MaxInjectedTokens {
+			t.Fatalf("VERIFORGE_BUGBANK_MAX_TOKENS=%q: got MaxTokens=%d, want default %d", raw, badTokensCfg.MaxTokens, MaxInjectedTokens)
+		}
 	}
 }
 
@@ -805,6 +830,329 @@ index 1234567..89abcdef 100644
 		}
 		if !strings.Contains(diffChunks[0], "computeFibonacci") || !strings.Contains(diffChunks[0], "@@ not a hunk header") || !strings.Contains(diffChunks[0], "++ added comment") {
 			t.Fatalf("kind=%q: expected added lines in chunk: %q", kind, diffChunks[0])
+		}
+	}
+}
+
+func TestHashedNGramEmbedderBitExactDeterminism(t *testing.T) {
+	emb := NewHashedNGramEmbedder()
+	inputs := []string{
+		"kxbav jcfuy qaentl kiye",
+		"target := filepath.Join(baseDir, r.URL.Query().Get(\"file\")); os.ReadFile(target) // alpha beta gamma delta",
+	}
+	for _, input := range inputs {
+		baseline := emb.Embed(input)
+		if isZeroVector(baseline) {
+			t.Fatalf("input %q produced unexpected zero vector", input)
+		}
+		for iter := 0; iter < 200; iter++ {
+			got := emb.Embed(input)
+			if len(got) != len(baseline) {
+				t.Fatalf("input %q iter %d: len=%d, want %d", input, iter, len(got), len(baseline))
+			}
+			for i := range baseline {
+				if math.Float32bits(got[i]) != math.Float32bits(baseline[i]) {
+					t.Fatalf("input %q iter %d index %d: non-deterministic bits 0x%08x (%v) != 0x%08x (%v)",
+						input, iter, i, math.Float32bits(got[i]), got[i], math.Float32bits(baseline[i]), baseline[i])
+				}
+			}
+		}
+	}
+}
+
+func TestPromptWhitespaceControlSeparatorsRejectedAndCollapsed(t *testing.T) {
+	blankValues := []string{
+		"\x1c",
+		"\x1d",
+		"\x1e",
+		"\x1f",
+		" \x1c\t\x1f ",
+	}
+	setters := []struct {
+		name string
+		set  func(*Entry, string)
+	}{
+		{name: "class", set: func(e *Entry, v string) { e.Class = v }},
+		{name: "trigger", set: func(e *Entry, v string) { e.Trigger = v }},
+		{name: "guard_missing", set: func(e *Entry, v string) { e.GuardMissing = v }},
+		{name: "example", set: func(e *Entry, v string) { e.Example = v }},
+		{name: "trap", set: func(e *Entry, v string) { e.Trap = v }},
+	}
+
+	prodDir := filepath.Join(t.TempDir(), "production")
+	if err := os.MkdirAll(prodDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var invalidEntries []Entry
+	fileIdx := 0
+	for _, setter := range setters {
+		for _, val := range blankValues {
+			e := testOnlyGoPathTraversalEntry()
+			e.ID = fmt.Sprintf("pb-test-ws-%s-%d", strings.ReplaceAll(setter.name, "_", "-"), fileIdx)
+			setter.set(&e, val)
+
+			if err := e.Validate(); err == nil {
+				t.Fatalf("field %s=%q: Validate() = nil, want error", setter.name, val)
+			}
+
+			b, err := json.Marshal(e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(prodDir, fmt.Sprintf("invalid-%02d.json", fileIdx)), b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			invalidEntries = append(invalidEntries, e)
+			fileIdx++
+		}
+	}
+
+	loaded, skips, err := LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	if len(loaded) != 0 {
+		t.Fatalf("LoadProductionDir loaded %d separator-only entries, want 0", len(loaded))
+	}
+	if len(skips) != len(invalidEntries) {
+		t.Fatalf("LoadProductionDir skips = %d, want %d", len(skips), len(invalidEntries))
+	}
+
+	r := NewRetriever(NewHashedNGramEmbedder(), invalidEntries, 0.01, MaxInjectedEntries, MaxInjectedTokens)
+	if r.EntryCount() != 0 {
+		t.Fatalf("NewRetriever EntryCount() = %d, want 0 for separator-only entries", r.EntryCount())
+	}
+
+	// Embedded ASCII control separators (U+001C..U+001F) collapse to ASCII space in ToPromptHint().
+	embedded := testOnlyGoPathTraversalEntry()
+	embedded.Class = "foo\x1cbar"
+	embedded.Trigger = "alpha\x1dbeta"
+	embedded.GuardMissing = "gamma\x1edelta"
+	embedded.Example = "eps\x1fzeta"
+	embedded.Trap = "one\x1c\x1d\x1e\x1ftwo"
+	if err := embedded.Validate(); err != nil {
+		t.Fatalf("embedded separators entry Validate() unexpected error: %v", err)
+	}
+	hint := embedded.ToPromptHint()
+	if hint.Class != "foo bar" ||
+		hint.Trigger != "alpha beta" ||
+		hint.GuardMissing != "gamma delta" ||
+		hint.Example != "eps zeta" ||
+		hint.Trap != "one two" {
+		t.Fatalf("ToPromptHint() did not collapse embedded separators: %+v", hint)
+	}
+	formatted := hint.FormatCompressed()
+	for _, sep := range []string{"\x1c", "\x1d", "\x1e", "\x1f"} {
+		if strings.Contains(formatted, sep) {
+			t.Fatalf("FormatCompressed() leaked raw separator %q: %q", sep, formatted)
+		}
+	}
+
+	// Dedupe uses normalized hint class so embedded control separators match space-separated class.
+	dupSep := testOnlyGoPathTraversalEntry()
+	dupSep.ID = "pb-test-go-traversal-sep"
+	dupSep.Class = "path\x1ctraversal"
+	dupSpace := testOnlyGoPathTraversalEntry()
+	dupSpace.ID = "pb-test-go-traversal-space"
+	dupSpace.Class = "Path Traversal"
+	dupSpace.Example = "filepath.Join(root, userInput)"
+
+	rDedupe := NewRetriever(NewHashedNGramEmbedder(), []Entry{dupSep, dupSpace}, 0.10, MaxInjectedEntries, MaxInjectedTokens)
+	resDedupe := rDedupe.Retrieve([]QueryItem{{
+		Path:    "pkg/serve.go",
+		Content: `target := filepath.Join(baseDir, r.URL.Query().Get("file")); os.ReadFile(target)`,
+	}})
+	if len(resDedupe.Entries) != 1 {
+		t.Fatalf("expected 1 deduplicated entry across control-separator and space classes, got %d: %+v", len(resDedupe.Entries), resDedupe.Entries)
+	}
+	if resDedupe.Entries[0].Class != "path traversal" && resDedupe.Entries[0].Class != "Path Traversal" {
+		t.Fatalf("unexpected normalized class %q", resDedupe.Entries[0].Class)
+	}
+}
+
+func TestLanguageFromPathStripsOnlyGeneratedChunkSuffix(t *testing.T) {
+	cases := []struct {
+		path     string
+		wantLang string
+		wantOK   bool
+	}{
+		{path: "src/#chunk-tools/main.go", wantLang: "Go", wantOK: true},
+		{path: "src/#chunk0-seg0-L1-50/main.go", wantLang: "Go", wantOK: true},
+		{path: "pkg/files.go#chunk0-seg0-L1-50", wantLang: "Go", wantOK: true},
+		{path: "pkg/files.go-dup2#chunk0-seg0-L1-50", wantLang: "Go", wantOK: true},
+		{path: "pkg/files.ts#chunk1-seg2-L10-90", wantLang: "TypeScript", wantOK: true},
+	}
+	for _, tc := range cases {
+		lang, ok := LanguageFromPath(tc.path)
+		if lang != tc.wantLang || ok != tc.wantOK {
+			t.Errorf("LanguageFromPath(%q) = (%q, %v), want (%q, %v)", tc.path, lang, ok, tc.wantLang, tc.wantOK)
+		}
+	}
+
+	goEntry := testOnlyGoPathTraversalEntry()
+	tsEntry := testOnlyTSXSSSchemeEntry()
+	r := NewRetriever(NewHashedNGramEmbedder(), []Entry{goEntry, tsEntry}, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+
+	goContent := `target := filepath.Join(baseDir, r.URL.Query().Get("file")); os.ReadFile(target)`
+	for _, p := range []string{
+		"src/#chunk-tools/main.go",
+		"src/#chunk0-seg0-L1-50/main.go",
+		"pkg/files.go#chunk0-seg0-L1-50",
+		"pkg/files.go-dup2#chunk0-seg0-L1-50",
+	} {
+		res := r.Retrieve([]QueryItem{{Path: p, Content: goContent}})
+		if len(res.Entries) != 1 || res.Entries[0].ID != goEntry.ID {
+			t.Fatalf("Retrieve(%q) = %+v, want [%s]", p, res.Entries, goEntry.ID)
+		}
+	}
+
+	tsContent := "const link = `<a href=\"${userUrl}\">open</a>`; window.location.assign(userUrl);"
+	resTS := r.Retrieve([]QueryItem{{Path: "pkg/files.ts#chunk1-seg2-L10-90", Content: tsContent}})
+	if len(resTS.Entries) != 1 || resTS.Entries[0].ID != tsEntry.ID {
+		t.Fatalf("Retrieve(pkg/files.ts#chunk1-seg2-L10-90) = %+v, want [%s]", resTS.Entries, tsEntry.ID)
+	}
+}
+
+func TestSplitUnifiedDiffLargeHunkWindowingAndCaps(t *testing.T) {
+	// 1. Raw unified diff hunk with 70 ten-token comment lines followed by a Go
+	// path-traversal pattern at the end (>512 tokens total before the pattern).
+	var rawHunk strings.Builder
+	rawHunk.WriteString("@@ -1,1 +1,77 @@ func serveArtifact(w http.ResponseWriter, r *http.Request, baseDir string) {\n")
+	for i := 1; i <= 70; i++ {
+		rawHunk.WriteString(fmt.Sprintf("+// comment%02d alpha beta gamma delta epsilon zeta eta theta iota\n", i))
+	}
+	rawHunk.WriteString("-\toldRemovedPathTraversal := filepath.Join(removedBase, removedReq)\n")
+	rawHunk.WriteString("\\ No newline at end of file\n")
+	rawHunk.WriteString("+\treqPath := r.URL.Query().Get(\"file\")\n")
+	rawHunk.WriteString("+\ttarget := filepath.Join(baseDir, reqPath)\n")
+	rawHunk.WriteString("+\tdata, err := os.ReadFile(target)\n")
+	rawHunk.WriteString("+\tif err != nil { http.Error(w, \"missing\", 404); return }\n")
+	rawHunk.WriteString("+\t_, _ = w.Write(data)\n")
+
+	chunks := SplitContentChunks(rawHunk.String())
+	if len(chunks) < 3 {
+		t.Fatalf("large raw hunk produced %d chunks, want >= 3 bounded overlapping windows", len(chunks))
+	}
+	// Verify hunk header context is preserved at the start.
+	if !strings.Contains(chunks[0], "func serveArtifact(") {
+		t.Fatalf("first window missing hunk header context: %q", chunks[0])
+	}
+	// Verify overlapping windows (10-line overlap between window 0 and window 1)
+	// and bounded window line counts (<= chunkWindowLines).
+	if !strings.Contains(chunks[0], "comment35") || !strings.Contains(chunks[1], "comment35") {
+		t.Fatalf("expected overlap around comment35 between first two windows")
+	}
+	for i, ch := range chunks {
+		lineCount := len(strings.Split(ch, "\n"))
+		if lineCount > chunkWindowLines {
+			t.Fatalf("window %d has %d lines, exceeds chunkWindowLines (%d)", i, lineCount, chunkWindowLines)
+		}
+		if strings.Contains(ch, "oldRemovedPathTraversal") {
+			t.Fatalf("deleted line leaked into large hunk window %d: %q", i, ch)
+		}
+		if strings.Contains(ch, "No newline at end of file") {
+			t.Fatalf("no-newline marker leaked into large hunk window %d: %q", i, ch)
+		}
+	}
+	if !strings.Contains(chunks[len(chunks)-1], "os.ReadFile(target)") {
+		t.Fatalf("final window missing tail pattern: %q", chunks[len(chunks)-1])
+	}
+
+	entry := testOnlyGoPathTraversalEntry()
+	r := NewRetriever(NewHashedNGramEmbedder(), []Entry{entry}, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+	res := r.Retrieve([]QueryItem{{
+		Path:    "pkg/serve.go",
+		Content: rawHunk.String(),
+	}})
+	if len(res.Entries) != 1 || res.Entries[0].ID != entry.ID {
+		t.Fatalf("Retrieve on large raw hunk got %+v, want [%s]", res.Entries, entry.ID)
+	}
+
+	// 2. Deletion filtering inside a large hunk: a deleted path-traversal line
+	// inside a large safe hunk must not match.
+	var deletedOnlyLargeHunk strings.Builder
+	deletedOnlyLargeHunk.WriteString("@@ -1,5 +1,70 @@ func safeCompute() {\n")
+	for i := 1; i <= 65; i++ {
+		deletedOnlyLargeHunk.WriteString(fmt.Sprintf("+\tsum += %d\n", i))
+	}
+	deletedOnlyLargeHunk.WriteString("-\ttarget := filepath.Join(baseDir, r.URL.Query().Get(\"file\")); os.ReadFile(target)\n")
+	deletedOnlyLargeHunk.WriteString("+\treturn sum\n")
+
+	delChunks := SplitContentChunks(deletedOnlyLargeHunk.String())
+	if len(delChunks) < 2 {
+		t.Fatalf("large safe hunk produced %d chunks, want >= 2", len(delChunks))
+	}
+	for i, ch := range delChunks {
+		if strings.Contains(ch, "filepath.Join") || strings.Contains(ch, "os.ReadFile") {
+			t.Fatalf("deleted line leaked into window %d: %q", i, ch)
+		}
+	}
+	resDel := r.Retrieve([]QueryItem{{
+		Path:    "pkg/safe.go",
+		Content: deletedOnlyLargeHunk.String(),
+	}})
+	if len(resDel.Entries) != 0 {
+		t.Fatalf("deleted-only large hunk matched unexpectedly: %+v", resDel.Entries)
+	}
+
+	// 3. Multiple large hunks still obey <= maxChunksPerItem total chunks while
+	// preserving first and last hunk coverage.
+	var multiLarge strings.Builder
+	multiLarge.WriteString("diff --git a/multi.go b/multi.go\n--- a/multi.go\n+++ b/multi.go\n")
+	for h := 0; h < 20; h++ {
+		start := h*200 + 1
+		multiLarge.WriteString(fmt.Sprintf("@@ -%d,2 +%d,120 @@ func largeHunk%d() {\n", start, start, h))
+		for l := 0; l < 118; l++ {
+			multiLarge.WriteString(fmt.Sprintf("+\tv%d_%d := %d\n", h, l, l))
+		}
+		if h == 19 {
+			multiLarge.WriteString("+\treqPath := r.URL.Query().Get(\"file\")\n")
+			multiLarge.WriteString("+\ttarget := filepath.Join(baseDir, reqPath); os.ReadFile(target)\n")
+		} else {
+			multiLarge.WriteString("+\t_ = v0_0\n")
+		}
+	}
+	multiChunks := SplitContentChunks(multiLarge.String())
+	if len(multiChunks) != maxChunksPerItem {
+		t.Fatalf("20 large hunks produced %d chunks, want %d", len(multiChunks), maxChunksPerItem)
+	}
+	if !strings.Contains(multiChunks[0], "func largeHunk0()") {
+		t.Fatalf("first large hunk missing from sampled chunks: %q", multiChunks[0])
+	}
+	if !strings.Contains(multiChunks[len(multiChunks)-1], "os.ReadFile(target)") {
+		t.Fatalf("last large hunk tail missing from sampled chunks: %q", multiChunks[len(multiChunks)-1])
+	}
+	for i, ch := range multiChunks {
+		if lineCount := len(strings.Split(ch, "\n")); lineCount > chunkWindowLines {
+			t.Fatalf("multi-hunk chunk %d has %d lines, exceeds chunkWindowLines (%d)", i, lineCount, chunkWindowLines)
+		}
+	}
+
+	// 4. Very large single hunk (> maxStandardChunkLines) evenly samples up to
+	// maxChunksPerItem bounded windows and covers both head and tail.
+	var hugeHunk strings.Builder
+	hugeHunk.WriteString("@@ -1,1 +1,2205 @@ func hugeSingleHunk() {\n")
+	for l := 1; l <= 2200; l++ {
+		hugeHunk.WriteString(fmt.Sprintf("+\tlineVar%d := %d\n", l, l))
+	}
+	hugeHunk.WriteString("+\treqPath := r.URL.Query().Get(\"file\")\n")
+	hugeHunk.WriteString("+\ttarget := filepath.Join(baseDir, reqPath)\n")
+	hugeHunk.WriteString("+\t_, _ = os.ReadFile(target)\n")
+
+	hugeChunks := SplitContentChunks(hugeHunk.String())
+	if len(hugeChunks) != maxChunksPerItem {
+		t.Fatalf("huge single hunk produced %d chunks, want %d", len(hugeChunks), maxChunksPerItem)
+	}
+	if !strings.Contains(hugeChunks[0], "func hugeSingleHunk()") {
+		t.Fatalf("huge hunk first window missing header: %q", hugeChunks[0])
+	}
+	if !strings.Contains(hugeChunks[len(hugeChunks)-1], "os.ReadFile(target)") {
+		t.Fatalf("huge hunk last window missing tail pattern: %q", hugeChunks[len(hugeChunks)-1])
+	}
+	for i, ch := range hugeChunks {
+		if lineCount := len(strings.Split(ch, "\n")); lineCount > chunkWindowLines {
+			t.Fatalf("huge hunk window %d has %d lines, exceeds chunkWindowLines (%d)", i, lineCount, chunkWindowLines)
 		}
 	}
 }

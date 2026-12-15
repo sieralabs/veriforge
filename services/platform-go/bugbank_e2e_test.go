@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
@@ -672,5 +673,126 @@ func TestBugBankE2E_EmbeddedPatchFixtureInSourceReceivesHints(t *testing.T) {
 			t.Fatalf("timed out waiting for open review recording %s", resp.JobID)
 		}
 		time.Sleep(15 * time.Millisecond)
+	}
+}
+
+func TestBugBankE2E_ChunkedLongPathPreservesLanguageAndRemapsFinding(t *testing.T) {
+	prodDir, prodEntry := makeTestOnlyProductionBank(t)
+	aiServer, captured, rawBodies, mu := newCapturingAnalyzeServer(t)
+
+	entries, _, err := bugbank.LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	retriever := bugbank.NewRetriever(bugbank.NewHashedNGramEmbedder(), entries, bugbank.DefaultMinSimilarity, bugbank.MaxInjectedEntries, bugbank.MaxInjectedTokens)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newWorkerTestWorker(o, aiServer.URL)
+	w.bugBank = retriever
+
+	// Build a permitted ~500-character .go path (under maxReviewContentPathChars=512)
+	// long enough that chunkSegmentAliases truncates off ".go" before appending
+	// "#chunkN-segM-L...".
+	longGoPath := strings.Repeat("deep/nested/", 41) + "handler_file.go" // 492 + 15 = 507 chars
+	if n := utf8.RuneCountInString(longGoPath); n < 495 || n > maxReviewContentPathChars {
+		t.Fatalf("longGoPath length = %d, want in [495, %d]", n, maxReviewContentPathChars)
+	}
+
+	// Single oversized file (> maxReviewTotalContentChars=400k) forces analyzeChunked
+	// to split longGoPath across >=2 chunks. Chunk 0 carries the matching Go
+	// path-traversal pattern at lines 1-5; later chunks carry unrelated padding.
+	padLine := "// filler comment line for chunk splitting 0123456789abcdef0123456789abcdef\n"
+	content := "package files\nfunc read(baseDir string, r *http.Request) ([]byte, error) {\n\ttarget := filepath.Join(baseDir, r.URL.Query().Get(\"file\"))\n\treturn os.ReadFile(target)\n}\n" +
+		strings.Repeat(padLine, 6000) // ~456k runes > maxReviewTotalContentChars
+
+	job := ReviewJob{
+		JobID:      "job-bugbank-chunked-long-path",
+		Repository: "org/repo",
+		CommitSHA:  "8888888abcdef",
+		Mode:       "review",
+		Files:      []string{longGoPath},
+		Contents: ReviewContents{{
+			Path:    longGoPath,
+			Content: content,
+		}},
+	}
+	if _, _, err := o.Submit(job, "k-chunked-long-path"); err != nil {
+		t.Fatalf("Submit chunked long-path job failed: %v", err)
+	}
+	if !w.processOnce(context.Background()) {
+		t.Fatal("worker did not claim chunked long-path job")
+	}
+
+	res, ok := o.Get(job.JobID)
+	if !ok || res.Status != StateCompleted {
+		t.Fatalf("chunked long-path job status = %+v, ok=%v", res, ok)
+	}
+
+	// Verify chunked execution, truncated alias paths, absence of unexported
+	// contentOriginalPaths in forwarded JSON, and Go hint injection.
+	mu.Lock()
+	calls := append([]ReviewJob(nil), (*captured)...)
+	bodies := append([]string(nil), (*rawBodies)...)
+	mu.Unlock()
+
+	if len(calls) < 2 {
+		t.Fatalf("expected >=2 chunked AI calls, got %d", len(calls))
+	}
+	for i, raw := range bodies {
+		if strings.Contains(raw, "contentOriginalPaths") {
+			t.Fatalf("call %d leaked contentOriginalPaths into forwarded AI JSON: %s", i, raw)
+		}
+	}
+
+	hintedCalls := 0
+	for i, c := range calls {
+		if len(c.Contents) == 0 {
+			t.Fatalf("call %d forwarded empty Contents", i)
+		}
+		for _, item := range c.Contents {
+			if !strings.Contains(item.Path, "#chunk") {
+				t.Fatalf("call %d alias path %q missing #chunk suffix", i, item.Path)
+			}
+			if strings.HasSuffix(item.Path, ".go") {
+				t.Fatalf("call %d alias path %q unexpectedly ends in .go", i, item.Path)
+			}
+			base, _, _ := strings.Cut(item.Path, "#chunk")
+			if strings.HasSuffix(base, ".go") {
+				t.Fatalf("call %d alias base %q still ends in .go; truncation did not occur", i, base)
+			}
+			if lang, detected := bugbank.LanguageFromPath(item.Path); detected {
+				t.Fatalf("call %d LanguageFromPath(%q) = %q, want undetected (truncated extension)", i, item.Path, lang)
+			}
+		}
+		if len(c.BugBankHints) > 0 {
+			hintedCalls++
+			if len(c.BugBankHints) != 1 || c.BugBankHints[0].Class != prodEntry.Class {
+				t.Fatalf("call %d injected hints = %+v, want [%s]", i, c.BugBankHints, prodEntry.Class)
+			}
+		}
+	}
+	if hintedCalls != 1 {
+		t.Fatalf("expected exactly 1 hinted chunk call, got %d of %d", hintedCalls, len(calls))
+	}
+
+	// Completed job metadata must report Assisted: true with the Go entry.
+	if res.BugBank == nil || !res.BugBank.Assisted || len(res.BugBank.Entries) != 1 {
+		t.Fatalf("chunked long-path bug_bank metadata = %+v, want Assisted with 1 entry", res.BugBank)
+	}
+	gotEntry := res.BugBank.Entries[0]
+	if gotEntry.ID != prodEntry.ID || gotEntry.Class != prodEntry.Class || gotEntry.Language != "Go" || gotEntry.Similarity < bugbank.DefaultMinSimilarity {
+		t.Fatalf("unexpected bug_bank trace entry: %+v", gotEntry)
+	}
+
+	// Finding emitted by the fake AI server on the truncated alias path must be
+	// remapped back to the original ~500-character .go path.
+	if len(res.Findings) != 1 {
+		t.Fatalf("expected 1 remapped finding, got %d: %+v", len(res.Findings), res.Findings)
+	}
+	if res.Findings[0].File != longGoPath {
+		t.Fatalf("finding File = %q, want original path %q", res.Findings[0].File, longGoPath)
+	}
+	if res.Findings[0].Line != 1 || !res.Findings[0].CitationVerified {
+		t.Fatalf("unexpected remapped finding details: %+v", res.Findings[0])
 	}
 }

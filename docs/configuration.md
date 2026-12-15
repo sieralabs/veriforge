@@ -60,8 +60,8 @@ internal networks.
 | `VERIFORGE_BUGBANK_ENABLED` | No | `false` | Opt-in flag enabling pre-model retrieval from the production bug bank (`1`, `true`, or `yes`, case-insensitive); default `false` injects nothing |
 | `VERIFORGE_BUGBANK_PRODUCTION_DIR` | No | `<VERIFORGE_EVAL_DATASET_DIR>/production` | Directory containing production bug-bank JSON files (`contracts/bug-bank-entry.schema.json`); missing or empty directories safely inject nothing, and measurement/held-out paths or entries are rejected |
 | `VERIFORGE_BUGBANK_MIN_SIMILARITY` | No | `0.25` | Minimum cosine similarity in `(0, 1]` required before a production bug-bank entry is injected; diffs below the floor receive zero injections |
-| `VERIFORGE_BUGBANK_MAX_ENTRIES` | No | `5` | Maximum compressed bug-bank entries injected per review call (clamped to `1..5`, deduplicated by bug class) |
-| `VERIFORGE_BUGBANK_MAX_TOKENS` | No | `450` | Maximum estimated prompt tokens across injected bug-bank entries per review call (clamped to `1..450`) |
+| `VERIFORGE_BUGBANK_MAX_ENTRIES` | No | `5` | Maximum compressed bug-bank entries injected per review call (deduplicated by bug class); accepted values are `1..5`, and invalid or out-of-range values fall back to `5` |
+| `VERIFORGE_BUGBANK_MAX_TOKENS` | No | `450` | Maximum estimated prompt tokens across injected bug-bank entries per review call; accepted values are `1..450`, and invalid or out-of-range values fall back to `450` |
 | `VERIFORGE_OPEN_RATE_LIMIT_PER_IP` | No | `30` | Open review submissions admitted per client IP in each window |
 | `VERIFORGE_OPEN_RATE_WINDOW` | No | `1h` | Sliding per-IP open review rate-limit window, e.g. `10m` |
 | `VERIFORGE_RATE_LIMIT_ALLOWLIST` | No | `159.89.197.202,localhost` | Comma-separated IPs/CIDRs (plus the `localhost` token) with unlimited open-review access; invalid entries are ignored. The exemption applies only to direct clients or trusted proxy chains, not to requests carrying untrusted `X-Forwarded-For` headers |
