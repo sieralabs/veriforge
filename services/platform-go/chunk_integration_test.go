@@ -1260,11 +1260,12 @@ func TestChunkedAnalyzeCanceledAfterSomeChunksSucceed(t *testing.T) {
 		}
 		mu.Lock()
 		arrivals++
+		first := arrivals == 1
 		mu.Unlock()
 		// Every chunk after the first stays blocked until releaseAll, so
 		// the test controls exactly when the remaining chunks finish
 		// relative to the cancellation.
-		if arrivals > 1 {
+		if !first {
 			<-releaseAll
 		}
 		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []map[string]any{}})
