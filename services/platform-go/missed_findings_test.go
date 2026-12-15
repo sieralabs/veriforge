@@ -525,9 +525,18 @@ func TestMissedExportEntryGates(t *testing.T) {
 		t.Fatalf("root-file finding blocked vendor export: %v", err)
 	}
 	truncatedBody := baseRecord()
-	truncatedBody.ComparatorComments[0].BodyTruncated = true
+	truncatedFlag := true
+	truncatedBody.ComparatorComments[0].BodyTruncated = &truncatedFlag
 	if err := exportErr(truncatedBody); err == nil || !strings.Contains(err.Error(), "body was truncated") {
 		t.Fatalf("truncated-body export err = %v, want rejection", err)
+	}
+	intactAtCapBody := baseRecord()
+	intactAtCapBody.ComparatorFetch.Truncated = true
+	intactFlag := false
+	intactAtCapBody.ComparatorComments[0].BodyTruncated = &intactFlag
+	intactAtCapBody.ComparatorComments[0].Body = strings.Repeat("x", maxComparatorCommentChars)
+	if err := exportErr(intactAtCapBody); err != nil {
+		t.Fatalf("proven-intact cap-length body export err = %v, want success", err)
 	}
 	legacyTruncatedBody := baseRecord()
 	legacyTruncatedBody.ComparatorFetch.Truncated = true

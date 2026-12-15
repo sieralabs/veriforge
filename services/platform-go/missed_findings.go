@@ -526,12 +526,28 @@ func missedPathCouldCover(findingPath, commentPath string, recordedPaths []strin
 		return true
 	}
 	if !strings.Contains(findingPath, "/") {
-		// A bare finding naming a reviewed root file cannot cover a
-		// comment on another file, exactly as the matcher resolves it.
+		// Apply the same reviewed-first resolution as the matcher: a
+		// bare finding naming a reviewed root file, or resolving to
+		// exactly one reviewed file, cannot possibly cover a comment
+		// on a different file.
 		for _, recorded := range recordedPaths {
 			if recorded == findingPath {
 				return false
 			}
+		}
+		resolved := make(map[string]bool)
+		for _, recorded := range recordedPaths {
+			if strings.HasSuffix(recorded, "/"+findingPath) {
+				resolved[recorded] = true
+			}
+		}
+		if len(resolved) == 1 {
+			for candidate := range resolved {
+				return commentPath == candidate
+			}
+		}
+		if len(resolved) > 1 {
+			return strings.HasSuffix(commentPath, "/"+findingPath)
 		}
 	}
 	return !strings.Contains(findingPath, "/") && strings.HasSuffix(commentPath, "/"+findingPath)
@@ -626,9 +642,11 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 // recordings only have the fetch-level flag, where a body saved at
 // exactly the clamp length cannot be proven intact.
 func missedCommentBodyTruncated(record openReviewRecording, comment openComparatorComment) bool {
-	if comment.BodyTruncated {
-		return true
+	if comment.BodyTruncated != nil {
+		return *comment.BodyTruncated
 	}
+	// Legacy recording without per-comment provenance: a body saved at
+	// the clamp length under a truncated fetch cannot be proven intact.
 	return record.ComparatorFetch.Truncated && len(comment.Body) > maxComparatorCommentChars-utf8.UTFMax
 }
 
@@ -822,7 +840,7 @@ type missedAdjudicationFile struct {
 	Items map[string]missedAdjudication `json:"items"`
 }
 
-var missedStoreKeyPattern = regexp.MustCompile(`^(open-[0-9a-f]{24}|pr-[0-9a-f]{12})(-shard-[0-9]{1,2}(-overflow-[0-9]{1,3})?)?$`)
+var missedStoreKeyPattern = regexp.MustCompile(`^(open-[0-9a-f]{24}|pr-[0-9a-f]{12})(-shard-[0-9]{1,2}(-overflow-[0-9]{1,3}|-gen[0-9]{1,18}-chunk[0-9]{1,3}|-manifest)?)?$`)
 
 // missedStoreKey scopes adjudications to a pull request rather than one
 // recording job, so decisions survive a push that reviews a new head under
@@ -927,6 +945,34 @@ func (s *missedStore) flockShared() (func(), error) {
 	return func() { _ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN) }, nil
 }
 
+type missedShardManifest struct {
+	Key        string   `json:"key"`
+	Generation int64    `json:"generation"`
+	Files      []string `json:"files"`
+}
+
+func (s *missedStore) readShardManifest(shardKey string) (missedShardManifest, bool, error) {
+	path, err := s.path(shardKey + "-manifest")
+	if err != nil {
+		return missedShardManifest{}, false, err
+	}
+	body, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return missedShardManifest{}, false, nil
+	}
+	if err != nil {
+		return missedShardManifest{}, false, err
+	}
+	var manifest missedShardManifest
+	if err := json.Unmarshal(body, &manifest); err != nil {
+		return missedShardManifest{}, false, err
+	}
+	if manifest.Key != shardKey {
+		return missedShardManifest{}, false, errors.New("missed findings shard manifest identity is invalid")
+	}
+	return manifest, true, nil
+}
+
 // loadLocked merges the legacy single file (when present) with the shard
 // files, shard entries winning. Decisions are partitioned by candidate ID
 // across missedStoreShards files so a long-lived PR keeps accepting new
@@ -965,6 +1011,28 @@ func (s *missedStore) loadLocked(key string) (missedAdjudicationFile, error) {
 	}
 	for shard := 0; shard < missedStoreShards; shard++ {
 		shardKey := missedShardKey(key, shard)
+		manifest, hasManifest, err := s.readShardManifest(shardKey)
+		if err != nil {
+			return missedAdjudicationFile{}, err
+		}
+		if hasManifest {
+			// A manifest-listed file is part of the committed
+			// generation: its absence is an error, never an
+			// incomplete merge.
+			for _, fileKey := range manifest.Files {
+				filePath, err := s.path(fileKey)
+				if err != nil {
+					return missedAdjudicationFile{}, err
+				}
+				if _, err := os.Stat(filePath); err != nil {
+					return missedAdjudicationFile{}, err
+				}
+				if err := mergeFile(fileKey); err != nil {
+					return missedAdjudicationFile{}, err
+				}
+			}
+			continue
+		}
 		if err := mergeFile(shardKey); err != nil {
 			return missedAdjudicationFile{}, err
 		}
@@ -1016,18 +1084,21 @@ func syncMissedDir(parent string) error {
 	return closeErr
 }
 
-// missedShardChunkBodies splits one shard's items into file bodies that
-// each fit the per-file cap, so a shard filling up spills into durable
-// overflow files instead of rejecting further decisions. Groups are
-// measured with the longest overflow key so final bodies always fit.
-func missedShardChunkBodies(shardKey string, shardItems map[string]missedAdjudication) ([][]byte, error) {
+// missedShardChunkGroups splits one shard's item IDs into groups whose
+// marshaled files each fit the per-file cap, so a shard filling up
+// spills into additional generation chunk files instead of rejecting
+// further decisions. Groups are measured with the longest generation
+// key so final bodies always fit.
+func missedShardChunkGroups(measureKey string, shardItems map[string]missedAdjudication) ([][]string, error) {
 	ids := make([]string, 0, len(shardItems))
 	for id := range shardItems {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	groups := [][]string{ids}
-	measureKey := shardKey + "-overflow-999"
 	fitsGroup := func(group []string) bool {
 		items := make(map[string]missedAdjudication, len(group))
 		for _, id := range group {
@@ -1055,26 +1126,7 @@ func missedShardChunkBodies(shardKey string, shardItems map[string]missedAdjudic
 		grown = append(grown, groups[split+1:]...)
 		groups = grown
 	}
-	bodies := make([][]byte, 0, len(groups))
-	for index, group := range groups {
-		fileKey := shardKey
-		if index > 0 {
-			fileKey = fmt.Sprintf("%s-overflow-%d", shardKey, index-1)
-		}
-		items := make(map[string]missedAdjudication, len(group))
-		for _, id := range group {
-			items[id] = shardItems[id]
-		}
-		body, err := json.MarshalIndent(missedAdjudicationFile{Key: fileKey, Items: items}, "", "  ")
-		if err != nil {
-			return nil, err
-		}
-		if len(body) > maxMissedAdjudicationFile {
-			return nil, errors.New("missed findings adjudication file exceeds maximum size")
-		}
-		bodies = append(bodies, body)
-	}
-	return bodies, nil
+	return groups, nil
 }
 
 func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
@@ -1107,36 +1159,44 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 	}
 	for shard, shardItems := range shards {
 		shardKey := missedShardKey(key, shard)
-		removeOverflowFrom := func(start int) error {
-			for overflow := start; ; overflow++ {
-				target, err := s.path(fmt.Sprintf("%s-overflow-%d", shardKey, overflow))
+		manifestKey := shardKey + "-manifest"
+		previous, hasPrevious, err := s.readShardManifest(shardKey)
+		if err != nil {
+			return err
+		}
+		var previousFiles []string
+		if hasPrevious {
+			previousFiles = previous.Files
+		} else {
+			// Implicit generation 0: the primary shard file plus its
+			// overflow sequence, when present.
+			previousFiles = append(previousFiles, shardKey)
+			for overflow := 0; ; overflow++ {
+				overflowKey := fmt.Sprintf("%s-overflow-%d", shardKey, overflow)
+				overflowPath, err := s.path(overflowKey)
 				if err != nil {
 					return err
 				}
-				if err := os.Remove(target); err != nil {
+				if _, err := os.Stat(overflowPath); err != nil {
 					if errors.Is(err, os.ErrNotExist) {
-						return nil
+						break
 					}
 					return err
 				}
+				previousFiles = append(previousFiles, overflowKey)
 			}
 		}
-		if len(shardItems) == 0 {
-			target, err := s.path(shardKey)
-			if err != nil {
-				return err
-			}
-			if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
-			if err := removeOverflowFrom(0); err != nil {
-				return err
-			}
-			continue
+		generation := int64(1)
+		if hasPrevious {
+			generation = previous.Generation + 1
 		}
-		bodies, err := missedShardChunkBodies(shardKey, shardItems)
+		groups, err := missedShardChunkGroups(shardKey+"-gen999999999-chunk999", shardItems)
 		if err != nil {
 			return err
+		}
+		fileKeys := make([]string, 0, len(groups))
+		for index := range groups {
+			fileKeys = append(fileKeys, fmt.Sprintf("%s-gen%d-chunk%d", shardKey, generation, index))
 		}
 		writeBody := func(fileKey string, body []byte) error {
 			target, err := s.path(fileKey)
@@ -1148,25 +1208,55 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 			}
 			return writeOpenRecordingBytesAtomic(target, body)
 		}
-		// Publish order makes a split atomic from the reader's view:
-		// overflow chunks land first, stale overflows are removed, and
-		// the primary chunk commits last. Until the primary lands, the
-		// previous primary still holds every previously acknowledged
-		// decision, and the new overflow chunks only duplicate a
-		// subset of the merged map, so a failed split loses nothing.
-		for index, body := range bodies {
-			if index == 0 {
-				continue
+		// Publish order makes the shard one atomic generation: every
+		// chunk file lands (and is directory-synced by the writer)
+		// before the manifest rename commits the generation. Readers
+		// keep using the previous manifest, or the implicit files,
+		// until that rename, so a failed save loses nothing that was
+		// previously acknowledged.
+		for index, group := range groups {
+			items := make(map[string]missedAdjudication, len(group))
+			for _, id := range group {
+				items[id] = shardItems[id]
 			}
-			if err := writeBody(fmt.Sprintf("%s-overflow-%d", shardKey, index-1), body); err != nil {
+			body, err := json.MarshalIndent(missedAdjudicationFile{Key: fileKeys[index], Items: items}, "", "  ")
+			if err != nil {
+				return err
+			}
+			if len(body) > maxMissedAdjudicationFile {
+				return errors.New("missed findings adjudication file exceeds maximum size")
+			}
+			if err := writeBody(fileKeys[index], body); err != nil {
 				return err
 			}
 		}
-		if err := removeOverflowFrom(len(bodies) - 1); err != nil {
+		manifestBody, err := json.MarshalIndent(missedShardManifest{Key: shardKey, Generation: generation, Files: fileKeys}, "", "  ")
+		if err != nil {
 			return err
 		}
-		if err := writeBody(shardKey, bodies[0]); err != nil {
+		if err := writeBody(manifestKey, manifestBody); err != nil {
 			return err
+		}
+		if err := syncMissedDir(s.dir); err != nil {
+			return fmt.Errorf("sync missed findings directory: %w", err)
+		}
+		// The new generation is committed; remove the previous
+		// generation's files so they cannot resurface.
+		current := make(map[string]bool, len(fileKeys))
+		for _, fileKey := range fileKeys {
+			current[fileKey] = true
+		}
+		for _, fileKey := range previousFiles {
+			if current[fileKey] {
+				continue
+			}
+			target, err := s.path(fileKey)
+			if err != nil {
+				return err
+			}
+			if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
 		}
 	}
 	// The legacy single file has been superseded by the shards now that

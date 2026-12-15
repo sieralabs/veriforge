@@ -64,7 +64,7 @@ type openComparatorComment struct {
 	Line          int       `json:"line,omitempty"`
 	Side          string    `json:"side,omitempty"`
 	Body          string    `json:"body"`
-	BodyTruncated bool      `json:"body_truncated,omitempty"`
+	BodyTruncated *bool     `json:"body_truncated,omitempty"`
 	DiffHunk      string    `json:"diff_hunk,omitempty"`
 	HTMLURL       string    `json:"html_url,omitempty"`
 	CommitSHA     string    `json:"commit_sha,omitempty"`
@@ -1074,14 +1074,6 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Warnings = append([]string(nil), input.warnings...)
 		if budgetTrimmed {
 			markOpenRecordingBudgetTrimmed(record)
-			// The findings are replaced below (or kept intact when the
-			// delayed-submission guard returns): either way they are
-			// intact unless the fit pass trims them, which adds its
-			// own marker. Without this, a fitting replacement would
-			// carry only the budget warning and read as unknown.
-			if !findingsTrimmed {
-				markOpenRecordingFindingsIntact(record)
-			}
 		}
 		if findingsIntact {
 			markOpenRecordingFindingsIntact(record)
@@ -1100,6 +1092,12 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.ModelStatus = result.ModelStatus
 		record.Model = result.Model
 		record.Findings = cloneFindings(result.Findings)
+		// The replacement findings are intact unless the fit pass trims
+		// them (which adds its own marker). Without this, a fitting
+		// replacement after a budget trim would read as unknown.
+		if budgetTrimmed && !findingsTrimmed {
+			markOpenRecordingFindingsIntact(record)
+		}
 		if recordingTerminal(result.Status) && record.CompletedAt == nil {
 			completed := job.completedAt.UTC()
 			if completed.IsZero() {
@@ -1180,6 +1178,16 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 	record.ModelStatus = result.ModelStatus
 	record.Model = result.Model
 	record.Findings = cloneFindings(result.Findings)
+	// The findings were replaced wholesale: drop the previous findings
+	// marker and describe the replacement instead. The fit pass adds
+	// the truncated marker back if it has to shorten these findings.
+	removeOpenRecordingWarning(record, openRecordingFindingsTruncatedWarning)
+	for _, warning := range record.Warnings {
+		if warning == openRecordingBudgetWarning {
+			markOpenRecordingFindingsIntact(record)
+			break
+		}
+	}
 	if len(job.Contents) > 0 {
 		record.Contents = cloneContentsValue(job.Contents)
 		record.FilesReviewed = len(job.Contents)
@@ -1706,7 +1714,8 @@ func (c *githubOpenClient) codeRabbitReviewComments(ctx context.Context, pr open
 			if side == "" {
 				side = comment.Side
 			}
-			comments = append(comments, openComparatorComment{ID: comment.ID, Author: comment.User.Login, Path: comment.Path, Line: line, Side: side, Body: text, BodyTruncated: bodyTruncated, DiffHunk: hunk, HTMLURL: comment.HTMLURL, CommitSHA: sha, CreatedAt: comment.CreatedAt})
+			bodyTruncatedValue := bodyTruncated
+			comments = append(comments, openComparatorComment{ID: comment.ID, Author: comment.User.Login, Path: comment.Path, Line: line, Side: side, Body: text, BodyTruncated: &bodyTruncatedValue, DiffHunk: hunk, HTMLURL: comment.HTMLURL, CommitSHA: sha, CreatedAt: comment.CreatedAt})
 		}
 		if len(pageComments) < 100 {
 			return comments, truncated, nil
