@@ -81,6 +81,16 @@ func TestMissedMatchingLineDriftBeyondTolerance(t *testing.T) {
 	}
 }
 
+func TestMissedMatchingGenericWordDoesNotMatch(t *testing.T) {
+	comparison := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "main.go", Line: 10, Title: "Missing timeout on database request", Validated: true}},
+		[]openComparatorComment{{ID: 81, Author: codeRabbitAuthor, Path: "main.go", Line: 10, Body: "Missing authorization on account update"}},
+	)
+	if missedClassifications(comparison)[missedMatched] != 0 {
+		t.Fatalf("shared generic word matched unrelated findings: %#v", comparison.Items)
+	}
+}
+
 func TestMissedMatchingSameFileDifferentIssue(t *testing.T) {
 	comparison := missedTestComparison(
 		[]ReviewFinding{{Severity: "high", File: "cmd/main.go", Line: 10, Title: "SQL injection through string concatenation", Validated: true}},
@@ -1406,5 +1416,87 @@ func TestMissedMatchingFindingSpellingDoesNotCreateAlias(t *testing.T) {
 	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
 	if missedClassifications(comparison)[missedMatched] != 1 {
 		t.Fatalf("alternate finding spelling was treated as a distinct file: %#v", comparison.Items)
+	}
+}
+
+func TestMissedStoreOverflowShardKeepsAccepting(t *testing.T) {
+	store, err := newMissedStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := 58
+	key := missedStoreKey("org/repo", &pr, "open-0123456789abcdef01234567")
+	items := map[string]missedAdjudication{}
+	targetShard := missedShardFor("coderabbit-flood-0")
+	for i := 0; len(items) < 7000; i++ {
+		id := fmt.Sprintf("coderabbit-flood-%d", i)
+		if missedShardFor(id) == targetShard {
+			items[id] = missedAdjudication{ItemID: id, Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), ExportedEntryID: "vb-0000000000000000"}
+		}
+	}
+	if err := store.update(key, func(loaded map[string]missedAdjudication) {
+		for id, item := range items {
+			loaded[id] = item
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := store.load(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded) != 7000 {
+		t.Fatalf("loaded %d decisions after shard overflow, want 7000", len(loaded))
+	}
+}
+
+func TestMissedStoreSerializesAcrossHandles(t *testing.T) {
+	dir := t.TempDir()
+	storeA, err := newMissedStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeB, err := newMissedStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := 58
+	key := missedStoreKey("org/repo", &pr, "open-0123456789abcdef01234567")
+	held := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- storeA.withLock(key, func(items map[string]missedAdjudication) error {
+			close(held)
+			<-release
+			items["coderabbit-1"] = missedAdjudication{ItemID: "coderabbit-1", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC()}
+			return nil
+		})
+	}()
+	<-held
+	secondDone := make(chan error, 1)
+	go func() {
+		secondDone <- storeB.update(key, func(items map[string]missedAdjudication) {
+			items["coderabbit-2"] = missedAdjudication{ItemID: "coderabbit-2", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC()}
+		})
+	}()
+	select {
+	case err := <-secondDone:
+		t.Fatalf("second handle completed while the first held the lock: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-secondDone; err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := storeB.load(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded) != 2 {
+		t.Fatalf("shared-directory decisions lost across handles: %#v", loaded)
 	}
 }

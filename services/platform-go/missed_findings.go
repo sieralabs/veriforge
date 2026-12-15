@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -230,7 +231,7 @@ var missedStopWords = map[string]bool{
 	"that": true, "from": true, "should": true, "would": true, "could": true,
 	"into": true, "when": true, "then": true, "than": true, "not": true,
 	"are": true, "was": true, "were": true, "has": true, "have": true,
-	"had": true, "been": true,
+	"had": true, "been": true, "missing": true,
 }
 
 // missedTokens extracts the comparable vocabulary of a finding title or a
@@ -815,7 +816,7 @@ type missedAdjudicationFile struct {
 	Items map[string]missedAdjudication `json:"items"`
 }
 
-var missedStoreKeyPattern = regexp.MustCompile(`^(open-[0-9a-f]{24}|pr-[0-9a-f]{12})(-shard-[0-9]{1,2})?$`)
+var missedStoreKeyPattern = regexp.MustCompile(`^(open-[0-9a-f]{24}|pr-[0-9a-f]{12})(-shard-[0-9]{1,2}(-overflow-[0-9]{1,3})?)?$`)
 
 // missedStoreKey scopes adjudications to a pull request rather than one
 // recording job, so decisions survive a push that reviews a new head under
@@ -832,9 +833,10 @@ func missedStoreKey(repository string, pullRequest *int, jobID string) string {
 // dedicated directory beside the recordings. It never holds findings or
 // comments, so a comparison refresh cannot resurrect a decided candidate.
 type missedStore struct {
-	dir   string
-	clock func() time.Time
-	mu    sync.Mutex
+	dir      string
+	clock    func() time.Time
+	mu       sync.Mutex
+	lockFile *os.File
 }
 
 func missedDirFromEnv() string {
@@ -882,6 +884,43 @@ func missedShardFor(itemID string) int {
 	return int(value % missedStoreShards)
 }
 
+func (s *missedStore) lockFileLocked() (*os.File, error) {
+	if s.lockFile != nil {
+		return s.lockFile, nil
+	}
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(filepath.Join(s.dir, "missed-store.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	s.lockFile = file
+	return file, nil
+}
+
+func (s *missedStore) flockExclusive() (func(), error) {
+	file, err := s.lockFileLocked()
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		return nil, err
+	}
+	return func() { _ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN) }, nil
+}
+
+func (s *missedStore) flockShared() (func(), error) {
+	file, err := s.lockFileLocked()
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_SH); err != nil {
+		return nil, err
+	}
+	return func() { _ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN) }, nil
+}
+
 // loadLocked merges the legacy single file (when present) with the shard
 // files, shard entries winning. Decisions are partitioned by candidate ID
 // across missedStoreShards files so a long-lived PR keeps accepting new
@@ -919,8 +958,22 @@ func (s *missedStore) loadLocked(key string) (missedAdjudicationFile, error) {
 		return missedAdjudicationFile{}, err
 	}
 	for shard := 0; shard < missedStoreShards; shard++ {
-		if err := mergeFile(missedShardKey(key, shard)); err != nil {
+		shardKey := missedShardKey(key, shard)
+		if err := mergeFile(shardKey); err != nil {
 			return missedAdjudicationFile{}, err
+		}
+		for overflow := 0; ; overflow++ {
+			overflowKey := fmt.Sprintf("%s-overflow-%d", shardKey, overflow)
+			overflowPath, err := s.path(overflowKey)
+			if err != nil {
+				return missedAdjudicationFile{}, err
+			}
+			if _, err := os.Stat(overflowPath); err != nil {
+				break
+			}
+			if err := mergeFile(overflowKey); err != nil {
+				return missedAdjudicationFile{}, err
+			}
 		}
 	}
 	return missedAdjudicationFile{Key: key, Items: merged}, nil
@@ -929,6 +982,11 @@ func (s *missedStore) loadLocked(key string) (missedAdjudicationFile, error) {
 func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	unlock, err := s.flockShared()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	file, err := s.loadLocked(key)
 	if err != nil {
 		return nil, err
@@ -947,6 +1005,67 @@ func syncMissedDir(parent string) error {
 		return syncErr
 	}
 	return closeErr
+}
+
+// missedShardChunkBodies splits one shard's items into file bodies that
+// each fit the per-file cap, so a shard filling up spills into durable
+// overflow files instead of rejecting further decisions. Groups are
+// measured with the longest overflow key so final bodies always fit.
+func missedShardChunkBodies(shardKey string, shardItems map[string]missedAdjudication) ([][]byte, error) {
+	ids := make([]string, 0, len(shardItems))
+	for id := range shardItems {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	groups := [][]string{ids}
+	measureKey := shardKey + "-overflow-999"
+	fitsGroup := func(group []string) bool {
+		items := make(map[string]missedAdjudication, len(group))
+		for _, id := range group {
+			items[id] = shardItems[id]
+		}
+		body, err := json.MarshalIndent(missedAdjudicationFile{Key: measureKey, Items: items}, "", "  ")
+		return err == nil && len(body) <= maxMissedAdjudicationFile
+	}
+	for {
+		split := -1
+		for i, group := range groups {
+			if len(group) > 1 && !fitsGroup(group) {
+				split = i
+				break
+			}
+		}
+		if split < 0 {
+			break
+		}
+		group := groups[split]
+		half := len(group) / 2
+		grown := make([][]string, 0, len(groups)+1)
+		grown = append(grown, groups[:split]...)
+		grown = append(grown, group[:half], group[half:])
+		grown = append(grown, groups[split+1:]...)
+		groups = grown
+	}
+	bodies := make([][]byte, 0, len(groups))
+	for index, group := range groups {
+		fileKey := shardKey
+		if index > 0 {
+			fileKey = fmt.Sprintf("%s-overflow-%d", shardKey, index-1)
+		}
+		items := make(map[string]missedAdjudication, len(group))
+		for _, id := range group {
+			items[id] = shardItems[id]
+		}
+		body, err := json.MarshalIndent(missedAdjudicationFile{Key: fileKey, Items: items}, "", "  ")
+		if err != nil {
+			return nil, err
+		}
+		if len(body) > maxMissedAdjudicationFile {
+			return nil, errors.New("missed findings adjudication file exceeds maximum size")
+		}
+		bodies = append(bodies, body)
+	}
+	return bodies, nil
 }
 
 func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
@@ -979,27 +1098,54 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 	}
 	for shard, shardItems := range shards {
 		shardKey := missedShardKey(key, shard)
-		target, err := s.path(shardKey)
-		if err != nil {
-			return err
+		removeOverflowFrom := func(start int) error {
+			for overflow := start; ; overflow++ {
+				target, err := s.path(fmt.Sprintf("%s-overflow-%d", shardKey, overflow))
+				if err != nil {
+					return err
+				}
+				if err := os.Remove(target); err != nil {
+					if errors.Is(err, os.ErrNotExist) {
+						return nil
+					}
+					return err
+				}
+			}
 		}
 		if len(shardItems) == 0 {
+			target, err := s.path(shardKey)
+			if err != nil {
+				return err
+			}
 			if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+			if err := removeOverflowFrom(0); err != nil {
 				return err
 			}
 			continue
 		}
-		body, err := json.MarshalIndent(missedAdjudicationFile{Key: shardKey, Items: shardItems}, "", "  ")
+		bodies, err := missedShardChunkBodies(shardKey, shardItems)
 		if err != nil {
 			return err
 		}
-		if len(body) > maxMissedAdjudicationFile {
-			return errors.New("missed findings adjudication file exceeds maximum size")
+		for index, body := range bodies {
+			fileKey := shardKey
+			if index > 0 {
+				fileKey = fmt.Sprintf("%s-overflow-%d", shardKey, index-1)
+			}
+			target, err := s.path(fileKey)
+			if err != nil {
+				return err
+			}
+			if existing, err := os.ReadFile(target); err == nil && string(existing) == string(body) {
+				continue
+			}
+			if err := writeOpenRecordingBytesAtomic(target, body); err != nil {
+				return err
+			}
 		}
-		if existing, err := os.ReadFile(target); err == nil && string(existing) == string(body) {
-			continue
-		}
-		if err := writeOpenRecordingBytesAtomic(target, body); err != nil {
+		if err := removeOverflowFrom(len(bodies) - 1); err != nil {
 			return err
 		}
 	}
@@ -1023,6 +1169,11 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 func (s *missedStore) update(key string, mutate func(map[string]missedAdjudication)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	unlock, err := s.flockExclusive()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	file, err := s.loadLocked(key)
 	if err != nil {
 		return err
@@ -1057,6 +1208,11 @@ func (s *missedStore) Confirm() error {
 func (s *missedStore) withLock(key string, fn func(map[string]missedAdjudication) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	unlock, err := s.flockExclusive()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	file, err := s.loadLocked(key)
 	if err != nil {
 		return err
