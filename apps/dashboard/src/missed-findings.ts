@@ -469,6 +469,10 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       formMessage.textContent = 'Enter a numeric pull request number, or leave it empty and use a job ID.'
       return
     }
+    if (!jobValue && (repositoryInput.value.trim() === '' || prText === '')) {
+      formMessage.textContent = 'Enter a job ID, or a repository and pull request number.'
+      return
+    }
     formMessage.textContent = ''
     requestGeneration += 1
     readSequence += 1

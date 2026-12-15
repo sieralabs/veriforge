@@ -1489,7 +1489,11 @@ func TestMissedStoreSerializesAcrossHandles(t *testing.T) {
 			return nil
 		})
 	}()
-	<-held
+	select {
+	case <-held:
+	case err := <-done:
+		t.Fatalf("first handle failed before holding the lock: %v", err)
+	}
 	secondDone := make(chan error, 1)
 	go func() {
 		secondDone <- storeB.update(key, func(items map[string]missedAdjudication) {
