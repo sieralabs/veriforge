@@ -114,14 +114,18 @@ type openReviewCoverage struct {
 }
 
 // cloneOpenReviewCoverage deep-copies a coverage value, including its
-// failed-chunk list.
+// failed-chunk list. An empty non-nil list stays non-nil: coverage is
+// serialized into recordings, results, and persistence, and the schemas
+// require failed_chunks to be an array, so a clone must never turn [] into
+// a nil that marshals as null.
 func cloneOpenReviewCoverage(in *openReviewCoverage) *openReviewCoverage {
 	if in == nil {
 		return nil
 	}
 	out := *in
 	if in.FailedChunks != nil {
-		out.FailedChunks = append([]int(nil), in.FailedChunks...)
+		out.FailedChunks = make([]int, len(in.FailedChunks))
+		copy(out.FailedChunks, in.FailedChunks)
 	}
 	return &out
 }

@@ -3283,3 +3283,83 @@ func TestProbeScopeDecodesFieldsIndependently(t *testing.T) {
 		t.Fatalf("probeScope pull_request = %v, want nil for malformed field", *pullRequest)
 	}
 }
+
+// --- Regression: chunked recordings satisfy the published schema ---
+
+func TestOpenReviewRecordingCoverageMatchesPublishedSchema(t *testing.T) {
+	schemaPath := filepath.Join("..", "..", "contracts", "open-review-recording.schema.json")
+	schemaBytes, err := os.ReadFile(schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Properties map[string]struct {
+			Required             []string                   `json:"required"`
+			Properties           map[string]json.RawMessage `json:"properties"`
+			AdditionalProperties *bool                      `json:"additionalProperties"`
+		} `json:"properties"`
+		AdditionalProperties *bool `json:"additionalProperties"`
+	}
+	if err := json.Unmarshal(schemaBytes, &schema); err != nil {
+		t.Fatal(err)
+	}
+	coverageSchema, declared := schema.Properties["coverage"]
+	if !declared {
+		t.Fatal("recording schema does not declare an optional coverage object")
+	}
+	for _, field := range []string{"chunks_total", "chunks_reviewed", "chunks_failed", "files_total", "files_reviewed", "complete", "failed_chunks"} {
+		if _, ok := coverageSchema.Properties[field]; !ok {
+			t.Fatalf("recording coverage schema does not declare %q", field)
+		}
+	}
+	var failedChunks struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(coverageSchema.Properties["failed_chunks"], &failedChunks); err != nil || failedChunks.Type != "array" {
+		t.Fatalf("failed_chunks must be typed as an array: type=%q err=%v", failedChunks.Type, err)
+	}
+	if coverageSchema.AdditionalProperties == nil || *coverageSchema.AdditionalProperties {
+		t.Fatal("coverage object must set additionalProperties to false")
+	}
+
+	// A recording with complete chunk coverage serializes only declared
+	// keys, and failed_chunks serializes as [] — a clone or a nil list must
+	// never turn it into null, which validating clients reject.
+	recording := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "0123456789abcdef0123456789abcdef01234567", Mode: "review",
+		Findings: []ReviewFinding{}, FilesReviewed: 1, Truncated: false,
+		Coverage:        &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 3, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	body, err := json.Marshal(recording)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire map[string]json.RawMessage
+	if err := json.Unmarshal(body, &wire); err != nil {
+		t.Fatal(err)
+	}
+	for key := range wire {
+		if _, declared := schema.Properties[key]; !declared {
+			t.Fatalf("serialized recording emitted key %q that the published schema does not declare; validating clients reject the whole recording", key)
+		}
+	}
+	if !strings.Contains(string(body), `"failed_chunks":[]`) {
+		t.Fatalf("failed_chunks did not serialize as []: %s", body)
+	}
+
+	// The clone preserves an empty non-nil list instead of collapsing it to
+	// a nil that marshals as null.
+	cloned := cloneOpenReviewCoverage(recording.Coverage)
+	if cloned.FailedChunks == nil {
+		t.Fatal("clone turned an empty failed_chunks into nil")
+	}
+	clonedBody, err := json.Marshal(cloned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(clonedBody), `"failed_chunks":[]`) {
+		t.Fatalf("cloned coverage serialized failed_chunks as null: %s", clonedBody)
+	}
+}
