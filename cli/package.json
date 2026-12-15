@@ -1,0 +1,22 @@
+{
+  "name": "@sieralabsveriforge/cli",
+  "version": "0.1.0",
+  "description": "Terminal CLI for local Veriforge reviews of uncommitted and committed changes",
+  "type": "module",
+  "bin": {
+    "veriforge": "./bin/veriforge.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  }
+}

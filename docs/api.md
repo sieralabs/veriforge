@@ -151,17 +151,23 @@ count and never higher, or client-supplied forwarding entries can be trusted.
 Authenticated `/v1/reviews` routes are not proxied by the dashboard. The
 static `/review` page uses these same-origin routes directly.
 
-### SDK and MCP access
+### SDK, MCP, and CLI access
 
 The `sdk/` workspace contains `@sieralabsveriforge/sdk`, a typed TypeScript
 client for the open endpoints. The `mcp/` workspace contains
 `@sieralabsveriforge/mcp`, a stdio MCP server exposing
 `veriforge_review_pull_request`, `veriforge_review_diff`, and
-`veriforge_get_review` to MCP-capable agents. Neither package uses an API key
-or account credential. Both default to the public service at `https://veriforge.sieralabs.com` and
-accept `VERIFORGE_BASE_URL` to target another deployment or reverse proxy. Remote base URLs must use
-HTTPS; plaintext HTTP is loopback-only. See `sdk/README.md` and
-`mcp/README.md` for client configuration.
+`veriforge_get_review` to MCP-capable agents. The `cli/` workspace contains
+`@sieralabsveriforge/cli`, a terminal CLI whose `veriforge review` command
+reviews local uncommitted changes (default), staged changes (`--staged`),
+committed changes (`--committed [ref]`), or the working tree against a ref
+(`--base <ref>`), prints findings, and exits 0/1/2 for scripting. None of the
+packages uses an API key
+or account credential. All default to the public service at `https://veriforge.sieralabs.com` and
+accept `VERIFORGE_BASE_URL` to target another deployment or reverse proxy (the
+CLI's `--base-url` flag wins over the environment). Remote base URLs must use
+HTTPS; plaintext HTTP is loopback-only. See `sdk/README.md`,
+`mcp/README.md`, and `cli/README.md` for client configuration.
 
 ## Review job contract
 
