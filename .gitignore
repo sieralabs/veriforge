@@ -2,6 +2,8 @@
 **/bin/
 !mcp/bin/
 !mcp/bin/veriforge-mcp.js
+!cli/bin/
+!cli/bin/veriforge.js
 
 # Rust
 **/target/

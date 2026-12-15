@@ -1,0 +1,291 @@
+import { execFile } from "node:child_process";
+import { constants as fsConstants } from "node:fs";
+import { lstat, mkdtemp, mkdir, open, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+
+const execFileP = promisify(execFile);
+
+export const MAX_UNTRACKED_BYTES = 1024 * 1024;
+/** Total budget for accumulated untracked diffs; further files are skipped with a note. */
+export const MAX_UNTRACKED_TOTAL_BYTES = 4 * 1024 * 1024;
+const BINARY_SNIFF_BYTES = 8000;
+const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+const GIT_TIMEOUT_MS = 120_000;
+
+export class GitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GitError";
+  }
+}
+
+export type DiffMode =
+  | { kind: "default" }
+  | { kind: "staged" }
+  | { kind: "committed"; ref?: string }
+  | { kind: "base"; ref: string };
+
+export interface DiffCollection {
+  diff: string;
+  skippedBinary: number;
+  skippedLarge: number;
+  skippedSpecial: number;
+  skippedUnreadable: number;
+  skippedOverBudget: number;
+}
+
+async function git(args: string[], cwd: string): Promise<string> {
+  try {
+    const { stdout } = await execFileP("git", args, { cwd, maxBuffer: GIT_MAX_BUFFER, timeout: GIT_TIMEOUT_MS });
+    return stdout;
+  } catch (error) {
+    const err = error as { stderr?: string; message?: string; killed?: boolean };
+    const detail = (err.stderr ?? err.message ?? "").trim();
+    if (err.killed) {
+      throw new GitError(`git ${args[0]} timed out after ${GIT_TIMEOUT_MS / 1000}s`);
+    }
+    throw new GitError(`git ${args[0]} failed${detail ? `: ${detail}` : ""}`);
+  }
+}
+
+async function gitAllowOne(args: string[], cwd: string): Promise<string> {
+  try {
+    const { stdout } = await execFileP("git", args, { cwd, maxBuffer: GIT_MAX_BUFFER, timeout: GIT_TIMEOUT_MS });
+    return stdout;
+  } catch (error) {
+    const err = error as { code?: number; stdout?: string; stderr?: string; message?: string; killed?: boolean };
+    // git diff exits 1 when differences exist; the diff itself is on stdout.
+    if (err.code === 1) {
+      return err.stdout ?? "";
+    }
+    if (err.killed) {
+      throw new GitError(`git ${args[0]} timed out after ${GIT_TIMEOUT_MS / 1000}s`);
+    }
+    const detail = (err.stderr ?? err.message ?? "").trim();
+    throw new GitError(`git ${args[0]} failed${detail ? `: ${detail}` : ""}`);
+  }
+}
+
+async function assertInsideWorkTree(cwd: string): Promise<string> {
+  try {
+    await git(["rev-parse", "--git-dir"], cwd);
+  } catch {
+    throw new GitError("not a git repository (or any of the parent directories)");
+  }
+  const inside = await git(["rev-parse", "--is-inside-work-tree"], cwd);
+  if (inside.trim() !== "true") {
+    throw new GitError("inside a bare git repository; run from a working tree checkout");
+  }
+  const toplevel = (await git(["rev-parse", "--show-toplevel"], cwd)).trim();
+  if (toplevel.length === 0) {
+    throw new GitError("not a git repository (or any of the parent directories)");
+  }
+  return toplevel;
+}
+
+async function assertHeadExists(cwd: string): Promise<void> {
+  try {
+    await git(["rev-parse", "--verify", "--quiet", "HEAD"], cwd);
+  } catch {
+    throw new GitError("repository has no commits yet; there is nothing to diff against");
+  }
+}
+
+async function assertRevisionExists(ref: string, cwd: string): Promise<void> {
+  try {
+    await git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd);
+  } catch {
+    throw new GitError(`unknown revision "${ref}"`);
+  }
+}
+
+function isBinary(buffer: Buffer): boolean {
+  const window = buffer.subarray(0, BINARY_SNIFF_BYTES);
+  return window.includes(0);
+}
+
+async function untrackedDiff(
+  toplevel: string,
+): Promise<{ diff: string; skippedBinary: number; skippedLarge: number; skippedSpecial: number; skippedUnreadable: number; skippedOverBudget: number }> {
+  let skippedBinary = 0;
+  let skippedLarge = 0;
+  let skippedSpecial = 0;
+  let skippedUnreadable = 0;
+  let skippedOverBudget = 0;
+  let totalBytes = 0;
+  const parts: string[] = [];
+  const tempRoot = await mkdtemp(path.join(tmpdir(), "veriforge-cli-untracked-"));
+  try {
+    // ":/" lists untracked files relative to the repository root, so running the
+    // CLI from a subdirectory still reviews untracked files across the whole repo.
+    const out = await git(["ls-files", "--others", "--exclude-standard", "-z", "--", ":/"], toplevel);
+    for (const name of out.split("\0").filter((entry) => entry.length > 0)) {
+      if (totalBytes >= MAX_UNTRACKED_TOTAL_BYTES) {
+        skippedOverBudget += 1;
+        continue;
+      }
+      const absPath = path.resolve(toplevel, name);
+      let fileInfo: { isFile: boolean; isSymbolicLink: boolean; size: number; mode: number };
+      try {
+        const stats = await lstat(absPath);
+        fileInfo = { isFile: stats.isFile(), isSymbolicLink: stats.isSymbolicLink(), size: stats.size, mode: stats.mode };
+      } catch {
+        skippedUnreadable += 1;
+        continue;
+      }
+      if (!fileInfo.isFile || fileInfo.isSymbolicLink) {
+        // Symlink targets (including through intermediate directories) can be special
+        // files or live outside the repository; never read through them.
+        skippedSpecial += 1;
+        continue;
+      }
+      if (fileInfo.size > MAX_UNTRACKED_BYTES) {
+        skippedLarge += 1;
+        continue;
+      }
+      // Pre-check with the on-disk size so the accumulated total stays bounded even
+      // when a diff is larger than its source file.
+      if (totalBytes + fileInfo.size > MAX_UNTRACKED_TOTAL_BYTES) {
+        skippedOverBudget += 1;
+        continue;
+      }
+      let buffer: Buffer | undefined;
+      try {
+        // O_NOFOLLOW closes the lstat/read race where the file is swapped for a symlink;
+        // the read is capped so a file grown after the lstat check cannot blow the budget.
+        const handle = await open(absPath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+        let oversize = false;
+        try {
+          const capped = Buffer.alloc(MAX_UNTRACKED_BYTES + 1);
+          let filled = 0;
+          for (;;) {
+            // read() may return fewer bytes than requested; loop until EOF or over the cap.
+            const { bytesRead } = await handle.read(capped, filled, capped.length - filled, filled);
+            if (bytesRead === 0) {
+              break;
+            }
+            filled += bytesRead;
+            if (filled > MAX_UNTRACKED_BYTES) {
+              oversize = true;
+              break;
+            }
+          }
+          if (!oversize) {
+            buffer = capped.subarray(0, filled);
+          }
+        } finally {
+          await handle.close();
+        }
+        if (oversize || buffer === undefined) {
+          skippedLarge += 1;
+          continue;
+        }
+      } catch (error) {
+        if ((error as { code?: string }).code === "ELOOP") {
+          skippedSpecial += 1;
+        } else {
+          skippedUnreadable += 1;
+        }
+        continue;
+      }
+      if (isBinary(buffer)) {
+        skippedBinary += 1;
+        continue;
+      }
+      // Snapshot the read content into the temp tree and diff that, so git never
+      // re-reads the swappable working-tree path (no symlink-swap race).
+      const tempPath = path.join(tempRoot, name);
+      if (!path.resolve(tempPath).startsWith(`${tempRoot}${path.sep}`)) {
+        skippedSpecial += 1;
+        continue;
+      }
+      try {
+        await mkdir(path.dirname(tempPath), { recursive: true });
+        await writeFile(tempPath, buffer, { mode: fileInfo.mode & 0o777 });
+      } catch {
+        skippedUnreadable += 1;
+        continue;
+      }
+      let diff: string;
+      try {
+        diff = await gitAllowOne(["diff", "--no-index", "--", "/dev/null", name], tempRoot);
+      } catch {
+        skippedUnreadable += 1;
+        continue;
+      }
+      if (diff.trim().length > 0) {
+        const added = Buffer.byteLength(diff);
+        // A diff can be larger than its source file; if it pushes the total over the
+        // budget, drop it so the accumulated total stays within MAX_UNTRACKED_TOTAL_BYTES.
+        if (totalBytes + added > MAX_UNTRACKED_TOTAL_BYTES) {
+          skippedOverBudget += 1;
+          continue;
+        }
+        totalBytes += added;
+        parts.push(diff);
+      }
+    }
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+  return { diff: parts.join(""), skippedBinary, skippedLarge, skippedSpecial, skippedUnreadable, skippedOverBudget };
+}
+
+/**
+ * Collects the unified diff for the requested mode. All git commands run at the
+ * repository toplevel so the diff covers the whole tree regardless of the
+ * caller's subdirectory.
+ * - default: `git diff HEAD` (staged + unstaged tracked) plus untracked files
+ *   rendered as new-file diffs (binary, special/symlink, unreadable, and files
+ *   above MAX_UNTRACKED_BYTES are skipped and reported; accumulated untracked
+ *   diffs stop at MAX_UNTRACKED_TOTAL_BYTES).
+ * - staged: `git diff --cached`.
+ * - committed: without ref `git diff HEAD~1 HEAD`; with ref `git diff <ref>..HEAD`.
+ * - base: `git diff <ref>` (working tree vs ref, untracked files included).
+ */
+export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffCollection> {
+  const toplevel = await assertInsideWorkTree(cwd);
+
+  let skippedBinary = 0;
+  let skippedLarge = 0;
+  let skippedSpecial = 0;
+  let skippedUnreadable = 0;
+  let skippedOverBudget = 0;
+  let diff: string;
+
+  if (mode.kind === "staged") {
+    // git diff --cached works in a repository without commits (compares against the empty tree).
+    diff = await git(["diff", "--cached"], toplevel);
+  } else if (mode.kind === "committed") {
+    await assertHeadExists(toplevel);
+    if (mode.ref === undefined) {
+      try {
+        await git(["rev-parse", "--verify", "--quiet", "HEAD~1"], toplevel);
+      } catch {
+        throw new GitError("HEAD has no parent commit; pass a ref: veriforge review --committed <ref>");
+      }
+      diff = await git(["diff", "HEAD~1", "HEAD"], toplevel);
+    } else {
+      await assertRevisionExists(mode.ref, toplevel);
+      diff = await git(["diff", `${mode.ref}..HEAD`], toplevel);
+    }
+  } else {
+    const trackedRef = mode.kind === "base" ? mode.ref : "HEAD";
+    await assertHeadExists(toplevel);
+    if (mode.kind === "base") {
+      await assertRevisionExists(mode.ref, toplevel);
+    }
+    const tracked = await git(["diff", trackedRef], toplevel);
+    const untracked = await untrackedDiff(toplevel);
+    diff = tracked + untracked.diff;
+    skippedBinary = untracked.skippedBinary;
+    skippedLarge = untracked.skippedLarge;
+    skippedSpecial = untracked.skippedSpecial;
+    skippedUnreadable = untracked.skippedUnreadable;
+    skippedOverBudget = untracked.skippedOverBudget;
+  }
+
+  return { diff, skippedBinary, skippedLarge, skippedSpecial, skippedUnreadable, skippedOverBudget };
+}
