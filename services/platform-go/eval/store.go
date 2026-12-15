@@ -415,7 +415,7 @@ func validInitJournal(data []byte) bool {
 			return false
 		}
 		for _, dir := range decodeInitJournalElems(elems) {
-			if dir == "" {
+			if dir == "" || !filepath.IsAbs(dir) {
 				return false
 			}
 		}
@@ -426,7 +426,7 @@ func validInitJournal(data []byte) bool {
 		return false
 	}
 	for _, dir := range lines {
-		if dir == "" {
+		if dir == "" || !filepath.IsAbs(dir) {
 			return false
 		}
 	}
@@ -470,10 +470,16 @@ func writeInitJournal(path string, dirs []string) error {
 // from the leaf upward (the creating writer's anchor is an ancestor
 // once the dataset directory exists). Incomplete copies are skipped in
 // favor of an intact ancestor plan.
-func (s *Store) findInitJournal() (string, []byte, bool) {
+func (s *Store) findInitJournal() (string, []byte, bool, error) {
 	ownPath := ""
 	var lines []string
+	var readErr error
 	seen := make(map[string]bool)
+	noteRead := func(err error) {
+		if err != nil && !errors.Is(err, os.ErrNotExist) && readErr == nil {
+			readErr = err
+		}
+	}
 	collect := func(data []byte, foreign bool) {
 		for _, dir := range initJournalLines(data) {
 			if dir == "" || seen[dir] {
@@ -492,7 +498,9 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 	}
 	ownName := filepath.Base(s.initJournalPath(s.dir))
 	if path := s.initJournalPath(s.dir); path != "" {
-		if data, err := readInitJournalFile(path); err == nil && validInitJournal(data) {
+		data, err := readInitJournalFile(path)
+		noteRead(err)
+		if err == nil && validInitJournal(data) {
 			ownPath = path
 			collect(data, false)
 		}
@@ -509,7 +517,9 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == ownName {
 					continue
 				}
-				if data, err := readInitJournalFile(filepath.Join(dir, name)); err == nil && validInitJournal(data) {
+				data, err := readInitJournalFile(filepath.Join(dir, name))
+				noteRead(err)
+				if err == nil && validInitJournal(data) {
 					collect(data, true)
 				}
 			}
@@ -521,7 +531,9 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 	if ownPath == "" {
 		for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
 			path := s.initJournalPath(dir)
-			if data, err := readInitJournalFile(path); err == nil && validInitJournal(data) {
+			data, err := readInitJournalFile(path)
+			noteRead(err)
+			if err == nil && validInitJournal(data) {
 				ownPath = path
 				collect(data, false)
 				break
@@ -532,23 +544,32 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 		}
 	}
 	if len(lines) == 0 {
-		return ownPath, nil, false
+		// No intact copy supplied a plan. An unreadable journal is
+		// not an absent one: fail so the caller cannot acknowledge
+		// a write while recorded parent syncs may still be pending.
+		if readErr != nil {
+			return "", nil, false, fmt.Errorf("read init journal: %w", readErr)
+		}
+		return ownPath, nil, false, nil
 	}
 	// Transport the aggregated plan as JSON too: joining with
 	// newlines would split a directory name containing one into
 	// separate records before the caller re-parses it.
 	encoded := encodeInitJournal(lines)
 	if encoded == nil {
-		return ownPath, nil, false
+		return ownPath, nil, false, nil
 	}
-	return ownPath, encoded, true
+	return ownPath, encoded, true, nil
 }
 
 func (s *Store) ensureInitialized(missing []string, anchor string) error {
 	journalPath := s.initJournalPath(anchor)
 	leafJournalPath := s.initJournalPath(s.dir)
 	_, initErr := os.Stat(s.initializedPath())
-	foundPath, journalData, anyJournal := s.findInitJournal()
+	foundPath, journalData, anyJournal, journalErr := s.findInitJournal()
+	if journalErr != nil {
+		return journalErr
+	}
 	if initErr == nil && !anyJournal && len(missing) == 0 {
 		return nil
 	}

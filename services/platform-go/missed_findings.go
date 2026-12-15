@@ -983,7 +983,11 @@ func (index missedCoverageIndex) coverage(raw openComparatorComment, itemID stri
 		if len(findingTokens) == 0 || len(targetTokens) == 0 {
 			// An ambiguous finding's line may be unconverted, so a
 			// line mismatch cannot rule it out as a possible cover.
-			eligible = lineDelta == 0 || !fileMatches
+			// An unmappable finding on a located comment is likewise
+			// always a possible cover, tokenless or not: without
+			// this it would be skipped before the ambiguity signal
+			// below can mark it.
+			eligible = lineDelta == 0 || !fileMatches || unmappableLocated
 		} else {
 			eligible = missedSimilarity(findingTokens, targetTokens) >= missedSimilarityThreshold
 		}
@@ -1910,7 +1914,7 @@ func validMissedInitJournal(data []byte) bool {
 			return false
 		}
 		for _, dir := range decodeMissedInitJournalElems(elems) {
-			if dir == "" {
+			if dir == "" || !filepath.IsAbs(dir) {
 				return false
 			}
 		}
@@ -1921,7 +1925,7 @@ func validMissedInitJournal(data []byte) bool {
 		return false
 	}
 	for _, dir := range lines {
-		if dir == "" {
+		if dir == "" || !filepath.IsAbs(dir) {
 			return false
 		}
 	}
@@ -2007,7 +2011,15 @@ func (s *missedStore) createDirLocked() error {
 	// copies first, then ancestors upward (the creating writer's anchor
 	// is an ancestor once the store directory exists).
 	foundJournalPath := ""
+	var journalReadErr error
+	journalQueued := false
+	noteJournalRead := func(err error) {
+		if err != nil && !errors.Is(err, os.ErrNotExist) && journalReadErr == nil {
+			journalReadErr = err
+		}
+	}
 	queueJournal := func(data []byte, foreign bool) {
+		journalQueued = true
 		for _, dir := range missedJournalLines(data) {
 			if dir == "" {
 				continue
@@ -2031,7 +2043,9 @@ func (s *missedStore) createDirLocked() error {
 		}
 	}
 	for _, candidate := range []string{leafJournalPath, legacyPendingPath} {
-		if data, err := readMissedJournalFile(candidate); err == nil && validMissedInitJournal(data) {
+		data, readErr := readMissedJournalFile(candidate)
+		noteJournalRead(readErr)
+		if readErr == nil && validMissedInitJournal(data) {
 			foundJournalPath = candidate
 			queueJournal(data, false)
 			break
@@ -2040,7 +2054,9 @@ func (s *missedStore) createDirLocked() error {
 	if foundJournalPath == "" {
 		for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
 			candidate := filepath.Join(dir, journalName)
-			if data, err := readMissedJournalFile(candidate); err == nil && validMissedInitJournal(data) {
+			data, readErr := readMissedJournalFile(candidate)
+			noteJournalRead(readErr)
+			if readErr == nil && validMissedInitJournal(data) {
 				foundJournalPath = candidate
 				queueJournal(data, false)
 				break
@@ -2062,7 +2078,9 @@ func (s *missedStore) createDirLocked() error {
 				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == journalName {
 					continue
 				}
-				if data, err := readMissedJournalFile(filepath.Join(dir, name)); err == nil && validMissedInitJournal(data) {
+				data, readErr := readMissedJournalFile(filepath.Join(dir, name))
+				noteJournalRead(readErr)
+				if readErr == nil && validMissedInitJournal(data) {
 					queueJournal(data, true)
 				}
 			}
@@ -2070,6 +2088,13 @@ func (s *missedStore) createDirLocked() error {
 		if filepath.Dir(dir) == dir {
 			break
 		}
+	}
+	// No intact journal copy and no in-memory pending plan supplied
+	// the recoverable syncs: an unreadable journal must fail here
+	// instead of letting this write acknowledge while recorded
+	// parent syncs may still be pending.
+	if journalReadErr != nil && !journalQueued && len(s.pendingDirSyncs) == 0 {
+		return fmt.Errorf("read missed findings init journal: %w", journalReadErr)
 	}
 	for _, dir := range created {
 		if !queued[dir] {

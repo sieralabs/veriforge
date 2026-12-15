@@ -671,6 +671,18 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if _, err := svc.buildExportEntry(unmappableAmbiguous, mustMissedItem(t, unmappableAmbiguous, "coderabbit-46"), "owner-1"); err == nil || !strings.Contains(err.Error(), "ambiguous path") {
 		t.Fatalf("unmappable possible-match export err = %v, want rejection because the finding may cover the candidate", err)
 	}
+	// A tokenless finding with an unmappable line on a resolved file
+	// is likewise only a possible cover of a located comment: it
+	// must signal ambiguity instead of being dropped by the
+	// tokenless line-delta check.
+	tokenlessUnmappable := baseRecord()
+	tokenlessUnmappable.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 0, Title: "***", Validated: true, lineUnmappable: true}}
+	tokenlessUnmappable.ComparatorComments = []openComparatorComment{
+		{ID: 47, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "***", CommitSHA: headSHA},
+	}
+	if _, err := svc.buildExportEntry(tokenlessUnmappable, mustMissedItem(t, tokenlessUnmappable, "coderabbit-47"), "owner-1"); err == nil || !strings.Contains(err.Error(), "ambiguous path") {
+		t.Fatalf("tokenless unmappable export err = %v, want rejection because the finding may cover the candidate", err)
+	}
 }
 
 func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {

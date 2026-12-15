@@ -365,7 +365,10 @@ func TestFindInitJournalFiltersForeignSyncsToStoreChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, data, anyJournal := store.findInitJournal()
+	_, data, anyJournal, journalErr := store.findInitJournal()
+	if journalErr != nil {
+		t.Fatalf("findInitJournal: %v", journalErr)
+	}
 	if !anyJournal {
 		t.Fatal("no journal recovered")
 	}
