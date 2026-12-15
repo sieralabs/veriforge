@@ -991,10 +991,15 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		total += contentChars
 	}
 	// Both chunked bounds (total characters and chunk plan length) must
-	// hold on the assembled contents; overlap context can push an input
-	// past the chunk count even when the total fits. Trimming from the
-	// tail is honest truncation: it marks the input truncated and warns
-	// with the chunked limits.
+	// hold on the masked contents the worker dispatches: the [REDACTED]
+	// markers can be longer than the secrets they replace, so bounds that
+	// hold on the raw input can fail on the masked copies, and the trim
+	// below clips the raw contents until the masked bounds hold. Trimming
+	// from the tail is honest truncation: it marks the input truncated and
+	// warns with the chunked limits. The raw contents are returned
+	// unchanged in kind, so secrets are never stored; masking is
+	// idempotent, so the worker's own masking of the trimmed contents
+	// changes nothing.
 	var trimmedPaths map[string]bool
 	var planTrimmed bool
 	contents, trimmedPaths, planTrimmed = trimContentsToChunkedCaps(contents)
@@ -1177,9 +1182,13 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		warnings = append(warnings, fallback.warnings...)
 		truncated = truncated || fallback.truncated
 	}
-	// Both chunked bounds must hold on the final contents; trim from the
-	// tail when overlap pushed the plan past the chunk count or the total
-	// over the chunked cap, and rebuild the path list to stay parallel.
+	// Both chunked bounds must hold on the masked contents the worker
+	// dispatches; trim from the tail when overlap pushed the masked plan
+	// past the chunk count or the masked total over the chunked cap, and
+	// rebuild the path list to stay parallel. The raw contents are
+	// returned unchanged in kind, so secrets are never stored; masking is
+	// idempotent, so the worker's own masking of the trimmed contents
+	// changes nothing.
 	var planTrimmed bool
 	var prTrimmedPaths map[string]bool
 	contents, prTrimmedPaths, planTrimmed = trimContentsToChunkedCaps(contents)
@@ -1579,8 +1588,11 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 	if !isSinglePassContents(input.contents) || input.oversized {
 		// Without stored coverage the real per-chunk outcome is unknown:
 		// report the planned totals with nothing reviewed and never claim
-		// complete from the job status alone.
-		chunks := planJobChunks(input.contents)
+		// complete from the job status alone. The worker masks multiline
+		// credentials before the chunk split, so the plan must be computed on
+		// the masked contents: a plan over the raw input can undercount the
+		// chunks the worker dispatches.
+		chunks := planJobChunks(maskedReviewContents(input.contents))
 		filesTotal := distinctContentPaths(input.contents)
 		return &openReviewCoverage{
 			ChunksTotal:    len(chunks),

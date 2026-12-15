@@ -1467,6 +1467,30 @@ func TestChunkedAnalyzeMasksMultilineCredentialAcrossChunks(t *testing.T) {
 	}
 }
 
+// replayChunkedHandler fails the marker-carrying chunk requests and answers
+// the others with one finding on the alias path the request carried, the way
+// the AI service reports on the paths its prompt named.
+func replayChunkedHandler(marker string, failMarker, matching bool) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := readLimitedBody(r)
+		var sub ReviewJob
+		_ = json.Unmarshal(data, &sub)
+		path := "unrelated/other.go"
+		if len(sub.Contents) > 0 {
+			path = sub.Contents[0].Path
+		}
+		if failMarker && strings.Contains(string(data), marker) {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		file := path
+		if !matching {
+			file = "unrelated/other.go"
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []any{map[string]any{"severity": "low", "file": file, "line": 7, "title": "no match"}}})
+	})
+}
+
 // --- Regression: every masking leak form is closed ---
 
 // assertMaskingKeepsLineStructure fails the test when masking changed the
@@ -2136,5 +2160,43 @@ func TestTrimmedBlankExcerptDroppedFromInput(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("the reviewed file a.txt was lost")
+	}
+}
+
+// --- Finding: trim to the masked bounds the worker dispatches ---
+
+func TestTrimContentsToChunkedCapsTrimsToTheMaskedBounds(t *testing.T) {
+	// The trim clips raw contents until the MASKED bounds hold: the
+	// [REDACTED] markers can be longer than the secrets they replace, so
+	// bounds that hold on the raw input can fail on the masked copies the
+	// worker dispatches. The fixture keeps the raw plan and raw total
+	// within every cap while masking pushes the masked total past the
+	// chunked cap (maskedPlanOverChunkCapFixture), so a trim that only
+	// bounded the raw input would return contents the worker still
+	// dispatches past the caps.
+	raw := []ReviewContentItem(maskedPlanOverChunkCapFixture().Contents)
+	if plan := len(planJobChunks(raw)); plan > maxChunkedReviewChunks {
+		t.Fatalf("raw fixture plans %d chunks; want at most %d", plan, maxChunkedReviewChunks)
+	}
+	out, trimmedPaths, trimmed := trimContentsToChunkedCaps(raw)
+	if !contentsWithinChunkedCaps(maskedReviewContents(out)) {
+		t.Fatalf("trim left the masked bounds violated: %d items", len(out))
+	}
+	if plan := len(planJobChunks(maskedReviewContents(out))); plan > maxChunkedReviewChunks {
+		t.Fatalf("trimmed masked plan = %d chunks; want at most %d", plan, maxChunkedReviewChunks)
+	}
+	if !trimmed {
+		t.Fatal("trim reported no trim")
+	}
+	if len(trimmedPaths) == 0 {
+		t.Fatal("trim reported no trimmed paths")
+	}
+	// The trim returns raw contents: the caller stores them unchanged in
+	// kind, so secrets are never stored, and masking is idempotent, so the
+	// worker's own masking of the trimmed contents changes nothing.
+	for _, item := range out {
+		if strings.Contains(item.Content, "[REDACTED]") {
+			t.Fatalf("trim returned masked contents for %q", item.Path)
+		}
 	}
 }

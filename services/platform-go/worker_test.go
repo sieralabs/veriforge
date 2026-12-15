@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // workerFindingsFor returns the standard success fixture echoing the
@@ -1555,5 +1556,77 @@ func TestNormalizeModelNameCountsRunes(t *testing.T) {
 	}
 	if got := normalizeModelName(model + "x"); got != "" {
 		t.Fatalf("129-rune unicode model was accepted: %q", got)
+	}
+}
+
+// --- Finding: admission validates the masked chunk plan ---
+
+// maskedPlanOverChunkCapFixture builds 20 files whose raw plan and raw total
+// stay within every cap (one ~50,000-rune piece per file, two files packed per
+// 100,000-rune chunk) while masking expands every file past both masked caps:
+// the triple-quoted value a\nb\n masks to a marker four runes longer, pushing
+// each file to 100,004 runes, the masked plan to 30 chunks and the masked
+// total past the 2,000,000-rune cap, while the raw plan stays on the 20-chunk
+// cap and the raw total within the 2,000,000-rune cap, so admission over the
+// raw input would accept what the worker's masked plan violates.
+func maskedPlanOverChunkCapFixture() ReviewJob {
+	contents := make([]ReviewContentItem, 0, maxReviewContents)
+	for i := 0; i < maxReviewContents; i++ {
+		contents = append(contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxReviewContentChars+49973) + "\npassword = \"\"\"a\nb\n\"\"\"\n"})
+	}
+	return ReviewJob{JobID: "job-masked-plan", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: contents}
+}
+
+func TestValidateReviewJobRejectsMaskedContentsOverChunkedCaps(t *testing.T) {
+	// The worker masks multiline credentials BEFORE the chunk split
+	// (maskedReviewContents), and the [REDACTED] markers can be longer than
+	// the secrets they replace, so the admission checks must run on the
+	// masked contents: a job over the raw caps would be admitted and then
+	// partially reviewed, the worker recording the chunks it never
+	// dispatched as failed. The fixture keeps the raw plan and raw total
+	// within every cap while masking pushes the masked total past the
+	// chunked cap, so the old admission accepted it. Masking is idempotent,
+	// so masking the dispatched contents again changes nothing, and the raw
+	// contents are never mutated, stored, or logged.
+	raw := maskedPlanOverChunkCapFixture()
+	// The raw caps all hold: the old admission (which checked the raw
+	// contents) accepted this job.
+	rawTotal := 0
+	for _, item := range raw.Contents {
+		rawTotal += utf8.RuneCountInString(item.Content)
+		if runes := utf8.RuneCountInString(item.Content); runes > maxChunkedReviewTotalContentChars {
+			t.Fatalf("file %q holds %d runes; must stay within %d", item.Path, runes, maxChunkedReviewTotalContentChars)
+		}
+	}
+	if rawTotal > maxChunkedReviewTotalContentChars {
+		t.Fatalf("raw fixture totals %d runes; must stay within %d", rawTotal, maxChunkedReviewTotalContentChars)
+	}
+	if plan := len(planJobChunks(raw.Contents)); plan > maxChunkedReviewChunks {
+		t.Fatalf("raw fixture plans %d chunks; want at most %d", plan, maxChunkedReviewChunks)
+	}
+	masked := maskedReviewContents(raw.Contents)
+	maskedTotal := 0
+	for i, item := range masked {
+		if !strings.Contains(item.Content, "[REDACTED]") || strings.Contains(item.Content, "b\n") {
+			t.Fatalf("file %d was not masked in place: %q", i, item.Content)
+		}
+		maskedTotal += utf8.RuneCountInString(item.Content)
+	}
+	if maskedTotal <= maxChunkedReviewTotalContentChars {
+		t.Fatalf("masked fixture totals %d runes; must exceed %d", maskedTotal, maxChunkedReviewTotalContentChars)
+	}
+	if err := validateReviewJob(raw); err == nil {
+		t.Fatal("a job whose masked contents exceed the chunked caps must be rejected at admission")
+	}
+	// The admission plan must be the dispatched plan: enforcing the masked
+	// bounds at admission leaves nothing for the worker to fail after.
+	if err := validateReviewJob(ReviewJob{JobID: raw.JobID, Repository: raw.Repository, CommitSHA: raw.CommitSHA, Mode: raw.Mode, Contents: maskedReviewContents(raw.Contents)}); err == nil {
+		t.Fatal("admission accepted the masked contents the worker dispatches")
+	}
+	if plan := len(planJobChunks(maskedReviewContents(masked))); plan != len(planJobChunks(masked)) {
+		t.Fatal("re-masking the masked contents replanned the chunks")
+	}
+	if got := len(raw.Contents); got != maxReviewContents {
+		t.Fatalf("raw contents = %d items; want %d (admission must not mutate the job)", got, maxReviewContents)
 	}
 }

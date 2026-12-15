@@ -40,13 +40,20 @@ type persistedLifecycle struct {
 // not rewritten on lifecycle-state changes; Job below carries the job
 // metadata with its contents stripped. The full job is reattached at load.
 type reviewRecordDTO struct {
-	Job         ReviewJob              `json:"job"`
-	OpenInput   *openReviewJobMetadata `json:"open_input,omitempty"`
-	Findings    []ReviewFinding        `json:"findings,omitempty"`
-	State       JobState               `json:"state"`
-	Attempts    int                    `json:"attempts"`
-	Fingerprint string                 `json:"fingerprint"`
-	Generation  uint64                 `json:"generation"`
+	Job       ReviewJob              `json:"job"`
+	OpenInput *openReviewJobMetadata `json:"open_input,omitempty"`
+	Findings  []ReviewFinding        `json:"findings,omitempty"`
+	// UnmappableFindings records the indexes into Findings whose line the
+	// model could not map (ReviewFinding.lineUnmappable). The flag is
+	// unexported and never serialized with the finding, so the snapshot
+	// carries the affected indexes; they are re-applied to the restored
+	// findings at load, and a restart between the completion persistence
+	// and the terminal archive write keeps the recording's markers.
+	UnmappableFindings []int    `json:"unmappable_findings,omitempty"`
+	State              JobState `json:"state"`
+	Attempts           int      `json:"attempts"`
+	Fingerprint        string   `json:"fingerprint"`
+	Generation         uint64   `json:"generation"`
 	// AdmissionID identifies the admission itself: assigned once at
 	// submission and stable through claim and retry, so a storage ID
 	// reused by a later submission (which takes a fresh admission ID
@@ -328,7 +335,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		if createdAt.IsZero() {
 			createdAt = dto.UpdatedAt
 		}
-		r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(dto.OpenInput), findings: cloneFindings(dto.Findings), state: dto.State, createdAt: createdAt, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, model: dto.Model, admissionID: admissionID}
+		r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(dto.OpenInput), findings: restoreUnmappableFindingFlags(cloneFindings(dto.Findings), dto.UnmappableFindings), state: dto.State, createdAt: createdAt, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, model: dto.Model, admissionID: admissionID}
 		if r.state == StateRunning {
 			r.state = StateQueued
 			r.generation++
@@ -493,7 +500,7 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator) error {
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
 	for id, r := range o.jobs {
 		hasContents := len(r.job.Contents) > 0
-		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), OpenInput: cloneOpenReviewJobMetadata(r.openInput), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, CreatedAt: r.createdAt, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, Model: r.model, HasContents: hasContents}
+		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), OpenInput: cloneOpenReviewJobMetadata(r.openInput), Findings: cloneFindings(r.findings), UnmappableFindings: unmappableFindingIndexes(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, CreatedAt: r.createdAt, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, Model: r.model, HasContents: hasContents}
 	}
 	for key, id := range o.idempotency {
 		if _, ok := o.jobs[id]; ok {

@@ -815,6 +815,22 @@ func unmappableFindingIndexes(findings []ReviewFinding) []int {
 	return indexes
 }
 
+// restoreUnmappableFindingFlags re-applies persisted unmappable-line indexes
+// to restored findings: the flag is unexported and never serialized with the
+// finding, so the lifecycle snapshot carries the affected indexes and the
+// flags are restored at load, keeping the markers through a restart between
+// the completion persistence and the terminal archive write. Out-of-bounds
+// indexes are ignored, so a snapshot recorded before the indexes existed
+// restores unchanged.
+func restoreUnmappableFindingFlags(findings []ReviewFinding, indexes []int) []ReviewFinding {
+	for _, index := range indexes {
+		if index >= 0 && index < len(findings) {
+			findings[index].lineUnmappable = true
+		}
+	}
+	return findings
+}
+
 // setRecordingFindings replaces a recording's findings and recomputes the
 // unmappable-line indexes from the in-memory flags.
 func setRecordingFindings(record *openReviewRecording, findings []ReviewFinding) {

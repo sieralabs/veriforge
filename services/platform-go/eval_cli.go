@@ -514,8 +514,30 @@ func replayEntry(ctx context.Context, worker *reviewWorker, entry eval.Entry) En
 		verdict.Finding = &matched
 		return verdict
 	}
+	// An unmatched finding in an incomplete chunked review is not a miss:
+	// coverage.Complete is false exactly when a chunk failed, was not
+	// dispatched, or the review was cancelled, so the finding may never
+	// have been checked. Report the outcome as an error and name what
+	// happened instead of counting it against the model. A single-pass
+	// review keeps the historical miss: its nil coverage is always
+	// complete.
+	if outcome.coverage != nil && !outcome.coverage.Complete {
+		verdict.Verdict = ReplayVerdictError
+		verdict.Error = incompleteChunkedReplayMessage(outcome.coverage)
+		return verdict
+	}
 	verdict.Verdict = ReplayVerdictMissed
 	return verdict
+}
+
+// incompleteChunkedReplayMessage names why an unmatched finding in an
+// incomplete chunked review is an error, not a miss.
+func incompleteChunkedReplayMessage(coverage *openReviewCoverage) string {
+	notReviewed := coverage.ChunksTotal - coverage.ChunksReviewed
+	if notReviewed <= 0 {
+		return "chunked review coverage is incomplete; the finding could not be checked"
+	}
+	return fmt.Sprintf("chunked review coverage is incomplete: %d of %d chunks were not reviewed, so the finding could not be checked", notReviewed, coverage.ChunksTotal)
 }
 
 // replayLineWindow is how far a pipeline finding may sit from the recorded

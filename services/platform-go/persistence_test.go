@@ -1732,3 +1732,42 @@ func TestRetainedContentCapacityIncludesOpenWarnings(t *testing.T) {
 		t.Fatalf("warning-sized admission was rejected within capacity: %v", err)
 	}
 }
+
+// --- Finding: the lifecycle snapshot keeps the unmappable-line markers ---
+
+func TestLifecycleSnapshotKeepsUnmappableFindingIndexesAcrossRestart(t *testing.T) {
+	// A completed job's findings carry in-memory unmappable-line markers
+	// the chunk remapper set (ReviewFinding.lineUnmappable). The flag is
+	// unexported and never serialized with the finding, so a restart
+	// between the completion persistence and the terminal archive write
+	// would drop every marker: the recording's comparison re-applies none
+	// of them and the archive copy loses them. The snapshot carries the
+	// affected indexes instead, and load restores the flags, keeping the
+	// markers through recovery.
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	o, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := testJob()
+	record := &reviewRecord{job: job, findings: []ReviewFinding{{Severity: "low", File: "tool/main.go", Line: 0, Title: "phantom tail", lineUnmappable: true}}, state: StateCompleted, createdAt: now, updatedAt: now, fingerprint: jobFingerprint(job), admissionID: 1}
+	o.jobs[job.JobID] = record
+	o.owners[job.JobID] = openReviewTenant
+	if err := o.store.writeSnapshotLocked(o); err != nil {
+		t.Fatal(err)
+	}
+
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshots := recovered.terminalSnapshotsForTenant(openReviewTenant)
+	if len(snapshots) != 1 {
+		t.Fatalf("terminal snapshots = %d; want 1", len(snapshots))
+	}
+	findings := snapshots[0].result.Findings
+	if len(findings) != 1 || !findings[0].lineUnmappable {
+		t.Fatalf("restored findings = %#v; want the unmappable line kept through recovery", findings)
+	}
+}

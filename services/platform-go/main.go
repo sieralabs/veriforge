@@ -730,16 +730,23 @@ func validateReviewJob(job ReviewJob) error {
 		}
 		return nil
 	}
-	// An oversized job is reviewed chunk by chunk. The split must stay
-	// within the chunk count cap, and every chunk sub-job (exactly as the
-	// worker will forward it) must fit the AI service body limit, so an
-	// oversized job is never accepted and then retried to failure.
-	plan := planJobChunks(job.Contents)
+	// An oversized job is reviewed chunk by chunk. The worker masks
+	// multiline credentials BEFORE the chunk split (maskedReviewContents),
+	// and the [REDACTED] markers can be longer than the secrets they
+	// replace, so the admission checks must run on the masked contents: a
+	// plan over the raw input can undercount the chunks the worker will
+	// review and admit a job the worker then reviews only partially.
+	// Masking is idempotent, so masking the dispatched contents again
+	// changes nothing, and the raw contents are never mutated or stored.
+	// The single-pass checks above stay on the raw input: a single-pass
+	// job is forwarded whole and unmasked.
+	masked := maskedReviewContents(job.Contents)
+	plan := planJobChunks(masked)
 	if len(plan) > maxChunkedReviewChunks {
 		return fmt.Errorf("contents total must split into at most %d chunks; this input would need %d chunks", maxChunkedReviewChunks, len(plan))
 	}
-	jobPaths := make(map[string]bool, len(job.Contents))
-	for _, item := range job.Contents {
+	jobPaths := make(map[string]bool, len(masked))
+	for _, item := range masked {
 		jobPaths[item.Path] = true
 	}
 	for index, chunk := range plan {

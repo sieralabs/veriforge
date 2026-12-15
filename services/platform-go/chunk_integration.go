@@ -413,6 +413,25 @@ func maskMultilineCredentials(content string) string {
 	return maskPEMPrivateKeys(masked)
 }
 
+// maskedReviewContents returns the contents exactly as the chunked worker
+// dispatches them: multiline credentials masked before the chunk split. The
+// [REDACTED] markers can be longer than the secrets they replace, so masking
+// can expand a content's rune count, and a plan over the raw input can
+// undercount the chunks the worker will review. Every site that plans the
+// chunks to admit, trim, or report coverage for must therefore plan on these
+// masked copies. Masking is idempotent on already-masked content (each pass
+// re-masks to the same marker and keeps every line break in place), so
+// masking the dispatched contents again changes nothing, and the raw
+// contents the caller passes in are never mutated: secrets stay out of
+// admission errors, logs, and stored jobs.
+func maskedReviewContents(contents []ReviewContentItem) []ReviewContentItem {
+	masked := make([]ReviewContentItem, len(contents))
+	for i, item := range contents {
+		masked[i] = ReviewContentItem{Path: item.Path, Content: maskMultilineCredentials(item.Content)}
+	}
+	return masked
+}
+
 // maskMultilineCredentialAssignments walks the content and masks the value
 // of every sensitive assignment whose value is or continues a multiline
 // string: triple-quoted values (masked through their closing quotes, or to
@@ -732,7 +751,10 @@ func maskPEMPrivateKeys(content string) string {
 
 // contentsWithinChunkedCaps reports whether contents satisfy both chunked
 // bounds: total runes within maxChunkedReviewTotalContentChars and a chunk
-// plan of at most maxChunkedReviewChunks chunks.
+// plan of at most maxChunkedReviewChunks chunks. Callers deciding admission,
+// trimming, or coverage pass the masked contents the worker dispatches
+// (maskedReviewContents), because bounds that hold on the raw input can
+// fail on the masked copies.
 func contentsWithinChunkedCaps(contents []ReviewContentItem) bool {
 	if len(contents) > maxReviewContents {
 		return false
@@ -752,9 +774,14 @@ func contentsWithinChunkedCaps(contents []ReviewContentItem) bool {
 }
 
 // trimContentsToChunkedCaps trims oversized review contents from the tail
-// until both chunked bounds hold: total runes within
-// maxChunkedReviewTotalContentChars and a chunk plan of at most
-// maxChunkedReviewChunks chunks. When the total is over the cap the last
+// until both chunked bounds hold on the masked contents the worker will
+// dispatch (the [REDACTED] markers can be longer than the secrets they
+// replace, so bounds that hold on the raw input can fail on the masked
+// copies): total runes within maxChunkedReviewTotalContentChars and a chunk
+// plan of at most maxChunkedReviewChunks chunks. The clips stay applied to
+// the raw contents, which are returned unchanged in kind, so secrets are
+// never stored; masking is idempotent, so the worker's own masking of the
+// trimmed contents changes nothing. When the total is over the cap the last
 // item is clipped at a line boundary to the remaining budget. When the
 // chunk plan is over the cap, the last item keeps its maximal prefix that
 // still satisfies both bounds (binary search over its line count, verified
@@ -770,7 +797,7 @@ func trimContentsToChunkedCaps(contents []ReviewContentItem) ([]ReviewContentIte
 	out := append([]ReviewContentItem(nil), contents...)
 	trimmedPaths := make(map[string]bool)
 	trimmed := false
-	for !contentsWithinChunkedCaps(out) {
+	for !contentsWithinChunkedCaps(maskedReviewContents(out)) {
 		if len(out) == 0 {
 			return out, trimmedPaths, trimmed
 		}
@@ -816,7 +843,8 @@ func trimContentsToChunkedCaps(contents []ReviewContentItem) ([]ReviewContentIte
 
 // longestFittingTrailingPrefix returns the maximal line-aligned prefix of
 // the last item's content that keeps the whole content list within both
-// chunked bounds. The caller guarantees the caps are currently violated, so
+// chunked bounds on the masked contents the worker dispatches. The caller
+// guarantees the caps are currently violated on those masked contents, so
 // a non-empty result is always strictly shorter than the full content. The
 // caller also guarantees the total is within the rune cap, so the binding
 // constraint here is the chunk plan.
@@ -840,7 +868,7 @@ func longestFittingTrailingPrefix(out []ReviewContentItem) (string, bool) {
 	}
 	fits := func(lines int) bool {
 		candidate := append(out[:last:last], ReviewContentItem{Path: out[last].Path, Content: prefix(lines)})
-		return contentsWithinChunkedCaps(candidate)
+		return contentsWithinChunkedCaps(maskedReviewContents(candidate))
 	}
 	lo, hi, best := 0, len(lineEnds), -1
 	for lo <= hi {
@@ -1020,11 +1048,7 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 	// Mask before planning: chunk budgets, spans, and the model's line
 	// numbering all see the masked content, and masking preserves the
 	// physical line structure, so line mapping is unaffected.
-	masked := make([]ReviewContentItem, len(job.Contents))
-	for i, item := range job.Contents {
-		masked[i] = ReviewContentItem{Path: item.Path, Content: maskMultilineCredentials(item.Content)}
-	}
-	job.Contents = masked
+	job.Contents = maskedReviewContents(job.Contents)
 
 	chunks := planJobChunks(job.Contents)
 	total := len(chunks)
