@@ -58,16 +58,17 @@ type openComparatorFetch struct {
 }
 
 type openComparatorComment struct {
-	ID        int64     `json:"id"`
-	Author    string    `json:"author"`
-	Path      string    `json:"path,omitempty"`
-	Line      int       `json:"line,omitempty"`
-	Side      string    `json:"side,omitempty"`
-	Body      string    `json:"body"`
-	DiffHunk  string    `json:"diff_hunk,omitempty"`
-	HTMLURL   string    `json:"html_url,omitempty"`
-	CommitSHA string    `json:"commit_sha,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
+	ID            int64     `json:"id"`
+	Author        string    `json:"author"`
+	Path          string    `json:"path,omitempty"`
+	Line          int       `json:"line,omitempty"`
+	Side          string    `json:"side,omitempty"`
+	Body          string    `json:"body"`
+	BodyTruncated bool      `json:"body_truncated,omitempty"`
+	DiffHunk      string    `json:"diff_hunk,omitempty"`
+	HTMLURL       string    `json:"html_url,omitempty"`
+	CommitSHA     string    `json:"commit_sha,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 type openReviewRecording struct {
@@ -1543,9 +1544,16 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 		return cloneFindings(findings)
 	}
 	byPath := make(map[string]string, len(contents))
+	byRawPath := make(map[string]string, len(contents))
+	ambiguousRaw := make(map[string]bool)
 	ambiguous := make(map[string]bool)
 	recorded := make([]string, 0, len(contents))
 	for _, item := range contents {
+		if existing, ok := byRawPath[item.Path]; ok && existing != item.Content {
+			ambiguousRaw[item.Path] = true
+		} else {
+			byRawPath[item.Path] = item.Content
+		}
 		key := normalizeMissedPath(item.Path)
 		recorded = append(recorded, key)
 		if existing, ok := byPath[key]; ok && existing != item.Content {
@@ -1558,6 +1566,11 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 		byPath[key] = item.Content
 	}
 	resolveContent := func(file string) (string, bool) {
+		// An exact raw spelling identifies its file even when another
+		// recorded spelling aliases to the same normalized key.
+		if content, ok := byRawPath[file]; ok && !ambiguousRaw[file] {
+			return content, true
+		}
 		key := normalizeMissedPath(file)
 		if ambiguous[key] {
 			return "", false
@@ -1672,7 +1685,7 @@ func (c *githubOpenClient) codeRabbitReviewComments(ctx context.Context, pr open
 			if side == "" {
 				side = comment.Side
 			}
-			comments = append(comments, openComparatorComment{ID: comment.ID, Author: comment.User.Login, Path: comment.Path, Line: line, Side: side, Body: text, DiffHunk: hunk, HTMLURL: comment.HTMLURL, CommitSHA: sha, CreatedAt: comment.CreatedAt})
+			comments = append(comments, openComparatorComment{ID: comment.ID, Author: comment.User.Login, Path: comment.Path, Line: line, Side: side, Body: text, BodyTruncated: bodyTruncated, DiffHunk: hunk, HTMLURL: comment.HTMLURL, CommitSHA: sha, CreatedAt: comment.CreatedAt})
 		}
 		if len(pageComments) < 100 {
 			return comments, truncated, nil

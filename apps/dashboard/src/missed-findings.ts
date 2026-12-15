@@ -290,7 +290,10 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             if (renderGeneration === getGeneration()) {
               paint()
               void rerender()
-            } else redraw()
+            } else {
+              paint()
+              redraw()
+            }
           })
       })
       return btn
@@ -461,14 +464,9 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     const prText = prInput.value.trim()
     const prNumber = !jobValue && prText !== '' ? missedPullRequestNumber(prText) : undefined
     if (!jobValue && prText !== '' && prNumber === undefined) {
-      state.message = 'Enter a numeric pull request number, or leave it empty and use a job ID.'
-      if (state.busy) {
-        // Keep the loading output visible; show the error by the form.
-        formMessage.textContent = state.message
-        return
-      }
-      formMessage.textContent = ''
-      renderComparison(output, state, rerender, getGeneration, redraw, paint)
+      // Validation errors live only beside the form so an unrelated
+      // action completion cannot clear them while the input is invalid.
+      formMessage.textContent = 'Enter a numeric pull request number, or leave it empty and use a job ID.'
       return
     }
     formMessage.textContent = ''

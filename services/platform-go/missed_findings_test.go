@@ -495,6 +495,23 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if vendorCandidate.ExportEligible || vendorCandidate.ExportReason != "A finding with an ambiguous path may cover this candidate" {
 		t.Fatalf("ambiguous candidate advertised as exportable: %#v", vendorCandidate)
 	}
+	rootFinding := baseRecord()
+	rootFinding.Findings = []ReviewFinding{{Severity: "high", File: "auth.go", Line: 3, Title: "unchecked error ignored", Validated: true}}
+	rootFinding.Contents = []ReviewContentItem{
+		{Path: "auth.go", Content: "package main\n\nfunc main() {}\n"},
+		{Path: "vendor/auth.go", Content: "package main\n\nfunc main() {}\n"},
+	}
+	rootFinding.ComparatorComments = []openComparatorComment{
+		{ID: 43, Author: codeRabbitAuthor, Path: "vendor/auth.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+	}
+	if _, err := svc.buildExportEntry(rootFinding, mustMissedItem(t, rootFinding, "coderabbit-43"), "owner-1"); err != nil {
+		t.Fatalf("root-file finding blocked vendor export: %v", err)
+	}
+	truncatedBody := baseRecord()
+	truncatedBody.ComparatorComments[0].BodyTruncated = true
+	if err := exportErr(truncatedBody); err == nil || !strings.Contains(err.Error(), "body was truncated") {
+		t.Fatalf("truncated-body export err = %v, want rejection", err)
+	}
 }
 
 func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
@@ -1255,6 +1272,16 @@ func TestMissedMatchingBareFindingRootClaimDoesNotSuffixMatch(t *testing.T) {
 			t.Fatalf("matched item is not the reviewed nested comment: %#v", item)
 		}
 	}
+}
+
+func mustMissedItem(t *testing.T, record openReviewRecording, id string) missedItem {
+	t.Helper()
+	comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+	item, found := findMissedItem(comparison, id)
+	if !found {
+		t.Fatalf("item %s missing", id)
+	}
+	return item
 }
 
 func TestMissedExportEligibilityReasons(t *testing.T) {

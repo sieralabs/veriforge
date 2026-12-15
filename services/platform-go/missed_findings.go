@@ -508,9 +508,18 @@ func missedComparisonComplete(record openReviewRecording) bool {
 // missedPathCouldCover reports whether an ambiguous finding path could
 // still describe the candidate's file: normalized equality under an
 // alias ambiguity, or a bare finding name suffix-matching the candidate.
-func missedPathCouldCover(findingPath, commentPath string) bool {
+func missedPathCouldCover(findingPath, commentPath string, recordedPaths []string) bool {
 	if findingPath == commentPath {
 		return true
+	}
+	if !strings.Contains(findingPath, "/") {
+		// A bare finding naming a reviewed root file cannot cover a
+		// comment on another file, exactly as the matcher resolves it.
+		for _, recorded := range recordedPaths {
+			if recorded == findingPath {
+				return false
+			}
+		}
 	}
 	return !strings.Contains(findingPath, "/") && strings.HasSuffix(commentPath, "/"+findingPath)
 }
@@ -557,7 +566,7 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 	targetTokens := missedTokens(target.Body)
 	for fi, finding := range coveringFindings {
 		fileMatches := missedFilesMatch(findingPaths, commentPaths, recordedPaths, aliasKeys, finding.File, target.Path, findingPaths[fi], commentPaths[targetIndex])
-		if !fileMatches && !missedPathCouldCover(findingPaths[fi], commentPaths[targetIndex]) {
+		if !fileMatches && !missedPathCouldCover(findingPaths[fi], commentPaths[targetIndex], recordedPaths) {
 			continue
 		}
 		lineDelta := -1
@@ -598,6 +607,9 @@ func missedExportBlockReason(record openReviewRecording, comment openComparatorC
 	}
 	if !missedFindingsIntact(record) {
 		return "Recorded findings are incomplete"
+	}
+	if comment.BodyTruncated {
+		return "Comment body was truncated"
 	}
 	covered, ambiguous := missedCoverage(record, comment, itemID)
 	if covered {
@@ -1748,6 +1760,9 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	// but cannot certify a false negative. An ambiguous finding path
 	// that could cover the candidate also blocks certification, because
 	// the entry would assert that no recorded finding covers it.
+	if raw.BodyTruncated {
+		return eval.Entry{}, errors.New("missed candidate comment body was truncated")
+	}
 	covered, ambiguous := missedCoverage(record, raw, item.ID)
 	if covered {
 		return eval.Entry{}, errors.New("missed candidate is already covered by the recorded review")

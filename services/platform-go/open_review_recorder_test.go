@@ -2714,6 +2714,18 @@ func TestGitNumberedFindingsAmbiguousSuffixStaysUnconverted(t *testing.T) {
 	}
 }
 
+func TestGitNumberedFindingsExactRawPathBeatsAliasAmbiguity(t *testing.T) {
+	contents := []ReviewContentItem{
+		{Path: "src\\main.go", Content: "x\ny\nz\n"},
+		{Path: "src/main.go", Content: "first\u2028second\nthird\n"},
+	}
+	findings := []ReviewFinding{{Severity: "high", File: "src/main.go", Line: 3, Title: "defect"}}
+	got := gitNumberedFindings(findings, contents)
+	if len(got) != 1 || got[0].Line != 2 {
+		t.Fatalf("exact raw path did not win over alias ambiguity: %#v", got)
+	}
+}
+
 func TestGitNumberedFindingsBareNameResolvesRecordedPath(t *testing.T) {
 	contents := []ReviewContentItem{{Path: "pkg/main.py", Content: "first\u2028second\nthird\n"}}
 	findings := []ReviewFinding{{Severity: "high", File: "main.py", Line: 3, Title: "defect"}}
