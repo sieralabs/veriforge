@@ -63,6 +63,9 @@
     "truncated": { "type": "boolean" },
     "admission_truncated": { "type": "boolean" },
     "chunked": { "type": "boolean" },
+    "citations_run": { "type": "boolean", "description": "True when deterministic citation verification ran for the completed job whose archive this recording stores. Absent or false restores as verification not run." },
+    "citations_verified": { "type": "integer", "minimum": 0, "description": "Findings whose quoted evidence was machine-verified against the reviewed code, persisted from the job metadata so a recording-backed status still reports it. Omitted when citation verification did not run." },
+    "citations_dropped": { "type": "integer", "minimum": 0, "description": "Findings removed because their quoted evidence did not match the reviewed code, persisted from the job metadata so a recording-backed status still reports the drop. Omitted when citation verification did not run." },
     "coverage": {
       "type": "object",
       "required": ["chunks_total", "chunks_reviewed", "chunks_failed", "files_total", "files_reviewed", "complete", "failed_chunks"],

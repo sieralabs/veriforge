@@ -1747,3 +1747,79 @@ func TestOpenResponseCarriesModelProvenance(t *testing.T) {
 		t.Fatalf("empty model must be omitted from the open response: %s", data)
 	}
 }
+
+func TestOpenReviewStatusRestoresCitationCountsFromMatchingRecording(t *testing.T) {
+	// A terminal chunked admission whose lifecycle metadata lost both the
+	// stored coverage and the citation counts: the matching recording
+	// restores them, so a dropped citation is still reported, exactly once.
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newIsolatedOpenReviewService(t, orchestrator)
+	service.recorder = recorder
+	jobID := "open-0123456789abcdef01234584"
+	admissionID := submitTerminalOpenJob(t, orchestrator, jobID, "citation-fallback", openReviewJobMetadata{Oversized: true})
+	writeTestRecording(t, dir, openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", ModelStatus: "reviewed",
+		Chunked: true, AdmissionID: admissionID,
+		Coverage:          &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+		CitationsRun:      true,
+		CitationsVerified: 1, CitationsDropped: 1,
+	})
+	response := statusOpenResponse(t, service, jobID)
+	if response.Coverage == nil || response.Coverage.CitationsVerified != 1 || response.Coverage.CitationsDropped != 1 {
+		t.Fatalf("matching recording lost the citation counts: %#v", response.Coverage)
+	}
+	warning := citationDropWarning(1)
+	if count := warningCount(response.Warnings, warning); count != 1 {
+		t.Fatalf("warnings = %#v; want the citation-drop warning exactly once, got %d", response.Warnings, count)
+	}
+
+	// A foreign admission's recording must not leak its counts (or its
+	// drop warning) into this admission's response.
+	writeTestRecording(t, dir, openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", ModelStatus: "reviewed",
+		Chunked: true, AdmissionID: admissionID + 1,
+		Coverage:          &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+		CitationsRun:      true,
+		CitationsVerified: 3, CitationsDropped: 2,
+	})
+	foreign := statusOpenResponse(t, service, jobID)
+	if foreign.Coverage == nil || foreign.Coverage.CitationsVerified != 0 || foreign.Coverage.CitationsDropped != 0 {
+		t.Fatalf("foreign admission leaked citation counts: %#v", foreign.Coverage)
+	}
+	if containsWarning(foreign.Warnings, warning) {
+		t.Fatalf("foreign admission leaked the citation-drop warning: %#v", foreign.Warnings)
+	}
+
+	// An old recording without the fields still loads and restores as
+	// verification not run: no counts, no warning.
+	writeTestRecording(t, dir, openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", ModelStatus: "reviewed",
+		Chunked: true, AdmissionID: admissionID,
+		Coverage: &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+	})
+	legacy := statusOpenResponse(t, service, jobID)
+	if legacy.Coverage == nil || legacy.Coverage.CitationsVerified != 0 || legacy.Coverage.CitationsDropped != 0 {
+		t.Fatalf("recording without citation fields restored counts: %#v", legacy.Coverage)
+	}
+	if containsWarning(legacy.Warnings, warning) {
+		t.Fatalf("recording without citation fields restored the drop warning: %#v", legacy.Warnings)
+	}
+}
+
+func warningCount(warnings []string, warning string) int {
+	count := 0
+	for _, entry := range warnings {
+		if entry == warning {
+			count++
+		}
+	}
+	return count
+}

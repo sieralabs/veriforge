@@ -1527,6 +1527,21 @@ func applyOpenInputMetadata(input *openReviewInput, metadata openReviewJobMetada
 	input.citationsDropped = metadata.CitationsDropped
 }
 
+// applyRecordingCitationFallback restores the persisted citation counts
+// into an input whose lifecycle metadata no longer carries them, so the
+// response keeps reporting the counts and the drop warning after the
+// lifecycle record lost its metadata. An input whose live admission
+// already ran the verification is never replaced: the lifecycle record is
+// the primary source when it has the counts.
+func applyRecordingCitationFallback(input *openReviewInput, record openReviewRecording) {
+	if input.citationsRun {
+		return
+	}
+	input.citationsRun = record.CitationsRun
+	input.citationsVerified = record.CitationsVerified
+	input.citationsDropped = record.CitationsDropped
+}
+
 // applyRecordingCoverageFallback fills a missing lifecycle coverage from the
 // recording's surviving coverage. An existing coverage on the input is never
 // replaced: the lifecycle record is the primary source when it has one.
@@ -1565,16 +1580,19 @@ func openInputFromRecording(record openReviewRecording) openReviewInput {
 		truncated = *record.AdmissionTruncated
 	}
 	return openReviewInput{
-		repository:     record.Repository,
-		pullRequest:    cloneOpenPullRequest(record.PullRequest),
-		pullRequestURL: record.PullRequestURL,
-		commitSHA:      record.CommitSHA,
-		mode:           record.Mode,
-		contents:       make([]ReviewContentItem, filesReviewed),
-		truncated:      truncated,
-		warnings:       append([]string(nil), record.Warnings...),
-		coverage:       cloneOpenReviewCoverage(record.Coverage),
-		oversized:      record.Chunked,
+		repository:        record.Repository,
+		pullRequest:       cloneOpenPullRequest(record.PullRequest),
+		pullRequestURL:    record.PullRequestURL,
+		commitSHA:         record.CommitSHA,
+		mode:              record.Mode,
+		contents:          make([]ReviewContentItem, filesReviewed),
+		truncated:         truncated,
+		warnings:          append([]string(nil), record.Warnings...),
+		coverage:          cloneOpenReviewCoverage(record.Coverage),
+		oversized:         record.Chunked,
+		citationsRun:      record.CitationsRun,
+		citationsVerified: record.CitationsVerified,
+		citationsDropped:  record.CitationsDropped,
 	}
 }
 
@@ -1986,6 +2004,12 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			// coverage as its own.
 			if record, exists, recordErr := s.recorder.snapshot(jobID); recordErr == nil && exists && openRecordingCoversAdmission(record, admissionID) {
 				applyRecordingCoverageFallback(&input, record)
+				// The same lost-metadata rewrite that dropped the
+				// stored coverage also dropped the citation counts;
+				// the recording restores both, still only for the
+				// matching admission so a previous run's counts
+				// cannot leak into this admission.
+				applyRecordingCitationFallback(&input, record)
 			}
 		}
 		if !ok {

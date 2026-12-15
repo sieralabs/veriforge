@@ -3635,3 +3635,31 @@ func TestRecordingFindingsRoundTripKeepsUnmappableMarkers(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordTerminalPersistsCitationCounts(t *testing.T) {
+	// The terminal recording persists the deterministic citation counts
+	// from the admitted job metadata as their own fields, so a
+	// recording-backed status keeps reporting a dropped citation after
+	// lifecycle eviction. Single-pass stored coverage stays nil: the counts
+	// never ride in the coverage object.
+	recorder, err := newOpenReviewRecorder(t.TempDir(), newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobID := "open-0123456789abcdef01234574"
+	job := ReviewJob{
+		JobID: jobID, Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", admissionID: 4,
+		openInput: &openReviewJobMetadata{CitationsRun: true, CitationsVerified: 2, CitationsDropped: 1},
+	}
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: jobID, Status: StateCompleted, Findings: []ReviewFinding{}}, 0)
+	saved, exists, err := recorder.snapshot(jobID)
+	if err != nil || !exists {
+		t.Fatalf("recording missing: exists=%v err=%v", exists, err)
+	}
+	if !saved.CitationsRun || saved.CitationsVerified != 2 || saved.CitationsDropped != 1 {
+		t.Fatalf("citation counts = run=%v verified=%d dropped=%d; want run/2/1", saved.CitationsRun, saved.CitationsVerified, saved.CitationsDropped)
+	}
+	if saved.Coverage != nil || saved.Chunked {
+		t.Fatalf("single-pass recording grew chunk markers: coverage=%#v chunked=%v", saved.Coverage, saved.Chunked)
+	}
+}

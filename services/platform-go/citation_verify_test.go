@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -627,5 +628,87 @@ func TestChunkedCitationVerificationSurvivesAggregation(t *testing.T) {
 	}
 	if outcome.citations.Verified != quovable || outcome.citations.Dropped != 2*items-quovable {
 		t.Fatalf("citations = %+v; want %d verified, %d dropped", outcome.citations, quovable, 2*items-quovable)
+	}
+}
+
+// --- Wiring: citation counts survive lifecycle eviction via the recording ---
+
+func TestOpenReviewCitationCountsSurviveLifecycleEvictionViaRecording(t *testing.T) {
+	// A completed open job with one dropped citation. The terminal
+	// recording persists the counts from the job metadata; once the
+	// lifecycle job expires (fresh orchestrator, recordings on disk), the
+	// recording-backed status still reports citations_dropped=1 in the
+	// coverage and the drop warning exactly once.
+	diff := "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -0,0 +1,3 @@\n" +
+		"+package main\n+const secret = \"x\"\n+func main() {}\n"
+
+	var mu sync.Mutex
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			t.Errorf("decode ai request: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		findings := []map[string]any{
+			{"severity": "high", "file": "main.go", "line": 2, "title": "hardcoded secret", "evidence": "const secret = \"x\""},
+			{"severity": "low", "file": "main.go", "line": 1, "title": "fabricated", "evidence": "entirely fabricated evidence"},
+		}
+		response, _ := json.Marshal(map[string]any{"job_id": job.JobID, "status": "completed", "model_status": "reviewed", "findings": findings})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer ai.Close()
+
+	recordings := t.TempDir()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordings)
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newOpenReviewService(orchestrator)
+	worker := newWorkerTestWorker(orchestrator, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go worker.run(ctx)
+
+	response := postOpenReview(t, service.submitHandler(), diff, true)
+	if response.Status != StateCompleted {
+		t.Fatalf("status = %s; want completed (warnings=%#v)", response.Status, response.Warnings)
+	}
+	if response.Coverage == nil || response.Coverage.CitationsVerified != 1 || response.Coverage.CitationsDropped != 1 {
+		t.Fatalf("live coverage = %#v; want citations verified 1, dropped 1 (fixture premise)", response.Coverage)
+	}
+
+	// The terminal write is asynchronous; wait for the counts to land in
+	// the recording, still without growing single-pass stored coverage.
+	var record openReviewRecording
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		record = readTestRecording(t, recordings, response.JobID)
+		if record.CitationsRun && record.CitationsVerified == 1 && record.CitationsDropped == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("recording never persisted the citation counts: run=%v verified=%d dropped=%d warnings=%#v", record.CitationsRun, record.CitationsVerified, record.CitationsDropped, record.Warnings)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if record.Coverage != nil || record.Chunked {
+		t.Fatalf("single-pass recording grew stored coverage: coverage=%#v chunked=%v", record.Coverage, record.Chunked)
+	}
+
+	// The lifecycle job expired; only the recording remains. The
+	// recording-backed status reports the counts and the drop warning.
+	evicted := newOpenReviewService(NewOrchestrator(RetryPolicy{MaxAttempts: 1}))
+	polled := statusOpenResponse(t, evicted, response.JobID)
+	if polled.Status != StateCompleted {
+		t.Fatalf("polled status = %s; want completed from the recording", polled.Status)
+	}
+	if polled.Coverage == nil || polled.Coverage.CitationsVerified != 1 || polled.Coverage.CitationsDropped != 1 {
+		t.Fatalf("polled coverage = %#v; want the persisted citation counts after eviction", polled.Coverage)
+	}
+	warning := citationDropWarning(1)
+	if count := warningCount(polled.Warnings, warning); count != 1 {
+		t.Fatalf("polled warnings = %#v; want the citation-drop warning exactly once, got %d", polled.Warnings, count)
 	}
 }
