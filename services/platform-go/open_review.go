@@ -1006,8 +1006,9 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		warnings = append(warnings, trimWarningMessage("diff input"))
 		// Trimming can leave an excerpt with only blank lines; such an
 		// excerpt has no reviewable code and must not be planned or sent.
+		// Excerpts the trim never touched are kept as assembled.
 		var dropped []string
-		contents, dropped = dropBlankTrimmedExcerpts(contents)
+		contents, dropped = dropBlankTrimmedExcerpts(contents, trimmedPaths)
 		for _, path := range dropped {
 			truncatedPaths[path] = true
 			warnings = append(warnings, "omitted diff excerpt for "+path+" because truncation removed every source line")
@@ -1180,14 +1181,16 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 	// tail when overlap pushed the plan past the chunk count or the total
 	// over the chunked cap, and rebuild the path list to stay parallel.
 	var planTrimmed bool
-	contents, _, planTrimmed = trimContentsToChunkedCaps(contents)
+	var prTrimmedPaths map[string]bool
+	contents, prTrimmedPaths, planTrimmed = trimContentsToChunkedCaps(contents)
 	if planTrimmed {
 		truncated = true
 		warnings = append(warnings, trimWarningMessage("pull request contents"))
-		// Trimming can leave an excerpt with only blank lines; drop it and
-		// keep the truncation mark and warning honest.
+		// Trimming can leave an excerpt with only blank lines; drop the
+		// trimmed ones and keep the truncation mark and warning honest,
+		// keeping excerpts the trim never touched as assembled.
 		var dropped []string
-		contents, dropped = dropBlankTrimmedExcerpts(contents)
+		contents, dropped = dropBlankTrimmedExcerpts(contents, prTrimmedPaths)
 		for _, path := range dropped {
 			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
 		}

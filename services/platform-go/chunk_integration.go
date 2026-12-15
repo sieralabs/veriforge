@@ -172,9 +172,16 @@ func pythonSplitLineMap(content string) []int {
 		case '\r':
 			i += size
 			if i < len(content) && content[i] == '\n' {
+				// CRLF is one splitlines break that ends one physical
+				// line.
 				i++
+				physical++
+			} else {
+				// A bare carriage return is a splitlines break but not
+				// a physical line: the chunker counts only LF lines,
+				// so the next splitlines line starts on the same
+				// physical line and the map must not advance it.
 			}
-			physical++
 			logicalStarted = true
 			continue
 		case '\v', '\f', '\x1c', '\x1d', '\x1e', '\u0085', '\u2028', '\u2029':
@@ -196,7 +203,16 @@ func chunkSpansFor(chunk reviewChunk, aliases []string) []chunkSpanRef {
 		if i < len(chunk.Contents) {
 			lineMap = pythonSplitLineMap(chunk.Contents[i].Content)
 		}
-		spans[i] = chunkSpanRef{Path: aliases[i], ContentStartLine: span.ContentStartLine, StartLine: span.StartLine, EndLine: span.EndLine, LineMap: lineMap}
+		// Aliases are built per chunk and are parallel to Contents, but
+		// a caller passing a shorter slice must not panic here: the span
+		// keeps an empty path, which the aggregator treats as unknown.
+		if i < len(aliases) {
+			spans[i].Path = aliases[i]
+		}
+		spans[i].ContentStartLine = span.ContentStartLine
+		spans[i].StartLine = span.StartLine
+		spans[i].EndLine = span.EndLine
+		spans[i].LineMap = lineMap
 	}
 	return spans
 }
@@ -336,12 +352,15 @@ var sensitiveAssignmentPrefix = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token
 
 // pemBlockPattern matches a PEM private-key block from its BEGIN marker to
 // its END marker (or to the end of the content when the block is cut off).
-var pemBlockPattern = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|\z)`)
+// The three capture groups — BEGIN header, body, END marker — give the
+// masking pass the exact header/body boundary: the END marker alone cannot,
+// because the body may contain anything.
+var pemBlockPattern = regexp.MustCompile(`(-----BEGIN [A-Z ]*PRIVATE KEY-----)([\s\S]*?)(-----END [A-Z ]*PRIVATE KEY-----|\z)`)
 
 // secretLineBreaks are the characters the Python prompt numbering
 // (str.splitlines) treats as line separators. maskSecretSpan keeps them so
 // masking never changes the physical line structure of the content.
-const secretLineBreaks = "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+const secretLineBreaks = "\n\r\v\f\x1c\x1d\x1e\u0085\u2028\u2029"
 
 // maskSecretSpan replaces one secret span with a marker while keeping every
 // line-break character in place, so masking changes neither the number of
@@ -396,8 +415,10 @@ func maskMultilineCredentials(content string) string {
 // of every sensitive assignment whose value is or continues a multiline
 // string: triple-quoted values (masked through their closing quotes, or to
 // the end of the content when unclosed), quoted values that contain a line
-// break, and quoted values whose statement continues on later lines as bare
-// string literals (parenthesized or operator-continued concatenation).
+// break, and the continued statements of both quoted and bare values
+// (parenthesized or operator-continued concatenation). The scan resumes
+// after every handled value, so a value that is itself not multiline never
+// hides a later multiline secret from the scan.
 func maskMultilineCredentialAssignments(content string) string {
 	var b strings.Builder
 	b.Grow(len(content))
@@ -413,6 +434,128 @@ func maskMultilineCredentialAssignments(content string) string {
 		pos = maskCredentialValue(&b, content, valueStart)
 	}
 	return b.String()
+}
+
+// continuationState carries the scanner state across the lines of one
+// continued credential statement: the open string literal (if any), whether
+// that literal is triple-quoted, and the open bracket depth. Bracket depth
+// and literal state decide when the statement ends.
+type continuationState struct {
+	quote  byte
+	triple bool
+	depth  int
+}
+
+// continues reports whether the statement continues past the end of the
+// processed line: a literal is still open (it continues on the next line),
+// a bracket is still open, or the line ends with an explicit continuation
+// operator. Trailing whitespace and a CRLF carriage return are not
+// operators. A trailing comma inside open brackets is covered by the depth.
+func (s *continuationState) continues(line string) bool {
+	if s.quote != 0 || s.depth > 0 {
+		return true
+	}
+	trimmed := strings.TrimRight(line, " \t\r")
+	return strings.HasSuffix(trimmed, "\\") || strings.HasSuffix(trimmed, "+")
+}
+
+// maskContinuationLine masks the contents of every string literal on one
+// line of a continued credential statement, keeping quotes, brackets,
+// operators, indentation, and every other byte in place, and updates the
+// cross-line state. It reports whether a single-quoted literal opened on
+// (or before) this line never closes: the value then runs to the end of
+// the content and the caller masks the rest.
+func maskContinuationLine(b *strings.Builder, line string, state *continuationState) bool {
+	for i := 0; i < len(line); {
+		if state.quote != 0 {
+			quote := string(state.quote)
+			if state.triple {
+				quote = strings.Repeat(quote, 3)
+			}
+			end := indexUnescaped(line, i, quote)
+			if end < 0 {
+				if !state.triple {
+					// A single-quoted literal that never closes: the
+					// value runs to the end of the content.
+					b.WriteString(maskSecretSpan(line[i:]))
+					return true
+				}
+				// The triple-quoted literal continues on the next line.
+				b.WriteString(maskSecretSpan(line[i:]))
+				i = len(line)
+				continue
+			}
+			b.WriteString(maskSecretSpan(line[i:end]))
+			b.WriteString(quote)
+			i = end + len(quote)
+			state.quote, state.triple = 0, false
+			continue
+		}
+		switch r, size := utf8.DecodeRuneInString(line[i:]); {
+		case r == '"' || r == '\'':
+			if strings.HasPrefix(line[i:], `"""`) || strings.HasPrefix(line[i:], "'''") {
+				state.quote = byte(r)
+				state.triple = true
+				b.WriteString(line[i : i+3])
+				i += 3
+			} else {
+				state.quote = byte(r)
+				b.WriteString(line[i : i+1])
+				i++
+			}
+		case r == '(' || r == '[' || r == '{':
+			state.depth++
+			b.WriteString(line[i : i+size])
+			i += size
+		case r == ')' || r == ']' || r == '}':
+			if state.depth > 0 {
+				state.depth--
+			}
+			b.WriteString(line[i : i+size])
+			i += size
+		default:
+			b.WriteString(line[i : i+size])
+			i += size
+		}
+	}
+	return false
+}
+
+// maskContinuationLines masks the string-literal contents of a continued
+// credential statement starting at pos (the remainder of the value's own
+// line, then the continuation lines), keeping every other byte and the line
+// structure in place. The scan stops after the first line that leaves the
+// statement closed — no open literal, bracket depth 0, and no trailing
+// continuation operator — and returns the position just past it, so the
+// caller's assignment scan resumes there and later secrets are still
+// masked. An unterminated single-quoted literal masks the rest of the
+// content (the value cannot be distinguished from the code that follows)
+// and ends the scan; nothing is dropped.
+func maskContinuationLines(b *strings.Builder, content string, pos int, state *continuationState) int {
+	for pos < len(content) {
+		lineEnd := strings.IndexByte(content[pos:], '\n')
+		var line, tail string
+		if lineEnd < 0 {
+			line, tail = content[pos:], ""
+		} else {
+			line, tail = content[pos:pos+lineEnd], "\n"
+		}
+		if maskContinuationLine(b, line, state) {
+			// An unterminated single-quoted literal: the rest of the
+			// content is masked, and this line's break is kept so no
+			// line is lost.
+			b.WriteString(tail)
+			rest := content[pos+len(line)+len(tail):]
+			b.WriteString(maskSecretSpan(rest))
+			return len(content)
+		}
+		b.WriteString(tail)
+		pos += len(line) + len(tail)
+		if !state.continues(line) {
+			return pos
+		}
+	}
+	return pos
 }
 
 // maskCredentialValue masks the credential value that starts at valueStart,
@@ -452,132 +595,54 @@ func maskCredentialValue(b *strings.Builder, content string, valueStart int) int
 			return end + 1
 		}
 		// Closed within the excerpt without a line break: the Python
-		// per-chunk redaction masks it. Copy it verbatim, then mask bare
-		// string-literal continuations when the statement carries over
-		// to later lines (parenthesized or operator-continued
-		// concatenation), because those continuation lines carry no
-		// assignment for the per-chunk redaction to match.
+		// per-chunk redaction masks the value itself. Copy it verbatim,
+		// then mask the rest of the statement — further literals on the
+		// same line and bare string-literal continuations on later lines
+		// (parenthesized or operator-continued concatenation) carry no
+		// assignment for the per-chunk redaction to match. The scan
+		// resumes where the statement ends.
 		b.WriteString(content[innerStart : end+1])
-		if statementContinues(content, valueStart, end+1) {
-			return maskLiteralContinuationLines(b, content, end+1)
-		}
-		return end + 1
+		return maskContinuationLines(b, content, end+1, &continuationState{})
 	default:
-		// No quoted opener: the value is a bare token on one line, which
-		// the Python redaction masks within its chunk. Nothing here can
-		// straddle a chunk boundary.
-		b.WriteString(rest)
-		return len(content)
+		// No quoted opener: the value is a bare expression. Its
+		// single-line form is masked by the Python per-chunk redaction,
+		// but the statement can continue on later lines (parenthesized
+		// or operator-continued), and its own line can carry string
+		// literals that reach a chunk without the assignment. Mask the
+		// literals from here on and resume the assignment scan where the
+		// statement ends, so a bare value never hides a later multiline
+		// secret from the scan.
+		return maskContinuationLines(b, content, valueStart, &continuationState{})
 	}
-}
-
-// statementContinues reports whether the statement whose value starts at
-// valueStart and whose closing quote is at afterQuote still continues on
-// later lines: the remainder of the line ends with an explicit continuation
-// operator, or the parentheses opened on the value line are unbalanced.
-// A trailing comma does not count: single-line mapping/dict entries end
-// with one, and their following lines are unrelated code.
-func statementContinues(content string, valueStart, afterQuote int) bool {
-	lineEnd := strings.IndexByte(content[afterQuote:], '\n')
-	var line string
-	if lineEnd < 0 {
-		line = content[afterQuote:]
-	} else {
-		line = content[afterQuote : afterQuote+lineEnd]
-	}
-	trimmed := strings.TrimSpace(line)
-	if strings.HasSuffix(trimmed, "+") || strings.HasSuffix(trimmed, "\\") {
-		return true
-	}
-	balance := 0
-	for _, r := range content[valueStart:afterQuote] {
-		switch r {
-		case '(':
-			balance++
-		case ')':
-			balance--
-		}
-	}
-	return balance > 0
-}
-
-// maskLiteralContinuationLines masks the bare string-literal continuation
-// lines that follow an operator- or parenthesis-continued sensitive
-// assignment. Each continuation line must open with a quoted literal; the
-// literal body is masked in place and the rest of the line (a closing
-// parenthesis, a continuation operator) is kept. The scan stops at the
-// first line that does not open a quoted literal, and returns its position
-// so the caller's assignment scan can resume there.
-func maskLiteralContinuationLines(b *strings.Builder, content string, pos int) int {
-	for pos < len(content) {
-		lineEnd := strings.IndexByte(content[pos:], '\n')
-		var line, tail string
-		if lineEnd < 0 {
-			line, tail = content[pos:], ""
-		} else {
-			line, tail = content[pos:pos+lineEnd], "\n"
-		}
-		trimmed := strings.TrimLeft(line, " \t")
-		if !strings.HasPrefix(trimmed, `"`) && !strings.HasPrefix(trimmed, "'") {
-			return pos
-		}
-		b.WriteString(content[pos : pos+len(line)-len(trimmed)])
-		quote := trimmed[:1]
-		b.WriteString(quote)
-		inner := trimmed[1:]
-		end := indexUnescaped(inner, 0, quote)
-		if end < 0 {
-			// Unterminated continuation literal: mask the rest of the
-			// content, which continues the same value.
-			b.WriteString(maskSecretSpan(inner))
-			b.WriteString(tail)
-			return len(content)
-		}
-		b.WriteString(maskSecretSpan(inner[:end]))
-		b.WriteString(quote)
-		b.WriteString(inner[end+1:])
-		b.WriteString(tail)
-		pos += len(line) + len(tail)
-	}
-	return pos
 }
 
 // maskPEMPrivateKeys masks bare PEM private-key blocks: the body between
 // the BEGIN and END markers is replaced with a marker while the markers and
-// every line break are kept in place. The scan resumes after each masked
-// block so replacement can never re-match and loop.
+// every line break are kept in place. All matches are found on the input in
+// one pass (the regex never matches inside a body it is masking, because a
+// body's text is replaced wholesale) and the output is assembled once, so
+// the cost is linear in the input regardless of the block count.
 func maskPEMPrivateKeys(content string) string {
-	out := content
-	pos := 0
-	for {
-		loc := pemBlockPattern.FindStringSubmatchIndex(out[pos:])
-		if loc == nil {
-			return out
-		}
-		headerEnd := pos + loc[1]
-		footerStart, footerEnd := pos+loc[2], pos+loc[3]
-		if loc[2] < 0 {
-			// The block never closes: the body runs to the end of the
-			// content and there is no END marker to keep.
-			footerStart, footerEnd = pos+loc[3], pos+loc[3]
-		}
-		var b strings.Builder
-		b.Grow(headerEnd + 16)
-		b.WriteString(out[:headerEnd])
-		if footerStart > headerEnd {
-			b.WriteString(maskSecretSpan(out[headerEnd:footerStart]))
-			b.WriteString(out[footerStart:footerEnd])
-		} else {
-			// A marker-only body (BEGIN immediately followed by END).
-			b.WriteString(out[headerEnd:footerEnd])
-		}
-		b.WriteString(out[footerEnd:])
-		out = b.String()
-		pos = headerEnd
-		if pos >= len(out) {
-			return out
-		}
+	matches := pemBlockPattern.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
 	}
+	var b strings.Builder
+	b.Grow(len(content))
+	pos := 0
+	for _, loc := range matches {
+		// The BEGIN header is group 1, the body group 2, the END marker
+		// group 3. A cut-off block's third group matches empty at the
+		// end of the content, so the body runs to the end and there is
+		// no END marker to keep.
+		b.WriteString(content[pos:loc[2]])
+		b.WriteString(content[loc[2]:loc[3]])
+		b.WriteString(maskSecretSpan(content[loc[4]:loc[5]]))
+		b.WriteString(content[loc[6]:loc[7]])
+		pos = loc[7]
+	}
+	b.WriteString(content[pos:])
+	return b.String()
 }
 
 // contentsWithinChunkedCaps reports whether contents satisfy both chunked
@@ -727,13 +792,15 @@ func excerptHasSourceLine(content string) bool {
 
 // dropBlankTrimmedExcerpts removes the excerpts that trimming left with no
 // non-blank line and returns their paths, so callers can mark them omitted
-// and truncated. Passages that were not touched by trimming keep the
-// behavior of the code that assembled them.
-func dropBlankTrimmedExcerpts(contents []ReviewContentItem) ([]ReviewContentItem, []string) {
+// and truncated. Only excerpts whose path the trim actually touched are
+// dropped: a passage that was never trimmed keeps the behavior of the code
+// that assembled it, so a legitimately empty excerpt is not reported as a
+// truncation casualty.
+func dropBlankTrimmedExcerpts(contents []ReviewContentItem, trimmedPaths map[string]bool) ([]ReviewContentItem, []string) {
 	dropped := []string{}
 	out := make([]ReviewContentItem, 0, len(contents))
 	for _, item := range contents {
-		if excerptHasSourceLine(item.Content) {
+		if excerptHasSourceLine(item.Content) || !trimmedPaths[item.Path] {
 			out = append(out, item)
 			continue
 		}
@@ -900,8 +967,8 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 	// being active. Without a cancelCheck (direct analyze calls in tests)
 	// the parent context governs the calls unchanged.
 	jobCtx := ctx
+	var jobCancel context.CancelFunc
 	if cancelCheck != nil {
-		var jobCancel context.CancelFunc
 		jobCtx, jobCancel = context.WithCancel(ctx)
 		defer jobCancel()
 		stopWatching := make(chan struct{})
@@ -925,8 +992,19 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 
 	sem := make(chan struct{}, maxChunkedAnalyzeConcurrency)
 	var wg sync.WaitGroup
+	// stopDispatch records the cancellation the dispatch checks observed
+	// and cancels the derived context immediately, so in-flight chunk
+	// calls do not keep running until the watcher's next tick and a
+	// cancellation observed between dispatches can never pass as a
+	// successful completion at the end.
+	stopDispatch := func() {
+		if jobCancel != nil {
+			jobCancel()
+		}
+	}
 	for i := range reviewable {
 		if cancelCheck != nil && cancelCheck() {
+			stopDispatch()
 			results[i] = chunkResult{Index: i, Spans: chunkSpansFor(reviewable[i], aliasList[i]), Failed: true, Failure: "chunk was not dispatched because the review was cancelled"}
 			continue
 		}
@@ -936,6 +1014,7 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			if cancelCheck != nil && cancelCheck() {
+				stopDispatch()
 				results[index] = chunkResult{Index: index, Spans: chunkSpansFor(chunk, aliasList[index]), Failed: true, Failure: "chunk was not dispatched because the review was cancelled"}
 				return
 			}

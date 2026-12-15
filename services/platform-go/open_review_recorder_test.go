@@ -3485,3 +3485,80 @@ func TestOversizedInputWithoutCoverageNeverReportsComplete(t *testing.T) {
 		t.Fatal("existing coverage was replaced by the fallback")
 	}
 }
+
+// --- Regression: unmappable-line markers survive the recording round trip ---
+
+func TestRecordingFindingsRoundTripKeepsUnmappableMarkers(t *testing.T) {
+	// ReviewFinding.lineUnmappable is unexported and never serialized with
+	// the finding, so the recording stores the affected indexes:
+	// setRecordingFindings derives them from the in-memory flags, and the
+	// missed-findings comparison re-applies them from the indexes.
+	findings := []ReviewFinding{
+		{Severity: "high", File: "main.go", Line: 3, Title: "checked", Validated: true},
+		{Severity: "low", File: "main.go", Line: 0, Title: "unchecked error ignored", Validated: true, lineUnmappable: true},
+		{Severity: "low", File: "other.go", Line: 2, Title: "kept", Validated: true},
+	}
+	var record openReviewRecording
+	record.Chunked = true
+	setRecordingFindings(&record, findings)
+	if len(record.UnmappableFindings) != 1 || record.UnmappableFindings[0] != 1 {
+		t.Fatalf("unmappable indexes = %v; want [1]", record.UnmappableFindings)
+	}
+	// The JSON round trip loses the unexported flag; reading the recording
+	// back must re-apply it from the stored indexes alone.
+	encoded, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reloaded openReviewRecording
+	if err := json.Unmarshal(encoded, &reloaded); err != nil {
+		t.Fatal(err)
+	}
+	restored := recordedFindingsForComparison(reloaded)
+	if !restored[1].lineUnmappable {
+		t.Fatal("unmappable marker was not restored from the recording indexes")
+	}
+	if restored[0].lineUnmappable || restored[2].lineUnmappable {
+		t.Fatal("mappable findings must not be marked unmappable")
+	}
+
+	// A budget trim keeps a prefix of the findings, so the surviving
+	// indexes stay valid and the ones past the new end are dropped.
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	big := newOpenReviewRecording("fit-unmappable", 1, now)
+	big.Status = StateCompleted
+	big.Repository = "o/r"
+	big.CommitSHA = strings.Repeat("a", 40)
+	bigFindings := make([]ReviewFinding, 0, 40000)
+	for i := 0; i < 40000; i++ {
+		bigFindings = append(bigFindings, ReviewFinding{Severity: "high", File: fmt.Sprintf("file-%06d.go", i), Line: i + 1, Title: "t", Evidence: strings.Repeat("e", 40)})
+	}
+	bigFindings[0].lineUnmappable = true
+	bigFindings[100].lineUnmappable = true
+	bigFindings[39999].lineUnmappable = true
+	setRecordingFindings(&big, bigFindings)
+	if openReviewRecordFits(big) {
+		t.Fatal("fixture premise broken: the oversized recording fits its budget")
+	}
+	fitOpenReviewRecord(&big)
+	if len(big.Findings) == len(bigFindings) {
+		t.Fatal("fixture premise broken: no finding was dropped")
+	}
+	seen := map[int]bool{}
+	for _, index := range big.UnmappableFindings {
+		if index < 0 || index >= len(big.Findings) {
+			t.Fatalf("surviving unmappable index %d points past the %d kept findings", index, len(big.Findings))
+		}
+		seen[index] = true
+	}
+	if len(big.Findings) > 100 {
+		if !seen[0] || !seen[100] {
+			t.Fatalf("surviving unmappable indexes = %v; want 0 and 100 kept", big.UnmappableFindings)
+		}
+	}
+	for _, index := range []int{0, 100, 39999} {
+		if index < len(big.Findings) && !big.Findings[index].lineUnmappable {
+			t.Fatalf("kept finding %d lost its in-memory unmappable flag", index)
+		}
+	}
+}

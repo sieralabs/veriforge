@@ -336,6 +336,12 @@ func TestPythonSplitLineMapMapsSeparatorsToPhysicalLines(t *testing.T) {
 	if got := pythonSplitLineMap("a\r\nb\n"); !reflect.DeepEqual(got, []int{1, 2}) {
 		t.Fatalf("CRLF map = %v; want [1 2]", got)
 	}
+	// A bare carriage return is a splitlines break but not a physical
+	// line: both logical lines stay on the same physical line, so a
+	// finding after the separator is not shifted off its chunk span.
+	if got := pythonSplitLineMap("a\rb\n"); !reflect.DeepEqual(got, []int{1, 1}) {
+		t.Fatalf("bare CR map = %v; want [1 1]", got)
+	}
 	if got := pythonSplitLineMap(""); len(got) != 0 {
 		t.Fatalf("empty map = %v; want empty", got)
 	}

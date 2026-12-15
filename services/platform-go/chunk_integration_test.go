@@ -1273,6 +1273,12 @@ func TestChunkedAnalyzeCanceledAfterSomeChunksSucceed(t *testing.T) {
 		_, _ = w.Write(response)
 	}))
 	defer ai.Close()
+	// A t.Fatal below must not leave the blocked handlers holding the
+	// server open: httptest.Close waits for active handlers, so the
+	// release has to happen before the server closes. The explicit
+	// release below and this deferred one share a sync.Once.
+	releaseOnce := sync.Once{}
+	defer releaseOnce.Do(func() { close(releaseAll) })
 
 	worker := newWorkerTestWorker(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), ai.URL+"/v1/analyze")
 	// firstClassified closes when the first chunk result has been
@@ -1307,7 +1313,7 @@ func TestChunkedAnalyzeCanceledAfterSomeChunksSucceed(t *testing.T) {
 		t.Fatal("no chunk was classified successful; the blocked fixture never let one through")
 	}
 	cancel()
-	close(releaseAll)
+	releaseOnce.Do(func() { close(releaseAll) })
 
 	result := <-done
 	if result.err == nil {
@@ -1441,8 +1447,15 @@ func TestChunkedAnalyzeMasksMultilineCredentialAcrossChunks(t *testing.T) {
 			if strings.Contains(item.Content, `api_key = """[REDACTED]`) {
 				openerMasked = true
 			}
-			if strings.Contains(item.Content, `"""`) {
-				closerKept = true
+			// The masked opener also contains triple quotes, so the
+			// closing delimiter must be asserted on its own line, as
+			// its own token: a bare substring check would pass on the
+			// opener alone even if the closing quote never survived.
+			for _, line := range strings.Split(item.Content, "\n") {
+				trimmedLine := strings.TrimRight(line, " \t\r")
+				if strings.HasPrefix(trimmedLine, `"""`) && !strings.Contains(trimmedLine, "api_key") {
+					closerKept = true
+				}
 			}
 		}
 	}
@@ -1452,6 +1465,139 @@ func TestChunkedAnalyzeMasksMultilineCredentialAcrossChunks(t *testing.T) {
 	if !closerKept {
 		t.Fatal("closing quote did not survive in its chunk")
 	}
+}
+
+// --- Regression: every masking leak form is closed ---
+
+// assertMaskingKeepsLineStructure fails the test when masking changed the
+// number of physical lines: masking must keep every line-break character in
+// place so chunk spans, line mapping, and primary ranges stay valid.
+func assertMaskingKeepsLineStructure(t *testing.T, input, output string) {
+	t.Helper()
+	before, after := strings.Count(input, "\n"), strings.Count(output, "\n")
+	if before != after {
+		t.Fatalf("masking changed the line count: %d -> %d\ninput: %q\noutput: %q", before, after, input, output)
+	}
+}
+
+func TestMaskMultilineCredentialsBareValueDoesNotHideLaterSecret(t *testing.T) {
+	// A bare (unquoted) credential value must not end the masking scan:
+	// the old code copied the rest of the content verbatim, so a later
+	// multiline secret reached the chunks unmasked.
+	input := "api_key = token\nother_secret = \"\"\"\nSECRET_BODY_ONE\nSECRET_BODY_TWO\n\"\"\"\n"
+	masked := maskMultilineCredentials(input)
+	for _, fragment := range []string{"SECRET_BODY_ONE", "SECRET_BODY_TWO"} {
+		if strings.Contains(masked, fragment) {
+			t.Fatalf("secret fragment %q survived masking: %q", fragment, masked)
+		}
+	}
+	if !strings.Contains(masked, "other_secret = \"\"\"[REDACTED]") {
+		t.Fatalf("later triple-quoted secret was not masked in place: %q", masked)
+	}
+	if !strings.Contains(masked, "api_key = token\n") {
+		t.Fatalf("bare value line was altered: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskMultilineCredentialsMasksTripleQuotedContinuationLiteral(t *testing.T) {
+	// An operator-continued statement whose continuation line opens a
+	// triple-quoted literal: the old code read a single quote character
+	// off the continuation line and copied the secret body verbatim.
+	input := "api_key = \"start\" +\n\"\"\"\nSECRET_BODY_ONE\nSECRET_BODY_TWO\n\"\"\"\nafter = \"safe\"\n"
+	masked := maskMultilineCredentials(input)
+	for _, fragment := range []string{"SECRET_BODY_ONE", "SECRET_BODY_TWO"} {
+		if strings.Contains(masked, fragment) {
+			t.Fatalf("secret fragment %q survived masking: %q", fragment, masked)
+		}
+	}
+	if !strings.Contains(masked, "after = \"safe\"\n") {
+		t.Fatalf("code after the closed statement was altered: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskMultilineCredentialsMasksRestOfContinuationLine(t *testing.T) {
+	// After a continued literal closes, the rest of the same line can
+	// carry another literal: the old code copied that remainder verbatim.
+	input := "api_key = \"a\" +\n\"tail\" + \"SECRET_BODY_ONE\"\n"
+	masked := maskMultilineCredentials(input)
+	if strings.Contains(masked, "SECRET_BODY_ONE") {
+		t.Fatalf("secret fragment survived masking: %q", masked)
+	}
+	if !strings.Contains(masked, "\"[REDACTED]\" + \"[REDACTED]\"") {
+		t.Fatalf("continuation line structure was not kept: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskMultilineCredentialsMasksParenthesizedContinuation(t *testing.T) {
+	// The parentheses open after the quoted value on the assignment line:
+	// the old code counted parentheses inside the quoted value only, saw
+	// a balanced pair count of zero, and never masked the continuation.
+	input := "api_key = (\"head\"\n\"SECRET_BODY_ONE\")\n"
+	masked := maskMultilineCredentials(input)
+	if strings.Contains(masked, "SECRET_BODY_ONE") {
+		t.Fatalf("secret fragment survived masking: %q", masked)
+	}
+	if !strings.Contains(masked, "(") || !strings.Contains(masked, ")") {
+		t.Fatalf("parentheses were not kept in place: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskMultilineCredentialsNeverTruncatesUnterminatedContinuation(t *testing.T) {
+	// An unterminated continuation literal must mask the rest of the
+	// content without dropping it: the old code returned the scan
+	// position without writing the remaining lines.
+	input := "api_key = \"a\" +\n\"SECRET_BODY_ONE\nstill_secret\n"
+	masked := maskMultilineCredentials(input)
+	for _, fragment := range []string{"SECRET_BODY_ONE", "still_secret"} {
+		if strings.Contains(masked, fragment) {
+			t.Fatalf("secret fragment %q survived masking: %q", fragment, masked)
+		}
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskSecretSpanKeepsU0085Separator(t *testing.T) {
+	// U+0085 is a Python splitlines separator: masking must keep the rune
+	// itself (not its raw trailing byte) so the line structure the chunker
+	// and the prompt numbering see is unchanged.
+	masked := maskSecretSpan("secret\u0085more")
+	if masked != "[REDACTED]\u0085" {
+		t.Fatalf("masked span = %q; want the U+0085 separator kept in place", masked)
+	}
+	// The same holds inside a masked multiline credential value.
+	input := "api_key = \"\"\"a\u0085SECRET_BODY_ONE\"\"\"\n"
+	masked = maskMultilineCredentials(input)
+	if !strings.Contains(masked, "\u0085") {
+		t.Fatalf("masked credential %q lost the U+0085 separator", masked)
+	}
+	if strings.Contains(masked, "SECRET_BODY_ONE") {
+		t.Fatalf("secret fragment survived masking: %q", masked)
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
+}
+
+func TestMaskPEMPrivateKeysMasksEveryBlockAndKeepsStructure(t *testing.T) {
+	// Every PEM block in the content is masked in one pass, the markers
+	// survive, and the text between the blocks is untouched.
+	key := "-----BEGIN RSA PRIVATE KEY-----\nabc\nSECRET_BODY\n-----END RSA PRIVATE KEY-----"
+	input := "before\n" + key + "\nmiddle\n" + key + "\nafter\n"
+	masked := maskPEMPrivateKeys(input)
+	if strings.Contains(masked, "SECRET_BODY") {
+		t.Fatalf("key body survived masking: %q", masked)
+	}
+	if strings.Count(masked, "-----BEGIN RSA PRIVATE KEY-----") != 2 || strings.Count(masked, "-----END RSA PRIVATE KEY-----") != 2 {
+		t.Fatalf("PEM markers were not kept: %q", masked)
+	}
+	for _, keep := range []string{"before\n", "middle\n", "after\n"} {
+		if !strings.Contains(masked, keep) {
+			t.Fatalf("text around the blocks was altered: %q", masked)
+		}
+	}
+	assertMaskingKeepsLineStructure(t, input, masked)
 }
 
 // --- Regression: cancelled claims stop dispatching chunks ---
@@ -1508,6 +1654,12 @@ func TestChunkedAnalyzeStopsDispatchingWhenClaimCancelled(t *testing.T) {
 		_, _ = w.Write(response)
 	}))
 	defer ai.Close()
+	// A t.Fatal below must not leave the blocked handlers holding the
+	// server open: httptest.Close waits for active handlers, so the
+	// release has to happen before the server closes. The explicit
+	// release below and this deferred one share a sync.Once.
+	releaseOnce := sync.Once{}
+	defer releaseOnce.Do(func() { close(release) })
 
 	worker := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
 	type chunkedResult struct {
@@ -1570,7 +1722,7 @@ func TestChunkedAnalyzeStopsDispatchingWhenClaimCancelled(t *testing.T) {
 	// stopped, so the arrival count must now be stable: only the chunks
 	// dispatched before the cancellation (bounded by the analyze
 	// concurrency) ever reach the backend.
-	close(release)
+	releaseOnce.Do(func() { close(release) })
 	deadline = time.Now().Add(5 * time.Second)
 	for {
 		mu.Lock()
@@ -1584,7 +1736,9 @@ func TestChunkedAnalyzeStopsDispatchingWhenClaimCancelled(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+	mu.Lock()
 	stable := arrivals
+	mu.Unlock()
 	time.Sleep(300 * time.Millisecond)
 	mu.Lock()
 	after := arrivals

@@ -793,12 +793,22 @@ func missedSeverity(value string) string {
 // the recorded excerpt. Chunked jobs are the exception: their findings were
 // already remapped to original-file lines by the chunk aggregator before
 // being stored, so converting them again would shift every line of a file
-// that contains a Unicode line separator. Those recordings are exactly the
-// ones that carry stored chunk coverage, which therefore marks the
-// coordinate system of their findings.
+// that contains a Unicode line separator. A chunked recording is recognized
+// by its stored coverage or, when archive trimming dropped the coverage,
+// by its Chunked marker — either way the findings are already in Git
+// coordinates. The chunk remapper's unmappable-line markers do not survive
+// the recording's JSON round-trip (the flag is unexported and never
+// serialized with the finding), so the recording carries the affected
+// indexes and they are re-applied here.
 func recordedFindingsForComparison(record openReviewRecording) []ReviewFinding {
-	if record.Coverage != nil {
-		return cloneFindings(record.Findings)
+	if record.Coverage != nil || record.Chunked {
+		findings := cloneFindings(record.Findings)
+		for _, index := range record.UnmappableFindings {
+			if index >= 0 && index < len(findings) {
+				findings[index].lineUnmappable = true
+			}
+		}
+		return findings
 	}
 	return gitNumberedFindings(record.Findings, record.Contents)
 }
@@ -838,8 +848,13 @@ func missedComparisonComplete(record openReviewRecording) bool {
 	// Stored chunk coverage is the record of what the review actually
 	// covered. A chunked job with failed or unreviewed chunks (or one whose
 	// input was truncated) did not see the whole change, so the comparison
-	// is partial no matter how complete the archived excerpts look.
+	// is partial no matter how complete the archived excerpts look. A
+	// chunked job whose coverage was lost (archive trim, legacy writer)
+	// cannot prove completeness either, so it stays partial as well.
 	if record.Coverage != nil && !record.Coverage.Complete {
+		return false
+	}
+	if record.Chunked && record.Coverage == nil {
 		return false
 	}
 	// Recorded content paths drive root and basename resolution while
@@ -1074,6 +1089,9 @@ func missedExportBlockReasonIndexed(record openReviewRecording, comment openComp
 	if record.Coverage != nil && !record.Coverage.Complete {
 		return "Chunk coverage was incomplete"
 	}
+	if record.Chunked && record.Coverage == nil {
+		return "Chunked review has no stored coverage"
+	}
 	if !missedFindingsIntact(record) {
 		return "Recorded findings are incomplete"
 	}
@@ -1140,11 +1158,22 @@ func missedRecordingRevision(record openReviewRecording) string {
 	}
 	// Stored chunk coverage shapes classification and export eligibility
 	// (an incomplete coverage forbids certification), so it is part of the
-	// evidence a decision binds to.
-	write("coverage")
+	// evidence a decision binds to. The section is emitted only when
+	// coverage is present: a recording without coverage hashes exactly as
+	// it did before this field existed, so its revision stays stable across
+	// the upgrade. The unmappable-line indexes are emitted only when
+	// non-empty, for the same reason: they change which findings may match
+	// a located comment, so records that carry them hash differently.
 	if record.Coverage != nil {
+		write("coverage")
 		if data, err := json.Marshal(*record.Coverage); err == nil {
 			write(string(data))
+		}
+	}
+	if len(record.UnmappableFindings) > 0 {
+		write("unmappable-findings")
+		for _, index := range record.UnmappableFindings {
+			write(strconv.Itoa(index))
 		}
 	}
 	write("comparator-fetch", record.ComparatorFetch.Status, strconv.FormatBool(record.ComparatorFetch.Truncated), strconv.FormatBool(record.ComparatorFetch.RetryPending))
@@ -3586,10 +3615,14 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	// A false-negative export certifies that the review saw and cleared the
 	// exact line. Stored chunk coverage records what the review actually
 	// covered: an incomplete coverage (failed or unreviewed chunks, or a
-	// truncated input) means the archived excerpt alone proves nothing, so
+	// truncated input) means the archived excerpt alone proves nothing, and
+	// a chunked review whose coverage was lost cannot prove it either, so
 	// the candidate is not certifiable.
 	if record.Coverage != nil && !record.Coverage.Complete {
 		return eval.Entry{}, errors.New("missed candidate review did not cover the whole input (chunk coverage incomplete)")
+	}
+	if record.Chunked && record.Coverage == nil {
+		return eval.Entry{}, errors.New("missed candidate review is chunked but has no stored coverage")
 	}
 	if !missedFindingsIntact(record) {
 		return eval.Entry{}, errors.New("missed candidate recording findings were truncated")

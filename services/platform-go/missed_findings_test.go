@@ -2500,3 +2500,83 @@ func TestMissedExportRefusedWhenChunkCoverageIncomplete(t *testing.T) {
 		t.Fatalf("partial-coverage block reason = %q; want the coverage reason", reason)
 	}
 }
+
+// --- Regression: a chunked recording without stored coverage proves nothing ---
+
+func TestChunkedRecordingWithoutCoverageStaysPartialAndUncertifiable(t *testing.T) {
+	// A chunked recording whose stored coverage was lost (archive trim,
+	// legacy writer) cannot prove completeness: its findings must not be
+	// re-converted (they are already in Git coordinates), the comparison
+	// must stay incomplete, and a candidate on a recorded line must not
+	// export as a certified false negative.
+	headSHA := strings.Repeat("e", 40)
+	svc := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	pr := 59
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+		Repository: "org/repo", PullRequest: &pr, CommitSHA: headSHA, ModelStatus: "reviewed",
+		Chunked:  true,
+		Contents: []ReviewContentItem{{Path: "main.go", Content: "alpha\nbeta\u2028BETA\ngamma\n"}},
+		Findings: []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}},
+		ComparatorComments: []openComparatorComment{
+			{ID: 41, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+		},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	// Sanity: the legacy conversion WOULD move the line, so this test
+	// fails if the Chunked marker stops marking the coordinate system.
+	converted := gitNumberedFindings(record.Findings, record.Contents)
+	if converted[0].Line == 3 {
+		t.Fatal("fixture premise broken: the legacy conversion does not move this line")
+	}
+	findings := recordedFindingsForComparison(record)
+	if len(findings) != 1 || findings[0].Line != 3 {
+		t.Fatalf("chunked-without-coverage findings reconverted: %+v; want line 3 untouched", findings)
+	}
+	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
+	if comparison.Complete {
+		t.Fatalf("comparison of a chunked recording without coverage marked complete: %#v", comparison)
+	}
+	item, ok := findMissedItem(comparison, "matched-coderabbit-41")
+	if !ok {
+		t.Fatalf("candidate missing: %#v", comparison.Items)
+	}
+	if _, err := svc.buildExportEntry(record, item, "owner-1"); err == nil || !strings.Contains(err.Error(), "no stored coverage") {
+		t.Fatalf("export err = %v; want refusal for the missing coverage", err)
+	}
+	if reason := missedExportBlockReason(record, record.ComparatorComments[0], item.ID); reason != "Chunked review has no stored coverage" {
+		t.Fatalf("block reason = %q; want the missing-coverage reason", reason)
+	}
+}
+
+// --- Regression: the recording revision stays stable without coverage ---
+
+func TestMissedRecordingRevisionStableWithoutCoverage(t *testing.T) {
+	// A recording without stored coverage and without unmappable-line
+	// markers hashes exactly as it did before those fields existed, so
+	// its revision stays stable across the upgrade: an empty marker list
+	// must not change the hash, while real coverage or real markers must.
+	base := missedExportTestRecord("open-0123456789abcdef01234567", strings.Repeat("2", 40), 301)
+	base.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}}
+	base.Coverage = nil
+	base.UnmappableFindings = nil
+	baseline := missedRecordingRevision(base)
+
+	emptyMarkers := base
+	emptyMarkers.UnmappableFindings = []int{}
+	if missedRecordingRevision(emptyMarkers) != baseline {
+		t.Fatal("an empty unmappable-marker list changed the recording revision")
+	}
+
+	covered := base
+	covered.Coverage = &openReviewCoverage{ChunksTotal: 1, ChunksReviewed: 1, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	if missedRecordingRevision(covered) == baseline {
+		t.Fatal("adding stored coverage did not change the recording revision")
+	}
+
+	marked := base
+	marked.UnmappableFindings = []int{0}
+	if missedRecordingRevision(marked) == baseline {
+		t.Fatal("unmappable-line markers did not change the recording revision")
+	}
+}

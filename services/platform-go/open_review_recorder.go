@@ -104,7 +104,14 @@ type openReviewRecording struct {
 	// Coverage carries the stored chunk coverage so the recording fallback
 	// reports real numbers after lifecycle eviction. Nil on recordings
 	// written before this field existed (omitempty keeps them loadable).
-	Coverage           *openReviewCoverage     `json:"coverage,omitempty"`
+	Coverage *openReviewCoverage `json:"coverage,omitempty"`
+	// UnmappableFindings records the indexes into Findings whose line the
+	// chunk remapper could not map to an original-file line (see
+	// ReviewFinding.lineUnmappable, which is unexported and never
+	// serialized with the finding itself). The missed-findings comparison
+	// re-applies the markers from these indexes; empty for recordings
+	// without unmappable findings.
+	UnmappableFindings []int                   `json:"unmappable_findings,omitempty"`
 	ComparatorFetch    openComparatorFetch     `json:"comparator_fetch"`
 	ComparatorComments []openComparatorComment `json:"comparator_comments,omitempty"`
 	SubmittedAt        time.Time               `json:"submitted_at"`
@@ -381,6 +388,15 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 		for len(record.Findings) > 0 && !openReviewRecordFits(*record) {
 			record.Findings = record.Findings[:len(record.Findings)-1]
 		}
+		// The truncation keeps a prefix of the findings, so the surviving
+		// unmappable indexes stay valid; drop the ones past the new end.
+		kept := record.UnmappableFindings[:0]
+		for _, index := range record.UnmappableFindings {
+			if index < len(record.Findings) {
+				kept = append(kept, index)
+			}
+		}
+		record.UnmappableFindings = kept
 	} else if !hadBudgetWarning {
 		markOpenRecordingFindingsIntact(record)
 		if !openReviewRecordFits(*record) {
@@ -784,6 +800,27 @@ func (r *openReviewRecorder) enforceQuotaLocked() error {
 
 var errStaleOpenRecordingRun = errors.New("stale open review recording run")
 
+// unmappableFindingIndexes returns the indexes of the findings whose line
+// could not be mapped (ReviewFinding.lineUnmappable). The flag does not
+// survive the recording's JSON round-trip, so the recording stores the
+// indexes and the missed-findings comparison re-applies them.
+func unmappableFindingIndexes(findings []ReviewFinding) []int {
+	indexes := []int{}
+	for i, finding := range findings {
+		if finding.lineUnmappable {
+			indexes = append(indexes, i)
+		}
+	}
+	return indexes
+}
+
+// setRecordingFindings replaces a recording's findings and recomputes the
+// unmappable-line indexes from the in-memory flags.
+func setRecordingFindings(record *openReviewRecording, findings []ReviewFinding) {
+	record.Findings = cloneFindings(findings)
+	record.UnmappableFindings = unmappableFindingIndexes(record.Findings)
+}
+
 func newOpenReviewRecording(jobID string, admissionID uint64, now time.Time) openReviewRecording {
 	return openReviewRecording{Version: openRecordingVersion, JobID: jobID, AdmissionID: admissionID, Findings: []ReviewFinding{}, ComparatorComments: []openComparatorComment{}, ComparatorFetch: openComparatorFetch{Status: comparatorFetchPending}, SubmittedAt: now.UTC()}
 }
@@ -1156,7 +1193,7 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Status = result.Status
 		record.ModelStatus = result.ModelStatus
 		record.Model = result.Model
-		record.Findings = cloneFindings(result.Findings)
+		setRecordingFindings(record, result.Findings)
 		// The replacement findings are intact unless the fit pass trims
 		// them (which adds its own marker). Without this, a fitting
 		// replacement after a budget trim would read as unknown. The
@@ -1260,7 +1297,7 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 			}
 		}
 	}
-	record.Findings = cloneFindings(result.Findings)
+	setRecordingFindings(record, result.Findings)
 	if !archivedFindings {
 		removeOpenRecordingWarning(record, openRecordingFindingsTruncatedWarning)
 		for _, warning := range record.Warnings {
