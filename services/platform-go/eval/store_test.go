@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -343,5 +344,243 @@ func TestRecoveredExcerptStartLineDoesNotOverflow(t *testing.T) {
 	start, ok := recoveredExcerptStartLine("@@ -9223372036854775807,3 +1,3 @@\n a\n b\n c", "a\nb\nc")
 	if ok && start != 9223372036854775807 {
 		t.Fatalf("start = %d; want the hunk's own start or no placement", start)
+	}
+}
+
+func TestFindInitJournalFiltersForeignSyncsToStoreChain(t *testing.T) {
+	root := t.TempDir()
+	storeDir := filepath.Join(root, "store", "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sibling := filepath.Join(root, "sibling-branch")
+	// A foreign store's journal in a shared ancestor still waiting on
+	// a sync for its own sibling branch, plus the shared ancestor
+	// this store also needs.
+	journal := strings.Join([]string{root, sibling, storeDir}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(root, ".veriforge-other.pending"), []byte(journal), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, data, anyJournal, journalErr := store.findInitJournal()
+	if journalErr != nil {
+		t.Fatalf("findInitJournal: %v", journalErr)
+	}
+	if !anyJournal {
+		t.Fatal("no journal recovered")
+	}
+	lines := initJournalLines(data)
+	seen := make(map[string]bool, len(lines))
+	for _, dir := range lines {
+		seen[dir] = true
+	}
+	if !seen[root] || !seen[storeDir] {
+		t.Fatalf("recovered lines %v missing chain dirs %q or %q", lines, root, storeDir)
+	}
+	if seen[sibling] {
+		t.Fatalf("recovered lines %v include foreign sibling %q off this store's chain", lines, sibling)
+	}
+}
+
+func TestEnsureInitializedPreservesSpacedParentPath(t *testing.T) {
+	// The dataset's parent name ends with a space. Recovery must
+	// sync that exact directory, not the unspaced sibling (here a
+	// regular file, so syncing it would fail).
+	root := t.TempDir()
+	spacedParent := filepath.Join(root, "parent ")
+	storeDir := filepath.Join(spacedParent, "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "parent"), []byte("not a dir"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store.initJournalPath(storeDir), []byte(spacedParent+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	originalSync := syncDirPath
+	t.Cleanup(func() { syncDirPath = originalSync })
+	var targets []string
+	syncDirPath = func(dir string) error {
+		targets = append(targets, dir)
+		return originalSync(dir)
+	}
+	if err := store.ensureInitialized(nil, storeDir); err != nil {
+		t.Fatalf("ensureInitialized with spaced parent: %v", err)
+	}
+	syncedSpaced, syncedSibling := false, false
+	for _, target := range targets {
+		if target == spacedParent {
+			syncedSpaced = true
+		}
+		if target == filepath.Join(root, "parent") {
+			syncedSibling = true
+		}
+	}
+	if !syncedSpaced || syncedSibling {
+		t.Fatalf("sync targets %q, want spaced parent %q synced and unspaced sibling untouched", targets, spacedParent)
+	}
+	if _, err := os.Stat(store.initJournalPath(storeDir)); !os.IsNotExist(err) {
+		t.Fatalf("journal not cleared after recovery, stat err = %v", err)
+	}
+}
+
+func TestStorePathCanonicalizesSymlinkAlias(t *testing.T) {
+	root := t.TempDir()
+	real := filepath.Join(root, "real")
+	storeDir := filepath.Join(real, "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(real, alias); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(filepath.Join(alias, "dataset"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectedDir, err := filepath.EvalSymlinks(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.Dir() != expectedDir {
+		t.Fatalf("store dir = %q, want canonical %q", store.Dir(), expectedDir)
+	}
+	if !pathOnStoreChain(real, filepath.Join(alias, "dataset")) {
+		t.Fatalf("real parent %q not recognized on alias store chain", real)
+	}
+	if pathOnStoreChain(filepath.Join(root, "elsewhere"), filepath.Join(alias, "dataset")) {
+		t.Fatalf("unrelated dir recognized on alias store chain")
+	}
+}
+
+func TestInitJournalJSONRoundTripPreservesSpecialNames(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, ".veriforge-store-init-test.pending")
+	dirs := []string{filepath.Join(root, "one\ntwo"), filepath.Join(root, "spaced "), filepath.Join(root, "bad\xffname")}
+	if err := writeInitJournal(path, dirs); err != nil {
+		t.Fatal(err)
+	}
+	data, err := readInitJournalFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := initJournalLines(data)
+	if len(got) != 3 || got[0] != dirs[0] || got[1] != dirs[1] || got[2] != dirs[2] {
+		t.Fatalf("round trip = %q, want %q", got, dirs)
+	}
+	// Legacy newline journals still parse, trailing space intact.
+	legacy := initJournalLines([]byte("/a/b \n/c\n"))
+	if len(legacy) != 2 || legacy[0] != "/a/b " || legacy[1] != "/c" {
+		t.Fatalf("legacy parse = %q", legacy)
+	}
+	// Earlier plain-JSON journals still parse as themselves.
+	plain := initJournalLines([]byte(`["/plain"]` + "\n"))
+	if len(plain) != 1 || plain[0] != "/plain" {
+		t.Fatalf("plain JSON parse = %q", plain)
+	}
+	// A plan larger than the reader bound is refused at write time.
+	if err := writeInitJournal(path, []string{strings.Repeat("a", maxInitJournalBytes)}); err == nil {
+		t.Fatal("oversized journal plan accepted by writer")
+	}
+}
+
+func TestFindInitJournalForeignDoesNotSuppressOwnReadError(t *testing.T) {
+	root := t.TempDir()
+	storeDir := filepath.Join(root, "store", "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The own leaf journal is unreadable (oversized).
+	if err := os.WriteFile(store.initJournalPath(storeDir), []byte(strings.Repeat("a", maxInitJournalBytes+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// An intact foreign journal in an ancestor carries an on-chain
+	// path, but only part of this store's plan: it must not
+	// suppress the own-journal read error.
+	if err := os.WriteFile(filepath.Join(root, ".veriforge-other.pending"), []byte(root+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := store.findInitJournal(); err == nil {
+		t.Fatal("foreign journal suppressed the unreadable own journal error")
+	}
+}
+
+func TestFindInitJournalIgnoresUnreadableForeignJournal(t *testing.T) {
+	root := t.TempDir()
+	storeDir := filepath.Join(root, "store", "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An unreadable foreign journal in a shared ancestor must not
+	// block an otherwise initialized store.
+	foreign := filepath.Join(root, ".veriforge-other.pending")
+	if err := syscall.Mkfifo(foreign, 0o600); err != nil {
+		t.Skipf("cannot create fifo: %v", err)
+	}
+	if _, _, _, err := store.findInitJournal(); err != nil {
+		t.Fatalf("unreadable foreign journal became fatal: %v", err)
+	}
+}
+
+func TestDeleteCandidateRemovesOnlyStagedCandidates(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged := syntheticEntry("vb-staged000000000")
+	staged.Origin = "missed-finding"
+	if err := store.Put(staged); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := store.DeleteCandidate(staged.ID, "missed-finding")
+	if err != nil || !removed {
+		t.Fatalf("DeleteCandidate staged = %v, %v", removed, err)
+	}
+	if _, err := store.Get(staged.ID); err == nil {
+		t.Fatal("staged candidate still present after delete")
+	}
+	confirmed := syntheticEntry("vb-confirmed000000")
+	now := time.Now().UTC()
+	confirmed.Status = StatusConfirmed
+	confirmed.ConfirmedAt = &now
+	confirmed.ConfirmedBy = "test"
+	if err := store.Put(confirmed); err != nil {
+		t.Fatal(err)
+	}
+	removed, err = store.DeleteCandidate(confirmed.ID, "missed-finding")
+	if err != nil || removed {
+		t.Fatalf("DeleteCandidate confirmed = %v, %v, want untouched", removed, err)
+	}
+	if _, err := store.Get(confirmed.ID); err != nil {
+		t.Fatalf("confirmed entry removed: %v", err)
+	}
+}
+
+func TestReadInitJournalFileRejectsFIFO(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, ".veriforge-store-init-fifo.pending")
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Skipf("cannot create fifo: %v", err)
+	}
+	if _, err := readInitJournalFile(path); err == nil {
+		t.Fatal("fifo journal accepted, want rejection without blocking")
 	}
 }

@@ -1138,16 +1138,13 @@ func openWaitTimeoutFromEnv() time.Duration {
 	return defaultOpenReviewWait
 }
 
-func newOpenReviewService(o *Orchestrator, comparatorRecorders ...*evalRecorder) *openReviewService {
+func newOpenReviewService(o *Orchestrator) *openReviewService {
 	limit, window := openRateConfigFromEnv()
 	github := newGitHubOpenClient()
 	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv())}
 	if service.recorder != nil {
 		service.recorder.orchestrator = o
 		o.openArchiveAcked = service.recorder.archiveAckedFor
-	}
-	if len(comparatorRecorders) > 0 && service.recorder != nil {
-		service.recorder.evalRecorder = comparatorRecorders[0]
 	}
 	if service.recorder != nil {
 		recorder := service.recorder

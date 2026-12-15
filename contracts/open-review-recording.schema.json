@@ -89,6 +89,7 @@
           "line": { "type": "integer", "minimum": 0 },
           "side": { "type": "string", "enum": ["LEFT", "RIGHT"] },
           "body": { "type": "string", "maxLength": 5000 },
+          "body_truncated": { "type": "boolean" },
           "diff_hunk": { "type": "string", "maxLength": 5000 },
           "html_url": { "type": "string", "maxLength": 2048 },
           "commit_sha": { "type": "string", "maxLength": 64 },

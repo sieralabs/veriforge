@@ -27,7 +27,6 @@ const (
 	maxOpenComparatorPages       = 2
 	maxOpenComparatorRetries     = 1
 	maxOpenTerminalWriteRetries  = 5
-	maxOpenEvalWriteRetries      = 5
 	comparatorFetchSuccess       = "success"
 	comparatorFetchFailed        = "failed"
 	comparatorFetchRateLimited   = "rate_limited"
@@ -35,6 +34,14 @@ const (
 	comparatorFetchPending       = "pending"
 	codeRabbitAuthor             = "coderabbitai[bot]"
 	openRecordingBudgetWarning   = "recording content was truncated or omitted to fit the recording size limit"
+	// openRecordingFindingsTruncatedWarning marks recordings whose saved
+	// findings were clamped or dropped by the size budget, as opposed to
+	// recordings trimmed only in review contents or comparator comments.
+	openRecordingFindingsTruncatedWarning = "recording findings were truncated to fit the recording size limit"
+	// openRecordingFindingsIntactWarning marks budget-trimmed recordings
+	// whose findings survived intact, distinguishing new-writer
+	// recordings from older ones that carry only the budget warning.
+	openRecordingFindingsIntactWarning = "recording findings are intact after budget trimming"
 )
 
 var (
@@ -51,16 +58,17 @@ type openComparatorFetch struct {
 }
 
 type openComparatorComment struct {
-	ID        int64     `json:"id"`
-	Author    string    `json:"author"`
-	Path      string    `json:"path,omitempty"`
-	Line      int       `json:"line,omitempty"`
-	Side      string    `json:"side,omitempty"`
-	Body      string    `json:"body"`
-	DiffHunk  string    `json:"diff_hunk,omitempty"`
-	HTMLURL   string    `json:"html_url,omitempty"`
-	CommitSHA string    `json:"commit_sha,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
+	ID            int64     `json:"id"`
+	Author        string    `json:"author"`
+	Path          string    `json:"path,omitempty"`
+	Line          int       `json:"line,omitempty"`
+	Side          string    `json:"side,omitempty"`
+	Body          string    `json:"body"`
+	BodyTruncated *bool     `json:"body_truncated,omitempty"`
+	DiffHunk      string    `json:"diff_hunk,omitempty"`
+	HTMLURL       string    `json:"html_url,omitempty"`
+	CommitSHA     string    `json:"commit_sha,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 type openReviewRecording struct {
@@ -90,7 +98,6 @@ type openReviewRecording struct {
 type openReviewRecorder struct {
 	dir                  string
 	github               *githubOpenClient
-	evalRecorder         *evalRecorder
 	clock                func() time.Time
 	comparatorRetryDelay time.Duration
 	maxTotalBytes        int64
@@ -107,9 +114,6 @@ type openReviewRecorder struct {
 	comparatorRetries    map[string]bool
 	comparatorFetchMu    sync.Mutex
 	comparatorFetches    map[string]bool
-	evalRetryDelay       time.Duration
-	evalRetryMu          sync.Mutex
-	evalRetries          map[string]int
 	orchestrator         *Orchestrator
 }
 
@@ -153,7 +157,7 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), archiveAcked: make(map[string]uint64), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), evalRetryDelay: 5 * time.Second, evalRetries: make(map[string]int), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
+	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), archiveAcked: make(map[string]uint64), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -211,24 +215,74 @@ func openReviewRecordFits(record openReviewRecording) bool {
 	return err == nil && len(body) <= maxOpenRecordingBytes
 }
 
-func markOpenRecordingBudgetTrimmed(record *openReviewRecording) {
-	record.Truncated = true
-	warning := openRecordingBudgetWarning
+func isOpenRecordingTrimWarning(warning string) bool {
+	switch warning {
+	case openRecordingBudgetWarning, openRecordingFindingsTruncatedWarning, openRecordingFindingsIntactWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// addOpenRecordingTrimWarning appends a trim marker without ever
+// overwriting another trim marker: at the warning cap it replaces the
+// last ordinary warning instead, so the budget reason and the findings
+// marker both survive the pass.
+func addOpenRecordingTrimWarning(record *openReviewRecording, warning string) {
 	for _, existing := range record.Warnings {
 		if existing == warning {
 			return
 		}
 	}
-	if len(record.Warnings) >= maxOpenInputWarnings {
-		record.Warnings[len(record.Warnings)-1] = warning
+	if len(record.Warnings) < maxOpenInputWarnings {
+		record.Warnings = append(record.Warnings, warning)
 		return
 	}
+	for i := len(record.Warnings) - 1; i >= 0; i-- {
+		if !isOpenRecordingTrimWarning(record.Warnings[i]) {
+			record.Warnings[i] = warning
+			return
+		}
+	}
 	record.Warnings = append(record.Warnings, warning)
+}
+
+func removeOpenRecordingWarning(record *openReviewRecording, warning string) {
+	filtered := record.Warnings[:0]
+	for _, existing := range record.Warnings {
+		if existing != warning {
+			filtered = append(filtered, existing)
+		}
+	}
+	record.Warnings = filtered
+}
+
+func markOpenRecordingBudgetTrimmed(record *openReviewRecording) {
+	record.Truncated = true
+	addOpenRecordingTrimWarning(record, openRecordingBudgetWarning)
+}
+
+func markOpenRecordingFindingsTruncated(record *openReviewRecording) {
+	addOpenRecordingTrimWarning(record, openRecordingFindingsTruncatedWarning)
+}
+
+func markOpenRecordingFindingsIntact(record *openReviewRecording) {
+	addOpenRecordingTrimWarning(record, openRecordingFindingsIntactWarning)
 }
 
 func fitOpenReviewRecord(record *openReviewRecording) {
 	if openReviewRecordFits(*record) {
 		return
+	}
+	// A budget warning already on the record means an earlier pass (or
+	// the legacy writer) trimmed it without proving the findings
+	// survived. This pass cannot retroactively prove them intact.
+	hadBudgetWarning := false
+	for _, warning := range record.Warnings {
+		if warning == openRecordingBudgetWarning {
+			hadBudgetWarning = true
+			break
+		}
 	}
 	markOpenRecordingBudgetTrimmed(record)
 	// Reviewed excerpts are recovery metadata, not part of the required
@@ -262,14 +316,17 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 			record.ComparatorFetch.Truncated = true
 		}
 	}
+	findingsShortened := false
 	if !openReviewRecordFits(*record) {
 		for _, limit := range []int{1024, 256, 64} {
 			for i := range record.Findings {
 				if value, truncated := clampRecordingText(record.Findings[i].Evidence, limit); truncated {
 					record.Findings[i].Evidence = value
+					findingsShortened = true
 				}
 				if value, truncated := clampRecordingText(record.Findings[i].Title, limit); truncated {
 					record.Findings[i].Title = value
+					findingsShortened = true
 				}
 			}
 			if openReviewRecordFits(*record) {
@@ -297,6 +354,24 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 			record.Findings = record.Findings[:best]
 		}
 		if len(record.Findings) != original {
+			findingsShortened = true
+		}
+	}
+	if findingsShortened {
+		markOpenRecordingFindingsTruncated(record)
+		// Drop trailing findings if the marker itself tips a record
+		// that the trim decisions left just under the limit.
+		for len(record.Findings) > 0 && !openReviewRecordFits(*record) {
+			record.Findings = record.Findings[:len(record.Findings)-1]
+		}
+	} else if !hadBudgetWarning {
+		markOpenRecordingFindingsIntact(record)
+		if !openReviewRecordFits(*record) {
+			// The intact marker alone tips the record over the limit.
+			// Drop the marker (the budget warning then reads as an
+			// unknown legacy trim) instead of discarding findings
+			// that fit without it.
+			removeOpenRecordingWarning(record, openRecordingFindingsIntactWarning)
 		}
 	}
 }
@@ -802,6 +877,46 @@ func (r *openReviewRecorder) snapshot(jobID string) (openReviewRecording, bool, 
 	return r.readLocked(jobID)
 }
 
+// probeRepository best-effort reads only the repository field of a stored
+// recording whose full decode failed, so callers can scope-mask the error
+// response without learning whether another scope's recording exists.
+func (r *openReviewRecorder) probeRepository(jobID string) (string, error) {
+	repository, _, err := r.probeScope(jobID)
+	return repository, err
+}
+
+// probeScope best-effort reads only the repository and pull request scope
+// fields of a stored recording whose full decode failed. Fields decode
+// independently: a malformed pull_request does not discard a valid
+// repository, and vice versa. An error is returned only when the file
+// cannot be read or is not a JSON object at all.
+func (r *openReviewRecorder) probeScope(jobID string) (string, *int, error) {
+	path, err := r.path(jobID)
+	if err != nil {
+		return "", nil, err
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return "", nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return "", nil, err
+	}
+	repository := ""
+	if raw, ok := fields["repository"]; ok {
+		_ = json.Unmarshal(raw, &repository)
+	}
+	var pullRequest *int
+	if raw, ok := fields["pull_request"]; ok {
+		var value int
+		if err := json.Unmarshal(raw, &value); err == nil {
+			pullRequest = &value
+		}
+	}
+	return repository, pullRequest, nil
+}
+
 func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 	if r == nil || o == nil {
 		return
@@ -913,7 +1028,6 @@ func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator
 		job := reviewJobForOpenRecording(record)
 		result := ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
 		if comparatorCollectionFinished(record.ComparatorFetch) && len(record.ComparatorComments) > 0 {
-			go r.recordComparatorCandidates(job, result, append([]openComparatorComment(nil), record.ComparatorComments...))
 			continue
 		}
 		initialPending := record.ComparatorFetch.Status == comparatorFetchPending && record.ComparatorFetch.FetchedAt == nil
@@ -971,12 +1085,24 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.SubmittedAt = submittedAt
 		alreadyTerminal := recordingTerminal(record.Status)
 		budgetTrimmed := false
+		findingsTrimmed := false
+		findingsIntact := false
 		for _, warning := range record.Warnings {
 			if warning == openRecordingBudgetWarning {
 				budgetTrimmed = true
-				break
+			}
+			if warning == openRecordingFindingsTruncatedWarning {
+				findingsTrimmed = true
+			}
+			if warning == openRecordingFindingsIntactWarning {
+				findingsIntact = true
 			}
 		}
+		// The findings-truncated marker is not restored unconditionally:
+		// when this path replaces the findings wholesale, the fit pass
+		// recomputes the marker from the new findings. The delayed-
+		// submission guard below keeps the old findings, so there the
+		// marker is restored with them.
 		record.Repository = input.repository
 		record.PullRequest = input.pullRequest
 		record.PullRequestURL = input.pullRequestURL
@@ -989,13 +1115,31 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		if budgetTrimmed {
 			markOpenRecordingBudgetTrimmed(record)
 		}
+		if findingsIntact {
+			markOpenRecordingFindingsIntact(record)
+		}
 		if alreadyTerminal && !recordingTerminal(result.Status) {
+			// The saved findings are kept, so their truncation marker
+			// must stay with them and any restored intact marker for
+			// the old findings goes away.
+			if findingsTrimmed {
+				markOpenRecordingFindingsTruncated(record)
+				removeOpenRecordingWarning(record, openRecordingFindingsIntactWarning)
+			}
 			return nil
 		}
 		record.Status = result.Status
 		record.ModelStatus = result.ModelStatus
 		record.Model = result.Model
 		record.Findings = cloneFindings(result.Findings)
+		// The replacement findings are intact unless the fit pass trims
+		// them (which adds its own marker). Without this, a fitting
+		// replacement after a budget trim would read as unknown. The
+		// old record's truncated marker describes the old list, not
+		// this replacement, so it must not suppress the intact marker.
+		if budgetTrimmed {
+			markOpenRecordingFindingsIntact(record)
+		}
 		if recordingTerminal(result.Status) && record.CompletedAt == nil {
 			completed := job.completedAt.UTC()
 			if completed.IsZero() {
@@ -1075,7 +1219,32 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 	record.Mode = job.Mode
 	record.ModelStatus = result.ModelStatus
 	record.Model = result.Model
+	// A comparator retry that recovers from the archive carries a copy
+	// of the saved findings. When the supplied findings are identical to
+	// the saved ones, their provenance is unchanged: preserve the saved
+	// truncation/intact markers instead of relabeling already-trimmed
+	// findings as intact. Only fresh findings get their marker
+	// recomputed (the fit pass adds the truncated marker back if it has
+	// to shorten them).
+	archivedFindings := len(record.Findings) == len(result.Findings)
+	if archivedFindings {
+		for i := range record.Findings {
+			if record.Findings[i] != result.Findings[i] {
+				archivedFindings = false
+				break
+			}
+		}
+	}
 	record.Findings = cloneFindings(result.Findings)
+	if !archivedFindings {
+		removeOpenRecordingWarning(record, openRecordingFindingsTruncatedWarning)
+		for _, warning := range record.Warnings {
+			if warning == openRecordingBudgetWarning {
+				markOpenRecordingFindingsIntact(record)
+				break
+			}
+		}
+	}
 	if len(job.Contents) > 0 {
 		record.Contents = cloneContentsValue(job.Contents)
 		record.FilesReviewed = len(job.Contents)
@@ -1256,7 +1425,6 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		}
 	}
 	comparatorFetch := openComparatorFetch{}
-	storedComments := []openComparatorComment{}
 	mutate := func(record *openReviewRecording) error {
 		legacyAdmission := record.AdmissionID == 0 && job.admissionID != 0
 		legacyTruncated := record.Truncated
@@ -1303,7 +1471,6 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			record.Warnings = legacyWarnings
 		}
 		comparatorFetch = record.ComparatorFetch
-		storedComments = append([]openComparatorComment(nil), record.ComparatorComments...)
 		return nil
 	}
 	// A fast worker can finish before the HTTP handler writes the submission
@@ -1347,8 +1514,10 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		}
 		return
 	}
+	// Stored comparator comments feed missed-finding comparison only. They
+	// never enter the bug bank automatically; export requires an explicit
+	// confirmed adjudication (see missed_findings.go).
 	if attempt == 0 && comparatorCollectionFinished(comparatorFetch) {
-		r.recordComparatorCandidates(job, result, storedComments)
 		r.clearTerminalRetries(job)
 		return
 	}
@@ -1414,16 +1583,18 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 	r.clearTerminalRetries(job)
 	if err == nil {
-		r.recordComparatorCandidates(job, result, comments)
 		if retryPending {
 			r.scheduleComparatorRetry(job, result, r.comparatorRetryDelay)
 		}
 	}
 }
 
-func pythonNumberedLineToGitLine(content string, line int) int {
+func pythonNumberedLineToGitLine(content string, line int) (int, bool) {
 	if line <= 1 {
-		return line
+		if line == 1 && content == "" {
+			return 0, false
+		}
+		return line, true
 	}
 	logicalLine, gitLine := 1, 1
 	runes := []rune(content)
@@ -1450,11 +1621,18 @@ func pythonNumberedLineToGitLine(content string, line int) int {
 			gitLine++
 		}
 		if logicalLine == line {
-			return gitLine
+			if index+width >= len(runes) {
+				// The requested logical line is the empty tail after
+				// the final break: it has no Git line in the excerpt.
+				return 0, false
+			}
+			return gitLine, true
 		}
 		index += width - 1
 	}
-	return gitLine
+	// The requested line lies past the end of the excerpt: no Git line
+	// corresponds to it, and returning the last line would invent one.
+	return 0, false
 }
 
 func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem) []ReviewFinding {
@@ -1462,14 +1640,76 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 		return cloneFindings(findings)
 	}
 	byPath := make(map[string]string, len(contents))
+	byRawPath := make(map[string]string, len(contents))
+	ambiguousRaw := make(map[string]bool)
+	ambiguous := make(map[string]bool)
+	recorded := make([]string, 0, len(contents))
 	for _, item := range contents {
-		byPath[item.Path] = item.Content
+		if existing, ok := byRawPath[item.Path]; ok && existing != item.Content {
+			ambiguousRaw[item.Path] = true
+		} else {
+			byRawPath[item.Path] = item.Content
+		}
+		key := normalizeMissedPath(item.Path)
+		recorded = append(recorded, key)
+		if existing, ok := byPath[key]; ok && existing != item.Content {
+			// Distinct recorded files can alias to one normalized key
+			// (for example src\\main.go and src/main.go). Never
+			// translate a line with another file's content.
+			ambiguous[key] = true
+			continue
+		}
+		byPath[key] = item.Content
+	}
+	resolveContent := func(file string) (string, bool) {
+		// An exact raw spelling identifies its file even when another
+		// recorded spelling aliases to the same normalized key.
+		if content, ok := byRawPath[file]; ok && !ambiguousRaw[file] {
+			return content, true
+		}
+		key := normalizeMissedPath(file)
+		if ambiguous[key] {
+			return "", false
+		}
+		if content, ok := byPath[key]; ok {
+			return content, true
+		}
+		if strings.Contains(key, "/") {
+			return "", false
+		}
+		// Bare names resolve only to a unique recorded suffix match
+		// (an exact recorded root path already matched above).
+		// Ambiguous keys still count as candidates: skipping one could
+		// make a different file look uniquely resolved.
+		match := ""
+		for _, candidate := range recorded {
+			if !strings.HasSuffix(candidate, "/"+key) {
+				continue
+			}
+			if match != "" && match != candidate {
+				return "", false
+			}
+			match = candidate
+		}
+		if match == "" || ambiguous[match] {
+			return "", false
+		}
+		return byPath[match], true
 	}
 	out := cloneFindings(findings)
 	for index := range out {
-		content, ok := byPath[out[index].File]
+		content, ok := resolveContent(out[index].File)
 		if ok && out[index].Line > 0 {
-			out[index].Line = pythonNumberedLineToGitLine(content, out[index].Line)
+			if gitLine, mappable := pythonNumberedLineToGitLine(content, out[index].Line); mappable {
+				out[index].Line = gitLine
+			} else {
+				// No Git line corresponds to this model line: report
+				// the line as unknown and flag it so matchers do not
+				// let this finding establish a match or coverage for a
+				// located comment by token similarity alone.
+				out[index].Line = 0
+				out[index].lineUnmappable = true
+			}
 		}
 	}
 	return out
@@ -1491,106 +1731,6 @@ func reviewedLineCovered(content string, line int) bool {
 	// visible to the reviewer; blank commented lines are conservatively not
 	// promoted because they cannot carry executable defect evidence.
 	return strings.TrimSpace(lines[line-1]) != ""
-}
-
-func evalRetryKey(job ReviewJob, comment openComparatorComment) string {
-	return fmt.Sprintf("%s:%d:%d", job.JobID, job.admissionID, comment.ID)
-}
-
-func (r *openReviewRecorder) scheduleEvalCandidateRetry(job ReviewJob, report headReport, event githubCommentEvent, comment openComparatorComment, attempt int) {
-	key := evalRetryKey(job, comment)
-	if attempt >= maxOpenEvalWriteRetries || r.evalRetryDelay <= 0 {
-		r.evalRetryMu.Lock()
-		delete(r.evalRetries, key)
-		r.evalRetryMu.Unlock()
-		return
-	}
-	r.evalRetryMu.Lock()
-	r.evalRetries[key] = attempt + 1
-	r.evalRetryMu.Unlock()
-	timer := time.NewTimer(r.evalRetryDelay)
-	go func() {
-		<-timer.C
-		if r.orchestrator != nil && r.admissionReplaced(job) {
-			r.evalRetryMu.Lock()
-			delete(r.evalRetries, key)
-			r.evalRetryMu.Unlock()
-			return
-		}
-		outcome := r.evalRecorder.recordForTenantWithReport(event, openReviewTenant, "open-review", &report)
-		if outcome.status < 500 {
-			r.evalRetryMu.Lock()
-			delete(r.evalRetries, key)
-			r.evalRetryMu.Unlock()
-			return
-		}
-		log.Printf("veriforge platform: comparator comment %d could not enter the bug bank on retry %d: %s", comment.ID, attempt+1, sanitizeForLog(outcome.body["reason"]))
-		r.scheduleEvalCandidateRetry(job, report, event, comment, attempt+1)
-	}()
-}
-
-func openReviewHeadReport(job ReviewJob, result ReviewResult) headReport {
-	return headReport{jobID: job.JobID, admissionID: job.admissionID, repository: job.Repository, commitSHA: job.CommitSHA, status: result.Status, findings: cloneFindings(result.Findings), modelStatus: result.ModelStatus, contents: cloneContentsValue(job.Contents)}
-}
-
-func (r *openReviewRecorder) recordComparatorCandidates(job ReviewJob, result ReviewResult, comments []openComparatorComment) {
-	if r == nil || r.evalRecorder == nil || job.PullRequest == nil {
-		return
-	}
-	if r.orchestrator != nil && r.admissionReplaced(job) {
-		return
-	}
-	if record, exists, err := r.snapshot(job.JobID); err == nil && exists &&
-		record.AdmissionID != job.admissionID &&
-		!(record.AdmissionID == 0 && admissionIDInDerivedRange(job.admissionID)) {
-		return
-	}
-	report, ok := r.evalRecorder.orchestrator.reportForJob(openReviewTenant, job)
-	if ok && job.admissionID == 0 && report.admissionID != 0 {
-		ok = false
-	}
-	if !ok {
-		if result.Status != StateCompleted || result.ModelStatus != "reviewed" {
-			return
-		}
-		report = openReviewHeadReport(job, result)
-	}
-	numberingContents := report.contents
-	if len(numberingContents) == 0 {
-		numberingContents = cloneContentsValue(job.Contents)
-	}
-	report.findings = gitNumberedFindings(report.findings, numberingContents)
-	reviewedContents := make(map[string]string, len(job.Contents))
-	for _, item := range job.Contents {
-		reviewedContents[item.Path] = item.Content
-	}
-	for _, comment := range comments {
-		// Review comments from superseded heads are kept in the raw recording
-		// for comparison, but only findings anchored to the exact reviewed
-		// head and excerpt can become false-negative candidates for that head.
-		content, reviewed := reviewedContents[comment.Path]
-		if comment.CommitSHA != job.CommitSHA || !reviewed || !reviewedLineCovered(content, comment.Line) {
-			continue
-		}
-		event := githubCommentEvent{
-			Repository:  job.Repository,
-			PRNumber:    *job.PullRequest,
-			HeadSHA:     comment.CommitSHA,
-			CommentID:   comment.ID,
-			Author:      comment.Author,
-			Body:        comment.Body,
-			Path:        comment.Path,
-			Line:        comment.Line,
-			DiffHunk:    comment.DiffHunk,
-			Side:        comment.Side,
-			HasLocation: comment.Path != "",
-		}
-		outcome := r.evalRecorder.recordForTenantWithReport(event, openReviewTenant, "open-review", &report)
-		if outcome.status >= 500 {
-			log.Printf("veriforge platform: comparator comment %d could not enter the bug bank: %s", comment.ID, sanitizeForLog(outcome.body["reason"]))
-			r.scheduleEvalCandidateRetry(job, report, event, comment, 0)
-		}
-	}
 }
 
 type githubReviewComment struct {
@@ -1650,7 +1790,8 @@ func (c *githubOpenClient) codeRabbitReviewComments(ctx context.Context, pr open
 			if side == "" {
 				side = comment.Side
 			}
-			comments = append(comments, openComparatorComment{ID: comment.ID, Author: comment.User.Login, Path: comment.Path, Line: line, Side: side, Body: text, DiffHunk: hunk, HTMLURL: comment.HTMLURL, CommitSHA: sha, CreatedAt: comment.CreatedAt})
+			bodyTruncatedValue := bodyTruncated
+			comments = append(comments, openComparatorComment{ID: comment.ID, Author: comment.User.Login, Path: comment.Path, Line: line, Side: side, Body: text, BodyTruncated: &bodyTruncatedValue, DiffHunk: hunk, HTMLURL: comment.HTMLURL, CommitSHA: sha, CreatedAt: comment.CreatedAt})
 		}
 		if len(pageComments) < 100 {
 			return comments, truncated, nil

@@ -6,7 +6,7 @@ services:
     command:
       - sh
       - -c
-      - mkdir -p /var/lib/veriforge/eval-dataset/open-reviews && chown -R 10001:10001 /var/lib/veriforge/eval-dataset/open-reviews && chmod 0700 /var/lib/veriforge/eval-dataset/open-reviews
+      - mkdir -p /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings && chown 10001:10001 /var/lib/veriforge/eval-dataset && chown -R 10001:10001 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings && chmod 0700 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     network_mode: none

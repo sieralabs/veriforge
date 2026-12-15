@@ -1,13 +1,18 @@
 package eval
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 // Store is the on-disk dataset directory: one JSON file per entry, named
@@ -25,7 +30,15 @@ func NewStore(dir string) (*Store, error) {
 	if dir == "" {
 		return nil, errors.New("dataset directory is required")
 	}
-	return &Store{dir: filepath.Clean(dir)}, nil
+	// Resolve relative paths once so journal plans always record
+	// absolute directories that later processes can discover.
+	// Canonicalize the existing prefix so a symlink alias of the same
+	// dataset shares one store identity and one journal chain.
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve dataset directory: %w", err)
+	}
+	return &Store{dir: canonicalStorePath(abs)}, nil
 }
 
 // Dir returns the dataset directory path.
@@ -101,8 +114,31 @@ func (s *Store) Put(entry Entry) error {
 	if _, statErr := os.Stat(path); statErr == nil {
 		return fmt.Errorf("entry %s already exists", entry.ID)
 	}
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
-		return fmt.Errorf("create dataset directory: %w", err)
+	// Record which directory links this write is about to create, and
+	// the highest existing ancestor to journal the plan in, so
+	// initialization syncs only those parents (see ensureInitialized):
+	// pre-provisioned ancestors that are merely searchable are never
+	// opened for syncing.
+	var missing []string
+	anchor := s.dir
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(dir); err == nil {
+			anchor = dir
+			break
+		}
+		missing = append(missing, dir)
+		if filepath.Dir(dir) == dir {
+			anchor = dir
+			break
+		}
+	}
+	// First-write initialization is retryable and journaled before any
+	// directory link is created: until the created links' parents have
+	// been synced and the initialized marker written, every Put resumes
+	// the pending syncs instead of treating a visible but unsynced
+	// directory as established.
+	if err := s.ensureInitialized(missing, anchor); err != nil {
+		return err
 	}
 	data, err := json.MarshalIndent(entry, "", "  ")
 	if err != nil {
@@ -157,6 +193,50 @@ func (s *Store) Update(entry Entry) error {
 	return s.write(path, entry)
 }
 
+// DeleteCandidate removes an entry only while it is still a
+// candidate with the given origin, under the store lock. It frees
+// the dataset slot of an export staged candidate that will never be
+// promoted (its decision was withdrawn).
+func (s *Store) DeleteCandidate(id, origin string) (bool, error) {
+	// An uncreated dataset holds no candidate; do not initialize
+	// one (the lock file creation would) just to delete from it.
+	if _, err := os.Stat(s.dir); errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	unlock, err := s.lock()
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	entry, err := s.Get(id)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			// Already absent: still retry the directory sync so a
+			// removal whose sync previously failed is not left
+			// silently undurable.
+			if syncErr := s.syncDir(); syncErr != nil {
+				return false, syncErr
+			}
+			return false, nil
+		}
+		return false, err
+	}
+	if entry.Status != StatusCandidate || entry.Origin != origin {
+		return false, nil
+	}
+	path, err := s.pathFor(id)
+	if err != nil {
+		return false, err
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, fmt.Errorf("remove staged dataset entry: %w", err)
+	}
+	if err := s.syncDir(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // Confirm makes the directory entry for a previously written entry durable.
 // It lets the recorder acknowledge a redelivered comment only after the
 // durability barrier the first write may have failed to complete.
@@ -165,15 +245,487 @@ func (s *Store) Confirm() error {
 }
 
 func (s *Store) syncDir() error {
-	dir, err := os.Open(s.dir)
+	return syncDirPath(s.dir)
+}
+
+// syncDirPath is a var so tests can record the exact sync targets.
+// Targets are opened as directories without following symlinks, so
+// a special file named by a journal fails immediately instead of
+// blocking the open.
+var syncDirPath = func(dir string) error {
+	handle, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY, 0)
 	if err != nil {
 		return fmt.Errorf("open dataset directory for sync: %w", err)
 	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil {
+	defer handle.Close()
+	if err := handle.Sync(); err != nil {
 		return fmt.Errorf("sync dataset directory: %w", err)
 	}
 	return nil
+}
+
+func (s *Store) initializedPath() string {
+	return filepath.Join(s.dir, ".store-initialized")
+}
+
+func (s *Store) initJournalPath(anchor string) string {
+	sum := sha256.Sum256([]byte(s.dir))
+	return filepath.Join(anchor, ".veriforge-store-init-"+hex.EncodeToString(sum[:])[:12]+".pending")
+}
+
+// ensureInitialized journals the initialization plan in the anchor (the
+// highest existing ancestor) BEFORE creating directory links, then
+// syncs the parents of the links it creates (missing), so a crash
+// cannot lose a newly created dataset directory after a write returned
+// success. Only created links are synced: pre-existing ancestors are
+// never opened, so a dataset under search-only ancestors keeps working.
+// A journal left by a concurrent or crashed writer takes precedence
+// over the initialized marker: its syncs always run to completion
+// before the marker is rewritten, so no writer can acknowledge while
+// another writer's created links are still unsynced.
+// validInitJournal reports whether journal contents are a complete plan:
+// non-empty with every line an absolute directory path. A partial copy
+// left by a failed write is invalid and must not suppress an intact
+// ancestor journal.
+// maxInitJournalBytes bounds journal files; writers refuse plans
+// that recovery could not read back.
+const maxInitJournalBytes = 1 << 20
+
+// encodeInitJournal renders a sync plan as a JSON string array.
+// Each path is base64-prefixed so arbitrary filesystem bytes
+// (newlines, invalid UTF-8) survive exactly; plain elements from
+// earlier JSON journals decode as themselves.
+func encodeInitJournal(dirs []string) []byte {
+	elems := make([]string, len(dirs))
+	for i, dir := range dirs {
+		elems[i] = "b64:" + base64.RawStdEncoding.EncodeToString([]byte(dir))
+	}
+	encoded, err := json.Marshal(elems)
+	if err != nil {
+		return nil
+	}
+	return append(encoded, '\n')
+}
+
+func decodeInitJournalElems(elems []string) []string {
+	dirs := make([]string, len(elems))
+	for i, elem := range elems {
+		if strings.HasPrefix(elem, "b64:") {
+			if decoded, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(elem, "b64:")); err == nil {
+				dirs[i] = string(decoded)
+				continue
+			}
+		}
+		dirs[i] = elem
+	}
+	return dirs
+}
+
+// initJournalLines decodes journal contents. New journals are a
+// JSON string array, so a directory name containing a newline stays
+// one record; legacy newline-separated journals are still read,
+// splitting on the terminating newline only so a trailing space in
+// a directory name survives.
+func initJournalLines(data []byte) []string {
+	trimmed := strings.TrimSpace(string(data))
+	if strings.HasPrefix(trimmed, "[") {
+		var elems []string
+		if err := json.Unmarshal([]byte(trimmed), &elems); err == nil {
+			return decodeInitJournalElems(elems)
+		}
+	}
+	lines := strings.Split(string(data), "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	return lines
+}
+
+// readInitJournalFile reads a journal without ever blocking on a
+// special file: the open is nonblocking and does not follow
+// symlinks, the descriptor must refer to a regular file, and the
+// read is bounded.
+func readInitJournalFile(path string) ([]byte, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("init journal %s is not a regular file", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxInitJournalBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxInitJournalBytes {
+		return nil, fmt.Errorf("init journal %s exceeds size limit", path)
+	}
+	return data, nil
+}
+
+// canonicalStorePath resolves symlinks in the longest existing
+// prefix of path and reattaches the not-yet-existing remainder
+// lexically, so paths below a not-yet-created directory still
+// canonicalize through their existing ancestors.
+func canonicalStorePath(p string) string {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return filepath.Clean(p)
+	}
+	suffix := ""
+	for cur := abs; ; {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			if suffix == "" {
+				return resolved
+			}
+			return filepath.Join(resolved, suffix)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return abs
+		}
+		suffix = filepath.Join(filepath.Base(cur), suffix)
+		cur = parent
+	}
+}
+
+// pathOnStoreChain reports whether dir is storeDir itself or one of
+// its ancestors: the directories whose sync this store's own writes
+// depend on. Both paths are canonicalized first so a symlink alias
+// of the same directory still matches the chain.
+func pathOnStoreChain(dir, storeDir string) bool {
+	dir = canonicalStorePath(dir)
+	storeDir = canonicalStorePath(storeDir)
+	if dir == storeDir {
+		return true
+	}
+	rel, err := filepath.Rel(dir, storeDir)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func validInitJournal(data []byte) bool {
+	// A journal that opens as JSON must parse as JSON: falling back
+	// to legacy line splitting would let a truncated plan pass (and
+	// suppress an intact ancestor copy) with fragment paths.
+	if strings.HasPrefix(strings.TrimSpace(string(data)), "[") {
+		var elems []string
+		if err := json.Unmarshal([]byte(strings.TrimSpace(string(data))), &elems); err != nil || len(elems) == 0 {
+			return false
+		}
+		for _, dir := range decodeInitJournalElems(elems) {
+			if dir == "" || !filepath.IsAbs(dir) {
+				return false
+			}
+		}
+		return true
+	}
+	lines := initJournalLines(data)
+	if len(lines) == 0 {
+		return false
+	}
+	for _, dir := range lines {
+		if dir == "" || !filepath.IsAbs(dir) {
+			return false
+		}
+	}
+	return true
+}
+
+// writeInitJournal publishes a journal atomically (temp file, fsync,
+// rename, directory sync) so readers only ever see complete plans.
+func writeInitJournal(path string, dirs []string) error {
+	// Refuse a plan recovery could not read back, before any
+	// directory is created for it.
+	encoded := encodeInitJournal(dirs)
+	if encoded == nil || len(encoded) > maxInitJournalBytes {
+		return fmt.Errorf("record pending dataset directory syncs: plan exceeds recoverable size")
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".init-journal-*")
+	if err != nil {
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(encoded); err != nil {
+		tmp.Close()
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	return syncDirPath(filepath.Dir(path))
+}
+
+// findInitJournal locates an initialization journal left by a concurrent
+// or crashed writer: the leaf copy first, then journals in ancestors
+// from the leaf upward (the creating writer's anchor is an ancestor
+// once the dataset directory exists). Incomplete copies are skipped in
+// favor of an intact ancestor plan.
+func (s *Store) findInitJournal() (string, []byte, bool, error) {
+	ownPath := ""
+	var lines []string
+	var readErr error
+	seen := make(map[string]bool)
+	noteRead := func(err error) {
+		if err != nil && !errors.Is(err, os.ErrNotExist) && readErr == nil {
+			readErr = err
+		}
+	}
+	collect := func(data []byte, foreign bool) {
+		for _, dir := range initJournalLines(data) {
+			if dir == "" || seen[dir] {
+				continue
+			}
+			// A foreign store's journal may still be waiting on a
+			// sync this store does not need. Import only the targets
+			// on this store's own ancestor chain; the full plan is
+			// still recovered from this store's own journal.
+			if foreign && !pathOnStoreChain(dir, s.dir) {
+				continue
+			}
+			seen[dir] = true
+			lines = append(lines, dir)
+		}
+	}
+	ownName := filepath.Base(s.initJournalPath(s.dir))
+	if path := s.initJournalPath(s.dir); path != "" {
+		data, err := readInitJournalFile(path)
+		noteRead(err)
+		if err == nil && validInitJournal(data) {
+			ownPath = path
+			collect(data, false)
+		}
+	}
+	// Sweep every ancestor for any store's initialization journal: the
+	// adjudication store defaults under the dataset directory and may
+	// have created a shared ancestor whose sync is still pending, and
+	// vice versa through the missed store's own sweep.
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		entries, err := os.ReadDir(dir)
+		if err == nil {
+			for _, entry := range entries {
+				name := entry.Name()
+				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == ownName {
+					continue
+				}
+				// Foreign read errors are ignored: an unreadable
+				// unrelated journal in a shared ancestor must not
+				// block an initialized healthy store. Only own
+				// journal failures are fatal (above and below).
+				data, err := readInitJournalFile(filepath.Join(dir, name))
+				_ = err
+				if err == nil && validInitJournal(data) {
+					collect(data, true)
+				}
+			}
+		}
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
+	if ownPath == "" {
+		for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
+			path := s.initJournalPath(dir)
+			data, err := readInitJournalFile(path)
+			noteRead(err)
+			if err == nil && validInitJournal(data) {
+				ownPath = path
+				collect(data, false)
+				break
+			}
+			if filepath.Dir(dir) == dir {
+				break
+			}
+		}
+	}
+	// An unreadable journal is not an absent one: fail so the
+	// caller cannot acknowledge a write while recorded parent syncs
+	// may still be pending. Only an intact OWN copy (leaf or anchor
+	// fallback, ownPath set) suppresses the error; a foreign
+	// journal may carry only part of this store's plan.
+	if readErr != nil && ownPath == "" {
+		return "", nil, false, fmt.Errorf("read init journal: %w", readErr)
+	}
+	if len(lines) == 0 {
+		return ownPath, nil, false, nil
+	}
+	// Transport the aggregated plan as JSON too: joining with
+	// newlines would split a directory name containing one into
+	// separate records before the caller re-parses it.
+	encoded := encodeInitJournal(lines)
+	if encoded == nil {
+		return ownPath, nil, false, nil
+	}
+	return ownPath, encoded, true, nil
+}
+
+func (s *Store) ensureInitialized(missing []string, anchor string) error {
+	journalPath := s.initJournalPath(anchor)
+	leafJournalPath := s.initJournalPath(s.dir)
+	_, initErr := os.Stat(s.initializedPath())
+	foundPath, journalData, anyJournal, journalErr := s.findInitJournal()
+	if journalErr != nil {
+		return journalErr
+	}
+	if initErr == nil && !anyJournal && len(missing) == 0 {
+		return nil
+	}
+	todo := []string{}
+	queued := make(map[string]bool)
+	queue := func(dir string) {
+		if !filepath.IsAbs(dir) {
+			if abs, err := filepath.Abs(dir); err == nil {
+				dir = abs
+			}
+		}
+		if !queued[dir] {
+			queued[dir] = true
+			todo = append(todo, dir)
+		}
+	}
+	if anyJournal {
+		// Split on the terminating newline only: trimming the whole
+		// journal would eat a trailing space from a parent directory
+		// name and sync the wrong sibling instead.
+		for _, dir := range initJournalLines(journalData) {
+			if dir != "" {
+				queue(dir)
+			}
+		}
+	}
+	for _, dir := range missing {
+		queue(filepath.Dir(dir))
+	}
+	if len(todo) > 0 {
+		if err := writeInitJournal(journalPath, todo); err != nil {
+			return err
+		}
+	}
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return fmt.Errorf("create dataset directory: %w", err)
+	}
+	if len(todo) > 0 {
+		// Leaf copy: once the dataset directory exists, later writers
+		// anchor their lookup at the leaf, so the plan must also be
+		// discoverable there. The anchor journal remains as well; a
+		// failure here leaves it to resume from.
+		if err := writeInitJournal(leafJournalPath, todo); err != nil {
+			return err
+		}
+	}
+	for _, parent := range todo {
+		if err := syncDirPath(parent); err != nil {
+			// A missing directory on this store's own chain is a
+			// required parent whose sync cannot be skipped or
+			// discarded: keep the journal and fail so the next
+			// writer retries. Only off-chain targets (possible in
+			// this store's own journal after a config move) may be
+			// tolerated as gone.
+			if errors.Is(err, os.ErrNotExist) && !pathOnStoreChain(parent, s.dir) {
+				continue
+			}
+			return err
+		}
+	}
+	if len(todo) > 0 {
+		for _, path := range []string{foundPath, journalPath, leafJournalPath} {
+			if path == "" {
+				continue
+			}
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("clear pending dataset directory syncs: %w", err)
+			}
+		}
+		if err := syncDirPath(anchor); err != nil {
+			return err
+		}
+		if err := s.syncDir(); err != nil {
+			return err
+		}
+	}
+	if initErr == nil {
+		return nil
+	}
+	marker, err := os.OpenFile(s.initializedPath(), os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("create dataset initialization marker: %w", err)
+	}
+	if err := marker.Close(); err != nil {
+		return fmt.Errorf("close dataset initialization marker: %w", err)
+	}
+	return s.syncDir()
+}
+
+// lock acquires the store-wide file lock serializing conditional updates
+// across processes (the platform and the eval CLI). It never creates
+// the dataset directory: lock-time creation would be unjournaled, and a
+// later Put would mistake the visible directory for an initialized one.
+func (s *Store) lock() (func(), error) {
+	file, err := os.OpenFile(filepath.Join(s.dir, ".store.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open dataset lock file: %w", err)
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		file.Close()
+		return nil, fmt.Errorf("lock dataset store: %w", err)
+	}
+	return func() {
+		_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
+		file.Close()
+	}, nil
+}
+
+// UpdateFunc atomically re-reads an entry, applies mutate to the current
+// stored state, and writes the result when mutate reports a change.
+// Both dataset writers (the platform and the eval CLI) route status
+// changes through it so a stale read can never overwrite a concurrent
+// confirmation. The returned entry is the stored state after the call.
+func (s *Store) UpdateFunc(id string, mutate func(existing Entry) (updated Entry, changed bool, err error)) (Entry, error) {
+	unlock, err := s.lock()
+	if err != nil {
+		return Entry{}, err
+	}
+	defer unlock()
+	existing, err := s.Get(id)
+	if err != nil {
+		return Entry{}, err
+	}
+	updated, changed, err := mutate(existing)
+	if err != nil {
+		return Entry{}, err
+	}
+	if !changed {
+		if err := s.syncDir(); err != nil {
+			return Entry{}, err
+		}
+		return existing, nil
+	}
+	if updated.ID != id {
+		return Entry{}, fmt.Errorf("dataset entry id %q does not match update target %q", updated.ID, id)
+	}
+	if err := updated.Validate(); err != nil {
+		return Entry{}, fmt.Errorf("validate entry %s: %w", updated.ID, err)
+	}
+	path, err := s.pathFor(id)
+	if err != nil {
+		return Entry{}, err
+	}
+	if err := s.write(path, updated); err != nil {
+		return Entry{}, err
+	}
+	return updated, nil
 }
 
 // Get loads and validates one entry by id.
