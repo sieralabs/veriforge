@@ -8,7 +8,8 @@ try {
   await access(entryUrl);
 } catch {
   console.error("veriforge is not built yet. Run `npm run build` from the repository root.");
-  process.exit(1);
+  // Exit 2 per the documented contract: 1 is reserved for review findings.
+  process.exit(2);
 }
 
 const { runCli } = await import(entryUrl);

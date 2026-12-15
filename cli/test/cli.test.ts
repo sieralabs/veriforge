@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
 import { runCli, VERSION } from "../src/index.js";
+import { sanitizeLine } from "../src/format.js";
 import { isInsideRealWorkTree } from "../src/git.js";
 import type { CliIo, OpenReviewResult, ReviewFinding } from "../src/types.js";
 
@@ -114,6 +115,9 @@ async function runCliCaptured(args: string[], io: Partial<CliIo> = {}): Promise<
   const code = await runCli(args, {
     stdout: (text) => out.push(text),
     stderr: (text) => err.push(text),
+    // Isolate from the developer's environment (e.g. an exported
+    // VERIFORGE_BASE_URL) unless a test explicitly passes its own env.
+    env: {},
     pollIntervalMs: 1,
     overallTimeoutMs: 5_000,
     ...io,
@@ -952,4 +956,145 @@ test("a git failure resolving HEAD~1 is reported with detail, not as a missing p
   assert.equal(code, 2);
   assert.doesNotMatch(stderr, /no parent commit/);
   assert.match(stderr, /git rev-list failed|git rev-list timed out/i);
+});
+
+// ---------------------------------------------------------------------------
+// Review round 2 (PR #77) regressions
+// ---------------------------------------------------------------------------
+
+test("sanitizeLine removes whole escape sequences before stripping control bytes", () => {
+  assert.equal(sanitizeLine("\x1b[31mred\x1b[0m"), "red");
+  assert.equal(sanitizeLine("\x1b]0;pwned\x07title\n"), "title");
+  assert.equal(sanitizeLine("plain"), "plain");
+});
+
+test("ANSI sequences in server warnings are fully stripped on stderr", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+  const result = completedResult([], { warnings: ["\x1b[31mcareful\x1b[0m"] });
+  const { stderr } = await runCliCaptured(["review"], {
+    cwd: dir,
+    fetchImpl: async () => new Response(JSON.stringify(result), { status: 200, headers: { "content-type": "application/json" } }),
+  });
+  assert.doesNotMatch(stderr, /\x1b/);
+  assert.doesNotMatch(stderr, /\[31m/);
+  assert.match(stderr, /careful/);
+});
+
+test("repository toplevel path with a trailing space is preserved", async (t) => {
+  const parent = await mkdtemp(path.join(tmpdir(), "veriforge-cli-space-"));
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  const dir = path.join(parent, "project ");
+  await mkdir(dir);
+  await git(dir, "init", "-q");
+  await git(dir, "config", "user.email", "test@example.com");
+  await git(dir, "config", "user.name", "Test");
+  await writeFile(path.join(dir, "a.txt"), "one\n");
+  await git(dir, "add", "-A");
+  await git(dir, "commit", "-qm", "initial");
+  await writeFile(path.join(dir, "a.txt"), "two\n");
+
+  let sentDiff = "";
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentDiff = (JSON.parse(String(init?.body ?? "{}")) as { diff: string }).diff;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `exit code; stderr: ${stderr}`);
+  assert.match(sentDiff, /-one/);
+  assert.match(sentDiff, /\+two/);
+});
+
+test("--base with a ref that also names a checkout path still diffs the ref", async (t) => {
+  const dir = await makeRepo(t);
+  await git(dir, "tag", "v1");
+  await writeFile(path.join(dir, "v1"), "i am a file named v1\n");
+  await git(dir, "add", "v1");
+  await git(dir, "commit", "-qm", "add path named v1");
+  await writeFile(path.join(dir, "src/app.py"), "print('changed after tag')\n");
+
+  let sentDiff = "";
+  const { code, stderr } = await runCliCaptured(["review", "--base", "v1", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentDiff = (JSON.parse(String(init?.body ?? "{}")) as { diff: string }).diff;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `exit code; stderr: ${stderr}`);
+  assert.match(sentDiff, /print\('changed after tag'\)/);
+});
+
+test("default mode works when a checkout path is named HEAD", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "HEAD"), "path named HEAD\n");
+  await git(dir, "add", "HEAD");
+  await git(dir, "commit", "-qm", "add HEAD path");
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+
+  let sentDiff = "";
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentDiff = (JSON.parse(String(init?.body ?? "{}")) as { diff: string }).diff;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `exit code; stderr: ${stderr}`);
+  assert.match(sentDiff, /print\('changed'\)/);
+});
+
+test("untracked file named `-` is diffed as a file, not read from stdin", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "-"), "dash content\n");
+
+  let sentDiff = "";
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentDiff = (JSON.parse(String(init?.body ?? "{}")) as { diff: string }).diff;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `exit code; stderr: ${stderr}`);
+  assert.match(sentDiff, /diff --git a\/- b\/-/);
+  assert.match(sentDiff, /\+dash content/);
+  assert.doesNotMatch(stderr, /skipped/);
+});
+
+test("untracked FIFO does not block or leak into the submitted diff", async (t) => {
+  const dir = await makeRepo(t);
+  await execFileP("mkfifo", [path.join(dir, "pipe.fifo")]);
+  await writeFile(path.join(dir, "plain.txt"), "kept\n");
+
+  let sentDiff = "";
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentDiff = (JSON.parse(String(init?.body ?? "{}")) as { diff: string }).diff;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  // git ls-files --others does not list the FIFO, and even if a regular file is
+  // swapped for a FIFO after listing, the non-blocking open + handle fstat skip it.
+  assert.equal(code, 0, `exit code; stderr: ${stderr}`);
+  assert.match(sentDiff, /plain\.txt/);
+  assert.doesNotMatch(sentDiff, /pipe\.fifo/);
+});
+
+test("bin wrapper exits 2 when dist/index.js is missing", async (t) => {
+  const tmp = await mkdtemp(path.join(tmpdir(), "veriforge-cli-bin-"));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  await mkdir(path.join(tmp, "bin"), { recursive: true });
+  await copyFile(new URL("../../bin/veriforge.js", import.meta.url), path.join(tmp, "bin", "veriforge.js"));
+  // No dist/ next to the copied bin: the not-built branch must exit 2 (errors),
+  // never 1 (reserved for review findings).
+  const outcome = await execFileP(process.execPath, [path.join(tmp, "bin", "veriforge.js")]).then(
+    () => ({ code: 0 as number | undefined, stderr: "" }),
+    (err: NodeJS.ErrnoException & { code?: number | string; stderr?: string }) => ({ code: err.code, stderr: err.stderr ?? "" }),
+  );
+  assert.equal(outcome.code, 2);
+  assert.match(outcome.stderr, /not built yet/);
 });

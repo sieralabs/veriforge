@@ -38,8 +38,13 @@ export function findingsAtOrAbove(findings: ReviewFinding[], threshold: Severity
 
 /** Like sanitize, but for single-line fields: strips every control character including newlines. */
 export function sanitizeLine(text: string): string {
-  // eslint-disable-next-line no-control-regex
-  return text.replace(/[\x00-\x1F\x7F]/g, "");
+  // Strip whole terminal escape sequences first: removing the ESC byte alone
+  // would leave fragments like "[31m" behind, which a later pass cannot recognize.
+  return text
+    // eslint-disable-next-line no-control-regex
+    .replace(/\x1B(?:\[[0-9;]*[A-Za-z]|\][^\x07]*\x07)/g, "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1F\x7F]/g, "");
 }
 
 export function describeFinding(finding: ReviewFinding): string {

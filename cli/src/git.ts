@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
 import { lstat, mkdtemp, mkdir, open, realpath, rm, writeFile } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -57,6 +58,33 @@ export async function isInsideRealWorkTree(toplevel: string, target: string): Pr
   return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
+/**
+ * Confirms an already-open file handle still resolves inside the real toplevel.
+ * On Linux, /proc/self/fd/<fd> resolves to the real path of the opened file even
+ * when a parent directory was swapped for a symlink after the pre-open checks,
+ * which closes the remaining TOCTOU window between the check and the read.
+ * Where /proc is unavailable, fall back to re-resolving the path (best effort).
+ */
+async function isOpenHandleInsideWorkTree(toplevel: string, handle: FileHandle, absPath: string): Promise<boolean> {
+  let realToplevel: string;
+  try {
+    realToplevel = await realpath(toplevel);
+  } catch {
+    return false;
+  }
+  let realFile: string | undefined;
+  try {
+    realFile = await realpath(`/proc/self/fd/${handle.fd}`);
+  } catch {
+    realFile = undefined;
+  }
+  if (realFile === undefined) {
+    return isInsideRealWorkTree(toplevel, absPath);
+  }
+  const rel = path.relative(realToplevel, realFile);
+  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
 // Every git invocation forces color off: `color.ui=always` in the user's config
 // would otherwise embed ANSI escapes in diff output (even when piped), which the
 // server parser rejects. --no-color additionally overrides color.diff=always.
@@ -104,7 +132,9 @@ async function assertInsideWorkTree(cwd: string): Promise<string> {
   if (inside.trim() !== "true") {
     throw new GitError("inside a bare git repository; run from a working tree checkout");
   }
-  const toplevel = (await git(["rev-parse", "--show-toplevel"], cwd)).trim();
+  // Strip only the output line terminator: .trim() would also eat whitespace
+  // that is part of the path (e.g. a toplevel directory named "project ").
+  const toplevel = (await git(["rev-parse", "--show-toplevel"], cwd)).replace(/\r?\n$/, "");
   if (toplevel.length === 0) {
     throw new GitError("not a git repository (or any of the parent directories)");
   }
@@ -195,32 +225,51 @@ async function untrackedDiff(
       }
       let buffer: Buffer | undefined;
       try {
-        // O_NOFOLLOW closes the lstat/read race where the file is swapped for a symlink;
-        // the read is capped so a file grown after the lstat check cannot blow the budget.
-        const handle = await open(absPath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
-        let oversize = false;
+        // O_NOFOLLOW closes the lstat/read race where the final component is swapped
+        // for a symlink; O_NONBLOCK keeps a FIFO swapped in after lstat from blocking
+        // the open. The opened handle is then re-checked (regular file only) and
+        // confined to the real toplevel, so a symlinked parent directory swapped in
+        // between the checks cannot make the read escape the repository. The read is
+        // capped so a file grown after the lstat check cannot blow the budget.
+        const handle = await open(absPath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK);
+        let outcome: "ok" | "oversize" | "special" | "outside" = "ok";
         try {
-          const capped = Buffer.alloc(MAX_UNTRACKED_BYTES + 1);
-          let filled = 0;
-          for (;;) {
-            // read() may return fewer bytes than requested; loop until EOF or over the cap.
-            const { bytesRead } = await handle.read(capped, filled, capped.length - filled, filled);
-            if (bytesRead === 0) {
-              break;
+          const handleStats = await handle.stat();
+          if (!handleStats.isFile()) {
+            outcome = "special";
+          } else if (!(await isOpenHandleInsideWorkTree(toplevel, handle, absPath))) {
+            outcome = "outside";
+          } else {
+            const capped = Buffer.alloc(MAX_UNTRACKED_BYTES + 1);
+            let filled = 0;
+            for (;;) {
+              // read() may return fewer bytes than requested; loop until EOF or over the cap.
+              const { bytesRead } = await handle.read(capped, filled, capped.length - filled, filled);
+              if (bytesRead === 0) {
+                break;
+              }
+              filled += bytesRead;
+              if (filled > MAX_UNTRACKED_BYTES) {
+                outcome = "oversize";
+                break;
+              }
             }
-            filled += bytesRead;
-            if (filled > MAX_UNTRACKED_BYTES) {
-              oversize = true;
-              break;
+            if (outcome === "ok") {
+              buffer = capped.subarray(0, filled);
             }
-          }
-          if (!oversize) {
-            buffer = capped.subarray(0, filled);
           }
         } finally {
           await handle.close();
         }
-        if (oversize || buffer === undefined) {
+        if (outcome === "special") {
+          skippedSpecial += 1;
+          continue;
+        }
+        if (outcome === "outside") {
+          skippedOutsideRepo += 1;
+          continue;
+        }
+        if (outcome === "oversize" || buffer === undefined) {
           skippedLarge += 1;
           continue;
         }
@@ -230,6 +279,11 @@ async function untrackedDiff(
         } else {
           skippedUnreadable += 1;
         }
+        continue;
+      }
+      if (buffer === undefined) {
+        // Not reachable via the outcome counters above; keeps the type narrow.
+        skippedUnreadable += 1;
         continue;
       }
       if (isBinary(buffer)) {
@@ -252,7 +306,26 @@ async function untrackedDiff(
       }
       let diff: string;
       try {
-        diff = await gitAllowOne(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-index", "--", "/dev/null", name], tempRoot);
+        // A bare "-" operand is read as stdin by git even after "--"; prefix
+        // dash-leading names with "./" so the file itself is diffed.
+        const operand = name.startsWith("-") ? `./${name}` : name;
+        diff = await gitAllowOne(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-index", "--", "/dev/null", operand], tempRoot);
+        if (operand !== name) {
+          // git embeds the "./" operand verbatim in the patch headers; restore the
+          // repository-relative name in header lines only, never in content lines.
+          diff = diff
+            .split("\n")
+            .map((line) =>
+              line.startsWith("diff --git ")
+                ? line.replace("a/./", "a/").replace("b/./", "b/")
+                : line.startsWith("--- ")
+                  ? line.replace("--- a/./", "--- a/")
+                  : line.startsWith("+++ ")
+                    ? line.replace("+++ b/./", "+++ b/")
+                    : line,
+            )
+            .join("\n");
+        }
       } catch {
         skippedUnreadable += 1;
         continue;
@@ -330,7 +403,10 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
     if (mode.kind === "base") {
       await assertRevisionExists(mode.ref, toplevel);
     }
-    const tracked = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", trackedRef], toplevel);
+    // Trailing "--" separates the revision from paths: without it a ref that
+    // also names a checkout path (e.g. --base v1 with a file called v1, or a
+    // path named HEAD in default mode) makes git diff exit 128.
+    const tracked = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", trackedRef, "--"], toplevel);
     const untracked = await untrackedDiff(toplevel);
     diff = tracked + untracked.diff;
     skippedBinary = untracked.skippedBinary;
