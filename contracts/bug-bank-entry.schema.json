@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/bug-bank-entry.schema.json",
+  "title": "Veriforge production bug-bank entry",
+  "description": "One compressed defect-pattern record in the production bug bank used for embedding retrieval. Only the five hint fields (class, trigger, guard_missing, example, trap) are ever injected into model prompts.",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "bank",
+    "language",
+    "class",
+    "trigger",
+    "guard_missing",
+    "example",
+    "trap"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^pb-[a-z0-9-]+$"
+    },
+    "bank": {
+      "type": "string",
+      "const": "production"
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "Go",
+        "Rust",
+        "TypeScript",
+        "Python",
+        "Gno"
+      ]
+    },
+    "class": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "trigger": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "guard_missing": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "example": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "trap": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Audit provenance stored on disk for human review and governance only. This object is NEVER injected into model prompts.",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "commit_sha": {
+          "type": "string"
+        },
+        "pr_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eval_entry_id": {
+          "type": "string"
+        },
+        "adjudicated_by": {
+          "type": "string"
+        },
+        "adjudicated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "note": {
+          "type": "string"
+        },
+        "held_out": {
+          "type": "boolean",
+          "const": false
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "embedding": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 384,
+      "maxItems": 384
+    }
+  },
+  "additionalProperties": false
+}

@@ -41,6 +41,16 @@ MAX_BODY_BYTES = 4_194_304
 MAX_CONTENT_FILES = 50
 MAX_CONTENT_CHARS_PER_FILE = 200_000
 MAX_CONTENT_CHARS_TOTAL = 400_000
+MAX_BUG_BANK_HINTS = 5
+MAX_BUG_BANK_HINT_CHARS_TOTAL = 3_000
+BUG_BANK_HINT_FIELD_LIMITS = {
+    "class": 120,
+    "trigger": 240,
+    "guard_missing": 240,
+    "example": 240,
+    "trap": 240,
+}
+BUG_BANK_HINT_FIELDS = frozenset(BUG_BANK_HINT_FIELD_LIMITS)
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
@@ -89,7 +99,7 @@ def validate_review_job(value: Any) -> dict[str, Any]:
     """Validate and return a review job without trusting model or client data."""
     if not isinstance(value, dict):
         raise InvalidReviewJob("review job must be an object")
-    if set(value) - (REQUIRED_JOB_FIELDS | {"pull_request", "files", "contents"}):
+    if set(value) - (REQUIRED_JOB_FIELDS | {"pull_request", "files", "contents", "bug_bank_hints"}):
         raise InvalidReviewJob("unsupported review job field")
     if not REQUIRED_JOB_FIELDS.issubset(value):
         raise InvalidReviewJob("missing required review job field")
@@ -140,6 +150,26 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         if total_content_chars > MAX_CONTENT_CHARS_TOTAL:
             raise InvalidReviewJob("contents exceed aggregate character limit")
         job["contents"] = validated_contents
+    if "bug_bank_hints" in value:
+        hints = value["bug_bank_hints"]
+        if not isinstance(hints, list) or len(hints) > MAX_BUG_BANK_HINTS:
+            raise InvalidReviewJob("invalid bug_bank_hints")
+        validated_hints: list[dict[str, str]] = []
+        total_hint_chars = 0
+        for item in hints:
+            if not isinstance(item, dict) or set(item) != BUG_BANK_HINT_FIELDS:
+                raise InvalidReviewJob("invalid bug_bank_hints")
+            validated_item: dict[str, str] = {}
+            for field, max_len in BUG_BANK_HINT_FIELD_LIMITS.items():
+                field_value = item[field]
+                if not isinstance(field_value, str) or not field_value.strip() or len(field_value) > max_len:
+                    raise InvalidReviewJob("invalid bug_bank_hints")
+                total_hint_chars += len(field_value)
+                validated_item[field] = field_value
+            validated_hints.append(validated_item)
+        if total_hint_chars > MAX_BUG_BANK_HINT_CHARS_TOTAL:
+            raise InvalidReviewJob("invalid bug_bank_hints")
+        job["bug_bank_hints"] = validated_hints
     return job
 
 

@@ -101,6 +101,9 @@ func validateOpenReviewJobMetadata(metadata *openReviewJobMetadata) error {
 	if metadata.CitationsVerified < 0 || metadata.CitationsDropped < 0 {
 		return errors.New("open input citation counts must be non-negative")
 	}
+	if err := validateBugBankMetadata(metadata.BugBank); err != nil {
+		return err
+	}
 	return validateOpenReviewCoverage(metadata.Coverage)
 }
 
@@ -1136,6 +1139,8 @@ func cloneRecord(r *reviewRecord) *reviewRecord {
 	c.findings = cloneFindings(r.findings)
 	c.pendingFindings = cloneFindings(r.pendingFindings)
 	c.pendingCoverage = cloneOpenReviewCoverage(r.pendingCoverage)
+	c.pendingCitations = cloneCitations(r.pendingCitations)
+	c.pendingBugBank = cloneBugBankMetadata(r.pendingBugBank)
 	return &c
 }
 func cloneMap(in map[string]string) map[string]string {

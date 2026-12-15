@@ -11,7 +11,24 @@
     "commit_sha": { "type": "string", "minLength": 7 },
     "mode": { "type": "string", "enum": ["review", "security", "qa"] },
     "files": { "type": "array", "items": { "type": "string" }, "default": [] },
-    "contents": { "description": "Optional code excerpts. At most 50 files; each content value is at most 2000000 characters and the sum of all content lengths in one job is at most 2000000 characters. Inputs above the single-call review budget (200000 characters per content, 400000 in total) are split automatically into review chunks of at most 400000 characters each, and the split must fit at most 20 chunks; both limits are checked independently and a submission whose split exceeds 20 chunks is rejected. The chunking admission caps (2000000 total, 20 chunks) are unchanged.", "type": "array", "maxItems": 50, "items": { "type": "object", "required": ["path", "content"], "properties": { "path": { "type": "string", "minLength": 1, "maxLength": 512 }, "content": { "type": "string", "maxLength": 2000000 } }, "additionalProperties": false } }
+    "contents": { "description": "Optional code excerpts. At most 50 files; each content value is at most 2000000 characters and the sum of all content lengths in one job is at most 2000000 characters. Inputs above the single-call review budget (200000 characters per content, 400000 in total) are split automatically into review chunks of at most 400000 characters each, and the split must fit at most 20 chunks; both limits are checked independently and a submission whose split exceeds 20 chunks is rejected. The chunking admission caps (2000000 total, 20 chunks) are unchanged.", "type": "array", "maxItems": 50, "items": { "type": "object", "required": ["path", "content"], "properties": { "path": { "type": "string", "minLength": 1, "maxLength": 512 }, "content": { "type": "string", "maxLength": 2000000 } }, "additionalProperties": false } },
+    "bug_bank_hints": {
+      "description": "Optional advisory defect-pattern hints retrieved from the production bug bank. At most 5 items; provenance is never included.",
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["class", "trigger", "guard_missing", "example", "trap"],
+        "properties": {
+          "class": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "trigger": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "guard_missing": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "example": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "trap": { "type": "string", "minLength": 1, "maxLength": 240 }
+        },
+        "additionalProperties": false
+      }
+    }
   },
   "additionalProperties": false
 }

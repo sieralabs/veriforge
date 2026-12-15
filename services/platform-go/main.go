@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
 
 // maxReviewBodyBytes bounds the authenticated review submission body. It is
@@ -76,17 +78,20 @@ func (p RetryPolicy) normalize() RetryPolicy {
 func (p RetryPolicy) CanRetry(attempts int) bool { return attempts < p.normalize().MaxAttempts }
 
 type ReviewJob struct {
-	JobID       string         `json:"job_id"`
-	Repository  string         `json:"repository"`
-	PullRequest *int           `json:"pull_request,omitempty"`
-	CommitSHA   string         `json:"commit_sha"`
-	Mode        string         `json:"mode"`
-	Files       []string       `json:"files,omitempty"`
-	Contents    ReviewContents `json:"contents,omitempty"`
-	admissionID uint64
-	openInput   *openReviewJobMetadata
-	submittedAt time.Time
-	completedAt time.Time
+	JobID                string         `json:"job_id"`
+	Repository           string         `json:"repository"`
+	PullRequest          *int           `json:"pull_request,omitempty"`
+	CommitSHA            string         `json:"commit_sha"`
+	Mode                 string         `json:"mode"`
+	Files                []string       `json:"files,omitempty"`
+	Contents             ReviewContents `json:"contents,omitempty"`
+	BugBankHints         []BugBankHint  `json:"bug_bank_hints,omitempty"`
+	contentKind          bugbank.ContentKind
+	contentOriginalPaths []string
+	admissionID          uint64
+	openInput            *openReviewJobMetadata
+	submittedAt          time.Time
+	completedAt          time.Time
 }
 
 // ReviewContents carries source excerpts with a review job. Its decoder
@@ -181,6 +186,10 @@ type ReviewResult struct {
 	// it is empty — and omitted from the JSON — when verification ran
 	// without dropping anything or did not run at all.
 	Warnings []string `json:"warnings,omitempty"`
+	// BugBank labels a completed review that received compressed production
+	// bug-bank hints before the model call (bank-assisted tracing). Omitted
+	// when retrieval is disabled or nothing cleared the similarity floor.
+	BugBank *BugBankMetadata `json:"bug_bank,omitempty"`
 }
 type ErrorDetail struct {
 	Code    string `json:"code"`
@@ -210,6 +219,7 @@ type openReviewJobMetadata struct {
 	CitationsRun      bool                `json:"citations_run,omitempty"`
 	CitationsVerified int                 `json:"citations_verified,omitempty"`
 	CitationsDropped  int                 `json:"citations_dropped,omitempty"`
+	BugBank           *BugBankMetadata    `json:"bug_bank,omitempty"`
 }
 
 func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadata {
@@ -221,6 +231,7 @@ func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadat
 		out.Warnings = append([]string(nil), in.Warnings...)
 	}
 	out.Coverage = cloneOpenReviewCoverage(in.Coverage)
+	out.BugBank = cloneBugBankMetadata(in.BugBank)
 	return &out
 }
 
@@ -250,6 +261,9 @@ type reviewRecord struct {
 	// pending finish outcome so a retried persistence keeps the same
 	// counts.
 	pendingCitations *citationStats
+	// pendingBugBank preserves the bank-assisted tracing metadata of a
+	// pending finish outcome so a retried persistence keeps the same trace.
+	pendingBugBank *BugBankMetadata
 	// modelStatus records the AI model execution status stored when the
 	// job completes, so the platform result carries the same field the
 	// AI service returns. Empty until a worker finishes the job.
@@ -710,6 +724,9 @@ func resultFor(r *reviewRecord) ReviewResult {
 	result := ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus, Model: r.model}
 	if r.openInput != nil {
 		applyCitationResultFields(&result, r.openInput.CitationsRun, r.openInput.CitationsVerified, r.openInput.CitationsDropped)
+		if r.state == StateCompleted && r.openInput.BugBank != nil && r.openInput.BugBank.Assisted {
+			result.BugBank = cloneBugBankMetadata(r.openInput.BugBank)
+		}
 	}
 	return result
 }
@@ -739,6 +756,9 @@ func validateReviewJob(job ReviewJob) error {
 	}
 	if job.PullRequest != nil && *job.PullRequest < 1 {
 		return errors.New("pull_request must be at least 1")
+	}
+	if len(job.BugBankHints) > 0 {
+		return errors.New("bug_bank_hints is worker-managed and cannot be submitted by clients")
 	}
 	if len(job.Contents) > maxReviewContents {
 		return errors.New("contents must contain at most 50 items")

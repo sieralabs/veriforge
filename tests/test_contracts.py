@@ -144,6 +144,194 @@ class ContractTests(unittest.TestCase):
         # pr_number stays optional: entries without a pull request are valid.
         self.assertNotIn("pr_number", schema["required"])
 
+    def test_bug_bank_entry_contract_is_closed_and_validates_instances(self):
+        schema = self.load("bug-bank-entry.schema.json")
+        jsonschema.Draft202012Validator.check_schema(schema)
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(schema["$id"], "https://veriforge.dev/contracts/bug-bank-entry.schema.json")
+        self.assertEqual(schema["title"], "Veriforge production bug-bank entry")
+        self.assertEqual(schema["type"], "object")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(
+            set(schema["required"]),
+            {"version", "id", "bank", "language", "class", "trigger", "guard_missing", "example", "trap"},
+        )
+        self.assertEqual(schema["properties"]["version"]["const"], 1)
+        self.assertEqual(schema["properties"]["id"]["pattern"], "^pb-[a-z0-9-]+$")
+        self.assertEqual(schema["properties"]["bank"]["const"], "production")
+        self.assertEqual(
+            schema["properties"]["language"]["enum"],
+            ["Go", "Rust", "TypeScript", "Python", "Gno"],
+        )
+        self.assertEqual(schema["properties"]["class"]["minLength"], 1)
+        self.assertEqual(schema["properties"]["class"]["maxLength"], 120)
+        for field in ("trigger", "guard_missing", "example", "trap"):
+            self.assertEqual(schema["properties"][field]["minLength"], 1)
+            self.assertEqual(schema["properties"][field]["maxLength"], 240)
+        provenance = schema["properties"]["provenance"]
+        self.assertFalse(provenance["additionalProperties"])
+        self.assertIn("NEVER injected into model prompts", provenance["description"])
+        self.assertEqual(provenance["properties"]["pr_number"]["minimum"], 1)
+        self.assertIs(provenance["properties"]["held_out"]["const"], False)
+        embedding = schema["properties"]["embedding"]
+        self.assertEqual(embedding["minItems"], 384)
+        self.assertEqual(embedding["maxItems"], 384)
+
+        minimal = {
+            "version": 1,
+            "id": "pb-go-unchecked-close-01",
+            "bank": "production",
+            "language": "Go",
+            "class": "unchecked-close-error",
+            "trigger": "deferred f.Close() on writable file",
+            "guard_missing": "capture and return close error on flush",
+            "example": "defer f.Close() after f.Write(buf)",
+            "trap": "read-only file close does not lose writes",
+        }
+        jsonschema.validate(minimal, schema)
+        full = {
+            **minimal,
+            "provenance": {
+                "source": "adjudicated-review",
+                "repository": "org/repo",
+                "commit_sha": "abcdef1234567",
+                "pr_number": 42,
+                "eval_entry_id": "vb-0001",
+                "adjudicated_by": "reviewer",
+                "adjudicated_at": "2026-12-15T00:00:00Z",
+                "note": "verified pattern",
+                "held_out": False,
+                "tags": ["io", "error-handling"],
+            },
+            "embedding": [0.0] * 384,
+        }
+        jsonschema.validate(full, schema)
+
+        invalid_cases = [
+            {**minimal, "id": "vb-wrong-prefix"},
+            {**minimal, "bank": "eval"},
+            {**minimal, "language": "Java"},
+            {**minimal, "class": ""},
+            {**minimal, "class": "c" * 121},
+            {**minimal, "trigger": "t" * 241},
+            {**minimal, "extra": True},
+            {**minimal, "provenance": {"held_out": True}},
+            {**minimal, "provenance": {"pr_number": 0}},
+            {**minimal, "provenance": {"unexpected": "no"}},
+            {**minimal, "embedding": [0.0] * 383},
+            {**minimal, "embedding": [0.0] * 385},
+        ]
+        for instance in invalid_cases:
+            with self.subTest(instance=instance):
+                with self.assertRaises(jsonschema.ValidationError):
+                    jsonschema.validate(instance, schema)
+
+    def test_review_job_optional_bug_bank_hints_contract(self):
+        schema = self.load("review-job.schema.json")
+        jsonschema.Draft202012Validator.check_schema(schema)
+        self.assertNotIn("bug_bank_hints", schema["required"])
+        base_job = {
+            "job_id": "job-1",
+            "repository": "org/repo",
+            "commit_sha": "abcdef1",
+            "mode": "review",
+        }
+        hint = {
+            "class": "unchecked-close-error",
+            "trigger": "deferred f.Close() on writable file",
+            "guard_missing": "capture and return close error",
+            "example": "defer f.Close()",
+            "trap": "read-only files",
+        }
+        jsonschema.validate(base_job, schema)
+        jsonschema.validate({**base_job, "bug_bank_hints": []}, schema)
+        jsonschema.validate({**base_job, "bug_bank_hints": [hint] * 5}, schema)
+
+        for invalid in (
+            {**base_job, "bug_bank_hints": [hint] * 6},
+            {**base_job, "bug_bank_hints": [{**hint, "provenance": {"repository": "org/repo"}}]},
+            {**base_job, "bug_bank_hints": [{k: v for k, v in hint.items() if k != "trap"}]},
+            {**base_job, "bug_bank_hints": [{**hint, "class": "x" * 121}]},
+            {**base_job, "bug_bank_hints": [{**hint, "trigger": ""}]},
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(jsonschema.ValidationError):
+                    jsonschema.validate(invalid, schema)
+
+    def test_result_and_recording_optional_bug_bank_metadata_contracts(self):
+        valid_bug_bank = {
+            "assisted": True,
+            "entries": [
+                {
+                    "id": "pb-go-unchecked-close-01",
+                    "class": "unchecked-close-error",
+                    "language": "Go",
+                    "similarity": 0.87,
+                }
+            ],
+        }
+        empty_bug_bank = {"assisted": False, "entries": []}
+        invalid_bug_banks = [
+            {"assisted": True},
+            {"entries": []},
+            {"assisted": True, "entries": valid_bug_bank["entries"] * 6},
+            {"assisted": True, "entries": [], "extra": 1},
+            {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "similarity": 1.1}]},
+            {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "similarity": -0.01}]},
+            {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "language": "Ruby"}]},
+            {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "provenance": "nope"}]},
+        ]
+
+        targets = [
+            (
+                "review-result.schema.json",
+                {"job_id": "job-1", "status": "completed", "findings": []},
+            ),
+            (
+                "open-review-result.schema.json",
+                {
+                    "job_id": "open-0123456789abcdef01234567",
+                    "status": "completed",
+                    "findings": [],
+                    "repository": "org/repo",
+                    "commit_sha": "abcdef1234567",
+                    "mode": "review",
+                    "files_reviewed": 1,
+                    "truncated": False,
+                    "rate_limit": {"limit": 30, "remaining": 29, "reset_at": "2026-12-15T00:00:00Z"},
+                },
+            ),
+            (
+                "open-review-recording.schema.json",
+                {
+                    "version": 1,
+                    "job_id": "open-0123456789abcdef01234567",
+                    "status": "completed",
+                    "repository": "org/repo",
+                    "commit_sha": "abcdef1234567",
+                    "mode": "review",
+                    "findings": [],
+                    "files_reviewed": 1,
+                    "truncated": False,
+                    "comparator_fetch": {"status": "success", "truncated": False},
+                    "submitted_at": "2026-12-15T00:00:00Z",
+                    "updated_at": "2026-12-15T00:00:00Z",
+                },
+            ),
+        ]
+
+        for filename, base in targets:
+            with self.subTest(schema=filename):
+                schema = self.load(filename)
+                jsonschema.Draft202012Validator.check_schema(schema)
+                self.assertNotIn("bug_bank", schema["required"])
+                jsonschema.validate(base, schema)
+                jsonschema.validate({**base, "bug_bank": valid_bug_bank}, schema)
+                jsonschema.validate({**base, "bug_bank": empty_bug_bank}, schema)
+                for bad in invalid_bug_banks:
+                    with self.assertRaises(jsonschema.ValidationError):
+                        jsonschema.validate({**base, "bug_bank": bad}, schema)
+
 
 if __name__ == "__main__":
     unittest.main()

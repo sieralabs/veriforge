@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 	"github.com/sieralabs/veriforge/services/platform-go/eval"
 )
 
@@ -365,7 +366,7 @@ func runReplay(args []string) int {
 		fmt.Fprintf(os.Stderr, "replay: skipping invalid dataset file: %s\n", problem)
 	}
 	replaySet, skipped := selectReplaySet(listing.Entries, *includeCandidates)
-	worker := newReviewWorkerWithTimeout(nil, analyzeURLFromFlag(*analyzeURL), 0, replayTimeoutFromFlag(*timeout))
+	worker := newReviewWorkerFromEnvWithTimeout(nil, analyzeURLFromFlag(*analyzeURL), 0, replayTimeoutFromFlag(*timeout))
 	report := ReplayReport{
 		GeneratedAt:       time.Now().UTC().Format(time.RFC3339),
 		DatasetDir:        store.Dir(),
@@ -489,11 +490,12 @@ func selectReplaySet(entries []eval.Entry, includeCandidates bool) ([]eval.Entry
 func replayEntry(ctx context.Context, worker *reviewWorker, entry eval.Entry) EntryVerdict {
 	verdict := EntryVerdict{ID: entry.ID, Language: entry.Language, Pattern: entry.DefectPattern, Kind: entry.Kind, Status: entry.Status}
 	job := ReviewJob{
-		JobID:      "replay:" + entry.ID,
-		Repository: entry.Repository,
-		CommitSHA:  entry.CommitSHA,
-		Mode:       "review",
-		Contents:   []ReviewContentItem{{Path: entry.FileContext.Path, Content: entry.FileContext.Excerpt}},
+		JobID:       "replay:" + entry.ID,
+		Repository:  entry.Repository,
+		CommitSHA:   entry.CommitSHA,
+		Mode:        "review",
+		Contents:    []ReviewContentItem{{Path: entry.FileContext.Path, Content: entry.FileContext.Excerpt}},
+		contentKind: bugbank.ContentKindSource,
 	}
 	if err := validateReviewJob(job); err != nil {
 		verdict.Verdict = ReplayVerdictError

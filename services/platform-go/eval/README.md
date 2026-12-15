@@ -222,3 +222,27 @@ alone do not validate capture.
 A tiny first canary repo (one small tool, CI, and the comparator installed)
 is a straightforward follow-up; the core record/confirm/replay flow does not
 depend on it.
+
+## Production bug-bank retrieval (`production/`)
+
+Opt-in pre-model retrieval (`VERIFORGE_BUGBANK_ENABLED=true`, default `false`)
+reads **only** from `<VERIFORGE_EVAL_DATASET_DIR>/production/` (or
+`VERIFORGE_BUGBANK_PRODUCTION_DIR`), never from the eval-dataset root
+(`vb-*.json`) or any measurement/held-out bank.
+
+- Entry schema: `contracts/bug-bank-entry.schema.json` (`version: 1`,
+  `id: pb-*`, `bank: "production"`, compressed fields `class`, `trigger`,
+  `guard_missing`, `example`, `trap` at ~60–90 tokens each).
+- Offline `provenance` is stored on disk only and is never serialized into
+  `bug_bank_hints` or LLM prompts.
+- Strict isolation: entries without `bank: "production"`, eval fixtures
+  (`purpose: "eval-fixture-intentionally-buggy"`, `vb-*` IDs), `held_out: true`
+  entries, and held-out measurement PRs (#51–#53) are rejected at both load
+  time and retrieval time.
+- Local v1 embedding: `services/platform-go/bugbank` uses a deterministic
+  384-dim signed hashed n-gram TF vector (L2-normalized) behind the `Embedder`
+  interface — **not** a neural embedding model — so retrieval has zero API
+  cost and a local neural embedder can swap in later.
+- Like the eval dataset itself, the production directory is host runtime data
+  and ships empty by default; test fixtures live only in unit/E2E tests and
+  are marked `test-only`.

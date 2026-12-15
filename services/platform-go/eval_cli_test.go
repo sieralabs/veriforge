@@ -3,15 +3,18 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 	"github.com/sieralabs/veriforge/services/platform-go/eval"
 )
 
@@ -2075,4 +2078,248 @@ func readReplayReport(t *testing.T, path string) ReplayReport {
 		t.Fatal(err)
 	}
 	return report
+}
+
+func newReplayCapturingAIServer(t *testing.T) (*httptest.Server, *[]ReviewJob, *[]string, *sync.Mutex) {
+	t.Helper()
+	var mu sync.Mutex
+	var captured []ReviewJob
+	var rawBodies []string
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rawBytes, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		var job ReviewJob
+		if err := json.Unmarshal(rawBytes, &job); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		captured = append(captured, job)
+		rawBodies = append(rawBodies, string(rawBytes))
+		mu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{
+			"job_id":       job.JobID,
+			"status":       "completed",
+			"model_status": "reviewed",
+			"findings":     []any{},
+		})
+	}))
+	t.Cleanup(ai.Close)
+	return ai, &captured, &rawBodies, &mu
+}
+
+func writeReplayTestProductionEntry(t *testing.T, dir, filename string, entry bugbank.Entry) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.MarshalIndent(entry, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, filename), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReplayBugBankDisabledIgnoresPopulatedProductionDir(t *testing.T) {
+	prodDir := filepath.Join(t.TempDir(), "production")
+	writeReplayTestProductionEntry(t, prodDir, "pb-test-replay-go-traversal.json", bugbank.Entry{
+		Version:      bugbank.EntryVersion,
+		ID:           "pb-test-replay-go-traversal",
+		Bank:         bugbank.BankProduction,
+		Language:     "Go",
+		Class:        "path-traversal",
+		Trigger:      "Joining request file path with filepath.Join(baseDir, reqPath) before os.ReadFile",
+		GuardMissing: "filepath.Clean and filepath.Rel prefix check preventing .. traversal escapes",
+		Example:      "target := filepath.Join(baseDir, r.URL.Query().Get(\"file\")); os.ReadFile(target)",
+		Trap:         "Do not flag when filepath.Rel verifies confinement inside baseDir",
+	})
+
+	entry := cliEntry("vb-replay-flag-off")
+	entry.Status = eval.StatusConfirmed
+	entry.ConfirmedAt = &time.Time{}
+	entry.ConfirmedBy = "test"
+	entry.DefectPattern = "path-traversal"
+	entry.FileContext = eval.FileContext{
+		Path: "pkg/files.go",
+		Excerpt: `target := filepath.Join(baseDir, r.URL.Query().Get("file"))
+data, err := os.ReadFile(target)
+if err != nil { return err }`,
+	}
+	_, datasetDir := confirmDataset(t, entry)
+	ai, captured, rawBodies, mu := newReplayCapturingAIServer(t)
+
+	for _, flagVal := range []string{"", "false"} {
+		t.Setenv("VERIFORGE_BUGBANK_ENABLED", flagVal)
+		t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", prodDir)
+
+		mu.Lock()
+		*captured = nil
+		*rawBodies = nil
+		mu.Unlock()
+
+		reportPath := filepath.Join(t.TempDir(), "report.json")
+		if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", ai.URL, "--out", reportPath}); status != 0 {
+			t.Fatalf("replay exit (flag=%q) = %d", flagVal, status)
+		}
+		mu.Lock()
+		if len(*captured) != 1 {
+			mu.Unlock()
+			t.Fatalf("captured %d AI requests (flag=%q), want 1", len(*captured), flagVal)
+		}
+		job := (*captured)[0]
+		raw := (*rawBodies)[0]
+		mu.Unlock()
+		if len(job.BugBankHints) != 0 || strings.Contains(raw, "bug_bank_hints") {
+			t.Fatalf("flag=%q must not inject bug_bank_hints into replay request: %s", flagVal, raw)
+		}
+	}
+}
+
+func TestReplayBugBankEnabledInjectsOnlyProductionHintsAndExcludesMeasurementAndDatasetEntries(t *testing.T) {
+	prodDir := filepath.Join(t.TempDir(), "production")
+	prProd := 109
+	prodEntry := bugbank.Entry{
+		Version:      bugbank.EntryVersion,
+		ID:           "pb-test-replay-go-traversal",
+		Bank:         bugbank.BankProduction,
+		Language:     "Go",
+		Class:        "path-traversal",
+		Trigger:      "Joining request file path with filepath.Join(baseDir, reqPath) before os.ReadFile",
+		GuardMissing: "filepath.Clean and filepath.Rel prefix check preventing .. traversal escapes",
+		Example:      "target := filepath.Join(baseDir, r.URL.Query().Get(\"file\")); os.ReadFile(target)",
+		Trap:         "Do not flag when filepath.Rel verifies confinement inside baseDir",
+		Provenance: &bugbank.Provenance{
+			Source:     "test-only-replay",
+			Repository: "private/secret-replay-repo",
+			PRNumber:   &prProd,
+			Note:       "provenance-must-never-leak",
+		},
+	}
+	writeReplayTestProductionEntry(t, prodDir, "pb-test-replay-go-traversal.json", prodEntry)
+
+	pr52 := 52
+	measProdEntry := bugbank.Entry{
+		Version:      bugbank.EntryVersion,
+		ID:           "pb-test-replay-meas-pr52",
+		Bank:         bugbank.BankProduction,
+		Language:     "Go",
+		Class:        "measurement-pr52-sentinel",
+		Trigger:      "measurementSentinelPR52Func calling unsafeMeasurementOp(secretArg)",
+		GuardMissing: "measurementSentinelGuard check before unsafeMeasurementOp",
+		Example:      "measurementSentinelPR52Func(secretArg); unsafeMeasurementOp(secretArg)",
+		Trap:         "Do not flag safe callers",
+		Provenance: &bugbank.Provenance{
+			Source:   "measurement-held-out",
+			PRNumber: &pr52,
+			HeldOut:  true,
+		},
+	}
+	writeReplayTestProductionEntry(t, prodDir, "pb-test-replay-meas-pr52.json", measProdEntry)
+
+	datasetDir := filepath.Join(t.TempDir(), "eval-dataset")
+	store, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	evalProdMatch := cliEntry("vb-replay-prod-match")
+	evalProdMatch.Status = eval.StatusConfirmed
+	evalProdMatch.ConfirmedAt = &time.Time{}
+	evalProdMatch.ConfirmedBy = "test"
+	evalProdMatch.DefectPattern = "path-traversal"
+	evalProdMatch.FileContext = eval.FileContext{
+		Path: "pkg/files.go",
+		Excerpt: `target := filepath.Join(baseDir, r.URL.Query().Get("file"))
+data, err := os.ReadFile(target)
+if err != nil { return err }`,
+	}
+
+	evalMeas := cliEntry("vb-replay-meas-pr52")
+	evalMeas.Status = eval.StatusConfirmed
+	evalMeas.ConfirmedAt = &time.Time{}
+	evalMeas.ConfirmedBy = "test"
+	evalMeas.PRNumber = &pr52
+	evalMeas.DefectPattern = "other"
+	evalMeas.FileContext = eval.FileContext{
+		Path:    "pkg/meas.go",
+		Excerpt: "func run(secretArg string) {\n\tmeasurementSentinelPR52Func(secretArg)\n\tunsafeMeasurementOp(secretArg)\n}",
+	}
+
+	evalOnly := cliEntry("vb-replay-eval-only")
+	evalOnly.Status = eval.StatusConfirmed
+	evalOnly.ConfirmedAt = &time.Time{}
+	evalOnly.ConfirmedBy = "test"
+	evalOnly.DefectPattern = "unchecked-error"
+	evalOnly.FileContext = eval.FileContext{
+		Path:    "pkg/evalonly.go",
+		Excerpt: "func evalOnlyDistinctFunc(token string) {\n\tevalOnlyUnsafeSink(token)\n}",
+	}
+
+	for _, e := range []eval.Entry{evalProdMatch, evalMeas, evalOnly} {
+		if err := store.Put(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Setenv("VERIFORGE_BUGBANK_ENABLED", "true")
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", prodDir)
+
+	ai, captured, rawBodies, mu := newReplayCapturingAIServer(t)
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", ai.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+
+	report := readReplayReport(t, reportPath)
+	if report.InvalidFiles != 0 || report.Replayed != 3 || report.Errored != 0 {
+		t.Fatalf("unexpected replay report counts: %+v", report)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(*captured) != 3 {
+		t.Fatalf("captured %d AI requests, want 3", len(*captured))
+	}
+
+	byJob := make(map[string]ReviewJob, len(*captured))
+	rawByJob := make(map[string]string, len(*captured))
+	for i, job := range *captured {
+		byJob[job.JobID] = job
+		rawByJob[job.JobID] = (*rawBodies)[i]
+	}
+
+	prodJob, ok := byJob["replay:"+evalProdMatch.ID]
+	if !ok {
+		t.Fatalf("missing AI call for %s", evalProdMatch.ID)
+	}
+	if len(prodJob.BugBankHints) != 1 || prodJob.BugBankHints[0].Class != prodEntry.Class {
+		t.Fatalf("expected 1 production hint (%q), got %+v", prodEntry.Class, prodJob.BugBankHints)
+	}
+	prodRaw := rawByJob["replay:"+evalProdMatch.ID]
+	for _, forbidden := range []string{"secret-replay-repo", "provenance-must-never-leak", prodEntry.ID, measProdEntry.Class} {
+		if strings.Contains(prodRaw, forbidden) {
+			t.Fatalf("forbidden string %q leaked into replay AI body: %s", forbidden, prodRaw)
+		}
+	}
+
+	measJob, ok := byJob["replay:"+evalMeas.ID]
+	if !ok {
+		t.Fatalf("missing AI call for %s", evalMeas.ID)
+	}
+	if len(measJob.BugBankHints) != 0 || strings.Contains(rawByJob["replay:"+evalMeas.ID], "bug_bank_hints") || strings.Contains(rawByJob["replay:"+evalMeas.ID], measProdEntry.Class) {
+		t.Fatalf("measurement/held-out entry leaked into replay AI request: %s", rawByJob["replay:"+evalMeas.ID])
+	}
+
+	evalOnlyJob, ok := byJob["replay:"+evalOnly.ID]
+	if !ok {
+		t.Fatalf("missing AI call for %s", evalOnly.ID)
+	}
+	if len(evalOnlyJob.BugBankHints) != 0 || strings.Contains(rawByJob["replay:"+evalOnly.ID], "bug_bank_hints") {
+		t.Fatalf("eval dataset entry must never be loaded into bank: %s", rawByJob["replay:"+evalOnly.ID])
+	}
 }

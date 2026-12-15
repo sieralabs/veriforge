@@ -427,6 +427,18 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 - **Source scanning is heuristic.** `/v1/scan` is a line-oriented pattern
   check, not a dataflow analysis: it can miss flows it does not model and
   can over-report. An empty scan result is not proof that a path is safe.
+- **Production bug-bank retrieval is opt-in and uses deterministic hashed
+  n-gram embeddings in v1.** Setting `VERIFORGE_BUGBANK_ENABLED=true` enables
+  pre-model retrieval over compressed production entries
+  (`class` / `trigger` / `guard-missing` / `example` / `trap`, ~60–90 tokens
+  each, capped at 5 entries / ~450 tokens; provenance is stored on disk and
+  never sent in prompts) under `<VERIFORGE_EVAL_DATASET_DIR>/production/`.
+  The v1 local embedder (`HashedNGramEmbedder`) computes deterministic
+  L2-normalized 384-dim signed hashed n-gram TF vectors behind the `Embedder`
+  interface — it is **not** a neural embedding model and requires no paid API
+  or model download. The production bank ships empty by default (deployment
+  data lives on the host), and measurement/held-out fixtures are strictly
+  excluded at both load and retrieval time.
 - **Defaults favor local safety over durability.** Lifecycle state is
   in-memory (30-minute retention, 10,000-entry cap) unless
   `VERIFORGE_PLATFORM_STATE_PATH` is set; gateway token revocation is
