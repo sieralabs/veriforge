@@ -243,30 +243,49 @@ var missedStopWords = map[string]bool{
 // missedTokens extracts the comparable vocabulary of a finding title or a
 // comparator comment body. Markup, URLs, and code spans are removed first so
 // shared tooling boilerplate cannot manufacture a match.
-var missedHTMLCommentPattern = regexp.MustCompile(`(?s)<!--.*?-->`)
-
-var missedHTMLCommentTailPattern = regexp.MustCompile(`(?s)<!--.*$`)
 
 // stripMissedHTMLComments removes HTML comments outside inline code
-// spans, so a code span that merely mentions the comment opener
-// cannot delete the issue text that follows it.
+// spans, tracking comment state so backticks inside a comment cannot
+// split it, while a visible code span that merely mentions the
+// comment opener cannot delete the prose that follows it. An
+// unterminated comment swallows the rest of the text.
 func stripMissedHTMLComments(text string) string {
 	var stripped strings.Builder
-	for {
-		loc := missedInlinePattern.FindStringIndex(text)
-		if loc == nil {
-			stripped.WriteString(stripMissedHTMLCommentSegment(text))
-			return stripped.String()
+	inComment := false
+	for len(text) > 0 {
+		if inComment {
+			end := strings.Index(text, "-->")
+			if end < 0 {
+				break
+			}
+			stripped.WriteString(" ")
+			text = text[end+len("-->"):]
+			inComment = false
+			continue
 		}
-		stripped.WriteString(stripMissedHTMLCommentSegment(text[:loc[0]]))
-		stripped.WriteString(text[loc[0]:loc[1]])
-		text = text[loc[1]:]
+		commentStart := strings.Index(text, "<!--")
+		codeStart := strings.Index(text, "`")
+		switch {
+		case commentStart < 0 && codeStart < 0:
+			stripped.WriteString(text)
+			text = ""
+		case codeStart >= 0 && (commentStart < 0 || codeStart < commentStart):
+			if loc := missedInlinePattern.FindStringIndex(text[codeStart:]); loc != nil && loc[0] == 0 {
+				stripped.WriteString(text[:codeStart+loc[1]])
+				text = text[codeStart+loc[1]:]
+			} else {
+				// Unmatched backtick: ordinary text.
+				stripped.WriteString(text[:codeStart+1])
+				text = text[codeStart+1:]
+			}
+		default:
+			stripped.WriteString(text[:commentStart])
+			stripped.WriteString(" ")
+			text = text[commentStart+len("<!--"):]
+			inComment = true
+		}
 	}
-}
-
-func stripMissedHTMLCommentSegment(segment string) string {
-	segment = missedHTMLCommentPattern.ReplaceAllString(segment, " ")
-	return missedHTMLCommentTailPattern.ReplaceAllString(segment, " ")
+	return stripped.String()
 }
 
 func missedTokens(text string) map[string]bool {
@@ -963,6 +982,12 @@ type missedStore struct {
 	clock    func() time.Time
 	mu       sync.Mutex
 	lockFile *os.File
+	// pendingDirSyncs holds directories created by an earlier
+	// initialization whose durability sync has not succeeded yet.
+	// Writes keep retrying them and are not acknowledged until the
+	// list drains; an initialized store leaves it empty and skips
+	// ancestor syncs entirely.
+	pendingDirSyncs []string
 }
 
 func missedDirFromEnv() string {
@@ -1173,7 +1198,9 @@ func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
 	return file.Items, nil
 }
 
-func syncMissedDir(parent string) error {
+// syncMissedDir is a var so tests can inject sync failures and
+// verify directory initialization stays retryable.
+var syncMissedDir = func(parent string) error {
 	dir, err := os.Open(parent)
 	if err != nil {
 		return err
@@ -1371,12 +1398,14 @@ func (s *missedStore) prepareDirLocked() error {
 	return nil
 }
 
-// createDirLocked creates the store directory and syncs only the
-// directories this call actually created, so a steady-state store
-// never reopens (or requires read access to) pre-existing ancestors
-// on every write. The pre-existing parent of the topmost created
-// directory is synced best-effort: its entries predate the store, and
-// a traverse-only ancestor must not fail writes to a writable store.
+// createDirLocked creates the store directory and syncs the
+// directories this call actually created (plus any left pending by a
+// failed earlier initialization), so a steady-state store never
+// reopens pre-existing ancestors on every write. A failed sync is
+// kept retryable in pendingDirSyncs and returned as an error, so no
+// decision is acknowledged before the directory entries that hold it
+// are durable; an already initialized (pre-created) store has no
+// pending work and writes proceed without ancestor syncs.
 func (s *missedStore) createDirLocked() error {
 	var created []string
 	for dir := s.dir; ; dir = filepath.Dir(dir) {
@@ -1393,17 +1422,29 @@ func (s *missedStore) createDirLocked() error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create missed findings directory: %w", err)
 	}
+	todo := append([]string{}, s.pendingDirSyncs...)
+	queued := make(map[string]bool, len(todo))
+	for _, dir := range todo {
+		queued[dir] = true
+	}
 	for _, dir := range created {
-		if err := syncMissedDir(dir); err != nil {
-			return fmt.Errorf("sync created missed findings directory: %w", err)
+		if !queued[dir] {
+			todo = append(todo, dir)
+			queued[dir] = true
 		}
 	}
 	if len(created) > 0 {
-		topParent := filepath.Dir(created[len(created)-1])
-		if err := syncMissedDir(topParent); err != nil {
-			log.Printf("veriforge platform: could not sync pre-existing parent of missed findings directory: %s", sanitizeForLog(err.Error()))
+		if topParent := filepath.Dir(created[len(created)-1]); !queued[topParent] {
+			todo = append(todo, topParent)
 		}
 	}
+	for i, dir := range todo {
+		if err := syncMissedDir(dir); err != nil {
+			s.pendingDirSyncs = append([]string{}, todo[i:]...)
+			return fmt.Errorf("sync created missed findings directory: %w", err)
+		}
+	}
+	s.pendingDirSyncs = nil
 	return nil
 }
 

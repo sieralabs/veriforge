@@ -247,6 +247,42 @@ func TestMissedTextIgnoresCommentOpenerInCodeSpan(t *testing.T) {
 	if !real["unchecked"] || !real["ignored"] {
 		t.Fatalf("real HTML comment tokens = %v, want defect words kept", real)
 	}
+	hidden := missedTokens("<!-- generated `badge` header: Database credentials exposed in logs --> unchecked error ignored")
+	for _, leaked := range []string{"database", "credentials", "exposed"} {
+		if hidden[leaked] {
+			t.Fatalf("tokens %v leaked %q from inside a comment containing backticks", hidden, leaked)
+		}
+	}
+	if !hidden["unchecked"] || !hidden["ignored"] {
+		t.Fatalf("tokens %v missing visible defect words after comment", hidden)
+	}
+}
+
+func TestMissedStoreRetriesFailedDirSyncBeforeAck(t *testing.T) {
+	originalSync := syncMissedDir
+	t.Cleanup(func() { syncMissedDir = originalSync })
+	syncMissedDir = func(parent string) error { return errors.New("injected sync failure") }
+	store, err := newMissedStore(filepath.Join(t.TempDir(), "nested", "store"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := 58
+	key := missedStoreKey("org/repo", &pr, "open-0123456789abcdef01234567")
+	item := missedAdjudication{ItemID: "coderabbit-1", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC()}
+	if err := store.update(key, func(loaded map[string]missedAdjudication) { loaded[item.ItemID] = item }); err == nil {
+		t.Fatal("update acknowledged before directory sync succeeded")
+	}
+	syncMissedDir = originalSync
+	if err := store.update(key, func(loaded map[string]missedAdjudication) { loaded[item.ItemID] = item }); err != nil {
+		t.Fatalf("retry after failed dir sync: %v", err)
+	}
+	loaded, err := store.load(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded[item.ItemID]; got.Status != missedStatusConfirmed {
+		t.Fatalf("loaded status = %q after retry", got.Status)
+	}
 }
 
 func TestMissedBuildExcludesLeftSideAndPathlessComments(t *testing.T) {
