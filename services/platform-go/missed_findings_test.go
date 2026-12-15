@@ -515,8 +515,26 @@ func TestMissedExportEntryGates(t *testing.T) {
 	legacyTruncatedBody := baseRecord()
 	legacyTruncatedBody.ComparatorFetch.Truncated = true
 	legacyTruncatedBody.ComparatorComments[0].Body = strings.Repeat("x", maxComparatorCommentChars)
+	legacyByteTruncatedBody := baseRecord()
+	legacyByteTruncatedBody.ComparatorFetch.Truncated = true
+	legacyByteTruncatedBody.ComparatorComments[0].Body = strings.Repeat("\u20ac", 1666)
+	if err := exportErr(legacyByteTruncatedBody); err == nil || !strings.Contains(err.Error(), "body was truncated") {
+		t.Fatalf("legacy byte-truncated-body export err = %v, want rejection", err)
+	}
 	if err := exportErr(legacyTruncatedBody); err == nil || !strings.Contains(err.Error(), "body was truncated") {
 		t.Fatalf("legacy truncated-body export err = %v, want rejection without per-comment proof", err)
+	}
+	noTokenAmbiguous := baseRecord()
+	noTokenAmbiguous.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 9, Title: "***", Validated: true}}
+	noTokenAmbiguous.Contents = []ReviewContentItem{
+		{Path: "src/main.go", Content: "a\nb\u2028c\u2028d\u2028e\u2028f\u2028g\u2028h\ni\n"},
+		{Path: "vendor/main.go", Content: "package main\n\nfunc main() {}\n"},
+	}
+	noTokenAmbiguous.ComparatorComments = []openComparatorComment{
+		{ID: 45, Author: codeRabbitAuthor, Path: "src/main.go", Line: 3, Side: "RIGHT", Body: "***", CommitSHA: headSHA},
+	}
+	if _, err := svc.buildExportEntry(noTokenAmbiguous, mustMissedItem(t, noTokenAmbiguous, "coderabbit-45"), "owner-1"); err == nil || !strings.Contains(err.Error(), "ambiguous path") {
+		t.Fatalf("no-token ambiguous export err = %v, want rejection because the finding may cover the candidate", err)
 	}
 	unconverted := baseRecord()
 	unconverted.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 9, Title: "unchecked error ignored", Validated: true}}
@@ -1371,5 +1389,22 @@ func TestMissedMatchingComparatorAliasStaysDistinct(t *testing.T) {
 	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
 	if missedClassifications(comparison)[missedMatched] != 0 {
 		t.Fatalf("comparator alias spelling merged with the reviewed path: %#v", comparison.Items)
+	}
+}
+
+func TestMissedMatchingFindingSpellingDoesNotCreateAlias(t *testing.T) {
+	pr := 58
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Repository: "org/repo",
+		PullRequest: &pr, CommitSHA: strings.Repeat("a", 40),
+		Contents: []ReviewContentItem{{Path: "src/main.go", Content: "package main\n"}},
+		ComparatorComments: []openComparatorComment{
+			{ID: 73, Author: codeRabbitAuthor, Path: "src/main.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+		},
+	}
+	findings := []ReviewFinding{{Severity: "high", File: "./src/main.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}}
+	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
+	if missedClassifications(comparison)[missedMatched] != 1 {
+		t.Fatalf("alternate finding spelling was treated as a distinct file: %#v", comparison.Items)
 	}
 }

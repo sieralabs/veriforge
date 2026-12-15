@@ -392,11 +392,8 @@ func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComm
 	for i, comment := range comments {
 		commentPaths[i] = normalizeMissedPath(comment.Path)
 	}
-	aliasSpellings := make([]string, 0, len(recordedRawPaths)+len(findings)+len(comments))
+	aliasSpellings := make([]string, 0, len(recordedRawPaths)+len(comments))
 	aliasSpellings = append(aliasSpellings, recordedRawPaths...)
-	for _, finding := range findings {
-		aliasSpellings = append(aliasSpellings, finding.File)
-	}
 	for _, comment := range comments {
 		aliasSpellings = append(aliasSpellings, comment.Path)
 	}
@@ -571,11 +568,8 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
 		recordedRawPaths = append(recordedRawPaths, content.Path)
 	}
-	aliasSpellings := make([]string, 0, len(recordedRawPaths)+len(coveringFindings)+len(eligibleComments))
+	aliasSpellings := make([]string, 0, len(recordedRawPaths)+len(eligibleComments))
 	aliasSpellings = append(aliasSpellings, recordedRawPaths...)
-	for _, finding := range coveringFindings {
-		aliasSpellings = append(aliasSpellings, finding.File)
-	}
 	for _, candidate := range eligibleComments {
 		aliasSpellings = append(aliasSpellings, candidate.Path)
 	}
@@ -602,7 +596,9 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 		findingTokens := missedTokens(finding.Title + " " + finding.Evidence)
 		eligible := false
 		if len(findingTokens) == 0 || len(targetTokens) == 0 {
-			eligible = lineDelta == 0
+			// An ambiguous finding's line may be unconverted, so a
+			// line mismatch cannot rule it out as a possible cover.
+			eligible = lineDelta == 0 || !fileMatches
 		} else {
 			eligible = missedSimilarity(findingTokens, targetTokens) >= missedSimilarityThreshold
 		}
@@ -626,7 +622,7 @@ func missedCommentBodyTruncated(record openReviewRecording, comment openComparat
 	if comment.BodyTruncated {
 		return true
 	}
-	return record.ComparatorFetch.Truncated && utf8.RuneCountInString(comment.Body) >= maxComparatorCommentChars
+	return record.ComparatorFetch.Truncated && len(comment.Body) > maxComparatorCommentChars-utf8.UTFMax
 }
 
 // missedExportBlockReason reports why a candidate cannot be exported
@@ -1010,7 +1006,11 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 	// The legacy single file has been superseded by the shards now that
 	// every shard write succeeded; remove it so stale entries cannot
 	// resurface. A crash before this point is safe because shard
-	// entries win the merge in loadLocked.
+	// entries win the merge in loadLocked. Sync the directory first so
+	// the shard renames are durable before the unlink can survive.
+	if err := syncMissedDir(s.dir); err != nil {
+		return fmt.Errorf("sync missed findings directory: %w", err)
+	}
 	if legacyPath, err := s.path(key); err == nil {
 		_ = os.Remove(legacyPath)
 	}

@@ -1074,6 +1074,14 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Warnings = append([]string(nil), input.warnings...)
 		if budgetTrimmed {
 			markOpenRecordingBudgetTrimmed(record)
+			// The findings are replaced below (or kept intact when the
+			// delayed-submission guard returns): either way they are
+			// intact unless the fit pass trims them, which adds its
+			// own marker. Without this, a fitting replacement would
+			// carry only the budget warning and read as unknown.
+			if !findingsTrimmed {
+				markOpenRecordingFindingsIntact(record)
+			}
 		}
 		if findingsIntact {
 			markOpenRecordingFindingsIntact(record)
