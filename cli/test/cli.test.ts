@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
 import { runCli, VERSION } from "../src/index.js";
+import { isInsideRealWorkTree } from "../src/git.js";
 import type { CliIo, OpenReviewResult, ReviewFinding } from "../src/types.js";
 
 const execFileP = promisify(execFile);
@@ -764,4 +765,191 @@ test("non-array warnings are tolerated", async (t) => {
     fetchImpl: async () => new Response(JSON.stringify(result), { status: 200, headers: { "content-type": "application/json" } }),
   });
   assert.equal(code, 0);
+});
+
+// ---------------------------------------------------------------------------
+// Review round 1 (PR #77) regressions
+// ---------------------------------------------------------------------------
+
+test("completed review with model_status skipped exits 2 after printing the result", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+  const { code, stdout, stderr } = await runCliCaptured(["review"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(JSON.stringify(completedResult([], { model_status: "skipped", model: undefined })), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+  assert.equal(code, 2);
+  assert.match(stdout, /No findings/);
+  assert.match(stderr, /without a model review/);
+  assert.match(stderr, /model_status: skipped/);
+});
+
+test("model_status failed with zero findings exits 2 instead of a clean 0", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+  const { code, stderr } = await runCliCaptured(["review"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(JSON.stringify(completedResult([], { model_status: "failed", model: undefined })), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+  assert.equal(code, 2);
+  assert.match(stderr, /model_status: failed/);
+});
+
+test("--json output for model_status=failed stays parseable and errors on stderr", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+  const { code, stdout, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(JSON.stringify(completedResult([], { model_status: "failed", model: undefined })), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+  assert.equal(code, 2);
+  const parsed = JSON.parse(stdout) as OpenReviewResult & { cli_summary: { exit_code: number } };
+  assert.equal(parsed.status, "completed");
+  assert.equal(parsed.model_status, "failed");
+  assert.equal(parsed.cli_summary.exit_code, 2);
+  assert.match(stderr, /model_status: failed/);
+});
+
+test("absent model_status keeps the finding-based exit code", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+  const { job_id: _jobId, model_status: _modelStatus, model: _model, ...withoutModel } = completedResult([]);
+  const { code } = await runCliCaptured(["review"], {
+    cwd: dir,
+    fetchImpl: async () => new Response(JSON.stringify(withoutModel), { status: 200, headers: { "content-type": "application/json" } }),
+  });
+  assert.equal(code, 0);
+});
+
+test("diff sent to the server has no ANSI escapes even with color.ui=always", async (t) => {
+  const dir = await makeRepo(t);
+  await git(dir, "config", "color.ui", "always");
+  await git(dir, "config", "color.diff", "always");
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+  await writeFile(path.join(dir, "untracked.txt"), "untracked line\n");
+  let sentDiff = "";
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentDiff = (JSON.parse(String(init?.body ?? "{}")) as { diff: string }).diff;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `exit code; stderr: ${stderr}`);
+  assert.ok(!sentDiff.includes("\x1b"), "diff must not contain ANSI escape bytes");
+  assert.ok(!sentDiff.includes("[1m"), "diff must not contain color attributions");
+  assert.match(sentDiff, /print\('changed'\)/);
+  assert.match(sentDiff, /untracked line/);
+});
+
+test("isInsideRealWorkTree rejects a file reached through a symlinked parent outside the repo", async (t) => {
+  const dir = await makeRepo(t);
+  const outside = await mkdtemp(path.join(tmpdir(), "veriforge-outside-"));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await writeFile(path.join(outside, "secret.txt"), "outside content\n");
+  await symlink(outside, path.join(dir, "leakdir"));
+  await writeFile(path.join(dir, "inside.txt"), "inside\n");
+
+  assert.equal(await isInsideRealWorkTree(dir, path.join(dir, "inside.txt")), true);
+  assert.equal(await isInsideRealWorkTree(dir, path.join(dir, "leakdir", "secret.txt")), false);
+  assert.equal(await isInsideRealWorkTree(dir, path.join(outside, "secret.txt")), false);
+});
+
+test("isInsideRealWorkTree accepts a repository reached through a symlinked path", async (t) => {
+  const real = await makeRepo(t);
+  const linkRoot = path.join(await mkdtemp(path.join(tmpdir(), "veriforge-link-")), "repo-link");
+  t.after(() => rm(path.dirname(linkRoot), { recursive: true, force: true }));
+  await symlink(real, linkRoot);
+
+  assert.equal(await isInsideRealWorkTree(linkRoot, path.join(linkRoot, "src/app.py")), true);
+});
+
+test("untracked files under a symlinked directory are not sent and counted", async (t) => {
+  const dir = await makeRepo(t);
+  const outside = await mkdtemp(path.join(tmpdir(), "veriforge-outside-"));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await writeFile(path.join(outside, "secret.txt"), "outside secret\n");
+  await symlink(outside, path.join(dir, "leakdir"));
+  await writeFile(path.join(dir, "plain.txt"), "kept\n");
+
+  let sentDiff = "";
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentDiff = (JSON.parse(String(init?.body ?? "{}")) as { diff: string }) .diff;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0);
+  assert.doesNotMatch(sentDiff, /secret/);
+  assert.match(sentDiff, /plain\.txt/);
+  // git ls-files lists the symlink itself, so it lands in the special-file skip
+  // count; the parent-symlink containment guard itself is covered by the
+  // isInsideRealWorkTree unit tests above.
+  assert.match(stderr, /skipped.*symlink|skipped.*symlinked directory/);
+});
+
+test("base-url errors never echo credentials or query secrets", async (t) => {
+  const dir = await makeRepo(t);
+  const { code, stderr } = await runCliCaptured(
+    ["review", "--base-url", "https://user:secretpass@example.com/?token=abc123"],
+    { cwd: dir },
+  );
+  assert.equal(code, 2);
+  assert.doesNotMatch(stderr, /secretpass/);
+  assert.doesNotMatch(stderr, /abc123/);
+  assert.match(stderr, /must not include a query or fragment/);
+  assert.match(stderr, /example\.com/);
+
+  const parsed = await runCliCaptured(["review", "--base-url", "https://user:secretpass@bad host"], { cwd: dir });
+  assert.equal(parsed.code, 2);
+  assert.doesNotMatch(parsed.stderr, /secretpass/);
+
+  const protocol = await runCliCaptured(["review", "--base-url", "ftp://example.com"], { cwd: dir });
+  assert.equal(protocol.code, 2);
+  assert.match(protocol.stderr, /must use http or https/);
+});
+
+test("git diff does not execute external diff drivers or textconv filters", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+  await writeFile(path.join(dir, ".gitattributes"), "*.py diff=hexconv\n");
+  await git(dir, "config", "diff.external", "echo EXT-DRIVER-RAN");
+  await git(dir, "config", "diff.hexconv.textconv", "echo TEXTCONV-RAN");
+  let sentDiff = "";
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentDiff = (JSON.parse(String(init?.body ?? "{}")) as { diff: string }).diff;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `exit code; stderr: ${stderr}`);
+  assert.doesNotMatch(sentDiff, /EXT-DRIVER-RAN/, "external diff driver must not run");
+  assert.doesNotMatch(sentDiff, /TEXTCONV-RAN/, "textconv filter must not run");
+  assert.match(sentDiff, /print\('changed'\)/);
+});
+
+test("a git failure resolving HEAD~1 is reported with detail, not as a missing parent", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "src/app.py"), "print('second')\n");
+  await git(dir, "commit", "-aqm", "second");
+  const parentSha = (await git(dir, "rev-parse", "HEAD~1")).trim();
+  await rm(path.join(dir, ".git", "objects", parentSha.slice(0, 2), parentSha.slice(2)));
+  const { code, stderr } = await runCliCaptured(["review", "--committed"], { cwd: dir });
+  assert.equal(code, 2);
+  assert.doesNotMatch(stderr, /no parent commit/);
+  assert.match(stderr, /git rev-list failed|git rev-list timed out/i);
 });

@@ -27,7 +27,7 @@ Options:
 Exit codes:
   0  review completed with no finding at or above --fail-on (or no changes to review)
   1  review completed with at least one finding at or above --fail-on
-  2  error (usage, git, network, HTTP, failed/cancelled job, timeout, malformed response)`;
+  2  error (usage, git, network, HTTP, failed/cancelled job, completed review without a model run, timeout, malformed response)`;
 
 export interface ParsedArgs {
   help: boolean;
@@ -170,6 +170,9 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
     if (collection.skippedUnreadable > 0) {
       stderr(`skipped ${collection.skippedUnreadable} untracked file(s) that could not be read`);
     }
+    if (collection.skippedOutsideRepo > 0) {
+      stderr(`skipped ${collection.skippedOutsideRepo} untracked file(s) whose path leaves the repository through a symlinked directory`);
+    }
     if (collection.skippedOverBudget > 0) {
       stderr(
         `skipped ${collection.skippedOverBudget} untracked file(s) beyond the ${MAX_UNTRACKED_TOTAL_BYTES}-byte total untracked diff budget`,
@@ -221,12 +224,18 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
       return 2;
     }
 
+    // A completed job whose model never ran (a fallback result, possibly with
+    // zero findings) must not be reported as if it had been reviewed: print the
+    // result first, then exit 2. An absent model_status is treated as unknown
+    // and keeps the finding-based exit code.
+    const modelDidNotRun = result.model_status === "skipped" || result.model_status === "failed";
+
     const failOn = parsed.failOn;
     const thresholdIsSeverity = failOn !== "never";
     const failing = thresholdIsSeverity
       ? result.findings.some((finding) => !finding || typeof finding !== "object" || severityRank(finding.severity) >= severityRank(failOn))
       : false;
-    const exitCode = failing ? 1 : 0;
+    const exitCode = modelDidNotRun ? 2 : failing ? 1 : 0;
 
     for (const warning of reviewWarnings(result)) {
       stderr(warning);
@@ -240,6 +249,12 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
       stdout(JSON.stringify(output, null, 2));
     } else {
       stdout(formatHumanReport(result));
+    }
+    if (modelDidNotRun) {
+      stderr(
+        `veriforge: review completed without a model review (model_status: ${String(result.model_status)}; job ${result.job_id ?? "unknown"}); the result above is a fallback, not a model review`,
+      );
+      return 2;
     }
     return exitCode;
   } catch (error) {

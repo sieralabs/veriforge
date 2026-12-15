@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
-import { lstat, mkdtemp, mkdir, open, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, mkdir, open, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -33,12 +33,38 @@ export interface DiffCollection {
   skippedLarge: number;
   skippedSpecial: number;
   skippedUnreadable: number;
+  skippedOutsideRepo: number;
   skippedOverBudget: number;
 }
 
+/**
+ * True when the target's real path (all symlinks resolved, including every
+ * parent directory component) stays strictly inside the real toplevel.
+ * Both sides are resolved so a repository reached through a symlinked path
+ * (e.g. /tmp on macOS) keeps working, while an untracked file whose parent
+ * directory is a symlink pointing outside the repository is rejected before it
+ * is read or uploaded. O_NOFOLLOW alone only protects the final component.
+ */
+export async function isInsideRealWorkTree(toplevel: string, target: string): Promise<boolean> {
+  let realToplevel: string;
+  let realTarget: string;
+  try {
+    [realToplevel, realTarget] = await Promise.all([realpath(toplevel), realpath(target)]);
+  } catch {
+    return false;
+  }
+  const rel = path.relative(realToplevel, realTarget);
+  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
+// Every git invocation forces color off: `color.ui=always` in the user's config
+// would otherwise embed ANSI escapes in diff output (even when piped), which the
+// server parser rejects. --no-color additionally overrides color.diff=always.
+const NO_COLOR_ARGS = ["-c", "color.ui=never"];
+
 async function git(args: string[], cwd: string): Promise<string> {
   try {
-    const { stdout } = await execFileP("git", args, { cwd, maxBuffer: GIT_MAX_BUFFER, timeout: GIT_TIMEOUT_MS });
+    const { stdout } = await execFileP("git", [...NO_COLOR_ARGS, ...args], { cwd, maxBuffer: GIT_MAX_BUFFER, timeout: GIT_TIMEOUT_MS });
     return stdout;
   } catch (error) {
     const err = error as { stderr?: string; message?: string; killed?: boolean };
@@ -52,7 +78,7 @@ async function git(args: string[], cwd: string): Promise<string> {
 
 async function gitAllowOne(args: string[], cwd: string): Promise<string> {
   try {
-    const { stdout } = await execFileP("git", args, { cwd, maxBuffer: GIT_MAX_BUFFER, timeout: GIT_TIMEOUT_MS });
+    const { stdout } = await execFileP("git", [...NO_COLOR_ARGS, ...args], { cwd, maxBuffer: GIT_MAX_BUFFER, timeout: GIT_TIMEOUT_MS });
     return stdout;
   } catch (error) {
     const err = error as { code?: number; stdout?: string; stderr?: string; message?: string; killed?: boolean };
@@ -108,11 +134,20 @@ function isBinary(buffer: Buffer): boolean {
 
 async function untrackedDiff(
   toplevel: string,
-): Promise<{ diff: string; skippedBinary: number; skippedLarge: number; skippedSpecial: number; skippedUnreadable: number; skippedOverBudget: number }> {
+): Promise<{
+  diff: string;
+  skippedBinary: number;
+  skippedLarge: number;
+  skippedSpecial: number;
+  skippedUnreadable: number;
+  skippedOutsideRepo: number;
+  skippedOverBudget: number;
+}> {
   let skippedBinary = 0;
   let skippedLarge = 0;
   let skippedSpecial = 0;
   let skippedUnreadable = 0;
+  let skippedOutsideRepo = 0;
   let skippedOverBudget = 0;
   let totalBytes = 0;
   const parts: string[] = [];
@@ -139,6 +174,13 @@ async function untrackedDiff(
         // Symlink targets (including through intermediate directories) can be special
         // files or live outside the repository; never read through them.
         skippedSpecial += 1;
+        continue;
+      }
+      // O_NOFOLLOW below only protects the final path component; resolve the whole
+      // path and require it to stay inside the real toplevel so a symlinked parent
+      // directory cannot disclose a file outside the repository.
+      if (!(await isInsideRealWorkTree(toplevel, absPath))) {
+        skippedOutsideRepo += 1;
         continue;
       }
       if (fileInfo.size > MAX_UNTRACKED_BYTES) {
@@ -210,7 +252,7 @@ async function untrackedDiff(
       }
       let diff: string;
       try {
-        diff = await gitAllowOne(["diff", "--no-index", "--", "/dev/null", name], tempRoot);
+        diff = await gitAllowOne(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-index", "--", "/dev/null", name], tempRoot);
       } catch {
         skippedUnreadable += 1;
         continue;
@@ -230,7 +272,15 @@ async function untrackedDiff(
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }
-  return { diff: parts.join(""), skippedBinary, skippedLarge, skippedSpecial, skippedUnreadable, skippedOverBudget };
+  return {
+    diff: parts.join(""),
+    skippedBinary,
+    skippedLarge,
+    skippedSpecial,
+    skippedUnreadable,
+    skippedOutsideRepo,
+    skippedOverBudget,
+  };
 }
 
 /**
@@ -252,24 +302,27 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
   let skippedLarge = 0;
   let skippedSpecial = 0;
   let skippedUnreadable = 0;
+  let skippedOutsideRepo = 0;
   let skippedOverBudget = 0;
   let diff: string;
 
   if (mode.kind === "staged") {
     // git diff --cached works in a repository without commits (compares against the empty tree).
-    diff = await git(["diff", "--cached"], toplevel);
+    diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--cached"], toplevel);
   } else if (mode.kind === "committed") {
     await assertHeadExists(toplevel);
     if (mode.ref === undefined) {
-      try {
-        await git(["rev-parse", "--verify", "--quiet", "HEAD~1"], toplevel);
-      } catch {
+      // rev-list reports a missing parent with its own detail; a generic catch
+      // here would mask unrelated git failures (timeouts, corrupt objects) as
+      // "no parent commit".
+      const headLine = (await git(["rev-list", "--parents", "-n", "1", "HEAD"], toplevel)).trim();
+      if (headLine.split(/\s+/).length < 2) {
         throw new GitError("HEAD has no parent commit; pass a ref: veriforge review --committed <ref>");
       }
-      diff = await git(["diff", "HEAD~1", "HEAD"], toplevel);
+      diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "HEAD~1", "HEAD"], toplevel);
     } else {
       await assertRevisionExists(mode.ref, toplevel);
-      diff = await git(["diff", `${mode.ref}..HEAD`], toplevel);
+      diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", `${mode.ref}..HEAD`], toplevel);
     }
   } else {
     const trackedRef = mode.kind === "base" ? mode.ref : "HEAD";
@@ -277,15 +330,16 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
     if (mode.kind === "base") {
       await assertRevisionExists(mode.ref, toplevel);
     }
-    const tracked = await git(["diff", trackedRef], toplevel);
+    const tracked = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", trackedRef], toplevel);
     const untracked = await untrackedDiff(toplevel);
     diff = tracked + untracked.diff;
     skippedBinary = untracked.skippedBinary;
     skippedLarge = untracked.skippedLarge;
     skippedSpecial = untracked.skippedSpecial;
     skippedUnreadable = untracked.skippedUnreadable;
+    skippedOutsideRepo = untracked.skippedOutsideRepo;
     skippedOverBudget = untracked.skippedOverBudget;
   }
 
-  return { diff, skippedBinary, skippedLarge, skippedSpecial, skippedUnreadable, skippedOverBudget };
+  return { diff, skippedBinary, skippedLarge, skippedSpecial, skippedUnreadable, skippedOutsideRepo, skippedOverBudget };
 }

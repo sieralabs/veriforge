@@ -83,7 +83,15 @@ severity), `fail_on` (the threshold used), `findings_at_or_above_fail_on`, and
 - **Binary untracked files** are skipped (detected by a NUL byte in the first
   8,000 bytes) and reported as a note on stderr; binary content is never sent.
 - **Untracked symlinks and special files** are skipped with a note; the CLI
-  never reads through a symlink.
+  never reads through a symlink. Untracked paths are additionally resolved to
+  their real location (symlinked parent directories included) and must stay
+  inside the real repository root; anything else is skipped with a counted
+  note, while a repository reached through a symlinked path itself still works.
+  All git diff invocations run with color off (`-c color.ui=never` plus
+  `--no-color`) and with external diff drivers and textconv filters disabled
+  (`--no-ext-diff --no-textconv`), so a user's git config can neither inject
+  ANSI escapes into the diff sent to the server nor execute external diff
+  commands.
 - **Untracked files larger than 1 MiB** (1,048,576 bytes) are skipped with a
   note on stderr; accumulated untracked diffs also stop at a 4 MiB total
   budget, and further files are reported as skipped.
@@ -105,9 +113,15 @@ review endpoint uses no API key; abuse protection is per-IP rate limiting
 | --- | --- |
 | 0 | Review completed with no finding at or above `--fail-on` (including empty diff) |
 | 1 | Review completed with at least one finding at or above `--fail-on` |
-| 2 | Any error: usage, git, network, HTTP, failed/cancelled job, timeout, malformed response |
+| 2 | Any error: usage, git, network, HTTP, failed/cancelled job, completed review without a model run (`model_status` skipped/failed), timeout, malformed response |
 
-A `failed` or `cancelled` job is always exit 2, never 0 or 1. Incomplete
+A `failed` or `cancelled` job is always exit 2, never 0 or 1. A completed job
+whose model did not run (`model_status` `skipped` or `failed` — a fallback
+result, possibly with zero findings) also exits 2 with a clear stderr message
+naming `model_status`; its result is still printed first (parseable JSON in
+`--json` mode), but it is never treated as a successful review. A result with
+no `model_status` field is treated as unknown and keeps the finding-based exit
+code. Incomplete coverage
 coverage (`coverage.complete: false`) does not change the exit code; the CLI
 prints a clear incomplete-coverage warning on stderr and reports coverage
 (chunks/files reviewed, failed chunks, citations verified/dropped) in both

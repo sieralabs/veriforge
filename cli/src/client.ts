@@ -15,25 +15,43 @@ export function isTerminalStatus(status: string | undefined): status is Terminal
   return status === "completed" || status === "failed" || status === "cancelled";
 }
 
+/**
+ * A URL description that is safe to echo in error messages: scheme and host
+ * only, from a successful parse. Credentials, query strings, fragments, and
+ * unparseable input are never echoed because they may carry secrets.
+ */
+export function safeBaseUrlDescription(rawBaseUrl: string): string {
+  try {
+    const parsed = new URL(rawBaseUrl);
+    if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.host.length > 0) {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+  } catch {
+    // fall through to the generic description
+  }
+  return "the provided URL";
+}
+
 export function validateBaseUrl(rawBaseUrl: string): string {
   if (rawBaseUrl.includes("?") || rawBaseUrl.includes("#")) {
-    throw new Error(`invalid base URL "${rawBaseUrl}": must not include a query or fragment`);
+    throw new Error(`invalid base URL (${safeBaseUrlDescription(rawBaseUrl)}): must not include a query or fragment`);
   }
   let parsed: URL;
   try {
     parsed = new URL(rawBaseUrl);
   } catch {
-    throw new Error(`invalid base URL "${rawBaseUrl}": not a valid URL`);
+    // Not echoed: the raw value may contain credentials or secrets.
+    throw new Error("invalid base URL: not a valid URL");
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(`invalid base URL "${rawBaseUrl}": must use http or https`);
+    throw new Error(`invalid base URL (${safeBaseUrlDescription(rawBaseUrl)}): must use http or https`);
   }
   if (parsed.username || parsed.password) {
-    // Do not echo the URL here: it contains the credentials.
+    // Do not echo the URL here: it contains credentials.
     throw new Error("invalid base URL: must not include credentials");
   }
   if (parsed.protocol === "http:" && !isLoopbackHostname(parsed.hostname)) {
-    throw new Error(`invalid base URL "${rawBaseUrl}": remote base URLs must use https`);
+    throw new Error(`invalid base URL (${safeBaseUrlDescription(rawBaseUrl)}): remote base URLs must use https`);
   }
   return parsed.toString().replace(/\/+$/, "");
 }
