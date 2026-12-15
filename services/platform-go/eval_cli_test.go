@@ -1009,7 +1009,9 @@ func TestReplayAdmissionFailureIsAnErrorNotAMiss(t *testing.T) {
 	confirmedAt := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
 	entry.ConfirmedAt = &confirmedAt
 	entry.ConfirmedBy = "test"
-	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: strings.Repeat("x", 50_001)}
+	// One character over the chunked per-item cap (2,000,000) so admission
+	// still rejects the entry: replay counts it as errored, never a miss.
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: strings.Repeat("x", 2_000_001)}
 	datasetDir := t.TempDir()
 	store, err := eval.NewStore(datasetDir)
 	if err != nil {
@@ -1902,4 +1904,142 @@ func TestSeedExcerptAlignsBlankContextLine(t *testing.T) {
 	if _, ok := matchFinding([]ReviewFinding{third}, entry); !ok {
 		t.Fatal("excerpt line after a blank context line must still map to its file line")
 	}
+}
+
+// replayChunkedExcerpt builds a single-file excerpt the chunked review
+// splits into exactly maxChunkedReviewChunks chunks of one 50,000-rune line
+// each (the per-piece limit), plus up to overlapMaxLines of leading overlap.
+// Line markerLine carries marker at its start, so only the chunk whose
+// primary range covers it — and no chunk's leading overlap, which keeps the
+// latest runes of the preceding line — ever forwards it.
+func replayChunkedExcerpt(markerLine int, marker string) string {
+	lines := make([]string, maxChunkedReviewChunks)
+	for i := range lines {
+		if i+1 == markerLine {
+			lines[i] = marker
+			continue
+		}
+		lines[i] = strings.Repeat("x", maxReviewContentChars-1)
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+func TestReplayErrorsWhenChunkedCoverageIsIncomplete(t *testing.T) {
+	// A chunked replay whose worker could not review every chunk cannot
+	// measure a miss: coverage.Complete is false exactly when a chunk
+	// failed, was not dispatched, or the review was cancelled, so the
+	// finding may never have been checked. The verdict must be an error
+	// that names what happened, not a miss counted against the model. The
+	// fixture keeps the plan within the chunk cap so admission passes, and
+	// the failing chunk is only beyond the chunk whose marker it carries.
+	const marker = "MARKER_ONLY_IN_CHUNK_TWO"
+	entry := cliEntry("vb-replay-chunk-failed")
+	entry.Status = eval.StatusConfirmed
+	entry.ConfirmedAt = &time.Time{}
+	entry.ConfirmedBy = "test"
+	entry.DiffHunk = "@@ -100,3 +100,3 @@\n context\n-old\n+new\n"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: replayChunkedExcerpt(2, marker), StartLine: 1}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "tool/main.go", Line: 140, Text: "far from the excerpt"}
+
+	_, datasetDir := confirmDataset(t, entry)
+	job := ReviewJob{JobID: "replay:" + entry.ID, Repository: entry.Repository, CommitSHA: entry.CommitSHA, Mode: "review", Contents: []ReviewContentItem{{Path: entry.FileContext.Path, Content: entry.FileContext.Excerpt}}}
+	// The plan stays within the chunk cap, so admission passes: every chunk
+	// dispatches, and the marker-carrying one fails at the AI.
+	if plan := len(planJobChunks(job.Contents)); plan > maxChunkedReviewChunks {
+		t.Fatalf("fixture plans %d chunks; want at most %d", plan, maxChunkedReviewChunks)
+	}
+
+	ai := httptest.NewServer(replayChunkedHandler(marker, true, false))
+	defer ai.Close()
+
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", ai.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	report := readReplayReport(t, reportPath)
+	if report.Errored != 1 || len(report.Entries) != 1 {
+		t.Fatalf("report = %#v", report)
+	}
+	verdict := report.Entries[0]
+	if verdict.Verdict != ReplayVerdictError {
+		t.Fatalf("verdict = %q; want error: an unmatched finding in an incomplete chunked review may never have been checked", verdict.Verdict)
+	}
+	if !strings.Contains(verdict.Error, "were not reviewed") {
+		t.Fatalf("error = %q; want it to name the chunks that were not reviewed", verdict.Error)
+	}
+}
+
+func TestReplayKeepsCaughtFindingInIncompleteChunkedReview(t *testing.T) {
+	// A caught finding stays caught: the match decides before the coverage
+	// does, so a chunk failure elsewhere must not relabel the one finding
+	// the worker did report on the recorded file.
+	const marker = "MARKER_ONLY_IN_CHUNK_TWO"
+	entry := cliEntry("vb-replay-chunk-caught")
+	entry.Status = eval.StatusConfirmed
+	entry.ConfirmedAt = &time.Time{}
+	entry.ConfirmedBy = "test"
+	entry.DiffHunk = "@@ -100,3 +100,3 @@\n context\n-old\n+new\n"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: replayChunkedExcerpt(2, marker), StartLine: 1}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "tool/main.go", Line: 0, Text: "file-level coverage"}
+
+	_, datasetDir := confirmDataset(t, entry)
+	ai := httptest.NewServer(replayChunkedHandler(marker, true, true))
+	defer ai.Close()
+
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", ai.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	report := readReplayReport(t, reportPath)
+	if len(report.Entries) != 1 {
+		t.Fatalf("report entries = %d; want 1", len(report.Entries))
+	}
+	if got := report.Entries[0].Verdict; got != ReplayVerdictCaught {
+		t.Fatalf("verdict = %q; want caught: the finding the worker reported on the recorded file stays caught", got)
+	}
+}
+
+func TestReplaySinglePassMissStaysAMiss(t *testing.T) {
+	// A single-pass review keeps the historical miss: its nil coverage is
+	// always complete, so an unmatched finding is measured against the
+	// model exactly as before.
+	entry := cliEntry("vb-replay-single-pass")
+	entry.Status = eval.StatusConfirmed
+	entry.ConfirmedAt = &time.Time{}
+	entry.ConfirmedBy = "test"
+	entry.DiffHunk = "@@ -1 +1 @@\n- dummy"
+	entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}"}
+	entry.ComparatorFinding = eval.ComparatorFinding{File: "tool/main.go", Line: 9, Text: "far from the excerpt"}
+	_, datasetDir := confirmDataset(t, entry)
+
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"job_id": "replay:" + entry.ID, "status": "completed", "model_status": "reviewed", "findings": []any{map[string]any{"severity": "low", "file": "unrelated/other.go", "line": 7, "title": "no match"}}})
+	}))
+	defer ai.Close()
+
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	if status := runReplay([]string{"--dataset", datasetDir, "--analyze-url", ai.URL, "--out", reportPath}); status != 0 {
+		t.Fatalf("replay exit = %d", status)
+	}
+	report := readReplayReport(t, reportPath)
+	if len(report.Entries) != 1 {
+		t.Fatalf("report entries = %d; want 1", len(report.Entries))
+	}
+	if got := report.Entries[0].Verdict; got != ReplayVerdictMissed {
+		t.Fatalf("verdict = %q; want missed (the single-pass coverage is complete)", got)
+	}
+}
+
+// readReplayReport reads the machine-readable report runReplay wrote.
+func readReplayReport(t *testing.T, path string) ReplayReport {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report ReplayReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	return report
 }

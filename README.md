@@ -102,8 +102,20 @@ Design rules enforced in code:
    provider unchanged. Never submit excerpts that contain secrets.
 4. Every service exposes `/healthz` and returns structured JSON errors.
 5. Resources are bounded: request-size caps, content limits (at most 20
-   files, 50,000 characters each, 100,000 in total), timeouts, and a
-   tenant quota (100 submissions by default).
+   files and 2,000,000 characters in total; inputs above the single-call
+   review budget of 50,000 characters per file and 100,000 in total are
+   split automatically into review chunks of at most 100,000 characters
+   each, and the split must fit at most 20 chunks — both limits are checked
+   independently, and submissions that exceed either are rejected while
+   public PR/diff inputs are truncated until both hold), timeouts, and a
+   tenant quota (100 submissions by default). Because one job can now
+   retain up to roughly 8 MiB of content, operators running in durable
+   mode should size `VERIFORGE_PLATFORM_MAX_CONTENT_BYTES` (default
+   128 MiB, minus the authenticated reserve) or set
+   `VERIFORGE_PLATFORM_RETENTION` so the file-backed store frees terminal
+   records; with retention at the default 0 the content budget is not
+   evicted automatically and admission eventually returns a capacity
+   error.
 
 ## Quick start
 

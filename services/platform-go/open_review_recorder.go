@@ -72,22 +72,46 @@ type openComparatorComment struct {
 }
 
 type openReviewRecording struct {
-	Version            int                     `json:"version"`
-	JobID              string                  `json:"job_id"`
-	AdmissionID        uint64                  `json:"admission_id,omitempty"`
-	Status             JobState                `json:"status"`
-	Repository         string                  `json:"repository"`
-	PullRequest        *int                    `json:"pull_request,omitempty"`
-	PullRequestURL     string                  `json:"pull_request_url,omitempty"`
-	CommitSHA          string                  `json:"commit_sha"`
-	Mode               string                  `json:"mode"`
-	ModelStatus        string                  `json:"model_status,omitempty"`
-	Model              string                  `json:"model,omitempty"`
-	Findings           []ReviewFinding         `json:"findings"`
-	Contents           []ReviewContentItem     `json:"contents,omitempty"`
-	FilesReviewed      int                     `json:"files_reviewed"`
-	Truncated          bool                    `json:"truncated"`
-	Warnings           []string                `json:"warnings,omitempty"`
+	Version        int                 `json:"version"`
+	JobID          string              `json:"job_id"`
+	AdmissionID    uint64              `json:"admission_id,omitempty"`
+	Status         JobState            `json:"status"`
+	Repository     string              `json:"repository"`
+	PullRequest    *int                `json:"pull_request,omitempty"`
+	PullRequestURL string              `json:"pull_request_url,omitempty"`
+	CommitSHA      string              `json:"commit_sha"`
+	Mode           string              `json:"mode"`
+	ModelStatus    string              `json:"model_status,omitempty"`
+	Model          string              `json:"model,omitempty"`
+	Findings       []ReviewFinding     `json:"findings"`
+	Contents       []ReviewContentItem `json:"contents,omitempty"`
+	FilesReviewed  int                 `json:"files_reviewed"`
+	Truncated      bool                `json:"truncated"`
+	Warnings       []string            `json:"warnings,omitempty"`
+	// AdmissionTruncated records the admitted input's truncation separately
+	// from Truncated: the fit pass below also sets Truncated when the
+	// archive JSON exceeded the recording size limit, and that archive
+	// trimming says nothing about how much of the review input was
+	// admitted. Nil on recordings written before this field existed; those
+	// fall back to Truncated.
+	AdmissionTruncated *bool `json:"admission_truncated,omitempty"`
+	// Chunked records that the admitted input exceeded the single-pass
+	// limits and took the chunked path, so a fallback without stored
+	// coverage knows the input was chunked-scale even when the excerpts
+	// are gone. Its findings, when present, are already in original-file
+	// coordinates.
+	Chunked bool `json:"chunked,omitempty"`
+	// Coverage carries the stored chunk coverage so the recording fallback
+	// reports real numbers after lifecycle eviction. Nil on recordings
+	// written before this field existed (omitempty keeps them loadable).
+	Coverage *openReviewCoverage `json:"coverage,omitempty"`
+	// UnmappableFindings records the indexes into Findings whose line the
+	// chunk remapper could not map to an original-file line (see
+	// ReviewFinding.lineUnmappable, which is unexported and never
+	// serialized with the finding itself). The missed-findings comparison
+	// re-applies the markers from these indexes; empty for recordings
+	// without unmappable findings.
+	UnmappableFindings []int                   `json:"unmappable_findings,omitempty"`
 	ComparatorFetch    openComparatorFetch     `json:"comparator_fetch"`
 	ComparatorComments []openComparatorComment `json:"comparator_comments,omitempty"`
 	SubmittedAt        time.Time               `json:"submitted_at"`
@@ -364,6 +388,16 @@ func fitOpenReviewRecord(record *openReviewRecording) {
 		for len(record.Findings) > 0 && !openReviewRecordFits(*record) {
 			record.Findings = record.Findings[:len(record.Findings)-1]
 		}
+		// The truncation keeps a prefix of the findings, so the surviving
+		// unmappable indexes stay valid; drop the ones past the new end
+		// and any negative index a corrupt recording carried in.
+		kept := record.UnmappableFindings[:0]
+		for _, index := range record.UnmappableFindings {
+			if index >= 0 && index < len(record.Findings) {
+				kept = append(kept, index)
+			}
+		}
+		record.UnmappableFindings = kept
 	} else if !hadBudgetWarning {
 		markOpenRecordingFindingsIntact(record)
 		if !openReviewRecordFits(*record) {
@@ -767,6 +801,43 @@ func (r *openReviewRecorder) enforceQuotaLocked() error {
 
 var errStaleOpenRecordingRun = errors.New("stale open review recording run")
 
+// unmappableFindingIndexes returns the indexes of the findings whose line
+// could not be mapped (ReviewFinding.lineUnmappable). The flag does not
+// survive the recording's JSON round-trip, so the recording stores the
+// indexes and the missed-findings comparison re-applies them.
+func unmappableFindingIndexes(findings []ReviewFinding) []int {
+	indexes := []int{}
+	for i, finding := range findings {
+		if finding.lineUnmappable {
+			indexes = append(indexes, i)
+		}
+	}
+	return indexes
+}
+
+// restoreUnmappableFindingFlags re-applies persisted unmappable-line indexes
+// to restored findings: the flag is unexported and never serialized with the
+// finding, so the lifecycle snapshot carries the affected indexes and the
+// flags are restored at load, keeping the markers through a restart between
+// the completion persistence and the terminal archive write. Out-of-bounds
+// indexes are ignored, so a snapshot recorded before the indexes existed
+// restores unchanged.
+func restoreUnmappableFindingFlags(findings []ReviewFinding, indexes []int) []ReviewFinding {
+	for _, index := range indexes {
+		if index >= 0 && index < len(findings) {
+			findings[index].lineUnmappable = true
+		}
+	}
+	return findings
+}
+
+// setRecordingFindings replaces a recording's findings and recomputes the
+// unmappable-line indexes from the in-memory flags.
+func setRecordingFindings(record *openReviewRecording, findings []ReviewFinding) {
+	record.Findings = cloneFindings(findings)
+	record.UnmappableFindings = unmappableFindingIndexes(record.Findings)
+}
+
 func newOpenReviewRecording(jobID string, admissionID uint64, now time.Time) openReviewRecording {
 	return openReviewRecording{Version: openRecordingVersion, JobID: jobID, AdmissionID: admissionID, Findings: []ReviewFinding{}, ComparatorComments: []openComparatorComment{}, ComparatorFetch: openComparatorFetch{Status: comparatorFetchPending}, SubmittedAt: now.UTC()}
 }
@@ -1111,6 +1182,9 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Contents = cloneContentsValue(input.contents)
 		record.FilesReviewed = len(input.contents)
 		record.Truncated = input.truncated
+		admissionTruncated := input.truncated
+		record.AdmissionTruncated = &admissionTruncated
+		record.Chunked = !isSinglePassContents(input.contents)
 		record.Warnings = append([]string(nil), input.warnings...)
 		if budgetTrimmed {
 			markOpenRecordingBudgetTrimmed(record)
@@ -1126,12 +1200,17 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 				markOpenRecordingFindingsTruncated(record)
 				removeOpenRecordingWarning(record, openRecordingFindingsIntactWarning)
 			}
+			// The saved run's terminal state, findings, and stored
+			// coverage are kept: a fast worker can finish a chunked
+			// job before the handler's submission snapshot lands, and
+			// the submit-time input never carries worker coverage.
 			return nil
 		}
+		record.Coverage = cloneOpenReviewCoverage(input.coverage)
 		record.Status = result.Status
 		record.ModelStatus = result.ModelStatus
 		record.Model = result.Model
-		record.Findings = cloneFindings(result.Findings)
+		setRecordingFindings(record, result.Findings)
 		// The replacement findings are intact unless the fit pass trims
 		// them (which adds its own marker). Without this, a fitting
 		// replacement after a budget trim would read as unknown. The
@@ -1205,6 +1284,25 @@ func (r *openReviewRecorder) admissionReplaced(job ReviewJob) bool {
 	return ok && current.admissionID != job.admissionID
 }
 
+// sameFindingsIgnoringUnmappable reports whether the recovered findings are
+// value-identical to the saved ones. The unexported lineUnmappable flag is
+// ignored: it is derived provenance that never survives the recording's
+// JSON round trip, so an archive copy recovered by a comparator retry
+// differs from the saved findings in the flag alone.
+func sameFindingsIgnoringUnmappable(saved, recovered []ReviewFinding) bool {
+	if len(saved) != len(recovered) {
+		return false
+	}
+	for i := range saved {
+		left, right := saved[i], recovered[i]
+		left.lineUnmappable, right.lineUnmappable = false, false
+		if left != right {
+			return false
+		}
+	}
+	return true
+}
+
 func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result ReviewResult, completedAt time.Time) {
 	if record.AdmissionID == 0 {
 		record.AdmissionID = job.admissionID
@@ -1226,16 +1324,23 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 	// findings as intact. Only fresh findings get their marker
 	// recomputed (the fit pass adds the truncated marker back if it has
 	// to shorten them).
-	archivedFindings := len(record.Findings) == len(result.Findings)
+	archivedFindings := sameFindingsIgnoringUnmappable(record.Findings, result.Findings)
+	savedUnmappable := append([]int(nil), record.UnmappableFindings...)
+	setRecordingFindings(record, result.Findings)
 	if archivedFindings {
-		for i := range record.Findings {
-			if record.Findings[i] != result.Findings[i] {
-				archivedFindings = false
-				break
+		// The retry re-stores the saved findings verbatim, but the
+		// archive round trip lost the in-memory lineUnmappable flags
+		// the recomputation above reads, so it cleared every saved
+		// marker. Keep the saved indexes — they describe this exact
+		// findings list — filtered to the list's bounds.
+		kept := record.UnmappableFindings[:0]
+		for _, index := range savedUnmappable {
+			if index >= 0 && index < len(record.Findings) {
+				kept = append(kept, index)
 			}
 		}
+		record.UnmappableFindings = kept
 	}
-	record.Findings = cloneFindings(result.Findings)
 	if !archivedFindings {
 		removeOpenRecordingWarning(record, openRecordingFindingsTruncatedWarning)
 		for _, warning := range record.Warnings {
@@ -1248,6 +1353,9 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 	if len(job.Contents) > 0 {
 		record.Contents = cloneContentsValue(job.Contents)
 		record.FilesReviewed = len(job.Contents)
+		if !isSinglePassContents(job.Contents) {
+			record.Chunked = true
+		}
 	}
 	if record.CompletedAt == nil {
 		completed := completedAt.UTC()
@@ -1465,7 +1573,11 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		mergeRecordingJob(record, job, result, completedAt)
 		if admitted != nil {
 			record.Truncated = admitted.Truncated
+			admissionTruncated := admitted.Truncated
+			record.AdmissionTruncated = &admissionTruncated
+			record.Chunked = record.Chunked || admitted.Oversized
 			record.Warnings = append([]string(nil), admitted.Warnings...)
+			record.Coverage = cloneOpenReviewCoverage(admitted.Coverage)
 		} else if legacyAdmission {
 			record.Truncated = legacyTruncated
 			record.Warnings = legacyWarnings

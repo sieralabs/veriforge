@@ -26,6 +26,22 @@ import (
 // construction instead of by text comparison, and it works even when two
 // chunks describe the same defect with different titles.
 //
+// LineMap, when non-nil, holds the exact prompt numbering of the segment:
+// entry k is the 1-based physical (LF-counted) line, relative to the
+// segment, whose first character carries splitlines line k+1. The Python
+// adapter numbers the prompt with str.splitlines, which also breaks on \f,
+// \v, \x1c-\x1e, \x85, U+2028 and U+2029, while the chunker counts only LF
+// lines — without the map, model line numbers run ahead of the physical
+// lines and the primary-range filter misplaces or drops findings. Spans
+// built by chunkSpansFor always carry the map.
+type chunkSpanRef struct {
+	Path             string
+	ContentStartLine int
+	StartLine        int
+	EndLine          int
+	LineMap          []int
+}
+
 // Documented edge rules (both chosen to never silently lose a reviewer
 // finding, which is the safer default for a review product: a misplaced
 // finding can be re-triaged downstream, a dropped one is gone):
@@ -62,12 +78,6 @@ import (
 // elsewhere in this service), and Complete is true whenever no chunk
 // failed, including the vacuous empty-input case where nothing could have
 // failed.
-type chunkSpanRef struct {
-	Path             string
-	ContentStartLine int
-	StartLine        int
-	EndLine          int
-}
 
 // chunkResult is the raw outcome of reviewing one chunk of a large diff.
 // Index identifies the chunk within the split; Failed/Failure mark a chunk
@@ -164,10 +174,16 @@ func aggregateChunkResults(results []chunkResult) ([]ReviewFinding, chunkCoverag
 
 // remapChunkFinding translates one finding's chunk-content line to an
 // original file line and decides whether the finding survives the
-// primary-range rule. It reports false only for findings dropped because
-// their remapped line lies outside every matched span's primary range;
-// findings with no usable line and findings for unknown files are kept
-// verbatim, as documented on aggregateChunkResults.
+// primary-range rule. The chunk-content line is a Python splitlines number
+// (see chunkSpanRef.LineMap), so it is translated against the segment's
+// line map before the range filter; without a map the old arithmetic
+// applies. It reports false only for findings dropped because their
+// remapped line lies outside every matched span's primary range; findings
+// with no usable line and findings for unknown files are kept verbatim, as
+// documented on aggregateChunkResults. A model line past the segment's
+// physical lines (the phantom empty tail line _numbered appends when the
+// segment ends with a separator) has no physical line: the finding is kept
+// with its line marked unmappable instead of being dropped or misplaced.
 func remapChunkFinding(finding ReviewFinding, spans []chunkSpanRef) (ReviewFinding, bool) {
 	if finding.Line <= 0 {
 		return finding, true
@@ -177,7 +193,17 @@ func remapChunkFinding(finding ReviewFinding, spans []chunkSpanRef) (ReviewFindi
 			continue
 		}
 		remapped := finding
-		remapped.Line = span.ContentStartLine + finding.Line - 1
+		if span.LineMap != nil {
+			index := finding.Line - 1
+			if index >= len(span.LineMap) {
+				remapped.Line = 0
+				remapped.lineUnmappable = true
+				return remapped, true
+			}
+			remapped.Line = span.ContentStartLine + span.LineMap[index] - 1
+		} else {
+			remapped.Line = span.ContentStartLine + finding.Line - 1
+		}
 		if remapped.Line < span.StartLine || remapped.Line > span.EndLine {
 			return ReviewFinding{}, false
 		}

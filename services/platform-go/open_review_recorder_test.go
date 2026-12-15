@@ -3283,3 +3283,355 @@ func TestProbeScopeDecodesFieldsIndependently(t *testing.T) {
 		t.Fatalf("probeScope pull_request = %v, want nil for malformed field", *pullRequest)
 	}
 }
+
+// --- Regression: chunked recordings satisfy the published schema ---
+
+func TestOpenReviewRecordingCoverageMatchesPublishedSchema(t *testing.T) {
+	schemaPath := filepath.Join("..", "..", "contracts", "open-review-recording.schema.json")
+	schemaBytes, err := os.ReadFile(schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Properties map[string]struct {
+			Required             []string                   `json:"required"`
+			Properties           map[string]json.RawMessage `json:"properties"`
+			AdditionalProperties *bool                      `json:"additionalProperties"`
+		} `json:"properties"`
+		AdditionalProperties *bool `json:"additionalProperties"`
+	}
+	if err := json.Unmarshal(schemaBytes, &schema); err != nil {
+		t.Fatal(err)
+	}
+	coverageSchema, declared := schema.Properties["coverage"]
+	if !declared {
+		t.Fatal("recording schema does not declare an optional coverage object")
+	}
+	for _, field := range []string{"chunks_total", "chunks_reviewed", "chunks_failed", "files_total", "files_reviewed", "complete", "failed_chunks"} {
+		if _, ok := coverageSchema.Properties[field]; !ok {
+			t.Fatalf("recording coverage schema does not declare %q", field)
+		}
+	}
+	var failedChunks struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(coverageSchema.Properties["failed_chunks"], &failedChunks); err != nil || failedChunks.Type != "array" {
+		t.Fatalf("failed_chunks must be typed as an array: type=%q err=%v", failedChunks.Type, err)
+	}
+	if coverageSchema.AdditionalProperties == nil || *coverageSchema.AdditionalProperties {
+		t.Fatal("coverage object must set additionalProperties to false")
+	}
+
+	// A recording with complete chunk coverage serializes only declared
+	// keys, and failed_chunks serializes as [] — a clone or a nil list must
+	// never turn it into null, which validating clients reject.
+	recording := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "0123456789abcdef0123456789abcdef01234567", Mode: "review",
+		Findings: []ReviewFinding{}, FilesReviewed: 1, Truncated: false,
+		Coverage:        &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 3, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	body, err := json.Marshal(recording)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire map[string]json.RawMessage
+	if err := json.Unmarshal(body, &wire); err != nil {
+		t.Fatal(err)
+	}
+	for key := range wire {
+		if _, declared := schema.Properties[key]; !declared {
+			t.Fatalf("serialized recording emitted key %q that the published schema does not declare; validating clients reject the whole recording", key)
+		}
+	}
+	if !strings.Contains(string(body), `"failed_chunks":[]`) {
+		t.Fatalf("failed_chunks did not serialize as []: %s", body)
+	}
+
+	// The clone preserves an empty non-nil list instead of collapsing it to
+	// a nil that marshals as null.
+	cloned := cloneOpenReviewCoverage(recording.Coverage)
+	if cloned.FailedChunks == nil {
+		t.Fatal("clone turned an empty failed_chunks into nil")
+	}
+	clonedBody, err := json.Marshal(cloned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(clonedBody), `"failed_chunks":[]`) {
+		t.Fatalf("cloned coverage serialized failed_chunks as null: %s", clonedBody)
+	}
+}
+
+// --- Regression: archive trimming is not admission truncation ---
+
+func TestArchiveTrimmingDoesNotFlipCoverageComplete(t *testing.T) {
+	// A fully reviewed chunked job whose recording JSON exceeds the archive
+	// size limit: the fit pass drops the excerpts and sets the recording's
+	// Truncated flag. That archive trimming says nothing about how much of
+	// the input was admitted, so the coverage fallback must keep the stored
+	// complete verdict; only admission truncation may flip it.
+	recordings := t.TempDir()
+	recorder, err := newOpenReviewRecorder(recordings, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coverage := &openReviewCoverage{ChunksTotal: 4, ChunksReviewed: 4, FilesTotal: 2, FilesReviewed: 2, Complete: true, FailedChunks: []int{}}
+	jobID := "open-0123456789abcdef01234570"
+	job := ReviewJob{
+		JobID: jobID, Repository: "external/diff", CommitSHA: "diff-0001", Mode: "review", admissionID: 5,
+		Contents: []ReviewContentItem{
+			{Path: "a.txt", Content: strings.Repeat("x", 2100000)},
+			{Path: "b.txt", Content: strings.Repeat("y", 2100000)},
+		},
+		openInput: &openReviewJobMetadata{Truncated: false, Coverage: cloneOpenReviewCoverage(coverage), Oversized: true},
+	}
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: jobID, Status: StateCompleted, Findings: []ReviewFinding{}}, 0)
+	saved, exists, err := recorder.snapshot(jobID)
+	if err != nil || !exists {
+		t.Fatalf("recording snapshot missing: exists=%v err=%v", exists, err)
+	}
+	// The archive was trimmed (the excerpts were dropped to fit), but the
+	// admission was not.
+	if !saved.Truncated {
+		t.Fatal("archive trim did not set the recording truncated flag; fixture premise broken")
+	}
+	if saved.AdmissionTruncated == nil || *saved.AdmissionTruncated {
+		t.Fatalf("admission truncation not recorded separately: %+v", saved.AdmissionTruncated)
+	}
+	input := openInputFromRecording(saved)
+	if input.truncated {
+		t.Fatal("archive trimming leaked into the input truncation")
+	}
+	response := openResponseFor(input, openResultFromRecording(saved), openRateStatus{})
+	if response.Coverage == nil || !response.Coverage.Complete {
+		t.Fatalf("archive-trimmed but fully reviewed coverage = %#v; want complete", response.Coverage)
+	}
+
+	// An admission-truncated input keeps flipping the coverage to
+	// incomplete: the flag separation must not weaken that.
+	admissionTruncated := *job.openInput
+	admissionTruncated.Truncated = true
+	job2 := job
+	job2.JobID = "open-0123456789abcdef01234571"
+	job2.openInput = &admissionTruncated
+	recorder.recordTerminalAttempt(job2, ReviewResult{JobID: job2.JobID, Status: StateCompleted, Findings: []ReviewFinding{}}, 0)
+	saved2, exists, err := recorder.snapshot(job2.JobID)
+	if err != nil || !exists {
+		t.Fatalf("second recording snapshot missing: exists=%v err=%v", exists, err)
+	}
+	input2 := openInputFromRecording(saved2)
+	if !input2.truncated {
+		t.Fatal("admission truncation was lost")
+	}
+	response2 := openResponseFor(input2, openResultFromRecording(saved2), openRateStatus{})
+	if response2.Coverage == nil || response2.Coverage.Complete {
+		t.Fatalf("admission-truncated coverage = %#v; want incomplete", response2.Coverage)
+	}
+}
+
+// --- Regression: no coverage evidence, no complete claim ---
+
+func TestOversizedInputWithoutCoverageNeverReportsComplete(t *testing.T) {
+	// An oversized (chunked-scale) admitted input with no stored coverage —
+	// the state after a rollback dropped the coverage-bearing state — must
+	// not report complete coverage from the completed status alone.
+	contents := []ReviewContentItem{{Path: "big.txt", Content: strings.Repeat(strings.Repeat("x", 9993)+"\n", 169)}}
+	if isSinglePassContents(contents) {
+		t.Fatal("fixture must be chunked-scale")
+	}
+	input := openReviewInput{repository: "external/diff", commitSHA: "diff-0001", mode: "review", contents: contents}
+	completed := ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted}
+	coverage := openCoverageFor(input, completed)
+	if coverage == nil || coverage.Complete {
+		t.Fatalf("oversized input without coverage reported complete: %#v", coverage)
+	}
+	if coverage.ChunksReviewed != 0 || coverage.FilesReviewed != 0 {
+		t.Fatalf("coverage without evidence claims reviewed work: %#v", coverage)
+	}
+
+	// Surviving coverage still wins over the fallback.
+	withCoverage := input
+	withCoverage.coverage = &openReviewCoverage{ChunksTotal: 21, ChunksReviewed: 21, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	if coverage := openCoverageFor(withCoverage, completed); !coverage.Complete {
+		t.Fatalf("surviving coverage lost: %#v", coverage)
+	}
+
+	// The recording fallback carries the same rule: a chunked-scale
+	// recording without coverage never reports complete, and its surviving
+	// coverage is preferred over a lifecycle fallback that lost it.
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+		Repository: "external/diff", CommitSHA: "diff-0001", Mode: "review",
+		FilesReviewed: 2, Chunked: true,
+	}
+	recInput := openInputFromRecording(record)
+	if !recInput.oversized {
+		t.Fatal("chunked recording did not mark the input oversized")
+	}
+	if coverage := openCoverageFor(recInput, openResultFromRecording(record)); coverage == nil || coverage.Complete {
+		t.Fatalf("chunked-scale recording without coverage reported complete: %#v", coverage)
+	}
+	lost := openReviewInput{repository: "external/diff", contents: []ReviewContentItem{}}
+	applyRecordingCoverageFallback(&lost, openReviewRecording{Coverage: cloneOpenReviewCoverage(withCoverage.coverage)})
+	if lost.coverage == nil || !lost.coverage.Complete {
+		t.Fatalf("recording coverage not preferred over the lifecycle fallback: %#v", lost.coverage)
+	}
+	// An existing coverage is never replaced.
+	kept := openReviewInput{coverage: cloneOpenReviewCoverage(withCoverage.coverage)}
+	applyRecordingCoverageFallback(&kept, openReviewRecording{})
+	if kept.coverage == nil {
+		t.Fatal("existing coverage was replaced by the fallback")
+	}
+}
+
+func TestMergeRecordingJobComparatorRetryKeepsSavedUnmappableMarkers(t *testing.T) {
+	// A comparator retry recovers the findings from the archive: identical
+	// values, but the JSON round trip lost the unexported lineUnmappable
+	// flags. Re-storing them must not clear the recording's saved
+	// unmappable-line indexes with an empty recomputation.
+	findings := []ReviewFinding{
+		{Severity: "high", File: "main.go", Line: 3, Title: "checked", Validated: true},
+		{Severity: "low", File: "main.go", Line: 0, Title: "unchecked error ignored", Validated: true, lineUnmappable: true},
+		{Severity: "low", File: "other.go", Line: 2, Title: "kept", Validated: true},
+	}
+	var record openReviewRecording
+	record.Chunked = true
+	setRecordingFindings(&record, findings)
+	if len(record.UnmappableFindings) != 1 || record.UnmappableFindings[0] != 1 {
+		t.Fatalf("unmappable indexes = %v; want [1]", record.UnmappableFindings)
+	}
+	encoded, err := json.Marshal(findings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var archived []ReviewFinding
+	if err := json.Unmarshal(encoded, &archived); err != nil {
+		t.Fatal(err)
+	}
+	job := ReviewJob{JobID: "retry-job"}
+	completedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	mergeRecordingJob(&record, job, ReviewResult{JobID: "retry-job", Status: StateCompleted, ModelStatus: "reviewed", Findings: archived}, completedAt)
+	if len(record.UnmappableFindings) != 1 || record.UnmappableFindings[0] != 1 {
+		t.Fatalf("comparator retry cleared the saved unmappable indexes: %v; want [1]", record.UnmappableFindings)
+	}
+	restored := recordedFindingsForComparison(record)
+	if !restored[1].lineUnmappable {
+		t.Fatal("restored index no longer flags the unmappable finding")
+	}
+	// Fresh findings (different values) still get their markers recomputed
+	// from the in-memory flags instead of inheriting the saved indexes.
+	fresh := append([]ReviewFinding(nil), archived...)
+	fresh = append(fresh, ReviewFinding{Severity: "low", File: "new.go", Line: 0, Title: "new", Validated: true, lineUnmappable: true})
+	mergeRecordingJob(&record, job, ReviewResult{JobID: "retry-job", Status: StateCompleted, ModelStatus: "reviewed", Findings: fresh}, completedAt)
+	if len(record.UnmappableFindings) != 1 || record.UnmappableFindings[0] != 3 {
+		t.Fatalf("fresh findings recomputed unmappable indexes = %v; want [3]", record.UnmappableFindings)
+	}
+}
+
+func TestFitOpenReviewRecordDropsNegativeUnmappableIndexes(t *testing.T) {
+	// A corrupt or hand-written recording can carry a negative unmappable
+	// index; the budget trim drops it together with the out-of-range ones
+	// instead of keeping it as a valid index into Findings.
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	big := newOpenReviewRecording("fit-negative-unmappable", 1, now)
+	big.Status = StateCompleted
+	big.Repository = "o/r"
+	big.CommitSHA = strings.Repeat("a", 40)
+	bigFindings := make([]ReviewFinding, 0, 40000)
+	for i := 0; i < 40000; i++ {
+		bigFindings = append(bigFindings, ReviewFinding{Severity: "high", File: fmt.Sprintf("file-%06d.go", i), Line: i + 1, Title: "t", Evidence: strings.Repeat("e", 40)})
+	}
+	setRecordingFindings(&big, bigFindings)
+	big.UnmappableFindings = append(big.UnmappableFindings, -1, len(bigFindings))
+	if openReviewRecordFits(big) {
+		t.Fatal("fixture premise broken: the oversized recording fits its budget")
+	}
+	fitOpenReviewRecord(&big)
+	if len(big.Findings) == len(bigFindings) {
+		t.Fatal("fixture premise broken: no finding was dropped")
+	}
+	for _, index := range big.UnmappableFindings {
+		if index < 0 || index >= len(big.Findings) {
+			t.Fatalf("surviving unmappable index %d is outside the %d kept findings", index, len(big.Findings))
+		}
+	}
+}
+
+// --- Regression: unmappable-line markers survive the recording round trip ---
+
+func TestRecordingFindingsRoundTripKeepsUnmappableMarkers(t *testing.T) {
+	// ReviewFinding.lineUnmappable is unexported and never serialized with
+	// the finding, so the recording stores the affected indexes:
+	// setRecordingFindings derives them from the in-memory flags, and the
+	// missed-findings comparison re-applies them from the indexes.
+	findings := []ReviewFinding{
+		{Severity: "high", File: "main.go", Line: 3, Title: "checked", Validated: true},
+		{Severity: "low", File: "main.go", Line: 0, Title: "unchecked error ignored", Validated: true, lineUnmappable: true},
+		{Severity: "low", File: "other.go", Line: 2, Title: "kept", Validated: true},
+	}
+	var record openReviewRecording
+	record.Chunked = true
+	setRecordingFindings(&record, findings)
+	if len(record.UnmappableFindings) != 1 || record.UnmappableFindings[0] != 1 {
+		t.Fatalf("unmappable indexes = %v; want [1]", record.UnmappableFindings)
+	}
+	// The JSON round trip loses the unexported flag; reading the recording
+	// back must re-apply it from the stored indexes alone.
+	encoded, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reloaded openReviewRecording
+	if err := json.Unmarshal(encoded, &reloaded); err != nil {
+		t.Fatal(err)
+	}
+	restored := recordedFindingsForComparison(reloaded)
+	if !restored[1].lineUnmappable {
+		t.Fatal("unmappable marker was not restored from the recording indexes")
+	}
+	if restored[0].lineUnmappable || restored[2].lineUnmappable {
+		t.Fatal("mappable findings must not be marked unmappable")
+	}
+
+	// A budget trim keeps a prefix of the findings, so the surviving
+	// indexes stay valid and the ones past the new end are dropped.
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	big := newOpenReviewRecording("fit-unmappable", 1, now)
+	big.Status = StateCompleted
+	big.Repository = "o/r"
+	big.CommitSHA = strings.Repeat("a", 40)
+	bigFindings := make([]ReviewFinding, 0, 40000)
+	for i := 0; i < 40000; i++ {
+		bigFindings = append(bigFindings, ReviewFinding{Severity: "high", File: fmt.Sprintf("file-%06d.go", i), Line: i + 1, Title: "t", Evidence: strings.Repeat("e", 40)})
+	}
+	bigFindings[0].lineUnmappable = true
+	bigFindings[100].lineUnmappable = true
+	bigFindings[39999].lineUnmappable = true
+	setRecordingFindings(&big, bigFindings)
+	if openReviewRecordFits(big) {
+		t.Fatal("fixture premise broken: the oversized recording fits its budget")
+	}
+	fitOpenReviewRecord(&big)
+	if len(big.Findings) == len(bigFindings) {
+		t.Fatal("fixture premise broken: no finding was dropped")
+	}
+	seen := map[int]bool{}
+	for _, index := range big.UnmappableFindings {
+		if index < 0 || index >= len(big.Findings) {
+			t.Fatalf("surviving unmappable index %d points past the %d kept findings", index, len(big.Findings))
+		}
+		seen[index] = true
+	}
+	if len(big.Findings) > 100 {
+		if !seen[0] || !seen[100] {
+			t.Fatalf("surviving unmappable indexes = %v; want 0 and 100 kept", big.UnmappableFindings)
+		}
+	}
+	for _, index := range []int{0, 100, 39999} {
+		if index < len(big.Findings) && !big.Findings[index].lineUnmappable {
+			t.Fatalf("kept finding %d lost its in-memory unmappable flag", index)
+		}
+	}
+}

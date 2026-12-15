@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // workerFindingsFor returns the standard success fixture echoing the
@@ -63,9 +64,16 @@ func TestValidateReviewJobContentsLimits(t *testing.T) {
 	}
 
 	oversized := base()
-	oversized.Contents = []ReviewContentItem{{Path: "main.go", Content: strings.Repeat("x", maxReviewContentChars+1)}}
+	oversized.Contents = []ReviewContentItem{{Path: "main.go", Content: strings.Repeat("x", maxChunkedReviewTotalContentChars+1)}}
 	if err := validateReviewJob(oversized); err == nil {
-		t.Fatal("content over 50000 chars must be rejected")
+		t.Fatal("content over 2000000 chars must be rejected")
+	}
+	// A single file between the single-pass per-item cap and the chunked
+	// per-item cap is now valid: the worker splits it into chunks.
+	chunked := base()
+	chunked.Contents = []ReviewContentItem{{Path: "main.go", Content: strings.Repeat("x", maxReviewContentChars+1)}}
+	if err := validateReviewJob(chunked); err != nil {
+		t.Fatalf("content over 50000 chars must stay valid under the chunked caps: %v", err)
 	}
 
 	longPath := base()
@@ -118,7 +126,7 @@ func TestReviewRouteRejectsInvalidContents(t *testing.T) {
 	}{
 		{"too_many_items", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[` +
 			strings.Repeat(`{"path":"a.go","content":"x"},`, maxReviewContents) + `{"path":"a.go","content":"x"}]}`},
-		{"oversized_content", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":"` + strings.Repeat("x", maxReviewContentChars+1) + `"}]}`},
+		{"oversized_content", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":"` + strings.Repeat("x", maxChunkedReviewTotalContentChars+1) + `"}]}`},
 		{"empty_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"","content":"x"}]}`},
 		{"long_path", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"` + strings.Repeat("a", maxReviewContentPathChars+1) + `","content":"x"}]}`},
 		{"unknown_content_field", `{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"a.go","content":"x","extra":1}]}`},
@@ -652,47 +660,84 @@ func TestValidateReviewJobAggregateContentLimit(t *testing.T) {
 	base := func() ReviewJob {
 		return ReviewJob{JobID: "job-agg", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
 	}
-	// Just above the shared 100,000-character aggregate budget: three files
-	// of 34,000 characters each pass every per-file limit but must be
-	// rejected at admission, otherwise the AI adapter rejects them before
-	// analysis and the review silently completes with no findings.
+	// Just above the chunked 2,000,000-character aggregate budget: 20
+	// files of 105,000 characters each pass every per-file limit but must
+	// be rejected at admission, otherwise accepted jobs could plan far
+	// more chunks than the worker will ever review.
 	above := base()
-	for _, path := range []string{"a.go", "b.go", "c.go"} {
-		above.Contents = append(above.Contents, ReviewContentItem{Path: path, Content: strings.Repeat("x", 34000)})
+	for i := 0; i < maxReviewContents; i++ {
+		above.Contents = append(above.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", 105000)})
 	}
 	if err := validateReviewJob(above); err == nil {
-		t.Fatal("contents totaling 102000 chars must be rejected at admission")
+		t.Fatal("contents totaling 2100000 chars must be rejected at admission")
 	}
 
-	// Exactly at the budget stays valid.
+	// Exactly at the chunked total cap stays valid when the split stays
+	// within the chunk cap: each file is a 50,000-character line plus a
+	// 49,999-character line, so the chunker produces exactly two segments
+	// per file and 20 chunks of at most 100k characters for the 20 files.
 	atLimit := base()
-	for _, path := range []string{"a.go", "b.go", "c.go", "d.go"} {
-		atLimit.Contents = append(atLimit.Contents, ReviewContentItem{Path: path, Content: strings.Repeat("x", 25000)})
+	for i := 0; i < maxReviewContents; i++ {
+		atLimit.Contents = append(atLimit.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxReviewContentChars) + "\n" + strings.Repeat("x", maxReviewContentChars-1)})
+	}
+	if total := func() int {
+		sum := 0
+		for _, item := range atLimit.Contents {
+			sum += len([]rune(item.Content))
+		}
+		return sum
+	}(); total != maxChunkedReviewTotalContentChars {
+		t.Fatalf("test fixture totals %d chars; want exactly %d", total, maxChunkedReviewTotalContentChars)
 	}
 	if err := validateReviewJob(atLimit); err != nil {
-		t.Fatalf("contents totaling exactly 100000 chars must stay valid: %v", err)
+		t.Fatalf("contents totaling exactly 2000000 chars must stay valid: %v", err)
+	}
+	if plan := len(planJobChunks(atLimit.Contents)); plan != maxChunkedReviewChunks {
+		t.Fatalf("at-limit fixture plans %d chunks; want exactly %d", plan, maxChunkedReviewChunks)
 	}
 
-	// One character over the budget is rejected.
+	// One character over the chunked total is rejected.
 	justOver := base()
-	justOver.Contents = []ReviewContentItem{
-		{Path: "a.go", Content: strings.Repeat("x", 50000)},
-		{Path: "b.go", Content: strings.Repeat("x", 50000)},
-		{Path: "c.go", Content: "x"},
+	for i := 0; i < maxReviewContents; i++ {
+		justOver.Contents = append(justOver.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", 100001)})
 	}
 	if err := validateReviewJob(justOver); err == nil {
-		t.Fatal("contents totaling 100001 chars must be rejected")
+		t.Fatal("contents totaling 2000020 chars must be rejected")
+	}
+
+	// A total within the chunked cap but a chunk plan over the chunk cap
+	// is rejected too: overlap context counts against chunk budgets, so
+	// multi-line files waste plan capacity and 20 such files cannot fit
+	// into 20 chunks.
+	overPlan := base()
+	for i := 0; i < maxReviewContents; i++ {
+		overPlan.Contents = append(overPlan.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat(strings.Repeat("x", 9900)+"\n", 10)})
+	}
+	if total := func() int {
+		sum := 0
+		for _, item := range overPlan.Contents {
+			sum += len([]rune(item.Content))
+		}
+		return sum
+	}(); total > maxChunkedReviewTotalContentChars {
+		t.Fatalf("plan fixture totals %d chars; must stay within %d", total, maxChunkedReviewTotalContentChars)
+	}
+	if plan := len(planJobChunks(overPlan.Contents)); plan <= maxChunkedReviewChunks {
+		t.Fatalf("plan fixture plans only %d chunks; want more than %d", plan, maxChunkedReviewChunks)
+	}
+	if err := validateReviewJob(overPlan); err == nil {
+		t.Fatal("contents whose chunk plan exceeds the chunk count cap must be rejected")
 	}
 }
 
 func TestReviewRouteRejectsAggregateOverLimit(t *testing.T) {
 	var sb strings.Builder
 	sb.WriteString(`{"job_id":"job-agg","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[`)
-	for i, path := range []string{"a.go", "b.go", "c.go"} {
+	for i := 0; i < maxReviewContents; i++ {
 		if i > 0 {
 			sb.WriteString(",")
 		}
-		sb.WriteString(`{"path":"` + path + `","content":"` + strings.Repeat("x", 34000) + `"}`)
+		sb.WriteString(`{"path":"f` + strconv.Itoa(i) + `.go","content":"` + strings.Repeat("x", 105000) + `"}`)
 	}
 	sb.WriteString(`]}`)
 	req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(sb.String()))
@@ -1511,5 +1556,124 @@ func TestNormalizeModelNameCountsRunes(t *testing.T) {
 	}
 	if got := normalizeModelName(model + "x"); got != "" {
 		t.Fatalf("129-rune unicode model was accepted: %q", got)
+	}
+}
+
+// --- Finding: admission validates the masked chunk plan ---
+
+// maskedPlanOverChunkCapFixture builds 20 files whose raw plan and raw total
+// stay within every cap (one ~50,000-rune piece per file, two files packed per
+// 100,000-rune chunk) while masking expands every file past both masked caps:
+// the triple-quoted value a\nb\n masks to a marker four runes longer, pushing
+// each file to 100,004 runes, the masked plan to 30 chunks and the masked
+// total past the 2,000,000-rune cap, while the raw plan stays on the 20-chunk
+// cap and the raw total within the 2,000,000-rune cap, so admission over the
+// raw input would accept what the worker's masked plan violates.
+func maskedPlanOverChunkCapFixture() ReviewJob {
+	contents := make([]ReviewContentItem, 0, maxReviewContents)
+	for i := 0; i < maxReviewContents; i++ {
+		contents = append(contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxReviewContentChars+49973) + "\npassword = \"\"\"a\nb\n\"\"\"\n"})
+	}
+	return ReviewJob{JobID: "job-masked-plan", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: contents}
+}
+
+func TestValidateReviewJobRejectsMaskedContentsOverChunkedCaps(t *testing.T) {
+	// The worker masks multiline credentials BEFORE the chunk split
+	// (maskedReviewContents), and the [REDACTED] markers can be longer than
+	// the secrets they replace, so the admission checks must run on the
+	// masked contents: a job over the raw caps would be admitted and then
+	// partially reviewed, the worker recording the chunks it never
+	// dispatched as failed. The fixture keeps the raw plan and raw total
+	// within every cap while masking pushes the masked total past the
+	// chunked cap, so the old admission accepted it. Masking is idempotent,
+	// so masking the dispatched contents again changes nothing, and the raw
+	// contents are never mutated, stored, or logged.
+	raw := maskedPlanOverChunkCapFixture()
+	// The raw caps all hold: the old admission (which checked the raw
+	// contents) accepted this job.
+	rawTotal := 0
+	for _, item := range raw.Contents {
+		rawTotal += utf8.RuneCountInString(item.Content)
+		if runes := utf8.RuneCountInString(item.Content); runes > maxChunkedReviewTotalContentChars {
+			t.Fatalf("file %q holds %d runes; must stay within %d", item.Path, runes, maxChunkedReviewTotalContentChars)
+		}
+	}
+	if rawTotal > maxChunkedReviewTotalContentChars {
+		t.Fatalf("raw fixture totals %d runes; must stay within %d", rawTotal, maxChunkedReviewTotalContentChars)
+	}
+	if plan := len(planJobChunks(raw.Contents)); plan > maxChunkedReviewChunks {
+		t.Fatalf("raw fixture plans %d chunks; want at most %d", plan, maxChunkedReviewChunks)
+	}
+	masked := maskedReviewContents(raw.Contents)
+	maskedTotal := 0
+	for i, item := range masked {
+		if !strings.Contains(item.Content, "[REDACTED]") || strings.Contains(item.Content, "b\n") {
+			t.Fatalf("file %d was not masked in place: %q", i, item.Content)
+		}
+		maskedTotal += utf8.RuneCountInString(item.Content)
+	}
+	if maskedTotal <= maxChunkedReviewTotalContentChars {
+		t.Fatalf("masked fixture totals %d runes; must exceed %d", maskedTotal, maxChunkedReviewTotalContentChars)
+	}
+	if err := validateReviewJob(raw); err == nil {
+		t.Fatal("a job whose masked contents exceed the chunked caps must be rejected at admission")
+	}
+	// The admission plan must be the dispatched plan: enforcing the masked
+	// bounds at admission leaves nothing for the worker to fail after.
+	if err := validateReviewJob(ReviewJob{JobID: raw.JobID, Repository: raw.Repository, CommitSHA: raw.CommitSHA, Mode: raw.Mode, Contents: maskedReviewContents(raw.Contents)}); err == nil {
+		t.Fatal("admission accepted the masked contents the worker dispatches")
+	}
+	if plan := len(planJobChunks(maskedReviewContents(masked))); plan != len(planJobChunks(masked)) {
+		t.Fatal("re-masking the masked contents replanned the chunks")
+	}
+	if got := len(raw.Contents); got != maxReviewContents {
+		t.Fatalf("raw contents = %d items; want %d (admission must not mutate the job)", got, maxReviewContents)
+	}
+}
+
+func TestStoreRecordCoverageMarksTruncatedAdmissionIncomplete(t *testing.T) {
+	coverage := &openReviewCoverage{ChunksTotal: 4, ChunksReviewed: 4, ChunksFailed: 0, FilesTotal: 2, FilesReviewed: 2, Complete: true, FailedChunks: []int{}}
+	truncated := &reviewRecord{openInput: &openReviewJobMetadata{Truncated: true}}
+	storeRecordCoverage(truncated, coverage)
+	if truncated.openInput.Coverage == nil || truncated.openInput.Coverage.Complete {
+		t.Fatalf("truncated admission stored complete coverage: %#v", truncated.openInput.Coverage)
+	}
+	if truncated.openInput.Coverage.ChunksReviewed != 4 || truncated.openInput.Coverage.FilesReviewed != 2 {
+		t.Fatalf("truncation dropped the coverage numbers: %#v", truncated.openInput.Coverage)
+	}
+	complete := &reviewRecord{openInput: &openReviewJobMetadata{}}
+	storeRecordCoverage(complete, coverage)
+	if complete.openInput.Coverage == nil || !complete.openInput.Coverage.Complete {
+		t.Fatalf("untruncated admission lost complete coverage: %#v", complete.openInput.Coverage)
+	}
+	holder := &reviewRecord{}
+	storeRecordCoverage(holder, coverage)
+	if holder.openInput == nil || holder.openInput.Coverage == nil || !holder.openInput.Coverage.Complete {
+		t.Fatalf("authenticated coverage holder mishandled: %#v", holder.openInput)
+	}
+}
+
+func TestCompleteClaimedWithCoverageRefusesCompleteOnTruncatedAdmission(t *testing.T) {
+	// Public admission trimmed the PR to the chunk cap: the worker reviewed
+	// every retained chunk, but the stored coverage must never claim the
+	// whole input was reviewed, or comparison and export certify a false
+	// negative from the trimmed part.
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	jobID := "open-0123456789abcdef01234591"
+	job := ReviewJob{JobID: jobID, Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "truncated-coverage", openReviewTenant, openReviewJobMetadata{Truncated: true, Oversized: true}); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := orchestrator.claimNextQueued()
+	if !ok {
+		t.Fatal("job was not claimable")
+	}
+	coverage := &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	if err := orchestrator.completeClaimedWithCoverage(claimed, []ReviewFinding{}, "reviewed", "", coverage); err != nil {
+		t.Fatal(err)
+	}
+	_, _, metadata, ok := orchestrator.openSnapshotOwned(jobID, openReviewTenant)
+	if !ok || metadata.Coverage == nil || metadata.Coverage.Complete {
+		t.Fatalf("stored coverage kept the complete verdict on a truncated admission: %#v", metadata.Coverage)
 	}
 }

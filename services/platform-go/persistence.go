@@ -40,13 +40,20 @@ type persistedLifecycle struct {
 // not rewritten on lifecycle-state changes; Job below carries the job
 // metadata with its contents stripped. The full job is reattached at load.
 type reviewRecordDTO struct {
-	Job         ReviewJob              `json:"job"`
-	OpenInput   *openReviewJobMetadata `json:"open_input,omitempty"`
-	Findings    []ReviewFinding        `json:"findings,omitempty"`
-	State       JobState               `json:"state"`
-	Attempts    int                    `json:"attempts"`
-	Fingerprint string                 `json:"fingerprint"`
-	Generation  uint64                 `json:"generation"`
+	Job       ReviewJob              `json:"job"`
+	OpenInput *openReviewJobMetadata `json:"open_input,omitempty"`
+	Findings  []ReviewFinding        `json:"findings,omitempty"`
+	// UnmappableFindings records the indexes into Findings whose line the
+	// model could not map (ReviewFinding.lineUnmappable). The flag is
+	// unexported and never serialized with the finding, so the snapshot
+	// carries the affected indexes; they are re-applied to the restored
+	// findings at load, and a restart between the completion persistence
+	// and the terminal archive write keeps the recording's markers.
+	UnmappableFindings []int    `json:"unmappable_findings,omitempty"`
+	State              JobState `json:"state"`
+	Attempts           int      `json:"attempts"`
+	Fingerprint        string   `json:"fingerprint"`
+	Generation         uint64   `json:"generation"`
 	// AdmissionID identifies the admission itself: assigned once at
 	// submission and stable through claim and retry, so a storage ID
 	// reused by a later submission (which takes a fresh admission ID
@@ -90,6 +97,37 @@ func validateOpenReviewJobMetadata(metadata *openReviewJobMetadata) error {
 	}
 	if total > maxOpenInputWarningTotalChars {
 		return errors.New("open input warnings are too long in total")
+	}
+	return validateOpenReviewCoverage(metadata.Coverage)
+}
+
+// validateOpenReviewCoverage bounds a stored chunk coverage summary so a
+// corrupt lifecycle snapshot or recording cannot leak impossible numbers
+// into responses: counts are non-negative, reviewed plus failed chunks fit
+// within the chunk total, the chunk total stays sane, and every failed
+// index is within range in a bounded list.
+func validateOpenReviewCoverage(coverage *openReviewCoverage) error {
+	if coverage == nil {
+		return nil
+	}
+	if coverage.ChunksTotal < 0 || coverage.ChunksReviewed < 0 || coverage.ChunksFailed < 0 || coverage.FilesTotal < 0 || coverage.FilesReviewed < 0 {
+		return errors.New("open review coverage counts must be non-negative")
+	}
+	if coverage.ChunksTotal > maxOpenReviewCoverageChunks {
+		return errors.New("open review coverage names too many chunks")
+	}
+	// Subtract instead of adding: with hostile snapshot integers the sum
+	// could overflow past the total and bypass the check.
+	if coverage.ChunksReviewed > coverage.ChunksTotal || coverage.ChunksFailed > coverage.ChunksTotal-coverage.ChunksReviewed {
+		return errors.New("open review coverage reviewed and failed chunks exceed the chunk total")
+	}
+	if len(coverage.FailedChunks) > coverage.ChunksTotal {
+		return errors.New("open review coverage failed chunk list exceeds the chunk total")
+	}
+	for _, index := range coverage.FailedChunks {
+		if index < 0 || index >= coverage.ChunksTotal {
+			return errors.New("open review coverage failed chunk index is out of range")
+		}
 	}
 	return nil
 }
@@ -297,7 +335,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		if createdAt.IsZero() {
 			createdAt = dto.UpdatedAt
 		}
-		r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(dto.OpenInput), findings: cloneFindings(dto.Findings), state: dto.State, createdAt: createdAt, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, model: dto.Model, admissionID: admissionID}
+		r := &reviewRecord{job: job, openInput: cloneOpenReviewJobMetadata(dto.OpenInput), findings: restoreUnmappableFindingFlags(cloneFindings(dto.Findings), dto.UnmappableFindings), state: dto.State, createdAt: createdAt, attempts: dto.Attempts, fingerprint: dto.Fingerprint, generation: dto.Generation, updatedAt: dto.UpdatedAt, modelStatus: dto.ModelStatus, model: dto.Model, admissionID: admissionID}
 		if r.state == StateRunning {
 			r.state = StateQueued
 			r.generation++
@@ -462,7 +500,7 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator) error {
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
 	for id, r := range o.jobs {
 		hasContents := len(r.job.Contents) > 0
-		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), OpenInput: cloneOpenReviewJobMetadata(r.openInput), Findings: cloneFindings(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, CreatedAt: r.createdAt, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, Model: r.model, HasContents: hasContents}
+		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), OpenInput: cloneOpenReviewJobMetadata(r.openInput), Findings: cloneFindings(r.findings), UnmappableFindings: unmappableFindingIndexes(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, CreatedAt: r.createdAt, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, Model: r.model, HasContents: hasContents}
 	}
 	for key, id := range o.idempotency {
 		if _, ok := o.jobs[id]; ok {
@@ -1091,6 +1129,7 @@ func cloneRecord(r *reviewRecord) *reviewRecord {
 	c.openInput = cloneOpenReviewJobMetadata(r.openInput)
 	c.findings = cloneFindings(r.findings)
 	c.pendingFindings = cloneFindings(r.pendingFindings)
+	c.pendingCoverage = cloneOpenReviewCoverage(r.pendingCoverage)
 	return &c
 }
 func cloneMap(in map[string]string) map[string]string {

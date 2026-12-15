@@ -2396,3 +2396,233 @@ func TestMissedOlderRecordingDecisionDoesNotOverwriteNewer(t *testing.T) {
 		t.Fatalf("older job decision not visible on its own evidence: %#v ok=%v", item, ok)
 	}
 }
+
+// --- Regression: chunked findings are already in Git coordinates ---
+
+func TestRecordedChunkedFindingsAreNotReconverted(t *testing.T) {
+	// Chunked jobs store findings whose lines the chunk aggregator already
+	// remapped to original-file lines. The recording below carries such a
+	// finding on a file whose content contains U+2028: converting it again
+	// with gitNumberedFindings would walk the splitlines numbering and move
+	// line 3 to line 2. Stored chunk coverage marks the coordinate system,
+	// so the conversion must be skipped.
+	head := strings.Repeat("c", 40)
+	pr := 7
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567",
+		Status: StateCompleted, Repository: "org/repo", PullRequest: &pr,
+		CommitSHA: head, ModelStatus: "reviewed",
+		Contents:        []ReviewContentItem{{Path: "main.go", Content: "alpha\nbeta\u2028BETA\ngamma\n"}},
+		Findings:        []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}},
+		Coverage:        &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	// Sanity: the legacy conversion WOULD move the line, so this test
+	// fails on the old behavior.
+	converted := gitNumberedFindings(record.Findings, record.Contents)
+	if converted[0].Line == 3 {
+		t.Fatal("fixture premise broken: the legacy conversion does not move this line")
+	}
+	got := recordedFindingsForComparison(record)
+	if len(got) != 1 || got[0].Line != 3 {
+		t.Fatalf("chunked finding reconverted: %+v; want line 3 untouched", got)
+	}
+	// The matcher sees the untouched line: a comment on line 3 with similar
+	// text is covered by the finding.
+	covered, ambiguous := missedCoverage(record, openComparatorComment{ID: 5, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: head}, "coderabbit-5")
+	if !covered || ambiguous {
+		t.Fatalf("coverage = %t/%t; want the line-3 comment covered by the recorded finding", covered, ambiguous)
+	}
+}
+
+// --- Regression: failed chunks make export uncertifiable ---
+
+func TestMissedExportRefusedWhenChunkCoverageIncomplete(t *testing.T) {
+	// When some chunks failed, the archived excerpts still hold the full
+	// admitted text, but the model never reviewed the failed chunks' lines.
+	// A comparator comment on such a line must not be exported as a
+	// confirmed false negative, and the comparison must not be labelled
+	// complete. Complete coverage keeps exporting.
+	headSHA := strings.Repeat("d", 40)
+	svc := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	baseRecord := func(coverage *openReviewCoverage) openReviewRecording {
+		pr := 58
+		return openReviewRecording{
+			Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+			Repository: "org/repo", PullRequest: &pr, CommitSHA: headSHA, ModelStatus: "reviewed",
+			Contents: []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}},
+			Findings: []ReviewFinding{},
+			Coverage: coverage,
+			ComparatorComments: []openComparatorComment{
+				{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+			},
+			ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+		}
+	}
+	complete := &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 3, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	partial := &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 2, ChunksFailed: 1, FilesTotal: 1, FilesReviewed: 1, Complete: false, FailedChunks: []int{1}}
+
+	// The comment under test, in its raw recorded form.
+	rawComment := openComparatorComment{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA}
+
+	// Complete coverage still exports and reads as a complete comparison.
+	completeRecord := baseRecord(complete)
+	comparison := buildMissedComparison(completeRecord, completeRecord.Findings, nil, time.Now().UTC())
+	if !comparison.Complete {
+		t.Fatalf("complete-coverage comparison = %#v; want complete", comparison)
+	}
+	item, ok := findMissedItem(comparison, "coderabbit-31")
+	if !ok {
+		t.Fatalf("candidate missing: %#v", comparison.Items)
+	}
+	if _, err := svc.buildExportEntry(completeRecord, item, "owner-1"); err != nil {
+		t.Fatalf("complete-coverage export rejected: %v", err)
+	}
+	if reason := missedExportBlockReason(completeRecord, rawComment, item.ID); reason != "" {
+		t.Fatalf("complete-coverage export blocked: %s", reason)
+	}
+
+	// Partial coverage: the comment sits on a line inside the archived
+	// excerpt, but that line may belong to the failed chunk.
+	partialRecord := baseRecord(partial)
+	comparison = buildMissedComparison(partialRecord, partialRecord.Findings, nil, time.Now().UTC())
+	if comparison.Complete {
+		t.Fatalf("partial-coverage comparison marked complete: %#v", comparison)
+	}
+	item, ok = findMissedItem(comparison, "coderabbit-31")
+	if !ok {
+		t.Fatalf("candidate missing: %#v", comparison.Items)
+	}
+	if _, err := svc.buildExportEntry(partialRecord, item, "owner-1"); err == nil || !strings.Contains(err.Error(), "chunk coverage incomplete") {
+		t.Fatalf("partial-coverage export err = %v; want refusal", err)
+	}
+	if reason := missedExportBlockReason(partialRecord, rawComment, item.ID); reason != "Chunk coverage was incomplete" {
+		t.Fatalf("partial-coverage block reason = %q; want the coverage reason", reason)
+	}
+}
+
+// --- Regression: a chunked recording without stored coverage proves nothing ---
+
+func TestChunkedRecordingWithoutCoverageStaysPartialAndUncertifiable(t *testing.T) {
+	// A chunked recording whose stored coverage was lost (archive trim,
+	// legacy writer) cannot prove completeness: its findings must not be
+	// re-converted (they are already in Git coordinates), the comparison
+	// must stay incomplete, and a candidate on a recorded line must not
+	// export as a certified false negative.
+	headSHA := strings.Repeat("e", 40)
+	svc := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	pr := 59
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+		Repository: "org/repo", PullRequest: &pr, CommitSHA: headSHA, ModelStatus: "reviewed",
+		Chunked:  true,
+		Contents: []ReviewContentItem{{Path: "main.go", Content: "alpha\nbeta\u2028BETA\ngamma\n"}},
+		Findings: []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}},
+		ComparatorComments: []openComparatorComment{
+			{ID: 41, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+		},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	// Sanity: the legacy conversion WOULD move the line, so this test
+	// fails if the Chunked marker stops marking the coordinate system.
+	converted := gitNumberedFindings(record.Findings, record.Contents)
+	if converted[0].Line == 3 {
+		t.Fatal("fixture premise broken: the legacy conversion does not move this line")
+	}
+	findings := recordedFindingsForComparison(record)
+	if len(findings) != 1 || findings[0].Line != 3 {
+		t.Fatalf("chunked-without-coverage findings reconverted: %+v; want line 3 untouched", findings)
+	}
+	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
+	if comparison.Complete {
+		t.Fatalf("comparison of a chunked recording without coverage marked complete: %#v", comparison)
+	}
+	item, ok := findMissedItem(comparison, "matched-coderabbit-41")
+	if !ok {
+		t.Fatalf("candidate missing: %#v", comparison.Items)
+	}
+	if _, err := svc.buildExportEntry(record, item, "owner-1"); err == nil || !strings.Contains(err.Error(), "no stored coverage") {
+		t.Fatalf("export err = %v; want refusal for the missing coverage", err)
+	}
+	if reason := missedExportBlockReason(record, record.ComparatorComments[0], item.ID); reason != "Chunked review has no stored coverage" {
+		t.Fatalf("block reason = %q; want the missing-coverage reason", reason)
+	}
+}
+
+// --- Regression: the recording revision stays stable without coverage ---
+
+func TestMissedRecordingRevisionStableWithoutCoverage(t *testing.T) {
+	// A recording without stored coverage and without unmappable-line
+	// markers hashes exactly as it did before those fields existed, so
+	// its revision stays stable across the upgrade: an empty marker list
+	// must not change the hash, while real coverage or real markers must.
+	base := missedExportTestRecord("open-0123456789abcdef01234567", strings.Repeat("2", 40), 301)
+	base.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}}
+	base.Coverage = nil
+	base.UnmappableFindings = nil
+	baseline := missedRecordingRevision(base)
+
+	emptyMarkers := base
+	emptyMarkers.UnmappableFindings = []int{}
+	if missedRecordingRevision(emptyMarkers) != baseline {
+		t.Fatal("an empty unmappable-marker list changed the recording revision")
+	}
+
+	covered := base
+	covered.Coverage = &openReviewCoverage{ChunksTotal: 1, ChunksReviewed: 1, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	if missedRecordingRevision(covered) == baseline {
+		t.Fatal("adding stored coverage did not change the recording revision")
+	}
+
+	marked := base
+	marked.UnmappableFindings = []int{0}
+	if missedRecordingRevision(marked) == baseline {
+		t.Fatal("unmappable-line markers did not change the recording revision")
+	}
+}
+
+// --- Regression: admission truncation keeps the comparison partial ---
+
+func TestMissedExportRefusedWhenAdmissionTruncated(t *testing.T) {
+	// Recordings written before the stored coverage was corrected keep
+	// Complete: true on a truncated input, so the comparison and both
+	// export gates must refuse through the admission flag itself.
+	headSHA := strings.Repeat("d", 40)
+	svc := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	pr := 58
+	truncated := true
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+		Repository: "org/repo", PullRequest: &pr, CommitSHA: headSHA, ModelStatus: "reviewed",
+		Contents:           []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}},
+		Findings:           []ReviewFinding{},
+		Coverage:           &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 3, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+		AdmissionTruncated: &truncated,
+		ComparatorComments: []openComparatorComment{
+			{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+		},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+	if comparison.Complete {
+		t.Fatalf("truncated-admission comparison marked complete: %#v", comparison)
+	}
+	item, ok := findMissedItem(comparison, "coderabbit-31")
+	if !ok {
+		t.Fatalf("candidate missing: %#v", comparison.Items)
+	}
+	if _, err := svc.buildExportEntry(record, item, "owner-1"); err == nil || !strings.Contains(err.Error(), "chunk coverage incomplete") {
+		t.Fatalf("truncated-admission export err = %v; want refusal", err)
+	}
+	rawComment := openComparatorComment{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA}
+	if reason := missedExportBlockReason(record, rawComment, item.ID); reason != "Chunk coverage was incomplete" {
+		t.Fatalf("truncated-admission block reason = %q; want the coverage reason", reason)
+	}
+	// Sanity: the same recording without the admission flag still exports,
+	// so the flag itself is what blocks, not the shape of the fixture.
+	unflagged := record
+	unflagged.AdmissionTruncated = nil
+	if _, err := svc.buildExportEntry(unflagged, item, "owner-1"); err != nil {
+		t.Fatalf("unflagged recording export rejected: %v", err)
+	}
+}

@@ -441,16 +441,31 @@ class ServiceSmokeTests(unittest.TestCase):
         self.assertEqual(payload, {"job_id": "integration-job", "status": "completed", "findings": [], "model_status": "skipped"})
 
     def test_malformed_json_is_rejected_by_http_boundaries(self):
-        for name in ("platform", "ai"):
-            request = Request(f"{SERVICES[name][0]}/v1/{'reviews' if name == 'platform' else 'analyze'}", data=b"not-json", method="POST")
+        # The platform enforces auth before body decoding, so the same
+        # malformed payload splits on authentication: an authenticated
+        # request reaches the JSON decoder and gets 400, while an
+        # unauthenticated one is rejected by auth with 403 first. The AI
+        # service has no auth gate, so it always answers 400.
+        malformed_cases = (
+            ("platform", "reviews", 400, {
+                "Authorization": "Bearer integration-platform-token",
+                "X-Veriforge-Tenant": "integration-tenant",
+            }),
+            ("platform", "reviews", 403, {}),
+            ("ai", "analyze", 400, {}),
+        )
+        for name, path, expected_status, headers in malformed_cases:
+            request = Request(f"{SERVICES[name][0]}/v1/{path}", data=b"not-json", method="POST")
             request.add_header("Content-Type", "application/json")
-            with self.subTest(service=name):
+            for header_name, header_value in headers.items():
+                request.add_header(header_name, header_value)
+            with self.subTest(service=name, authenticated=bool(headers)):
                 try:
                     with urlopen(request, timeout=3) as response:
                         status = response.status
                 except HTTPError as error:
                     status = error.code
-                self.assertEqual(status, 400)
+                self.assertEqual(status, expected_status)
 
     def test_security_gateway_allows_safe_and_rejects_dangerous_command(self):
         base_url = SERVICES["security"][0]

@@ -23,26 +23,39 @@ import (
 	"unicode/utf8"
 )
 
-const maxOpenDiffReconstructionLines = maxReviewTotalContentChars * 2
+// maxOpenDiffReconstructionLines bounds the aggregate postimage
+// reconstruction work per submission in lines. It moves to the chunked
+// scale so a 2,000,000-character file reconstructs fully while still
+// bounding sparse-hunk padding (a hunk near line 2,000,000 reconstructs
+// ~2M mostly blank lines before the character caps clip it).
+const maxOpenDiffReconstructionLines = maxChunkedReviewReconstructionWindow
 
 const (
-	maxOpenRateLimiterIPs      = 10000
-	openReviewPrepareTimeout   = 90 * time.Second
-	openReviewTenant           = "open"
-	openReviewJobPrefix        = "open-"
-	defaultOpenRateLimit       = 30
-	defaultOpenRateWindow      = time.Hour
-	defaultOpenRateAllowlist   = "159.89.197.202,localhost"
-	defaultOpenReviewWait      = 10 * time.Minute
-	maxOpenReviewWait          = 15 * time.Minute
-	maxOpenReviewBodyBytes     = 1 << 20
+	maxOpenRateLimiterIPs    = 10000
+	openReviewPrepareTimeout = 90 * time.Second
+	openReviewTenant         = "open"
+	openReviewJobPrefix      = "open-"
+	defaultOpenRateLimit     = 30
+	defaultOpenRateWindow    = time.Hour
+	defaultOpenRateAllowlist = "159.89.197.202,localhost"
+	defaultOpenReviewWait    = 10 * time.Minute
+	maxOpenReviewWait        = 15 * time.Minute
+	// maxOpenReviewBodyBytes bounds the open review submission body. It is
+	// raised to 8 MiB for the chunked large-diff path, aligning with
+	// maxGitHubDiffBytes: a diff carrying up to 2,000,000 content
+	// characters plus JSON escaping must fit.
+	maxOpenReviewBodyBytes     = 8 << 20
 	defaultPreparationSlots    = 4
 	maxPreparationSlots        = 32
 	maxOpenReviewWaitersPerJob = 4
 	maxGitHubRefsBytes         = 32 << 20
 	maxGitHubDiffBytes         = 8 << 20
-	maxGitHubRawFileBytes      = maxReviewContentChars*4 + 1
-	openReviewPollInterval     = 250 * time.Millisecond
+	// maxGitHubRawFileBytes is the absolute byte ceiling for one raw file
+	// fetch: the chunked total (2,000,000 characters) at the worst-case
+	// 4-byte UTF-8 expansion. rawFile derives the actual cap from the
+	// remaining chunked content budget and never exceeds this ceiling.
+	maxGitHubRawFileBytes  = maxChunkedReviewTotalContentChars*4 + 1
+	openReviewPollInterval = 250 * time.Millisecond
 )
 
 var (
@@ -82,11 +95,14 @@ type openReviewResponse struct {
 // openReviewCoverage reports how much of the review input was included for
 // review. Complete is false when the input was truncated, so empty findings must
 // not be read as proof the whole change was reviewed; model_status separately
-// reports whether a real model review ran. The current single-chunk
-// path always reports one chunk and counts only the files represented in the
-// review input, so files_total equals files_reviewed here and cannot surface
-// files dropped by the content limits; a later multi-chunk path reports real
-// per-chunk and per-file totals in this same shape.
+// reports whether a real model review ran.
+//
+// Coverage is stored in the job metadata once a worker finishes a chunked
+// review and then reports real per-chunk and per-file numbers. Without
+// stored coverage the response derives coverage from the input: single-pass
+// inputs keep the historical one-chunk shape, and chunkable inputs report
+// the planned chunk totals with zero reviewed chunks until a completed
+// legacy/recording fallback fills them in.
 type openReviewCoverage struct {
 	ChunksTotal    int   `json:"chunks_total"`
 	ChunksReviewed int   `json:"chunks_reviewed"`
@@ -95,6 +111,23 @@ type openReviewCoverage struct {
 	FilesReviewed  int   `json:"files_reviewed"`
 	Complete       bool  `json:"complete"`
 	FailedChunks   []int `json:"failed_chunks"`
+}
+
+// cloneOpenReviewCoverage deep-copies a coverage value, including its
+// failed-chunk list. An empty non-nil list stays non-nil: coverage is
+// serialized into recordings, results, and persistence, and the schemas
+// require failed_chunks to be an array, so a clone must never turn [] into
+// a nil that marshals as null.
+func cloneOpenReviewCoverage(in *openReviewCoverage) *openReviewCoverage {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	if in.FailedChunks != nil {
+		out.FailedChunks = make([]int, len(in.FailedChunks))
+		copy(out.FailedChunks, in.FailedChunks)
+	}
+	return &out
 }
 
 type openRateStatus struct {
@@ -123,6 +156,13 @@ type openReviewInput struct {
 	truncated      bool
 	warnings       []string
 	identity       string
+	// coverage is the stored chunk coverage from the job metadata (or the
+	// recording fallback); nil when no worker coverage has been stored.
+	coverage *openReviewCoverage
+	// oversized records that the admitted input exceeded the single-pass
+	// limits and took the chunked path, even when the excerpts themselves
+	// are no longer available to re-derive that.
+	oversized bool
 }
 
 type openAPIError struct {
@@ -538,17 +578,29 @@ func validGitHubFilePath(path string) bool {
 	return true
 }
 
-func (c *githubOpenClient) rawFile(ctx context.Context, pr openPullRequest, sha, path string) (string, error) {
+// rawFile fetches one postimage file. maxChars is the remaining chunked
+// content budget in runes for this file: the byte cap derives from the
+// worst-case 4-byte UTF-8 expansion under the absolute maxGitHubRawFileBytes
+// ceiling. A file larger than the remaining budget errors, and the caller
+// falls back to the diff excerpt exactly as for any other fetch failure.
+func (c *githubOpenClient) rawFile(ctx context.Context, pr openPullRequest, sha, path string, maxChars int) (string, error) {
 	if !validGitHubFilePath(path) {
 		return "", errors.New("invalid file path")
 	}
+	if maxChars > maxChunkedReviewTotalContentChars {
+		maxChars = maxChunkedReviewTotalContentChars
+	}
+	if maxChars < 1 {
+		return "", errors.New("file exceeds the remaining review content budget")
+	}
 	requestURL := fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s/%s", pr.Owner, pr.Repo, sha, escapeRawPath(path))
-	body, err := c.get(ctx, requestURL, maxGitHubRawFileBytes)
+	byteCap := min(int64(maxChars)*4+1, maxGitHubRawFileBytes)
+	body, err := c.get(ctx, requestURL, byteCap)
 	if err != nil {
 		return "", err
 	}
-	if utf8.RuneCount(body) > maxReviewContentChars || !utf8.Valid(body) {
-		return "", errors.New("file is binary or exceeds the review size limit")
+	if utf8.RuneCount(body) > maxChars || !utf8.Valid(body) {
+		return "", errors.New("file is binary or exceeds the remaining review content budget")
 	}
 	return string(body), nil
 }
@@ -795,7 +847,12 @@ func postimageContent(file diffFile) string {
 }
 
 func hunkWithinReconstructionWindow(hunk openDiffHunk) bool {
-	return hunk.newStart <= maxReviewContentChars
+	// The window moves to the chunked scale so a 2,000,000-character file
+	// reconstructs fully. A hunk starting near line 2,000,000 or later is
+	// still omitted, truncated, and warned about, which bounds sparse-hunk
+	// padding abuse: the padding of such a hunk would consume the whole
+	// reconstruction budget for one useless blank excerpt.
+	return hunk.newStart <= maxChunkedReviewReconstructionWindow
 }
 
 func postimageContentWithinLineBudget(file diffFile, maxLines int) (string, int, bool) {
@@ -834,7 +891,11 @@ func postimageContentWithinLineBudget(file diffFile, maxLines int) (string, int,
 		return "", 0, false
 	}
 	availableLines := maxLine - 1
-	limit := min(availableLines, maxLines, maxReviewContentChars)
+	// The line cap is the caller's budget: the chunked path passes a
+	// chunked-scale budget, and the single-pass postimageContent helper
+	// still passes the old per-item cap. No additional per-file cap is
+	// applied here, so a 2,000,000-character file reconstructs fully.
+	limit := min(availableLines, maxLines)
 	var builder strings.Builder
 	for lineNumber := 1; lineNumber <= limit; lineNumber++ {
 		builder.WriteString(lines[lineNumber])
@@ -895,13 +956,13 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 			continue
 		}
 		fileTruncated := lineTruncated
-		if utf8.RuneCountInString(content) > maxReviewContentChars {
-			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
-			fileTruncated = true
-		}
 		contentChars := utf8.RuneCountInString(content)
-		if total+contentChars > maxReviewTotalContentChars {
-			remaining := maxReviewTotalContentChars - total
+		// Per file, content is clipped only to the remaining chunked
+		// total: the chunked path admits one file of up to
+		// maxChunkedReviewTotalContentChars characters in full and the
+		// worker splits it. The trim helper below enforces the plan cap.
+		if total+contentChars > maxChunkedReviewTotalContentChars {
+			remaining := maxChunkedReviewTotalContentChars - total
 			if remaining <= 0 {
 				truncated = true
 				break
@@ -928,6 +989,35 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		}
 		contents = append(contents, ReviewContentItem{Path: path, Content: content})
 		total += contentChars
+	}
+	// Both chunked bounds (total characters and chunk plan length) must
+	// hold on the masked contents the worker dispatches: the [REDACTED]
+	// markers can be longer than the secrets they replace, so bounds that
+	// hold on the raw input can fail on the masked copies, and the trim
+	// below clips the raw contents until the masked bounds hold. Trimming
+	// from the tail is honest truncation: it marks the input truncated and
+	// warns with the chunked limits. The raw contents are returned
+	// unchanged in kind, so secrets are never stored; masking is
+	// idempotent, so the worker's own masking of the trimmed contents
+	// changes nothing.
+	var trimmedPaths map[string]bool
+	var planTrimmed bool
+	contents, trimmedPaths, planTrimmed = trimContentsToChunkedCaps(contents)
+	if planTrimmed {
+		truncated = true
+		for path := range trimmedPaths {
+			truncatedPaths[path] = true
+		}
+		warnings = append(warnings, trimWarningMessage("diff input"))
+		// Trimming can leave an excerpt with only blank lines; such an
+		// excerpt has no reviewable code and must not be planned or sent.
+		// Excerpts the trim never touched are kept as assembled.
+		var dropped []string
+		contents, dropped = dropBlankTrimmedExcerpts(contents, trimmedPaths)
+		for _, path := range dropped {
+			truncatedPaths[path] = true
+			warnings = append(warnings, "omitted diff excerpt for "+path+" because truncation removed every source line")
+		}
 	}
 	if truncated {
 		warnings = append(warnings, "diff input was truncated to the review content limits")
@@ -1023,7 +1113,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		fallbackByPath[item.Path] = diffFallback{content: item.Content, truncated: fallback.truncatedPaths[item.Path]}
 	}
 	for _, file := range diffFiles {
-		if len(contents) >= maxReviewContents || total >= maxReviewTotalContentChars {
+		if len(contents) >= maxReviewContents || total >= maxChunkedReviewTotalContentChars {
 			truncated = true
 			break
 		}
@@ -1034,7 +1124,10 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		if ctx.Err() != nil {
 			return openReviewInput{}, false, &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
 		}
-		content, rawErr := c.rawFile(ctx, pr, headSHA, path)
+		// The raw fetch is bounded by the remaining chunked content
+		// budget: a raw file larger than that budget errors and falls
+		// back to the diff excerpt exactly as any other fetch failure.
+		content, rawErr := c.rawFile(ctx, pr, headSHA, path, maxChunkedReviewTotalContentChars-total)
 		if rawErr != nil && (ctx.Err() != nil || errors.Is(rawErr, context.Canceled) || errors.Is(rawErr, context.DeadlineExceeded)) {
 			return openReviewInput{}, false, &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
 		}
@@ -1051,14 +1144,11 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		}
 		contentChars := utf8.RuneCountInString(content)
 		contentTruncated := false
-		if contentChars > maxReviewContentChars {
-			content = clipRunesAtLineBoundary(content, maxReviewContentChars)
-			contentChars = utf8.RuneCountInString(content)
-			truncated = true
-			contentTruncated = true
-		}
-		if total+contentChars > maxReviewTotalContentChars {
-			remaining := maxReviewTotalContentChars - total
+		// Per file, content is clipped only to the remaining chunked
+		// total; the chunked path keeps one giant file in full and the
+		// worker splits it.
+		if total+contentChars > maxChunkedReviewTotalContentChars {
+			remaining := maxChunkedReviewTotalContentChars - total
 			if remaining <= 0 {
 				truncated = true
 				break
@@ -1091,10 +1181,32 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		contents = fallbackContents
 		warnings = append(warnings, fallback.warnings...)
 		truncated = truncated || fallback.truncated
-		paths = paths[:0]
-		for _, item := range contents {
-			paths = append(paths, item.Path)
+	}
+	// Both chunked bounds must hold on the masked contents the worker
+	// dispatches; trim from the tail when overlap pushed the masked plan
+	// past the chunk count or the masked total over the chunked cap, and
+	// rebuild the path list to stay parallel. The raw contents are
+	// returned unchanged in kind, so secrets are never stored; masking is
+	// idempotent, so the worker's own masking of the trimmed contents
+	// changes nothing.
+	var planTrimmed bool
+	var prTrimmedPaths map[string]bool
+	contents, prTrimmedPaths, planTrimmed = trimContentsToChunkedCaps(contents)
+	if planTrimmed {
+		truncated = true
+		warnings = append(warnings, trimWarningMessage("pull request contents"))
+		// Trimming can leave an excerpt with only blank lines; drop the
+		// trimmed ones and keep the truncation mark and warning honest,
+		// keeping excerpts the trim never touched as assembled.
+		var dropped []string
+		contents, dropped = dropBlankTrimmedExcerpts(contents, prTrimmedPaths)
+		for _, path := range dropped {
+			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
 		}
+	}
+	paths = paths[:0]
+	for _, item := range contents {
+		paths = append(paths, item.Path)
 	}
 	identity := fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", pr.Full, pr.Number, headSHA, diffHash(diff))
 	return openReviewInput{
@@ -1372,10 +1484,30 @@ func (s *openReviewService) admittedInput(jobID string, fallback openReviewInput
 	}
 	input := openInputFromStoredJob(job)
 	if metadata, ok := s.orchestrator.openInputMetadata(scopedJobID(jobID, openReviewTenant)); ok {
-		input.truncated = metadata.Truncated
-		input.warnings = append([]string(nil), metadata.Warnings...)
+		applyOpenInputMetadata(&input, metadata)
 	}
 	return input
+}
+
+// applyOpenInputMetadata copies the admitted input metadata into an input:
+// the admission truncation, warnings, stored coverage, and the oversized
+// marker that records the input took the chunked path (from the metadata or,
+// when the excerpts are still present, from the excerpts themselves).
+func applyOpenInputMetadata(input *openReviewInput, metadata openReviewJobMetadata) {
+	input.truncated = metadata.Truncated
+	input.warnings = append([]string(nil), metadata.Warnings...)
+	input.coverage = cloneOpenReviewCoverage(metadata.Coverage)
+	input.oversized = metadata.Oversized || !isSinglePassContents(input.contents)
+}
+
+// applyRecordingCoverageFallback fills a missing lifecycle coverage from the
+// recording's surviving coverage. An existing coverage on the input is never
+// replaced: the lifecycle record is the primary source when it has one.
+func applyRecordingCoverageFallback(input *openReviewInput, record openReviewRecording) {
+	if input.coverage != nil || record.Coverage == nil {
+		return
+	}
+	input.coverage = cloneOpenReviewCoverage(record.Coverage)
 }
 
 func cloneOpenPullRequest(value *int) *int {
@@ -1386,16 +1518,36 @@ func cloneOpenPullRequest(value *int) *int {
 	return &cloned
 }
 
+// openInputFromRecording rebuilds the review input from a recording for the
+// status fallback. FilesReviewed is bounded before it sizes the placeholder
+// contents slice: recordings cap at the 20-item admission limit, so a
+// corrupted recording file cannot make this allocate an unbounded slice.
+// The input's truncation is the admission truncation: the recording's
+// Truncated flag is also set by archive trimming, which says nothing about
+// how much of the input was admitted, so new recordings carry the admission
+// flag separately and older ones fall back to Truncated.
 func openInputFromRecording(record openReviewRecording) openReviewInput {
+	filesReviewed := record.FilesReviewed
+	if filesReviewed < 0 {
+		filesReviewed = 0
+	} else if filesReviewed > maxReviewContents {
+		filesReviewed = maxReviewContents
+	}
+	truncated := record.Truncated
+	if record.AdmissionTruncated != nil {
+		truncated = *record.AdmissionTruncated
+	}
 	return openReviewInput{
 		repository:     record.Repository,
 		pullRequest:    cloneOpenPullRequest(record.PullRequest),
 		pullRequestURL: record.PullRequestURL,
 		commitSHA:      record.CommitSHA,
 		mode:           record.Mode,
-		contents:       make([]ReviewContentItem, record.FilesReviewed),
-		truncated:      record.Truncated,
+		contents:       make([]ReviewContentItem, filesReviewed),
+		truncated:      truncated,
 		warnings:       append([]string(nil), record.Warnings...),
+		coverage:       cloneOpenReviewCoverage(record.Coverage),
+		oversized:      record.Chunked,
 	}
 }
 
@@ -1403,12 +1555,55 @@ func openResultFromRecording(record openReviewRecording) ReviewResult {
 	return ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
 }
 
-func openCoverageFor(input openReviewInput) *openReviewCoverage {
+// openCoverageFor reports the response coverage. The result parameter stays
+// in the signature for call-site stability; coverage no longer derives from
+// the job status.
+//
+//   - Stored chunk coverage wins when present: it reports the real per-chunk
+//     and per-file numbers from the worker, and Complete combines the stored
+//     verdict with the admitted input truncation so a trimmed input never
+//     claims complete coverage. FailedChunks is always non-nil.
+//   - Without stored coverage, a single-pass input keeps exactly the
+//     historical one-chunk shape (existing tests rely on it).
+//   - Without stored coverage, a chunked-scale input (oversized by the
+//     admission marker or by its excerpts) reports the planned totals with
+//     nothing reviewed and Complete always false: the real per-chunk
+//     outcome is unknown, and a completion status alone — for example a
+//     status that survived a rollback that dropped the coverage — must
+//     never be read as proof the whole input was reviewed.
+func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCoverage {
+	if input.coverage != nil {
+		coverage := cloneOpenReviewCoverage(input.coverage)
+		coverage.Complete = coverage.Complete && !input.truncated
+		if coverage.FailedChunks == nil {
+			coverage.FailedChunks = []int{}
+		}
+		return coverage
+	}
 	// len(input.contents) is the same reviewed-file count the top-level
 	// FilesReviewed field uses, so coverage never contradicts files_reviewed:
 	// a reconstructed recording input has file names but this count still
 	// matches, and an empty input reports zero instead of a false full count.
 	reviewedFiles := len(input.contents)
+	if !isSinglePassContents(input.contents) || input.oversized {
+		// Without stored coverage the real per-chunk outcome is unknown:
+		// report the planned totals with nothing reviewed and never claim
+		// complete from the job status alone. The worker masks multiline
+		// credentials before the chunk split, so the plan must be computed on
+		// the masked contents: a plan over the raw input can undercount the
+		// chunks the worker dispatches.
+		chunks := planJobChunks(maskedReviewContents(input.contents))
+		filesTotal := distinctContentPaths(input.contents)
+		return &openReviewCoverage{
+			ChunksTotal:    len(chunks),
+			ChunksReviewed: 0,
+			ChunksFailed:   0,
+			FilesTotal:     filesTotal,
+			FilesReviewed:  0,
+			Complete:       false,
+			FailedChunks:   []int{},
+		}
+	}
 	return &openReviewCoverage{
 		ChunksTotal:    1,
 		ChunksReviewed: 1,
@@ -1439,7 +1634,7 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 		Truncated:      input.truncated,
 		Warnings:       append([]string(nil), input.warnings...),
 		RateLimit:      rate,
-		Coverage:       openCoverageFor(input),
+		Coverage:       openCoverageFor(input, result),
 	}
 }
 
@@ -1448,15 +1643,24 @@ func (s *openReviewService) result(jobID string) (ReviewResult, bool) {
 	return result, ok
 }
 
-func (s *openReviewService) openSnapshot(jobID string) (ReviewResult, openReviewInput, bool) {
+// openSnapshot returns the live result, input, and admission ID. The
+// admission ID lets callers tie recording evidence to the admission the
+// result came from.
+func (s *openReviewService) openSnapshot(jobID string) (ReviewResult, openReviewInput, uint64, bool) {
 	result, job, metadata, ok := s.orchestrator.openSnapshotOwned(jobID, openReviewTenant)
 	if !ok {
-		return ReviewResult{}, openReviewInput{}, false
+		return ReviewResult{}, openReviewInput{}, 0, false
 	}
 	input := openInputFromStoredJob(job)
-	input.truncated = metadata.Truncated
-	input.warnings = append([]string(nil), metadata.Warnings...)
-	return result, input, true
+	applyOpenInputMetadata(&input, metadata)
+	return result, input, job.admissionID, true
+}
+
+// openRecordingCoversAdmission reports whether the recording may speak for
+// the live admission. The zero-ID wildcard matches sameOpenRecordingRun, so
+// legacy recordings written before admission IDs still fall back.
+func openRecordingCoversAdmission(record openReviewRecording, admissionID uint64) bool {
+	return record.AdmissionID == 0 || admissionID == 0 || record.AdmissionID == admissionID
 }
 
 func terminalOpenState(state JobState) bool {
@@ -1612,7 +1816,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			return
 		}
 		wait := openReviewWaitRequested(request.Wait, r.Header.Get(publicIngressHeader) == "1")
-		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings)}
+		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings), Oversized: !isSinglePassContents(input.contents)}
 		submit := s.orchestrator.SubmitOwnedDeterministicSnapshot
 		if wait {
 			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPinSnapshot
@@ -1621,8 +1825,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		admittedInput := input
 		if err == nil {
 			admittedInput = openInputFromStoredJob(admittedJob)
-			admittedInput.truncated = admittedMetadata.Truncated
-			admittedInput.warnings = append([]string(nil), admittedMetadata.Warnings...)
+			applyOpenInputMetadata(&admittedInput, admittedMetadata)
 			s.recorder.recordSubmission(admittedInput, admittedJob, result)
 		}
 		if err != nil {
@@ -1656,6 +1859,16 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		if wait && !terminalOpenState(result.Status) {
 			result = s.waitForResult(r.Context(), job.JobID, waitTimeout)
 		}
+		if wait && terminalOpenState(result.Status) {
+			// The worker may have finished while this handler waited and
+			// stored chunk coverage in the job metadata; refresh the
+			// admitted input so the response reports the real coverage
+			// instead of the submit-time planned totals. The wait pin
+			// keeps the record alive until the deferred unpin.
+			if _, refreshed, _, ok := s.openSnapshot(job.JobID); ok {
+				admittedInput = refreshed
+			}
+		}
 		response := openResponseFor(admittedInput, result, rate)
 		status := http.StatusOK
 		if !terminalOpenState(result.Status) {
@@ -1673,7 +1886,7 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
-		result, input, ok := s.openSnapshot(jobID)
+		result, input, admissionID, ok := s.openSnapshot(jobID)
 		if !ok && s.recorder != nil {
 			record, exists, recordErr := s.recorder.snapshot(jobID)
 			if recordErr != nil {
@@ -1682,6 +1895,21 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 				result = openResultFromRecording(record)
 				input = openInputFromRecording(record)
 				ok = true
+			}
+		}
+		if ok && s.recorder != nil && input.coverage == nil && terminalOpenState(result.Status) && input.oversized {
+			// The lifecycle metadata can lose its stored coverage (for
+			// example when an older binary rewrote the snapshot) while the
+			// recording still carries it; the surviving recording coverage
+			// is the better evidence and wins over the status fallback.
+			// The read stays limited to terminal chunked admissions with
+			// missing coverage: single-pass jobs never store chunk
+			// coverage, so a live poll would only decode the whole
+			// recording under the recorder lock for no effect, and an
+			// in-flight job must not report a previous admission's
+			// coverage as its own.
+			if record, exists, recordErr := s.recorder.snapshot(jobID); recordErr == nil && exists && openRecordingCoversAdmission(record, admissionID) {
+				applyRecordingCoverageFallback(&input, record)
 			}
 		}
 		if !ok {
