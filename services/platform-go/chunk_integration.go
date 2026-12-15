@@ -144,12 +144,59 @@ func chunkSubJob(parent ReviewJob, chunk reviewChunk, chunkIndex int, aliases []
 	return sub
 }
 
+// pythonSplitLineMap maps the Python prompt numbering of a segment onto the
+// chunker's physical lines. The AI service numbers the prompt with
+// str.splitlines, which breaks on \n, \r, \r\n, \v, \f, \x1c, \x1d, \x1e,
+// \x85, U+2028 and U+2029, while the chunker counts only LF lines; entry k
+// of the result is the 1-based physical line containing the first character
+// of splitlines line k+1. Line numbers from the model must be translated
+// through this map before the primary-range filter, or they run ahead of
+// the physical lines and findings get misplaced or dropped.
+func pythonSplitLineMap(content string) []int {
+	lineMap := []int{}
+	if content == "" {
+		return lineMap
+	}
+	physical := 1
+	logicalStarted := true
+	for i := 0; i < len(content); {
+		if logicalStarted {
+			lineMap = append(lineMap, physical)
+			logicalStarted = false
+		}
+		r, size := utf8.DecodeRuneInString(content[i:])
+		switch r {
+		case '\n':
+			physical++
+			logicalStarted = true
+		case '\r':
+			i += size
+			if i < len(content) && content[i] == '\n' {
+				i++
+			}
+			physical++
+			logicalStarted = true
+			continue
+		case '\v', '\f', '\x1c', '\x1d', '\x1e', '\u0085', '\u2028', '\u2029':
+			logicalStarted = true
+		}
+		i += size
+	}
+	return lineMap
+}
+
 // chunkSpansFor converts a chunk's spans into the alias-keyed span refs the
-// aggregator consumes. Spans stay parallel to the chunk's contents.
+// aggregator consumes. Spans stay parallel to the chunk's contents, and each
+// span carries the segment's Python-numbering line map so finding lines are
+// translated against the exact segment text.
 func chunkSpansFor(chunk reviewChunk, aliases []string) []chunkSpanRef {
 	spans := make([]chunkSpanRef, len(chunk.Spans))
 	for i, span := range chunk.Spans {
-		spans[i] = chunkSpanRef{Path: aliases[i], ContentStartLine: span.ContentStartLine, StartLine: span.StartLine, EndLine: span.EndLine}
+		var lineMap []int
+		if i < len(chunk.Contents) {
+			lineMap = pythonSplitLineMap(chunk.Contents[i].Content)
+		}
+		spans[i] = chunkSpanRef{Path: aliases[i], ContentStartLine: span.ContentStartLine, StartLine: span.StartLine, EndLine: span.EndLine, LineMap: lineMap}
 	}
 	return spans
 }
@@ -532,7 +579,6 @@ func maskPEMPrivateKeys(content string) string {
 		}
 	}
 }
-
 
 // contentsWithinChunkedCaps reports whether contents satisfy both chunked
 // bounds: total runes within maxChunkedReviewTotalContentChars and a chunk

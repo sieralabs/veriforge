@@ -787,6 +787,22 @@ func missedSeverity(value string) string {
 	return strings.ToLower(strings.TrimSpace(value))
 }
 
+// recordedFindingsForComparison returns the recording's findings in Git line
+// coordinates, ready for matching. gitNumberedFindings converts
+// model-numbered lines (Python splitlines numbering) to Git lines against
+// the recorded excerpt. Chunked jobs are the exception: their findings were
+// already remapped to original-file lines by the chunk aggregator before
+// being stored, so converting them again would shift every line of a file
+// that contains a Unicode line separator. Those recordings are exactly the
+// ones that carry stored chunk coverage, which therefore marks the
+// coordinate system of their findings.
+func recordedFindingsForComparison(record openReviewRecording) []ReviewFinding {
+	if record.Coverage != nil {
+		return cloneFindings(record.Findings)
+	}
+	return gitNumberedFindings(record.Findings, record.Contents)
+}
+
 // missedComparisonComplete reports whether both comparison inputs finished:
 // the model review completed and the comparator fetch finished without a
 // pending retry. A failed fetch with no comments and a skipped model review
@@ -903,7 +919,7 @@ type missedCoverageIndex struct {
 
 func prepareMissedCoverage(record openReviewRecording) missedCoverageIndex {
 	index := missedCoverageIndex{eligibleIndexByID: map[string]int{}}
-	index.coveringFindings = gitNumberedFindings(record.Findings, record.Contents)
+	index.coveringFindings = recordedFindingsForComparison(record)
 	index.findingPaths = make([]string, len(index.coveringFindings))
 	index.findingTokens = make([]map[string]bool, len(index.coveringFindings))
 	for i, finding := range index.coveringFindings {
@@ -2478,7 +2494,7 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 	if err != nil {
 		return missedComparison{}, err
 	}
-	findings := gitNumberedFindings(record.Findings, record.Contents)
+	findings := recordedFindingsForComparison(record)
 	comparison := buildMissedComparison(record, findings, adjudications, s.clock().UTC())
 	// The adjudication marker is persisted before its entry is created so
 	// a crashed attempt can recover the same identity. Until that entry

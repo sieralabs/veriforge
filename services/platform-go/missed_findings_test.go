@@ -2396,3 +2396,41 @@ func TestMissedOlderRecordingDecisionDoesNotOverwriteNewer(t *testing.T) {
 		t.Fatalf("older job decision not visible on its own evidence: %#v ok=%v", item, ok)
 	}
 }
+
+// --- Regression: chunked findings are already in Git coordinates ---
+
+func TestRecordedChunkedFindingsAreNotReconverted(t *testing.T) {
+	// Chunked jobs store findings whose lines the chunk aggregator already
+	// remapped to original-file lines. The recording below carries such a
+	// finding on a file whose content contains U+2028: converting it again
+	// with gitNumberedFindings would walk the splitlines numbering and move
+	// line 3 to line 2. Stored chunk coverage marks the coordinate system,
+	// so the conversion must be skipped.
+	head := strings.Repeat("c", 40)
+	pr := 7
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567",
+		Status: StateCompleted, Repository: "org/repo", PullRequest: &pr,
+		CommitSHA: head, ModelStatus: "reviewed",
+		Contents:        []ReviewContentItem{{Path: "main.go", Content: "alpha\nbeta\u2028BETA\ngamma\n"}},
+		Findings:        []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "unchecked error ignored", Validated: true}},
+		Coverage:        &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	// Sanity: the legacy conversion WOULD move the line, so this test
+	// fails on the old behavior.
+	converted := gitNumberedFindings(record.Findings, record.Contents)
+	if converted[0].Line == 3 {
+		t.Fatal("fixture premise broken: the legacy conversion does not move this line")
+	}
+	got := recordedFindingsForComparison(record)
+	if len(got) != 1 || got[0].Line != 3 {
+		t.Fatalf("chunked finding reconverted: %+v; want line 3 untouched", got)
+	}
+	// The matcher sees the untouched line: a comment on line 3 with similar
+	// text is covered by the finding.
+	covered, ambiguous := missedCoverage(record, openComparatorComment{ID: 5, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: head}, "coderabbit-5")
+	if !covered || ambiguous {
+		t.Fatalf("coverage = %t/%t; want the line-3 comment covered by the recorded finding", covered, ambiguous)
+	}
+}

@@ -1654,3 +1654,84 @@ func TestOpenReviewQueuedOneChunkPlanCoverage(t *testing.T) {
 	}
 	assertCoverage(t, "queued-one-chunk-plan", response.Coverage, 1, 0, 0, 1, 0, false, []int{})
 }
+
+// --- Regression: findings survive Unicode separators end to end ---
+
+func TestChunkedAnalyzeRemapsFindingsAcrossUnicodeSeparators(t *testing.T) {
+	// The Python adapter numbers the prompt with str.splitlines, which also
+	// breaks on U+2028; the chunker counts only LF lines. A U+2028 inside
+	// chunk 1's first primary line makes the model's line numbers run one
+	// ahead of the physical lines for the rest of the chunk: the old
+	// arithmetic misplaces the finding after the separator and drops the
+	// chunk's last-line finding past EndLine.
+	denseLines := make([]string, 80)
+	for i := range denseLines {
+		body := strings.Repeat("a", 9993)
+		if i == 9 {
+			body = strings.Repeat("a", 4996) + "\u2028" + strings.Repeat("b", 4996)
+		}
+		denseLines[i] = fmt.Sprintf("L%04d %s", i, body)
+	}
+	contents := []ReviewContentItem{{Path: "big.txt", Content: strings.Join(denseLines, "\n") + "\n"}}
+	plan := planJobChunks(contents)
+	if len(plan) < 5 {
+		t.Fatalf("fixture plans %d chunks; needs several", len(plan))
+	}
+	if plan[1].Spans[0].ContentStartLine != 9 || plan[1].Spans[0].StartLine != 10 || plan[1].Spans[0].EndLine != 13 {
+		t.Fatalf("unexpected chunk 1 span: %+v; fixture premise broken", plan[1].Spans[0])
+	}
+
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var sub ReviewJob
+		data, _ := readLimitedBody(r)
+		if err := json.Unmarshal(data, &sub); err != nil {
+			t.Errorf("decode ai request: %v", err)
+		}
+		// Report findings the way the model numbers the prompt: on the last
+		// splitlines line of every excerpt, and on the line right after the
+		// U+2028 when the excerpt carries one.
+		findings := []map[string]any{}
+		for _, item := range sub.Contents {
+			lineMap := pythonSplitLineMap(item.Content)
+			findings = append(findings, map[string]any{"severity": "low", "file": item.Path, "line": len(lineMap), "title": "last logical line"})
+			if index := strings.Index(item.Content, "\u2028"); index >= 0 {
+				after := len(pythonSplitLineMap(item.Content[:index])) + 1
+				findings = append(findings, map[string]any{"severity": "low", "file": item.Path, "line": after, "title": "after the separator"})
+			}
+		}
+		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": findings})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer ai.Close()
+
+	worker := newWorkerTestWorker(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), ai.URL+"/v1/analyze")
+	job := testJob()
+	job.Contents = contents
+	outcome, err := worker.analyze(context.Background(), job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Every chunk reports its last primary line (the span EndLines) and
+	// chunk 1 additionally reports the second half of the U+2028 line (its
+	// first primary line, 10). The old arithmetic produced line 11 for it
+	// and dropped the line-13 finding past EndLine.
+	expected := map[int]bool{plan[1].Spans[0].StartLine: true}
+	for chunk := 0; chunk < len(plan); chunk++ {
+		for _, span := range plan[chunk].Spans {
+			expected[span.EndLine] = true
+		}
+	}
+	if len(outcome.findings) != len(expected) {
+		t.Fatalf("findings = %#v; want %d findings, got %d", outcome.findings, len(expected), len(outcome.findings))
+	}
+	for _, finding := range outcome.findings {
+		if finding.File != "big.txt" || !expected[finding.Line] {
+			t.Fatalf("finding = %+v; want big.txt at one of %v", finding, expected)
+		}
+		delete(expected, finding.Line)
+	}
+	if len(expected) != 0 {
+		t.Fatalf("missing findings at lines %v; the boundary finding was dropped", expected)
+	}
+}

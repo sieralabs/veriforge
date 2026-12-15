@@ -2,7 +2,9 @@ package main
 
 import (
 	"reflect"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestAggregateRemapsLinesThroughContentStart(t *testing.T) {
@@ -316,5 +318,98 @@ func TestAggregateToleratesNilSlicesAndZeroValueSpans(t *testing.T) {
 	}
 	if !summary.Complete || summary.ChunksReviewed != 2 || summary.ChunksFailed != 0 || len(summary.FailedChunks) != 0 {
 		t.Fatalf("unexpected summary: %+v", summary)
+	}
+}
+
+// --- Regression: model line numbers survive Unicode separators ---
+
+func TestPythonSplitLineMapMapsSeparatorsToPhysicalLines(t *testing.T) {
+	// splitlines breaks on \f, \v, \x1c-\x1e, \x85, U+2028 and U+2029 in
+	// addition to the LF lines the chunker counts. Every logical line maps
+	// to the physical line holding its first character.
+	got := pythonSplitLineMap("one\ntwo\u2028TWO\nthree\fTHREE\nfour")
+	want := []int{1, 2, 2, 3, 3, 4}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("line map = %v; want %v", got, want)
+	}
+	// CRLF is one break; a trailing separator adds no line.
+	if got := pythonSplitLineMap("a\r\nb\n"); !reflect.DeepEqual(got, []int{1, 2}) {
+		t.Fatalf("CRLF map = %v; want [1 2]", got)
+	}
+	if got := pythonSplitLineMap(""); len(got) != 0 {
+		t.Fatalf("empty map = %v; want empty", got)
+	}
+}
+
+func TestRemapUsesSegmentLineMapBeforeRangeFilter(t *testing.T) {
+	// The segment holds one physical line whose content carries U+2028, so
+	// the model's splitlines numbering runs one ahead of the physical
+	// lines. A finding reported after the separator must map to the
+	// physical line inside the primary range, and a finding on the last
+	// logical line must not be dropped at the range boundary the way the
+	// raw model line would be.
+	content := "first\nsecond\u2028SECOND\nthird\nfourth\n"
+	spans := []chunkSpanRef{{Path: "a.go", ContentStartLine: 4, StartLine: 4, EndLine: 7, LineMap: pythonSplitLineMap(content)}}
+	// Model lines: 1 first, 2 second, 3 SECOND, 4 third, 5 fourth.
+	findings := []ReviewFinding{
+		{Severity: "low", File: "a.go", Line: 3, Title: "after the separator"},
+		{Severity: "low", File: "a.go", Line: 5, Title: "last logical line"},
+	}
+	remapped := make([]ReviewFinding, 0, len(findings))
+	for _, finding := range findings {
+		got, report := remapChunkFinding(finding, spans)
+		if !report {
+			t.Fatalf("finding %+v was dropped at the range boundary", finding)
+		}
+		remapped = append(remapped, got)
+	}
+	if remapped[0].Line != 5 || remapped[1].Line != 7 {
+		t.Fatalf("remapped lines = %d,%d; want 5,7 (physical lines of the segment)", remapped[0].Line, remapped[1].Line)
+	}
+
+	// A form feed shifts the numbering the same way.
+	content = "alpha\nbeta\fBETA\ngamma\n"
+	spans = []chunkSpanRef{{Path: "b.go", ContentStartLine: 2, StartLine: 2, EndLine: 4, LineMap: pythonSplitLineMap(content)}}
+	got, report := remapChunkFinding(ReviewFinding{Severity: "low", File: "b.go", Line: 4, Title: "after form feed"}, spans)
+	if !report || got.Line != 4 {
+		t.Fatalf("form-feed finding = %+v report=%t; want line 4 kept", got, report)
+	}
+
+	// The phantom empty tail line _numbered appends when the segment ends
+	// with a separator has no physical line: kept, marked unmappable.
+	spans = []chunkSpanRef{{Path: "c.go", ContentStartLine: 1, StartLine: 1, EndLine: 2, LineMap: pythonSplitLineMap("a\nb\n")}}
+	got, report = remapChunkFinding(ReviewFinding{Severity: "low", File: "c.go", Line: 3, Title: "phantom tail"}, spans)
+	if !report || got.Line != 0 || !got.lineUnmappable {
+		t.Fatalf("phantom-tail finding = %+v report=%t; want kept unmappable", got, report)
+	}
+}
+
+func TestRemapHardSplitFragmentWithSeparatorKeepsFinding(t *testing.T) {
+	// A 60,000-rune line hard-splits into two fragments of at most 50,000
+	// runes. U+2028 sits inside the SECOND fragment, so the model numbers
+	// its logical lines from 1 again; the old arithmetic placed the
+	// finding one line past the fragment's primary range and dropped it.
+	long := strings.Repeat("x", 54000) + "\u2028" + strings.Repeat("y", 5998) + "\n"
+	if utf8.RuneCountInString(long) != 60000 {
+		t.Fatalf("fixture line = %d runes; want 60000", utf8.RuneCountInString(long))
+	}
+	chunks := planReviewChunks([]ReviewContentItem{{Path: "long.txt", Content: long}}, 50000, 100000, 20)
+	if len(chunks) != 1 || len(chunks[0].Spans) != 2 || chunks[0].Spans[1].StartLine != 1 || chunks[0].Spans[1].EndLine != 1 {
+		t.Fatalf("fixture chunks = %#v; want one chunk holding two hard-split fragments of line 1", len(chunks))
+	}
+	spans := chunkSpansFor(chunks[0], chunkSegmentAliases(chunks[0], 0, map[string]bool{"long.txt": true}))
+	// The second logical line of the second fragment is the y-tail. The
+	// finding goes through the real pipeline: remap, aggregate, and the
+	// alias-to-original rewrite.
+	finding := ReviewFinding{Severity: "low", File: spans[1].Path, Line: 2, Title: "tail of the long line"}
+	results := []chunkResult{{Index: 0, Spans: spans, Findings: []ReviewFinding{finding}}}
+	aggregated, _ := aggregateChunkResults(results)
+	aggregated = rewriteAliasFindings(aggregated, map[string]string{spans[1].Path: "long.txt"})
+	if len(aggregated) != 1 {
+		t.Fatalf("findings = %#v; want the hard-split finding kept", aggregated)
+	}
+	got := aggregated[0]
+	if got.File != "long.txt" || got.Line != 1 {
+		t.Fatalf("finding = %+v; want long.txt line 1", got)
 	}
 }
