@@ -100,17 +100,22 @@ type missedItem struct {
 }
 
 type missedComparison struct {
-	JobID            string       `json:"job_id"`
-	Repository       string       `json:"repository"`
-	PullRequest      *int         `json:"pull_request,omitempty"`
-	PullRequestURL   string       `json:"pull_request_url,omitempty"`
-	CommitSHA        string       `json:"commit_sha"`
-	GeneratedAt      time.Time    `json:"generated_at"`
-	ModelStatus      string       `json:"model_status,omitempty"`
-	ComparatorStatus string       `json:"comparator_status,omitempty"`
-	Complete         bool         `json:"complete"`
-	Counts           missedCounts `json:"counts"`
-	Items            []missedItem `json:"items"`
+	JobID          string `json:"job_id"`
+	Repository     string `json:"repository"`
+	PullRequest    *int   `json:"pull_request,omitempty"`
+	PullRequestURL string `json:"pull_request_url,omitempty"`
+	CommitSHA      string `json:"commit_sha"`
+	// RecordingRevision identifies the exact recording evidence the
+	// comparison was derived from. Adjudication and export requests must
+	// present the revision they displayed; a refresh that changed the
+	// evidence under the same job invalidates the displayed snapshot.
+	RecordingRevision string       `json:"recording_revision"`
+	GeneratedAt       time.Time    `json:"generated_at"`
+	ModelStatus       string       `json:"model_status,omitempty"`
+	ComparatorStatus  string       `json:"comparator_status,omitempty"`
+	Complete          bool         `json:"complete"`
+	Counts            missedCounts `json:"counts"`
+	Items             []missedItem `json:"items"`
 }
 
 // normalizeMissedPath canonicalizes a reviewer-reported path for comparison:
@@ -270,7 +275,10 @@ func stripMissedHTMLComments(text string) string {
 			stripped.WriteString(text)
 			text = ""
 		case codeStart >= 0 && (commentStart < 0 || codeStart < commentStart):
-			if loc := missedInlinePattern.FindStringIndex(text[codeStart:]); loc != nil && loc[0] == 0 {
+			if loc := missedFencePattern.FindStringIndex(text[codeStart:]); loc != nil && loc[0] == 0 {
+				stripped.WriteString(text[:codeStart+loc[1]])
+				text = text[codeStart+loc[1]:]
+			} else if loc := missedInlinePattern.FindStringIndex(text[codeStart:]); loc != nil && loc[0] == 0 {
 				stripped.WriteString(text[:codeStart+loc[1]])
 				text = text[codeStart+loc[1]:]
 			} else {
@@ -802,6 +810,53 @@ func missedExportBlockReasonIndexed(record openReviewRecording, comment openComp
 	return ""
 }
 
+// missedRecordingRevision hashes the evidence an operator adjudicates: the
+// recorded findings, reviewed contents, comparator comments, and the
+// completeness markers that shape classification and export eligibility.
+// Job and admission IDs and fetch timestamps are excluded deliberately: a
+// re-review of the same head under a new job with identical evidence keeps
+// PR-scoped decisions, while any refresh that changes the evidence — even
+// under the same job — produces a different revision.
+func missedRecordingRevision(record openReviewRecording) string {
+	h := sha256.New()
+	write := func(parts ...string) {
+		for _, part := range parts {
+			h.Write([]byte(part))
+			h.Write([]byte{0})
+		}
+	}
+	pr := ""
+	if record.PullRequest != nil {
+		pr = strconv.Itoa(*record.PullRequest)
+	}
+	write(record.Repository, pr, record.CommitSHA, string(record.Status), record.ModelStatus, record.Mode, strconv.FormatBool(record.Truncated), strconv.Itoa(record.FilesReviewed))
+	for _, warning := range record.Warnings {
+		write("warning", warning)
+	}
+	write("findings")
+	if data, err := json.Marshal(record.Findings); err == nil {
+		write(string(data))
+	}
+	write("contents")
+	if data, err := json.Marshal(record.Contents); err == nil {
+		write(string(data))
+	}
+	write("comparator-fetch", record.ComparatorFetch.Status, strconv.FormatBool(record.ComparatorFetch.Truncated), strconv.FormatBool(record.ComparatorFetch.RetryPending))
+	write("comparator-comments")
+	comments := make([]openComparatorComment, len(record.ComparatorComments))
+	for i, comment := range record.ComparatorComments {
+		// Fetch timestamps are not evidence; the same comment recorded
+		// by two jobs carries the same content under different fetch
+		// times in test fixtures and must hash identically.
+		comment.CreatedAt = time.Time{}
+		comments[i] = comment
+	}
+	if data, err := json.Marshal(comments); err == nil {
+		write(string(data))
+	}
+	return hex.EncodeToString(h.Sum(nil))[:32]
+}
+
 // buildMissedComparison classifies one recording's findings and comments.
 // LEFT-side comments anchor pre-image lines the reviewed source cannot map,
 // so they are excluded; comments without a path cannot be located and are
@@ -828,17 +883,19 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 		matchedFinding[pair.findingIdx] = pair
 		matchedComment[pair.commentIdx] = pair
 	}
+	revision := missedRecordingRevision(record)
 	comparison := missedComparison{
-		JobID:            record.JobID,
-		Repository:       record.Repository,
-		PullRequest:      record.PullRequest,
-		PullRequestURL:   record.PullRequestURL,
-		CommitSHA:        record.CommitSHA,
-		GeneratedAt:      generatedAt,
-		ModelStatus:      record.ModelStatus,
-		ComparatorStatus: record.ComparatorFetch.Status,
-		Complete:         missedComparisonComplete(record),
-		Items:            []missedItem{},
+		JobID:             record.JobID,
+		Repository:        record.Repository,
+		PullRequest:       record.PullRequest,
+		PullRequestURL:    record.PullRequestURL,
+		CommitSHA:         record.CommitSHA,
+		RecordingRevision: revision,
+		GeneratedAt:       generatedAt,
+		ModelStatus:       record.ModelStatus,
+		ComparatorStatus:  record.ComparatorFetch.Status,
+		Complete:          missedComparisonComplete(record),
+		Items:             []missedItem{},
 	}
 	for ci, comment := range comments {
 		summary := missedSummary(comment.Body)
@@ -878,7 +935,12 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 			SameHead:          comment.CommitSHA != "" && record.CommitSHA != "" && comment.CommitSHA == record.CommitSHA,
 			CodeRabbitComment: &ref,
 		}
-		if adjudication, ok := adjudications[item.ID]; ok {
+		// A decision binds to the recording evidence shown when it was
+		// made. A refresh that changed that evidence under the same job
+		// (or a decision stored before revisions existed) no longer
+		// applies: the candidate returns to unadjudicated instead of
+		// carrying a confirmation onto different evidence.
+		if adjudication, ok := adjudications[item.ID]; ok && adjudication.Revision == revision {
 			item.Status = adjudication.Status
 			item.ExportedEntryID = adjudication.ExportedEntryID
 			item.AdjudicatedBy = adjudication.UpdatedBy
@@ -954,6 +1016,14 @@ type missedAdjudication struct {
 	UpdatedBy       string    `json:"updated_by"`
 	UpdatedAt       time.Time `json:"updated_at"`
 	ExportedEntryID string    `json:"exported_entry_id,omitempty"`
+	// Revision is the recording revision displayed when the decision was
+	// made (see missedRecordingRevision). Decisions without one predate
+	// revision binding and no longer apply.
+	Revision string `json:"revision,omitempty"`
+	// ExportSourceJobID is the recording job whose report started a
+	// pending export. Retries rebuild the entry from that job's report
+	// so the entry identity and payload stay paired.
+	ExportSourceJobID string `json:"export_source_job_id,omitempty"`
 }
 
 type missedAdjudicationFile struct {
@@ -1576,6 +1646,10 @@ var (
 	errMissedNotConfirmed     = errors.New("missed candidate is not confirmed")
 	errMissedCapacity         = errors.New("eval dataset is at capacity")
 	errMissedStoreUnavailable = errors.New("eval dataset store is unavailable")
+	// errMissedExportConflict marks an existing bug-bank entry whose
+	// payload differs from the evidence approved for export while the
+	// entry is already confirmed. The stored entry is left unchanged.
+	errMissedExportConflict = errors.New("existing bug-bank entry holds different evidence for this comment")
 )
 
 type missedService struct {
@@ -1637,11 +1711,28 @@ func (s *missedService) comparisonForJob(jobID string) (missedComparison, openRe
 	return comparison, record, true, err
 }
 
-// visibleExportedEntryID returns the marker only when its entry exists.
-// A marker persisted before a crashed or capacity-stopped attempt stays
-// in the store for recovery but is not presented as a completed export.
-func (s *missedService) visibleExportedEntryID(entryID string) string {
-	if entryID == "" || s.evalStore == nil || s.evalStore.Exists(entryID) {
+// exportDurable reports whether the dataset directory sync (the
+// durability barrier a successful export completes) currently succeeds.
+func (s *missedService) exportDurable() bool {
+	if s.evalStore == nil {
+		return true
+	}
+	return s.evalStore.Confirm() == nil
+}
+
+// visibleExportedEntryID returns the marker only when its entry exists
+// and the dataset durability barrier has completed. An entry file that
+// became visible through a link whose directory sync failed is not a
+// completed export: its badge stays hidden and the marker remains in
+// the store for the export retry that finishes the sync.
+func (s *missedService) visibleExportedEntryID(entryID string, durable bool) string {
+	if entryID == "" || s.evalStore == nil {
+		return entryID
+	}
+	if !durable {
+		return ""
+	}
+	if s.evalStore.Exists(entryID) {
 		return entryID
 	}
 	return ""
@@ -1662,8 +1753,15 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 	// behind a visible badge would disable the retry path in the
 	// dashboard. The marker itself stays in the store for recovery.
 	if s.evalStore != nil {
+		durable := true
+		for _, item := range comparison.Items {
+			if item.ExportedEntryID != "" {
+				durable = s.exportDurable()
+				break
+			}
+		}
 		for i := range comparison.Items {
-			comparison.Items[i].ExportedEntryID = s.visibleExportedEntryID(comparison.Items[i].ExportedEntryID)
+			comparison.Items[i].ExportedEntryID = s.visibleExportedEntryID(comparison.Items[i].ExportedEntryID, durable)
 		}
 	}
 	return comparison, nil
@@ -1786,8 +1884,13 @@ func (s *missedService) authenticateTenant(r *http.Request) (Principal, string, 
 }
 
 type missedActionRequest struct {
-	JobID  string `json:"job_id"`
-	Status string `json:"status"`
+	JobID string `json:"job_id"`
+	// RecordingRevision is the comparison revision displayed to the
+	// operator (missedComparison.RecordingRevision). Mutations bind to
+	// it so a refresh between display and adjudication cannot silently
+	// apply the decision to different evidence.
+	RecordingRevision string `json:"recording_revision"`
+	Status            string `json:"status"`
 }
 
 func decodeMissedAction(w http.ResponseWriter, r *http.Request) (missedActionRequest, bool) {
@@ -1809,6 +1912,11 @@ func decodeMissedAction(w http.ResponseWriter, r *http.Request) (missedActionReq
 	}
 	req.JobID = strings.TrimSpace(req.JobID)
 	req.Status = strings.TrimSpace(req.Status)
+	req.RecordingRevision = strings.TrimSpace(req.RecordingRevision)
+	if req.RecordingRevision == "" {
+		writeError(w, http.StatusBadRequest, "invalid_missed_request", "recording_revision is required")
+		return req, false
+	}
 	return req, true
 }
 
@@ -1835,10 +1943,10 @@ func (s *missedService) loadAuthorized(w http.ResponseWriter, r *http.Request, o
 		return missedComparison{}, openReviewRecording{}, Principal{}, false
 	}
 	if !s.authorizer.Authorize(principal, operation, openReviewTenant, record.Repository) {
-		// A caller bound to another repository gets the same response as
-		// a missing recording, so cross-repository job IDs stay hidden.
-		// Role denial on the caller's own repository remains a 403.
-		if principal.Repository != record.Repository {
+		// A caller bound to another repository or tenant gets the same
+		// response as a missing recording, so cross-scope job IDs stay
+		// hidden. Role denial on the caller's own scope remains a 403.
+		if principal.Repository != record.Repository || principal.TenantID != openReviewTenant {
 			writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
 			return missedComparison{}, openReviewRecording{}, Principal{}, false
 		}
@@ -1940,10 +2048,16 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			writeError(w, http.StatusConflict, "missed_not_adjudicable", "only coderabbit_only candidates carry an adjudication status")
 			return
 		}
-		updated := missedAdjudication{ItemID: item.ID, Status: req.Status, UpdatedBy: principal.ID, UpdatedAt: s.clock().UTC()}
+		revision := missedRecordingRevision(record)
+		if req.RecordingRevision != revision {
+			writeError(w, http.StatusConflict, "missed_stale_revision", "the recording changed since it was displayed; refresh before adjudicating")
+			return
+		}
+		updated := missedAdjudication{ItemID: item.ID, Status: req.Status, UpdatedBy: principal.ID, UpdatedAt: s.clock().UTC(), Revision: revision}
 		if err := s.store.update(missedStoreKey(record.Repository, record.PullRequest, record.JobID), func(items map[string]missedAdjudication) {
 			if previous, exists := items[item.ID]; exists {
 				updated.ExportedEntryID = previous.ExportedEntryID
+				updated.ExportSourceJobID = previous.ExportSourceJobID
 			}
 			items[item.ID] = updated
 		}); err != nil {
@@ -1954,7 +2068,11 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		item.Status = req.Status
 		item.AdjudicatedBy = principal.ID
 		item.AdjudicatedAt = &updated.UpdatedAt
-		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID)
+		durable := true
+		if updated.ExportedEntryID != "" {
+			durable = s.exportDurable()
+		}
+		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID, durable)
 		setMissedNoStore(w)
 		writeJSON(w, http.StatusOK, item)
 	}
@@ -1988,43 +2106,96 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			writeError(w, http.StatusConflict, "missed_not_confirmed", "only confirmed missed candidates can be exported to the bug bank")
 			return
 		}
-		// A marker naming an existing entry recovers the export without a
-		// second write, including when a same-head re-review recorded the
-		// candidate under a new job: adjudications are PR-scoped, so the
-		// marker (and the entry identity persisted below before creation)
-		// survives the job change. A marker whose entry is missing falls
-		// through so the entry is created under the marker identity.
-		if item.ExportedEntryID != "" && s.evalStore.Exists(item.ExportedEntryID) {
-			if err := s.store.Confirm(); err != nil {
-				log.Printf("veriforge platform: could not confirm missed marker durability for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
-				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-				return
-			}
-			// The entry file may have been linked by an attempt whose
-			// dataset directory sync failed; sync it before reporting
-			// the export complete so a crash cannot lose the entry
-			// while the marker still claims it exists.
-			if err := s.evalStore.Confirm(); err != nil {
-				log.Printf("veriforge platform: could not confirm dataset durability for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
-				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-				return
-			}
-			setMissedNoStore(w)
-			writeJSON(w, http.StatusOK, map[string]string{"item_id": item.ID, "entry_id": item.ExportedEntryID, "status": "already_exported"})
+		if req.RecordingRevision != missedRecordingRevision(record) {
+			writeError(w, http.StatusConflict, "missed_stale_revision", "the recording changed since it was displayed; refresh before exporting")
 			return
+		}
+		storeKey := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
+		persistedMarker, persistedSourceJob := "", ""
+		if persistedItems, loadErr := s.store.load(storeKey); loadErr == nil {
+			if persisted, ok := persistedItems[item.ID]; ok {
+				persistedMarker = persisted.ExportedEntryID
+				persistedSourceJob = persisted.ExportSourceJobID
+			}
+		}
+		// A pending export marker names the recording job whose report
+		// started the export. Rebuild the entry from that job's report so
+		// the marker identity and the payload stay paired; never attach
+		// the marker ID to another job's evidence. The source evidence
+		// must still be the evidence the operator confirmed.
+		entryRecord := record
+		if persistedMarker != "" && persistedSourceJob != "" {
+			sourceRecord, exists, snapshotErr := s.recorder.snapshot(persistedSourceJob)
+			if snapshotErr != nil {
+				log.Printf("veriforge platform: could not load export source recording for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(snapshotErr.Error()))
+				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+				return
+			}
+			if !exists || missedRecordingRevision(sourceRecord) != missedRecordingRevision(record) {
+				writeError(w, http.StatusConflict, "missed_export_conflict", "the recording that started this export changed or is no longer available; refresh and adjudicate again")
+				return
+			}
+			if _, ok := missedRawComment(sourceRecord, item.ID); !ok {
+				writeError(w, http.StatusConflict, "missed_export_conflict", "the recording that started this export changed or is no longer available; refresh and adjudicate again")
+				return
+			}
+			entryRecord = sourceRecord
 		}
 		if item.CodeRabbitComment == nil {
 			writeError(w, http.StatusConflict, "missed_not_exportable", "missed candidate has no comparator comment to export")
 			return
 		}
-		entry, err := s.buildExportEntry(record, item, principal.ID)
+		entry, err := s.buildExportEntry(entryRecord, item, principal.ID)
 		if err != nil {
 			writeError(w, http.StatusConflict, "missed_not_exportable", err.Error())
+			return
+		}
+		entryRevision := missedRecordingRevision(entryRecord)
+		// A pending marker whose entry does not exist yet must belong to
+		// the evidence being exported. Pairing it with a different
+		// report would certify this report under another attempt's
+		// identity.
+		if persistedMarker != "" && entry.ID != persistedMarker && !s.evalStore.Exists(persistedMarker) {
+			writeError(w, http.StatusConflict, "missed_export_conflict", "the pending export identity does not match this recording; refresh and adjudicate again")
 			return
 		}
 		outcome := "exported"
 		status := http.StatusCreated
 		responseEntryID := entry.ID
+		// A marker naming an existing entry recovers the export without a
+		// second write, including when a same-head re-review recorded the
+		// candidate under a new job: adjudications are PR-scoped, so the
+		// marker (and the entry identity persisted below before creation)
+		// survives the job change. The stored payload must be the
+		// evidence just approved; a confirmed entry holding different
+		// evidence is a conflict, and a candidate entry holding
+		// different evidence falls through to the locked adoption path.
+		if item.ExportedEntryID != "" && s.evalStore.Exists(item.ExportedEntryID) {
+			existing, getErr := s.evalStore.Get(item.ExportedEntryID)
+			if getErr == nil && !missedEntryEvidenceEqual(existing, entry) && existing.Status != eval.StatusCandidate {
+				writeError(w, http.StatusConflict, "missed_export_conflict", errMissedExportConflict.Error())
+				return
+			}
+			if getErr == nil && missedEntryEvidenceEqual(existing, entry) {
+				if err := s.store.Confirm(); err != nil {
+					log.Printf("veriforge platform: could not confirm missed marker durability for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
+					writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+					return
+				}
+				// The entry file may have been linked by an attempt whose
+				// dataset directory sync failed; sync it before reporting
+				// the export complete so a crash cannot lose the entry
+				// while the marker still claims it exists.
+				if err := s.evalStore.Confirm(); err != nil {
+					log.Printf("veriforge platform: could not confirm dataset durability for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
+					writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+					return
+				}
+				setMissedNoStore(w)
+				writeJSON(w, http.StatusOK, map[string]string{"item_id": item.ID, "entry_id": item.ExportedEntryID, "status": "already_exported"})
+				return
+			}
+		}
 		rawComment, _ := missedRawComment(record, item.ID)
 		// Resolve any legacy entry before taking the store locks: the scan
 		// cost grows with historical admissions and must not hold the
@@ -2032,12 +2203,6 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// happens under the lock, and a missed race falls back to the
 		// existing-entry handling on write.
 		legacyID, legacyFound := "", false
-		persistedMarker := item.ExportedEntryID
-		if persistedItems, loadErr := s.store.load(missedStoreKey(record.Repository, record.PullRequest, record.JobID)); loadErr == nil {
-			if persisted, ok := persistedItems[item.ID]; ok {
-				persistedMarker = persisted.ExportedEntryID
-			}
-		}
 		if persistedMarker == "" {
 			var legacyErr error
 			legacyID, legacyFound, legacyErr = s.findLegacyExportEntryID(record, rawComment)
@@ -2047,11 +2212,10 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				return
 			}
 		}
-		storeKey := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
 		persist := true
 		_, err = s.store.withLockPersist(storeKey, func(items map[string]missedAdjudication) (bool, error) {
 			current, exists := items[item.ID]
-			if !exists || current.Status != missedStatusConfirmed {
+			if !exists || current.Status != missedStatusConfirmed || current.Revision != entryRevision {
 				return false, errMissedNotConfirmed
 			}
 			markerID := current.ExportedEntryID
@@ -2060,8 +2224,13 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 					if err := s.store.Confirm(); err != nil {
 						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 					}
-					if err := s.evalStore.Confirm(); err != nil {
-						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+					// Acknowledging the marker must not certify a
+					// stored payload different from the approved
+					// evidence: adopt only an equal payload, or a
+					// still-candidate payload replaced by the
+					// approved evidence.
+					if err := s.adoptExistingEntry(markerID, entry, principal.ID); err != nil {
+						return false, err
 					}
 					responseEntryID = markerID
 					outcome = "already_exported"
@@ -2095,7 +2264,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				}
 				putErr := s.evalStore.Put(entry)
 				if putErr != nil && strings.Contains(putErr.Error(), "already exists") {
-					putErr = s.confirmExistingEntry(entry.ID, principal.ID)
+					putErr = s.adoptExistingEntry(entry.ID, entry, principal.ID)
 					outcome = "already_exported"
 					status = http.StatusOK
 				}
@@ -2106,11 +2275,11 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			case markerID != "":
 				putErr = createEntry()
 			case s.evalStore.Exists(entry.ID):
-				putErr = s.confirmExistingEntry(entry.ID, principal.ID)
+				putErr = s.adoptExistingEntry(entry.ID, entry, principal.ID)
 				outcome = "already_exported"
 				status = http.StatusOK
 			case legacyFound && s.evalStore.Exists(legacyID):
-				putErr = s.confirmExistingEntry(legacyID, principal.ID)
+				putErr = s.adoptExistingEntry(legacyID, entry, principal.ID)
 				responseEntryID = legacyID
 				outcome = "already_exported"
 				status = http.StatusOK
@@ -2119,8 +2288,10 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				// process stops after the entry write, a retry under any
 				// recording job recovers this identity instead of writing
 				// a second entry. Preserve the adjudicator and decision
-				// time; export only adds the entry marker.
+				// time; export only adds the entry marker and the source
+				// job whose report the entry is built from.
 				current.ExportedEntryID = entry.ID
+				current.ExportSourceJobID = entry.VeriforgeReport.JobID
 				items[item.ID] = current
 				if err := s.store.saveLocked(storeKey, items); err != nil {
 					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
@@ -2135,14 +2306,22 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				if errors.Is(putErr, errMissedCapacity) {
 					return false, putErr
 				}
+				if errors.Is(putErr, errMissedExportConflict) {
+					return false, putErr
+				}
 				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(putErr.Error()))
 			}
 			current.ExportedEntryID = responseEntryID
+			current.ExportSourceJobID = entry.VeriforgeReport.JobID
 			items[item.ID] = current
 			return persist, nil
 		})
 		if errors.Is(err, errMissedNotConfirmed) {
 			writeError(w, http.StatusConflict, "missed_not_confirmed", "only confirmed missed candidates can be exported to the bug bank")
+			return
+		}
+		if errors.Is(err, errMissedExportConflict) {
+			writeError(w, http.StatusConflict, "missed_export_conflict", errMissedExportConflict.Error())
 			return
 		}
 		if errors.Is(err, errMissedCapacity) {
@@ -2196,6 +2375,12 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 	// lifetime admission count.
 	listed, err := s.evalStore.List()
 	if err != nil {
+		// A dataset directory that does not exist yet is an empty
+		// legacy search, not a failure: the first export must be able
+		// to create the directory through Put.
+		if errors.Is(err, os.ErrNotExist) {
+			return "", false, nil
+		}
 		return "", false, err
 	}
 	for _, entry := range listed.Entries {
@@ -2216,7 +2401,7 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 		if sourceJob == "" {
 			continue
 		}
-		if entry.Origin == missedExportOrigin && eval.EntryID(record.Repository, raw.CommitSHA+"\x00"+sourceJob, raw.Path, raw.Line, raw.ID, raw.Author) == entry.ID {
+		if (entry.Origin == "open-review" || entry.Origin == missedExportOrigin) && eval.EntryID(record.Repository, raw.CommitSHA+"\x00"+sourceJob, raw.Path, raw.Line, raw.ID, raw.Author) == entry.ID {
 			return entry.ID, true, nil
 		}
 		if s.recorder == nil {
@@ -2242,14 +2427,67 @@ func (s *missedService) findLegacyExportEntryID(record openReviewRecording, raw 
 	return "", false, nil
 }
 
-// confirmExistingEntry promotes a pre-existing candidate entry with the
-// export identity to confirmed (or confirms durability when it already is)
-// so acknowledging an export never leaves a confirmed candidate backed only
-// by a candidate dataset entry that replay would skip.
-func (s *missedService) confirmExistingEntry(entryID, confirmedBy string) error {
+// missedEntryEvidenceEqual reports whether two entries carry the same
+// replay evidence: report, excerpt, comparator text, and the provenance
+// fields replay trusts. Identity, origin, status, and confirmation
+// metadata are adoption concerns, not evidence, and are excluded.
+func missedEntryEvidenceEqual(a, b eval.Entry) bool {
+	if a.Repository != b.Repository || a.CommitSHA != b.CommitSHA || a.Kind != b.Kind || a.Language != b.Language || a.DefectPattern != b.DefectPattern || a.DiffHunk != b.DiffHunk {
+		return false
+	}
+	if (a.PRNumber == nil) != (b.PRNumber == nil) {
+		return false
+	}
+	if a.PRNumber != nil && *a.PRNumber != *b.PRNumber {
+		return false
+	}
+	if a.FileContext != b.FileContext || a.ComparatorFinding != b.ComparatorFinding {
+		return false
+	}
+	ra, rb := a.VeriforgeReport, b.VeriforgeReport
+	if ra.Reference != rb.Reference || ra.JobID != rb.JobID || ra.Status != rb.Status || ra.ModelStatus != rb.ModelStatus {
+		return false
+	}
+	if len(ra.Findings) != len(rb.Findings) {
+		return false
+	}
+	for i := range ra.Findings {
+		if ra.Findings[i] != rb.Findings[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// adoptExistingEntry acknowledges an export against a pre-existing entry
+// only when the stored payload is the evidence just approved. An equal
+// payload is confirmed in place. A still-candidate entry holding
+// different evidence is rewritten with the approved payload (keeping its
+// identity, origin, and creation time) and then confirmed, so replay
+// reads what the operator approved. An already-confirmed entry holding
+// different evidence is left unchanged and reported as a conflict.
+func (s *missedService) adoptExistingEntry(entryID string, approved eval.Entry, confirmedBy string) error {
 	existing, err := s.evalStore.Get(entryID)
 	if err != nil {
 		return err
+	}
+	if !missedEntryEvidenceEqual(existing, approved) {
+		if existing.Status != eval.StatusCandidate {
+			return errMissedExportConflict
+		}
+		updated := approved
+		updated.ID = existing.ID
+		updated.Origin = existing.Origin
+		updated.CreatedAt = existing.CreatedAt
+		updated.Note = existing.Note
+		now := s.clock().UTC()
+		updated.Status = eval.StatusConfirmed
+		updated.ConfirmedAt = &now
+		updated.ConfirmedBy = confirmedBy
+		if err := s.evalStore.Update(updated); err != nil {
+			return err
+		}
+		return s.evalStore.Confirm()
 	}
 	if existing.Status == eval.StatusCandidate {
 		now := s.clock().UTC()

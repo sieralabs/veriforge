@@ -77,7 +77,7 @@ token to one principal, tenant, and repository:
 
 Valid roles are `owner`, `operator`, `reviewer`, and `service`.
 
-Each submitted open review is atomically rewritten as one `open-<job>.json` record containing the PR URL, repository, findings, timestamps, model status and model identifier, and public CodeRabbit review comments when present (with one two-minute retry after an empty fetch); eligible current-head comparator comments are promoted into bug-bank candidate entries. In staging the default directory is inside the existing eval-dataset bind mount and must be writable by UID 10001.
+Each submitted open review is atomically rewritten as one `open-<job>.json` record containing the PR URL, repository, findings, timestamps, model status and model identifier, and public CodeRabbit review comments when present (with one two-minute retry after an empty fetch). Comparator comments are retained for comparison only: they enter the bug bank only after an owner or operator confirms the candidate and explicitly exports it. In staging the default directory is inside the existing eval-dataset bind mount and must be writable by UID 10001.
 
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
 jobs are retained for 30 minutes after their last update, capped at 10,000

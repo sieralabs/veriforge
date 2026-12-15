@@ -389,14 +389,16 @@ func TestMissedFindingsAPIAdjudicationAndExport(t *testing.T) {
 		t.Fatalf("bug bank count before export = %d err=%v, want 0", count, err)
 	}
 
-	confirmBody := `{"job_id":"` + jobID + `","status":"confirmed"}`
+	revision := comparison.RecordingRevision
+	confirmBody := `{"job_id":"` + jobID + `","status":"confirmed","recording_revision":"` + revision + `"}`
+	exportBody := `{"job_id":"` + jobID + `","recording_revision":"` + revision + `"}`
 	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-102/adjudicate", "", confirmBody); rec.Code != http.StatusForbidden {
 		t.Fatalf("unauthenticated adjudicate = %d, want 403", rec.Code)
 	}
 	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-102/adjudicate", "reviewer-token", confirmBody); rec.Code != http.StatusForbidden {
 		t.Fatalf("reviewer adjudicate = %d, want 403", rec.Code)
 	}
-	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-103/export", "owner-token", `{"job_id":"`+jobID+`"}`); rec.Code != http.StatusConflict {
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-103/export", "owner-token", exportBody); rec.Code != http.StatusConflict {
 		t.Fatalf("export of unconfirmed candidate = %d, want 409", rec.Code)
 	}
 	rec = do(http.MethodPost, "/v1/missed-findings/coderabbit-102/adjudicate", "owner-token", confirmBody)
@@ -414,7 +416,7 @@ func TestMissedFindingsAPIAdjudicationAndExport(t *testing.T) {
 		t.Fatalf("adjudicate matched item = %d, want 409", rec.Code)
 	}
 
-	rec = do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", "owner-token", `{"job_id":"`+jobID+`"}`)
+	rec = do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", "owner-token", exportBody)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("owner export = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -439,7 +441,7 @@ func TestMissedFindingsAPIAdjudicationAndExport(t *testing.T) {
 	if entry.Status != eval.StatusConfirmed || entry.Origin != missedExportOrigin || entry.ConfirmedBy != "owner-1" || entry.ComparatorFinding.Line != 40 {
 		t.Fatalf("exported entry = %#v", entry)
 	}
-	rec = do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", "owner-token", `{"job_id":"`+jobID+`"}`)
+	rec = do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", "owner-token", exportBody)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("second export = %d, want 200 already exported", rec.Code)
 	}
@@ -447,11 +449,11 @@ func TestMissedFindingsAPIAdjudicationAndExport(t *testing.T) {
 		t.Fatalf("bug bank entries after second export = %d err=%v, want 1", len(listed.Entries), err)
 	}
 
-	rejectBody := `{"job_id":"` + jobID + `","status":"false_positive"}`
+	rejectBody := `{"job_id":"` + jobID + `","status":"false_positive","recording_revision":"` + revision + `"}`
 	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-103/adjudicate", "owner-token", rejectBody); rec.Code != http.StatusOK {
 		t.Fatalf("owner reject = %d: %s", rec.Code, rec.Body.String())
 	}
-	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-103/export", "owner-token", `{"job_id":"`+jobID+`"}`); rec.Code != http.StatusConflict {
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-103/export", "owner-token", exportBody); rec.Code != http.StatusConflict {
 		t.Fatalf("export of false positive = %d, want 409", rec.Code)
 	}
 
@@ -686,7 +688,7 @@ func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
 	}
 	key := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
 	if err := store.update(key, func(items map[string]missedAdjudication) {
-		items["coderabbit-55"] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusFalsePositive, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC()}
+		items["coderabbit-55"] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusFalsePositive, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), Revision: missedRecordingRevision(record)}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -769,10 +771,11 @@ func TestMissedExportConfirmsLegacyCandidateEntry(t *testing.T) {
 		handler.ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-201/adjudicate", `{"job_id":"`+jobID+`","status":"confirmed"}`); rec.Code != http.StatusOK {
+	legacyRevision := missedRecordingRevision(record)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-201/adjudicate", `{"job_id":"`+jobID+`","status":"confirmed","recording_revision":"`+legacyRevision+`"}`); rec.Code != http.StatusOK {
 		t.Fatalf("adjudicate = %d: %s", rec.Code, rec.Body.String())
 	}
-	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-201/export", `{"job_id":"`+jobID+`"}`)
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-201/export", `{"job_id":"`+jobID+`","recording_revision":"`+legacyRevision+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("export of legacy candidate = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -904,12 +907,15 @@ func TestMissedActionRejectsTrailingJSON(t *testing.T) {
 		decoded, ok := decodeMissedAction(rec, req)
 		return decoded, ok, rec.Code
 	}
-	if _, ok, code := decode(`{"job_id":"` + jobID + `","status":"confirmed"} {"extra":1}`); ok || code != http.StatusBadRequest {
+	if _, ok, code := decode(`{"job_id":"` + jobID + `","status":"confirmed","recording_revision":"rev-1"} {"extra":1}`); ok || code != http.StatusBadRequest {
 		t.Fatalf("trailing JSON accepted: ok=%v code=%d", ok, code)
 	}
-	decoded, ok, _ := decode("{\"job_id\":\"" + jobID + "\",\"status\":\"confirmed\"} \n")
-	if !ok || decoded.JobID != jobID || decoded.Status != "confirmed" {
+	decoded, ok, _ := decode("{\"job_id\":\"" + jobID + "\",\"status\":\"confirmed\",\"recording_revision\":\"rev-1\"} \n")
+	if !ok || decoded.JobID != jobID || decoded.Status != "confirmed" || decoded.RecordingRevision != "rev-1" {
 		t.Fatalf("trailing whitespace rejected: ok=%v decoded=%#v", ok, decoded)
+	}
+	if _, ok, code := decode(`{"job_id":"` + jobID + `","status":"confirmed"}`); ok || code != http.StatusBadRequest {
+		t.Fatalf("missing recording_revision accepted: ok=%v code=%d", ok, code)
 	}
 }
 
@@ -1052,10 +1058,12 @@ func TestMissedExportRecoversAcrossRecordingJobs(t *testing.T) {
 		handler.ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-102/adjudicate", `{"job_id":"`+jobA+`","status":"confirmed"}`); rec.Code != http.StatusOK {
+	revisionA := missedRecordingRevision(recordFor(jobA))
+	revisionB := missedRecordingRevision(recordFor(jobB))
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-102/adjudicate", `{"job_id":"`+jobA+`","status":"confirmed","recording_revision":"`+revisionA+`"}`); rec.Code != http.StatusOK {
 		t.Fatalf("adjudicate via job A = %d: %s", rec.Code, rec.Body.String())
 	}
-	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", `{"job_id":"`+jobA+`"}`)
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", `{"job_id":"`+jobA+`","recording_revision":"`+revisionA+`"}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("export via job A = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1066,7 +1074,7 @@ func TestMissedExportRecoversAcrossRecordingJobs(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &exported); err != nil {
 		t.Fatal(err)
 	}
-	rec = do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", `{"job_id":"`+jobB+`"}`)
+	rec = do(http.MethodPost, "/v1/missed-findings/coderabbit-102/export", `{"job_id":"`+jobB+`","recording_revision":"`+revisionB+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("export via job B = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1134,7 +1142,7 @@ func TestMissedComparisonHidesMissingExportedEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := store.update(missedStoreKey(record.Repository, record.PullRequest, record.JobID), func(items map[string]missedAdjudication) {
-		items["coderabbit-55"] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), ExportedEntryID: "vb-0000000000000000"}
+		items["coderabbit-55"] = missedAdjudication{ItemID: "coderabbit-55", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(), ExportedEntryID: "vb-0000000000000000", Revision: missedRecordingRevision(record)}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1654,5 +1662,329 @@ func TestMissedStoreSerializesAcrossHandles(t *testing.T) {
 	}
 	if len(loaded) != 2 {
 		t.Fatalf("shared-directory decisions lost across handles: %#v", loaded)
+	}
+}
+
+func missedExportTestRecord(jobID, headSHA string, commentID int64) openReviewRecording {
+	prNumber := 58
+	contentLines := make([]string, 0, 50)
+	for i := 1; i <= 50; i++ {
+		contentLines = append(contentLines, fmt.Sprintf("line %d content", i))
+	}
+	return openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, AdmissionID: 7, Status: StateCompleted, Repository: "org/repo",
+		PullRequest: &prNumber, CommitSHA: headSHA, Mode: "review", ModelStatus: "reviewed", FilesReviewed: 1,
+		Contents:        []ReviewContentItem{{Path: "main.go", Content: strings.Join(contentLines, "\n") + "\n"}},
+		Findings:        []ReviewFinding{},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+		ComparatorComments: []openComparatorComment{
+			{ID: commentID, Author: codeRabbitAuthor, Path: "main.go", Line: 40, Side: "RIGHT", Body: "Race condition between the check and the later use", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+		},
+		SubmittedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	}
+}
+
+func setupMissedExportHandler(t *testing.T, datasetDir string, extraPrincipals []configuredPrincipal) (func(method, path, token, tenantID, body string) *httptest.ResponseRecorder, string, string) {
+	t.Helper()
+	recordingDir := t.TempDir()
+	missedDir := t.TempDir()
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
+	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", missedDir)
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	principals := []configuredPrincipal{
+		{Token: "owner-token", Principal: Principal{ID: "owner-1", TenantID: openReviewTenant, Repository: "org/repo", Role: RoleOwner}},
+	}
+	principals = append(principals, extraPrincipals...)
+	authorizer, err := NewAuthorizerWithConfig(AuthModeEnforced, principals, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), authorizer)
+	do := func(method, path, token, tenantID, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		if tenantID != "" {
+			req.Header.Set("X-Veriforge-Tenant", tenantID)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	return do, recordingDir, missedDir
+}
+
+func missedComparisonViaHandler(t *testing.T, do func(method, path, token, tenantID, body string) *httptest.ResponseRecorder, jobID string) missedComparison {
+	t.Helper()
+	rec := do(http.MethodGet, "/v1/missed-findings?job_id="+jobID, "owner-token", openReviewTenant, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list comparison = %d: %s", rec.Code, rec.Body.String())
+	}
+	var comparison missedComparison
+	if err := json.Unmarshal(rec.Body.Bytes(), &comparison); err != nil {
+		t.Fatal(err)
+	}
+	return comparison
+}
+
+func TestMissedTokensKeepProseAfterFencedCommentOpener(t *testing.T) {
+	body := "Intro text\n```\n<!-- literal opener inside code\n```\nunchecked error return value ignored here\n"
+	tokens := missedTokens(body)
+	for _, want := range []string{"unchecked", "error", "return", "value", "ignored"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q from prose after the fence", tokens, want)
+		}
+	}
+	if got := stripMissedHTMLComments(body); !strings.Contains(got, "unchecked error return value ignored here") {
+		t.Fatalf("stripped text lost prose after the fence: %q", got)
+	}
+}
+
+func TestMissedAdjudicationBindsToRecordingRevision(t *testing.T) {
+	datasetDir := t.TempDir()
+	do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+	jobID := "open-0123456789abcdef01234567"
+	headSHA := strings.Repeat("1", 40)
+	record := missedExportTestRecord(jobID, headSHA, 301)
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	comparison := missedComparisonViaHandler(t, do, jobID)
+	revision1 := comparison.RecordingRevision
+	if revision1 == "" {
+		t.Fatal("comparison carries no recording revision")
+	}
+	confirm1 := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobID, revision1)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/adjudicate", "owner-token", openReviewTenant, confirm1); rec.Code != http.StatusOK {
+		t.Fatalf("confirm at displayed revision = %d: %s", rec.Code, rec.Body.String())
+	}
+	// Refresh the same job with different evidence (a new finding).
+	refreshed := record
+	refreshed.Findings = []ReviewFinding{{Severity: "low", File: "other.go", Line: 1, Title: "unrelated finding elsewhere", Validated: true}}
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), refreshed); err != nil {
+		t.Fatal(err)
+	}
+	rejectStale := fmt.Sprintf(`{"job_id":"%s","status":"false_positive","recording_revision":"%s"}`, jobID, revision1)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/adjudicate", "owner-token", openReviewTenant, rejectStale); rec.Code != http.StatusConflict {
+		t.Fatalf("adjudicate at stale revision = %d, want 409: %s", rec.Code, rec.Body.String())
+	}
+	comparison = missedComparisonViaHandler(t, do, jobID)
+	if comparison.RecordingRevision == revision1 {
+		t.Fatal("refresh did not change the recording revision")
+	}
+	item, ok := findMissedItem(comparison, "coderabbit-301")
+	if !ok || item.Status != missedStatusCandidate {
+		t.Fatalf("pre-refresh confirmation carried onto new evidence: %#v ok=%v", item, ok)
+	}
+	exportStale := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, revision1)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/export", "owner-token", openReviewTenant, exportStale); rec.Code != http.StatusConflict {
+		t.Fatalf("export at stale revision = %d, want 409", rec.Code)
+	}
+	confirm2 := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobID, comparison.RecordingRevision)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/adjudicate", "owner-token", openReviewTenant, confirm2); rec.Code != http.StatusOK {
+		t.Fatalf("confirm at refreshed revision = %d: %s", rec.Code, rec.Body.String())
+	}
+	export2 := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, comparison.RecordingRevision)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/export", "owner-token", openReviewTenant, export2); rec.Code != http.StatusCreated {
+		t.Fatalf("export at refreshed revision = %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestMissedExportAdoptionGatesOnStoredEvidence(t *testing.T) {
+	run := func(t *testing.T, confirmed bool) {
+		datasetDir := t.TempDir()
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+		jobID := "open-0123456789abcdef01234567"
+		headSHA := strings.Repeat("1", 40)
+		record := missedExportTestRecord(jobID, headSHA, 302)
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		// Seed a legacy entry for the same comment holding different
+		// comparator text than the evidence the operator approves.
+		builder := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+		comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+		item, ok := findMissedItem(comparison, "coderabbit-302")
+		if !ok {
+			t.Fatal("candidate missing")
+		}
+		legacy, err := builder.buildExportEntry(record, item, "seed")
+		if err != nil {
+			t.Fatal(err)
+		}
+		legacy.ComparatorFinding.Text = "stale text from an earlier recording"
+		legacy.Origin = "open-review"
+		legacyEvent := githubCommentEvent{Repository: record.Repository, HeadSHA: headSHA, Path: "main.go", Line: 40, CommentID: 302, Author: codeRabbitAuthor}
+		legacy.ID = legacyOpenReviewEntryIDForAdmission(legacyEvent, headReport{jobID: jobID, admissionID: 7}, headSHA, 7)
+		if confirmed {
+			legacy.Status = eval.StatusConfirmed
+		} else {
+			legacy.Status = eval.StatusCandidate
+			legacy.ConfirmedAt = nil
+			legacy.ConfirmedBy = ""
+		}
+		datasetStore, err := eval.NewStore(datasetDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := datasetStore.Put(legacy); err != nil {
+			t.Fatal(err)
+		}
+		revision := missedRecordingRevision(record)
+		confirmBody := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobID, revision)
+		if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-302/adjudicate", "owner-token", openReviewTenant, confirmBody); rec.Code != http.StatusOK {
+			t.Fatalf("adjudicate = %d: %s", rec.Code, rec.Body.String())
+		}
+		exportBody := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, revision)
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-302/export", "owner-token", openReviewTenant, exportBody)
+		stored, getErr := datasetStore.Get(legacy.ID)
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if confirmed {
+			if rec.Code != http.StatusConflict {
+				t.Fatalf("export against confirmed differing entry = %d, want 409: %s", rec.Code, rec.Body.String())
+			}
+			if stored.ComparatorFinding.Text != "stale text from an earlier recording" || stored.ConfirmedBy != "seed" {
+				t.Fatalf("conflicting confirmed entry was modified: %+v", stored.ComparatorFinding)
+			}
+			return
+		}
+		if rec.Code != http.StatusOK {
+			t.Fatalf("export adopting candidate entry = %d: %s", rec.Code, rec.Body.String())
+		}
+		if stored.Status != eval.StatusConfirmed || stored.ComparatorFinding.Text != "Race condition between the check and the later use" {
+			t.Fatalf("adopted entry does not carry the approved evidence: status=%s text=%q", stored.Status, stored.ComparatorFinding.Text)
+		}
+	}
+	t.Run("candidate payload is replaced by approved evidence", func(t *testing.T) { run(t, false) })
+	t.Run("confirmed differing payload conflicts unchanged", func(t *testing.T) { run(t, true) })
+}
+
+func TestMissedExportMarkerSourceRecordingMissing(t *testing.T) {
+	datasetDir := t.TempDir()
+	do, recordingDir, missedDir := setupMissedExportHandler(t, datasetDir, nil)
+	jobID := "open-0123456789abcdef01234567"
+	headSHA := strings.Repeat("1", 40)
+	record := missedExportTestRecord(jobID, headSHA, 303)
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	store, err := newMissedStore(missedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := 58
+	key := missedStoreKey("org/repo", &pr, jobID)
+	if err := store.update(key, func(items map[string]missedAdjudication) {
+		items["coderabbit-303"] = missedAdjudication{
+			ItemID: "coderabbit-303", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(),
+			ExportedEntryID: "vb-pending0000000000", ExportSourceJobID: "open-999999999999999999999999",
+			Revision: missedRecordingRevision(record),
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exportBody := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, missedRecordingRevision(record))
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-303/export", "owner-token", openReviewTenant, exportBody); rec.Code != http.StatusConflict {
+		t.Fatalf("export with missing source recording = %d, want 409: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestMissedFirstExportCreatesDatasetDir(t *testing.T) {
+	datasetDir := filepath.Join(t.TempDir(), "missing", "dataset")
+	do, recordingDir, missedDir := setupMissedExportHandler(t, datasetDir, nil)
+	jobID := "open-0123456789abcdef01234567"
+	headSHA := strings.Repeat("1", 40)
+	record := missedExportTestRecord(jobID, headSHA, 304)
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	store, err := newMissedStore(missedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := 58
+	key := missedStoreKey("org/repo", &pr, jobID)
+	if err := store.update(key, func(items map[string]missedAdjudication) {
+		items["coderabbit-304"] = missedAdjudication{
+			ItemID: "coderabbit-304", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC(),
+			Revision: missedRecordingRevision(record),
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exportBody := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, missedRecordingRevision(record))
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-304/export", "owner-token", openReviewTenant, exportBody)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("first export into a missing dataset dir = %d: %s", rec.Code, rec.Body.String())
+	}
+	var result struct {
+		EntryID string `json:"entry_id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	datasetStore, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := datasetStore.Get(result.EntryID); err != nil {
+		t.Fatalf("entry missing after first export: %v", err)
+	}
+}
+
+func TestMissedJobLookupMasksOtherTenant(t *testing.T) {
+	extra := []configuredPrincipal{
+		{Token: "other-tenant-token", Principal: Principal{ID: "owner-9", TenantID: "other-tenant", Repository: "org/repo", Role: RoleOwner}},
+	}
+	do, recordingDir, _ := setupMissedExportHandler(t, t.TempDir(), extra)
+	jobID := "open-0123456789abcdef01234567"
+	headSHA := strings.Repeat("1", 40)
+	record := missedExportTestRecord(jobID, headSHA, 305)
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	existing := do(http.MethodGet, "/v1/missed-findings?job_id="+jobID, "other-tenant-token", "other-tenant", "")
+	missing := do(http.MethodGet, "/v1/missed-findings?job_id=open-ffffffffffffffffffffffff", "other-tenant-token", "other-tenant", "")
+	if existing.Code != http.StatusNotFound || missing.Code != http.StatusNotFound {
+		t.Fatalf("other-tenant lookup existing=%d missing=%d, want both 404", existing.Code, missing.Code)
+	}
+	if existing.Body.String() != missing.Body.String() {
+		t.Fatalf("other-tenant responses differ: %q vs %q", existing.Body.String(), missing.Body.String())
+	}
+}
+
+func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
+	datasetStore, err := eval.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &missedService{evalStore: datasetStore}
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", false); got != "" {
+		t.Fatalf("marker visible after failed durability sync: %q", got)
+	}
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", true); got != "" {
+		t.Fatalf("missing entry marker visible: %q", got)
+	}
+	// A durably synced existing entry stays visible.
+	headSHA := strings.Repeat("1", 40)
+	record := missedExportTestRecord("open-0123456789abcdef01234567", headSHA, 306)
+	builder := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+	item, ok := findMissedItem(comparison, "coderabbit-306")
+	if !ok {
+		t.Fatal("candidate missing")
+	}
+	entry, err := builder.buildExportEntry(record, item, "seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := datasetStore.Put(entry); err != nil {
+		t.Fatal(err)
+	}
+	if got := svc.visibleExportedEntryID(entry.ID, true); got != entry.ID {
+		t.Fatalf("durable existing entry hidden: %q", got)
 	}
 }

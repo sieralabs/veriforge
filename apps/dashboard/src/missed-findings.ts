@@ -17,6 +17,8 @@ export type MissedItem = Readonly<{
   exported_entry_id?: string
   export_eligible?: boolean
   export_reason?: string
+  adjudicated_by?: string
+  adjudicated_at?: string
 }>
 
 export type MissedComparison = Readonly<{
@@ -25,6 +27,10 @@ export type MissedComparison = Readonly<{
   pull_request?: number
   pull_request_url?: string
   commit_sha: string
+  // Hash of the recording evidence this comparison was derived from.
+  // Actions present it so the service can reject a decision made
+  // against a stale snapshot.
+  recording_revision?: string
   generated_at: string
   model_status?: string
   comparator_status?: string
@@ -90,6 +96,8 @@ export function normalizeMissedItem(entry: unknown): MissedItem {
     exported_entry_id: optionalStringOf(item.exported_entry_id),
     export_eligible: typeof item.export_eligible === 'boolean' ? item.export_eligible : undefined,
     export_reason: optionalStringOf(item.export_reason),
+    adjudicated_by: optionalStringOf(item.adjudicated_by),
+    adjudicated_at: optionalStringOf(item.adjudicated_at),
   }
 }
 
@@ -105,6 +113,7 @@ export function normalizeMissedComparison(value: unknown): MissedComparison {
     pull_request: typeof raw.pull_request === 'number' ? raw.pull_request : undefined,
     pull_request_url: optionalStringOf(raw.pull_request_url),
     commit_sha: stringOf(raw.commit_sha, 'commit SHA'),
+    recording_revision: optionalStringOf(raw.recording_revision),
     generated_at: stringOf(raw.generated_at, 'generated timestamp'),
     model_status: optionalStringOf(raw.model_status),
     comparator_status: optionalStringOf(raw.comparator_status),
@@ -164,21 +173,40 @@ export async function loadMissedComparison(fetchImpl: typeof fetch, query: strin
   return normalizeMissedComparison(payload)
 }
 
-export async function postMissedAdjudication(fetchImpl: typeof fetch, itemId: string, jobId: string, status: MissedStatus, auth: MissedAuth): Promise<MissedItem> {
+export async function postMissedAdjudication(fetchImpl: typeof fetch, itemId: string, jobId: string, status: MissedStatus, auth: MissedAuth, recordingRevision: string): Promise<MissedItem> {
   let response: Response
-  try { response = await fetchImpl(missedActionPath(itemId, 'adjudicate'), { method: 'POST', headers: missedHeaders(auth, true), body: JSON.stringify({ job_id: jobId, status }) }) } catch { throw new Error('The missed-finding service could not be reached.') }
+  try { response = await fetchImpl(missedActionPath(itemId, 'adjudicate'), { method: 'POST', headers: missedHeaders(auth, true), body: JSON.stringify({ job_id: jobId, status, recording_revision: recordingRevision }) }) } catch { throw new Error('The missed-finding service could not be reached.') }
   const payload = await readPayload(response)
   if (!response.ok) throw serviceError(response.status, payload)
   return normalizeMissedItem(payload)
 }
 
-export async function postMissedExport(fetchImpl: typeof fetch, itemId: string, jobId: string, auth: MissedAuth): Promise<Readonly<{ entry_id: string; status: string }>> {
+export async function postMissedExport(fetchImpl: typeof fetch, itemId: string, jobId: string, auth: MissedAuth, recordingRevision: string): Promise<Readonly<{ entry_id: string; status: string }>> {
   let response: Response
-  try { response = await fetchImpl(missedActionPath(itemId, 'export'), { method: 'POST', headers: missedHeaders(auth, true), body: JSON.stringify({ job_id: jobId }) }) } catch { throw new Error('The missed-finding service could not be reached.') }
+  try { response = await fetchImpl(missedActionPath(itemId, 'export'), { method: 'POST', headers: missedHeaders(auth, true), body: JSON.stringify({ job_id: jobId, recording_revision: recordingRevision }) }) } catch { throw new Error('The missed-finding service could not be reached.') }
   const payload = await readPayload(response)
   if (!response.ok) throw serviceError(response.status, payload)
   const raw = recordOf(payload)
   return { entry_id: stringOf(raw.entry_id, 'entry id'), status: optionalStringOf(raw.status) ?? 'exported' }
+}
+
+// An export acknowledgment only adds its export marker to the latest
+// displayed item. Overlaying the render-time snapshot would undo a
+// decision a newer comparison already showed.
+export function mergeMissedExportAck(base: MissedItem, entryId: string): MissedItem {
+  return { ...base, exported_entry_id: entryId }
+}
+
+// An adjudication acknowledgment must not replace a decision the server
+// stamped newer than the response snapshot. The newer decision wins;
+// the response can still contribute an export marker neither side had.
+export function mergeMissedAdjudicationAck(base: MissedItem, result: MissedItem): MissedItem {
+  const baseAt = base.adjudicated_at ? Date.parse(base.adjudicated_at) : Number.NaN
+  const resultAt = result.adjudicated_at ? Date.parse(result.adjudicated_at) : Number.NaN
+  if (!Number.isNaN(baseAt) && (Number.isNaN(resultAt) || baseAt >= resultAt)) {
+    return { ...base, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
+  }
+  return { ...result, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
 }
 
 export const demoMissedComparison: MissedComparison = {
@@ -186,6 +214,7 @@ export const demoMissedComparison: MissedComparison = {
   repository: 'sieralabs/veriforge',
   pull_request: 58,
   commit_sha: '0000000000000000000000000000000000000000',
+  recording_revision: 'demo-recording-revision',
   generated_at: '2026-01-01T00:00:00Z',
   counts: { matched: 1, veriforge_only: 1, coderabbit_only: 1 },
   items: [
@@ -242,6 +271,7 @@ type MissedPageState = {
 
 function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void, paint: () => void): HTMLElement {
   const actionJobId = state.comparison.job_id
+  const actionRecordingRevision = state.comparison.recording_revision ?? ''
   const actionAuth = state.auth
   const renderGeneration = getGeneration()
   const article = el('article', undefined, 'finding')
@@ -261,12 +291,12 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
     const actions = el('div', undefined, 'finding-tags')
     const actionKey = item.pull_request ? `${item.repository}#${item.pull_request}:${item.id}` : `${actionJobId}:${item.id}`
     const errorKey = `${actionJobId}|${actionKey}`
-    const applyAdjudication = (result: unknown): MissedItem => result as MissedItem
-    const applyExport = (result: unknown): MissedItem => {
+    const applyAdjudication = (result: unknown, base: MissedItem): MissedItem => mergeMissedAdjudicationAck(base, result as MissedItem)
+    const applyExport = (result: unknown, base: MissedItem): MissedItem => {
       const exported = result as Readonly<{ entry_id: string }>
-      return { ...item, exported_entry_id: exported.entry_id }
+      return mergeMissedExportAck(base, exported.entry_id)
     }
-    const makeButton = (label: string, run: () => Promise<unknown>, disabled: boolean, apply?: (result: unknown) => MissedItem): HTMLButtonElement => {
+    const makeButton = (label: string, run: () => Promise<unknown>, disabled: boolean, apply?: (result: unknown, base: MissedItem) => MissedItem): HTMLButtonElement => {
       const btn = el('button', label, 'secondary-button') as HTMLButtonElement
       btn.type = 'button'
       btn.disabled = disabled || state.busy || !state.live || state.pendingActions.has(actionKey)
@@ -291,7 +321,11 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             // action: overlay the acknowledged item until the settle
             // path's fresh read reconciles it, so a failed refresh
             // cannot resurrect the pre-action status.
-            const updated = apply?.(result)
+            // Merge into the latest displayed item (an accepted newer
+            // comparison or an earlier acknowledgment), never into the
+            // snapshot captured at render time.
+            const latest = state.acknowledged.get(item.id) ?? state.comparison.items.find((entry) => entry.id === item.id) ?? item
+            const updated = apply?.(result, latest)
             if (updated) {
               if (state.revision === startRevision) {
                 state.comparison = { ...state.comparison, items: state.comparison.items.map((entry) => (entry.id === updated.id ? updated : entry)) }
@@ -323,9 +357,9 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
       return btn
     }
     actions.append(
-      makeButton('Confirm', () => postMissedAdjudication(fetch, item.id, actionJobId, 'confirmed', actionAuth), item.status === 'confirmed', applyAdjudication),
-      makeButton('False positive', () => postMissedAdjudication(fetch, item.id, actionJobId, 'false_positive', actionAuth), item.status === 'false_positive', applyAdjudication),
-      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth), item.status !== 'confirmed' || (!item.same_head && !item.exported_entry_id) || (item.export_eligible === false && !item.exported_entry_id), applyExport),
+      makeButton('Confirm', () => postMissedAdjudication(fetch, item.id, actionJobId, 'confirmed', actionAuth, actionRecordingRevision), item.status === 'confirmed', applyAdjudication),
+      makeButton('False positive', () => postMissedAdjudication(fetch, item.id, actionJobId, 'false_positive', actionAuth, actionRecordingRevision), item.status === 'false_positive', applyAdjudication),
+      makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth, actionRecordingRevision), item.status !== 'confirmed' || (!item.same_head && !item.exported_entry_id) || (item.export_eligible === false && !item.exported_entry_id), applyExport),
     )
     if (item.export_eligible === false && !item.exported_entry_id && item.export_reason) {
       actions.append(el('span', `Export unavailable: ${item.export_reason}`, 'muted'))

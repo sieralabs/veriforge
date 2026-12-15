@@ -1177,15 +1177,30 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 	record.Mode = job.Mode
 	record.ModelStatus = result.ModelStatus
 	record.Model = result.Model
+	// A comparator retry that recovers from the archive carries a copy
+	// of the saved findings. When the supplied findings are identical to
+	// the saved ones, their provenance is unchanged: preserve the saved
+	// truncation/intact markers instead of relabeling already-trimmed
+	// findings as intact. Only fresh findings get their marker
+	// recomputed (the fit pass adds the truncated marker back if it has
+	// to shorten them).
+	archivedFindings := len(record.Findings) == len(result.Findings)
+	if archivedFindings {
+		for i := range record.Findings {
+			if record.Findings[i] != result.Findings[i] {
+				archivedFindings = false
+				break
+			}
+		}
+	}
 	record.Findings = cloneFindings(result.Findings)
-	// The findings were replaced wholesale: drop the previous findings
-	// marker and describe the replacement instead. The fit pass adds
-	// the truncated marker back if it has to shorten these findings.
-	removeOpenRecordingWarning(record, openRecordingFindingsTruncatedWarning)
-	for _, warning := range record.Warnings {
-		if warning == openRecordingBudgetWarning {
-			markOpenRecordingFindingsIntact(record)
-			break
+	if !archivedFindings {
+		removeOpenRecordingWarning(record, openRecordingFindingsTruncatedWarning)
+		for _, warning := range record.Warnings {
+			if warning == openRecordingBudgetWarning {
+				markOpenRecordingFindingsIntact(record)
+				break
+			}
 		}
 	}
 	if len(job.Contents) > 0 {

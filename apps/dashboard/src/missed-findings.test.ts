@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   loadMissedComparison,
+  mergeMissedAdjudicationAck,
+  mergeMissedExportAck,
   missedActionPath,
   missedComparisonQuery,
   missedPullRequestNumber,
@@ -8,6 +10,7 @@ import {
   postMissedAdjudication,
   postMissedExport,
   type MissedAuth,
+  type MissedItem,
 } from './missed-findings'
 
 const auth: MissedAuth = { token: 'owner-token', tenant: 'open' }
@@ -17,10 +20,11 @@ const payload = {
   repository: 'org/repo',
   pull_request: 58,
   commit_sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  recording_revision: 'rev-1',
   generated_at: '2026-01-01T00:00:00Z',
   counts: { matched: 1, veriforge_only: 1, coderabbit_only: 1 },
   items: [
-    { id: 'coderabbit-9', classification: 'coderabbit_only', status: 'candidate', repository: 'org/repo', pull_request: 58, file: 'main.go', line: 40, severity: 'unknown', title: 'Race condition', summary: 'Race condition', same_head: true, similarity: 0 },
+    { id: 'coderabbit-9', classification: 'coderabbit_only', status: 'candidate', repository: 'org/repo', pull_request: 58, file: 'main.go', line: 40, severity: 'unknown', title: 'Race condition', summary: 'Race condition', same_head: true, similarity: 0, adjudicated_by: 'owner-1', adjudicated_at: '2026-01-01T00:00:00Z' },
   ],
 }
 
@@ -33,6 +37,9 @@ describe('normalizeMissedComparison', () => {
     const comparison = normalizeMissedComparison(payload)
     expect(comparison.counts.coderabbit_only).toBe(1)
     expect(comparison.items[0]?.status).toBe('candidate')
+    expect(comparison.recording_revision).toBe('rev-1')
+    expect(comparison.items[0]?.adjudicated_by).toBe('owner-1')
+    expect(comparison.items[0]?.adjudicated_at).toBe('2026-01-01T00:00:00Z')
   })
   it('rejects unknown classifications, statuses, and counts', () => {
     expect(() => normalizeMissedComparison({ ...payload, items: [{ ...payload.items[0], classification: 'other' }] })).toThrow('classification')
@@ -90,13 +97,33 @@ describe('missed API client', () => {
         ? jsonResponse(200, { ...payload.items[0], status: 'confirmed' })
         : jsonResponse(201, { entry_id: 'entry-1', status: 'exported' }),
     ) as unknown as typeof fetch
-    const item = await postMissedAdjudication(fetchImpl, 'coderabbit-9', 'open-0123456789abcdef01234567', 'confirmed', auth)
+    const item = await postMissedAdjudication(fetchImpl, 'coderabbit-9', 'open-0123456789abcdef01234567', 'confirmed', auth, 'rev-1')
     expect(item.status).toBe('confirmed')
-    const exported = await postMissedExport(fetchImpl, 'coderabbit-9', 'open-0123456789abcdef01234567', auth)
+    const exported = await postMissedExport(fetchImpl, 'coderabbit-9', 'open-0123456789abcdef01234567', auth, 'rev-1')
     expect(exported).toEqual({ entry_id: 'entry-1', status: 'exported' })
     const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls as [string, RequestInit][]
-    expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', status: 'confirmed' })
-    expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567' })
+    expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', status: 'confirmed', recording_revision: 'rev-1' })
+    expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', recording_revision: 'rev-1' })
+  })
+  it('merges action acknowledgments without reverting newer decisions', () => {
+    const base: MissedItem = {
+      id: 'coderabbit-9', classification: 'coderabbit_only', status: 'false_positive', repository: 'org/repo',
+      file: 'main.go', severity: 'unknown', title: 'Race condition', same_head: true, similarity: 0,
+      adjudicated_by: 'owner-2', adjudicated_at: '2026-01-02T00:00:00Z',
+    }
+    // A delayed export ack adds only its marker to the newer decision.
+    expect(mergeMissedExportAck(base, 'entry-1')).toEqual({ ...base, exported_entry_id: 'entry-1' })
+    // A delayed adjudication snapshot older than the displayed decision
+    // must not replace it.
+    const staleResult: MissedItem = { ...base, status: 'confirmed', adjudicated_by: 'owner-1', adjudicated_at: '2026-01-01T00:00:00Z' }
+    expect(mergeMissedAdjudicationAck(base, staleResult).status).toBe('false_positive')
+    // A newer adjudication response wins, keeping any export marker the
+    // displayed item already carried.
+    const withMarker: MissedItem = { ...base, exported_entry_id: 'entry-9' }
+    const newerResult: MissedItem = { ...staleResult, adjudicated_at: '2026-01-03T00:00:00Z' }
+    const merged = mergeMissedAdjudicationAck(withMarker, newerResult)
+    expect(merged.status).toBe('confirmed')
+    expect(merged.exported_entry_id).toBe('entry-9')
   })
   it('surfaces service error messages', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(403, { error: { message: 'nope' } })) as unknown as typeof fetch

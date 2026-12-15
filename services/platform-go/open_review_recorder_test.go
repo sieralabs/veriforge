@@ -985,7 +985,7 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 	input, exactJob, _ := testRecordingInput()
 	exactJob.Contents = []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}}
 	otherJob := cloneReviewJob(exactJob)
-	otherJob.JobID = "open-shared-head-other-review"
+	otherJob.JobID = "open-" + strings.Repeat("2", 24)
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	if _, _, err := o.SubmitOwnedDeterministic(exactJob, "exact-key", openReviewTenant); err != nil {
 		t.Fatal(err)
@@ -1019,6 +1019,12 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 	}
 	recorder.recordSubmission(input, exactJob, ReviewResult{JobID: exactJob.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
 	recorder.recordTerminal(exactJob, ReviewResult{JobID: exactJob.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "exact-model", Findings: []ReviewFinding{}})
+	// Record the newer same-head review with its covering finding too, so
+	// the assertions below can distinguish the requested review from the
+	// newest review on the head: a lookup that returned the newest
+	// review would flip both outcomes.
+	recorder.recordSubmission(input, otherJob, ReviewResult{JobID: otherJob.JobID, Status: StateQueued, Findings: []ReviewFinding{}})
+	recorder.recordTerminal(otherJob, ReviewResult{JobID: otherJob.JobID, Status: StateCompleted, ModelStatus: "reviewed", Model: "other-model", Findings: covering})
 
 	store, err := eval.NewStore(datasetDir)
 	if err != nil {
@@ -1034,6 +1040,10 @@ func TestOpenReviewRecorderComparesExactReviewNotNewestSharedHead(t *testing.T) 
 	comparison := missedComparisonForRecorder(t, recorder, exactJob.JobID)
 	if comparison.Counts.CodeRabbitOnly != 1 {
 		t.Fatalf("comparison did not use the exact review report: %#v", comparison.Counts)
+	}
+	otherComparison := missedComparisonForRecorder(t, recorder, otherJob.JobID)
+	if otherComparison.Counts.Matched != 1 || otherComparison.Counts.CodeRabbitOnly != 0 {
+		t.Fatalf("comparison for the covering review did not classify the comment as matched: %#v", otherComparison.Counts)
 	}
 }
 
@@ -3115,5 +3125,45 @@ func TestOpenReviewReadmissionWaitsForArchiveAcknowledgement(t *testing.T) {
 	restarted, _ := orchestrator.job(scopedJobID(job.JobID, openReviewTenant))
 	if restarted.admissionID == first.admissionID {
 		t.Fatal("readmission did not allocate a new admission")
+	}
+}
+
+func TestMergeRecordingJobPreservesTruncationForArchivedFindings(t *testing.T) {
+	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: strings.Repeat("a", 40)}
+	saved := []ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "trimmed finding", Evidence: "ev", Validated: true}}
+	hasWarning := func(record openReviewRecording, warning string) bool {
+		for _, candidate := range record.Warnings {
+			if candidate == warning {
+				return true
+			}
+		}
+		return false
+	}
+	// A comparator retry recovering from the archive supplies a copy of
+	// the saved (already truncated) findings: markers stay as saved.
+	record := openReviewRecording{
+		Warnings: []string{openRecordingBudgetWarning, openRecordingFindingsTruncatedWarning},
+		Findings: cloneFindings(saved),
+	}
+	mergeRecordingJob(&record, job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: cloneFindings(saved)}, time.Now().UTC())
+	if !hasWarning(record, openRecordingFindingsTruncatedWarning) {
+		t.Fatalf("archived retry lost the truncation marker: %v", record.Warnings)
+	}
+	if hasWarning(record, openRecordingFindingsIntactWarning) {
+		t.Fatalf("archived retry relabeled truncated findings as intact: %v", record.Warnings)
+	}
+	// Fresh findings recompute the marker: the truncated marker drops
+	// and the budget warning gains its intact counterpart.
+	record = openReviewRecording{
+		Warnings: []string{openRecordingBudgetWarning, openRecordingFindingsTruncatedWarning},
+		Findings: cloneFindings(saved),
+	}
+	fresh := []ReviewFinding{{Severity: "low", File: "other.go", Line: 1, Title: "fresh finding", Evidence: "ev", Validated: true}}
+	mergeRecordingJob(&record, job, ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed", Findings: fresh}, time.Now().UTC())
+	if hasWarning(record, openRecordingFindingsTruncatedWarning) {
+		t.Fatalf("fresh findings kept the stale truncation marker: %v", record.Warnings)
+	}
+	if !hasWarning(record, openRecordingFindingsIntactWarning) {
+		t.Fatalf("fresh findings missing intact marker: %v", record.Warnings)
 	}
 }
