@@ -1501,10 +1501,23 @@ func (s *missedStore) createDirLocked() error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create missed findings directory: %w", err)
 	}
+	// Pending syncs are shared across handles and restarts through a
+	// file in the store directory: a second handle must not treat a
+	// visible directory whose ancestor sync failed as initialized and
+	// acknowledge on the leaf sync alone.
+	pendingPath := filepath.Join(s.dir, ".dir-init-pending")
 	todo := append([]string{}, s.pendingDirSyncs...)
 	queued := make(map[string]bool, len(todo))
 	for _, dir := range todo {
 		queued[dir] = true
+	}
+	if pendingData, err := os.ReadFile(pendingPath); err == nil {
+		for _, dir := range strings.Split(strings.TrimSpace(string(pendingData)), "\n") {
+			if dir != "" && !queued[dir] {
+				todo = append(todo, dir)
+				queued[dir] = true
+			}
+		}
 	}
 	for _, dir := range created {
 		if !queued[dir] {
@@ -1517,6 +1530,15 @@ func (s *missedStore) createDirLocked() error {
 			todo = append(todo, topParent)
 		}
 	}
+	if len(todo) > 0 {
+		if err := os.WriteFile(pendingPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
+			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+		}
+		if err := syncMissedDir(s.dir); err != nil {
+			s.pendingDirSyncs = append([]string{}, todo...)
+			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+		}
+	}
 	for i, dir := range todo {
 		if err := syncMissedDir(dir); err != nil {
 			s.pendingDirSyncs = append([]string{}, todo[i:]...)
@@ -1524,6 +1546,27 @@ func (s *missedStore) createDirLocked() error {
 		}
 	}
 	s.pendingDirSyncs = nil
+	if len(todo) > 0 {
+		if err := os.Remove(pendingPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("clear pending missed findings directory syncs: %w", err)
+		}
+		if err := syncMissedDir(s.dir); err != nil {
+			return fmt.Errorf("clear pending missed findings directory syncs: %w", err)
+		}
+	}
+	markerPath := filepath.Join(s.dir, ".dir-initialized")
+	if _, err := os.Stat(markerPath); err != nil {
+		marker, err := os.OpenFile(markerPath, os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			return fmt.Errorf("create missed findings initialization marker: %w", err)
+		}
+		if err := marker.Close(); err != nil {
+			return fmt.Errorf("create missed findings initialization marker: %w", err)
+		}
+		if err := syncMissedDir(s.dir); err != nil {
+			return fmt.Errorf("create missed findings initialization marker: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -1866,7 +1909,13 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 			// An unreadable candidate could be the newest review for
 			// this PR; report the search incomplete instead of silently
 			// serving an older job or a false not-found. Entries that
-			// simply disappeared during the scan still skip.
+			// simply disappeared during the scan still skip. A candidate
+			// whose probed scope is provably another repository/PR
+			// cannot be the requested recording, so its unreadability
+			// must not block this PR's lookup.
+			if repo, pr, probeErr := s.recorder.probeScope(item.jobID); probeErr == nil && (repo != repository || pr == nil || *pr != pullRequest) {
+				continue
+			}
 			incomplete = true
 			readErr = snapshotErr
 			continue
@@ -1971,9 +2020,11 @@ func (s *missedService) loadAuthorized(w http.ResponseWriter, r *http.Request, o
 	if err != nil {
 		log.Printf("veriforge platform: could not load missed comparison for %s: %s", sanitizeJobIDForLog(jobID), sanitizeForLog(err.Error()))
 		// An unreadable recording must not distinguish cross-scope job
-		// IDs from missing ones: when the stored repository can still
-		// be probed, out-of-scope callers get the missing response.
-		if repo, probeErr := s.recorder.probeRepository(jobID); probeErr == nil && repo != "" && (principal.Repository != repo || principal.TenantID != openReviewTenant) {
+		// IDs from missing ones: return the missing response unless the
+		// probed repository establishes the caller is in scope for the
+		// read error.
+		repo, probeErr := s.recorder.probeRepository(jobID)
+		if probeErr != nil || repo == "" || principal.Repository != repo || principal.TenantID != openReviewTenant {
 			writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
 			return missedComparison{}, openReviewRecording{}, Principal{}, false
 		}
@@ -2326,8 +2377,39 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				return
 			}
 		}
-		persist := true
 		_, err = s.store.withLockPersist(storeKey, func(items map[string]missedAdjudication) (bool, error) {
+			decisionKey := missedAdjudicationKey(item.ID, entryRevision)
+			current, exists := items[decisionKey]
+			if !exists || current.Status != missedStatusConfirmed || current.Revision != entryRevision {
+				return false, errMissedNotConfirmed
+			}
+			markerID := current.ExportedEntryID
+			if pendingSourceUnusable && markerID != "" && !s.evalStore.Exists(markerID) {
+				// Abandon the stuck pending identity: its source
+				// recording is gone or changed and no entry exists
+				// for it (checked under the store lock). The export
+				// proceeds under the current evidence identity and
+				// the default branch replaces the marker.
+				markerID = ""
+			}
+			if markerID == "" && !legacyFound {
+				// A concurrent export from another job with different
+				// evidence (a different decision key) may have created
+				// the entry after the pre-lock lookup. Re-resolve the
+				// comment identity under the store lock so this request
+				// adopts that entry instead of duplicating the comment
+				// under its own job-derived ID. This runs before the
+				// recorder fence below because the lookup snapshots
+				// source recordings.
+				lateID, lateFound, lateErr := s.findLegacyExportEntryID(record, rawComment)
+				if lateErr != nil {
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(lateErr.Error()))
+				}
+				if lateFound && s.evalStore.Exists(lateID) {
+					legacyFound = true
+					legacyID = lateID
+				}
+			}
 			// Fence against a recording rewrite: hold the recorder lock
 			// from the revision recheck through entry creation so a
 			// refresh cannot land between validation and commit. Lock
@@ -2343,20 +2425,6 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				if !currentExists || missedRecordingRevision(currentRecord) != req.RecordingRevision {
 					return false, errMissedStaleRevision
 				}
-			}
-			decisionKey := missedAdjudicationKey(item.ID, entryRevision)
-			current, exists := items[decisionKey]
-			if !exists || current.Status != missedStatusConfirmed || current.Revision != entryRevision {
-				return false, errMissedNotConfirmed
-			}
-			markerID := current.ExportedEntryID
-			if pendingSourceUnusable && markerID != "" && !s.evalStore.Exists(markerID) {
-				// Abandon the stuck pending identity: its source
-				// recording is gone or changed and no entry exists
-				// for it (checked under the store lock). The export
-				// proceeds under the current evidence identity and
-				// the default branch replaces the marker.
-				markerID = ""
 			}
 			// A pending marker created after preparation (by a
 			// concurrent export under another job) names its own
@@ -2410,7 +2478,6 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				}
 				entry.ID = markerID
 				responseEntryID = markerID
-				persist = false
 			}
 			if s.writeMu != nil {
 				s.writeMu.Lock()
@@ -2476,7 +2543,6 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				if err := s.store.Confirm(); err != nil {
 					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 				}
-				persist = false
 				putErr = createEntry()
 			}
 			if putErr != nil {
@@ -2492,7 +2558,15 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			current.ExportSourceJobID = entry.VeriforgeReport.JobID
 			current.ExportCompleted = true
 			items[decisionKey] = current
-			return persist, nil
+			// Persist completion now that the entry is durable. Paths
+			// that pre-saved the pending marker skip the outer save, so
+			// without this the completion flag would never reach the
+			// store; a failure keeps the pending marker and a retry
+			// recovers the same entry.
+			if err := s.store.saveLocked(storeKey, items); err != nil {
+				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+			}
+			return false, nil
 		})
 		if errors.Is(err, errMissedStaleRevision) {
 			writeError(w, http.StatusConflict, "missed_stale_revision", "the recording changed since it was displayed; refresh before exporting")

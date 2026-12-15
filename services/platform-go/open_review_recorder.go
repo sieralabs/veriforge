@@ -881,21 +881,29 @@ func (r *openReviewRecorder) snapshot(jobID string) (openReviewRecording, bool, 
 // recording whose full decode failed, so callers can scope-mask the error
 // response without learning whether another scope's recording exists.
 func (r *openReviewRecorder) probeRepository(jobID string) (string, error) {
+	repository, _, err := r.probeScope(jobID)
+	return repository, err
+}
+
+// probeScope best-effort reads only the repository and pull request scope
+// fields of a stored recording whose full decode failed.
+func (r *openReviewRecorder) probeScope(jobID string) (string, *int, error) {
 	path, err := r.path(jobID)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	var probe struct {
-		Repository string `json:"repository"`
+		Repository  string `json:"repository"`
+		PullRequest *int   `json:"pull_request"`
 	}
 	if err := json.Unmarshal(body, &probe); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return probe.Repository, nil
+	return probe.Repository, probe.PullRequest, nil
 }
 
 func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
@@ -1680,6 +1688,11 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 		if ok && out[index].Line > 0 {
 			if gitLine, mappable := pythonNumberedLineToGitLine(content, out[index].Line); mappable {
 				out[index].Line = gitLine
+			} else {
+				// No Git line corresponds to this model line: report
+				// the line as unknown instead of letting matchers
+				// compare the model number against Git lines.
+				out[index].Line = 0
 			}
 		}
 	}

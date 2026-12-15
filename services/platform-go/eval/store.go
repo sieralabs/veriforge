@@ -102,14 +102,28 @@ func (s *Store) Put(entry Entry) error {
 	if _, statErr := os.Stat(path); statErr == nil {
 		return fmt.Errorf("entry %s already exists", entry.ID)
 	}
+	// Record which directory links this write is about to create so
+	// initialization syncs only those parents (see ensureInitialized):
+	// pre-provisioned ancestors that are merely searchable are never
+	// opened for syncing.
+	var missing []string
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(dir); err == nil {
+			break
+		}
+		missing = append(missing, dir)
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create dataset directory: %w", err)
 	}
-	// First-write initialization is retryable: until the parent chain
-	// has been synced and the initialized marker written, every Put
-	// re-attempts the parent syncs instead of treating a visible but
-	// unsynced directory as established.
-	if err := s.ensureInitialized(); err != nil {
+	// First-write initialization is retryable: until the created links'
+	// parents have been synced and the initialized marker written,
+	// every Put re-attempts the pending syncs instead of treating a
+	// visible but unsynced directory as established.
+	if err := s.ensureInitialized(missing); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(entry, "", "  ")
@@ -192,22 +206,59 @@ func (s *Store) initializedPath() string {
 	return filepath.Join(s.dir, ".store-initialized")
 }
 
-// ensureInitialized syncs the dataset directory's parent chain once, so
-// a crash cannot lose a newly created dataset directory after a write
-// returned success. Completion is recorded with a marker file; a failed
-// sync leaves the marker absent so the next write retries the chain
-// instead of acknowledging on the leaf sync alone.
-func (s *Store) ensureInitialized() error {
-	if _, err := os.Stat(s.initializedPath()); err == nil {
+func (s *Store) pendingInitPath() string {
+	return filepath.Join(s.dir, ".store-init-pending")
+}
+
+// ensureInitialized syncs the parents of the directory links this Put
+// created (missing), so a crash cannot lose a newly created dataset
+// directory after the write returned success. Only created links are
+// synced: pre-existing ancestors are never opened, so a dataset under
+// search-only ancestors keeps working. Pending syncs are recorded in a
+// file inside the dataset directory before they run, so a failed or
+// crashed attempt is resumed by the next write in any process instead
+// of being forgotten when the directories become visible.
+func (s *Store) ensureInitialized(missing []string) error {
+	_, initErr := os.Stat(s.initializedPath())
+	pendingData, pendingErr := os.ReadFile(s.pendingInitPath())
+	if initErr == nil && errors.Is(pendingErr, os.ErrNotExist) {
 		return nil
 	}
-	for dir := s.dir; ; dir = filepath.Dir(dir) {
-		parent := filepath.Dir(dir)
-		if err := syncDirPath(parent); err != nil {
+	todo := []string{}
+	queued := make(map[string]bool)
+	queue := func(dir string) {
+		if !queued[dir] {
+			queued[dir] = true
+			todo = append(todo, dir)
+		}
+	}
+	if pendingErr == nil {
+		for _, dir := range strings.Split(strings.TrimSpace(string(pendingData)), "\n") {
+			if dir != "" {
+				queue(dir)
+			}
+		}
+	}
+	for _, dir := range missing {
+		queue(filepath.Dir(dir))
+	}
+	if len(todo) > 0 {
+		if err := os.WriteFile(s.pendingInitPath(), []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
+			return fmt.Errorf("record pending dataset directory syncs: %w", err)
+		}
+		if err := s.syncDir(); err != nil {
 			return err
 		}
-		if parent == dir {
-			break
+		for _, parent := range todo {
+			if err := syncDirPath(parent); err != nil {
+				return err
+			}
+		}
+		if err := os.Remove(s.pendingInitPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("clear pending dataset directory syncs: %w", err)
+		}
+		if err := s.syncDir(); err != nil {
+			return err
 		}
 	}
 	marker, err := os.OpenFile(s.initializedPath(), os.O_CREATE|os.O_WRONLY, 0o600)

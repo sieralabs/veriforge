@@ -2692,14 +2692,15 @@ func TestPythonNumberedLineToGitLine(t *testing.T) {
 	if got, ok := pythonNumberedLineToGitLine("alpha\nbeta\ngamma\n", 3); !ok || got != 3 {
 		t.Fatalf("real line 3 mapped to %d (ok=%v), want 3", got, ok)
 	}
-	// An unmappable finding keeps its original line instead of being
-	// moved to the excerpt's last Git line.
+	// An unmappable finding reports an unknown line instead of being
+	// moved to the excerpt's last Git line or keeping a model number
+	// that matchers would compare against Git lines.
 	findings := gitNumberedFindings(
 		[]ReviewFinding{{Severity: "high", File: "pkg/main.py", Line: 300, Title: "defect"}},
 		[]ReviewContentItem{{Path: "pkg/main.py", Content: "one\ntwo\nthree\n"}},
 	)
-	if len(findings) != 1 || findings[0].Line != 300 {
-		t.Fatalf("out-of-range finding line was converted: %#v", findings)
+	if len(findings) != 1 || findings[0].Line != 0 {
+		t.Fatalf("out-of-range finding line was not reported unknown: %#v", findings)
 	}
 }
 
