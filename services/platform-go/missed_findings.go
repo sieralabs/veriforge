@@ -237,7 +237,13 @@ var missedStopWords = map[string]bool{
 // missedTokens extracts the comparable vocabulary of a finding title or a
 // comparator comment body. Markup, URLs, and code spans are removed first so
 // shared tooling boilerplate cannot manufacture a match.
+var missedHTMLCommentPattern = regexp.MustCompile(`(?s)<!--.*?-->`)
+
+var missedHTMLCommentTailPattern = regexp.MustCompile(`(?s)<!--.*$`)
+
 func missedTokens(text string) map[string]bool {
+	text = missedHTMLCommentPattern.ReplaceAllString(text, " ")
+	text = missedHTMLCommentTailPattern.ReplaceAllString(text, " ")
 	// Drop generated badge and metadata lines (the CodeRabbit header
 	// block) so boilerplate such as a Security category badge cannot
 	// manufacture a token match.
@@ -969,7 +975,10 @@ func (s *missedStore) loadLocked(key string) (missedAdjudicationFile, error) {
 				return missedAdjudicationFile{}, err
 			}
 			if _, err := os.Stat(overflowPath); err != nil {
-				break
+				if errors.Is(err, os.ErrNotExist) {
+					break
+				}
+				return missedAdjudicationFile{}, err
 			}
 			if err := mergeFile(overflowKey); err != nil {
 				return missedAdjudicationFile{}, err
@@ -1129,23 +1138,34 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 		if err != nil {
 			return err
 		}
-		for index, body := range bodies {
-			fileKey := shardKey
-			if index > 0 {
-				fileKey = fmt.Sprintf("%s-overflow-%d", shardKey, index-1)
-			}
+		writeBody := func(fileKey string, body []byte) error {
 			target, err := s.path(fileKey)
 			if err != nil {
 				return err
 			}
 			if existing, err := os.ReadFile(target); err == nil && string(existing) == string(body) {
+				return nil
+			}
+			return writeOpenRecordingBytesAtomic(target, body)
+		}
+		// Publish order makes a split atomic from the reader's view:
+		// overflow chunks land first, stale overflows are removed, and
+		// the primary chunk commits last. Until the primary lands, the
+		// previous primary still holds every previously acknowledged
+		// decision, and the new overflow chunks only duplicate a
+		// subset of the merged map, so a failed split loses nothing.
+		for index, body := range bodies {
+			if index == 0 {
 				continue
 			}
-			if err := writeOpenRecordingBytesAtomic(target, body); err != nil {
+			if err := writeBody(fmt.Sprintf("%s-overflow-%d", shardKey, index-1), body); err != nil {
 				return err
 			}
 		}
 		if err := removeOverflowFrom(len(bodies) - 1); err != nil {
+			return err
+		}
+		if err := writeBody(shardKey, bodies[0]); err != nil {
 			return err
 		}
 	}

@@ -138,6 +138,13 @@ func TestMissedMatchingPathNormalization(t *testing.T) {
 	if missedClassifications(labeled)[missedMatched] != 1 {
 		t.Fatalf("bracketed label discarded the defect text: %#v", labeled.Items)
 	}
+	hiddenComment := missedTestComparison(
+		[]ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "Database credentials exposed", Validated: true}},
+		[]openComparatorComment{{ID: 64, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Body: "Unchecked pointer dereference may crash the worker. <!-- Database credentials exposed in configuration --> Visible followup text here."}},
+	)
+	if missedClassifications(hiddenComment)[missedMatched] != 0 {
+		t.Fatalf("hidden HTML comment text manufactured a match: %#v", hiddenComment.Items)
+	}
 	badge := missedTestComparison(
 		[]ReviewFinding{{Severity: "high", File: "main.go", Line: 3, Title: "Security policy bypass", Validated: true}},
 		[]openComparatorComment{{ID: 62, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Body: "**<picture><img src=\"x\"></picture> Minor** · **Security & Privacy** · **Quick win**\n\nPossible null pointer dereference may crash here"}},
