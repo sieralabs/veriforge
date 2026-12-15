@@ -225,6 +225,7 @@ type MissedPageState = {
   busy: boolean
   pendingActions: Set<string>
   actionErrors: Map<string, string>
+  focusRestore?: Readonly<{ itemId: string; label: string }>
   refreshWarning?: string
   message?: string
   query?: string
@@ -265,6 +266,9 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
       btn.disabled = disabled || state.busy || !state.live || state.pendingActions.has(actionKey)
       btn.addEventListener('click', () => {
         if (state.pendingActions.has(actionKey)) return
+        if (document.activeElement === btn) {
+          state.focusRestore = { itemId: item.id, label }
+        }
         state.actionErrors.delete(errorKey)
         state.pendingActions.add(actionKey)
         actions.querySelectorAll('button').forEach((button) => { button.disabled = true })
@@ -351,11 +355,12 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   else items.append(el('p', 'No findings were recorded for this comparison.', 'muted'))
   list.append(items)
   const active = rootEl.ownerDocument?.activeElement
-  let focusItemId = ''
-  let focusLabel = ''
+  let focusItemId = state.focusRestore?.itemId ?? ''
+  let focusLabel = state.focusRestore?.label ?? ''
+  state.focusRestore = undefined
   let focusHref = ''
   let focusHeading = false
-  if (active !== null && rootEl.contains(active)) {
+  if (!focusItemId && active !== null && rootEl.contains(active)) {
     if (active instanceof HTMLButtonElement) {
       const article = active.closest('article') as HTMLElement | null
       focusItemId = article?.dataset.itemId ?? ''

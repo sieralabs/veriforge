@@ -1379,6 +1379,10 @@ func TestMissedExportEligibilityReasons(t *testing.T) {
 	if !found || !reviewedItem.ExportEligible || reviewedItem.ExportReason != "" {
 		t.Fatalf("reviewed eligibility = %#v found=%v", reviewedItem, found)
 	}
+	zeroIDRecord := openReviewRecording{Status: StateCompleted, ModelStatus: "reviewed", Repository: "org/repo", CommitSHA: strings.Repeat("f", 40)}
+	if reason := missedExportBlockReason(zeroIDRecord, openComparatorComment{Path: "main.go", Line: 1, Body: "x"}, "coderabbit-0"); reason != "Comment has no stable identity" {
+		t.Fatalf("ID 0 eligibility reason = %q", reason)
+	}
 }
 
 func TestMissedMatchingPathAliasesStayDistinct(t *testing.T) {

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -521,7 +522,16 @@ func missedComparisonComplete(record openReviewRecording) bool {
 // missedPathCouldCover reports whether an ambiguous finding path could
 // still describe the candidate's file: normalized equality under an
 // alias ambiguity, or a bare finding name suffix-matching the candidate.
-func missedPathCouldCover(findingPath, commentPath string, recordedPaths []string) bool {
+func missedPathCouldCover(findingPath, commentPath string, recordedPaths []string, findingRaw, commentRaw string, recordedRawPaths []string) bool {
+	if findingRaw != commentRaw {
+		for _, recorded := range recordedRawPaths {
+			if recorded == findingRaw {
+				// The finding's raw spelling names a different
+				// recorded file exactly; it cannot cover this comment.
+				return false
+			}
+		}
+	}
 	if findingPath == commentPath {
 		return true
 	}
@@ -600,7 +610,7 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 	targetTokens := missedTokens(target.Body)
 	for fi, finding := range coveringFindings {
 		fileMatches := missedFilesMatch(findingPaths, commentPaths, recordedPaths, aliasKeys, finding.File, target.Path, findingPaths[fi], commentPaths[targetIndex])
-		if !fileMatches && !missedPathCouldCover(findingPaths[fi], commentPaths[targetIndex], recordedPaths) {
+		if !fileMatches && !missedPathCouldCover(findingPaths[fi], commentPaths[targetIndex], recordedPaths, finding.File, target.Path, recordedRawPaths) {
 			continue
 		}
 		lineDelta := -1
@@ -662,6 +672,9 @@ func missedExportBlockReason(record openReviewRecording, comment openComparatorC
 	}
 	if missedCommentBodyTruncated(record, comment) {
 		return "Comment body was truncated"
+	}
+	if comment.ID == 0 {
+		return "Comment has no stable identity"
 	}
 	covered, ambiguous := missedCoverage(record, comment, itemID)
 	if covered {
@@ -1129,14 +1142,114 @@ func missedShardChunkGroups(measureKey string, shardItems map[string]missedAdjud
 	return groups, nil
 }
 
-func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
+// publishShardLocked commits one shard as a new manifest generation.
+// The boolean reports whether the generation was committed: failures
+// before the manifest rename are returned as errors, while sync and
+// cleanup failures after publication are logged and swallowed because
+// the committed generation is already readable.
+func (s *missedStore) publishShardLocked(key string, shard int, shardItems map[string]missedAdjudication) (bool, error) {
+	shardKey := missedShardKey(key, shard)
+	manifestKey := shardKey + "-manifest"
+	previous, hasPrevious, err := s.readShardManifest(shardKey)
+	if err != nil {
+		return false, err
+	}
+	var previousFiles []string
+	if hasPrevious {
+		previousFiles = previous.Files
+	} else {
+		previousFiles = append(previousFiles, shardKey)
+		for overflow := 0; ; overflow++ {
+			overflowKey := fmt.Sprintf("%s-overflow-%d", shardKey, overflow)
+			overflowPath, err := s.path(overflowKey)
+			if err != nil {
+				return false, err
+			}
+			if _, err := os.Stat(overflowPath); err != nil {
+				if errors.Is(err, os.ErrNotExist) {
+					break
+				}
+				return false, err
+			}
+			previousFiles = append(previousFiles, overflowKey)
+		}
+	}
+	generation := int64(1)
+	if hasPrevious {
+		generation = previous.Generation + 1
+	}
+	groups, err := missedShardChunkGroups(shardKey+"-gen999999999-chunk999", shardItems)
+	if err != nil {
+		return false, err
+	}
+	fileKeys := make([]string, 0, len(groups))
+	for index := range groups {
+		fileKeys = append(fileKeys, fmt.Sprintf("%s-gen%d-chunk%d", shardKey, generation, index))
+	}
+	writeBody := func(fileKey string, body []byte) error {
+		target, err := s.path(fileKey)
+		if err != nil {
+			return err
+		}
+		if existing, err := os.ReadFile(target); err == nil && string(existing) == string(body) {
+			return nil
+		}
+		return writeOpenRecordingBytesAtomic(target, body)
+	}
+	for index, group := range groups {
+		items := make(map[string]missedAdjudication, len(group))
+		for _, id := range group {
+			items[id] = shardItems[id]
+		}
+		body, err := json.MarshalIndent(missedAdjudicationFile{Key: fileKeys[index], Items: items}, "", "  ")
+		if err != nil {
+			return false, err
+		}
+		if len(body) > maxMissedAdjudicationFile {
+			return false, errors.New("missed findings adjudication file exceeds maximum size")
+		}
+		if err := writeBody(fileKeys[index], body); err != nil {
+			return false, err
+		}
+	}
+	manifestBody, err := json.MarshalIndent(missedShardManifest{Key: shardKey, Generation: generation, Files: fileKeys}, "", "  ")
+	if err != nil {
+		return false, err
+	}
+	if err := writeBody(manifestKey, manifestBody); err != nil {
+		// The rename may have landed before a sync failed. If this
+		// generation is now the readable manifest, the shard is
+		// committed and the error is post-publication only.
+		if current, exists, readErr := s.readShardManifest(shardKey); readErr == nil && exists && current.Generation == generation {
+			log.Printf("veriforge platform: post-publication manifest sync failed for missed shard: %s", sanitizeForLog(err.Error()))
+		} else {
+			return false, err
+		}
+	}
+	current := make(map[string]bool, len(fileKeys))
+	for _, fileKey := range fileKeys {
+		current[fileKey] = true
+	}
+	for _, fileKey := range previousFiles {
+		if current[fileKey] {
+			continue
+		}
+		target, err := s.path(fileKey)
+		if err != nil {
+			log.Printf("veriforge platform: could not clean previous missed shard generation: %s", sanitizeForLog(err.Error()))
+			continue
+		}
+		if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Printf("veriforge platform: could not remove previous missed shard generation file: %s", sanitizeForLog(err.Error()))
+		}
+	}
+	return true, nil
+}
+
+func (s *missedStore) prepareDirLocked() error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create missed findings directory: %w", err)
 	}
-	// Sync every ancestor directory entry on every save, not only when
-	// this call creates the directory: a failed sync on the creating
-	// call must be retried by the next save instead of being treated as
-	// durable merely because the directory is now visible.
 	for dir := s.dir; ; dir = filepath.Dir(dir) {
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -1149,6 +1262,10 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 	if err := os.Chmod(s.dir, 0o700); err != nil {
 		return fmt.Errorf("protect missed findings directory: %w", err)
 	}
+	return nil
+}
+
+func partitionMissedShards(items map[string]missedAdjudication) []map[string]missedAdjudication {
 	shards := make([]map[string]missedAdjudication, missedStoreShards)
 	for i := range shards {
 		shards[i] = map[string]missedAdjudication{}
@@ -1157,113 +1274,19 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 		shard := missedShardFor(itemID)
 		shards[shard][itemID] = item
 	}
+	return shards
+}
+
+func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
+	if err := s.prepareDirLocked(); err != nil {
+		return err
+	}
+	shards := partitionMissedShards(items)
 	for shard, shardItems := range shards {
-		shardKey := missedShardKey(key, shard)
-		manifestKey := shardKey + "-manifest"
-		previous, hasPrevious, err := s.readShardManifest(shardKey)
-		if err != nil {
+		if _, err := s.publishShardLocked(key, shard, shardItems); err != nil {
 			return err
-		}
-		var previousFiles []string
-		if hasPrevious {
-			previousFiles = previous.Files
-		} else {
-			// Implicit generation 0: the primary shard file plus its
-			// overflow sequence, when present.
-			previousFiles = append(previousFiles, shardKey)
-			for overflow := 0; ; overflow++ {
-				overflowKey := fmt.Sprintf("%s-overflow-%d", shardKey, overflow)
-				overflowPath, err := s.path(overflowKey)
-				if err != nil {
-					return err
-				}
-				if _, err := os.Stat(overflowPath); err != nil {
-					if errors.Is(err, os.ErrNotExist) {
-						break
-					}
-					return err
-				}
-				previousFiles = append(previousFiles, overflowKey)
-			}
-		}
-		generation := int64(1)
-		if hasPrevious {
-			generation = previous.Generation + 1
-		}
-		groups, err := missedShardChunkGroups(shardKey+"-gen999999999-chunk999", shardItems)
-		if err != nil {
-			return err
-		}
-		fileKeys := make([]string, 0, len(groups))
-		for index := range groups {
-			fileKeys = append(fileKeys, fmt.Sprintf("%s-gen%d-chunk%d", shardKey, generation, index))
-		}
-		writeBody := func(fileKey string, body []byte) error {
-			target, err := s.path(fileKey)
-			if err != nil {
-				return err
-			}
-			if existing, err := os.ReadFile(target); err == nil && string(existing) == string(body) {
-				return nil
-			}
-			return writeOpenRecordingBytesAtomic(target, body)
-		}
-		// Publish order makes the shard one atomic generation: every
-		// chunk file lands (and is directory-synced by the writer)
-		// before the manifest rename commits the generation. Readers
-		// keep using the previous manifest, or the implicit files,
-		// until that rename, so a failed save loses nothing that was
-		// previously acknowledged.
-		for index, group := range groups {
-			items := make(map[string]missedAdjudication, len(group))
-			for _, id := range group {
-				items[id] = shardItems[id]
-			}
-			body, err := json.MarshalIndent(missedAdjudicationFile{Key: fileKeys[index], Items: items}, "", "  ")
-			if err != nil {
-				return err
-			}
-			if len(body) > maxMissedAdjudicationFile {
-				return errors.New("missed findings adjudication file exceeds maximum size")
-			}
-			if err := writeBody(fileKeys[index], body); err != nil {
-				return err
-			}
-		}
-		manifestBody, err := json.MarshalIndent(missedShardManifest{Key: shardKey, Generation: generation, Files: fileKeys}, "", "  ")
-		if err != nil {
-			return err
-		}
-		if err := writeBody(manifestKey, manifestBody); err != nil {
-			return err
-		}
-		if err := syncMissedDir(s.dir); err != nil {
-			return fmt.Errorf("sync missed findings directory: %w", err)
-		}
-		// The new generation is committed; remove the previous
-		// generation's files so they cannot resurface.
-		current := make(map[string]bool, len(fileKeys))
-		for _, fileKey := range fileKeys {
-			current[fileKey] = true
-		}
-		for _, fileKey := range previousFiles {
-			if current[fileKey] {
-				continue
-			}
-			target, err := s.path(fileKey)
-			if err != nil {
-				return err
-			}
-			if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
 		}
 	}
-	// The legacy single file has been superseded by the shards now that
-	// every shard write succeeded; remove it so stale entries cannot
-	// resurface. A crash before this point is safe because shard
-	// entries win the merge in loadLocked. Sync the directory first so
-	// the shard renames are durable before the unlink can survive.
 	if err := syncMissedDir(s.dir); err != nil {
 		return fmt.Errorf("sync missed findings directory: %w", err)
 	}
@@ -1273,9 +1296,6 @@ func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication
 	return nil
 }
 
-// update applies mutate to one job's adjudications under a single lock so
-// concurrent adjudications of different candidates cannot lose each other's
-// writes through a load-modify-save cycle.
 func (s *missedStore) update(key string, mutate func(map[string]missedAdjudication)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1288,21 +1308,69 @@ func (s *missedStore) update(key string, mutate func(map[string]missedAdjudicati
 	if err != nil {
 		return err
 	}
-	// Persist the merged legacy/shard state before applying the
-	// mutation. A migration write failure then leaves the previous
-	// decisions visible and reports failure honestly; the follow-up
-	// save rewrites only the changed shard (unchanged shards compare
-	// equal and are skipped), so an unrelated shard failure cannot
-	// strand a committed decision behind a 503.
-	if err := s.saveLocked(key, file.Items); err != nil {
+	if err := s.prepareDirLocked(); err != nil {
 		return err
 	}
+	before := make(map[string]missedAdjudication, len(file.Items))
+	for id, item := range file.Items {
+		before[id] = item
+	}
 	mutate(file.Items)
-	return s.saveLocked(key, file.Items)
+	// Publish only the shards the mutation changed. A migration runs
+	// inside the changed shard's publish (its previous implicit or
+	// legacy files are cleaned up there), so a pre-commit failure
+	// leaves the previous decisions readable and a post-commit
+	// failure is logged by publishShardLocked instead of failing a
+	// decision that is already stored.
+	beforeShards := partitionMissedShards(before)
+	afterShards := partitionMissedShards(file.Items)
+	for shard := range afterShards {
+		if reflect.DeepEqual(beforeShards[shard], afterShards[shard]) {
+			continue
+		}
+		if _, err := s.publishShardLocked(key, shard, afterShards[shard]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-// Confirm syncs the adjudication directory so a previously renamed marker
-// file is durable before an export retry acknowledges it.
+func (s *missedStore) withLock(key string, fn func(map[string]missedAdjudication) error) error {
+	_, err := s.withLockPersist(key, func(items map[string]missedAdjudication) (bool, error) {
+		return true, fn(items)
+	})
+	return err
+}
+
+// withLockPersist runs fn under the store locks and saves afterwards
+// only when fn reports that it still needs to persist. Export paths
+// that already persisted their marker before creating the dataset
+// entry use this to avoid a second save failing an exported decision.
+func (s *missedStore) withLockPersist(key string, fn func(map[string]missedAdjudication) (bool, error)) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	unlock, err := s.flockExclusive()
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	file, err := s.loadLocked(key)
+	if err != nil {
+		return false, err
+	}
+	persist, err := fn(file.Items)
+	if err != nil {
+		return false, err
+	}
+	if !persist {
+		return false, nil
+	}
+	if err := s.saveLocked(key, file.Items); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func (s *missedStore) Confirm() error {
 	dir, err := os.Open(s.dir)
 	if err != nil {
@@ -1310,27 +1378,6 @@ func (s *missedStore) Confirm() error {
 	}
 	defer dir.Close()
 	return dir.Sync()
-}
-
-// withLock runs fn with one key's adjudications loaded and holds the store
-// lock until fn's mutations are saved, so a multi-step operation such as
-// bug-bank export cannot interleave with a concurrent adjudication change.
-func (s *missedStore) withLock(key string, fn func(map[string]missedAdjudication) error) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	unlock, err := s.flockExclusive()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	file, err := s.loadLocked(key)
-	if err != nil {
-		return err
-	}
-	if err := fn(file.Items); err != nil {
-		return err
-	}
-	return s.saveLocked(key, file.Items)
 }
 
 func validMissedStatus(status string) bool {
@@ -1469,7 +1516,10 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 		}
 		info, err := entry.Info()
 		if err != nil {
-			continue
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return "", false, false, err
 		}
 		candidates = append(candidates, candidate{jobID: strings.TrimSuffix(entry.Name(), ".json"), modTime: info.ModTime()})
 	}
@@ -1815,34 +1865,36 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			}
 		}
 		storeKey := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
-		err = s.store.withLock(storeKey, func(items map[string]missedAdjudication) error {
+		persist := true
+		_, err = s.store.withLockPersist(storeKey, func(items map[string]missedAdjudication) (bool, error) {
 			current, exists := items[item.ID]
 			if !exists || current.Status != missedStatusConfirmed {
-				return errMissedNotConfirmed
+				return false, errMissedNotConfirmed
 			}
 			markerID := current.ExportedEntryID
 			if markerID != "" {
 				if s.evalStore.Exists(markerID) {
 					if err := s.store.Confirm(); err != nil {
-						return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 					}
 					if err := s.evalStore.Confirm(); err != nil {
-						return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 					}
 					responseEntryID = markerID
 					outcome = "already_exported"
 					status = http.StatusOK
-					return nil
+					return false, nil
 				}
 				// The marker was persisted by an attempt that stopped before
 				// creating its entry. Make the recovered marker durable
 				// before creating the entry under its identity, so a
 				// crash after the entry write cannot lose the marker.
 				if err := s.store.Confirm(); err != nil {
-					return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 				}
 				entry.ID = markerID
 				responseEntryID = markerID
+				persist = false
 			}
 			if s.writeMu != nil {
 				s.writeMu.Lock()
@@ -1888,22 +1940,23 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				current.ExportedEntryID = entry.ID
 				items[item.ID] = current
 				if err := s.store.saveLocked(storeKey, items); err != nil {
-					return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 				}
 				if err := s.store.Confirm(); err != nil {
-					return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 				}
+				persist = false
 				putErr = createEntry()
 			}
 			if putErr != nil {
 				if errors.Is(putErr, errMissedCapacity) {
-					return putErr
+					return false, putErr
 				}
-				return fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(putErr.Error()))
+				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(putErr.Error()))
 			}
 			current.ExportedEntryID = responseEntryID
 			items[item.ID] = current
-			return nil
+			return persist, nil
 		})
 		if errors.Is(err, errMissedNotConfirmed) {
 			writeError(w, http.StatusConflict, "missed_not_confirmed", "only confirmed missed candidates can be exported to the bug bank")
