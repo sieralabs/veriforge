@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -25,7 +26,7 @@ func citationTestContents() []ReviewContentItem {
 
 func TestVerifyFindingCitationsAcceptsExactCitation(t *testing.T) {
 	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 4, Title: "unchecked error", Evidence: "if err != nil {"}}
-	kept, stats := verifyFindingCitations(findings, citationTestContents())
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, citationTestContents())
 	if len(kept) != 1 || stats.Verified != 1 || stats.Dropped != 0 {
 		t.Fatalf("kept = %#v, stats = %+v; want the finding kept", kept, stats)
 	}
@@ -39,7 +40,7 @@ func TestVerifyFindingCitationsAcceptsExactCitation(t *testing.T) {
 
 func TestVerifyFindingCitationsDropsFabricatedEvidence(t *testing.T) {
 	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 4, Title: "fabricated", Evidence: "this line appears nowhere in the source"}}
-	kept, stats := verifyFindingCitations(findings, citationTestContents())
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, citationTestContents())
 	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the finding dropped", kept, stats)
 	}
@@ -49,7 +50,7 @@ func TestVerifyFindingCitationsDropsEvidenceFromAnotherFile(t *testing.T) {
 	// The evidence quotes main.go line 7, but the finding claims util.go:
 	// the citation does not exist in the claimed file.
 	findings := []ReviewFinding{{Severity: "high", File: "util.go", Line: 3, Title: "wrong file", Evidence: "password = \"hunter2secret\""}}
-	kept, stats := verifyFindingCitations(findings, citationTestContents())
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, citationTestContents())
 	if len(kept) != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the finding dropped", kept, stats)
 	}
@@ -69,7 +70,7 @@ func TestVerifyFindingCitationsDropsEmptyAndWeakEvidence(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		findings := []ReviewFinding{{Severity: "low", File: "main.go", Line: 4, Title: "weak", Evidence: testCase.evidence}}
-		kept, stats := verifyFindingCitations(findings, contents)
+		kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 		if len(kept) != 0 || stats.Dropped != 1 {
 			t.Fatalf("%s: kept = %#v, stats = %+v; want dropped", testCase.name, kept, stats)
 		}
@@ -77,7 +78,7 @@ func TestVerifyFindingCitationsDropsEmptyAndWeakEvidence(t *testing.T) {
 	// A full-line quotation stays strong even below the rune minimum,
 	// unless the line is too short to identify anything (a brace line).
 	findings := []ReviewFinding{{Severity: "low", File: "main.go", Line: 5, Title: "full line", Evidence: "return err"}}
-	if kept, stats := verifyFindingCitations(findings, contents); len(kept) != 1 || stats.Verified != 1 {
+	if kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents); len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("full-line quote kept = %#v, stats = %+v; want kept", kept, stats)
 	}
 }
@@ -92,7 +93,7 @@ func TestVerifyFindingCitationsDropsPaddedEvidence(t *testing.T) {
 		t.Fatalf("padded evidence exceeds the slack by construction; fix the fixture")
 	}
 	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 7, Title: "padded", Evidence: padded}}
-	kept, stats := verifyFindingCitations(findings, citationTestContents())
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, citationTestContents())
 	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the padded finding dropped", kept, stats)
 	}
@@ -100,7 +101,7 @@ func TestVerifyFindingCitationsDropsPaddedEvidence(t *testing.T) {
 	// invented text; the same bound rejects it.
 	redactedPadded := `password = "[REDACTED]` + strings.Repeat(" [REDACTED]", 8)
 	findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 7, Title: "padded redacted", Evidence: redactedPadded}}
-	kept, stats = verifyFindingCitations(findings, citationTestContents())
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, citationTestContents())
 	if len(kept) != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the padded redacted finding dropped", kept, stats)
 	}
@@ -119,7 +120,7 @@ func TestVerifyFindingCitationsKeepsShortTrailingContext(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 7, Title: "slack", Evidence: testCase.evidence}}
-		kept, stats := verifyFindingCitations(findings, contents)
+		kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 		if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 7 {
 			t.Fatalf("%s: kept = %#v, stats = %+v; want kept at line 7", testCase.name, kept, stats)
 		}
@@ -133,7 +134,7 @@ func TestVerifyFindingCitationsKeepsFragmentQuote(t *testing.T) {
 	longLine := "for i := 0; i < len(items); i++ { process(items[i]) }"
 	contents := []ReviewContentItem{{Path: "loop.go", Content: "package loop\n\nfunc run(items []int) {\n\t" + longLine + "\n}\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "loop.go", Line: 4, Title: "fragment", Evidence: "process(items[i])"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 4 {
 		t.Fatalf("kept = %#v, stats = %+v; want the fragment quote kept at line 4", kept, stats)
 	}
@@ -143,7 +144,7 @@ func TestVerifyFindingCitationsCorrectsDriftWithinWindow(t *testing.T) {
 	// The evidence quotes line 5 but the model claimed line 4: the unique
 	// match one line away corrects the line.
 	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 4, Title: "drift", Evidence: "return err"}}
-	kept, stats := verifyFindingCitations(findings, citationTestContents())
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, citationTestContents())
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the finding kept", kept, stats)
 	}
@@ -165,7 +166,7 @@ func TestVerifyFindingCitationsCorrectsUniqueFarMatch(t *testing.T) {
 	lines[19] = "the one unique statement worth citing"
 	contents := []ReviewContentItem{{Path: "long.go", Content: strings.Join(lines, "\n") + "\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "long.go", Line: 1, Title: "far", Evidence: "the one unique statement worth citing"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the finding kept", kept, stats)
 	}
@@ -180,7 +181,7 @@ func TestVerifyFindingCitationsHandlesExtremeClaimedLine(t *testing.T) {
 	// so with fabricated evidence the finding is dropped quickly.
 	contents := citationTestContents()
 	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: math.MaxInt, Title: "overflow", Evidence: "entirely fabricated evidence"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the finding dropped", kept, stats)
 	}
@@ -188,7 +189,7 @@ func TestVerifyFindingCitationsHandlesExtremeClaimedLine(t *testing.T) {
 	// falls through to the whole-file rule and the line is corrected to
 	// that line — the same treatment any far-off claimed line gets.
 	findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: math.MaxInt, Title: "overflow unique", Evidence: `password = "hunter2secret"`}}
-	kept, stats = verifyFindingCitations(findings, contents)
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 7 {
 		t.Fatalf("kept = %#v, stats = %+v; want the line corrected to the unique match at 7", kept, stats)
 	}
@@ -201,14 +202,14 @@ func TestVerifyFindingCitationsDropsAmbiguousRepeatedLine(t *testing.T) {
 	lines := []string{"alpha", "beta", "same line", "same line", "same line", "same line"}
 	contents := []ReviewContentItem{{Path: "rep.go", Content: strings.Join(lines, "\n") + "\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "rep.go", Line: 1, Title: "ambiguous", Evidence: "same line"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the ambiguous finding dropped", kept, stats)
 	}
 	// The same evidence claimed at one of the matching lines verifies
 	// without drift.
 	findings[0].Line = 4
-	if kept, stats := verifyFindingCitations(findings, contents); len(kept) != 1 || stats.Verified != 1 {
+	if kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents); len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the on-line finding kept", kept, stats)
 	}
 }
@@ -217,14 +218,14 @@ func TestVerifyFindingCitationsMultiLineEvidence(t *testing.T) {
 	contents := citationTestContents()
 	// Lines 4 and 5 quoted together match consecutively from line 4.
 	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 4, Title: "multi", Evidence: "if err != nil {\n\t\treturn err"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 4 {
 		t.Fatalf("kept = %#v, stats = %+v; want the multi-line citation kept at line 4", kept, stats)
 	}
 	// A multi-line quote whose second line does not follow the first is
 	// dropped: no consecutive pair matches.
 	findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 4, Title: "multi broken", Evidence: "if err != nil {\n\tpassword = \"hunter2secret\""}}
-	kept, stats = verifyFindingCitations(findings, contents)
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the non-consecutive quote dropped", kept, stats)
 	}
@@ -236,14 +237,14 @@ func TestVerifyFindingCitationsPreservesInteriorBlankLine(t *testing.T) {
 	// quote and keeps the lines after it aligned.
 	contents := []ReviewContentItem{{Path: "gap.go", Content: "alpha\nbeta\n\ngamma\ndelta\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "gap.go", Line: 2, Title: "gap", Evidence: "beta\n\ngamma"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 2 {
 		t.Fatalf("kept = %#v, stats = %+v; want the quote with the interior blank line kept at line 2", kept, stats)
 	}
 	// The same quote against a source without the blank line does not
 	// verify: its lines would have to skip a source line.
 	noGap := []ReviewContentItem{{Path: "gap.go", Content: "alpha\nbeta\ngamma\ndelta\n"}}
-	kept, stats = verifyFindingCitations(findings, noGap)
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, noGap)
 	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the quote dropped against the source without the blank line", kept, stats)
 	}
@@ -254,7 +255,7 @@ func TestVerifyFindingCitationsToleratesWhitespaceAndIndentation(t *testing.T) {
 	// The source line carries tabs; the quote uses spaces and extra
 	// internal spacing. Normalization makes both compare equal.
 	findings := []ReviewFinding{{Severity: "low", File: "main.go", Line: 5, Title: "spacing", Evidence: "  return   err  "}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the whitespace-differing quote kept", kept, stats)
 	}
@@ -275,7 +276,7 @@ func TestVerifyFindingCitationsStripsLineNumberPrefixAndMarkdown(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		findings := []ReviewFinding{{Severity: "low", File: "main.go", Line: 5, Title: "prefixed", Evidence: testCase.evidence}}
-		kept, stats := verifyFindingCitations(findings, contents)
+		kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 		if len(kept) != 1 || stats.Verified != 1 {
 			t.Fatalf("%s: kept = %#v, stats = %+v; want kept", testCase.name, kept, stats)
 		}
@@ -289,7 +290,7 @@ func TestVerifyFindingCitationsRedactedWildcardWithoutLeaking(t *testing.T) {
 	// the model's redacted text: no secret value is copied anywhere.
 	contents := []ReviewContentItem{{Path: "secrets.go", Content: "config := load()\npassword = \"hunter2secret\"\nuse(password)\n"}}
 	findings := []ReviewFinding{{Severity: "high", File: "secrets.go", Line: 2, Title: "hardcoded secret", Evidence: "password = \"[REDACTED]\""}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the redacted quote kept", kept, stats)
 	}
@@ -300,7 +301,7 @@ func TestVerifyFindingCitationsRedactedWildcardWithoutLeaking(t *testing.T) {
 	// verifies through the masked variant too.
 	masked := []ReviewContentItem{{Path: "secret.go", Content: "api_key = \"\"\"\nSECRET_BODY_ONE\n\"\"\"\n"}}
 	findings = []ReviewFinding{{Severity: "high", File: "secret.go", Line: 2, Title: "multiline secret", Evidence: "[REDACTED]"}}
-	if kept, stats := verifyFindingCitations(findings, masked); len(kept) != 1 || stats.Verified != 1 {
+	if kept, stats, _ := verifyFindingCitations(context.Background(), findings, masked); len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the masked-line quote kept", kept, stats)
 	}
 	// Evidence that is nothing but a redaction marker identifies no code
@@ -308,7 +309,7 @@ func TestVerifyFindingCitationsRedactedWildcardWithoutLeaking(t *testing.T) {
 	plain := []ReviewContentItem{{Path: "plain.go", Content: "one\nrose\n"}}
 
 	findings = []ReviewFinding{{Severity: "low", File: "plain.go", Line: 1, Title: "marker only", Evidence: "[REDACTED]"}}
-	if kept, stats := verifyFindingCitations(findings, plain); len(kept) != 0 || stats.Dropped != 1 {
+	if kept, stats, _ := verifyFindingCitations(context.Background(), findings, plain); len(kept) != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the marker-only quote dropped", kept, stats)
 	}
 }
@@ -320,14 +321,14 @@ func TestVerifyFindingCitationsDropsWhitespaceOnlyRedactedEvidence(t *testing.T)
 	// evidence strength, so this fabricated quote verifies against nothing.
 	contents := citationTestContents()
 	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 4, Title: "marker padding", Evidence: "[REDACTED] [REDACTED]"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the marker-padded finding dropped", kept, stats)
 	}
 	// An honest redacted quote keeps real literal context around the
 	// marker and still verifies.
 	findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 7, Title: "redacted", Evidence: `password = "[REDACTED]"`}}
-	kept, stats = verifyFindingCitations(findings, contents)
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 7 {
 		t.Fatalf("kept = %#v, stats = %+v; want the honest redacted quote kept at line 7", kept, stats)
 	}
@@ -341,7 +342,7 @@ func TestVerifyFindingCitationsDropsUnknownFileAndCountsStats(t *testing.T) {
 		{Severity: "high", File: "main.go", Line: 4, Title: "fabricated", Evidence: "entirely fabricated evidence"},
 		{Severity: "high", File: "main.go", Line: 4, Title: "empty", Evidence: "  "},
 	}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || kept[0].Title != "good" {
 		t.Fatalf("kept = %#v; want only the verifiable finding", kept)
 	}
@@ -357,7 +358,7 @@ func TestVerifyFindingCitationsDoesNotLetShortLinesStealExactCitations(t *testin
 	// exact match in the drift window corrects the line.
 	contents := []ReviewContentItem{{Path: "demo.go", Content: "func run(result int) {\n\tif ready { use(result) }\n}\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "demo.go", Line: 3, Title: "brace claim", Evidence: "if ready { use(result) }"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the finding kept", kept, stats)
 	}
@@ -368,7 +369,7 @@ func TestVerifyFindingCitationsDoesNotLetShortLinesStealExactCitations(t *testin
 	// the exact match instead of becoming ambiguous and dropping.
 	crowded := []ReviewContentItem{{Path: "crowd.go", Content: "alpha\n}\nif ready { use(result) }\n}\n}\nomega\n"}}
 	findings = []ReviewFinding{{Severity: "low", File: "crowd.go", Line: 2, Title: "crowded", Evidence: "if ready { use(result) }"}}
-	kept, stats = verifyFindingCitations(findings, crowded)
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, crowded)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the exact match to win over the brace lines", kept, stats)
 	}
@@ -385,7 +386,7 @@ func TestVerifyFindingCitationsKeepsAnchoredRedactedFullLine(t *testing.T) {
 	// alone fall short of minEvidenceRunes.
 	contents := []ReviewContentItem{{Path: "token.go", Content: "func load() {\n\ttoken = \"demo-value\"\n\tuse(token)\n}\n"}}
 	findings := []ReviewFinding{{Severity: "high", File: "token.go", Line: 2, Title: "hardcoded token", Evidence: "token = [REDACTED]"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the redacted full-line quote kept", kept, stats)
 	}
@@ -404,7 +405,7 @@ func TestVerifyFindingCitationsKeepsUntaggedFenceWithTaglikeFirstLine(t *testing
 	// line.
 	contents := []ReviewContentItem{{Path: "loop.go", Content: "func loop() {\n\tfor {\n\t\tcontinue\n\t}\n}\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "loop.go", Line: 3, Title: "loop", Evidence: "```\ncontinue\n}\n```"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the untagged fence kept", kept, stats)
 	}
@@ -420,7 +421,7 @@ func TestVerifyFindingCitationsKeepsNumericPrefixCodeLine(t *testing.T) {
 	// variant stays the fallback for quotes that copied the prompt.
 	contents := []ReviewContentItem{{Path: "codes.go", Content: "var codes = map[int]any{\n\t404: nil,\n}\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "codes.go", Line: 2, Title: "codes", Evidence: "404: nil,"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the numeric-prefix quote kept", kept, stats)
 	}
@@ -430,11 +431,11 @@ func TestVerifyFindingCitationsKeepsNumericPrefixCodeLine(t *testing.T) {
 }
 
 func TestVerifyFindingCitationsEmptyInput(t *testing.T) {
-	kept, stats := verifyFindingCitations(nil, citationTestContents())
+	kept, stats, _ := verifyFindingCitations(context.Background(), nil, citationTestContents())
 	if kept != nil || stats.Verified != 0 || stats.Dropped != 0 {
 		t.Fatalf("kept = %#v, stats = %+v; want nothing to verify", kept, stats)
 	}
-	kept, stats = verifyFindingCitations([]ReviewFinding{{Severity: "low", File: "a.go", Line: 1, Title: "t", Evidence: "package main"}}, nil)
+	kept, stats, _ = verifyFindingCitations(context.Background(), []ReviewFinding{{Severity: "low", File: "a.go", Line: 1, Title: "t", Evidence: "package main"}}, nil)
 	if len(kept) != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want dropped without contents", kept, stats)
 	}
@@ -486,7 +487,7 @@ func TestVerifyFindingCitationsStripsLongerBacktickFenceRuns(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		findings := []ReviewFinding{{Severity: "low", File: "main.go", Line: testCase.wantLine, Title: "fence", Evidence: testCase.evidence}}
-		kept, stats := verifyFindingCitations(findings, contents)
+		kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 		if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != testCase.wantLine {
 			t.Fatalf("%s: kept = %#v, stats = %+v; want kept at line %d", testCase.name, kept, stats, testCase.wantLine)
 		}
@@ -499,7 +500,7 @@ func TestVerifyFindingCitationsRedactedWildcardNeedsRedactableSource(t *testing.
 	// marker over its value is padding and the finding must drop.
 	contents := []ReviewContentItem{{Path: "config.go", Content: "ready = true\nstatus=healthy\nuse(status)\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "config.go", Line: 2, Title: "status", Evidence: "status=[REDACTED]"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the unmasked-marker quote dropped", kept, stats)
 	}
@@ -508,7 +509,7 @@ func TestVerifyFindingCitationsRedactedWildcardNeedsRedactableSource(t *testing.
 	// still verifies.
 	contents = []ReviewContentItem{{Path: "token.go", Content: "token = \"demo-value\"\nuse(token)\n"}}
 	findings = []ReviewFinding{{Severity: "high", File: "token.go", Line: 1, Title: "hardcoded token", Evidence: "token = [REDACTED]"}}
-	kept, stats = verifyFindingCitations(findings, contents)
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the redacted token assignment kept at line 1", kept, stats)
 	}
@@ -524,7 +525,7 @@ func TestVerifyFindingCitationsMatchesFinalLiteralAsLineSuffix(t *testing.T) {
 	// cannot be mistaken for the line-ending one and drop the quote.
 	contents := []ReviewContentItem{{Path: "tok.go", Content: "token=\"a;b\";\nuse(token)\n"}}
 	findings := []ReviewFinding{{Severity: "high", File: "tok.go", Line: 1, Title: "token", Evidence: "token=[REDACTED];"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the redacted quote with the semicolon kept at line 1", kept, stats)
 	}
@@ -533,7 +534,7 @@ func TestVerifyFindingCitationsMatchesFinalLiteralAsLineSuffix(t *testing.T) {
 	// short to carry the citation alone, so the finding drops instead of
 	// falsely anchoring on the semicolon inside the value.
 	contents = []ReviewContentItem{{Path: "tok.go", Content: "token=\"a;b\"; fin\n"}}
-	kept, stats = verifyFindingCitations(findings, contents)
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the non-suffix final literal not to anchor", kept, stats)
 	}
@@ -546,7 +547,7 @@ func TestVerifyFindingCitationsChecksBothFormsAtClaimedLineBeforeDrift(t *testin
 	// preserved form drift-correcting to the comment on line 2.
 	contents := []ReviewContentItem{{Path: "loop.go", Content: "break\n// 1: break\ncontinue\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "loop.go", Line: 1, Title: "loop", Evidence: "1: break"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the de-numbered quote kept at the claimed line 1", kept, stats)
 	}
@@ -555,7 +556,7 @@ func TestVerifyFindingCitationsChecksBothFormsAtClaimedLineBeforeDrift(t *testin
 	// keeps this at line 1 (the old variant-by-variant order drifted to 2).
 	contents = []ReviewContentItem{{Path: "loop.go", Content: "break;\n// 1: break;\ncontinue\n"}}
 	findings = []ReviewFinding{{Severity: "low", File: "loop.go", Line: 1, Title: "loop", Evidence: "1: break;"}}
-	kept, stats = verifyFindingCitations(findings, contents)
+	kept, stats, _ = verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the de-numbered quote kept at the claimed line 1, not drift-corrected to the comment", kept, stats)
 	}
@@ -567,7 +568,7 @@ func TestVerifyFindingCitationsPrefersUniqueExactQuoteOverReverseContainment(t *
 	// unique exact match outranks it and the finding lands on line 2.
 	contents := []ReviewContentItem{{Path: "flow.go", Content: "return err\nif ready { return err }\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "flow.go", Line: 1, Title: "misplaced", Evidence: "if ready { return err }"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the finding kept", kept, stats)
 	}
@@ -583,7 +584,7 @@ func TestVerifyFindingCitationsKeepsReverseContainmentWithoutExactMatch(t *testi
 	// not a competitor of an exact match that does not exist.
 	contents := []ReviewContentItem{{Path: "flow.go", Content: "return err\nif ready { return err }\n"}}
 	findings := []ReviewFinding{{Severity: "low", File: "flow.go", Line: 1, Title: "early exit", Evidence: "return err // early exit"}}
-	kept, stats := verifyFindingCitations(findings, contents)
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
 	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the trailing-context quote kept at the claimed line 1", kept, stats)
 	}
@@ -704,9 +705,20 @@ func TestChunkedCitationVerificationSurvivesAggregation(t *testing.T) {
 		}
 		findings := []map[string]any{}
 		for _, item := range sub.Contents {
-			quote := excerptLineText(item.Content, 6)
+			// The quote is the segment's sixth line trimmed to the
+			// short-quote rune bound: evidence beyond maxEvidenceRunes
+			// is unverifiable under the citation contract, so the
+			// model quotes an exact fragment instead. The trimmed
+			// prefix still identifies the line uniquely — each line
+			// begins with its own LINE-NNN tag — and the fragment
+			// direction of the matcher verifies it the same way the
+			// full line used to.
+			quote := []rune(excerptLineText(item.Content, 6))
+			if len(quote) > maxEvidenceRunes {
+				quote = quote[:maxEvidenceRunes]
+			}
 			findings = append(findings,
-				map[string]any{"severity": "low", "file": item.Path, "line": 1, "title": "drifted", "evidence": quote},
+				map[string]any{"severity": "low", "file": item.Path, "line": 1, "title": "drifted", "evidence": string(quote)},
 				map[string]any{"severity": "low", "file": item.Path, "line": 1, "title": "fabricated", "evidence": "entirely fabricated evidence"})
 		}
 		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": findings})
@@ -1036,4 +1048,115 @@ func stringWarnings(warnings []any) []string {
 		}
 	}
 	return out
+}
+
+// quoteLimitedContents builds one content item of distinct, quotable code
+// lines so a multi-line quote of the first n lines is an exact match at the
+// claimed line 1 when it is within the short-quote bounds.
+func quoteLimitedContents(n int) []ReviewContentItem {
+	lines := make([]string, n)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("line %02d carries enough text to be real evidence", i+1)
+	}
+	return []ReviewContentItem{{Path: "big.go", Content: strings.Join(lines, "\n") + "\n"}}
+}
+
+// quoteLimitedLines quotes the first n lines of quoteLimitedContents.
+func quoteLimitedLines(n int) string {
+	lines := make([]string, n)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("line %02d carries enough text to be real evidence", i+1)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func TestVerifyFindingCitationsDropsEvidenceBeyondQuoteLineLimit(t *testing.T) {
+	// 21 exact consecutive lines would match at the claimed line 1 if the
+	// cap did not stop it; the prompt contracts for a short quote, so
+	// evidence beyond maxEvidenceLines is unverifiable and dropped before
+	// any source line is scanned.
+	contents := quoteLimitedContents(maxEvidenceLines + 10)
+	findings := []ReviewFinding{{Severity: "high", File: "big.go", Line: 1, Title: "oversized", Evidence: quoteLimitedLines(maxEvidenceLines + 1)}}
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the oversized quote dropped and counted", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsKeepsQuoteAtTheLineLimit(t *testing.T) {
+	// The bound is inclusive: a quote of exactly maxEvidenceLines lines is
+	// a short quote and still verifies at the claimed line.
+	contents := quoteLimitedContents(maxEvidenceLines + 10)
+	findings := []ReviewFinding{{Severity: "high", File: "big.go", Line: 1, Title: "at the limit", Evidence: quoteLimitedLines(maxEvidenceLines)}}
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || stats.Dropped != 0 || kept[0].Line != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the %d-line quote kept at line 1", kept, stats, maxEvidenceLines)
+	}
+}
+
+func TestVerifyFindingCitationsDropsEvidenceBeyondQuoteRuneLimit(t *testing.T) {
+	// A verbatim quote of one source line of maxEvidenceRunes+1 runes
+	// would verify as an exact full-line citation; the rune budget drops
+	// it before the match. A quote of exactly maxEvidenceRunes stays
+	// within the short-quote contract and verifies.
+	long := strings.Repeat("x", maxEvidenceRunes)
+	contents := []ReviewContentItem{{Path: "long.go", Content: long + "\n" + long + "y\n"}}
+	findings := []ReviewFinding{
+		{Severity: "low", File: "long.go", Line: 1, Title: "at the limit", Evidence: long},
+		{Severity: "low", File: "long.go", Line: 2, Title: "oversized", Evidence: long + "y"},
+	}
+	kept, stats, _ := verifyFindingCitations(context.Background(), findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the rune-limit quote kept and the oversized one dropped", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsStopsOnCanceledContext(t *testing.T) {
+	// A pre-cancelled context must stop verification before the first
+	// finding: the context error takes the path a canceled analyze call
+	// takes, and no partial findings or counts come back from the aborted
+	// pass, so a cancelled job can never complete with half-verified
+	// findings.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	findings := []ReviewFinding{
+		{Severity: "high", File: "main.go", Line: 4, Title: "first", Evidence: "if err != nil {"},
+		{Severity: "low", File: "util.go", Line: 4, Title: "second", Evidence: "return 42"},
+	}
+	kept, stats, err := verifyFindingCitations(ctx, findings, citationTestContents())
+	if err == nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v; want the context error from the aborted pass", err)
+	}
+	if len(kept) != 0 || stats != (citationStats{}) {
+		t.Fatalf("kept = %#v, stats = %+v; want nothing from an aborted pass", kept, stats)
+	}
+	// The same findings verify with a live context: cancellation changes
+	// only whether the pass runs, not the verification rules.
+	kept, stats, err = verifyFindingCitations(context.Background(), findings, citationTestContents())
+	if err != nil {
+		t.Fatalf("err = %v; want no error with a live context", err)
+	}
+	if len(kept) != 2 || stats.Verified != 2 || stats.Dropped != 0 {
+		t.Fatalf("kept = %#v, stats = %+v; want both findings verified", kept, stats)
+	}
+}
+
+func TestCitationDriftScanStopsOnCanceledContext(t *testing.T) {
+	// The drift scan checks the context on every candidate line, so a
+	// cancelled job stops comparing instead of walking a whole file of
+	// identical lines.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	source := citationSource{}
+	for i := 0; i < 30; i++ {
+		source.lines = append(source.lines, "identical line with enough text")
+	}
+	matches := citationMatchesBetween(ctx, source, []string{"identical line with enough text"}, 1, len(source.lines))
+	if len(matches) != 0 {
+		t.Fatalf("matches = %v; want the canceled scan to stop before the first candidate", matches)
+	}
+	live := citationMatchesBetween(context.Background(), source, []string{"identical line with enough text"}, 1, len(source.lines))
+	if len(live) != len(source.lines) {
+		t.Fatalf("live matches = %d; want one per identical line", len(live))
+	}
 }

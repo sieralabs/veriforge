@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -81,6 +83,20 @@ const (
 	// appears in the source, so a short quote of a long line cannot carry
 	// invented content.
 	citationEvidenceSlack = 40
+	// maxEvidenceLines is the largest number of lines quoted evidence may
+	// span and still be scanned for a match: the review prompt contracts
+	// for a "short quoted code excerpt" with "a single line preferred"
+	// (services/ai-python/model_adapter.py), so a quote of more than this
+	// many lines is padded fabrication rather than a citation. Evidence
+	// beyond the bound is unverifiable and dropped without any source
+	// scan: a whole-file drift search would otherwise compare an unbound
+	// multi-line quote against every position of every file.
+	maxEvidenceLines = 20
+	// maxEvidenceRunes is the total rune budget for the same short-quote
+	// contract: quoted evidence longer than this is unverifiable and
+	// dropped before matching, bounding the per-line comparison cost of
+	// the drift scan no matter how long the quote's lines are.
+	maxEvidenceRunes = 4000
 	// redactedMarker is the token the AI service's redaction substitutes
 	// for secrets (and maskMultilineCredentials substitutes for multiline
 	// secrets before the chunk split). The model only ever sees
@@ -659,8 +675,9 @@ func buildCitationSources(contents []ReviewContentItem) map[string][]citationSou
 //
 //   - Empty evidence, evidence that carries no quotable code after
 //     normalization (see prepareEvidenceLines and the strength rule on
-//     citationMatchQualityAt), or a file that is not among the contents:
-//     dropped.
+//     citationMatchQualityAt), evidence beyond the short-quote size bounds
+//     (maxEvidenceLines / maxEvidenceRunes), or a file that is not among
+//     the contents: dropped.
 //   - A match at the claimed line: kept at that line.
 //   - No match at the claimed line: drift search. If exactly one position
 //     within citationDriftWindow of the claimed line matches, the line is
@@ -672,15 +689,32 @@ func buildCitationSources(contents []ReviewContentItem) map[string][]citationSou
 //     at any one of them would be a guess — so the finding is dropped.
 //     The same rule applies per content copy when a path appears more than
 //     once (see buildCitationSources).
-func verifyFindingCitations(findings []ReviewFinding, contents []ReviewContentItem) ([]ReviewFinding, citationStats) {
+//
+// ctx bounds the work: it is checked before every finding and inside the
+// drift scan, so a cancelled job stops verifying instead of scanning whole
+// files. On cancellation the third return value carries the context error
+// (the surviving findings and stats describe an aborted pass and must not
+// be stored — the caller fails the job like any other analyze error, and a
+// cancelled job never completes with partial findings).
+func verifyFindingCitations(ctx context.Context, findings []ReviewFinding, contents []ReviewContentItem) ([]ReviewFinding, citationStats, error) {
 	stats := citationStats{}
 	if len(findings) == 0 {
-		return findings, stats
+		return findings, stats, nil
 	}
 	sources := buildCitationSources(contents)
 	out := make([]ReviewFinding, 0, len(findings))
 	for _, finding := range findings {
-		if line, ok := verifyCitationLine(finding, sources); ok {
+		if err := ctx.Err(); err != nil {
+			return nil, citationStats{}, fmt.Errorf("citation verification canceled: %w", err)
+		}
+		line, ok := verifyCitationLine(ctx, finding, sources)
+		// A cancellation may have aborted the drift scan mid-file, so
+		// either verdict from an aborted pass is untrustworthy: report
+		// the cancellation instead of a partial result.
+		if err := ctx.Err(); err != nil {
+			return nil, citationStats{}, fmt.Errorf("citation verification canceled: %w", err)
+		}
+		if ok {
 			finding.Line = line
 			finding.CitationVerified = true
 			finding.Validated = true
@@ -690,7 +724,7 @@ func verifyFindingCitations(findings []ReviewFinding, contents []ReviewContentIt
 			stats.Dropped++
 		}
 	}
-	return out, stats
+	return out, stats, nil
 }
 
 // verifyCitationLine verifies one finding against its file's sources and
@@ -701,15 +735,36 @@ func verifyFindingCitations(findings []ReviewFinding, contents []ReviewContentIt
 // (what a quote copied from the numbered prompt needs) — and both variants
 // are checked at the claimed line before any drift search runs, so a
 // match at the claimed line in either form outranks a drift correction
-// the other form would suggest (see verifyCitationInSource).
-func verifyCitationLine(finding ReviewFinding, sources map[string][]citationSource) (int, bool) {
+// the other form would suggest (see verifyCitationInSource). Evidence
+// beyond the short-quote bounds (maxEvidenceLines / maxEvidenceRunes) is
+// unverifiable and returns false before any variant is prepared or any
+// source line is scanned.
+func verifyCitationLine(ctx context.Context, finding ReviewFinding, sources map[string][]citationSource) (int, bool) {
+	if !evidenceWithinQuoteLimits(finding.Evidence) {
+		return 0, false
+	}
 	variants := [][]string{preparePrefixedEvidenceLines(finding.Evidence), prepareEvidenceLines(finding.Evidence)}
 	for _, source := range sources[finding.File] {
-		if line, ok := verifyCitationInSource(source, finding.Line, variants); ok {
+		if ctx.Err() != nil {
+			return 0, false
+		}
+		if line, ok := verifyCitationInSource(ctx, source, finding.Line, variants); ok {
 			return line, true
 		}
 	}
 	return 0, false
+}
+
+// evidenceWithinQuoteLimits reports whether raw quoted evidence is within
+// the short-quote bounds the review prompt sets (maxEvidenceLines /
+// maxEvidenceRunes). Oversized evidence is dropped before matching, never
+// scanned, so its drop costs one rune/line count instead of a whole-file
+// drift comparison.
+func evidenceWithinQuoteLimits(evidence string) bool {
+	if utf8.RuneCountInString(evidence) > maxEvidenceRunes {
+		return false
+	}
+	return len(pythonSplitLines(evidence)) <= maxEvidenceLines
 }
 
 // verifyCitationInSource runs the claimed-line check and the drift search
@@ -741,14 +796,14 @@ func verifyCitationLine(finding ReviewFinding, sources map[string][]citationSour
 // citationMatchesBetween clamps the range to the source, so such a finding
 // lives or dies by the whole-file rule: it is corrected only when the
 // evidence matches exactly one line of the whole file.
-func verifyCitationInSource(source citationSource, claimed int, variants [][]string) (int, bool) {
+func verifyCitationInSource(ctx context.Context, source citationSource, claimed int, variants [][]string) (int, bool) {
 	for _, evidenceLines := range variants {
 		if citationMatchQualityAt(source, claimed, evidenceLines) == citationMatchExact {
 			return claimed, true
 		}
 	}
 	for _, evidenceLines := range variants {
-		if line, ok := uniqueQualityMatch(source, evidenceLines, claimed, citationMatchExact); ok {
+		if line, ok := uniqueQualityMatch(ctx, source, evidenceLines, claimed, citationMatchExact); ok {
 			return line, true
 		}
 	}
@@ -758,12 +813,12 @@ func verifyCitationInSource(source citationSource, claimed int, variants [][]str
 		}
 	}
 	for _, evidenceLines := range variants {
-		if window := citationMatchesBetween(source, evidenceLines, claimed-citationDriftWindow, claimed+citationDriftWindow); len(window) == 1 {
+		if window := citationMatchesBetween(ctx, source, evidenceLines, claimed-citationDriftWindow, claimed+citationDriftWindow); len(window) == 1 {
 			return window[0], true
 		} else if len(window) > 1 {
 			return 0, false
 		}
-		if whole := citationMatchesBetween(source, evidenceLines, 1, len(source.lines)); len(whole) == 1 {
+		if whole := citationMatchesBetween(ctx, source, evidenceLines, 1, len(source.lines)); len(whole) == 1 {
 			return whole[0], true
 		}
 	}
@@ -774,13 +829,13 @@ func verifyCitationInSource(source citationSource, claimed int, variants [][]str
 // quality within citationDriftWindow of the claimed line, falling back to
 // the whole file. Several candidates of that quality are ambiguous at
 // equal quality and match nothing.
-func uniqueQualityMatch(source citationSource, evidenceLines []string, claimed, quality int) (int, bool) {
-	if window := citationMatchesBetweenQuality(source, evidenceLines, claimed-citationDriftWindow, claimed+citationDriftWindow, quality); len(window) == 1 {
+func uniqueQualityMatch(ctx context.Context, source citationSource, evidenceLines []string, claimed, quality int) (int, bool) {
+	if window := citationMatchesBetweenQuality(ctx, source, evidenceLines, claimed-citationDriftWindow, claimed+citationDriftWindow, quality); len(window) == 1 {
 		return window[0], true
 	} else if len(window) > 1 {
 		return 0, false
 	}
-	if whole := citationMatchesBetweenQuality(source, evidenceLines, 1, len(source.lines), quality); len(whole) == 1 {
+	if whole := citationMatchesBetweenQuality(ctx, source, evidenceLines, 1, len(source.lines), quality); len(whole) == 1 {
 		return whole[0], true
 	}
 	return 0, false
@@ -793,13 +848,17 @@ func uniqueQualityMatch(source citationSource, evidenceLines []string, claimed, 
 // claimed+citationDriftWindow) cannot send the loop outside the source: the
 // clamped range is empty, and the caller falls through to the whole-file
 // search instead (see verifyCitationInSource).
-func citationMatchesBetween(source citationSource, evidenceLines []string, from, to int) []int {
-	return citationMatchesBetweenQuality(source, evidenceLines, from, to, citationMatchNone)
+func citationMatchesBetween(ctx context.Context, source citationSource, evidenceLines []string, from, to int) []int {
+	return citationMatchesBetweenQuality(ctx, source, evidenceLines, from, to, citationMatchNone)
 }
 
 // citationMatchesBetweenQuality is citationMatchesBetween restricted to
-// matches of one quality tier: citationMatchNone means any quality.
-func citationMatchesBetweenQuality(source citationSource, evidenceLines []string, from, to, quality int) []int {
+// matches of one quality tier: citationMatchNone means any quality. The
+// candidate loop checks ctx every iteration, so a cancelled job stops the
+// whole-file drift scan immediately; the partial match list it returns is
+// never acted on — verifyFindingCitations observes the same cancellation
+// and reports the context error, discarding the aborted pass.
+func citationMatchesBetweenQuality(ctx context.Context, source citationSource, evidenceLines []string, from, to, quality int) []int {
 	matches := []int{}
 	if from < 1 {
 		from = 1
@@ -808,6 +867,9 @@ func citationMatchesBetweenQuality(source citationSource, evidenceLines []string
 		to = len(source.lines)
 	}
 	for candidate := from; candidate <= to; candidate++ {
+		if ctx.Err() != nil {
+			return matches
+		}
 		if quality == citationMatchNone {
 			if !matchCitationAt(source, candidate, evidenceLines) {
 				continue
