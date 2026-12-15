@@ -3,6 +3,7 @@ package bugbank
 import (
 	"math"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,10 +62,21 @@ func parseBoolFlag(raw string) bool {
 	}
 }
 
+// ContentKind specifies whether a QueryItem's content should be chunked as
+// source code, as a unified diff, or auto-detected.
+type ContentKind string
+
+const (
+	ContentKindAuto   ContentKind = ""
+	ContentKindSource ContentKind = "source"
+	ContentKindDiff   ContentKind = "diff"
+)
+
 // QueryItem is one file or diff excerpt submitted for review.
 type QueryItem struct {
 	Path    string
 	Content string
+	Kind    ContentKind
 }
 
 // RetrievedEntry is one selected production bug-bank entry ready for prompt
@@ -136,11 +148,12 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 		}
 		seenIDs[entry.ID] = true
 
-		vec := entry.Embedding
-		if len(vec) != embedder.Dim() {
+		var vec []float32
+		if len(entry.Embedding) == embedder.Dim() {
+			vec = normalizeVector(entry.Embedding)
+		}
+		if len(vec) != embedder.Dim() || isZeroVector(vec) {
 			vec = embedder.Embed(entry.EmbeddingText())
-		} else {
-			vec = normalizeVector(vec)
 		}
 		hint := entry.ToPromptHint()
 		tokens := EstimateTokens(hint.FormatCompressed())
@@ -216,7 +229,7 @@ func (r *Retriever) Retrieve(items []QueryItem) RetrievalResult {
 		if len(langEntries) == 0 {
 			continue
 		}
-		chunks := SplitContentChunks(item.Content)
+		chunks := SplitContentChunksWithKind(item.Content, item.Kind)
 		if len(chunks) == 0 {
 			continue
 		}
@@ -270,7 +283,7 @@ func (r *Retriever) Retrieve(items []QueryItem) RetrievalResult {
 		if len(selected) >= r.maxEntries {
 			break
 		}
-		classKey := strings.ToLower(strings.TrimSpace(c.idx.entry.Class))
+		classKey := strings.ToLower(collapseWhitespace(c.idx.entry.Class))
 		if seenClass[classKey] {
 			continue
 		}
@@ -322,41 +335,116 @@ func LanguageFromPath(path string) (string, bool) {
 }
 
 const (
-	chunkWindowLines  = 40
-	chunkOverlapLines = 10
-	maxChunksPerItem  = 64
+	chunkWindowLines       = 40
+	chunkOverlapLines      = 10
+	maxChunksPerItem       = 64
+	maxAdaptiveWindowLines = 120
+	maxStandardChunkLines  = (maxChunksPerItem-1)*(chunkWindowLines-chunkOverlapLines) + chunkWindowLines
+)
+
+var (
+	unifiedDiffHunkHeaderPattern = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@`)
+	diffMetadataPrefixes         = []string{
+		"diff --git ",
+		"index ",
+		"Index: ",
+		"new file mode ",
+		"deleted file mode ",
+		"old mode ",
+		"new mode ",
+		"similarity index ",
+		"dissimilarity index ",
+		"rename from ",
+		"rename to ",
+		"copy from ",
+		"copy to ",
+		"Binary files ",
+		"GIT binary patch",
+	}
 )
 
 // SplitContentChunks splits a review content item into diff hunks (when unified
 // diff hunk headers are present) or bounded overlapping line chunks (for
 // post-image file excerpts).
 func SplitContentChunks(content string) []string {
+	return SplitContentChunksWithKind(content, ContentKindAuto)
+}
+
+// SplitContentChunksWithKind splits a review content item according to kind:
+// ContentKindSource always uses bounded line windows, ContentKindDiff always
+// parses unified diff hunks, and ContentKindAuto uses strict unified diff
+// detection so embedded patch literals inside source files do not hide source.
+func SplitContentChunksWithKind(content string, kind ContentKind) []string {
 	normalized := strings.ReplaceAll(content, "\r\n", "\n")
 	if strings.TrimSpace(normalized) == "" {
 		return nil
 	}
 	lines := strings.Split(normalized, "\n")
 
-	// Detect unified diff hunks.
-	hasHunks := false
-	for _, line := range lines {
-		if strings.HasPrefix(line, "@@ ") {
-			hasHunks = true
-			break
+	switch kind {
+	case ContentKindSource:
+		return splitLineWindows(lines)
+	case ContentKindDiff:
+		return splitUnifiedDiffHunks(lines)
+	default:
+		if isUnifiedDiff(lines) {
+			return splitUnifiedDiffHunks(lines)
+		}
+		return splitLineWindows(lines)
+	}
+}
+
+func isDiffHeaderAt(lines []string, idx int, inHunk bool) bool {
+	line := lines[idx]
+	for _, prefix := range diffMetadataPrefixes {
+		if strings.HasPrefix(line, prefix) {
+			return true
 		}
 	}
-	if hasHunks {
-		return splitUnifiedDiffHunks(lines)
+	if !inHunk {
+		return strings.HasPrefix(line, "--- ") || strings.HasPrefix(line, "+++ ") || strings.HasPrefix(line, "===")
 	}
-	return splitLineWindows(lines)
+	// Inside a hunk, "--- comment" can be a deleted "-- comment" line; only
+	// treat it as a new file header when immediately paired with "+++ ".
+	return strings.HasPrefix(line, "--- ") && idx+1 < len(lines) && strings.HasPrefix(lines[idx+1], "+++ ")
+}
+
+func isUnifiedDiff(lines []string) bool {
+	inHunk := false
+	hasHunk := false
+	hasHunkBodyLine := false
+
+	for i, line := range lines {
+		if line == "" {
+			continue
+		}
+		if isDiffHeaderAt(lines, i, inHunk) {
+			inHunk = false
+			continue
+		}
+		if unifiedDiffHunkHeaderPattern.MatchString(line) {
+			inHunk = true
+			hasHunk = true
+			continue
+		}
+		if !inHunk {
+			return false
+		}
+		switch line[0] {
+		case '+', '-', ' ', '\\':
+			hasHunkBodyLine = true
+		default:
+			return false
+		}
+	}
+	return hasHunk && hasHunkBodyLine
 }
 
 func splitUnifiedDiffHunks(lines []string) []string {
 	var chunks []string
 	var cur []string
 	flush := func() {
-		if len(cur) == 0 || len(chunks) >= maxChunksPerItem {
-			cur = cur[:0]
+		if len(cur) == 0 {
 			return
 		}
 		text := strings.TrimSpace(strings.Join(cur, "\n"))
@@ -367,21 +455,18 @@ func splitUnifiedDiffHunks(lines []string) []string {
 	}
 
 	inHunk := false
-	for _, line := range lines {
-		if strings.HasPrefix(line, "diff --git ") || strings.HasPrefix(line, "--- ") || strings.HasPrefix(line, "+++ ") {
+	for i, line := range lines {
+		if isDiffHeaderAt(lines, i, inHunk) {
 			flush()
 			inHunk = false
 			continue
 		}
-		if strings.HasPrefix(line, "@@ ") {
+		if loc := unifiedDiffHunkHeaderPattern.FindStringIndex(line); loc != nil {
 			flush()
 			inHunk = true
 			// Include optional function header after closing "@@".
-			if end := strings.Index(line[3:], "@@"); end >= 0 {
-				headerCtx := strings.TrimSpace(line[3+end+2:])
-				if headerCtx != "" {
-					cur = append(cur, headerCtx)
-				}
+			if headerCtx := strings.TrimSpace(line[loc[1]:]); headerCtx != "" {
+				cur = append(cur, headerCtx)
 			}
 			continue
 		}
@@ -402,7 +487,17 @@ func splitUnifiedDiffHunks(lines []string) []string {
 		}
 	}
 	flush()
-	return chunks
+	if len(chunks) <= maxChunksPerItem {
+		return chunks
+	}
+	// Evenly sample across all hunks (including first and last) so long diffs
+	// do not lose tail hunks.
+	sampled := make([]string, maxChunksPerItem)
+	for i := 0; i < maxChunksPerItem; i++ {
+		idx := i * (len(chunks) - 1) / (maxChunksPerItem - 1)
+		sampled[i] = chunks[idx]
+	}
+	return sampled
 }
 
 func splitLineWindows(lines []string) []string {
@@ -413,18 +508,42 @@ func splitLineWindows(lines []string) []string {
 		}
 		return []string{text}
 	}
-	step := chunkWindowLines - chunkOverlapLines
-	if step < 1 {
-		step = chunkWindowLines
+	if len(lines) <= maxStandardChunkLines {
+		return sliceLineWindows(lines, chunkWindowLines, chunkWindowLines-chunkOverlapLines)
 	}
-	var chunks []string
-	for start := 0; start < len(lines) && len(chunks) < maxChunksPerItem; start += step {
-		end := start + chunkWindowLines
+
+	step := (len(lines) - chunkOverlapLines + maxChunksPerItem - 1) / maxChunksPerItem
+	window := step + chunkOverlapLines
+	if window <= maxAdaptiveWindowLines {
+		return sliceLineWindows(lines, window, step)
+	}
+
+	span := len(lines) - maxAdaptiveWindowLines
+	chunks := make([]string, 0, maxChunksPerItem)
+	for i := 0; i < maxChunksPerItem; i++ {
+		start := i * span / (maxChunksPerItem - 1)
+		end := start + maxAdaptiveWindowLines
 		if end > len(lines) {
 			end = len(lines)
 		}
-		text := strings.TrimSpace(strings.Join(lines[start:end], "\n"))
-		if text != "" {
+		if text := strings.TrimSpace(strings.Join(lines[start:end], "\n")); text != "" {
+			chunks = append(chunks, text)
+		}
+	}
+	return chunks
+}
+
+func sliceLineWindows(lines []string, window, step int) []string {
+	if step < 1 {
+		step = window
+	}
+	chunks := make([]string, 0, maxChunksPerItem)
+	for start := 0; start < len(lines) && len(chunks) < maxChunksPerItem; start += step {
+		end := start + window
+		if end > len(lines) {
+			end = len(lines)
+		}
+		if text := strings.TrimSpace(strings.Join(lines[start:end], "\n")); text != "" {
 			chunks = append(chunks, text)
 		}
 		if end == len(lines) {

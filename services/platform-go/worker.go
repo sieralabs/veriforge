@@ -244,11 +244,18 @@ const aiMinAttemptBudget = 150 * time.Second
 // spend.
 const aiMaxProviderSeconds = 3570.0
 
-// newReviewWorkerFromEnv builds the production worker from the environment.
-func newReviewWorkerFromEnv(o *Orchestrator) *reviewWorker {
-	w := newReviewWorkerWithTimeout(o, aiAnalyzeURLFromEnv(), defaultWorkerPollInterval, workerHTTPTimeoutFromEnv())
+// newReviewWorkerFromEnvWithTimeout builds a worker with explicit analyze URL,
+// poll interval, and HTTP timeout while initializing the opt-in production
+// bug-bank retriever from the environment.
+func newReviewWorkerFromEnvWithTimeout(o *Orchestrator, analyzeURL string, pollInterval, timeout time.Duration) *reviewWorker {
+	w := newReviewWorkerWithTimeout(o, analyzeURL, pollInterval, timeout)
 	w.bugBank = newBugBankRetrieverFromEnv()
 	return w
+}
+
+// newReviewWorkerFromEnv builds the production worker from the environment.
+func newReviewWorkerFromEnv(o *Orchestrator) *reviewWorker {
+	return newReviewWorkerFromEnvWithTimeout(o, aiAnalyzeURLFromEnv(), defaultWorkerPollInterval, workerHTTPTimeoutFromEnv())
 }
 
 // sanitizeJobIDForLog is kept as a named alias for clarity at call sites.

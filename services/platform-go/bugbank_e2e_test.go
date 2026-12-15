@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -513,5 +514,163 @@ func TestBugBankE2E_ChunkedAggregationAndPersistence(t *testing.T) {
 	resReloaded, ok := reloaded.Get(job.JobID)
 	if !ok || resReloaded.BugBank == nil || !resReloaded.BugBank.Assisted || len(resReloaded.BugBank.Entries) != 1 || resReloaded.BugBank.Entries[0].ID != prodEntry.ID {
 		t.Fatalf("reloaded bug_bank metadata = %+v, want [%s]", resReloaded.BugBank, prodEntry.ID)
+	}
+}
+
+func TestBugBankE2E_EmbeddedPatchFixtureInSourceReceivesHints(t *testing.T) {
+	prodDir, prodEntry := makeTestOnlyProductionBank(t)
+	aiServer, captured, _, mu := newCapturingAnalyzeServer(t)
+
+	entries, _, err := bugbank.LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	retriever := bugbank.NewRetriever(bugbank.NewHashedNGramEmbedder(), entries, bugbank.DefaultMinSimilarity, bugbank.MaxInjectedEntries, bugbank.MaxInjectedTokens)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newWorkerTestWorker(o, aiServer.URL)
+	w.bugBank = retriever
+
+	sourceWithEmbeddedDiff := "package files\n" +
+		"func read(baseDir string, r *http.Request) ([]byte, error) {\n" +
+		"\ttarget := filepath.Join(baseDir, r.URL.Query().Get(\"file\"))\n" +
+		"\treturn os.ReadFile(target)\n" +
+		"}\n" +
+		"const samplePatchFixture = `\n" +
+		"diff --git a/other/fixture.go b/other/fixture.go\n" +
+		"--- a/other/fixture.go\n" +
+		"+++ b/other/fixture.go\n" +
+		"@@ -1,2 +1,2 @@\n" +
+		"-oldLine := 1\n" +
+		"+newLine := 2\n" +
+		" keepLine()\n" +
+		"`\n"
+
+	// --- Part 1: Direct worker review ---
+	directJob := ReviewJob{
+		JobID:      "job-bugbank-embedded-patch",
+		Repository: "org/repo",
+		CommitSHA:  "7777777abcdef",
+		Mode:       "review",
+		Files:      []string{"pkg/files_test.go"},
+		Contents: ReviewContents{{
+			Path:    "pkg/files_test.go",
+			Content: sourceWithEmbeddedDiff,
+		}},
+	}
+	if _, _, err := o.Submit(directJob, "k-embedded-direct"); err != nil {
+		t.Fatalf("Submit direct embedded-patch job failed: %v", err)
+	}
+	if !w.processOnce(context.Background()) {
+		t.Fatal("worker did not claim direct embedded-patch job")
+	}
+
+	resDirect, ok := o.Get(directJob.JobID)
+	if !ok || resDirect.Status != StateCompleted {
+		t.Fatalf("direct embedded-patch job status = %+v, ok=%v", resDirect, ok)
+	}
+	if resDirect.BugBank == nil || !resDirect.BugBank.Assisted || len(resDirect.BugBank.Entries) != 1 || resDirect.BugBank.Entries[0].ID != prodEntry.ID {
+		t.Fatalf("direct embedded-patch job bug_bank = %+v, want [%s]", resDirect.BugBank, prodEntry.ID)
+	}
+	mu.Lock()
+	if len(*captured) != 1 || len((*captured)[0].BugBankHints) != 1 || (*captured)[0].BugBankHints[0].Class != prodEntry.Class {
+		mu.Unlock()
+		t.Fatalf("direct embedded-patch job hints mismatch: %+v", *captured)
+	}
+	mu.Unlock()
+
+	// Verify chunkSubJob propagates contentKind so chunked source reviews keep explicit kind.
+	sub := chunkSubJob(
+		ReviewJob{JobID: "job-chunk-kind", contentKind: bugbank.ContentKindSource},
+		reviewChunk{
+			Contents: []ReviewContentItem{{Path: "pkg/files.go", Content: "package files\n"}},
+			Spans:    []chunkSpan{{Path: "pkg/files.go", ContentStartLine: 1, StartLine: 1, EndLine: 1}},
+		},
+		0,
+		[]string{"pkg/files.go#chunk0-seg0-L1-1"},
+	)
+	if sub.contentKind != bugbank.ContentKindSource {
+		t.Fatalf("chunkSubJob contentKind = %q, want %q", sub.contentKind, bugbank.ContentKindSource)
+	}
+
+	// --- Part 2: /v1/open/reviews ---
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		ticker := time.NewTicker(10 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				w.processOnce(ctx)
+			}
+		}
+	}()
+
+	recDir := filepath.Join(t.TempDir(), "open-reviews")
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recDir)
+	auth, err := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{
+		Token:     "tok",
+		Principal: Principal{ID: "u", TenantID: "t", Repository: "org/repo", Role: RoleOwner},
+	}}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandlerWithOrchestrator(o, auth)
+
+	srcLines := strings.Split(strings.TrimSuffix(sourceWithEmbeddedDiff, "\n"), "\n")
+	var diffBuf strings.Builder
+	fmt.Fprintf(&diffBuf, "diff --git a/pkg/files_test.go b/pkg/files_test.go\nnew file mode 100644\n--- /dev/null\n+++ b/pkg/files_test.go\n@@ -0,0 +1,%d @@\n", len(srcLines))
+	for _, line := range srcLines {
+		diffBuf.WriteByte('+')
+		diffBuf.WriteString(line)
+		diffBuf.WriteByte('\n')
+	}
+
+	body, _ := json.Marshal(map[string]any{"diff": diffBuf.String(), "wait": true, "wait_seconds": 10})
+	req := httptest.NewRequest(http.MethodPost, "/v1/open/reviews", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "127.0.0.1:12345"
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /v1/open/reviews status = %d, want 200; body=%s", rec.Code, rec.Body.String())
+	}
+	var resp openReviewResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode open review response: %v", err)
+	}
+	if resp.Status != StateCompleted {
+		t.Fatalf("open review status = %q, want completed", resp.Status)
+	}
+	if resp.BugBank == nil || !resp.BugBank.Assisted || len(resp.BugBank.Entries) != 1 || resp.BugBank.Entries[0].ID != prodEntry.ID {
+		t.Fatalf("open review embedded-patch bug_bank = %+v, want [%s]", resp.BugBank, prodEntry.ID)
+	}
+	mu.Lock()
+	if len(*captured) != 2 || len((*captured)[1].BugBankHints) != 1 || (*captured)[1].BugBankHints[0].Class != prodEntry.Class {
+		mu.Unlock()
+		t.Fatalf("open review embedded-patch hints mismatch: %+v", *captured)
+	}
+	mu.Unlock()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		raw, err := os.ReadFile(filepath.Join(recDir, resp.JobID+".json"))
+		if err == nil {
+			var archived openReviewRecording
+			if json.Unmarshal(raw, &archived) == nil && archived.Status == StateCompleted && archived.ComparatorFetch.Status == comparatorFetchNotApplicable {
+				if archived.BugBank == nil || !archived.BugBank.Assisted || len(archived.BugBank.Entries) != 1 || archived.BugBank.Entries[0].ID != prodEntry.ID {
+					t.Fatalf("archived open recording bug_bank = %+v, want [%s]", archived.BugBank, prodEntry.ID)
+				}
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for open review recording %s", resp.JobID)
+		}
+		time.Sleep(15 * time.Millisecond)
 	}
 }

@@ -21,6 +21,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
 
 // maxOpenDiffReconstructionLines bounds the aggregate postimage
@@ -1496,6 +1498,7 @@ func openJobFor(input openReviewInput) (ReviewJob, string) {
 		Mode:        input.mode,
 		Files:       append([]string(nil), input.files...),
 		Contents:    append([]ReviewContentItem(nil), input.contents...),
+		contentKind: bugbank.ContentKindSource,
 	}
 	return job, "open:" + hex.EncodeToString(sum[:])
 }

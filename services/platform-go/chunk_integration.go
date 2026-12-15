@@ -130,6 +130,7 @@ func chunkSubJob(parent ReviewJob, chunk reviewChunk, chunkIndex int, aliases []
 		PullRequest: cloneOpenPullRequest(parent.PullRequest),
 		CommitSHA:   parent.CommitSHA,
 		Mode:        parent.Mode,
+		contentKind: parent.contentKind,
 	}
 	seen := make(map[string]bool, len(chunk.Contents))
 	contents := make([]ReviewContentItem, len(chunk.Contents))

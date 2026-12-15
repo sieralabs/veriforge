@@ -46,6 +46,9 @@ var (
 		52: true,
 		53: true,
 	}
+	// heldOutPRMarkerPattern matches held-out PR #51-#53 markers with digit
+	// boundaries so unrelated PR numbers like #510 or pr-520 are not rejected.
+	heldOutPRMarkerPattern = regexp.MustCompile(`#(?:51|52|53)(?:$|[^0-9])|(?:^|[^a-z0-9])pr[-#\s]?(?:51|52|53)(?:$|[^0-9])`)
 )
 
 // Provenance stores offline auditing lineage for a production bug-bank entry.
@@ -197,16 +200,12 @@ func containsMeasurementMarker(raw string) bool {
 		"heldout",
 		"eval-fixture-intentionally-buggy",
 		"eval-h2h",
-		"pr-51", "pr-52", "pr-53",
-		"pr#51", "pr#52", "pr#53",
-		"pr 51", "pr 52", "pr 53",
-		"#51", "#52", "#53",
 	} {
 		if strings.Contains(s, marker) {
 			return true
 		}
 	}
-	return false
+	return heldOutPRMarkerPattern.MatchString(s)
 }
 
 // Validate checks schema compliance, compression bounds, and strict

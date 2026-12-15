@@ -163,7 +163,7 @@ func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMet
 	}
 	items := make([]bugbank.QueryItem, len(job.Contents))
 	for i, item := range job.Contents {
-		items[i] = bugbank.QueryItem{Path: item.Path, Content: item.Content}
+		items[i] = bugbank.QueryItem{Path: item.Path, Content: item.Content, Kind: job.contentKind}
 	}
 	res := w.bugBank.Retrieve(items)
 	if len(res.Entries) == 0 {

@@ -2,6 +2,7 @@ package bugbank
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -463,5 +464,347 @@ func TestConfigFromEnvDefaultsSafe(t *testing.T) {
 	cfg2 := ConfigFromEnv(func(k string) string { return env[k] })
 	if !cfg2.Enabled || cfg2.ProductionDir != "/custom/prod" || cfg2.MinSimilarity != 0.35 || cfg2.MaxEntries != 3 || cfg2.MaxTokens != 300 {
 		t.Fatalf("unexpected custom config: %+v", cfg2)
+	}
+}
+
+func TestContainsMeasurementMarkerDigitBoundary(t *testing.T) {
+	heldOutCases := []string{
+		"#51",
+		"#52",
+		"#53",
+		"veriforge#52",
+		"#51-fix",
+		"PR #53.",
+		"pr-51",
+		"pr#52",
+		"pr 53",
+		"pb-meas-pr51",
+	}
+	for _, marker := range heldOutCases {
+		e := testOnlyGoPathTraversalEntry()
+		e.ID = "pb-test-marker-check"
+		e.Provenance = &Provenance{
+			Source: "test-only-synthetic",
+			Note:   marker,
+		}
+		if !e.IsMeasurementOrHeldOut() {
+			t.Errorf("Note=%q: IsMeasurementOrHeldOut() = false, want true", marker)
+		}
+		if err := e.Validate(); err == nil {
+			t.Errorf("Note=%q: Validate() = nil, want error", marker)
+		}
+	}
+
+	// ID itself carrying held-out marker must also be rejected.
+	idEntry := testOnlyGoPathTraversalEntry()
+	idEntry.ID = "pb-meas-pr51"
+	if !idEntry.IsMeasurementOrHeldOut() || idEntry.Validate() == nil {
+		t.Fatalf("ID=%q should be rejected as held-out", idEntry.ID)
+	}
+
+	unrelatedCases := []struct {
+		id   string
+		note string
+	}{
+		{id: "pb-test-pr-510", note: "#510"},
+		{id: "pb-test-pr-521", note: "#521"},
+		{id: "pb-test-pr-539", note: "#539"},
+		{id: "pb-test-pr-520", note: "pr-520"},
+		{id: "pb-test-pr-510-hash", note: "pr#510"},
+		{id: "pb-test-pr-530", note: "pr 530"},
+		{id: "pb-test-veriforge-510", note: "veriforge#510"},
+		{id: "pb-test-expr-51", note: "expr-51"},
+	}
+	for _, tc := range unrelatedCases {
+		e := testOnlyGoPathTraversalEntry()
+		e.ID = tc.id
+		e.Provenance = &Provenance{
+			Source: tc.note,
+			Note:   "related to " + tc.note,
+			Tags:   []string{tc.note},
+		}
+		if e.IsMeasurementOrHeldOut() {
+			t.Errorf("id=%q note=%q: IsMeasurementOrHeldOut() = true, want false", tc.id, tc.note)
+		}
+		if err := e.Validate(); err != nil {
+			t.Errorf("id=%q note=%q: Validate() unexpected error: %v", tc.id, tc.note, err)
+		}
+	}
+}
+
+func TestRetrieverRecomputesZeroCachedEmbedding(t *testing.T) {
+	entry := testOnlyGoPathTraversalEntry()
+	entry.Embedding = make([]float32, EmbeddingDim)
+
+	if err := entry.Validate(); err != nil {
+		t.Fatalf("Validate() unexpected error for 384-dim zero embedding: %v", err)
+	}
+
+	r := NewRetriever(NewHashedNGramEmbedder(), []Entry{entry}, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+	if r.EntryCount() != 1 {
+		t.Fatalf("EntryCount() = %d, want 1", r.EntryCount())
+	}
+
+	res := r.Retrieve([]QueryItem{{
+		Path:    "pkg/serve.go",
+		Content: `target := filepath.Join(baseDir, r.URL.Query().Get("file")); os.ReadFile(target)`,
+	}})
+	if len(res.Entries) != 1 || res.Entries[0].ID != entry.ID {
+		t.Fatalf("expected entry %q to match after recomputing zero embedding, got %+v", entry.ID, res.Entries)
+	}
+}
+
+func TestRetrieverDedupeNormalizesClassWhitespaceAndCase(t *testing.T) {
+	emb := NewHashedNGramEmbedder()
+
+	dup1 := testOnlyGoPathTraversalEntry()
+	dup1.ID = "pb-test-go-traversal-ws"
+	dup1.Class = "path  \t traversal"
+
+	dup2 := testOnlyGoPathTraversalEntry()
+	dup2.ID = "pb-test-go-traversal-title"
+	dup2.Class = "Path Traversal"
+	dup2.Example = "filepath.Join(root, userInput)"
+
+	distinct := testOnlyGoUncheckedErrEntry()
+	distinct.ID = "pb-test-go-unchecked-err"
+	distinct.Class = "unchecked-error"
+
+	r := NewRetriever(emb, []Entry{dup1, dup2, distinct}, 0.10, MaxInjectedEntries, MaxInjectedTokens)
+	res := r.Retrieve([]QueryItem{{
+		Path: "pkg/serve.go",
+		Content: `func handle(w http.ResponseWriter, r *http.Request, baseDir string) {
+	target := filepath.Join(baseDir, r.URL.Query().Get("file"))
+	data, _ := os.ReadFile(target)
+	_ = json.Unmarshal(data, &cfg)
+	_ = outFile.Close()
+}`,
+	}})
+
+	if len(res.Entries) != 2 {
+		t.Fatalf("expected 2 entries (1 deduped path traversal + 1 unchecked-error), got %d: %+v", len(res.Entries), res.Entries)
+	}
+	seenTraversal := 0
+	seenUnchecked := 0
+	for _, got := range res.Entries {
+		switch strings.ToLower(collapseWhitespace(got.Class)) {
+		case "path traversal":
+			seenTraversal++
+		case "unchecked-error":
+			seenUnchecked++
+		default:
+			t.Fatalf("unexpected class %q", got.Class)
+		}
+	}
+	if seenTraversal != 1 || seenUnchecked != 1 {
+		t.Fatalf("unexpected class counts: path traversal=%d unchecked-error=%d (%+v)", seenTraversal, seenUnchecked, res.Entries)
+	}
+}
+
+func TestLongFileAndLongDiffTailCoverage(t *testing.T) {
+	makeFillerGoFile := func(totalLines, vulnLine int) string {
+		var b strings.Builder
+		b.WriteString("package filler\n\n")
+		lineNo := 3
+		fnIdx := 0
+		for lineNo <= totalLines {
+			if vulnLine > 0 && lineNo >= vulnLine && lineNo < vulnLine+6 {
+				b.WriteString("func serveRequestedArtifact(w http.ResponseWriter, r *http.Request, baseDir string) {\n")
+				b.WriteString("\treqPath := r.URL.Query().Get(\"file\")\n")
+				b.WriteString("\ttarget := filepath.Join(baseDir, reqPath)\n")
+				b.WriteString("\tdata, err := os.ReadFile(target)\n")
+				b.WriteString("\tif err == nil { _, _ = w.Write(data) }\n")
+				b.WriteString("}\n")
+				lineNo += 6
+				vulnLine = -1
+				continue
+			}
+			b.WriteString(fmt.Sprintf("func helperStep%d(x int) int {\n", fnIdx))
+			b.WriteString("\tacc := x + 1\n")
+			b.WriteString("\tfor i := 0; i < 3; i++ { acc += i }\n")
+			b.WriteString("\treturn acc\n")
+			b.WriteString("}\n")
+			lineNo += 5
+			fnIdx++
+		}
+		return b.String()
+	}
+
+	// Preserve exact 40-line / 10-overlap windowing up to 1930 lines.
+	exactLines := make([]string, 1930)
+	for i := range exactLines {
+		exactLines[i] = fmt.Sprintf("var line%d = %d", i+1, i+1)
+	}
+	stdChunks := SplitContentChunks(strings.Join(exactLines, "\n"))
+	if len(stdChunks) != maxChunksPerItem {
+		t.Fatalf("1930-line file produced %d chunks, want %d", len(stdChunks), maxChunksPerItem)
+	}
+	if !strings.Contains(stdChunks[0], "var line1 = 1") || !strings.Contains(stdChunks[0], "var line40 = 40") {
+		t.Fatalf("first chunk does not match 40-line window: %q", stdChunks[0])
+	}
+	if !strings.Contains(stdChunks[1], "var line31 = 31") {
+		t.Fatalf("second chunk missing 10-line overlap at line 31: %q", stdChunks[1])
+	}
+	if !strings.Contains(stdChunks[len(stdChunks)-1], "var line1930 = 1930") {
+		t.Fatalf("last chunk missing line 1930")
+	}
+
+	// Boundary 1931 lines must not panic and must include the final line.
+	boundaryLines := append(exactLines, "// TAIL_BOUNDARY_SENTINEL")
+	boundaryChunks := SplitContentChunks(strings.Join(boundaryLines, "\n"))
+	if len(boundaryChunks) == 0 || len(boundaryChunks) > maxChunksPerItem {
+		t.Fatalf("1931-line file chunk count = %d, want 1..%d", len(boundaryChunks), maxChunksPerItem)
+	}
+	if !strings.Contains(boundaryChunks[len(boundaryChunks)-1], "TAIL_BOUNDARY_SENTINEL") {
+		t.Fatalf("1931-line file lost tail sentinel")
+	}
+
+	// >2100 lines (2500+ lines) with vulnerability past line 1930 (around line 2100).
+	entry := testOnlyGoPathTraversalEntry()
+	r := NewRetriever(NewHashedNGramEmbedder(), []Entry{entry}, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+
+	longFile2500 := makeFillerGoFile(2550, 2100)
+	res2500 := r.Retrieve([]QueryItem{{Path: "pkg/long_service.go", Content: longFile2500}})
+	if len(res2500.Entries) != 1 || res2500.Entries[0].ID != entry.ID {
+		t.Fatalf("2550-line file with vuln at line 2100 got %+v, want [%s]", res2500.Entries, entry.ID)
+	}
+
+	// >7050 lines triggers maxAdaptiveWindowLines (120) and still hits tail.
+	longFile7500 := makeFillerGoFile(7500, 7480)
+	chunks7500 := SplitContentChunks(longFile7500)
+	if len(chunks7500) != maxChunksPerItem {
+		t.Fatalf("7500-line file produced %d chunks, want %d", len(chunks7500), maxChunksPerItem)
+	}
+	res7500 := r.Retrieve([]QueryItem{{Path: "pkg/huge_service.go", Content: longFile7500}})
+	if len(res7500.Entries) != 1 || res7500.Entries[0].ID != entry.ID {
+		t.Fatalf("7500-line file with vuln at tail got %+v, want [%s]", res7500.Entries, entry.ID)
+	}
+
+	// Long unified diff (>64 hunks) evenly distributes and keeps first and last hunk.
+	var diffBuf strings.Builder
+	diffBuf.WriteString("diff --git a/many.go b/many.go\n--- a/many.go\n+++ b/many.go\n")
+	for i := 0; i < 80; i++ {
+		startLine := i*20 + 1
+		diffBuf.WriteString(fmt.Sprintf("@@ -%d,2 +%d,3 @@ func h%d() {\n", startLine, startLine, i))
+		diffBuf.WriteString(" \tbase := 1\n")
+		if i == 79 {
+			diffBuf.WriteString("+\ttarget := filepath.Join(baseDir, r.URL.Query().Get(\"file\")); os.ReadFile(target)\n")
+		} else {
+			diffBuf.WriteString(fmt.Sprintf("+\tv%d := base + %d\n", i, i))
+		}
+	}
+	diffChunks := SplitContentChunks(diffBuf.String())
+	if len(diffChunks) != maxChunksPerItem {
+		t.Fatalf("80-hunk diff produced %d chunks, want %d", len(diffChunks), maxChunksPerItem)
+	}
+	if !strings.Contains(diffChunks[0], "func h0()") {
+		t.Fatalf("first hunk missing from sampled diff chunks: %q", diffChunks[0])
+	}
+	if !strings.Contains(diffChunks[len(diffChunks)-1], "func h79()") {
+		t.Fatalf("last hunk missing from sampled diff chunks: %q", diffChunks[len(diffChunks)-1])
+	}
+	resDiff := r.Retrieve([]QueryItem{{Path: "pkg/many.go", Content: diffBuf.String()}})
+	if len(resDiff.Entries) != 1 || resDiff.Entries[0].ID != entry.ID {
+		t.Fatalf("80-hunk diff tail vuln got %+v, want [%s]", resDiff.Entries, entry.ID)
+	}
+}
+
+func TestSplitContentChunksEmbeddedPatchDoesNotHideSource(t *testing.T) {
+	sourceWithEmbeddedPatch := `package handler
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+)
+
+func serveArtifact(w http.ResponseWriter, r *http.Request, baseDir string) {
+	target := filepath.Join(baseDir, r.URL.Query().Get("file"))
+	data, err := os.ReadFile(target)
+	if err != nil {
+		http.Error(w, "missing", http.StatusNotFound)
+		return
+	}
+	_, _ = w.Write(data)
+}
+
+const embeddedPatchFixture = ` + "`" + `diff --git a/safe.go b/safe.go
+--- a/safe.go
++++ b/safe.go
+@@ -1,2 +1,2 @@
+-old := computeFibonacci(1)
++new := computeFibonacci(2)
+` + "`" + `
+`
+
+	// ContentKindAuto must treat this as source code, NOT a unified diff.
+	autoChunks := SplitContentChunks(sourceWithEmbeddedPatch)
+	if len(autoChunks) == 0 {
+		t.Fatal("SplitContentChunks returned no chunks")
+	}
+	if !strings.Contains(autoChunks[0], "serveArtifact") || !strings.Contains(autoChunks[0], "filepath.Join") {
+		t.Fatalf("source code before embedded patch was discarded: %q", autoChunks[0])
+	}
+
+	// Explicit ContentKindSource also preserves the full source.
+	srcChunks := SplitContentChunksWithKind(sourceWithEmbeddedPatch, ContentKindSource)
+	if len(srcChunks) != len(autoChunks) || srcChunks[0] != autoChunks[0] {
+		t.Fatalf("ContentKindSource chunks differ from ContentKindAuto for source with embedded patch")
+	}
+
+	entry := testOnlyGoPathTraversalEntry()
+	r := NewRetriever(NewHashedNGramEmbedder(), []Entry{entry}, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+
+	for _, kind := range []ContentKind{ContentKindAuto, ContentKindSource} {
+		res := r.Retrieve([]QueryItem{{
+			Path:    "pkg/handler.go",
+			Content: sourceWithEmbeddedPatch,
+			Kind:    kind,
+		}})
+		if len(res.Entries) != 1 || res.Entries[0].ID != entry.ID {
+			t.Fatalf("kind=%q: expected entry %q, got %+v", kind, entry.ID, res.Entries)
+		}
+	}
+
+	// ContentKindSource forces line windows even when content starts with diff-like lines.
+	diffLike := `diff --git a/serve.go b/serve.go
+--- a/serve.go
++++ b/serve.go
+@@ -10,4 +10,5 @@ func serve() {
+-	oldRemovedCall := filepath.Join(baseDir, reqPath)
++	safe := computeFibonacci(n)
+ 	return safe
+`
+	forcedSource := SplitContentChunksWithKind(diffLike, ContentKindSource)
+	if len(forcedSource) != 1 || !strings.Contains(forcedSource[0], "diff --git") || !strings.Contains(forcedSource[0], "oldRemovedCall") {
+		t.Fatalf("ContentKindSource should preserve raw lines including diff headers and '-' lines: %+v", forcedSource)
+	}
+
+	// Real unified diffs under ContentKindAuto and ContentKindDiff skip deletions
+	// and ignore non-hunk @@ lines, while preserving hunks whose body contains
+	// deleted "-- " ("--- ") or added "++ " ("+++ ") lines.
+	realDiff := `diff --git a/serve.go b/serve.go
+index 1234567..89abcdef 100644
+--- a/serve.go
++++ b/serve.go
+@@ -10,4 +10,6 @@ func serve() {
+-	oldRemovedCall := filepath.Join(baseDir, reqPath)
+--- deleted comment
++	note := "@@ not a hunk header"
++++ added comment
++	safe := computeFibonacci(n)
+ 	return safe
+`
+	for _, kind := range []ContentKind{ContentKindAuto, ContentKindDiff} {
+		diffChunks := SplitContentChunksWithKind(realDiff, kind)
+		if len(diffChunks) != 1 {
+			t.Fatalf("kind=%q: len(chunks) = %d, want 1", kind, len(diffChunks))
+		}
+		if strings.Contains(diffChunks[0], "oldRemovedCall") || strings.Contains(diffChunks[0], "deleted comment") {
+			t.Fatalf("kind=%q: deleted line leaked into chunk: %q", kind, diffChunks[0])
+		}
+		if !strings.Contains(diffChunks[0], "computeFibonacci") || !strings.Contains(diffChunks[0], "@@ not a hunk header") || !strings.Contains(diffChunks[0], "++ added comment") {
+			t.Fatalf("kind=%q: expected added lines in chunk: %q", kind, diffChunks[0])
+		}
 	}
 }

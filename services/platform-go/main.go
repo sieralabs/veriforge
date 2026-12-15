@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
 
 // maxReviewBodyBytes bounds the authenticated review submission body. It is
@@ -84,6 +86,7 @@ type ReviewJob struct {
 	Files        []string       `json:"files,omitempty"`
 	Contents     ReviewContents `json:"contents,omitempty"`
 	BugBankHints []BugBankHint  `json:"bug_bank_hints,omitempty"`
+	contentKind  bugbank.ContentKind
 	admissionID  uint64
 	openInput    *openReviewJobMetadata
 	submittedAt  time.Time
