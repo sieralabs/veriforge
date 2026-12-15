@@ -1240,10 +1240,6 @@ func TestChunkedAnalyzeCanceledAfterSomeChunksSucceed(t *testing.T) {
 
 	var mu sync.Mutex
 	arrivals := 0
-	// firstDone lets the first arriving chunk request complete while the
-	// others stay blocked until releaseAll, so the test controls exactly
-	// when the remaining chunks finish relative to the cancellation.
-	firstDone := make(chan struct{})
 	releaseAll := make(chan struct{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -1264,11 +1260,11 @@ func TestChunkedAnalyzeCanceledAfterSomeChunksSucceed(t *testing.T) {
 		}
 		mu.Lock()
 		arrivals++
-		first := arrivals == 1
 		mu.Unlock()
-		if first {
-			close(firstDone)
-		} else {
+		// Every chunk after the first stays blocked until releaseAll, so
+		// the test controls exactly when the remaining chunks finish
+		// relative to the cancellation.
+		if arrivals > 1 {
 			<-releaseAll
 		}
 		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []map[string]any{}})
@@ -1278,6 +1274,17 @@ func TestChunkedAnalyzeCanceledAfterSomeChunksSucceed(t *testing.T) {
 	defer ai.Close()
 
 	worker := newWorkerTestWorker(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), ai.URL+"/v1/analyze")
+	// firstClassified closes when the first chunk result has been
+	// classified successful — after the response was written and decoded —
+	// so cancelling then cannot race the classification the way a fixed
+	// sleep can.
+	firstClassified := make(chan struct{})
+	var once sync.Once
+	worker.onChunkClassified = func(index int, execution chunkExecution, result chunkResult) {
+		if execution.httpOK && execution.modelStatus == "reviewed" {
+			once.Do(func() { close(firstClassified) })
+		}
+	}
 	job := testJob()
 	job.Contents = contents
 	type chunkedResult struct {
@@ -1286,28 +1293,18 @@ func TestChunkedAnalyzeCanceledAfterSomeChunksSucceed(t *testing.T) {
 	}
 	done := make(chan chunkedResult, 1)
 	go func() {
-		outcome, err := worker.analyzeChunked(ctx, job)
+		outcome, err := worker.analyzeChunked(ctx, job, nil)
 		done <- chunkedResult{outcome, err}
 	}()
-	// Wait for the first chunk call, let that one chunk complete and give
-	// its client time to accept the response, then cancel while the other
-	// chunk calls are still blocked, so the outcome provably holds at
-	// least one reviewed chunk at the moment the context ends.
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		mu.Lock()
-		seen := arrivals
-		mu.Unlock()
-		if seen >= 1 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("chunk analyze calls never reached the AI service")
-		}
-		time.Sleep(5 * time.Millisecond)
+	// Wait until the first chunk was classified successful, then cancel
+	// while the other chunk calls are still blocked, so the outcome
+	// provably holds at least one reviewed chunk at the moment the context
+	// ends. Bounded wait, no fixed sleep as the sync mechanism.
+	select {
+	case <-firstClassified:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no chunk was classified successful; the blocked fixture never let one through")
 	}
-	<-firstDone
-	time.Sleep(250 * time.Millisecond)
 	cancel()
 	close(releaseAll)
 
@@ -1330,6 +1327,298 @@ func TestChunkedAnalyzeCanceledAfterSomeChunksSucceed(t *testing.T) {
 	}
 	if coverage.ChunksFailed < 1 {
 		t.Fatalf("coverage reports %d failed chunks; want the last chunk to fail deterministically", coverage.ChunksFailed)
+	}
+}
+
+// --- Regression: multiline credentials masked before the chunk split ---
+
+func TestChunkedAnalyzeMasksMultilineCredentialAcrossChunks(t *testing.T) {
+	// A multiline credential whose assignment line lands in one chunk and
+	// whose continuation lines land in the next must reach the AI backend
+	// masked in every chunk. The Python service redacts each excerpt
+	// independently, and the next chunk's overlap does not always carry
+	// the assignment line, so only pre-split masking on the full admitted
+	// content can cover the continuation lines. Masking must keep the
+	// physical line structure: line counts and chunk spans are unchanged.
+	// 80 lines of exactly 10,000 runes (9,999 + newline) plan 20 chunks;
+	// chunk 0 holds lines 1-4 and chunk 1 starts at line 4 with a single
+	// 10,000-rune overlap line, so an assignment on line 3 with its secret
+	// body on lines 4-5 straddles the boundary with no assignment line in
+	// chunk 1.
+	lines := make([]string, 80)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("L%04d %s", i, strings.Repeat("a", 9993))
+	}
+	base := strings.Join(lines, "\n") + "\n"
+	plainPlan := planJobChunks([]ReviewContentItem{{Path: "secrets.cfg", Content: base}})
+	if len(plainPlan) < 2 {
+		t.Fatalf("fixture plans %d chunks; the credential must straddle a chunk boundary", len(plainPlan))
+	}
+	assignment := plainPlan[0].Spans[len(plainPlan[0].Spans)-1].EndLine - 1
+	if assignment < 1 || assignment+3 > len(lines) {
+		t.Fatalf("fixture has no room for the credential body: assignment line %d", assignment)
+	}
+	updated := append([]string(nil), lines...)
+	updated[assignment-1] = `api_key = """` + updated[assignment-1][len(updated[assignment-1])-9993:]
+	fragments := []string{}
+	for secret := assignment + 1; secret <= assignment+2; secret++ {
+		fragment := fmt.Sprintf("SECRET_BODY_%d", secret)
+		fragments = append(fragments, fragment)
+		updated[secret-1] = fragment + strings.Repeat("s", 26)
+	}
+	updated[assignment+2] = `"""` + updated[assignment+2][3:]
+	credential := strings.Join(updated, "\n") + "\n"
+	contents := []ReviewContentItem{{Path: "secrets.cfg", Content: credential}}
+
+	// The straddle must be real: the assignment opener in chunk 0, raw
+	// secret body lines in chunk 1.
+	straddlePlan := planJobChunks(contents)
+	if len(straddlePlan) < 2 {
+		t.Fatalf("credential plans %d chunks; must straddle a boundary", len(straddlePlan))
+	}
+	openerInChunk0, bodyInChunk1 := false, false
+	for _, item := range straddlePlan[0].Contents {
+		if strings.Contains(item.Content, `api_key = """`) {
+			openerInChunk0 = true
+		}
+	}
+	for _, item := range straddlePlan[1].Contents {
+		if strings.Contains(item.Content, "SECRET_BODY_") {
+			bodyInChunk1 = true
+		}
+	}
+	if !openerInChunk0 || !bodyInChunk1 {
+		t.Fatalf("credential did not straddle the boundary: chunk0 opener=%t chunk1 body=%t", openerInChunk0, bodyInChunk1)
+	}
+
+	var mu sync.Mutex
+	var calls []ReviewJob
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := readLimitedBody(r)
+		var sub ReviewJob
+		if err := json.Unmarshal(data, &sub); err != nil {
+			t.Errorf("decode ai request: %v", err)
+		}
+		mu.Lock()
+		calls = append(calls, sub)
+		mu.Unlock()
+		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []map[string]any{}})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer ai.Close()
+
+	worker := newWorkerTestWorker(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), ai.URL+"/v1/analyze")
+	job := testJob()
+	job.Contents = contents
+	if _, err := worker.analyze(context.Background(), job); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	dispatched := len(straddlePlan)
+	if dispatched > maxChunkedReviewChunks {
+		dispatched = maxChunkedReviewChunks
+	}
+	if len(calls) != dispatched {
+		t.Fatalf("ai analyze calls = %d; want %d", len(calls), dispatched)
+	}
+	for _, sub := range calls {
+		for _, item := range sub.Contents {
+			for _, fragment := range fragments {
+				if strings.Contains(item.Content, fragment) {
+					t.Fatalf("secret fragment %q reached the AI backend in %q", fragment, item.Path)
+				}
+			}
+		}
+	}
+	// The assignment line keeps its opener so the physical line structure
+	// is unchanged, and the closing quote survives in its chunk.
+	openerMasked, closerKept := false, false
+	for _, sub := range calls {
+		for _, item := range sub.Contents {
+			if strings.Contains(item.Content, `api_key = """[REDACTED]`) {
+				openerMasked = true
+			}
+			if strings.Contains(item.Content, `"""`) {
+				closerKept = true
+			}
+		}
+	}
+	if !openerMasked {
+		t.Fatal("assignment opener was not masked in place")
+	}
+	if !closerKept {
+		t.Fatal("closing quote did not survive in its chunk")
+	}
+}
+
+// --- Regression: cancelled claims stop dispatching chunks ---
+
+func TestChunkedAnalyzeStopsDispatchingWhenClaimCancelled(t *testing.T) {
+	// Cancelling a running chunked review through cancelOwned's state
+	// transition must stop chunk dispatch: chunks that already reached the
+	// AI service may finish (here they are aborted with the derived
+	// context), but no new chunk request may arrive after cancellation,
+	// and the worker must proceed to other jobs. 80 lines of exactly
+	// 10,000 runes plan 20 chunks, far more than the concurrency of 4, so
+	// undispatched chunks exist at cancellation time.
+	denseLines := make([]string, 80)
+	for i := range denseLines {
+		denseLines[i] = fmt.Sprintf("L%04d %s", i, strings.Repeat("a", 9993))
+	}
+	contents := []ReviewContentItem{{Path: "big.txt", Content: strings.Join(denseLines, "\n") + "\n"}}
+	plan := planJobChunks(contents)
+	if len(plan) < 5 {
+		t.Fatalf("fixture plans %d chunks; the cancellation test needs several", len(plan))
+	}
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	job := testJob()
+	job.Contents = contents
+	if _, _, err := o.Submit(job, ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("job was not claimed")
+	}
+
+	release := make(chan struct{})
+	var mu sync.Mutex
+	arrivals := 0
+	arrivalsAtCancel := -1
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := readLimitedBody(r)
+		var sub ReviewJob
+		if err := json.Unmarshal(data, &sub); err != nil && ctx.Err() == nil {
+			t.Errorf("decode ai request: %v", err)
+		}
+		mu.Lock()
+		arrivals++
+		mu.Unlock()
+		// Every chunk blocks until released, so dispatch behavior after
+		// the cancellation is observable.
+		<-release
+		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []map[string]any{}})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer ai.Close()
+
+	worker := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	type chunkedResult struct {
+		outcome analysisOutcome
+		err     error
+	}
+	done := make(chan chunkedResult, 1)
+	go func() {
+		outcome, err := worker.analyzeClaimed(ctx, claimed)
+		done <- chunkedResult{outcome, err}
+	}()
+
+	// Bounded wait until at least one chunk request arrived (the semaphore
+	// lets several run in parallel), then cancel through the exact state
+	// transition cancelOwned performs on the claimed record.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		mu.Lock()
+		seen := arrivals
+		mu.Unlock()
+		if seen >= 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("chunk analyze calls never reached the AI service")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	o.mu.Lock()
+	record := o.jobs[claimed.storageID]
+	if record.state != StateRunning || record.generation != claimed.generation {
+		o.mu.Unlock()
+		t.Fatalf("claim not active: state=%s generation=%d want %d", record.state, record.generation, claimed.generation)
+	}
+	record.state = StateCancelled
+	record.updatedAt = o.now()
+	o.mu.Unlock()
+	mu.Lock()
+	arrivalsAtCancel = arrivals
+	mu.Unlock()
+
+	// The derived job context aborts the in-flight blocked calls, so the
+	// analyze returns without dispatching further chunks.
+	result := <-done
+	if result.err == nil || !errors.Is(result.err, context.Canceled) {
+		t.Fatalf("error = %v; want it to wrap context.Canceled", result.err)
+	}
+	coverage := result.outcome.coverage
+	if coverage == nil {
+		t.Fatal("coverage missing from cancelled outcome")
+	}
+	if coverage.Complete {
+		t.Fatal("cancelled review must not report complete coverage")
+	}
+	if coverage.ChunksFailed < 1 {
+		t.Fatalf("coverage reports %d failed chunks; cancelled and undispatched chunks must be named", coverage.ChunksFailed)
+	}
+
+	// Unblock the stranded handlers so they can finish. The dispatcher has
+	// stopped, so the arrival count must now be stable: only the chunks
+	// dispatched before the cancellation (bounded by the analyze
+	// concurrency) ever reach the backend.
+	close(release)
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		mu.Lock()
+		seen := arrivals
+		mu.Unlock()
+		if seen >= arrivalsAtCancel {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("chunk requests that were dispatched before cancellation never arrived: %d of %d", seen, arrivalsAtCancel)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	stable := arrivals
+	time.Sleep(300 * time.Millisecond)
+	mu.Lock()
+	after := arrivals
+	mu.Unlock()
+	if after != stable {
+		t.Fatalf("backend received %d chunk requests after the dispatcher stopped", after-stable)
+	}
+	if after > maxChunkedAnalyzeConcurrency {
+		t.Fatalf("backend received %d chunk requests; chunks beyond the pre-cancellation dispatch window must never start", after)
+	}
+	if after >= len(plan) {
+		t.Fatalf("all %d chunks were dispatched; fixture cannot observe undispatched chunks", after)
+	}
+
+	// The worker proceeds: a fresh single-pass job claims, runs, and
+	// completes after the cancelled review stopped.
+	job2 := testJob()
+	job2.JobID = "job-2"
+	if _, _, err := o.Submit(job2, ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed2, ok := o.claimNextQueued()
+	if !ok {
+		t.Fatal("worker could not claim the next job after cancellation")
+	}
+	done2 := make(chan error, 1)
+	go func() {
+		_, err := worker.analyzeClaimed(context.Background(), claimed2)
+		done2 <- err
+	}()
+	if err := <-done2; err != nil {
+		t.Fatalf("next job analyze failed: %v", err)
+	}
+	if err := o.completeClaimed(claimed2, []ReviewFinding{}, "reviewed"); err != nil {
+		t.Fatalf("next job could not complete after cancellation: %v", err)
 	}
 }
 

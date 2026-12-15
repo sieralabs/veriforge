@@ -78,6 +78,10 @@ type reviewWorker struct {
 	client       *http.Client
 	analyzeURL   string
 	pollInterval time.Duration
+	// onChunkClassified, when set, is invoked after each chunk analyze
+	// call is classified. It is an observation seam for tests; production
+	// leaves it nil.
+	onChunkClassified func(index int, execution chunkExecution, result chunkResult)
 	// pendingFinish retries persistence of a finished outcome whose save
 	// failed before snapshot replacement; see retryPendingFinish.
 	pendingFinish *pendingFinish
@@ -320,7 +324,7 @@ func (w *reviewWorker) runClaimed(ctx context.Context, claimed claimedJob) {
 		w.failClaimed(claimed, fmt.Errorf("worker context done: %w", ctx.Err()))
 		return
 	}
-	outcome, err := w.analyze(ctx, claimed.job)
+	outcome, err := w.analyzeClaimed(ctx, claimed)
 	if err != nil {
 		w.failClaimedWithCoverage(claimed, err, outcome.coverage)
 		return
@@ -546,6 +550,17 @@ type claimedJob struct {
 	storageID  string
 	job        ReviewJob
 	generation uint64
+}
+
+// claimActive reports whether the claim still owns the job: the record is
+// running under the same generation token. cancelOwned's state transition
+// (or any generation bump) makes it false, so chunked dispatch can stop a
+// cancelled review before its undispatched chunks start.
+func (o *Orchestrator) claimActive(storageID string, generation uint64) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	r, ok := o.jobs[storageID]
+	return ok && r.state == StateRunning && r.generation == generation
 }
 
 // claimNextQueued moves the oldest queued job to running, increments its
