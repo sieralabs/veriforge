@@ -2675,19 +2675,8 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// A pending marker whose entry does not exist yet must belong to
 		// the evidence being exported. Pairing it with a different
 		// report would certify this report under another attempt's
-		// identity.
-		if persistedMarker != "" && entry.ID != persistedMarker && !s.evalStore.Exists(persistedMarker) && !pendingSourceUnusable {
-			if persistedSourceJob != "" && entryRecord.JobID == persistedSourceJob {
-				// The marker names an adopted legacy entry that is now
-				// missing: abandon it and export under the canonical
-				// identity rather than deadlocking behind refresh
-				// advice that preserves the same marker.
-				pendingSourceUnusable = true
-			} else {
-				writeError(w, http.StatusConflict, "missed_export_conflict", "the pending export identity does not match this recording; refresh and adjudicate again")
-				return
-			}
-		}
+		// identity. That decision is rechecked under the store lock
+		// against the current marker below, not from this snapshot.
 		outcome := "exported"
 		status := http.StatusCreated
 		responseEntryID := entry.ID
@@ -2810,6 +2799,22 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				}
 				entry = rebuilt
 				entryRecord = sourceRecord
+			}
+			if markerID != "" && foundExistingID == "" && !s.evalStore.Exists(markerID) && entry.ID != markerID {
+				// The current marker (re-read under the lock) names a
+				// missing entry that is not this evidence's canonical
+				// identity. A completed marker, or one whose source is
+				// the job this entry was rebuilt from (legacy-shaped:
+				// a current-code reservation always carries its
+				// source job's canonical ID), is abandoned and the
+				// export proceeds under the canonical identity. A
+				// pending reservation from another attempt is a
+				// conflict instead of a silent takeover.
+				if current.ExportCompleted || (current.ExportSourceJobID != "" && entryRecord.JobID == current.ExportSourceJobID) {
+					markerID = ""
+				} else if !legacyFound || !s.evalStore.Exists(legacyID) {
+					return false, errMissedExportConflict
+				}
 			}
 			if foundExistingID != "" {
 				if err := s.store.Confirm(); err != nil {

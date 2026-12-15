@@ -3207,6 +3207,19 @@ func TestOpenReviewRecorderSubmissionMarksReplacementFindingsIntact(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The submission's terminal attempt runs in a goroutine: wait for
+	// comparator collection to finish during cleanup too, so a timeout
+	// failure cannot leave a write racing t.TempDir() cleanup.
+	t.Cleanup(func() {
+		deadline := time.Now().Add(10 * time.Second)
+		for time.Now().Before(deadline) {
+			record, exists, err := recorder.snapshot(job.JobID)
+			if err == nil && exists && comparatorCollectionFinished(record.ComparatorFetch) {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	})
 	saved := openReviewRecording{
 		Version: openRecordingVersion, JobID: job.JobID, Status: StateCompleted, Repository: input.repository,
 		PullRequest: job.PullRequest, CommitSHA: input.commitSHA, Mode: input.mode, ModelStatus: "reviewed",
