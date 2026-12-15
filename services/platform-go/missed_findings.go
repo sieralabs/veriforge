@@ -257,7 +257,7 @@ func missedTokens(text string) map[string]bool {
 	kept := lines[:0]
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "<!--") || strings.Contains(trimmed, "<picture") || (strings.HasPrefix(trimmed, "[") && strings.Contains(trimmed, "](")) {
+		if strings.HasPrefix(trimmed, "<!--") || strings.Contains(trimmed, "<picture") || missedPureLinkPattern.MatchString(trimmed) {
 			continue
 		}
 		kept = append(kept, line)
@@ -932,7 +932,7 @@ func (s *missedStore) lockFileLocked() (*os.File, error) {
 	if s.lockFile != nil {
 		return s.lockFile, nil
 	}
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+	if err := s.createDirLocked(); err != nil {
 		return nil, err
 	}
 	file, err := os.OpenFile(filepath.Join(s.dir, "missed-store.lock"), os.O_CREATE|os.O_RDWR, 0o600)
@@ -1280,20 +1280,47 @@ func (s *missedStore) publishShardLocked(key string, shard int, shardItems map[s
 }
 
 func (s *missedStore) prepareDirLocked() error {
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
-		return fmt.Errorf("create missed findings directory: %w", err)
-	}
-	for dir := s.dir; ; dir = filepath.Dir(dir) {
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-		if err := syncMissedDir(parent); err != nil {
-			return fmt.Errorf("sync missed findings parent directory: %w", err)
-		}
+	if err := s.createDirLocked(); err != nil {
+		return err
 	}
 	if err := os.Chmod(s.dir, 0o700); err != nil {
 		return fmt.Errorf("protect missed findings directory: %w", err)
+	}
+	return nil
+}
+
+// createDirLocked creates the store directory and syncs only the
+// directories this call actually created, so a steady-state store
+// never reopens (or requires read access to) pre-existing ancestors
+// on every write. The pre-existing parent of the topmost created
+// directory is synced best-effort: its entries predate the store, and
+// a traverse-only ancestor must not fail writes to a writable store.
+func (s *missedStore) createDirLocked() error {
+	var created []string
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(dir); err == nil {
+			break
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("create missed findings directory: %w", err)
+		}
+		created = append(created, dir)
+		if parent := filepath.Dir(dir); parent == dir {
+			break
+		}
+	}
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return fmt.Errorf("create missed findings directory: %w", err)
+	}
+	for _, dir := range created {
+		if err := syncMissedDir(dir); err != nil {
+			return fmt.Errorf("sync created missed findings directory: %w", err)
+		}
+	}
+	if len(created) > 0 {
+		topParent := filepath.Dir(created[len(created)-1])
+		if err := syncMissedDir(topParent); err != nil {
+			log.Printf("veriforge platform: could not sync pre-existing parent of missed findings directory: %s", sanitizeForLog(err.Error()))
+		}
 	}
 	return nil
 }

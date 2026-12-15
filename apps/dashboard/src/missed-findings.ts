@@ -359,11 +359,13 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   let focusItemId = savedFocus?.itemId ?? ''
   let focusLabel = savedFocus?.label ?? ''
   state.focusRestore = undefined
-  // A keyboard user who tabbed away from the action to a control
-  // outside this output keeps their place: the settled render must
-  // not pull focus back. Focus left on the document body (a disabled
-  // clicked button) still uses the saved target and heading fallback.
-  if (active !== null && active !== undefined && active !== rootEl.ownerDocument?.body && !rootEl.contains(active)) {
+  // A keyboard user who tabbed away from the action to any other
+  // control keeps their place: the settled render must not pull
+  // focus back to the saved button. Only focus that fell back to the
+  // document body (a disabled clicked button) uses the saved target
+  // and heading fallback; a control inside this output is recaptured
+  // by the focused-element logic below.
+  if (active !== null && active !== undefined && active !== rootEl.ownerDocument?.body) {
     focusItemId = ''
     focusLabel = ''
   }

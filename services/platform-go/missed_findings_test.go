@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -216,6 +217,18 @@ func TestMissedSummarySkipsMarkupLines(t *testing.T) {
 	linkOnly := "[View Security blast radius](https://example.com/runs/1)\n**Restore the token warning before the commands.**"
 	if got := missedSummary(linkOnly); got != "Restore the token warning before the commands." {
 		t.Fatalf("link-only line summary = %q", got)
+	}
+}
+
+func TestMissedTokensKeepProseAfterLink(t *testing.T) {
+	tokens := missedTokens("[Reference](https://example.com/docs) Unchecked pointer dereference may crash the worker.")
+	for _, want := range []string{"unchecked", "pointer", "dereference", "crash", "worker"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q from prose after link", tokens, want)
+		}
+	}
+	if got := missedTokens("[Security blast radius](https://example.com/runs/1)"); len(got) != 0 {
+		t.Fatalf("pure metadata link tokens = %v, want none", got)
 	}
 }
 
@@ -1536,6 +1549,9 @@ func TestMissedStoreSerializesAcrossHandles(t *testing.T) {
 	key := missedStoreKey("org/repo", &pr, "open-0123456789abcdef01234567")
 	held := make(chan struct{})
 	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseWorkers := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(releaseWorkers)
 	done := make(chan error, 1)
 	go func() {
 		done <- storeA.withLock(key, func(items map[string]missedAdjudication) error {
@@ -1558,15 +1574,26 @@ func TestMissedStoreSerializesAcrossHandles(t *testing.T) {
 	}()
 	select {
 	case err := <-secondDone:
+		releaseWorkers()
 		t.Fatalf("second handle completed while the first held the lock: %v", err)
 	case <-time.After(300 * time.Millisecond):
 	}
-	close(release)
-	if err := <-done; err != nil {
-		t.Fatal(err)
+	releaseWorkers()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("first handle did not finish after release")
 	}
-	if err := <-secondDone; err != nil {
-		t.Fatal(err)
+	select {
+	case err := <-secondDone:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("second handle did not finish after release")
 	}
 	loaded, err := storeB.load(key)
 	if err != nil {
