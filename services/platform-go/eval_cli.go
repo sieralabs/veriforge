@@ -115,7 +115,7 @@ func runConfirm(args []string) int {
 		if existing.Status == eval.StatusConfirmed {
 			return existing, false, nil
 		}
-		if existing.CommitSHA != entry.CommitSHA || existing.FileContext.Path != entry.FileContext.Path || existing.ComparatorFinding.Line != entry.ComparatorFinding.Line || existing.ComparatorFinding.Text != entry.ComparatorFinding.Text {
+		if existing.CommitSHA != entry.CommitSHA || existing.FileContext.Path != entry.FileContext.Path || existing.FileContext.Excerpt != entry.FileContext.Excerpt || existing.FileContext.StartLine != entry.FileContext.StartLine || existing.ComparatorFinding.Line != entry.ComparatorFinding.Line || existing.ComparatorFinding.Text != entry.ComparatorFinding.Text {
 			return existing, false, fmt.Errorf("entry changed during confirm; retry")
 		}
 		existing.Status = eval.StatusConfirmed

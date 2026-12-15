@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -442,6 +443,12 @@ func missedFenceOpenLine(line string) (byte, int, bool) {
 		run++
 	}
 	if run < 3 {
+		return 0, 0, false
+	}
+	// A backtick in the info string means this is an inline code
+	// span (for example ```example``` followed by prose), not a
+	// fence opener: the inline-span handling owns it.
+	if ch == '`' && strings.Contains(line[spaces+run:], "`") {
 		return 0, 0, false
 	}
 	return ch, run, true
@@ -1772,6 +1779,40 @@ func (s *missedStore) prepareDirLocked() error {
 // validMissedInitJournal reports whether journal contents are a complete
 // plan (non-empty, every line an absolute path). A partial copy from a
 // failed write is invalid and must not suppress an intact ancestor plan.
+// maxMissedInitJournalBytes bounds journal files; writers refuse
+// plans that recovery could not read back.
+const maxMissedInitJournalBytes = 1 << 20
+
+// encodeMissedInitJournal renders a sync plan as a JSON string
+// array. Each path is base64-prefixed so arbitrary filesystem bytes
+// (newlines, invalid UTF-8) survive exactly; plain elements from
+// earlier JSON journals decode as themselves.
+func encodeMissedInitJournal(dirs []string) []byte {
+	elems := make([]string, len(dirs))
+	for i, dir := range dirs {
+		elems[i] = "b64:" + base64.RawStdEncoding.EncodeToString([]byte(dir))
+	}
+	encoded, err := json.Marshal(elems)
+	if err != nil {
+		return nil
+	}
+	return append(encoded, '\n')
+}
+
+func decodeMissedInitJournalElems(elems []string) []string {
+	dirs := make([]string, len(elems))
+	for i, elem := range elems {
+		if strings.HasPrefix(elem, "b64:") {
+			if decoded, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(elem, "b64:")); err == nil {
+				dirs[i] = string(decoded)
+				continue
+			}
+		}
+		dirs[i] = elem
+	}
+	return dirs
+}
+
 // missedJournalLines decodes journal contents. New journals are a
 // JSON string array, so a directory name containing a newline stays
 // one record; legacy newline-separated journals are still read,
@@ -1780,9 +1821,9 @@ func (s *missedStore) prepareDirLocked() error {
 func missedJournalLines(data []byte) []string {
 	trimmed := strings.TrimSpace(string(data))
 	if strings.HasPrefix(trimmed, "[") {
-		var dirs []string
-		if err := json.Unmarshal([]byte(trimmed), &dirs); err == nil {
-			return dirs
+		var elems []string
+		if err := json.Unmarshal([]byte(trimmed), &elems); err == nil {
+			return decodeMissedInitJournalElems(elems)
 		}
 	}
 	lines := strings.Split(string(data), "\n")
@@ -1809,11 +1850,11 @@ func readMissedJournalFile(p string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("missed init journal %s is not a regular file", p)
 	}
-	data, err := io.ReadAll(io.LimitReader(file, 1<<20+1))
+	data, err := io.ReadAll(io.LimitReader(file, maxMissedInitJournalBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > 1<<20 {
+	if len(data) > maxMissedInitJournalBytes {
 		return nil, fmt.Errorf("missed init journal %s exceeds size limit", p)
 	}
 	return data, nil
@@ -1864,11 +1905,11 @@ func validMissedInitJournal(data []byte) bool {
 	// to legacy line splitting would let a truncated plan pass (and
 	// suppress an intact ancestor copy) with fragment paths.
 	if strings.HasPrefix(strings.TrimSpace(string(data)), "[") {
-		var dirs []string
-		if err := json.Unmarshal([]byte(strings.TrimSpace(string(data))), &dirs); err != nil || len(dirs) == 0 {
+		var elems []string
+		if err := json.Unmarshal([]byte(strings.TrimSpace(string(data))), &elems); err != nil || len(elems) == 0 {
 			return false
 		}
-		for _, dir := range dirs {
+		for _, dir := range decodeMissedInitJournalElems(elems) {
 			if dir == "" {
 				return false
 			}
@@ -1890,6 +1931,12 @@ func validMissedInitJournal(data []byte) bool {
 // writeMissedInitJournal publishes a journal atomically (temp file,
 // fsync, rename, directory sync) so readers only ever see complete plans.
 func writeMissedInitJournal(path string, dirs []string) error {
+	// Refuse a plan recovery could not read back, before any
+	// directory is created for it.
+	encoded := encodeMissedInitJournal(dirs)
+	if encoded == nil || len(encoded) > maxMissedInitJournalBytes {
+		return fmt.Errorf("record pending missed findings directory syncs: plan exceeds recoverable size")
+	}
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, ".init-journal-*")
 	if err != nil {
@@ -1897,12 +1944,7 @@ func writeMissedInitJournal(path string, dirs []string) error {
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
-	encoded, err := json.Marshal(dirs)
-	if err != nil {
-		tmp.Close()
-		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
-	}
-	if _, err := tmp.Write(append(encoded, '\n')); err != nil {
+	if _, err := tmp.Write(encoded); err != nil {
 		tmp.Close()
 		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
 	}
@@ -2785,6 +2827,16 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			if err := s.store.saveChangedLocked(storeKey, before, items); err != nil {
 				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 			}
+			// Withdrawing confirmation strands any export-staged
+			// candidate at the marker ID: remove it under this lock
+			// so its dataset slot is freed instead of blocking
+			// unrelated evidence at capacity. A later re-confirm
+			// and export recreates the entry.
+			if req.Status != missedStatusConfirmed && updated.ExportedEntryID != "" && s.evalStore != nil {
+				if _, err := s.evalStore.DeleteCandidate(updated.ExportedEntryID, missedExportOrigin); err != nil {
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+				}
+			}
 			return false, nil
 		})
 		if errors.Is(err, errMissedStaleRevision) {
@@ -2804,11 +2856,15 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		exists := false
 		confirmed := false
 		if updated.ExportedEntryID != "" && s.evalStore != nil {
+			// Verify before syncing, exactly like the comparison
+			// endpoint: a sync taken while the entry is still a
+			// candidate must not lend durability to a promotion
+			// that lands (and fails its own sync) afterwards.
 			exists = s.evalStore.Exists(updated.ExportedEntryID)
-			durable = s.exportDurable()
 			if exists {
 				confirmed = s.exportedEntryVerified(record, item, updated.ExportedEntryID)
 			}
+			durable = s.exportDurable()
 		}
 		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID, durable, exists, updated.ExportCompleted, confirmed)
 		setMissedNoStore(w)

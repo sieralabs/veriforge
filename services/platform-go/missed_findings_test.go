@@ -1906,6 +1906,72 @@ func TestMissedTokensTildeInsideBacktickFenceKeepsProse(t *testing.T) {
 	}
 }
 
+func TestMissedTokensInlineTripleBacktickSpanIsNotFence(t *testing.T) {
+	// A line starting with an inline span whose info contains
+	// backticks is prose with a code span, not a fence opener: the
+	// rest of the comment must keep its tokens.
+	body := "```example``` unchecked error return value ignored here\nsecond line keeps its tokens\n"
+	tokens := missedTokens(body)
+	for _, want := range []string{"unchecked", "error", "return", "value", "ignored", "second", "keeps", "tokens"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q after inline triple-backtick span", tokens, want)
+		}
+	}
+}
+
+func TestMissedWithdrawRemovesStagedExportCandidate(t *testing.T) {
+	datasetDir := t.TempDir()
+	do, recordingDir, missedDir := setupMissedExportHandler(t, datasetDir, nil)
+	jobID := "open-0123456789abcdef01234567"
+	headSHA := strings.Repeat("1", 40)
+	record := missedExportTestRecord(jobID, headSHA, 307)
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	builder := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+	item, ok := findMissedItem(comparison, "coderabbit-307")
+	if !ok {
+		t.Fatal("candidate missing")
+	}
+	staged, err := builder.buildExportEntry(record, item, "seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged.Status = eval.StatusCandidate
+	staged.ConfirmedAt = nil
+	staged.ConfirmedBy = ""
+	datasetStore, err := eval.NewStore(datasetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := datasetStore.Put(staged); err != nil {
+		t.Fatal(err)
+	}
+	revision := missedRecordingRevision(record)
+	missedStore, err := newMissedStore(missedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeKey := missedStoreKey(record.Repository, record.PullRequest, record.JobID)
+	if err := missedStore.update(storeKey, func(items map[string]missedAdjudication) {
+		items[missedAdjudicationKey("coderabbit-307", revision)] = missedAdjudication{
+			ItemID: "coderabbit-307", Status: missedStatusConfirmed, UpdatedBy: "owner-1",
+			UpdatedAt: time.Now().UTC(), Revision: revision,
+			ExportedEntryID: staged.ID, ExportSourceJobID: jobID,
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	body := fmt.Sprintf(`{"job_id":"%s","status":"false_positive","recording_revision":"%s"}`, jobID, revision)
+	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-307/adjudicate", "owner-token", openReviewTenant, body); rec.Code != http.StatusOK {
+		t.Fatalf("withdraw confirmation = %d: %s", rec.Code, rec.Body.String())
+	}
+	if _, err := datasetStore.Get(staged.ID); err == nil {
+		t.Fatal("staged candidate still occupies its dataset slot after withdrawal")
+	}
+}
+
 func TestMissedAdjudicationBindsToRecordingRevision(t *testing.T) {
 	datasetDir := t.TempDir()
 	do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)

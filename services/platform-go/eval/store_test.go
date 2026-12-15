@@ -402,8 +402,27 @@ func TestEnsureInitializedPreservesSpacedParentPath(t *testing.T) {
 	if err := os.WriteFile(store.initJournalPath(storeDir), []byte(spacedParent+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	originalSync := syncDirPath
+	t.Cleanup(func() { syncDirPath = originalSync })
+	var targets []string
+	syncDirPath = func(dir string) error {
+		targets = append(targets, dir)
+		return originalSync(dir)
+	}
 	if err := store.ensureInitialized(nil, storeDir); err != nil {
 		t.Fatalf("ensureInitialized with spaced parent: %v", err)
+	}
+	syncedSpaced, syncedSibling := false, false
+	for _, target := range targets {
+		if target == spacedParent {
+			syncedSpaced = true
+		}
+		if target == filepath.Join(root, "parent") {
+			syncedSibling = true
+		}
+	}
+	if !syncedSpaced || syncedSibling {
+		t.Fatalf("sync targets %q, want spaced parent %q synced and unspaced sibling untouched", targets, spacedParent)
 	}
 	if _, err := os.Stat(store.initJournalPath(storeDir)); !os.IsNotExist(err) {
 		t.Fatalf("journal not cleared after recovery, stat err = %v", err)
@@ -425,8 +444,12 @@ func TestStorePathCanonicalizesSymlinkAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.Dir() != storeDir {
-		t.Fatalf("store dir = %q, want canonical %q", store.Dir(), storeDir)
+	expectedDir, err := filepath.EvalSymlinks(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.Dir() != expectedDir {
+		t.Fatalf("store dir = %q, want canonical %q", store.Dir(), expectedDir)
 	}
 	if !pathOnStoreChain(real, filepath.Join(alias, "dataset")) {
 		t.Fatalf("real parent %q not recognized on alias store chain", real)
@@ -439,7 +462,7 @@ func TestStorePathCanonicalizesSymlinkAlias(t *testing.T) {
 func TestInitJournalJSONRoundTripPreservesSpecialNames(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, ".veriforge-store-init-test.pending")
-	dirs := []string{filepath.Join(root, "one\ntwo"), filepath.Join(root, "spaced ")}
+	dirs := []string{filepath.Join(root, "one\ntwo"), filepath.Join(root, "spaced "), filepath.Join(root, "bad\xffname")}
 	if err := writeInitJournal(path, dirs); err != nil {
 		t.Fatal(err)
 	}
@@ -448,13 +471,57 @@ func TestInitJournalJSONRoundTripPreservesSpecialNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := initJournalLines(data)
-	if len(got) != 2 || got[0] != dirs[0] || got[1] != dirs[1] {
+	if len(got) != 3 || got[0] != dirs[0] || got[1] != dirs[1] || got[2] != dirs[2] {
 		t.Fatalf("round trip = %q, want %q", got, dirs)
 	}
 	// Legacy newline journals still parse, trailing space intact.
 	legacy := initJournalLines([]byte("/a/b \n/c\n"))
 	if len(legacy) != 2 || legacy[0] != "/a/b " || legacy[1] != "/c" {
 		t.Fatalf("legacy parse = %q", legacy)
+	}
+	// Earlier plain-JSON journals still parse as themselves.
+	plain := initJournalLines([]byte(`["/plain"]` + "\n"))
+	if len(plain) != 1 || plain[0] != "/plain" {
+		t.Fatalf("plain JSON parse = %q", plain)
+	}
+	// A plan larger than the reader bound is refused at write time.
+	if err := writeInitJournal(path, []string{strings.Repeat("a", maxInitJournalBytes)}); err == nil {
+		t.Fatal("oversized journal plan accepted by writer")
+	}
+}
+
+func TestDeleteCandidateRemovesOnlyStagedCandidates(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged := syntheticEntry("vb-staged000000000")
+	staged.Origin = "missed-finding"
+	if err := store.Put(staged); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := store.DeleteCandidate(staged.ID, "missed-finding")
+	if err != nil || !removed {
+		t.Fatalf("DeleteCandidate staged = %v, %v", removed, err)
+	}
+	if _, err := store.Get(staged.ID); err == nil {
+		t.Fatal("staged candidate still present after delete")
+	}
+	confirmed := syntheticEntry("vb-confirmed000000")
+	now := time.Now().UTC()
+	confirmed.Status = StatusConfirmed
+	confirmed.ConfirmedAt = &now
+	confirmed.ConfirmedBy = "test"
+	if err := store.Put(confirmed); err != nil {
+		t.Fatal(err)
+	}
+	removed, err = store.DeleteCandidate(confirmed.ID, "missed-finding")
+	if err != nil || removed {
+		t.Fatalf("DeleteCandidate confirmed = %v, %v, want untouched", removed, err)
+	}
+	if _, err := store.Get(confirmed.ID); err != nil {
+		t.Fatalf("confirmed entry removed: %v", err)
 	}
 }
 

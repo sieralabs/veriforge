@@ -2,6 +2,7 @@ package eval
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -192,6 +193,39 @@ func (s *Store) Update(entry Entry) error {
 	return s.write(path, entry)
 }
 
+// DeleteCandidate removes an entry only while it is still a
+// candidate with the given origin, under the store lock. It frees
+// the dataset slot of an export staged candidate that will never be
+// promoted (its decision was withdrawn).
+func (s *Store) DeleteCandidate(id, origin string) (bool, error) {
+	unlock, err := s.lock()
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	entry, err := s.Get(id)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	if entry.Status != StatusCandidate || entry.Origin != origin {
+		return false, nil
+	}
+	path, err := s.pathFor(id)
+	if err != nil {
+		return false, err
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, fmt.Errorf("remove staged dataset entry: %w", err)
+	}
+	if err := s.syncDir(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // Confirm makes the directory entry for a previously written entry durable.
 // It lets the recorder acknowledge a redelivered comment only after the
 // durability barrier the first write may have failed to complete.
@@ -203,7 +237,8 @@ func (s *Store) syncDir() error {
 	return syncDirPath(s.dir)
 }
 
-func syncDirPath(dir string) error {
+// syncDirPath is a var so tests can record the exact sync targets.
+var syncDirPath = func(dir string) error {
 	handle, err := os.Open(dir)
 	if err != nil {
 		return fmt.Errorf("open dataset directory for sync: %w", err)
@@ -238,6 +273,40 @@ func (s *Store) initJournalPath(anchor string) string {
 // non-empty with every line an absolute directory path. A partial copy
 // left by a failed write is invalid and must not suppress an intact
 // ancestor journal.
+// maxInitJournalBytes bounds journal files; writers refuse plans
+// that recovery could not read back.
+const maxInitJournalBytes = 1 << 20
+
+// encodeInitJournal renders a sync plan as a JSON string array.
+// Each path is base64-prefixed so arbitrary filesystem bytes
+// (newlines, invalid UTF-8) survive exactly; plain elements from
+// earlier JSON journals decode as themselves.
+func encodeInitJournal(dirs []string) []byte {
+	elems := make([]string, len(dirs))
+	for i, dir := range dirs {
+		elems[i] = "b64:" + base64.RawStdEncoding.EncodeToString([]byte(dir))
+	}
+	encoded, err := json.Marshal(elems)
+	if err != nil {
+		return nil
+	}
+	return append(encoded, '\n')
+}
+
+func decodeInitJournalElems(elems []string) []string {
+	dirs := make([]string, len(elems))
+	for i, elem := range elems {
+		if strings.HasPrefix(elem, "b64:") {
+			if decoded, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(elem, "b64:")); err == nil {
+				dirs[i] = string(decoded)
+				continue
+			}
+		}
+		dirs[i] = elem
+	}
+	return dirs
+}
+
 // initJournalLines decodes journal contents. New journals are a
 // JSON string array, so a directory name containing a newline stays
 // one record; legacy newline-separated journals are still read,
@@ -246,9 +315,9 @@ func (s *Store) initJournalPath(anchor string) string {
 func initJournalLines(data []byte) []string {
 	trimmed := strings.TrimSpace(string(data))
 	if strings.HasPrefix(trimmed, "[") {
-		var dirs []string
-		if err := json.Unmarshal([]byte(trimmed), &dirs); err == nil {
-			return dirs
+		var elems []string
+		if err := json.Unmarshal([]byte(trimmed), &elems); err == nil {
+			return decodeInitJournalElems(elems)
 		}
 	}
 	lines := strings.Split(string(data), "\n")
@@ -275,11 +344,11 @@ func readInitJournalFile(path string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("init journal %s is not a regular file", path)
 	}
-	data, err := io.ReadAll(io.LimitReader(file, 1<<20+1))
+	data, err := io.ReadAll(io.LimitReader(file, maxInitJournalBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > 1<<20 {
+	if len(data) > maxInitJournalBytes {
 		return nil, fmt.Errorf("init journal %s exceeds size limit", path)
 	}
 	return data, nil
@@ -330,11 +399,11 @@ func validInitJournal(data []byte) bool {
 	// to legacy line splitting would let a truncated plan pass (and
 	// suppress an intact ancestor copy) with fragment paths.
 	if strings.HasPrefix(strings.TrimSpace(string(data)), "[") {
-		var dirs []string
-		if err := json.Unmarshal([]byte(strings.TrimSpace(string(data))), &dirs); err != nil || len(dirs) == 0 {
+		var elems []string
+		if err := json.Unmarshal([]byte(strings.TrimSpace(string(data))), &elems); err != nil || len(elems) == 0 {
 			return false
 		}
-		for _, dir := range dirs {
+		for _, dir := range decodeInitJournalElems(elems) {
 			if dir == "" {
 				return false
 			}
@@ -356,18 +425,19 @@ func validInitJournal(data []byte) bool {
 // writeInitJournal publishes a journal atomically (temp file, fsync,
 // rename, directory sync) so readers only ever see complete plans.
 func writeInitJournal(path string, dirs []string) error {
+	// Refuse a plan recovery could not read back, before any
+	// directory is created for it.
+	encoded := encodeInitJournal(dirs)
+	if encoded == nil || len(encoded) > maxInitJournalBytes {
+		return fmt.Errorf("record pending dataset directory syncs: plan exceeds recoverable size")
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".init-journal-*")
 	if err != nil {
 		return fmt.Errorf("record pending dataset directory syncs: %w", err)
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
-	encoded, err := json.Marshal(dirs)
-	if err != nil {
-		tmp.Close()
-		return fmt.Errorf("record pending dataset directory syncs: %w", err)
-	}
-	if _, err := tmp.Write(append(encoded, '\n')); err != nil {
+	if _, err := tmp.Write(encoded); err != nil {
 		tmp.Close()
 		return fmt.Errorf("record pending dataset directory syncs: %w", err)
 	}
@@ -456,11 +526,11 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 	// Transport the aggregated plan as JSON too: joining with
 	// newlines would split a directory name containing one into
 	// separate records before the caller re-parses it.
-	encoded, err := json.Marshal(lines)
-	if err != nil {
+	encoded := encodeInitJournal(lines)
+	if encoded == nil {
 		return ownPath, nil, false
 	}
-	return ownPath, append(encoded, '\n'), true
+	return ownPath, encoded, true
 }
 
 func (s *Store) ensureInitialized(missing []string, anchor string) error {
