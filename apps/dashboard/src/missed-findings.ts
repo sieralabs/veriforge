@@ -198,6 +198,18 @@ export function missedAckApplies(actionRecordingRevision: string, displayedRecor
   return actionRecordingRevision === (displayedRecordingRevision ?? '')
 }
 
+// Action errors are bound to the recording revision they failed against:
+// when an accepted refresh changes the evidence, the old snapshot's
+// errors must not render under the new one. Same-evidence refreshes keep
+// their errors.
+export function pruneMissedActionErrors(errors: Map<string, string>, jobId: string, previousRevision: string | undefined, nextRevision: string | undefined): void {
+  if (previousRevision === nextRevision) return
+  const prefix = `${jobId}|`
+  for (const key of [...errors.keys()]) {
+    if (key.startsWith(prefix)) errors.delete(key)
+  }
+}
+
 // An export acknowledgment only adds its export marker to the latest
 // displayed item. Overlaying the render-time snapshot would undo a
 // decision a newer comparison already showed.
@@ -542,6 +554,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       try {
         const comparison = await loadMissedComparison(fetch, state.query, state.auth)
         if (generation !== requestGeneration || sequence !== readSequence) return
+        pruneMissedActionErrors(state.actionErrors, comparison.job_id, state.comparison.recording_revision, comparison.recording_revision)
         state.comparison = comparison
         state.revision += 1
         state.acknowledged.clear()

@@ -1862,7 +1862,7 @@ func TestMissedExportAdoptionGatesOnStoredEvidence(t *testing.T) {
 	t.Run("confirmed differing payload conflicts unchanged", func(t *testing.T) { run(t, true) })
 }
 
-func TestMissedExportMarkerSourceRecordingMissing(t *testing.T) {
+func TestMissedExportRecoversPendingMarkerWithMissingSource(t *testing.T) {
 	datasetDir := t.TempDir()
 	do, recordingDir, missedDir := setupMissedExportHandler(t, datasetDir, nil)
 	jobID := "open-0123456789abcdef01234567"
@@ -1887,8 +1887,23 @@ func TestMissedExportMarkerSourceRecordingMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	exportBody := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, missedRecordingRevision(record))
-	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-303/export", "owner-token", openReviewTenant, exportBody); rec.Code != http.StatusConflict {
-		t.Fatalf("export with missing source recording = %d, want 409: %s", rec.Code, rec.Body.String())
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-303/export", "owner-token", openReviewTenant, exportBody)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("export recovering pending marker with missing source = %d, want 201: %s", rec.Code, rec.Body.String())
+	}
+	var result struct {
+		EntryID string `json:"entry_id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := store.load(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision := loaded[missedAdjudicationKey("coderabbit-303", missedRecordingRevision(record))]
+	if decision.ExportedEntryID != result.EntryID || decision.ExportSourceJobID != jobID {
+		t.Fatalf("recovered marker not replaced with current evidence identity: %#v", decision)
 	}
 }
 
@@ -1962,10 +1977,10 @@ func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := &missedService{evalStore: datasetStore}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", false); got != "" {
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true); got != "" {
 		t.Fatalf("marker visible after failed durability sync: %q", got)
 	}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", true); got != "" {
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false); got != "" {
 		t.Fatalf("missing entry marker visible: %q", got)
 	}
 	// A durably synced existing entry stays visible.
@@ -1984,7 +1999,10 @@ func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
 	if err := datasetStore.Put(entry); err != nil {
 		t.Fatal(err)
 	}
-	if got := svc.visibleExportedEntryID(entry.ID, true); got != entry.ID {
+	if got := svc.visibleExportedEntryID(entry.ID, false, true); got != "" {
+		t.Fatalf("existing entry visible after failed durability sync: %q", got)
+	}
+	if got := svc.visibleExportedEntryID(entry.ID, true, true); got != entry.ID {
 		t.Fatalf("durable existing entry hidden: %q", got)
 	}
 }

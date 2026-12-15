@@ -1549,9 +1549,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 }
 
-func pythonNumberedLineToGitLine(content string, line int) int {
+func pythonNumberedLineToGitLine(content string, line int) (int, bool) {
 	if line <= 1 {
-		return line
+		return line, true
 	}
 	logicalLine, gitLine := 1, 1
 	runes := []rune(content)
@@ -1578,11 +1578,13 @@ func pythonNumberedLineToGitLine(content string, line int) int {
 			gitLine++
 		}
 		if logicalLine == line {
-			return gitLine
+			return gitLine, true
 		}
 		index += width - 1
 	}
-	return gitLine
+	// The requested line lies past the end of the excerpt: no Git line
+	// corresponds to it, and returning the last line would invent one.
+	return 0, false
 }
 
 func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem) []ReviewFinding {
@@ -1650,7 +1652,9 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 	for index := range out {
 		content, ok := resolveContent(out[index].File)
 		if ok && out[index].Line > 0 {
-			out[index].Line = pythonNumberedLineToGitLine(content, out[index].Line)
+			if gitLine, mappable := pythonNumberedLineToGitLine(content, out[index].Line); mappable {
+				out[index].Line = gitLine
+			}
 		}
 	}
 	return out

@@ -1734,22 +1734,21 @@ func (s *missedService) exportDurable() bool {
 	return s.evalStore.Confirm() == nil
 }
 
-// visibleExportedEntryID returns the marker only when its entry exists
-// and the dataset durability barrier has completed. An entry file that
-// became visible through a link whose directory sync failed is not a
-// completed export: its badge stays hidden and the marker remains in
-// the store for the export retry that finishes the sync.
-func (s *missedService) visibleExportedEntryID(entryID string, durable bool) string {
+// visibleExportedEntryID returns the marker only when its entry existed
+// before a successful dataset durability sync. An entry file that became
+// visible through a link whose directory sync failed is not a completed
+// export: its badge stays hidden and the marker remains in the store for
+// the export retry that finishes the sync. Callers check existence
+// before syncing so an entry linked after the sync cannot become
+// visible through that read.
+func (s *missedService) visibleExportedEntryID(entryID string, durable, exists bool) string {
 	if entryID == "" || s.evalStore == nil {
 		return entryID
 	}
-	if !durable {
+	if !durable || !exists {
 		return ""
 	}
-	if s.evalStore.Exists(entryID) {
-		return entryID
-	}
-	return ""
+	return entryID
 }
 
 // comparisonFromRecord derives the comparison for an already loaded
@@ -1767,15 +1766,18 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 	// behind a visible badge would disable the retry path in the
 	// dashboard. The marker itself stays in the store for recovery.
 	if s.evalStore != nil {
-		durable := true
+		existing := make(map[string]bool)
+		needsSync := false
 		for _, item := range comparison.Items {
-			if item.ExportedEntryID != "" {
-				durable = s.exportDurable()
-				break
+			if item.ExportedEntryID != "" && s.evalStore.Exists(item.ExportedEntryID) {
+				existing[item.ExportedEntryID] = true
+				needsSync = true
 			}
 		}
+		durable := !needsSync || s.exportDurable()
 		for i := range comparison.Items {
-			comparison.Items[i].ExportedEntryID = s.visibleExportedEntryID(comparison.Items[i].ExportedEntryID, durable)
+			marker := comparison.Items[i].ExportedEntryID
+			comparison.Items[i].ExportedEntryID = s.visibleExportedEntryID(marker, durable, existing[marker])
 		}
 	}
 	return comparison, nil
@@ -2095,6 +2097,9 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 				updated.ExportedEntryID = previous.ExportedEntryID
 				updated.ExportSourceJobID = previous.ExportSourceJobID
 			}
+			// Sample the timestamp at commit time so concurrent
+			// adjudications cannot invert timestamp vs commit order.
+			updated.UpdatedAt = s.clock().UTC()
 			items[decisionKey] = updated
 			if err := s.store.saveLocked(storeKey, items); err != nil {
 				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
@@ -2114,10 +2119,12 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		item.AdjudicatedBy = principal.ID
 		item.AdjudicatedAt = &updated.UpdatedAt
 		durable := true
-		if updated.ExportedEntryID != "" {
+		exists := false
+		if updated.ExportedEntryID != "" && s.evalStore != nil {
+			exists = s.evalStore.Exists(updated.ExportedEntryID)
 			durable = s.exportDurable()
 		}
-		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID, durable)
+		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID, durable, exists)
 		setMissedNoStore(w)
 		writeJSON(w, http.StatusOK, item)
 	}
@@ -2169,6 +2176,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// the marker ID to another job's evidence. The source evidence
 		// must still be the evidence the operator confirmed.
 		entryRecord := record
+		pendingSourceUnusable := false
 		// Prefer the marker's source report when it is still available
 		// with the confirmed evidence, so the entry identity and payload
 		// stay paired. The source recording is required only for a
@@ -2189,8 +2197,11 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			case sourceUsable:
 				entryRecord = sourceRecord
 			case !s.evalStore.Exists(persistedMarker):
-				writeError(w, http.StatusConflict, "missed_export_conflict", "the recording that started this export changed or is no longer available; refresh and adjudicate again")
-				return
+				// Pending marker with an unusable source and no entry:
+				// the locked path abandons the stuck identity (after
+				// re-confirming no entry exists for it) and exports
+				// under the current evidence instead.
+				pendingSourceUnusable = true
 			}
 		}
 		if item.CodeRabbitComment == nil {
@@ -2207,7 +2218,7 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// the evidence being exported. Pairing it with a different
 		// report would certify this report under another attempt's
 		// identity.
-		if persistedMarker != "" && entry.ID != persistedMarker && !s.evalStore.Exists(persistedMarker) {
+		if persistedMarker != "" && entry.ID != persistedMarker && !s.evalStore.Exists(persistedMarker) && !pendingSourceUnusable {
 			writeError(w, http.StatusConflict, "missed_export_conflict", "the pending export identity does not match this recording; refresh and adjudicate again")
 			return
 		}
@@ -2288,6 +2299,14 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				return false, errMissedNotConfirmed
 			}
 			markerID := current.ExportedEntryID
+			if pendingSourceUnusable && markerID != "" && !s.evalStore.Exists(markerID) {
+				// Abandon the stuck pending identity: its source
+				// recording is gone or changed and no entry exists
+				// for it (checked under the store lock). The export
+				// proceeds under the current evidence identity and
+				// the default branch replaces the marker.
+				markerID = ""
+			}
 			// A pending marker created after preparation (by a
 			// concurrent export under another job) names its own
 			// source report. Rebuild the entry from that source
@@ -2381,7 +2400,19 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				// recording job recovers this identity instead of writing
 				// a second entry. Preserve the adjudicator and decision
 				// time; export only adds the entry marker and the source
-				// job whose report the entry is built from.
+				// job whose report the entry is built from. Check
+				// capacity before saving the marker so a full dataset
+				// cannot strand a pending marker without an entry
+				// (the write lock is already held here).
+				if s.maxEntries > 0 {
+					count, countErr := s.evalStore.Count()
+					if countErr != nil {
+						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(countErr.Error()))
+					}
+					if count >= s.maxEntries {
+						return false, errMissedCapacity
+					}
+				}
 				current.ExportedEntryID = entry.ID
 				current.ExportSourceJobID = entry.VeriforgeReport.JobID
 				items[decisionKey] = current

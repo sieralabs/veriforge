@@ -4,6 +4,7 @@ import {
   mergeMissedAdjudicationAck,
   mergeMissedExportAck,
   missedAckApplies,
+  pruneMissedActionErrors,
   missedActionPath,
   missedComparisonQuery,
   missedPullRequestNumber,
@@ -105,6 +106,14 @@ describe('missed API client', () => {
     const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls as [string, RequestInit][]
     expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', status: 'confirmed', recording_revision: 'rev-1' })
     expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ job_id: 'open-0123456789abcdef01234567', recording_revision: 'rev-1' })
+  })
+  it('prunes action errors only when the recording revision changes', () => {
+    const errors = new Map([['open-job|open-job:coderabbit-9', 'boom'], ['other-job|other-job:coderabbit-9', 'keep']])
+    pruneMissedActionErrors(errors, 'open-job', 'rev-1', 'rev-1')
+    expect(errors.size).toBe(2)
+    pruneMissedActionErrors(errors, 'open-job', 'rev-1', 'rev-2')
+    expect(errors.get('open-job|open-job:coderabbit-9')).toBeUndefined()
+    expect(errors.get('other-job|other-job:coderabbit-9')).toBe('keep')
   })
   it('rejects acknowledgments from a different recording revision', () => {
     expect(missedAckApplies('rev-1', 'rev-1')).toBe(true)

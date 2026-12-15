@@ -101,8 +101,23 @@ func (s *Store) Put(entry Entry) error {
 	if _, statErr := os.Stat(path); statErr == nil {
 		return fmt.Errorf("entry %s already exists", entry.ID)
 	}
+	// Record which ancestors are missing before creating them so their
+	// directory entries can be synced afterwards (see syncCreatedParents).
+	var missing []string
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(dir); err == nil {
+			break
+		}
+		missing = append(missing, dir)
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create dataset directory: %w", err)
+	}
+	if err := syncCreatedParents(missing); err != nil {
+		return err
 	}
 	data, err := json.MarshalIndent(entry, "", "  ")
 	if err != nil {
@@ -165,13 +180,30 @@ func (s *Store) Confirm() error {
 }
 
 func (s *Store) syncDir() error {
-	dir, err := os.Open(s.dir)
+	return syncDirPath(s.dir)
+}
+
+func syncDirPath(dir string) error {
+	handle, err := os.Open(dir)
 	if err != nil {
 		return fmt.Errorf("open dataset directory for sync: %w", err)
 	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil {
+	defer handle.Close()
+	if err := handle.Sync(); err != nil {
 		return fmt.Errorf("sync dataset directory: %w", err)
+	}
+	return nil
+}
+
+// syncCreatedParents syncs the parent of each directory MkdirAll just
+// created (deepest first), so a crash cannot lose a newly created
+// dataset directory chain after Put has returned success. Directories
+// that already existed are not re-synced.
+func syncCreatedParents(missing []string) error {
+	for _, dir := range missing {
+		if err := syncDirPath(filepath.Dir(dir)); err != nil {
+			return err
+		}
 	}
 	return nil
 }

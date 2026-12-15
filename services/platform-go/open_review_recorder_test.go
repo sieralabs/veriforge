@@ -2673,13 +2673,25 @@ func TestOpenReviewTerminalRetriesHaveOneOwnerPerAdmission(t *testing.T) {
 
 func TestPythonNumberedLineToGitLine(t *testing.T) {
 	content := "// A\u2028B\nstatement()\n"
-	if got := pythonNumberedLineToGitLine(content, 3); got != 2 {
-		t.Fatalf("python line 3 mapped to git line %d, want 2", got)
+	if got, ok := pythonNumberedLineToGitLine(content, 3); !ok || got != 2 {
+		t.Fatalf("python line 3 mapped to git line %d (ok=%v), want 2", got, ok)
 	}
 	for _, input := range []string{"first\nsecond\n", "first\r\nsecond\r\n"} {
-		if got := pythonNumberedLineToGitLine(input, 2); got != 2 {
-			t.Fatalf("LF/CRLF line 2 mapped to %d for %q", got, input)
+		if got, ok := pythonNumberedLineToGitLine(input, 2); !ok || got != 2 {
+			t.Fatalf("LF/CRLF line 2 mapped to %d (ok=%v) for %q", got, ok, input)
 		}
+	}
+	if got, ok := pythonNumberedLineToGitLine(content, 300); ok {
+		t.Fatalf("out-of-range line 300 mapped to git line %d, want unmappable", got)
+	}
+	// An unmappable finding keeps its original line instead of being
+	// moved to the excerpt's last Git line.
+	findings := gitNumberedFindings(
+		[]ReviewFinding{{Severity: "high", File: "pkg/main.py", Line: 300, Title: "defect"}},
+		[]ReviewContentItem{{Path: "pkg/main.py", Content: "one\ntwo\nthree\n"}},
+	)
+	if len(findings) != 1 || findings[0].Line != 300 {
+		t.Fatalf("out-of-range finding line was converted: %#v", findings)
 	}
 }
 
@@ -3170,7 +3182,11 @@ func TestMergeRecordingJobPreservesTruncationForArchivedFindings(t *testing.T) {
 
 func TestOpenReviewRecorderSubmissionMarksReplacementFindingsIntact(t *testing.T) {
 	dir := t.TempDir()
-	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	github := newGitHubOpenClient()
+	github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`[]`)), Header: make(http.Header)}, nil
+	})
+	recorder, err := newOpenReviewRecorder(dir, github)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3189,7 +3205,24 @@ func TestOpenReviewRecorderSubmissionMarksReplacementFindingsIntact(t *testing.T
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		record, exists, err := recorder.snapshot(job.JobID)
-		if err == nil && exists && missedFindingsIntact(record) {
+		if err == nil && exists {
+			if len(record.Findings) != len(fresh) || (len(fresh) > 0 && record.Findings[0] != fresh[0]) {
+				t.Fatalf("submission did not store the replacement findings: %#v", record.Findings)
+			}
+			has := func(warning string) bool {
+				for _, candidate := range record.Warnings {
+					if candidate == warning {
+						return true
+					}
+				}
+				return false
+			}
+			if !has(openRecordingBudgetWarning) || !has(openRecordingFindingsIntactWarning) || has(openRecordingFindingsTruncatedWarning) {
+				t.Fatalf("replacement findings markers wrong: %v", record.Warnings)
+			}
+			if !missedFindingsIntact(record) {
+				t.Fatalf("replacement findings not intact: %v", record.Warnings)
+			}
 			return
 		}
 		if time.Now().After(deadline) {
