@@ -109,5 +109,3 @@ describe('findingBadges', () => {
     expect(findingBadges({ severity: 'low', title: 't', citation_verified: false })).toEqual(['low'])
   })
 })
-  })
-})

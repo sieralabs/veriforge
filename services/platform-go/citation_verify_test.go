@@ -539,13 +539,18 @@ func TestOpenReviewSinglePassCitationVerificationEndToEnd(t *testing.T) {
 // --- Wiring: chunked aggregation preserves verification ---
 
 func TestChunkedCitationVerificationSurvivesAggregation(t *testing.T) {
-	// Thirty unique 9900-rune lines split into multi-line segments across
-	// several chunks. Each segment's fake model reports one finding whose
-	// evidence quotes the segment's third line but claims line 1 (drift
-	// the verifier corrects before aggregation), and one fabricated
-	// finding. The expectations below are derived from the plan, so the
-	// test survives chunker packing changes.
-	lines := make([]string, 30)
+	// Ninety unique 9900-rune lines split into multi-line segments across
+	// several chunks (891k runes, so the plan needs several chunks even at
+	// the raised 400k-rune chunk budget). Each segment's fake model reports
+	// one finding whose evidence quotes the segment's sixth line but
+	// claims line 1 (drift the verifier corrects before aggregation), and
+	// one fabricated finding. The sixth line sits past the maximum leading
+	// overlap the chunker carries for this geometry (overlap is capped at
+	// limit/5 runes, at most four 9900-rune lines), so the corrected line
+	// stays inside the reporting segment's primary range and survives
+	// aggregation's chunk attribution. The expectations below are derived
+	// from the plan, so the test survives chunker packing changes.
+	lines := make([]string, 90)
 	for i := range lines {
 		lines[i] = "LINE-" + fmt.Sprintf("%03d", i+1) + " " + strings.Repeat("x", 9891)
 	}
@@ -559,13 +564,13 @@ func TestChunkedCitationVerificationSurvivesAggregation(t *testing.T) {
 	for _, chunk := range plan {
 		items += len(chunk.Contents)
 		for _, item := range chunk.Contents {
-			if excerptLineText(item.Content, 3) != "" {
+			if excerptLineText(item.Content, 6) != "" {
 				quovable++
 			}
 		}
 	}
 	if quovable == 0 {
-		t.Fatal("no segment has a third line; the fixture premise broke")
+		t.Fatal("no segment has a sixth line; the fixture premise broke")
 	}
 
 	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -576,7 +581,7 @@ func TestChunkedCitationVerificationSurvivesAggregation(t *testing.T) {
 		}
 		findings := []map[string]any{}
 		for _, item := range sub.Contents {
-			quote := excerptLineText(item.Content, 3)
+			quote := excerptLineText(item.Content, 6)
 			findings = append(findings,
 				map[string]any{"severity": "low", "file": item.Path, "line": 1, "title": "drifted", "evidence": quote},
 				map[string]any{"severity": "low", "file": item.Path, "line": 1, "title": "fabricated", "evidence": "entirely fabricated evidence"})
@@ -594,10 +599,10 @@ func TestChunkedCitationVerificationSurvivesAggregation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Every segment with a quotable third line has its drifted citation
+	// Every segment with a quotable sixth line has its drifted citation
 	// corrected to that line and survives aggregation with
 	// CitationVerified set; its fabricated citation is dropped. A shorter
-	// trailing segment has no third line, so both of its findings are
+	// trailing segment has no sixth line, so both of its findings are
 	// dropped.
 	if len(outcome.findings) != quovable {
 		t.Fatalf("findings = %#v; want one corrected finding per quovable segment (%d)", outcome.findings, quovable)
@@ -605,8 +610,8 @@ func TestChunkedCitationVerificationSurvivesAggregation(t *testing.T) {
 	expected := map[int]bool{}
 	for _, chunk := range plan {
 		for _, span := range chunk.Spans {
-			if span.ContentStartLine+2 <= len(lines) {
-				expected[span.ContentStartLine+2] = true
+			if span.ContentStartLine+5 <= len(lines) {
+				expected[span.ContentStartLine+5] = true
 			}
 		}
 	}
