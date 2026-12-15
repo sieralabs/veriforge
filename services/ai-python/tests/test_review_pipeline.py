@@ -649,6 +649,73 @@ class ModelFallbackTests(unittest.TestCase):
         self.assertEqual(result["model_status"], "reviewed")
         self.assertNotIn("model", result)
 
+    def test_fallback_runs_when_retry_is_blocked_by_a_still_running_timed_out_attempt(self):
+        # Attempt 1 times out at the pipeline wait but its worker thread
+        # keeps running and holds the marker, so the retry fails with
+        # AttemptInFlightError and overwrites the timeout as last_error.
+        # The fallback must still run: an earlier primary timeout counts
+        # as timeout exhaustion even when the final error is the in-flight
+        # refusal.
+        release = threading.Event()
+
+        class TimeoutThenBlocked:
+            def __init__(self):
+                self.calls = 0
+
+            def review(self, job):
+                self.calls += 1
+                if self.calls == 1:
+                    # Outlives the pipeline wait; the marker stays held.
+                    release.wait(timeout=5)
+                    return []
+                return []
+
+        fallback = NamedSuccessAdapter("muse-spark-contributor")
+        pipeline = ReviewPipeline(
+            TimeoutThenBlocked(),
+            model_fallback=fallback,
+            config=PipelineConfig(timeout_seconds=0.01, max_retries=1),
+        )
+        result = pipeline.run(JOB)
+        release.set()
+        self.assertEqual(fallback.calls, 1)
+        self.assertEqual(result["model_status"], "reviewed")
+        self.assertEqual(result["model"], "muse-spark-contributor")
+
+    def test_fallback_does_not_run_when_timeout_is_followed_by_model_error(self):
+        # A timeout on attempt 1 does not widen the fallback to a later
+        # non-timeout failure: the final error is model_error, so the
+        # deterministic fallback applies with no model label.
+        class TimeoutThenError:
+            def __init__(self):
+                self.calls = 0
+
+            def review(self, job):
+                self.calls += 1
+                if self.calls == 1:
+                    raise ModelAdapterError("model_timeout", "provider timed out")
+                raise ModelAdapterError("model_error", "broken")
+
+        fallback = NamedSuccessAdapter("muse-spark-contributor")
+        pipeline = ReviewPipeline(
+            TimeoutThenError(),
+            model_fallback=fallback,
+            config=PipelineConfig(max_retries=1),
+        )
+        result = pipeline.run(JOB)
+        self.assertEqual(fallback.calls, 0)
+        self.assertEqual(result["model_status"], "failed")
+        self.assertNotIn("model", result)
+
+    def test_fallback_model_name_is_reported_without_a_primary_model(self):
+        # _model_name asked for the fallback adapter explicitly must report
+        # the fallback's name even when no primary model is configured; the
+        # default probe keeps reporting nothing.
+        fallback = NamedSuccessAdapter("muse-spark-contributor")
+        pipeline = ReviewPipeline(model_fallback=fallback)
+        self.assertEqual(pipeline._model_name(fallback), "muse-spark-contributor")
+        self.assertEqual(pipeline._model_name(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

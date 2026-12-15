@@ -595,6 +595,10 @@ class EmberModelAdapter:
             with self._open(request) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
+            # The error body is never read on this path; close it so the
+            # socket is not held open until garbage collection, without
+            # changing the status classification below.
+            exc.close()
             # 408/504 are the provider's own timeout signals: they must be
             # classified like a socket timeout (code "model_timeout") so the
             # pipeline can distinguish "retry, then try the fallback model"

@@ -259,7 +259,7 @@ class ReviewPipeline:
         adapter: ReviewModelAdapter,
         job: Mapping[str, Any],
         *,
-        guard_key: tuple[str, str, str, str, str] | None = None,
+        guard_key: tuple[str, ...] | None = None,
     ) -> list[dict[str, Any]]:
         result_queue: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
 
@@ -315,9 +315,15 @@ class ReviewPipeline:
             raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False) from exc
 
     def _model_name(self, adapter: ReviewModelAdapter | None = None) -> str:
-        if not self._model_configured:
-            return ""
-        value = getattr(self.adapter if adapter is None else adapter, "model_name", "")
+        if adapter is None:
+            # The default probe reports the primary's name only when a
+            # model adapter was configured. A fallback adapter passed
+            # explicitly must always report its own name: a fallback-
+            # produced result carries the fallback model or nothing.
+            if not self._model_configured:
+                return ""
+            adapter = self.adapter
+        value = getattr(adapter, "model_name", "")
         if not isinstance(value, str):
             return ""
         value = value.strip()
@@ -349,6 +355,12 @@ class ReviewPipeline:
     def run(self, job: Mapping[str, Any]) -> dict[str, Any]:
         attempts = self.config.max_retries + 1
         last_error: ModelAdapterError | None = None
+        # Whether ANY primary attempt timed out. The final error alone can
+        # hide a timeout: when attempt 1 times out at the pipeline wait the
+        # worker thread keeps running and holds the marker, so the retry
+        # fails with AttemptInFlightError and overwrites last_error — the
+        # fallback must still run in that case.
+        saw_timeout = False
         # model_status distinguishes a model review from the deterministic
         # fallback: skipped when no model adapter is configured or the job
         # has no excerpts (no provider request is sent), failed when a
@@ -372,6 +384,8 @@ class ReviewPipeline:
                 )
             except ModelAdapterError as exc:
                 last_error = exc
+                if exc.code in ("model_timeout", "adapter_timeout"):
+                    saw_timeout = True
                 if not exc.retryable or attempt + 1 >= attempts:
                     break
             except Exception:
@@ -382,13 +396,19 @@ class ReviewPipeline:
         # The fallback model runs ONLY after primary timeout exhaustion
         # ("model_timeout" from the adapter's transport classification,
         # "adapter_timeout" from the pipeline queue wait): a timeout is the
-        # one failure a slower/second model can plausibly recover from. Any
-        # other error class (model_error, invalid output, config errors)
-        # must go straight to the deterministic fallback.
-        if self.model_fallback is not None and last_error is not None and last_error.code in {
+        # one failure a slower/second model can plausibly recover from. A
+        # timeout on an earlier attempt followed by a retry refused by the
+        # still-held marker (AttemptInFlightError) counts as exhausted too.
+        # Any other error class must go straight to the deterministic
+        # fallback: a timeout followed by model_error or invalid output
+        # still gets no fallback, because the final failure is no longer
+        # one a second model can plausibly recover from.
+        final_is_timeout = last_error is not None and last_error.code in {
             "model_timeout",
             "adapter_timeout",
-        }:
+        }
+        inflight_after_timeout = saw_timeout and isinstance(last_error, AttemptInFlightError)
+        if self.model_fallback is not None and (final_is_timeout or inflight_after_timeout):
             try:
                 findings = self._guarded_attempt(self.model_fallback, job, identity="model-fallback")
                 return self._result(

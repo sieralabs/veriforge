@@ -555,6 +555,24 @@ class TimeoutClassificationTests(unittest.TestCase):
         )
         self.assertEqual(error.code, "model_error")
 
+    def test_http_error_body_is_closed_on_the_error_path(self):
+        # The error response body is never read; the adapter must close it
+        # so the socket is not held open until garbage collection, while
+        # keeping the classification unchanged.
+        body = io.BytesIO(b"server error detail")
+
+        def failing(request, base_origin, timeout=None):
+            raise urllib.error.HTTPError(
+                "https://api.meta.ai/v1/chat/completions", 500, "boom", {}, body
+            )
+
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", failing):
+            with self.assertRaises(ModelAdapterError) as ctx:
+                adapter.review(JOB)
+        self.assertEqual(ctx.exception.code, "model_error")
+        self.assertTrue(body.closed)
+
 
 class FallbackAdapterConfigTests(unittest.TestCase):
     def test_fallback_is_inert_without_name_and_key(self):
@@ -650,12 +668,15 @@ class ModelAdapterCapTests(unittest.TestCase):
             adapter.review(job)
 
     def test_total_one_char_over_cap_is_rejected(self):
+        # Three files each within the per-file cap, whose total exceeds the
+        # aggregate cap by one character: only the total cap is exercised.
         adapter = self._adapter()
         job = {
             **JOB,
             "contents": [
                 {"path": "a.py", "content": "x" * 200_000},
-                {"path": "b.py", "content": "y" * 200_001},
+                {"path": "b.py", "content": "y" * 200_000},
+                {"path": "c.py", "content": "z"},
             ],
         }
         with self.assertRaises(ModelAdapterError) as ctx:
@@ -663,16 +684,18 @@ class ModelAdapterCapTests(unittest.TestCase):
         self.assertFalse(ctx.exception.retryable)
 
     def test_fifty_files_are_accepted_and_fifty_one_rejected(self):
+        # One-character contents keep the total far below the aggregate
+        # cap, so only the file count is exercised.
         adapter = self._adapter()
         job = {
             **JOB,
-            "contents": [{"path": f"f{i}.py", "content": "x" * 8_000} for i in range(50)],
+            "contents": [{"path": f"f{i}.py", "content": "x"} for i in range(50)],
         }
         with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with([], payload=EMPTY_ENVELOPE)):
             adapter.review(job)
         job = {
             **JOB,
-            "contents": [{"path": f"f{i}.py", "content": "x" * 8_000} for i in range(51)],
+            "contents": [{"path": f"f{i}.py", "content": "x"} for i in range(51)],
         }
         with self.assertRaises(ModelAdapterError):
             adapter.review(job)
