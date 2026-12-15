@@ -124,12 +124,27 @@ describe('missed API client', () => {
     expect(mergeMissedAdjudicationAck(base, newer).status).toBe('confirmed')
   })
   it('prunes action errors only when the recording revision changes', () => {
-    const errors = new Map([['open-job|open-job:coderabbit-9', 'boom'], ['other-job|other-job:coderabbit-9', 'keep']])
+    const errors = new Map([['open-job|rev-1|open-job:coderabbit-9', 'boom'], ['other-job|rev-1|other-job:coderabbit-9', 'keep']])
     pruneMissedActionErrors(errors, 'open-job', 'rev-1', 'rev-1')
     expect(errors.size).toBe(2)
     pruneMissedActionErrors(errors, 'open-job', 'rev-1', 'rev-2')
-    expect(errors.get('open-job|open-job:coderabbit-9')).toBeUndefined()
-    expect(errors.get('other-job|other-job:coderabbit-9')).toBe('keep')
+    expect(errors.get('open-job|rev-1|open-job:coderabbit-9')).toBeUndefined()
+    // Keys carry the producing revision, so a stale-revision error is
+    // filtered by the render prefix even before pruning runs.
+    expect(errors.get('other-job|rev-1|other-job:coderabbit-9')).toBe('keep')
+  })
+  it('orders acknowledgments by decision version over timestamps', () => {
+    const base: MissedItem = {
+      id: 'coderabbit-9', classification: 'coderabbit_only', status: 'false_positive', repository: 'org/repo',
+      file: 'main.go', severity: 'unknown', title: 'Race condition', same_head: true, similarity: 0,
+      adjudicated_at: '2026-01-02T00:00:00Z', adjudicated_seq: 2,
+    }
+    // Clock moved backward: the newer commit (seq 3) carries an earlier
+    // timestamp and must still win.
+    const newerBySeq: MissedItem = { ...base, status: 'confirmed', adjudicated_at: '2026-01-01T00:00:00Z', adjudicated_seq: 3 }
+    expect(mergeMissedAdjudicationAck(base, newerBySeq).status).toBe('confirmed')
+    const olderBySeq: MissedItem = { ...base, status: 'confirmed', adjudicated_at: '2026-01-03T00:00:00Z', adjudicated_seq: 1 }
+    expect(mergeMissedAdjudicationAck(base, olderBySeq).status).toBe('false_positive')
   })
   it('rejects acknowledgments from a different recording revision', () => {
     expect(missedAckApplies('rev-1', 'rev-1')).toBe(true)

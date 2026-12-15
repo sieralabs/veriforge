@@ -1756,8 +1756,18 @@ func TestMissedAdjudicationBindsToRecordingRevision(t *testing.T) {
 		t.Fatal("comparison carries no recording revision")
 	}
 	confirm1 := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobID, revision1)
+	var seq1 uint64
 	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/adjudicate", "owner-token", openReviewTenant, confirm1); rec.Code != http.StatusOK {
 		t.Fatalf("confirm at displayed revision = %d: %s", rec.Code, rec.Body.String())
+	} else {
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		seq1 = item.AdjudicatedSeq
+		if seq1 == 0 {
+			t.Fatal("adjudication response carries no decision version")
+		}
 	}
 	// Refresh the same job with different evidence (a new finding).
 	refreshed := record
@@ -1784,6 +1794,14 @@ func TestMissedAdjudicationBindsToRecordingRevision(t *testing.T) {
 	confirm2 := fmt.Sprintf(`{"job_id":"%s","status":"confirmed","recording_revision":"%s"}`, jobID, comparison.RecordingRevision)
 	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/adjudicate", "owner-token", openReviewTenant, confirm2); rec.Code != http.StatusOK {
 		t.Fatalf("confirm at refreshed revision = %d: %s", rec.Code, rec.Body.String())
+	} else {
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.AdjudicatedSeq <= seq1 {
+			t.Fatalf("decision version did not increase under the store lock: first=%d second=%d", seq1, item.AdjudicatedSeq)
+		}
 	}
 	export2 := fmt.Sprintf(`{"job_id":"%s","recording_revision":"%s"}`, jobID, comparison.RecordingRevision)
 	if rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-301/export", "owner-token", openReviewTenant, export2); rec.Code != http.StatusCreated {

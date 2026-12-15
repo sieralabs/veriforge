@@ -19,6 +19,7 @@ export type MissedItem = Readonly<{
   export_reason?: string
   adjudicated_by?: string
   adjudicated_at?: string
+  adjudicated_seq?: number
 }>
 
 export type MissedComparison = Readonly<{
@@ -98,6 +99,7 @@ export function normalizeMissedItem(entry: unknown): MissedItem {
     export_reason: optionalStringOf(item.export_reason),
     adjudicated_by: optionalStringOf(item.adjudicated_by),
     adjudicated_at: optionalStringOf(item.adjudicated_at),
+    adjudicated_seq: typeof item.adjudicated_seq === 'number' && item.adjudicated_seq >= 0 ? item.adjudicated_seq : undefined,
   }
 }
 
@@ -239,6 +241,15 @@ export function compareMissedTimestamps(a: string, b: string): number {
 }
 
 export function mergeMissedAdjudicationAck(base: MissedItem, result: MissedItem): MissedItem {
+  // Store-assigned decision versions order acknowledgments by commit
+  // order, immune to server clock skew. Timestamps are only a fallback
+  // for responses predating versions.
+  if (base.adjudicated_seq !== undefined && result.adjudicated_seq !== undefined) {
+    if (base.adjudicated_seq >= result.adjudicated_seq) {
+      return { ...base, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
+    }
+    return { ...result, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
+  }
   const baseAt = base.adjudicated_at ?? ''
   const resultAt = result.adjudicated_at ?? ''
   if (baseAt !== '' && (resultAt === '' || compareMissedTimestamps(baseAt, resultAt) >= 0)) {
@@ -328,7 +339,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   if (item.classification === 'coderabbit_only') {
     const actions = el('div', undefined, 'finding-tags')
     const actionKey = item.pull_request ? `${item.repository}#${item.pull_request}:${item.id}` : `${actionJobId}:${item.id}`
-    const errorKey = `${actionJobId}|${actionKey}`
+    const errorKey = `${actionJobId}|${actionRecordingRevision}|${actionKey}`
     const applyAdjudication = (result: unknown, base: MissedItem): MissedItem => mergeMissedAdjudicationAck(base, result as MissedItem)
     const applyExport = (result: unknown, base: MissedItem): MissedItem => {
       const exported = result as Readonly<{ entry_id: string }>
@@ -445,7 +456,7 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   if (state.message) summary.append(el('p', state.message, 'muted'))
   if (state.refreshWarning) summary.append(el('p', state.refreshWarning, 'muted'))
   state.actionErrors.forEach((message, key) => {
-    if (key.startsWith(`${comparison.job_id}|`)) summary.append(el('p', message, 'muted'))
+    if (key.startsWith(`${comparison.job_id}|${comparison.recording_revision ?? ''}|`)) summary.append(el('p', message, 'muted'))
   })
   const list = el('section', undefined, 'panel')
   const listHeading = el('h2', 'Findings')

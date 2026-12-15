@@ -97,6 +97,7 @@ type missedItem struct {
 	ExportReason      string               `json:"export_reason,omitempty"`
 	AdjudicatedBy     string               `json:"adjudicated_by,omitempty"`
 	AdjudicatedAt     *time.Time           `json:"adjudicated_at,omitempty"`
+	AdjudicatedSeq    uint64               `json:"adjudicated_seq,omitempty"`
 	// exportCompleted mirrors missedAdjudication.ExportCompleted for
 	// visibility filtering; it is never serialized.
 	exportCompleted bool
@@ -948,6 +949,7 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 			item.ExportedEntryID = adjudication.ExportedEntryID
 			item.exportCompleted = adjudication.ExportCompleted
 			item.AdjudicatedBy = adjudication.UpdatedBy
+			item.AdjudicatedSeq = adjudication.Seq
 			if !adjudication.UpdatedAt.IsZero() {
 				at := adjudication.UpdatedAt
 				item.AdjudicatedAt = &at
@@ -1025,6 +1027,10 @@ type missedAdjudication struct {
 	// even if a later directory sync fails; pending markers (persisted
 	// before entry creation) stay hidden until verified durable.
 	ExportCompleted bool `json:"export_completed,omitempty"`
+	// Seq is a store-lock-assigned monotonic decision version for this
+	// store key. Clients order acknowledgments by it, not by timestamps,
+	// so a backward server clock cannot discard a newer decision.
+	Seq uint64 `json:"seq,omitempty"`
 	// Revision is the recording revision displayed when the decision was
 	// made (see missedRecordingRevision). Decisions without one predate
 	// revision binding and no longer apply.
@@ -1487,32 +1493,34 @@ func (s *missedStore) prepareDirLocked() error {
 // pending work and writes proceed without ancestor syncs.
 func (s *missedStore) createDirLocked() error {
 	var created []string
+	anchor := s.dir
 	for dir := s.dir; ; dir = filepath.Dir(dir) {
 		if _, err := os.Stat(dir); err == nil {
+			anchor = dir
 			break
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("create missed findings directory: %w", err)
 		}
 		created = append(created, dir)
 		if parent := filepath.Dir(dir); parent == dir {
+			anchor = dir
 			break
 		}
 	}
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
-		return fmt.Errorf("create missed findings directory: %w", err)
-	}
-	// Pending syncs are shared across handles and restarts through a
-	// file in the store directory: a second handle must not treat a
-	// visible directory whose ancestor sync failed as initialized and
-	// acknowledge on the leaf sync alone.
-	pendingPath := filepath.Join(s.dir, ".dir-init-pending")
+	// Journal the initialization plan in the anchor (the highest
+	// existing ancestor) BEFORE creating any directory links, shared
+	// across handles and restarts: a second handle must not treat a
+	// visible directory whose ancestor syncs are still pending as
+	// initialized and acknowledge on the leaf sync alone, and a failed
+	// journal write leaves no created links to lose track of.
+	journalPath := filepath.Join(anchor, ".veriforge-missed-init-"+missedShortHash(s.dir)+".pending")
 	todo := append([]string{}, s.pendingDirSyncs...)
 	queued := make(map[string]bool, len(todo))
 	for _, dir := range todo {
 		queued[dir] = true
 	}
-	if pendingData, err := os.ReadFile(pendingPath); err == nil {
-		for _, dir := range strings.Split(strings.TrimSpace(string(pendingData)), "\n") {
+	if journalData, err := os.ReadFile(journalPath); err == nil {
+		for _, dir := range strings.Split(strings.TrimSpace(string(journalData)), "\n") {
 			if dir != "" && !queued[dir] {
 				todo = append(todo, dir)
 				queued[dir] = true
@@ -1531,13 +1539,16 @@ func (s *missedStore) createDirLocked() error {
 		}
 	}
 	if len(todo) > 0 {
-		if err := os.WriteFile(pendingPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(journalPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
 			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
 		}
-		if err := syncMissedDir(s.dir); err != nil {
+		if err := syncMissedDir(anchor); err != nil {
 			s.pendingDirSyncs = append([]string{}, todo...)
 			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
 		}
+	}
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return fmt.Errorf("create missed findings directory: %w", err)
 	}
 	for i, dir := range todo {
 		if err := syncMissedDir(dir); err != nil {
@@ -1547,10 +1558,10 @@ func (s *missedStore) createDirLocked() error {
 	}
 	s.pendingDirSyncs = nil
 	if len(todo) > 0 {
-		if err := os.Remove(pendingPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := os.Remove(journalPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("clear pending missed findings directory syncs: %w", err)
 		}
-		if err := syncMissedDir(s.dir); err != nil {
+		if err := syncMissedDir(anchor); err != nil {
 			return fmt.Errorf("clear pending missed findings directory syncs: %w", err)
 		}
 	}
@@ -2180,8 +2191,16 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 				updated.ExportCompleted = previous.ExportCompleted
 			}
 			// Sample the timestamp at commit time so concurrent
-			// adjudications cannot invert timestamp vs commit order.
+			// adjudications cannot invert timestamp vs commit order,
+			// and assign the next decision version under the same lock.
 			updated.UpdatedAt = s.clock().UTC()
+			var maxSeq uint64
+			for _, decision := range items {
+				if decision.Seq > maxSeq {
+					maxSeq = decision.Seq
+				}
+			}
+			updated.Seq = maxSeq + 1
 			items[decisionKey] = updated
 			if err := s.store.saveLocked(storeKey, items); err != nil {
 				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
@@ -2200,6 +2219,7 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		item.Status = req.Status
 		item.AdjudicatedBy = principal.ID
 		item.AdjudicatedAt = &updated.UpdatedAt
+		item.AdjudicatedSeq = updated.Seq
 		durable := true
 		exists := false
 		if updated.ExportedEntryID != "" && s.evalStore != nil {
@@ -2274,13 +2294,12 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			// readable to rebuild the entry.
 			entryExists := s.evalStore.Exists(persistedMarker)
 			sourceRecord, exists, snapshotErr := s.recorder.snapshot(persistedSourceJob)
-			if snapshotErr != nil && !entryExists {
-				log.Printf("veriforge platform: could not load export source recording for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(snapshotErr.Error()))
-				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-				return
-			}
 			if snapshotErr != nil {
-				log.Printf("veriforge platform: export source recording %s unreadable; verifying the stored entry instead: %s", sanitizeJobIDForLog(persistedSourceJob), sanitizeForLog(snapshotErr.Error()))
+				// An unreadable source is unusable, not fatal: with no
+				// entry the locked recovery below abandons the pending
+				// identity after rechecking, and with an entry the
+				// stored payload is verified instead.
+				log.Printf("veriforge platform: export source recording %s unreadable: %s", sanitizeJobIDForLog(persistedSourceJob), sanitizeForLog(snapshotErr.Error()))
 			}
 			_, commentPresent := missedRawComment(sourceRecord, item.ID)
 			sourceUsable := snapshotErr == nil && exists && commentPresent && missedRecordingRevision(sourceRecord) == missedRecordingRevision(record)
@@ -2316,51 +2335,10 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		outcome := "exported"
 		status := http.StatusCreated
 		responseEntryID := entry.ID
-		// A marker naming an existing entry recovers the export without a
-		// second write, including when a same-head re-review recorded the
-		// candidate under a new job: adjudications are PR-scoped, so the
-		// marker (and the entry identity persisted below before creation)
-		// survives the job change. The stored payload must be the
-		// evidence just approved; a confirmed entry holding different
-		// evidence is a conflict, and a candidate entry holding
-		// different evidence falls through to the locked adoption path.
-		if item.ExportedEntryID != "" && s.evalStore.Exists(item.ExportedEntryID) {
-			existing, getErr := s.evalStore.Get(item.ExportedEntryID)
-			if getErr == nil && !missedEntryEvidenceEqual(existing, entry) && existing.Status != eval.StatusCandidate {
-				writeError(w, http.StatusConflict, "missed_export_conflict", errMissedExportConflict.Error())
-				return
-			}
-			if getErr == nil && missedEntryEvidenceEqual(existing, entry) {
-				if err := s.store.Confirm(); err != nil {
-					log.Printf("veriforge platform: could not confirm missed marker durability for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
-					writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-					return
-				}
-				// The entry file may have been linked by an attempt whose
-				// dataset directory sync failed; sync it before reporting
-				// the export complete so a crash cannot lose the entry
-				// while the marker still claims it exists.
-				if err := s.evalStore.Confirm(); err != nil {
-					log.Printf("veriforge platform: could not confirm dataset durability for %s: %s", sanitizeForLog(item.ID), sanitizeForLog(err.Error()))
-					writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-					return
-				}
-				// Record durable completion so later reads keep the
-				// marker visible even if a future sync fails. Best
-				// effort: visibility still works through the sync
-				// check when this write cannot land.
-				_ = s.store.update(storeKey, func(items map[string]missedAdjudication) {
-					decisionKey := missedAdjudicationKey(item.ID, entryRevision)
-					if decision, ok := items[decisionKey]; ok && decision.ExportedEntryID == item.ExportedEntryID {
-						decision.ExportCompleted = true
-						items[decisionKey] = decision
-					}
-				})
-				setMissedNoStore(w)
-				writeJSON(w, http.StatusOK, map[string]string{"item_id": item.ID, "entry_id": item.ExportedEntryID, "status": "already_exported"})
-				return
-			}
-		}
+		// Already-exported recovery (including promotion of a candidate
+		// entry a webhook write created at the marker ID) goes through
+		// the locked path below, where the current decision and
+		// recording revision are rechecked before acknowledging.
 		rawComment, _ := missedRawComment(record, item.ID)
 		// Resolve any legacy entry before taking the store locks: the scan
 		// cost grows with historical admissions and must not hold the

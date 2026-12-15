@@ -1,6 +1,8 @@
 package eval
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -102,28 +104,30 @@ func (s *Store) Put(entry Entry) error {
 	if _, statErr := os.Stat(path); statErr == nil {
 		return fmt.Errorf("entry %s already exists", entry.ID)
 	}
-	// Record which directory links this write is about to create so
+	// Record which directory links this write is about to create, and
+	// the highest existing ancestor to journal the plan in, so
 	// initialization syncs only those parents (see ensureInitialized):
 	// pre-provisioned ancestors that are merely searchable are never
 	// opened for syncing.
 	var missing []string
+	anchor := s.dir
 	for dir := s.dir; ; dir = filepath.Dir(dir) {
 		if _, err := os.Stat(dir); err == nil {
+			anchor = dir
 			break
 		}
 		missing = append(missing, dir)
 		if filepath.Dir(dir) == dir {
+			anchor = dir
 			break
 		}
 	}
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
-		return fmt.Errorf("create dataset directory: %w", err)
-	}
-	// First-write initialization is retryable: until the created links'
-	// parents have been synced and the initialized marker written,
-	// every Put re-attempts the pending syncs instead of treating a
-	// visible but unsynced directory as established.
-	if err := s.ensureInitialized(missing); err != nil {
+	// First-write initialization is retryable and journaled before any
+	// directory link is created: until the created links' parents have
+	// been synced and the initialized marker written, every Put resumes
+	// the pending syncs instead of treating a visible but unsynced
+	// directory as established.
+	if err := s.ensureInitialized(missing, anchor); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(entry, "", "  ")
@@ -206,22 +210,26 @@ func (s *Store) initializedPath() string {
 	return filepath.Join(s.dir, ".store-initialized")
 }
 
-func (s *Store) pendingInitPath() string {
-	return filepath.Join(s.dir, ".store-init-pending")
+func (s *Store) initJournalPath(anchor string) string {
+	sum := sha256.Sum256([]byte(s.dir))
+	return filepath.Join(anchor, ".veriforge-store-init-"+hex.EncodeToString(sum[:])[:12]+".pending")
 }
 
-// ensureInitialized syncs the parents of the directory links this Put
-// created (missing), so a crash cannot lose a newly created dataset
-// directory after the write returned success. Only created links are
-// synced: pre-existing ancestors are never opened, so a dataset under
-// search-only ancestors keeps working. Pending syncs are recorded in a
-// file inside the dataset directory before they run, so a failed or
-// crashed attempt is resumed by the next write in any process instead
-// of being forgotten when the directories become visible.
-func (s *Store) ensureInitialized(missing []string) error {
+// ensureInitialized journals the initialization plan in the anchor (the
+// highest existing ancestor) BEFORE creating directory links, then
+// syncs the parents of the links it creates (missing), so a crash
+// cannot lose a newly created dataset directory after a write returned
+// success. Only created links are synced: pre-existing ancestors are
+// never opened, so a dataset under search-only ancestors keeps working.
+// A journal left by a concurrent or crashed writer takes precedence
+// over the initialized marker: its syncs always run to completion
+// before the marker is rewritten, so no writer can acknowledge while
+// another writer's created links are still unsynced.
+func (s *Store) ensureInitialized(missing []string, anchor string) error {
+	journalPath := s.initJournalPath(anchor)
 	_, initErr := os.Stat(s.initializedPath())
-	pendingData, pendingErr := os.ReadFile(s.pendingInitPath())
-	if initErr == nil && errors.Is(pendingErr, os.ErrNotExist) {
+	journalData, journalErr := os.ReadFile(journalPath)
+	if initErr == nil && errors.Is(journalErr, os.ErrNotExist) && len(missing) == 0 {
 		return nil
 	}
 	todo := []string{}
@@ -232,8 +240,8 @@ func (s *Store) ensureInitialized(missing []string) error {
 			todo = append(todo, dir)
 		}
 	}
-	if pendingErr == nil {
-		for _, dir := range strings.Split(strings.TrimSpace(string(pendingData)), "\n") {
+	if journalErr == nil {
+		for _, dir := range strings.Split(strings.TrimSpace(string(journalData)), "\n") {
 			if dir != "" {
 				queue(dir)
 			}
@@ -243,23 +251,31 @@ func (s *Store) ensureInitialized(missing []string) error {
 		queue(filepath.Dir(dir))
 	}
 	if len(todo) > 0 {
-		if err := os.WriteFile(s.pendingInitPath(), []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(journalPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
 			return fmt.Errorf("record pending dataset directory syncs: %w", err)
 		}
-		if err := s.syncDir(); err != nil {
+		if err := syncDirPath(anchor); err != nil {
 			return err
 		}
-		for _, parent := range todo {
-			if err := syncDirPath(parent); err != nil {
-				return err
-			}
+	}
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return fmt.Errorf("create dataset directory: %w", err)
+	}
+	for _, parent := range todo {
+		if err := syncDirPath(parent); err != nil {
+			return err
 		}
-		if err := os.Remove(s.pendingInitPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+	}
+	if len(todo) > 0 {
+		if err := os.Remove(journalPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("clear pending dataset directory syncs: %w", err)
 		}
-		if err := s.syncDir(); err != nil {
+		if err := syncDirPath(anchor); err != nil {
 			return err
 		}
+	}
+	if initErr == nil {
+		return nil
 	}
 	marker, err := os.OpenFile(s.initializedPath(), os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -318,6 +334,9 @@ func (s *Store) UpdateFunc(id string, mutate func(existing Entry) (updated Entry
 	}
 	if updated.ID != id {
 		return Entry{}, fmt.Errorf("dataset entry id %q does not match update target %q", updated.ID, id)
+	}
+	if err := updated.Validate(); err != nil {
+		return Entry{}, fmt.Errorf("validate entry %s: %w", updated.ID, err)
 	}
 	path, err := s.pathFor(id)
 	if err != nil {
