@@ -1000,6 +1000,14 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 			truncatedPaths[path] = true
 		}
 		warnings = append(warnings, trimWarningMessage("diff input"))
+		// Trimming can leave an excerpt with only blank lines; such an
+		// excerpt has no reviewable code and must not be planned or sent.
+		var dropped []string
+		contents, dropped = dropBlankTrimmedExcerpts(contents)
+		for _, path := range dropped {
+			truncatedPaths[path] = true
+			warnings = append(warnings, "omitted diff excerpt for "+path+" because truncation removed every source line")
+		}
 	}
 	if truncated {
 		warnings = append(warnings, "diff input was truncated to the review content limits")
@@ -1172,6 +1180,13 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 	if planTrimmed {
 		truncated = true
 		warnings = append(warnings, trimWarningMessage("pull request contents"))
+		// Trimming can leave an excerpt with only blank lines; drop it and
+		// keep the truncation mark and warning honest.
+		var dropped []string
+		contents, dropped = dropBlankTrimmedExcerpts(contents)
+		for _, path := range dropped {
+			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
+		}
 	}
 	paths = paths[:0]
 	for _, item := range contents {

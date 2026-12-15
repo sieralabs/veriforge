@@ -1735,3 +1735,99 @@ func TestChunkedAnalyzeRemapsFindingsAcrossUnicodeSeparators(t *testing.T) {
 		t.Fatalf("missing findings at lines %v; the boundary finding was dropped", expected)
 	}
 }
+
+// --- Regression: trimming keeps a fitting prefix, not half ---
+
+func TestTrimContentsToChunkedCapsKeepsFittingPrefix(t *testing.T) {
+	// 169 lines of exactly 10,000 runes plan 21 chunks: one over the chunk
+	// cap with the total well within the rune cap. Halving the file (the
+	// old behavior) kept only ~11 chunks' worth of lines; trimming to the
+	// maximal fitting prefix must keep a full 20 chunks' worth.
+	lines := make([]string, 169)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("L%04d %s", i, strings.Repeat("a", 9993))
+	}
+	contents := []ReviewContentItem{{Path: "big.txt", Content: strings.Join(lines, "\n") + "\n"}}
+	originalRunes := utf8.RuneCountInString(contents[0].Content)
+	if len(planJobChunks(contents)) != maxChunkedReviewChunks+1 {
+		t.Fatalf("fixture plans %d chunks; want exactly %d+1", len(planJobChunks(contents)), maxChunkedReviewChunks)
+	}
+	trimmed, trimmedPaths, changed := trimContentsToChunkedCaps(contents)
+	if !changed {
+		t.Fatal("over-plan contents were not trimmed")
+	}
+	if !contentsWithinChunkedCaps(trimmed) {
+		t.Fatal("trimmed contents violate the chunked caps")
+	}
+	plan := planJobChunks(trimmed)
+	if len(plan) != maxChunkedReviewChunks {
+		t.Fatalf("trimmed plan = %d chunks; want the maximal %d", len(plan), maxChunkedReviewChunks)
+	}
+	keptRunes := 0
+	for _, item := range trimmed {
+		keptRunes += utf8.RuneCountInString(item.Content)
+	}
+	if keptRunes*100 < originalRunes*85 {
+		t.Fatalf("trim kept %d of %d runes (%d%%); a fitting prefix keeps close to %d chunks' worth", keptRunes, originalRunes, keptRunes*100/originalRunes, maxChunkedReviewChunks)
+	}
+	if len(trimmedPaths) != 1 || !trimmedPaths["big.txt"] {
+		t.Fatalf("trimmed paths = %#v; must name the clipped file", trimmedPaths)
+	}
+}
+
+// --- Regression: blank excerpts are dropped after trimming ---
+
+func TestTrimmedBlankExcerptDroppedFromInput(t *testing.T) {
+	// File a.txt plans 19 chunks (153 lines of 10,000 runes). File b.txt is
+	// 100,000 blank lines followed by one content line: the combined plan
+	// exceeds the chunk cap, so the trim keeps a prefix of b.txt that is
+	// nothing but blank lines. Such an excerpt has no reviewable code: it
+	// must be dropped, the path marked truncated, and the truncation
+	// warning kept.
+	var builder strings.Builder
+	builder.WriteString("--- a/a.txt\n+++ b/a.txt\n@@ -0,0 +1,153 @@\n")
+	for i := 1; i <= 153; i++ {
+		builder.WriteString("+")
+		builder.WriteString(fmt.Sprintf("L%04d %s", i, strings.Repeat("a", 9993)))
+		builder.WriteString("\n")
+	}
+	builder.WriteString("--- a/b.txt\n+++ b/b.txt\n@@ -0,0 +1,100001 @@\n")
+	for i := 1; i <= 100000; i++ {
+		builder.WriteString("+\n")
+	}
+	builder.WriteString("+")
+	builder.WriteString(strings.Repeat("c", 9999))
+	builder.WriteString("\n")
+
+	input, err := inputFromDiff(builder.String(), "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !input.truncated {
+		t.Fatal("over-cap input was not marked truncated")
+	}
+	joined := strings.Join(input.warnings, "\n")
+	if !strings.Contains(joined, "omitted diff excerpt for b.txt because truncation removed every source line") {
+		t.Fatalf("blank-excerpt warning missing: %#v", input.warnings)
+	}
+	if !strings.Contains(joined, "chunked review limit") {
+		t.Fatalf("chunked-limit warning missing: %#v", input.warnings)
+	}
+	for _, item := range input.contents {
+		if item.Path == "b.txt" {
+			t.Fatal("blank trimmed excerpt was kept in the input")
+		}
+		if item.Path == "a.txt" && len(planJobChunks(input.contents)) > maxChunkedReviewChunks {
+			t.Fatal("remaining contents still plan more than the chunk cap")
+		}
+	}
+	found := false
+	for _, item := range input.contents {
+		if item.Path == "a.txt" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the reviewed file a.txt was lost")
+	}
+}

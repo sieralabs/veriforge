@@ -604,9 +604,15 @@ func contentsWithinChunkedCaps(contents []ReviewContentItem) bool {
 // trimContentsToChunkedCaps trims oversized review contents from the tail
 // until both chunked bounds hold: total runes within
 // maxChunkedReviewTotalContentChars and a chunk plan of at most
-// maxChunkedReviewChunks chunks. The last item is first clipped at a line
-// boundary; when clipping cannot shrink it further, trailing items are
-// dropped. Total rune volume strictly decreases every iteration, so the
+// maxChunkedReviewChunks chunks. When the total is over the cap the last
+// item is clipped at a line boundary to the remaining budget. When the
+// chunk plan is over the cap, the last item keeps its maximal prefix that
+// still satisfies both bounds (binary search over its line count, verified
+// against both caps, with a linear walk past the search result in case
+// replanning shifts a boundary); only when no non-empty prefix fits is the
+// item dropped. Trimming a fitting prefix instead of halving keeps close to
+// maxChunkedReviewChunks chunks' worth of reviewable code from an oversized
+// tail file. Total rune volume strictly decreases every iteration, so the
 // helper terminates and never returns contents that still violate either
 // bound (the empty set satisfies both). It reports the paths whose content
 // was clipped or dropped so callers can mark the input truncated.
@@ -625,28 +631,115 @@ func trimContentsToChunkedCaps(contents []ReviewContentItem) ([]ReviewContentIte
 			total += utf8.RuneCountInString(item.Content)
 		}
 		lastRunes := utf8.RuneCountInString(out[last].Content)
-		var clipped string
 		if total > maxChunkedReviewTotalContentChars {
 			remaining := maxChunkedReviewTotalContentChars - (total - lastRunes)
+			var clipped string
 			if remaining > 0 {
 				clipped = clipRunesAtLineBoundary(out[last].Content, remaining)
 			}
-		} else {
-			// Total is within the cap, so the chunk plan must be over
-			// maxChunkedReviewChunks. Shrink the last item, which can
-			// only reduce its segment count and therefore the plan
-			// length.
-			clipped = clipRunesAtLineBoundary(out[last].Content, lastRunes/2)
+			if clipped != "" && utf8.RuneCountInString(clipped) < lastRunes {
+				out[last].Content = clipped
+			} else {
+				out = out[:last]
+			}
+			trimmedPaths[path] = true
+			trimmed = true
+			continue
 		}
-		if clipped != "" && utf8.RuneCountInString(clipped) < lastRunes {
-			out[last].Content = clipped
-		} else {
+		// Total is within the cap, so the chunk plan must be over
+		// maxChunkedReviewChunks. Keep the maximal fitting prefix of the
+		// last item instead of halving it away. A prefix that holds only
+		// blank lines is kept here and dropped by the caller (which marks
+		// the path omitted), so the trim result stays within the caps
+		// either way.
+		prefix, ok := longestFittingTrailingPrefix(out)
+		if !ok {
 			out = out[:last]
+		} else {
+			out[last].Content = prefix
 		}
 		trimmedPaths[path] = true
 		trimmed = true
 	}
 	return out, trimmedPaths, trimmed
+}
+
+// longestFittingTrailingPrefix returns the maximal line-aligned prefix of
+// the last item's content that keeps the whole content list within both
+// chunked bounds. The caller guarantees the caps are currently violated, so
+// a non-empty result is always strictly shorter than the full content. The
+// caller also guarantees the total is within the rune cap, so the binding
+// constraint here is the chunk plan.
+func longestFittingTrailingPrefix(out []ReviewContentItem) (string, bool) {
+	last := len(out) - 1
+	content := out[last].Content
+	var lineEnds []int
+	for i := 0; i < len(content); i++ {
+		if content[i] == '\n' {
+			lineEnds = append(lineEnds, i+1)
+		}
+	}
+	if len(content) > 0 && content[len(content)-1] != '\n' {
+		lineEnds = append(lineEnds, len(content))
+	}
+	prefix := func(lines int) string {
+		if lines <= 0 {
+			return ""
+		}
+		return content[:lineEnds[lines-1]]
+	}
+	fits := func(lines int) bool {
+		candidate := append(out[:last:last], ReviewContentItem{Path: out[last].Path, Content: prefix(lines)})
+		return contentsWithinChunkedCaps(candidate)
+	}
+	lo, hi, best := 0, len(lineEnds), -1
+	for lo <= hi {
+		mid := (lo + hi) / 2
+		if fits(mid) {
+			best = mid
+			lo = mid + 1
+		} else {
+			hi = mid - 1
+		}
+	}
+	// Replanning can shift a boundary, so walk forward while a longer
+	// prefix still fits.
+	for best+1 <= len(lineEnds) && fits(best+1) {
+		best++
+	}
+	if best < 0 {
+		return "", false
+	}
+	return prefix(best), true
+}
+
+// excerptHasSourceLine reports whether the excerpt has at least one
+// non-blank line: a trimmed excerpt that carries only blank lines has no
+// reviewable code and must not be planned or sent to the model.
+func excerptHasSourceLine(content string) bool {
+	for _, line := range strings.Split(content, "\n") {
+		if strings.TrimSpace(line) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// dropBlankTrimmedExcerpts removes the excerpts that trimming left with no
+// non-blank line and returns their paths, so callers can mark them omitted
+// and truncated. Passages that were not touched by trimming keep the
+// behavior of the code that assembled them.
+func dropBlankTrimmedExcerpts(contents []ReviewContentItem) ([]ReviewContentItem, []string) {
+	dropped := []string{}
+	out := make([]ReviewContentItem, 0, len(contents))
+	for _, item := range contents {
+		if excerptHasSourceLine(item.Content) {
+			out = append(out, item)
+			continue
+		}
+		dropped = append(dropped, item.Path)
+	}
+	return out, dropped
 }
 
 // chunkCoverageFromSummary converts the aggregator's coverage summary into
