@@ -225,6 +225,11 @@ var (
 	missedFencePattern   = regexp.MustCompile("(?s)```.*?```")
 	missedInlinePattern  = regexp.MustCompile("`[^`\n]*`")
 	missedTokenPattern   = regexp.MustCompile(`[a-z0-9]+`)
+	// A line that is only a Markdown link (metadata badges such as
+	// "[View blast radius](url)") carries no issue text; a bracketed
+	// label followed by prose ("[Concurrency] Missing mutex ...")
+	// is issue text and must survive.
+	missedPureLinkPattern = regexp.MustCompile(`^\[[^\]]*\]\([^)]*\)$`)
 )
 
 var missedStopWords = map[string]bool{
@@ -320,7 +325,7 @@ func missedSummary(body string) string {
 	var fallback string
 	for _, line := range strings.Split(body, "\n") {
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "<!--") || strings.HasPrefix(trimmed, "[") || strings.Contains(trimmed, "<picture") {
+		if trimmed == "" || strings.HasPrefix(trimmed, "<!--") || missedPureLinkPattern.MatchString(trimmed) || strings.Contains(trimmed, "<picture") {
 			continue
 		}
 		text := missedHTMLTagPattern.ReplaceAllString(trimmed, " ")
@@ -1249,6 +1254,26 @@ func (s *missedStore) publishShardLocked(key string, shard int, shardItems map[s
 		}
 		if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
 			log.Printf("veriforge platform: could not remove previous missed shard generation file: %s", sanitizeForLog(err.Error()))
+		}
+	}
+	// A generation whose manifest sync failed kept its predecessor
+	// chunks for rollback; the retry above only named the immediately
+	// previous manifest, so sweep every chunk file of this shard that
+	// the now-durable manifest does not reference.
+	if entries, err := os.ReadDir(s.dir); err != nil {
+		log.Printf("veriforge platform: could not list missed shard generations for cleanup: %s", sanitizeForLog(err.Error()))
+	} else {
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.IsDir() || !strings.HasPrefix(name, shardKey+"-gen") || !strings.HasSuffix(name, ".json") {
+				continue
+			}
+			if current[strings.TrimSuffix(name, ".json")] {
+				continue
+			}
+			if err := os.Remove(filepath.Join(s.dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				log.Printf("veriforge platform: could not remove unreferenced missed shard generation file: %s", sanitizeForLog(err.Error()))
+			}
 		}
 	}
 	return true, nil

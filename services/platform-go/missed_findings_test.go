@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -207,6 +208,14 @@ func TestMissedSummarySkipsMarkupLines(t *testing.T) {
 	multiLineComment := "<!--\nAutomated review generated this message for reviewers\n-->\n**Real defect title here now**\ndetail"
 	if got := missedSummary(multiLineComment); got != "Real defect title here now" {
 		t.Fatalf("multi-line comment summary = %q", got)
+	}
+	bracketed := "[Concurrency] Missing mutex around cache update"
+	if got := missedSummary(bracketed); got != bracketed {
+		t.Fatalf("bracketed label summary = %q", got)
+	}
+	linkOnly := "[View Security blast radius](https://example.com/runs/1)\n**Restore the token warning before the commands.**"
+	if got := missedSummary(linkOnly); got != "Restore the token warning before the commands." {
+		t.Fatalf("link-only line summary = %q", got)
 	}
 }
 
@@ -1471,6 +1480,45 @@ func TestMissedStoreOverflowShardKeepsAccepting(t *testing.T) {
 	}
 	if len(loaded) != 7000 {
 		t.Fatalf("loaded %d decisions after shard overflow, want 7000", len(loaded))
+	}
+}
+
+func TestMissedStoreReclaimsSupersededShardGenerations(t *testing.T) {
+	store, err := newMissedStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := 58
+	key := missedStoreKey("org/repo", &pr, "open-0123456789abcdef01234567")
+	item := missedAdjudication{ItemID: "coderabbit-1", Status: missedStatusConfirmed, UpdatedBy: "owner-1", UpdatedAt: time.Now().UTC()}
+	if err := store.update(key, func(loaded map[string]missedAdjudication) { loaded[item.ItemID] = item }); err != nil {
+		t.Fatal(err)
+	}
+	// Plant a full generation left behind when a later manifest sync
+	// failed: the retry publish names only the immediately previous
+	// generation, so the successful write must sweep this leftover.
+	shardKey := missedShardKey(key, missedShardFor(item.ItemID))
+	leftoverPath, err := store.path(shardKey + "-gen0-chunk0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(leftoverPath, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	updated := item
+	updated.Status = missedStatusFalsePositive
+	if err := store.update(key, func(loaded map[string]missedAdjudication) { loaded[item.ItemID] = updated }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(leftoverPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("superseded generation chunk remains after successful publish: stat err = %v", err)
+	}
+	loaded, err := store.load(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded[item.ItemID]; got.Status != missedStatusFalsePositive {
+		t.Fatalf("loaded status = %q after reclaim publish", got.Status)
 	}
 }
 
