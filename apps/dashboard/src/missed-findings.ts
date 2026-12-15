@@ -350,13 +350,26 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   const active = rootEl.ownerDocument?.activeElement
   let focusItemId = ''
   let focusLabel = ''
-  if (active instanceof HTMLButtonElement && rootEl.contains(active)) {
-    const article = active.closest('article') as HTMLElement | null
-    focusItemId = article?.dataset.itemId ?? ''
-    focusLabel = active.textContent ?? ''
+  let focusHref = ''
+  let focusHeading = false
+  if (active !== null && rootEl.contains(active)) {
+    if (active instanceof HTMLButtonElement) {
+      const article = active.closest('article') as HTMLElement | null
+      focusItemId = article?.dataset.itemId ?? ''
+      focusLabel = active.textContent ?? ''
+    } else if (active instanceof HTMLAnchorElement) {
+      focusHref = active.getAttribute('href') ?? ''
+    } else if (active instanceof HTMLHeadingElement && active.textContent === 'Findings') {
+      focusHeading = true
+    }
   }
   rootEl.replaceChildren(summary, list)
-  if (focusItemId && focusLabel) {
+  if (focusHref) {
+    const link = Array.from(rootEl.querySelectorAll('a')).find((anchor) => anchor.getAttribute('href') === focusHref)
+    if (link) link.focus()
+  } else if (focusHeading) {
+    listHeading.focus()
+  } else if (focusItemId && focusLabel) {
     const target = Array.from(rootEl.querySelectorAll('article')).find(
       (article) => (article as HTMLElement).dataset.itemId === focusItemId,
     )

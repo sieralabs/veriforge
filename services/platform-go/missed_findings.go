@@ -90,7 +90,7 @@ type missedItem struct {
 	VeriforgeFinding  *ReviewFinding       `json:"veriforge_finding,omitempty"`
 	CodeRabbitComment *missedCodeRabbitRef `json:"coderabbit_comment,omitempty"`
 	ExportedEntryID   string               `json:"exported_entry_id,omitempty"`
-	ExportEligible    bool                 `json:"export_eligible,omitempty"`
+	ExportEligible    bool                 `json:"export_eligible"`
 	ExportReason      string               `json:"export_reason,omitempty"`
 	AdjudicatedBy     string               `json:"adjudicated_by,omitempty"`
 	AdjudicatedAt     *time.Time           `json:"adjudicated_at,omitempty"`
@@ -127,9 +127,16 @@ func normalizeMissedPath(value string) string {
 // exactly, so src/auth.go never matches vendor/src/auth.go. A bare file
 // name from either reviewer resolves against the other side's recorded
 // paths and matches only when it identifies exactly one of them.
-func missedFilesMatch(findingPaths, commentPaths, recordedPaths []string, findingPath, commentPath string) bool {
+func missedFilesMatch(findingPaths, commentPaths, recordedPaths []string, aliasKeys map[string]bool, findingRaw, commentRaw, findingPath, commentPath string) bool {
 	if findingPath == "" || commentPath == "" {
 		return false
+	}
+	// Distinct recorded files can alias to one normalized key (for
+	// example src\\main.go and src/main.go). Under an ambiguous key
+	// only the exact raw spelling identifies a file; normalization
+	// must not merge the two recorded files into one match.
+	if aliasKeys[findingPath] || aliasKeys[commentPath] {
+		return findingRaw == commentRaw
 	}
 	if findingPath == commentPath {
 		if strings.Contains(findingPath, "/") {
@@ -349,7 +356,25 @@ type missedPair struct {
 // current head already reported. Within each group pairs are consumed in
 // descending similarity order (then nearest line, then input order), so the
 // assignment is fully deterministic.
-func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComment, headSHA string, recordedPaths []string) []missedPair {
+func missedAliasKeys(recordedRawPaths []string) map[string]bool {
+	groups := make(map[string]map[string]bool)
+	for _, raw := range recordedRawPaths {
+		key := normalizeMissedPath(raw)
+		if groups[key] == nil {
+			groups[key] = make(map[string]bool)
+		}
+		groups[key][raw] = true
+	}
+	aliasKeys := make(map[string]bool)
+	for key, spellings := range groups {
+		if len(spellings) > 1 {
+			aliasKeys[key] = true
+		}
+	}
+	return aliasKeys
+}
+
+func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComment, headSHA string, recordedPaths, recordedRawPaths []string) []missedPair {
 	findingTokens := make([]map[string]bool, len(findings))
 	for i, finding := range findings {
 		findingTokens[i] = missedTokens(finding.Title + " " + finding.Evidence)
@@ -366,11 +391,12 @@ func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComm
 	for i, comment := range comments {
 		commentPaths[i] = normalizeMissedPath(comment.Path)
 	}
+	aliasKeys := missedAliasKeys(recordedRawPaths)
 	var pairs []missedPair
 	for fi := range findings {
 		findingPath := findingPaths[fi]
 		for ci, comment := range comments {
-			if !missedFilesMatch(findingPaths, commentPaths, recordedPaths, findingPath, commentPaths[ci]) {
+			if !missedFilesMatch(findingPaths, commentPaths, recordedPaths, aliasKeys, findings[fi].File, comment.Path, findingPath, commentPaths[ci]) {
 				continue
 			}
 			lineDelta := -1
@@ -479,15 +505,106 @@ func missedComparisonComplete(record openReviewRecording) bool {
 	return missedFindingsIntact(record)
 }
 
+// missedPathCouldCover reports whether an ambiguous finding path could
+// still describe the candidate's file: normalized equality under an
+// alias ambiguity, or a bare finding name suffix-matching the candidate.
+func missedPathCouldCover(findingPath, commentPath string) bool {
+	if findingPath == commentPath {
+		return true
+	}
+	return !strings.Contains(findingPath, "/") && strings.HasSuffix(commentPath, "/"+findingPath)
+}
+
+// missedCoverage reports whether any recorded finding covers the
+// candidate comment, and whether an ambiguous finding path could cover
+// it. Eligibility is per candidate, not the one-to-one assignment: a
+// duplicate comment loses its finding to the first comment yet is still
+// covered by that finding. Basenames resolve against the full eligible
+// comment set, exactly as the comparison did.
+func missedCoverage(record openReviewRecording, raw openComparatorComment, itemID string) (covered, ambiguous bool) {
+	coveringFindings := gitNumberedFindings(record.Findings, record.Contents)
+	eligibleComments := make([]openComparatorComment, 0, len(record.ComparatorComments))
+	targetIndex := -1
+	for _, candidate := range record.ComparatorComments {
+		if strings.TrimSpace(candidate.Path) == "" || strings.EqualFold(candidate.Side, "LEFT") {
+			continue
+		}
+		if missedCodeRabbitItemID(candidate) == itemID {
+			targetIndex = len(eligibleComments)
+		}
+		eligibleComments = append(eligibleComments, candidate)
+	}
+	if targetIndex < 0 {
+		eligibleComments = []openComparatorComment{raw}
+		targetIndex = 0
+	}
+	target := eligibleComments[targetIndex]
+	findingPaths := make([]string, len(coveringFindings))
+	for i, finding := range coveringFindings {
+		findingPaths[i] = normalizeMissedPath(finding.File)
+	}
+	commentPaths := make([]string, len(eligibleComments))
+	for i, candidate := range eligibleComments {
+		commentPaths[i] = normalizeMissedPath(candidate.Path)
+	}
+	recordedPaths := make([]string, 0, len(record.Contents))
+	recordedRawPaths := make([]string, 0, len(record.Contents))
+	for _, content := range record.Contents {
+		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
+		recordedRawPaths = append(recordedRawPaths, content.Path)
+	}
+	aliasKeys := missedAliasKeys(recordedRawPaths)
+	targetTokens := missedTokens(target.Body)
+	for fi, finding := range coveringFindings {
+		fileMatches := missedFilesMatch(findingPaths, commentPaths, recordedPaths, aliasKeys, finding.File, target.Path, findingPaths[fi], commentPaths[targetIndex])
+		if !fileMatches && !missedPathCouldCover(findingPaths[fi], commentPaths[targetIndex]) {
+			continue
+		}
+		lineDelta := -1
+		if finding.Line > 0 && target.Line > 0 {
+			lineDelta = finding.Line - target.Line
+			if lineDelta < 0 {
+				lineDelta = -lineDelta
+			}
+			if lineDelta > missedLineTolerance {
+				continue
+			}
+		}
+		findingTokens := missedTokens(finding.Title + " " + finding.Evidence)
+		eligible := false
+		if len(findingTokens) == 0 || len(targetTokens) == 0 {
+			eligible = lineDelta == 0
+		} else {
+			eligible = missedSimilarity(findingTokens, targetTokens) >= missedSimilarityThreshold
+		}
+		if !eligible {
+			continue
+		}
+		if fileMatches {
+			covered = true
+		} else {
+			ambiguous = true
+		}
+	}
+	return covered, ambiguous
+}
+
 // missedExportBlockReason reports why a candidate cannot be exported
 // from this recording, or "" when it can. It mirrors the buildExportEntry
 // gates that are knowable from the recording alone.
-func missedExportBlockReason(record openReviewRecording, comment openComparatorComment) string {
+func missedExportBlockReason(record openReviewRecording, comment openComparatorComment, itemID string) string {
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return "Model review did not complete"
 	}
 	if !missedFindingsIntact(record) {
 		return "Recorded findings are incomplete"
+	}
+	covered, ambiguous := missedCoverage(record, comment, itemID)
+	if covered {
+		return "Already reported by the recorded review"
+	}
+	if ambiguous {
+		return "A finding with an ambiguous path may cover this candidate"
 	}
 	if comment.CommitSHA == "" || record.CommitSHA == "" || comment.CommitSHA != record.CommitSHA {
 		return "Posted on a different head"
@@ -514,10 +631,12 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 		comments = append(comments, comment)
 	}
 	recordedPaths := make([]string, 0, len(record.Contents))
+	recordedRawPaths := make([]string, 0, len(record.Contents))
 	for _, content := range record.Contents {
 		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
+		recordedRawPaths = append(recordedRawPaths, content.Path)
 	}
-	pairs := matchMissedFindings(findings, comments, record.CommitSHA, recordedPaths)
+	pairs := matchMissedFindings(findings, comments, record.CommitSHA, recordedPaths, recordedRawPaths)
 	matchedFinding := make(map[int]missedPair)
 	matchedComment := make(map[int]missedPair)
 	for _, pair := range pairs {
@@ -583,7 +702,7 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 				item.AdjudicatedAt = &at
 			}
 		}
-		item.ExportReason = missedExportBlockReason(record, comment)
+		item.ExportReason = missedExportBlockReason(record, comment, item.ID)
 		item.ExportEligible = item.ExportReason == ""
 		comparison.Items = append(comparison.Items, item)
 		comparison.Counts.CodeRabbitOnly++
@@ -792,27 +911,19 @@ func syncMissedDir(parent string) error {
 }
 
 func (s *missedStore) saveLocked(key string, items map[string]missedAdjudication) error {
-	var created []string
-	for dir := s.dir; ; dir = filepath.Dir(dir) {
-		if _, err := os.Stat(dir); err == nil {
-			break
-		}
-		created = append(created, dir)
-		if parent := filepath.Dir(dir); parent == dir {
-			break
-		}
-	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create missed findings directory: %w", err)
 	}
-	if len(created) == 0 {
-		created = []string{s.dir}
-	}
-	// Sync each created directory's parent (and, on retries where the
-	// directory already exists, the store directory's parent) so the
-	// directory entry itself is durable, not only its contents.
-	for _, dir := range created {
-		if err := syncMissedDir(filepath.Dir(dir)); err != nil {
+	// Sync every ancestor directory entry on every save, not only when
+	// this call creates the directory: a failed sync on the creating
+	// call must be retried by the next save instead of being treated as
+	// durable merely because the directory is now visible.
+	for dir := s.dir; ; dir = filepath.Dir(dir) {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		if err := syncMissedDir(parent); err != nil {
 			return fmt.Errorf("sync missed findings parent directory: %w", err)
 		}
 	}
@@ -1634,67 +1745,15 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	// A duplicate comment can lose the one-to-one assignment to an earlier
 	// comment for the same defect and surface as a candidate even though
 	// the review reported it. Such a candidate stays visible for triage
-	// but cannot certify a false negative.
-	coveringFindings := gitNumberedFindings(record.Findings, record.Contents)
-	// Resolve basenames against the full eligible comment set, exactly as
-	// the comparison did, so an ambiguous basename cannot become a unique
-	// match merely because export replays one comment.
-	eligibleComments := make([]openComparatorComment, 0, len(record.ComparatorComments))
-	targetIndex := -1
-	for _, candidate := range record.ComparatorComments {
-		if strings.TrimSpace(candidate.Path) == "" || strings.EqualFold(candidate.Side, "LEFT") {
-			continue
-		}
-		if missedCodeRabbitItemID(candidate) == item.ID {
-			targetIndex = len(eligibleComments)
-		}
-		eligibleComments = append(eligibleComments, candidate)
+	// but cannot certify a false negative. An ambiguous finding path
+	// that could cover the candidate also blocks certification, because
+	// the entry would assert that no recorded finding covers it.
+	covered, ambiguous := missedCoverage(record, raw, item.ID)
+	if covered {
+		return eval.Entry{}, errors.New("missed candidate is already covered by the recorded review")
 	}
-	if targetIndex < 0 {
-		eligibleComments = []openComparatorComment{raw}
-		targetIndex = 0
-	}
-	// Eligibility is per candidate, not the one-to-one assignment: a
-	// duplicate comment loses its finding to the first comment yet is
-	// still covered by that finding.
-	target := eligibleComments[targetIndex]
-	findingPaths := make([]string, len(coveringFindings))
-	for i, finding := range coveringFindings {
-		findingPaths[i] = normalizeMissedPath(finding.File)
-	}
-	commentPaths := make([]string, len(eligibleComments))
-	for i, candidate := range eligibleComments {
-		commentPaths[i] = normalizeMissedPath(candidate.Path)
-	}
-	targetTokens := missedTokens(target.Body)
-	recordedPaths := make([]string, 0, len(record.Contents))
-	for _, content := range record.Contents {
-		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
-	}
-	for fi, finding := range coveringFindings {
-		if !missedFilesMatch(findingPaths, commentPaths, recordedPaths, findingPaths[fi], commentPaths[targetIndex]) {
-			continue
-		}
-		lineDelta := -1
-		if finding.Line > 0 && target.Line > 0 {
-			lineDelta = finding.Line - target.Line
-			if lineDelta < 0 {
-				lineDelta = -lineDelta
-			}
-			if lineDelta > missedLineTolerance {
-				continue
-			}
-		}
-		findingTokens := missedTokens(finding.Title + " " + finding.Evidence)
-		if len(findingTokens) == 0 || len(targetTokens) == 0 {
-			if lineDelta == 0 {
-				return eval.Entry{}, errors.New("missed candidate is already covered by the recorded review")
-			}
-			continue
-		}
-		if missedSimilarity(findingTokens, targetTokens) >= missedSimilarityThreshold {
-			return eval.Entry{}, errors.New("missed candidate is already covered by the recorded review")
-		}
+	if ambiguous {
+		return eval.Entry{}, errors.New("missed candidate may be covered by a finding with an ambiguous path")
 	}
 	language, ok := eval.LanguageFromPath(raw.Path)
 	if !ok {

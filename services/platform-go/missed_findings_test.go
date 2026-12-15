@@ -489,8 +489,11 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if !found || vendorCandidate.Classification != missedCodeRabbitOnly {
 		t.Fatalf("ambiguous vendor candidate = %#v found=%v, want a coderabbit_only candidate", vendorCandidate, found)
 	}
-	if _, err := svc.buildExportEntry(ambiguous, vendorCandidate, "owner-1"); err != nil {
-		t.Fatalf("ambiguous basename export err = %v, want no covered rejection because the basename is ambiguous in the full set", err)
+	if _, err := svc.buildExportEntry(ambiguous, vendorCandidate, "owner-1"); err == nil || !strings.Contains(err.Error(), "ambiguous path") {
+		t.Fatalf("ambiguous basename export err = %v, want rejection because an ambiguous finding path may cover the candidate", err)
+	}
+	if vendorCandidate.ExportEligible || vendorCandidate.ExportReason != "A finding with an ambiguous path may cover this candidate" {
+		t.Fatalf("ambiguous candidate advertised as exportable: %#v", vendorCandidate)
 	}
 }
 
@@ -1276,8 +1279,35 @@ func TestMissedExportEligibilityReasons(t *testing.T) {
 	if !found || skippedItem.ExportEligible || !strings.Contains(skippedItem.ExportReason, "Model review did not complete") {
 		t.Fatalf("skipped-model eligibility = %#v found=%v", skippedItem, found)
 	}
+	encoded, err := json.Marshal(skippedItem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"export_eligible":false`) {
+		t.Fatalf("ineligible candidate does not serialize export_eligible false: %s", encoded)
+	}
 	reviewedItem, found := findMissedItem(makeComparison("reviewed"), "coderabbit-88")
 	if !found || !reviewedItem.ExportEligible || reviewedItem.ExportReason != "" {
 		t.Fatalf("reviewed eligibility = %#v found=%v", reviewedItem, found)
+	}
+}
+
+func TestMissedMatchingPathAliasesStayDistinct(t *testing.T) {
+	pr := 58
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Repository: "org/repo",
+		PullRequest: &pr, CommitSHA: strings.Repeat("a", 40),
+		Contents: []ReviewContentItem{
+			{Path: "src\\main.go", Content: "package main\n"},
+			{Path: "src/main.go", Content: "package main\n"},
+		},
+		ComparatorComments: []openComparatorComment{
+			{ID: 71, Author: codeRabbitAuthor, Path: "src/main.go", Line: 10, Body: "The error return value is unchecked and ignored here"},
+		},
+	}
+	findings := []ReviewFinding{{Severity: "high", File: "src\\main.go", Line: 10, Title: "unchecked error return value ignored", Validated: true}}
+	comparison := buildMissedComparison(record, findings, nil, time.Now().UTC())
+	if missedClassifications(comparison)[missedMatched] != 0 {
+		t.Fatalf("aliased paths merged distinct recorded files: %#v", comparison.Items)
 	}
 }
