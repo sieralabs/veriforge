@@ -355,8 +355,9 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   else items.append(el('p', 'No findings were recorded for this comparison.', 'muted'))
   list.append(items)
   const active = rootEl.ownerDocument?.activeElement
-  let focusItemId = state.focusRestore?.itemId ?? ''
-  let focusLabel = state.focusRestore?.label ?? ''
+  const savedFocus = state.focusRestore
+  let focusItemId = savedFocus?.itemId ?? ''
+  let focusLabel = savedFocus?.label ?? ''
   state.focusRestore = undefined
   let focusHref = ''
   let focusHeading = false
@@ -382,13 +383,25 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
       (article) => (article as HTMLElement).dataset.itemId === focusItemId,
     )
     let restored = false
+    let pendingTarget = false
     target?.querySelectorAll('button').forEach((button) => {
-      if (!restored && button.textContent === focusLabel && !button.disabled) {
-        button.focus()
-        restored = true
+      if (button.textContent !== focusLabel) return
+      if (!button.disabled) {
+        if (!restored) {
+          button.focus()
+          restored = true
+        }
+      } else if (Array.from(state.pendingActions).some((key) => key.endsWith(`:${focusItemId}`))) {
+        // The action is still pending: keep the saved target so the
+        // settled paint can restore it to the re-enabled button.
+        pendingTarget = true
       }
     })
-    if (!restored) listHeading.focus()
+    if (pendingTarget) {
+      state.focusRestore = savedFocus
+    } else if (!restored) {
+      listHeading.focus()
+    }
   }
 }
 

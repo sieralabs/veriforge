@@ -204,6 +204,10 @@ func TestMissedSummarySkipsMarkupLines(t *testing.T) {
 	if got := missedSummary(""); got != "" {
 		t.Fatalf("empty summary = %q", got)
 	}
+	multiLineComment := "<!--\nAutomated review generated this message for reviewers\n-->\n**Real defect title here now**\ndetail"
+	if got := missedSummary(multiLineComment); got != "Real defect title here now" {
+		t.Fatalf("multi-line comment summary = %q", got)
+	}
 }
 
 func TestMissedBuildExcludesLeftSideAndPathlessComments(t *testing.T) {

@@ -315,6 +315,8 @@ func missedVeriforgeItemID(finding ReviewFinding) string {
 // substantive line, tags are stripped, whitespace is collapsed, and the
 // result is truncated on a rune boundary.
 func missedSummary(body string) string {
+	body = missedHTMLCommentPattern.ReplaceAllString(body, " ")
+	body = missedHTMLCommentTailPattern.ReplaceAllString(body, " ")
 	var fallback string
 	for _, line := range strings.Split(body, "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -1143,10 +1145,11 @@ func missedShardChunkGroups(measureKey string, shardItems map[string]missedAdjud
 }
 
 // publishShardLocked commits one shard as a new manifest generation.
-// The boolean reports whether the generation was committed: failures
-// before the manifest rename are returned as errors, while sync and
-// cleanup failures after publication are logged and swallowed because
-// the committed generation is already readable.
+// The boolean reports whether the generation is readable: failures
+// before the manifest rename return an error, a failed directory sync
+// after publication also returns an error (the prior generation stays
+// in place and callers must not acknowledge yet), and cleanup failures
+// after publication are logged and swallowed.
 func (s *missedStore) publishShardLocked(key string, shard int, shardItems map[string]missedAdjudication) (bool, error) {
 	shardKey := missedShardKey(key, shard)
 	manifestKey := shardKey + "-manifest"
@@ -1218,13 +1221,18 @@ func (s *missedStore) publishShardLocked(key string, shard int, shardItems map[s
 	}
 	if err := writeBody(manifestKey, manifestBody); err != nil {
 		// The rename may have landed before a sync failed. If this
-		// generation is now the readable manifest, the shard is
-		// committed and the error is post-publication only.
-		if current, exists, readErr := s.readShardManifest(shardKey); readErr == nil && exists && current.Generation == generation {
-			log.Printf("veriforge platform: post-publication manifest sync failed for missed shard: %s", sanitizeForLog(err.Error()))
-		} else {
+		// generation is now the readable manifest, retry the sync
+		// below before treating the shard as durable.
+		if current, exists, readErr := s.readShardManifest(shardKey); !(readErr == nil && exists && current.Generation == generation) {
 			return false, err
 		}
+	}
+	// The manifest rename is durable only after this sync. Until it
+	// succeeds the previous generation stays in place and callers must
+	// not acknowledge the decision; a retry re-syncs (or republishes)
+	// before acknowledging.
+	if err := syncMissedDir(s.dir); err != nil {
+		return true, fmt.Errorf("sync missed findings directory: %w", err)
 	}
 	current := make(map[string]bool, len(fileKeys))
 	for _, fileKey := range fileKeys {
