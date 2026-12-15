@@ -655,6 +655,22 @@ func TestMissedExportEntryGates(t *testing.T) {
 	if _, err := svc.buildExportEntry(unconverted, mustMissedItem(t, unconverted, "coderabbit-44"), "owner-1"); err == nil || !strings.Contains(err.Error(), "ambiguous path") {
 		t.Fatalf("unconverted ambiguous export err = %v, want rejection because the finding may cover the candidate", err)
 	}
+	// An unmappable finding whose path only possibly matches (never
+	// definitely covers) must still signal ambiguity, exactly like
+	// the normal possible-match path: possible coverage blocks the
+	// export gate.
+	unmappableAmbiguous := baseRecord()
+	unmappableAmbiguous.Findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 0, Title: "unchecked error ignored", Validated: true, lineUnmappable: true}}
+	unmappableAmbiguous.Contents = []ReviewContentItem{
+		{Path: "src/main.go", Content: "package main\n\nfunc main() {}\n"},
+		{Path: "vendor/main.go", Content: "package main\n\nfunc main() {}\n"},
+	}
+	unmappableAmbiguous.ComparatorComments = []openComparatorComment{
+		{ID: 46, Author: codeRabbitAuthor, Path: "vendor/main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+	}
+	if _, err := svc.buildExportEntry(unmappableAmbiguous, mustMissedItem(t, unmappableAmbiguous, "coderabbit-46"), "owner-1"); err == nil || !strings.Contains(err.Error(), "ambiguous path") {
+		t.Fatalf("unmappable possible-match export err = %v, want rejection because the finding may cover the candidate", err)
+	}
 }
 
 func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
@@ -1853,6 +1869,40 @@ func TestMissedTokensKeepProseAfterFencedCommentOpener(t *testing.T) {
 	}
 	if got := stripMissedHTMLComments(body); !strings.Contains(got, "unchecked error return value ignored here") {
 		t.Fatalf("stripped text lost prose after the fence: %q", got)
+	}
+}
+
+func TestMissedTokensTildeAfterCodeSpanIsNotFence(t *testing.T) {
+	// Tildes immediately after an inline code span sit mid-line, not
+	// at a fence position: the HTML comment on the next line must
+	// still be stripped instead of copied verbatim under a fence.
+	body := "`code`~~~\n<!-- credential leaked words -->\nunchecked error return value ignored here\n"
+	if got := stripMissedHTMLComments(body); strings.Contains(got, "credential") {
+		t.Fatalf("stripped text kept hidden comment under a mid-line tilde run: %q", got)
+	}
+	tokens := missedTokens(body)
+	if tokens["credential"] || tokens["leaked"] {
+		t.Fatalf("tokens %v leaked words from the hidden comment", tokens)
+	}
+	for _, want := range []string{"unchecked", "error", "return", "value", "ignored"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q from prose after the span", tokens, want)
+		}
+	}
+}
+
+func TestMissedTokensTildeInsideBacktickFenceKeepsProse(t *testing.T) {
+	// A tilde-only line inside a backtick fence is fence content, not
+	// a new fence: prose after the closing backticks must survive.
+	body := "Intro\n```\n~~~\ncredential leaked words\n```\nunchecked error return value ignored here\n"
+	tokens := missedTokens(body)
+	if tokens["credential"] || tokens["leaked"] {
+		t.Fatalf("tokens %v leaked words from inside the backtick fence", tokens)
+	}
+	for _, want := range []string{"unchecked", "error", "return", "value", "ignored"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q from prose after the closing fence", tokens, want)
+		}
 	}
 }
 

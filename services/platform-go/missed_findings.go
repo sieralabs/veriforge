@@ -313,9 +313,20 @@ func removeMissedCodeSpans(text string) string {
 // (at most three leading spaces) and returns its span through the
 // closing line. The closing fence must use the same character with at
 // least the opening run length and nothing else on its line. An
-// unclosed fence extends to the end of the text.
-func missedTildeFenceAt(text string) (int, int, bool) {
-	for lineStart := 0; lineStart <= len(text); {
+// unclosed fence extends to the end of the text. When firstLineStart
+// is false the text begins mid-line (a span was just consumed), so
+// the first physical line is skipped: tildes right after an inline
+// code span are not a fence.
+func missedTildeFenceAt(text string, firstLineStart bool) (int, int, bool) {
+	lineStart := 0
+	if !firstLineStart {
+		nl := strings.IndexByte(text, '\n')
+		if nl < 0 {
+			return 0, 0, false
+		}
+		lineStart = nl + 1
+	}
+	for lineStart <= len(text) {
 		j := lineStart
 		spaces := 0
 		for j < len(text) && text[j] == ' ' && spaces < 4 {
@@ -374,26 +385,97 @@ func missedFenceClose(text string, runStart int, ch byte, n int) (int, bool) {
 	return len(text), true
 }
 
-// removeMissedTildeFences blanks tilde-fenced blocks so their words
-// contribute no tokens.
-func removeMissedTildeFences(text string) string {
+// removeMissedFences blanks fenced blocks (backtick or tilde) so
+// their words contribute no tokens. Both styles are recognized in
+// one line pass: once a fence opens, only a matching closer of the
+// same character ends it, so a tilde line inside a backtick fence
+// (or vice versa) cannot consume the prose after the real closer.
+func removeMissedFences(text string) string {
 	var out strings.Builder
-	for {
-		start, end, ok := missedTildeFenceAt(text)
-		if !ok {
-			out.WriteString(text)
-			break
+	inFence := false
+	var fenceCh byte
+	fenceRun := 0
+	for len(text) > 0 {
+		line := text
+		rest := ""
+		if nl := strings.IndexByte(text, '\n'); nl >= 0 {
+			line, rest = text[:nl+1], text[nl+1:]
 		}
-		out.WriteString(text[:start])
-		out.WriteString(" ")
-		text = text[end:]
+		content := strings.TrimSuffix(line, "\n")
+		switch {
+		case inFence:
+			out.WriteByte(' ')
+			if missedFenceCloseLine(content, fenceCh, fenceRun) {
+				inFence = false
+			}
+		default:
+			if ch, run, ok := missedFenceOpenLine(content); ok {
+				inFence, fenceCh, fenceRun = true, ch, run
+				out.WriteByte(' ')
+			} else {
+				out.WriteString(line)
+			}
+		}
+		text = rest
 	}
 	return out.String()
+}
+
+// missedFenceOpenLine reports whether a line opens a code fence: at
+// most three leading spaces, then a run of at least three backticks
+// or tildes.
+func missedFenceOpenLine(line string) (byte, int, bool) {
+	spaces := 0
+	for spaces < len(line) && line[spaces] == ' ' && spaces < 4 {
+		spaces++
+	}
+	if spaces > 3 || spaces >= len(line) {
+		return 0, 0, false
+	}
+	ch := line[spaces]
+	if ch != '`' && ch != '~' {
+		return 0, 0, false
+	}
+	run := 0
+	for spaces+run < len(line) && line[spaces+run] == ch {
+		run++
+	}
+	if run < 3 {
+		return 0, 0, false
+	}
+	return ch, run, true
+}
+
+// missedFenceCloseLine reports whether a line closes a fence opened
+// with the given character and run length: at most three leading
+// spaces, a run of at least that length, and nothing else.
+func missedFenceCloseLine(line string, ch byte, run int) bool {
+	spaces := 0
+	for spaces < len(line) && line[spaces] == ' ' && spaces < 4 {
+		spaces++
+	}
+	if spaces > 3 {
+		return false
+	}
+	n := 0
+	for spaces+n < len(line) && line[spaces+n] == ch {
+		n++
+	}
+	return n >= run && strings.TrimSpace(line[spaces+n:]) == ""
 }
 
 func stripMissedHTMLComments(text string) string {
 	var stripped strings.Builder
 	inComment := false
+	// Whether the unconsumed text starts at a physical line start.
+	// A tilde run right after an inline code span sits mid-line and
+	// must not open a fence.
+	atLineStart := true
+	note := func(chunk string) {
+		if chunk != "" {
+			atLineStart = strings.HasSuffix(chunk, "\n")
+		}
+	}
 	for len(text) > 0 {
 		if inComment {
 			end := strings.Index(text, "-->")
@@ -401,13 +483,15 @@ func stripMissedHTMLComments(text string) string {
 				break
 			}
 			stripped.WriteString(" ")
+			note(" ")
 			text = text[end+len("-->"):]
 			inComment = false
 			continue
 		}
 		commentStart := strings.Index(text, "<!--")
 		codeStart := strings.Index(text, "`")
-		if fenceStart, fenceEnd, ok := missedTildeFenceAt(text); ok && (commentStart < 0 || fenceStart < commentStart) && (codeStart < 0 || fenceStart < codeStart) {
+		if fenceStart, fenceEnd, ok := missedTildeFenceAt(text, atLineStart); ok && (commentStart < 0 || fenceStart < commentStart) && (codeStart < 0 || fenceStart < codeStart) {
+			note(text[:fenceEnd])
 			stripped.WriteString(text[:fenceEnd])
 			text = text[fenceEnd:]
 			continue
@@ -423,23 +507,28 @@ func stripMissedHTMLComments(text string) string {
 			}
 			if run != 3 {
 				if end, ok := missedCodeSpanEnd(text, codeStart); ok {
+					note(text[:end])
 					stripped.WriteString(text[:end])
 					text = text[end:]
 					continue
 				}
 			}
 			if loc := missedFencePattern.FindStringIndex(text[codeStart:]); loc != nil && loc[0] == 0 {
+				note(text[:codeStart+loc[1]])
 				stripped.WriteString(text[:codeStart+loc[1]])
 				text = text[codeStart+loc[1]:]
 			} else if loc := missedInlinePattern.FindStringIndex(text[codeStart:]); loc != nil && loc[0] == 0 {
+				note(text[:codeStart+loc[1]])
 				stripped.WriteString(text[:codeStart+loc[1]])
 				text = text[codeStart+loc[1]:]
 			} else {
 				// Unmatched backtick: ordinary text.
+				note(text[:codeStart+1])
 				stripped.WriteString(text[:codeStart+1])
 				text = text[codeStart+1:]
 			}
 		default:
+			note(text[:commentStart] + " ")
 			stripped.WriteString(text[:commentStart])
 			stripped.WriteString(" ")
 			text = text[commentStart+len("<!--"):]
@@ -464,7 +553,7 @@ func missedTokens(text string) map[string]bool {
 		kept = append(kept, line)
 	}
 	text = strings.Join(kept, "\n")
-	text = removeMissedTildeFences(text)
+	text = removeMissedFences(text)
 	// Inline spans first: a multi-backtick span may contain a literal
 	// three-backtick run that the fence pattern would otherwise stop at.
 	text = removeMissedCodeSpans(text)
@@ -895,11 +984,12 @@ func (index missedCoverageIndex) coverage(raw openComparatorComment, itemID stri
 		}
 		if unmappableLocated {
 			// An invalid finding line cannot prove the model reported
-			// this located defect, but a same-file token match means it
-			// possibly did: possible coverage, never definite.
-			if fileMatches {
-				ambiguous = true
-			}
+			// this located defect, but a token match means it
+			// possibly did: possible coverage, never definite. This
+			// holds for every located match that reaches the branch,
+			// not only same-file ones, exactly as the normal path
+			// below signals ambiguity for a possible file match.
+			ambiguous = true
 			continue
 		}
 		if fileMatches {
@@ -1666,6 +1756,19 @@ func missedJournalLines(data []byte) []string {
 	return lines
 }
 
+// missedPathOnStoreChain reports whether dir is storeDir itself or
+// one of its ancestors: the directories whose sync this store's own
+// writes depend on.
+func missedPathOnStoreChain(dir, storeDir string) bool {
+	dir = filepath.Clean(dir)
+	storeDir = filepath.Clean(storeDir)
+	if dir == storeDir {
+		return true
+	}
+	rel, err := filepath.Rel(dir, storeDir)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
 func validMissedInitJournal(data []byte) bool {
 	lines := missedJournalLines(data)
 	if len(lines) == 0 {
@@ -1752,7 +1855,7 @@ func (s *missedStore) createDirLocked() error {
 	// copies first, then ancestors upward (the creating writer's anchor
 	// is an ancestor once the store directory exists).
 	foundJournalPath := ""
-	queueJournal := func(data []byte) {
+	queueJournal := func(data []byte, foreign bool) {
 		for _, dir := range missedJournalLines(data) {
 			if dir == "" {
 				continue
@@ -1761,6 +1864,13 @@ func (s *missedStore) createDirLocked() error {
 				if abs, err := filepath.Abs(dir); err == nil {
 					dir = abs
 				}
+			}
+			// A foreign store's journal may still be waiting on a
+			// sync this store does not need. Import only the targets
+			// on this store's own ancestor chain; the full plan is
+			// still recovered from this store's own journal.
+			if foreign && !missedPathOnStoreChain(dir, s.dir) {
+				continue
 			}
 			if !queued[dir] {
 				todo = append(todo, dir)
@@ -1771,7 +1881,7 @@ func (s *missedStore) createDirLocked() error {
 	for _, candidate := range []string{leafJournalPath, legacyPendingPath} {
 		if data, err := os.ReadFile(candidate); err == nil && validMissedInitJournal(data) {
 			foundJournalPath = candidate
-			queueJournal(data)
+			queueJournal(data, false)
 			break
 		}
 	}
@@ -1780,7 +1890,7 @@ func (s *missedStore) createDirLocked() error {
 			candidate := filepath.Join(dir, journalName)
 			if data, err := os.ReadFile(candidate); err == nil && validMissedInitJournal(data) {
 				foundJournalPath = candidate
-				queueJournal(data)
+				queueJournal(data, false)
 				break
 			}
 			if filepath.Dir(dir) == dir {
@@ -1801,7 +1911,7 @@ func (s *missedStore) createDirLocked() error {
 					continue
 				}
 				if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil && validMissedInitJournal(data) {
-					queueJournal(data)
+					queueJournal(data, true)
 				}
 			}
 		}
@@ -1839,7 +1949,14 @@ func (s *missedStore) createDirLocked() error {
 		}
 	}
 	for i, dir := range todo {
-		if err := syncMissedDir(dir); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := syncMissedDir(dir); err != nil {
+			// A missing directory on this store's own chain is a
+			// required parent whose sync cannot be skipped: keep
+			// the pending plan and fail so the next writer retries.
+			// Only off-chain targets may be tolerated as gone.
+			if errors.Is(err, os.ErrNotExist) && !missedPathOnStoreChain(dir, s.dir) {
+				continue
+			}
 			s.pendingDirSyncs = append([]string{}, todo[i:]...)
 			return fmt.Errorf("sync created missed findings directory: %w", err)
 		}
@@ -2691,7 +2808,10 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 		// happens under the lock, and a missed race falls back to the
 		// existing-entry handling on write.
 		legacyID, legacyFound := "", false
-		if persistedMarker == "" {
+		// Also resolve legacy entries when the snapshot marker's entry
+		// is missing: a surviving admission-scoped entry must be
+		// reused before the locked path abandons the marker.
+		if persistedMarker == "" || !s.evalStore.Exists(persistedMarker) {
 			var legacyErr error
 			legacyID, legacyFound, legacyErr = s.findLegacyExportEntryID(record, rawComment)
 			if legacyErr != nil {
@@ -2709,12 +2829,26 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			}
 			markerID := current.ExportedEntryID
 			if pendingSourceUnusable && markerID != "" && !s.evalStore.Exists(markerID) {
-				// Abandon the stuck pending identity: its source
-				// recording is gone or changed and no entry exists
-				// for it (checked under the store lock). The export
-				// proceeds under the current evidence identity and
-				// the default branch replaces the marker.
-				markerID = ""
+				// Abandon the stuck pending identity only if the
+				// marker read under this lock is still stuck: its
+				// source recording must be rechecked here, because
+				// the snapshot flag may describe an earlier marker
+				// that a concurrent request already replaced with a
+				// valid reservation. A source whose revision still
+				// matches the confirmed decision keeps the
+				// reservation. The export then proceeds under the
+				// current evidence identity and the default branch
+				// replaces the marker.
+				sourceUsable := false
+				if s.recorder != nil && current.ExportSourceJobID != "" {
+					sourceRecord, sourceExists, sourceErr := s.recorder.snapshot(current.ExportSourceJobID)
+					if sourceErr == nil && sourceExists && missedRecordingRevision(sourceRecord) == current.Revision {
+						_, sourceUsable = missedRawComment(sourceRecord, item.ID)
+					}
+				}
+				if !sourceUsable {
+					markerID = ""
+				}
 			}
 			// Targeted duplicate check under the lock (no full dataset
 			// scan): a concurrent export from another job with
@@ -2810,7 +2944,13 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				// export proceeds under the canonical identity. A
 				// pending reservation from another attempt is a
 				// conflict instead of a silent takeover.
-				if current.ExportCompleted || (current.ExportSourceJobID != "" && entryRecord.JobID == current.ExportSourceJobID) {
+				if legacyFound && legacyID != "" && s.evalStore.Exists(legacyID) {
+					// A surviving admission-scoped legacy entry is
+					// reused instead of clearing the marker and
+					// writing a canonical duplicate (or failing on
+					// capacity over an entry that needs no slot).
+					foundExistingID = legacyID
+				} else if current.ExportCompleted || (current.ExportSourceJobID != "" && entryRecord.JobID == current.ExportSourceJobID) {
 					markerID = ""
 				} else if !legacyFound || !s.evalStore.Exists(legacyID) {
 					return false, errMissedExportConflict
@@ -2835,10 +2975,20 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				responseEntryID = foundExistingID
 				outcome = "already_exported"
 				status = http.StatusOK
-				// Skip the save when the marker was already complete:
-				// a retry of a durable export must not fail on shard
-				// allocation for a state that did not change.
-				return !alreadyCompleted, nil
+				// Persist completion before promoting a candidate
+				// entry. Skip the save when the marker was already
+				// complete: a retry of a durable export must not
+				// fail on shard allocation for a state that did not
+				// change (its promotion may still be pending).
+				if !alreadyCompleted {
+					if err := s.store.saveChangedLocked(storeKey, before, items); err != nil {
+						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+					}
+				}
+				if err := s.promoteExportEntry(foundExistingID, principal.ID); err != nil {
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+				}
+				return false, nil
 			}
 			if markerID != "" {
 				// The marker was persisted by an attempt that stopped before
@@ -2865,7 +3015,15 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 						return errMissedCapacity
 					}
 				}
-				putErr := s.evalStore.Put(entry)
+				// Write candidates first: default replay excludes
+				// them, so an export interrupted before its
+				// completion marker is durable cannot publish
+				// evidence. Promotion runs after completion below.
+				candidate := entry
+				candidate.Status = eval.StatusCandidate
+				candidate.ConfirmedAt = nil
+				candidate.ConfirmedBy = ""
+				putErr := s.evalStore.Put(candidate)
 				if putErr != nil && strings.Contains(putErr.Error(), "already exists") {
 					putErr = s.adoptExistingEntry(entry.ID, entry, principal.ID)
 					outcome = "already_exported"
@@ -2938,6 +3096,14 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			// store; a failure keeps the pending marker and a retry
 			// recovers the same entry.
 			if err := s.store.saveChangedLocked(storeKey, before, items); err != nil {
+				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
+			}
+			// Completion is durable now, so the candidate entry can
+			// be promoted for replay. A failure here leaves the
+			// entry a candidate behind a completed marker; the
+			// retry reaches promotion through the existing-entry
+			// path above.
+			if err := s.promoteExportEntry(responseEntryID, principal.ID); err != nil {
 				return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 			}
 			return false, nil
@@ -3102,6 +3268,12 @@ func missedEntryEvidenceEqual(a, b eval.Entry) bool {
 // decision is made on a locked re-read (Store.UpdateFunc) so a
 // concurrent CLI confirmation of the old payload can neither be
 // discarded nor resurrect it afterwards.
+// adoptExistingEntry reconciles a stored payload with the approved
+// evidence under the store lock: an equal payload is left as is, and
+// a still-candidate payload is replaced with the approved evidence
+// in candidate form. Promotion to confirmed happens only after the
+// export completion marker is durable (promoteExportEntry), so an
+// interrupted export never publishes replay-ready evidence.
 func (s *missedService) adoptExistingEntry(entryID string, approved eval.Entry, confirmedBy string) error {
 	_, err := s.evalStore.UpdateFunc(entryID, func(existing eval.Entry) (eval.Entry, bool, error) {
 		if !missedEntryEvidenceEqual(existing, approved) {
@@ -3113,20 +3285,29 @@ func (s *missedService) adoptExistingEntry(entryID string, approved eval.Entry, 
 			updated.Origin = existing.Origin
 			updated.CreatedAt = existing.CreatedAt
 			updated.Note = existing.Note
-			now := s.clock().UTC()
-			updated.Status = eval.StatusConfirmed
-			updated.ConfirmedAt = &now
-			updated.ConfirmedBy = confirmedBy
+			updated.Status = eval.StatusCandidate
+			updated.ConfirmedAt = nil
+			updated.ConfirmedBy = ""
 			return updated, true, nil
 		}
-		if existing.Status == eval.StatusCandidate {
-			now := s.clock().UTC()
-			existing.Status = eval.StatusConfirmed
-			existing.ConfirmedAt = &now
-			existing.ConfirmedBy = confirmedBy
-			return existing, true, nil
-		}
 		return existing, false, nil
+	})
+	return err
+}
+
+// promoteExportEntry confirms a candidate entry after the export
+// completion marker is durable. A retry of an export whose promotion
+// failed reaches this through the existing-entry path.
+func (s *missedService) promoteExportEntry(entryID, confirmedBy string) error {
+	_, err := s.evalStore.UpdateFunc(entryID, func(existing eval.Entry) (eval.Entry, bool, error) {
+		if existing.Status == eval.StatusConfirmed {
+			return existing, false, nil
+		}
+		now := s.clock().UTC()
+		existing.Status = eval.StatusConfirmed
+		existing.ConfirmedAt = &now
+		existing.ConfirmedBy = confirmedBy
+		return existing, true, nil
 	})
 	return err
 }

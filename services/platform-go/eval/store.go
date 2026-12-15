@@ -245,6 +245,19 @@ func initJournalLines(data []byte) []string {
 	return lines
 }
 
+// pathOnStoreChain reports whether dir is storeDir itself or one of
+// its ancestors: the directories whose sync this store's own writes
+// depend on.
+func pathOnStoreChain(dir, storeDir string) bool {
+	dir = filepath.Clean(dir)
+	storeDir = filepath.Clean(storeDir)
+	if dir == storeDir {
+		return true
+	}
+	rel, err := filepath.Rel(dir, storeDir)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
 func validInitJournal(data []byte) bool {
 	lines := initJournalLines(data)
 	if len(lines) == 0 {
@@ -293,19 +306,27 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 	ownPath := ""
 	var lines []string
 	seen := make(map[string]bool)
-	collect := func(data []byte) {
+	collect := func(data []byte, foreign bool) {
 		for _, dir := range initJournalLines(data) {
-			if dir != "" && !seen[dir] {
-				seen[dir] = true
-				lines = append(lines, dir)
+			if dir == "" || seen[dir] {
+				continue
 			}
+			// A foreign store's journal may still be waiting on a
+			// sync this store does not need. Import only the targets
+			// on this store's own ancestor chain; the full plan is
+			// still recovered from this store's own journal.
+			if foreign && !pathOnStoreChain(dir, s.dir) {
+				continue
+			}
+			seen[dir] = true
+			lines = append(lines, dir)
 		}
 	}
 	ownName := filepath.Base(s.initJournalPath(s.dir))
 	if path := s.initJournalPath(s.dir); path != "" {
 		if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
 			ownPath = path
-			collect(data)
+			collect(data, false)
 		}
 	}
 	// Sweep every ancestor for any store's initialization journal: the
@@ -321,7 +342,7 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 					continue
 				}
 				if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil && validInitJournal(data) {
-					collect(data)
+					collect(data, true)
 				}
 			}
 		}
@@ -334,7 +355,7 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 			path := s.initJournalPath(dir)
 			if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
 				ownPath = path
-				collect(data)
+				collect(data, false)
 				break
 			}
 			if filepath.Dir(dir) == dir {
@@ -370,7 +391,10 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 		}
 	}
 	if anyJournal {
-		for _, dir := range strings.Split(strings.TrimSpace(string(journalData)), "\n") {
+		// Split on the terminating newline only: trimming the whole
+		// journal would eat a trailing space from a parent directory
+		// name and sync the wrong sibling instead.
+		for _, dir := range initJournalLines(journalData) {
 			if dir != "" {
 				queue(dir)
 			}
@@ -397,7 +421,16 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 		}
 	}
 	for _, parent := range todo {
-		if err := syncDirPath(parent); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := syncDirPath(parent); err != nil {
+			// A missing directory on this store's own chain is a
+			// required parent whose sync cannot be skipped or
+			// discarded: keep the journal and fail so the next
+			// writer retries. Only off-chain targets (possible in
+			// this store's own journal after a config move) may be
+			// tolerated as gone.
+			if errors.Is(err, os.ErrNotExist) && !pathOnStoreChain(parent, s.dir) {
+				continue
+			}
 			return err
 		}
 	}

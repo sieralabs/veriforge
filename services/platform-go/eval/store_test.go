@@ -345,3 +345,66 @@ func TestRecoveredExcerptStartLineDoesNotOverflow(t *testing.T) {
 		t.Fatalf("start = %d; want the hunk's own start or no placement", start)
 	}
 }
+
+func TestFindInitJournalFiltersForeignSyncsToStoreChain(t *testing.T) {
+	root := t.TempDir()
+	storeDir := filepath.Join(root, "store", "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sibling := filepath.Join(root, "sibling-branch")
+	// A foreign store's journal in a shared ancestor still waiting on
+	// a sync for its own sibling branch, plus the shared ancestor
+	// this store also needs.
+	journal := strings.Join([]string{root, sibling, storeDir}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(root, ".veriforge-other.pending"), []byte(journal), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, data, anyJournal := store.findInitJournal()
+	if !anyJournal {
+		t.Fatal("no journal recovered")
+	}
+	lines := initJournalLines(data)
+	seen := make(map[string]bool, len(lines))
+	for _, dir := range lines {
+		seen[dir] = true
+	}
+	if !seen[root] || !seen[storeDir] {
+		t.Fatalf("recovered lines %v missing chain dirs %q or %q", lines, root, storeDir)
+	}
+	if seen[sibling] {
+		t.Fatalf("recovered lines %v include foreign sibling %q off this store's chain", lines, sibling)
+	}
+}
+
+func TestEnsureInitializedPreservesSpacedParentPath(t *testing.T) {
+	// The dataset's parent name ends with a space. Recovery must
+	// sync that exact directory, not the unspaced sibling (here a
+	// regular file, so syncing it would fail).
+	root := t.TempDir()
+	spacedParent := filepath.Join(root, "parent ")
+	storeDir := filepath.Join(spacedParent, "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "parent"), []byte("not a dir"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store.initJournalPath(storeDir), []byte(spacedParent+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ensureInitialized(nil, storeDir); err != nil {
+		t.Fatalf("ensureInitialized with spaced parent: %v", err)
+	}
+	if _, err := os.Stat(store.initJournalPath(storeDir)); !os.IsNotExist(err) {
+		t.Fatalf("journal not cleared after recovery, stat err = %v", err)
+	}
+}
