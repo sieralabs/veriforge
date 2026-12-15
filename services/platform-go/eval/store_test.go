@@ -518,6 +518,27 @@ func TestFindInitJournalForeignDoesNotSuppressOwnReadError(t *testing.T) {
 	}
 }
 
+func TestFindInitJournalIgnoresUnreadableForeignJournal(t *testing.T) {
+	root := t.TempDir()
+	storeDir := filepath.Join(root, "store", "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An unreadable foreign journal in a shared ancestor must not
+	// block an otherwise initialized store.
+	foreign := filepath.Join(root, ".veriforge-other.pending")
+	if err := syscall.Mkfifo(foreign, 0o600); err != nil {
+		t.Skipf("cannot create fifo: %v", err)
+	}
+	if _, _, _, err := store.findInitJournal(); err != nil {
+		t.Fatalf("unreadable foreign journal became fatal: %v", err)
+	}
+}
+
 func TestDeleteCandidateRemovesOnlyStagedCandidates(t *testing.T) {
 	dir := t.TempDir()
 	store, err := NewStore(dir)

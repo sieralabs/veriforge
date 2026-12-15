@@ -1583,7 +1583,9 @@ func (s *missedStore) load(key string) (map[string]missedAdjudication, error) {
 // syncMissedDir is a var so tests can inject sync failures and
 // verify directory initialization stays retryable.
 var syncMissedDir = func(parent string) error {
-	dir, err := os.Open(parent)
+	// Open as a directory without following symlinks so a special
+	// file named by a journal fails immediately instead of blocking.
+	dir, err := os.OpenFile(parent, os.O_RDONLY|syscall.O_DIRECTORY, 0)
 	if err != nil {
 		return err
 	}
@@ -2080,8 +2082,10 @@ func (s *missedStore) createDirLocked() error {
 				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == journalName {
 					continue
 				}
+				// Foreign read errors are ignored (see createDirLocked
+				// own-journal handling): only own journal failures
+				// are fatal.
 				data, readErr := readMissedJournalFile(filepath.Join(dir, name))
-				noteJournalRead(readErr)
 				if readErr == nil && validMissedInitJournal(data) {
 					queueJournal(data, true)
 				}

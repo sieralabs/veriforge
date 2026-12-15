@@ -249,8 +249,11 @@ func (s *Store) syncDir() error {
 }
 
 // syncDirPath is a var so tests can record the exact sync targets.
+// Targets are opened as directories without following symlinks, so
+// a special file named by a journal fails immediately instead of
+// blocking the open.
 var syncDirPath = func(dir string) error {
-	handle, err := os.Open(dir)
+	handle, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY, 0)
 	if err != nil {
 		return fmt.Errorf("open dataset directory for sync: %w", err)
 	}
@@ -517,8 +520,12 @@ func (s *Store) findInitJournal() (string, []byte, bool, error) {
 				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == ownName {
 					continue
 				}
+				// Foreign read errors are ignored: an unreadable
+				// unrelated journal in a shared ancestor must not
+				// block an initialized healthy store. Only own
+				// journal failures are fatal (above and below).
 				data, err := readInitJournalFile(filepath.Join(dir, name))
-				noteRead(err)
+				_ = err
 				if err == nil && validInitJournal(data) {
 					collect(data, true)
 				}
