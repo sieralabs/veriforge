@@ -145,6 +145,10 @@ describe('missed API client', () => {
     expect(mergeMissedAdjudicationAck(base, newerBySeq).status).toBe('confirmed')
     const olderBySeq: MissedItem = { ...base, status: 'confirmed', adjudicated_at: '2026-01-03T00:00:00Z', adjudicated_seq: 1 }
     expect(mergeMissedAdjudicationAck(base, olderBySeq).status).toBe('false_positive')
+    // A legacy decision without a version counts as version zero.
+    const legacy: MissedItem = { ...base, adjudicated_seq: undefined }
+    expect(mergeMissedAdjudicationAck(legacy, newerBySeq).status).toBe('confirmed')
+    expect(mergeMissedAdjudicationAck(base, { ...newerBySeq, adjudicated_seq: undefined, adjudicated_at: '2026-01-03T00:00:00Z' }).status).toBe('false_positive')
   })
   it('rejects acknowledgments from a different recording revision', () => {
     expect(missedAckApplies('rev-1', 'rev-1')).toBe(true)

@@ -1728,6 +1728,20 @@ func missedComparisonViaHandler(t *testing.T, do func(method, path, token, tenan
 	return comparison
 }
 
+func TestUnmappableFindingCannotMatchLocatedComment(t *testing.T) {
+	headSHA := strings.Repeat("1", 40)
+	finding := ReviewFinding{Severity: "high", File: "main.go", Line: 0, Title: "unchecked error return value ignored", Evidence: "unchecked error return value ignored", Validated: true, lineUnmappable: true}
+	located := openComparatorComment{ID: 401, Author: codeRabbitAuthor, Path: "main.go", Line: 2, Side: "RIGHT", Body: "unchecked error return value ignored", CommitSHA: headSHA}
+	if pairs := matchMissedFindings([]ReviewFinding{finding}, []openComparatorComment{located}, headSHA, []string{"main.go"}, nil); len(pairs) != 0 {
+		t.Fatalf("unmappable finding matched a located comment: %#v", pairs)
+	}
+	unlocated := located
+	unlocated.Line = 0
+	if pairs := matchMissedFindings([]ReviewFinding{finding}, []openComparatorComment{unlocated}, headSHA, []string{"main.go"}, nil); len(pairs) != 1 {
+		t.Fatalf("unmappable finding did not match an unlocated comment: %#v", pairs)
+	}
+}
+
 func TestMissedTokensKeepProseAfterFencedCommentOpener(t *testing.T) {
 	body := "Intro text\n```\n<!-- literal opener inside code\n```\nunchecked error return value ignored here\n"
 	tokens := missedTokens(body)

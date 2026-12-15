@@ -886,7 +886,10 @@ func (r *openReviewRecorder) probeRepository(jobID string) (string, error) {
 }
 
 // probeScope best-effort reads only the repository and pull request scope
-// fields of a stored recording whose full decode failed.
+// fields of a stored recording whose full decode failed. Fields decode
+// independently: a malformed pull_request does not discard a valid
+// repository, and vice versa. An error is returned only when the file
+// cannot be read or is not a JSON object at all.
 func (r *openReviewRecorder) probeScope(jobID string) (string, *int, error) {
 	path, err := r.path(jobID)
 	if err != nil {
@@ -896,14 +899,22 @@ func (r *openReviewRecorder) probeScope(jobID string) (string, *int, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	var probe struct {
-		Repository  string `json:"repository"`
-		PullRequest *int   `json:"pull_request"`
-	}
-	if err := json.Unmarshal(body, &probe); err != nil {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
 		return "", nil, err
 	}
-	return probe.Repository, probe.PullRequest, nil
+	repository := ""
+	if raw, ok := fields["repository"]; ok {
+		_ = json.Unmarshal(raw, &repository)
+	}
+	var pullRequest *int
+	if raw, ok := fields["pull_request"]; ok {
+		var value int
+		if err := json.Unmarshal(raw, &value); err == nil {
+			pullRequest = &value
+		}
+	}
+	return repository, pullRequest, nil
 }
 
 func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
@@ -1690,9 +1701,11 @@ func gitNumberedFindings(findings []ReviewFinding, contents []ReviewContentItem)
 				out[index].Line = gitLine
 			} else {
 				// No Git line corresponds to this model line: report
-				// the line as unknown instead of letting matchers
-				// compare the model number against Git lines.
+				// the line as unknown and flag it so matchers do not
+				// let this finding establish a match or coverage for a
+				// located comment by token similarity alone.
 				out[index].Line = 0
+				out[index].lineUnmappable = true
 			}
 		}
 	}

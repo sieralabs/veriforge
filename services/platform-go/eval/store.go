@@ -225,11 +225,34 @@ func (s *Store) initJournalPath(anchor string) string {
 // over the initialized marker: its syncs always run to completion
 // before the marker is rewritten, so no writer can acknowledge while
 // another writer's created links are still unsynced.
+// findInitJournal locates an initialization journal left by a concurrent
+// or crashed writer: the leaf copy first, then journals in ancestors
+// from the leaf upward (the creating writer's anchor is an ancestor
+// once the dataset directory exists).
+func (s *Store) findInitJournal() (string, []byte) {
+	if path := s.initJournalPath(s.dir); path != "" {
+		if data, err := os.ReadFile(path); err == nil {
+			return path, data
+		}
+	}
+	for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
+		path := s.initJournalPath(dir)
+		if data, err := os.ReadFile(path); err == nil {
+			return path, data
+		}
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
+	return "", nil
+}
+
 func (s *Store) ensureInitialized(missing []string, anchor string) error {
 	journalPath := s.initJournalPath(anchor)
+	leafJournalPath := s.initJournalPath(s.dir)
 	_, initErr := os.Stat(s.initializedPath())
-	journalData, journalErr := os.ReadFile(journalPath)
-	if initErr == nil && errors.Is(journalErr, os.ErrNotExist) && len(missing) == 0 {
+	foundPath, journalData := s.findInitJournal()
+	if initErr == nil && foundPath == "" && len(missing) == 0 {
 		return nil
 	}
 	todo := []string{}
@@ -240,7 +263,7 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 			todo = append(todo, dir)
 		}
 	}
-	if journalErr == nil {
+	if foundPath != "" {
 		for _, dir := range strings.Split(strings.TrimSpace(string(journalData)), "\n") {
 			if dir != "" {
 				queue(dir)
@@ -261,16 +284,36 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create dataset directory: %w", err)
 	}
+	if len(todo) > 0 {
+		// Leaf copy: once the dataset directory exists, later writers
+		// anchor their lookup at the leaf, so the plan must also be
+		// discoverable there. The anchor journal remains as well; a
+		// failure here leaves it to resume from.
+		if err := os.WriteFile(leafJournalPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
+			return fmt.Errorf("record pending dataset directory syncs: %w", err)
+		}
+		if err := s.syncDir(); err != nil {
+			return err
+		}
+	}
 	for _, parent := range todo {
 		if err := syncDirPath(parent); err != nil {
 			return err
 		}
 	}
 	if len(todo) > 0 {
-		if err := os.Remove(journalPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("clear pending dataset directory syncs: %w", err)
+		for _, path := range []string{foundPath, journalPath, leafJournalPath} {
+			if path == "" {
+				continue
+			}
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("clear pending dataset directory syncs: %w", err)
+			}
 		}
 		if err := syncDirPath(anchor); err != nil {
+			return err
+		}
+		if err := s.syncDir(); err != nil {
 			return err
 		}
 	}

@@ -127,6 +127,12 @@ type ReviewFinding struct {
 	Title     string `json:"title"`
 	Evidence  string `json:"evidence,omitempty"`
 	Validated bool   `json:"validated"`
+	// lineUnmappable marks a finding whose model line could not be
+	// converted to a Git line (see gitNumberedFindings). It is set only
+	// on converted in-memory copies and never serialized; matchers use
+	// it to keep such findings from establishing matches or definite
+	// coverage for located comments.
+	lineUnmappable bool
 }
 type ReviewResult struct {
 	JobID    string          `json:"job_id"`

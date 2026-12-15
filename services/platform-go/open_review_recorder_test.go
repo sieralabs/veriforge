@@ -3240,3 +3240,26 @@ func TestOpenReviewRecorderSubmissionMarksReplacementFindingsIntact(t *testing.T
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func TestProbeScopeDecodesFieldsIndependently(t *testing.T) {
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobID := "open-0123456789abcdef01234567"
+	body := `{"repository":"org/repo","pull_request":"not-a-number","findings":"broken"}`
+	if err := os.WriteFile(filepath.Join(dir, jobID+".json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	repository, pullRequest, err := recorder.probeScope(jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repository != "org/repo" {
+		t.Fatalf("probeScope repository = %q, want org/repo", repository)
+	}
+	if pullRequest != nil {
+		t.Fatalf("probeScope pull_request = %v, want nil for malformed field", *pullRequest)
+	}
+}

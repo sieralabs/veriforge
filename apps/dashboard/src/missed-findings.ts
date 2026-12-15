@@ -244,8 +244,12 @@ export function mergeMissedAdjudicationAck(base: MissedItem, result: MissedItem)
   // Store-assigned decision versions order acknowledgments by commit
   // order, immune to server clock skew. Timestamps are only a fallback
   // for responses predating versions.
-  if (base.adjudicated_seq !== undefined && result.adjudicated_seq !== undefined) {
-    if (base.adjudicated_seq >= result.adjudicated_seq) {
+  if (base.adjudicated_seq !== undefined || result.adjudicated_seq !== undefined) {
+    // A legacy decision without a version counts as version zero, so a
+    // versioned response always outranks it (and vice versa).
+    const baseSeq = base.adjudicated_seq ?? 0
+    const resultSeq = result.adjudicated_seq ?? 0
+    if (baseSeq >= resultSeq) {
       return { ...base, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }
     }
     return { ...result, exported_entry_id: result.exported_entry_id ?? base.exported_entry_id }

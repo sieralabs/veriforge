@@ -471,6 +471,9 @@ func matchMissedFindings(findings []ReviewFinding, comments []openComparatorComm
 			if !missedFilesMatch(findingPaths, commentPaths, recordedPaths, aliasKeys, findings[fi].File, comment.Path, findingPath, commentPaths[ci]) {
 				continue
 			}
+			if findings[fi].lineUnmappable && comment.Line > 0 {
+				continue
+			}
 			lineDelta := -1
 			if findings[fi].Line > 0 && comment.Line > 0 {
 				lineDelta = findings[fi].Line - comment.Line
@@ -710,6 +713,9 @@ func (index missedCoverageIndex) coverage(raw openComparatorComment, itemID stri
 	for fi, finding := range index.coveringFindings {
 		fileMatches := missedFilesMatch(index.findingPaths, index.effectiveCommentPaths(targetIndex, found, targetPath), index.recordedPaths, aliasKeys, finding.File, target.Path, index.findingPaths[fi], targetPath)
 		if !fileMatches && !missedPathCouldCover(index.findingPaths[fi], targetPath, index.recordedPaths, finding.File, target.Path, index.recordedRawPaths) {
+			continue
+		}
+		if finding.lineUnmappable && target.Line > 0 {
 			continue
 		}
 		lineDelta := -1
@@ -1513,17 +1519,44 @@ func (s *missedStore) createDirLocked() error {
 	// visible directory whose ancestor syncs are still pending as
 	// initialized and acknowledge on the leaf sync alone, and a failed
 	// journal write leaves no created links to lose track of.
-	journalPath := filepath.Join(anchor, ".veriforge-missed-init-"+missedShortHash(s.dir)+".pending")
+	journalName := ".veriforge-missed-init-" + missedShortHash(s.dir) + ".pending"
+	journalPath := filepath.Join(anchor, journalName)
+	leafJournalPath := filepath.Join(s.dir, journalName)
+	legacyPendingPath := filepath.Join(s.dir, ".dir-init-pending")
 	todo := append([]string{}, s.pendingDirSyncs...)
 	queued := make(map[string]bool, len(todo))
 	for _, dir := range todo {
 		queued[dir] = true
 	}
-	if journalData, err := os.ReadFile(journalPath); err == nil {
-		for _, dir := range strings.Split(strings.TrimSpace(string(journalData)), "\n") {
+	// Discover a journal left by a concurrent or crashed writer: leaf
+	// copies first, then ancestors upward (the creating writer's anchor
+	// is an ancestor once the store directory exists).
+	foundJournalPath := ""
+	queueJournal := func(data []byte) {
+		for _, dir := range strings.Split(strings.TrimSpace(string(data)), "\n") {
 			if dir != "" && !queued[dir] {
 				todo = append(todo, dir)
 				queued[dir] = true
+			}
+		}
+	}
+	for _, candidate := range []string{leafJournalPath, legacyPendingPath} {
+		if data, err := os.ReadFile(candidate); err == nil {
+			foundJournalPath = candidate
+			queueJournal(data)
+			break
+		}
+	}
+	if foundJournalPath == "" {
+		for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
+			candidate := filepath.Join(dir, journalName)
+			if data, err := os.ReadFile(candidate); err == nil {
+				foundJournalPath = candidate
+				queueJournal(data)
+				break
+			}
+			if filepath.Dir(dir) == dir {
+				break
 			}
 		}
 	}
@@ -1550,6 +1583,18 @@ func (s *missedStore) createDirLocked() error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("create missed findings directory: %w", err)
 	}
+	if len(todo) > 0 {
+		// Leaf copy so later handles anchored at the existing store
+		// directory discover the plan; the anchor journal remains as
+		// well and a failure here leaves it to resume from.
+		if err := os.WriteFile(leafJournalPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
+			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+		}
+		if err := syncMissedDir(s.dir); err != nil {
+			s.pendingDirSyncs = append([]string{}, todo...)
+			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+		}
+	}
 	for i, dir := range todo {
 		if err := syncMissedDir(dir); err != nil {
 			s.pendingDirSyncs = append([]string{}, todo[i:]...)
@@ -1558,10 +1603,18 @@ func (s *missedStore) createDirLocked() error {
 	}
 	s.pendingDirSyncs = nil
 	if len(todo) > 0 {
-		if err := os.Remove(journalPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("clear pending missed findings directory syncs: %w", err)
+		for _, path := range []string{foundJournalPath, journalPath, leafJournalPath, legacyPendingPath} {
+			if path == "" {
+				continue
+			}
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("clear pending missed findings directory syncs: %w", err)
+			}
 		}
 		if err := syncMissedDir(anchor); err != nil {
+			return fmt.Errorf("clear pending missed findings directory syncs: %w", err)
+		}
+		if err := syncMissedDir(s.dir); err != nil {
 			return fmt.Errorf("clear pending missed findings directory syncs: %w", err)
 		}
 	}
@@ -1924,7 +1977,7 @@ func (s *missedService) jobForPullRequest(repository string, pullRequest int) (s
 			// whose probed scope is provably another repository/PR
 			// cannot be the requested recording, so its unreadability
 			// must not block this PR's lookup.
-			if repo, pr, probeErr := s.recorder.probeScope(item.jobID); probeErr == nil && (repo != repository || pr == nil || *pr != pullRequest) {
+			if repo, pr, probeErr := s.recorder.probeScope(item.jobID); probeErr == nil && repo != "" && (repo != repository || (pr != nil && *pr != pullRequest)) {
 				continue
 			}
 			incomplete = true
@@ -2370,22 +2423,49 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				// the default branch replaces the marker.
 				markerID = ""
 			}
-			if markerID == "" && !legacyFound {
-				// A concurrent export from another job with different
-				// evidence (a different decision key) may have created
-				// the entry after the pre-lock lookup. Re-resolve the
-				// comment identity under the store lock so this request
-				// adopts that entry instead of duplicating the comment
-				// under its own job-derived ID. This runs before the
-				// recorder fence below because the lookup snapshots
-				// source recordings.
-				lateID, lateFound, lateErr := s.findLegacyExportEntryID(record, rawComment)
-				if lateErr != nil {
-					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(lateErr.Error()))
+			// Targeted duplicate check under the lock (no full dataset
+			// scan): a concurrent export from another job with
+			// different evidence may have created the entry after the
+			// pre-lock lookup. Candidates are this request's own entry
+			// ID, the pending marker, and every entry ID or source job
+			// recorded by prior decisions for this comment in this
+			// store; each check is a single stat.
+			foundExistingID := ""
+			if s.evalStore.Exists(entry.ID) {
+				foundExistingID = entry.ID
+			} else {
+				candidates := map[string]bool{}
+				if markerID != "" {
+					candidates[markerID] = true
 				}
-				if lateFound && s.evalStore.Exists(lateID) {
-					legacyFound = true
-					legacyID = lateID
+				for key, decision := range items {
+					if key != item.ID && !strings.HasPrefix(key, item.ID+"@") {
+						continue
+					}
+					if decision.ExportedEntryID != "" {
+						candidates[decision.ExportedEntryID] = true
+					}
+					if decision.ExportSourceJobID != "" {
+						candidates[eval.EntryID(record.Repository, rawComment.CommitSHA+"\x00"+decision.ExportSourceJobID, rawComment.Path, rawComment.Line, rawComment.ID, rawComment.Author)] = true
+					}
+				}
+				ordered := []string{}
+				if markerID != "" {
+					ordered = append(ordered, markerID)
+				}
+				rest := make([]string, 0, len(candidates))
+				for id := range candidates {
+					if id != markerID {
+						rest = append(rest, id)
+					}
+				}
+				sort.Strings(rest)
+				ordered = append(ordered, rest...)
+				for _, id := range ordered {
+					if s.evalStore.Exists(id) {
+						foundExistingID = id
+						break
+					}
 				}
 			}
 			// Fence against a recording rewrite: hold the recorder lock
@@ -2427,26 +2507,31 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 				entry = rebuilt
 				entryRecord = sourceRecord
 			}
-			if markerID != "" {
-				if s.evalStore.Exists(markerID) {
-					if err := s.store.Confirm(); err != nil {
-						return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
-					}
-					// Acknowledging the marker must not certify a
-					// stored payload different from the approved
-					// evidence: adopt only an equal payload, or a
-					// still-candidate payload replaced by the
-					// approved evidence.
-					if err := s.adoptExistingEntry(markerID, entry, principal.ID); err != nil {
-						return false, err
-					}
-					current.ExportCompleted = true
-					items[decisionKey] = current
-					responseEntryID = markerID
-					outcome = "already_exported"
-					status = http.StatusOK
-					return true, nil
+			if foundExistingID != "" {
+				if err := s.store.Confirm(); err != nil {
+					return false, fmt.Errorf("%w: %s", errMissedStoreUnavailable, sanitizeForLog(err.Error()))
 				}
+				// Acknowledging an existing entry must not certify a
+				// stored payload different from the approved evidence:
+				// adopt only an equal payload, or a still-candidate
+				// payload replaced by the approved evidence.
+				if err := s.adoptExistingEntry(foundExistingID, entry, principal.ID); err != nil {
+					return false, err
+				}
+				alreadyCompleted := current.ExportCompleted && current.ExportedEntryID == foundExistingID
+				current.ExportedEntryID = foundExistingID
+				current.ExportSourceJobID = entry.VeriforgeReport.JobID
+				current.ExportCompleted = true
+				items[decisionKey] = current
+				responseEntryID = foundExistingID
+				outcome = "already_exported"
+				status = http.StatusOK
+				// Skip the save when the marker was already complete:
+				// a retry of a durable export must not fail on shard
+				// allocation for a state that did not change.
+				return !alreadyCompleted, nil
+			}
+			if markerID != "" {
 				// The marker was persisted by an attempt that stopped before
 				// creating its entry. Make the recovered marker durable
 				// before creating the entry under its identity, so a
@@ -2481,15 +2566,17 @@ func (s *missedService) exportHandler() http.HandlerFunc {
 			}
 			var putErr error
 			switch {
+			case legacyFound && s.evalStore.Exists(legacyID) && (markerID == "" || !s.evalStore.Exists(markerID)):
+				// Adopt the pre-existing entry instead of creating a
+				// duplicate under the pending marker identity.
+				putErr = s.adoptExistingEntry(legacyID, entry, principal.ID)
+				responseEntryID = legacyID
+				outcome = "already_exported"
+				status = http.StatusOK
 			case markerID != "":
 				putErr = createEntry()
 			case s.evalStore.Exists(entry.ID):
 				putErr = s.adoptExistingEntry(entry.ID, entry, principal.ID)
-				outcome = "already_exported"
-				status = http.StatusOK
-			case legacyFound && s.evalStore.Exists(legacyID):
-				putErr = s.adoptExistingEntry(legacyID, entry, principal.ID)
-				responseEntryID = legacyID
 				outcome = "already_exported"
 				status = http.StatusOK
 			default:
