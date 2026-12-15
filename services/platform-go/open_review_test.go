@@ -701,8 +701,8 @@ func TestOpenInputMetadataSurvivesDurableRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	job := ReviewJob{JobID: "open-0123456789abcdef01234567", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
-	warnings := make([]string, 0, maxReviewContents)
-	for i := 0; i < maxReviewContents; i++ {
+	warnings := make([]string, 0, maxOpenInputWarnings)
+	for i := 0; i < maxOpenInputWarnings; i++ {
 		warnings = append(warnings, "used diff excerpts for "+strings.Repeat("a", maxReviewContentPathChars))
 	}
 	metadata := openReviewJobMetadata{Truncated: true, Warnings: warnings}
@@ -1711,5 +1711,32 @@ func TestOpenReviewStatusRejectsForeignAdmissionCoverage(t *testing.T) {
 	response = statusOpenResponse(t, service, jobID)
 	if response.Coverage == nil || !response.Coverage.Complete {
 		t.Fatalf("legacy recording lost the coverage fallback: %#v", response.Coverage)
+	}
+}
+
+// --- Caps + fallback lane: the open response carries model provenance ---
+
+func TestOpenResponseCarriesModelProvenance(t *testing.T) {
+	input := openReviewInput{repository: "org/repo", commitSHA: "abcdef1", mode: "review", contents: []ReviewContentItem{{Path: "a.go", Content: "package main\n"}}}
+	result := ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted, ModelStatus: "reviewed", Model: "muse-ember-1.1+muse-spark-contributor"}
+	response := openResponseFor(input, result, openRateStatus{})
+	if response.Model != result.Model {
+		t.Fatalf("open response model = %q; want %q", response.Model, result.Model)
+	}
+	data, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"model":"muse-ember-1.1+muse-spark-contributor"`) {
+		t.Fatalf("open response JSON lacks the model field: %s", data)
+	}
+	// A result without model provenance omits the field entirely.
+	empty := openResponseFor(input, ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateQueued, Findings: []ReviewFinding{}}, openRateStatus{})
+	data, err = json.Marshal(empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), `"model"`) {
+		t.Fatalf("empty model must be omitted from the open response: %s", data)
 	}
 }

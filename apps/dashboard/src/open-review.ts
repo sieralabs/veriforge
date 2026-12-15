@@ -5,7 +5,7 @@ const pullPathPattern = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/
 export type OpenReviewStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 export type OpenReviewFinding = Readonly<{ severity: typeof severityOrder[number]; file?: string; line?: number; title: string; evidence?: string; validated?: boolean }>
 export type OpenReviewCoverage = Readonly<{ chunks_total: number; chunks_reviewed: number; chunks_failed: number; files_total: number; files_reviewed: number; complete: boolean; failed_chunks: readonly number[] }>
-export type OpenReviewResult = Readonly<{ job_id: string; status: OpenReviewStatus; findings: readonly OpenReviewFinding[]; model_status?: string; repository: string; pull_request?: number; pull_request_url?: string; commit_sha: string; mode: string; files_reviewed: number; truncated: boolean; warnings?: readonly string[]; rate_limit: Readonly<{ limit: number; remaining: number; reset_at: string }>; coverage?: OpenReviewCoverage }>
+export type OpenReviewResult = Readonly<{ job_id: string; status: OpenReviewStatus; findings: readonly OpenReviewFinding[]; model_status?: string; model?: string; repository: string; pull_request?: number; pull_request_url?: string; commit_sha: string; mode: string; files_reviewed: number; truncated: boolean; warnings?: readonly string[]; rate_limit: Readonly<{ limit: number; remaining: number; reset_at: string }>; coverage?: OpenReviewCoverage }>
 
 export function normalizeGitHubPullRequestUrl(rawValue: string): string {
   const value = rawValue.trim()
@@ -53,6 +53,11 @@ export function emptyFindingsMessage(modelStatus: string | undefined): string {
   return 'No findings returned; the model status was not reported.'
 }
 
+export function modelSummary(modelStatus: string | undefined, model: string | undefined): string {
+  const status = modelStatus ?? 'not reported'
+  return model ? `${status} (${model})` : status
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node }
 function sleep(ms: number): Promise<void> { return new Promise((resolve) => window.setTimeout(resolve, ms)) }
 function shortSha(value: string): string { return value.length > 12 ? `${value.slice(0, 7)}…${value.slice(-4)}` : value }
@@ -83,7 +88,7 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult): void {
   panel.replaceChildren()
   const summary = el('div', undefined, 'open-result-summary')
   const title = el('h2', result.status === 'completed' ? 'Findings' : `Review ${result.status}`)
-  const meta = el('p', `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''} · ${shortSha(result.commit_sha)} · ${result.files_reviewed} files${result.truncated ? ' · truncated input' : ''} · model ${result.model_status ?? 'not reported'}`, 'muted')
+  const meta = el('p', `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''} · ${shortSha(result.commit_sha)} · ${result.files_reviewed} files${result.truncated ? ' · truncated input' : ''} · model ${modelSummary(result.model_status, result.model)}`, 'muted')
   summary.append(title, meta)
   if (result.coverage) summary.append(el('p', openReviewCoverageSummary(result.coverage), 'open-coverage'))
   if (result.pull_request_url) { const link = el('a', 'Open the pull request', 'open-pr-link'); link.href = result.pull_request_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; summary.append(link) }

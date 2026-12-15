@@ -15,7 +15,11 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from model_adapter import DEFAULT_TIMEOUT_SECONDS, build_adapter_from_env
+from model_adapter import (
+    DEFAULT_TIMEOUT_SECONDS,
+    build_adapter_from_env,
+    build_fallback_adapter_from_env,
+)
 from review_pipeline import (
     MAX_TIMEOUT_SECONDS,
     PIPELINE_HEADROOM_SECONDS,
@@ -23,12 +27,20 @@ from review_pipeline import (
     ReviewPipeline,
 )
 
-MAX_BODY_BYTES = 1_048_576
+MAX_BODY_BYTES = 4_194_304
 # Per-file and aggregate excerpt limits for contents. The aggregate
 # limit mirrors the model adapter guard so an over-limit batch is
 # rejected at acceptance (HTTP 400) instead of silently falling back.
-MAX_CONTENT_CHARS_PER_FILE = 50_000
-MAX_CONTENT_CHARS_TOTAL = 100_000
+# Sized for the Ember 500k-token context: 400,000 characters of code is
+# roughly 100-130k tokens, plus system prompt and the 130k max_tokens
+# output budget stays well inside 500k. Mirrored in the Go platform
+# (maxReviewContents / maxReviewContentChars / maxReviewTotalContentChars
+# in services/platform-go/main.go) and model_adapter.py (MAX_FILES /
+# MAX_FILE_CHARS / MAX_TOTAL_CHARS); the chunked admission caps stay
+# 2,000,000 / 20 chunks.
+MAX_CONTENT_FILES = 50
+MAX_CONTENT_CHARS_PER_FILE = 200_000
+MAX_CONTENT_CHARS_TOTAL = 400_000
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
@@ -38,15 +50,26 @@ def _build_pipeline() -> ReviewPipeline:
     adapter = build_adapter_from_env()
     if adapter is None:
         return ReviewPipeline()
-    # The pipeline budget must stay above the provider socket timeout, or
-    # the guard refuses every attempt; keep a small margin above it. A
-    # non-finite provider setting cannot become the review wait: the queue
+    # The fallback model adapter is config-driven and inert unless both its
+    # name and key are set; build_fallback_adapter_from_env contains any
+    # invalid fallback configuration to None.
+    model_fallback = build_fallback_adapter_from_env()
+    # The pipeline budget must stay above every provider socket timeout, or
+    # the guard refuses the attempt; cover the larger of primary and
+    # fallback so a configured fallback does not get rejected at the guard.
+    # A non-finite provider setting cannot become the review wait: the queue
     # cannot represent it, so fall back to the adapter default.
     request_timeout = adapter.request_timeout_seconds
+    if model_fallback is not None:
+        request_timeout = max(request_timeout, model_fallback.request_timeout_seconds)
     if not math.isfinite(request_timeout):
         request_timeout = DEFAULT_TIMEOUT_SECONDS
     timeout_seconds = min(MAX_TIMEOUT_SECONDS, max(150.0, request_timeout + PIPELINE_HEADROOM_SECONDS))
-    return ReviewPipeline(adapter=adapter, config=PipelineConfig(timeout_seconds=timeout_seconds, max_retries=1))
+    return ReviewPipeline(
+        adapter=adapter,
+        model_fallback=model_fallback,
+        config=PipelineConfig(timeout_seconds=timeout_seconds, max_retries=1),
+    )
 
 
 PIPELINE = _build_pipeline()
@@ -96,7 +119,7 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         job["files"] = files
     if "contents" in value:
         contents = value["contents"]
-        if not isinstance(contents, list) or len(contents) > 20:
+        if not isinstance(contents, list) or len(contents) > MAX_CONTENT_FILES:
             raise InvalidReviewJob("invalid contents")
         validated_contents = []
         seen_paths: set[str] = set()

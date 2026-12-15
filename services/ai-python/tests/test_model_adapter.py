@@ -64,6 +64,9 @@ class FakeResponse:
         return False
 
 
+EMPTY_ENVELOPE = {"choices": [{"message": {"content": json.dumps({"findings": []})}}]}
+
+
 def adapter_with(captured, payload=ENVELOPE):
     # Matches the production transport seam (_urlopen_with_redirect_guard):
     # (request, base_origin, timeout). base_origin is the pinned origin.
@@ -370,7 +373,7 @@ class ModelAdapterTests(unittest.TestCase):
         self.assertIn("2: ", prompt)
 
     def test_oversized_contents_are_rejected(self):
-        big = {**JOB, "contents": [{"path": "a.py", "content": "x" * 50_001}]}
+        big = {**JOB, "contents": [{"path": "a.py", "content": "x" * 200_001}]}
         adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
         with self.assertRaises(ModelAdapterError) as ctx:
             adapter.review(big)
@@ -502,6 +505,177 @@ class ModelTimeoutConfigTests(unittest.TestCase):
     def test_timeout_within_cap_is_kept(self):
         config = ModelConfig.from_env({"VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": "120"})
         self.assertEqual(config.timeout_seconds, 120.0)
+
+
+class TimeoutClassificationTests(unittest.TestCase):
+    """Primary-timeout failures classify as code "model_timeout" so the
+    pipeline can run the fallback model after timeout exhaustion; every
+    other transport failure keeps code "model_error" and must never
+    trigger the fallback."""
+
+    def _adapter(self):
+        return EmberModelAdapter(ModelConfig(api_key="test-key"))
+
+    def _review_with_transport_error(self, error):
+        def failing(request, base_origin, timeout=None):
+            raise error
+
+        adapter = self._adapter()
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", failing):
+            with self.assertRaises(ModelAdapterError) as ctx:
+                adapter.review(JOB)
+        return ctx.exception
+
+    def test_socket_timeout_is_model_timeout(self):
+        error = self._review_with_transport_error(TimeoutError("The read operation timed out"))
+        self.assertEqual(error.code, "model_timeout")
+        self.assertTrue(error.retryable)
+
+    def test_url_error_with_timeout_reason_is_model_timeout(self):
+        error = self._review_with_transport_error(urllib.error.URLError(TimeoutError()))
+        self.assertEqual(error.code, "model_timeout")
+        error = self._review_with_transport_error(urllib.error.URLError("connection timed out"))
+        self.assertEqual(error.code, "model_timeout")
+
+    def test_url_error_without_timeout_reason_stays_model_error(self):
+        error = self._review_with_transport_error(urllib.error.URLError(ConnectionRefusedError(111, "Connection refused")))
+        self.assertEqual(error.code, "model_error")
+
+    def test_http_408_and_504_are_model_timeout(self):
+        for code in (408, 504):
+            with self.subTest(code=code):
+                error = self._review_with_transport_error(
+                    urllib.error.HTTPError(JOB.get("job_id", ""), code, "timeout", {}, io.BytesIO(b""))
+                )
+                self.assertEqual(error.code, "model_timeout")
+
+    def test_other_http_statuses_stay_model_error(self):
+        error = self._review_with_transport_error(
+            urllib.error.HTTPError("x", 500, "boom", {}, io.BytesIO(b""))
+        )
+        self.assertEqual(error.code, "model_error")
+
+
+class FallbackAdapterConfigTests(unittest.TestCase):
+    def test_fallback_is_inert_without_name_and_key(self):
+        from model_adapter import build_fallback_adapter_from_env
+
+        self.assertIsNone(build_fallback_adapter_from_env({}))
+        self.assertIsNone(
+            build_fallback_adapter_from_env({"VERIFORGE_AI_FALLBACK_MODEL_NAME": "muse-spark-contributor"})
+        )
+        self.assertIsNone(
+            build_fallback_adapter_from_env({"VERIFORGE_AI_FALLBACK_MODEL_API_KEY": "k"})
+        )
+
+    def test_fallback_builds_from_name_and_key(self):
+        from model_adapter import build_fallback_adapter_from_env
+
+        adapter = build_fallback_adapter_from_env(
+            {
+                "VERIFORGE_AI_FALLBACK_MODEL_NAME": "muse-spark-contributor",
+                "VERIFORGE_AI_FALLBACK_MODEL_API_KEY": "fallback-key",
+            }
+        )
+        self.assertIsNotNone(adapter)
+        self.assertEqual(adapter.model_name, "muse-spark-contributor")
+
+    def test_fallback_defaults_follow_primary(self):
+        from model_adapter import build_fallback_adapter_from_env
+
+        env = {
+            "VERIFORGE_AI_FALLBACK_MODEL_NAME": "muse-spark-contributor",
+            "VERIFORGE_AI_FALLBACK_MODEL_API_KEY": "fallback-key",
+            "VERIFORGE_AI_MODEL_BASE_URL": "https://primary.example/v1",
+            "VERIFORGE_AI_MODEL_TIMEOUT_SECONDS": "123",
+        }
+        adapter = build_fallback_adapter_from_env(env)
+        self.assertEqual(adapter.config.base_url, "https://primary.example/v1")
+        self.assertEqual(adapter.config.timeout_seconds, 123.0)
+        adapter = build_fallback_adapter_from_env(
+            {
+                **env,
+                "VERIFORGE_AI_FALLBACK_MODEL_BASE_URL": "https://fallback.example/v1",
+                "VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS": "45",
+            }
+        )
+        self.assertEqual(adapter.config.base_url, "https://fallback.example/v1")
+        self.assertEqual(adapter.config.timeout_seconds, 45.0)
+
+    def test_invalid_fallback_config_stays_inert(self):
+        from model_adapter import build_fallback_adapter_from_env
+
+        adapter = build_fallback_adapter_from_env(
+            {
+                "VERIFORGE_AI_FALLBACK_MODEL_NAME": "muse-spark-contributor",
+                "VERIFORGE_AI_FALLBACK_MODEL_API_KEY": "fallback-key",
+                # Plain HTTP to a remote host is rejected by the shared
+                # endpoint validation; the fallback must stay disabled
+                # instead of breaking the primary.
+                "VERIFORGE_AI_FALLBACK_MODEL_BASE_URL": "http://fallback.example/v1",
+            }
+        )
+        self.assertIsNone(adapter)
+
+
+class ModelAdapterCapTests(unittest.TestCase):
+    """Boundary tests at the Ember 500k-context per-call caps."""
+
+    def _adapter(self):
+        return EmberModelAdapter(ModelConfig(api_key="test-key"))
+
+    def test_content_exactly_at_cap_is_accepted(self):
+        adapter = self._adapter()
+        job = {**JOB, "contents": [{"path": "a.py", "content": "x" * 200_000}]}
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with([], payload=EMPTY_ENVELOPE)):
+            adapter.review(job)
+
+    def test_content_one_char_over_cap_is_rejected(self):
+        adapter = self._adapter()
+        job = {**JOB, "contents": [{"path": "a.py", "content": "x" * 200_001}]}
+        with self.assertRaises(ModelAdapterError) as ctx:
+            adapter.review(job)
+        self.assertFalse(ctx.exception.retryable)
+
+    def test_total_exactly_at_cap_is_accepted(self):
+        adapter = self._adapter()
+        job = {
+            **JOB,
+            "contents": [
+                {"path": "a.py", "content": "x" * 200_000},
+                {"path": "b.py", "content": "y" * 200_000},
+            ],
+        }
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with([], payload=EMPTY_ENVELOPE)):
+            adapter.review(job)
+
+    def test_total_one_char_over_cap_is_rejected(self):
+        adapter = self._adapter()
+        job = {
+            **JOB,
+            "contents": [
+                {"path": "a.py", "content": "x" * 200_000},
+                {"path": "b.py", "content": "y" * 200_001},
+            ],
+        }
+        with self.assertRaises(ModelAdapterError) as ctx:
+            adapter.review(job)
+        self.assertFalse(ctx.exception.retryable)
+
+    def test_fifty_files_are_accepted_and_fifty_one_rejected(self):
+        adapter = self._adapter()
+        job = {
+            **JOB,
+            "contents": [{"path": f"f{i}.py", "content": "x" * 8_000} for i in range(50)],
+        }
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with([], payload=EMPTY_ENVELOPE)):
+            adapter.review(job)
+        job = {
+            **JOB,
+            "contents": [{"path": f"f{i}.py", "content": "x" * 8_000} for i in range(51)],
+        }
+        with self.assertRaises(ModelAdapterError):
+            adapter.review(job)
 
 
 if __name__ == "__main__":

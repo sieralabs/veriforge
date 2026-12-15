@@ -109,12 +109,13 @@ class HTTPTests(unittest.TestCase):
         )
 
     def test_aggregate_content_limit_is_rejected_at_acceptance(self):
-        # Three individually valid 36000-char excerpts (108000 total) exceed
-        # the shared 100000 aggregate limit: HTTP 400, no provider request.
+        # Three individually valid 140000-char excerpts (420000 total)
+        # exceed the shared 400000 aggregate limit: HTTP 400, no provider
+        # request.
         job = {
             **VALID_JOB,
             "contents": [
-                {"path": f"f{i}.py", "content": "x" * 36_000} for i in range(3)
+                {"path": f"f{i}.py", "content": "x" * 140_000} for i in range(3)
             ],
         }
         body = json.dumps(job).encode()
@@ -152,16 +153,36 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(payload, {"error": "invalid review job"})
 
     def test_aggregate_content_limit_boundary_is_accepted(self):
-        # Exactly 100000 total chars stays valid.
+        # Exactly 400000 total chars (two files at the 200000 per-file cap)
+        # stays valid.
         job = {
             **VALID_JOB,
             "contents": [
-                {"path": "a.py", "content": "x" * 50_000},
-                {"path": "b.py", "content": "y" * 50_000},
+                {"path": "a.py", "content": "x" * 200_000},
+                {"path": "b.py", "content": "y" * 200_000},
             ],
         }
         validated = validate_review_job(job)
-        self.assertEqual(sum(len(c["content"]) for c in validated["contents"]), 100_000)
+        self.assertEqual(sum(len(c["content"]) for c in validated["contents"]), 400_000)
+
+    def test_contents_file_count_boundary(self):
+        # Exactly 50 files stay valid; one more is rejected at acceptance.
+        job = {
+            **VALID_JOB,
+            "contents": [
+                {"path": f"f{i}.py", "content": "x = 1\n"} for i in range(50)
+            ],
+        }
+        validated = validate_review_job(job)
+        self.assertEqual(len(validated["contents"]), 50)
+        job = {
+            **VALID_JOB,
+            "contents": [
+                {"path": f"f{i}.py", "content": "x = 1\n"} for i in range(51)
+            ],
+        }
+        with self.assertRaises(ValueError):
+            validate_review_job(job)
 
     def test_surrogate_job_id_is_escaped_in_response(self):
         job = {**VALID_JOB, "job_id": "job-\ud800"}

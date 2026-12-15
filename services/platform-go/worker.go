@@ -40,10 +40,12 @@ const (
 	// characters roughly threefold, so keep a bounded 4 MiB consumer budget.
 	maxAIResponseBytes = 4 << 20
 	// maxAIForwardedBytes mirrors MAX_BODY_BYTES in the AI service
-	// (services/ai-python/server.py). The forwarded job must fit this
-	// limit after JSON encoding, using the same encoder at admission and
-	// at dispatch; see encodeReviewJobForAI.
-	maxAIForwardedBytes = 1 << 20
+	// (services/ai-python/server.py: 4 MiB). The forwarded job must fit
+	// this limit after JSON encoding, using the same encoder at admission
+	// and at dispatch; see encodeReviewJobForAI. 4 MiB covers the raised
+	// per-call content caps (400,000 runes JSON-encoded, with HTML
+	// escaping and Unicode expansion headroom).
+	maxAIForwardedBytes = 4 << 20
 )
 
 // encodeReviewJobForAI encodes a job exactly as the worker forwards it to
@@ -164,29 +166,58 @@ func workerHTTPTimeoutFromEnv() time.Duration {
 // service free to spend up to 150s per attempt, so the worker deadline must
 // not shrink below two of those. It reads the same
 // VERIFORGE_AI_MODEL_TIMEOUT_SECONDS the AI service reads, so both sides move
-// together when the provider budget changes.
+// together when the provider budget changes. When a fallback model is
+// configured (signalled by the non-secret VERIFORGE_AI_FALLBACK_MODEL_NAME;
+// the key never reaches this container), the AI service may spend one extra
+// provider attempt after primary timeout exhaustion, so one fallback attempt
+// budget (fallback timeout + 30s headroom, same 150s floor; an unset fallback
+// timeout inherits the primary one, mirroring build_fallback_adapter_from_env)
+// is added.
 func derivedWorkerHTTPTimeout() time.Duration {
 	provider := defaultAIProviderTimeout
-	if raw := strings.TrimSpace(os.Getenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS")); raw != "" && !strings.ContainsAny(raw, "xX") {
-		// Python's float grammar rejects hexadecimal forms such as 0x1p-2,
-		// so the AI service falls back to its default for them; Go's
-		// ParseFloat would accept the value and derive a deadline the
-		// service never honours.
-		if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds > 0 && !math.IsInf(seconds, 0) {
-			// Python clamps a finite budget above the cap to the cap rather
-			// than discarding it, so the deadline must follow the budget the
-			// service actually uses.
-			if seconds > aiMaxProviderSeconds {
-				seconds = aiMaxProviderSeconds
-			}
-			provider = time.Duration(seconds * float64(time.Second))
-		}
+	if seconds := providerTimeoutFromEnv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS"); seconds > 0 {
+		provider = seconds
 	}
 	attempt := provider + 30*time.Second
 	if attempt < aiMinAttemptBudget {
 		attempt = aiMinAttemptBudget
 	}
-	return 2*attempt + 30*time.Second
+	deadline := 2*attempt + 30*time.Second
+	if strings.TrimSpace(os.Getenv("VERIFORGE_AI_FALLBACK_MODEL_NAME")) == "" {
+		return deadline
+	}
+	fallbackProvider := provider
+	if seconds := providerTimeoutFromEnv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS"); seconds > 0 {
+		fallbackProvider = seconds
+	}
+	fallbackAttempt := fallbackProvider + 30*time.Second
+	if fallbackAttempt < aiMinAttemptBudget {
+		fallbackAttempt = aiMinAttemptBudget
+	}
+	return deadline + fallbackAttempt
+}
+
+// providerTimeoutFromEnv parses a provider-timeout env value with the same
+// grammar the AI service applies (an ASCII float, surrounding whitespace
+// trimmed) and returns 0 when the value is unset or unusable, meaning "use
+// the default". Python's float grammar rejects hexadecimal forms such as
+// 0x1p-2, so those must be rejected here too: Go's ParseFloat would accept
+// the value and derive a deadline the service never honours. Python clamps
+// a finite budget above the cap to the cap rather than discarding it, so
+// the deadline must follow the budget the service actually uses.
+func providerTimeoutFromEnv(name string) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" || strings.ContainsAny(raw, "xX") {
+		return 0
+	}
+	seconds, err := strconv.ParseFloat(raw, 64)
+	if err != nil || seconds <= 0 || math.IsInf(seconds, 0) {
+		return 0
+	}
+	if seconds > aiMaxProviderSeconds {
+		seconds = aiMaxProviderSeconds
+	}
+	return time.Duration(seconds * float64(time.Second))
 }
 
 // aiMinAttemptBudget mirrors the AI service's per-attempt floor
@@ -695,13 +726,33 @@ func normalizeModelStatus(status string) string {
 	return ""
 }
 
+// maxJoinedModelNameRunes bounds an aggregated chunk model label ("a+b+c").
+// Up to maxChunkedReviewChunks distinct models of up to 128 runes each plus
+// separators cannot exceed 20*129-1 = 2579 runes, so 4096 keeps every
+// possible join while the field stays bounded.
+const maxJoinedModelNameRunes = 4096
+
 func normalizeModelName(model string) string {
 	model = strings.TrimSpace(model)
-	if model == "" || utf8.RuneCountInString(model) > 128 {
+	runes := utf8.RuneCountInString(model)
+	if model == "" || runes > maxJoinedModelNameRunes {
 		return ""
 	}
 	for _, r := range model {
 		if r < 32 || r == 127 {
+			return ""
+		}
+	}
+	// A single model name keeps the 128-rune limit. A "+"-joined aggregate
+	// (aggregatedChunkModel) is accepted when every segment is itself a
+	// valid single name, so a primary+fallback join survives storage,
+	// recordings and the open-review response while arbitrary long junk
+	// still does not.
+	if runes <= 128 {
+		return model
+	}
+	for _, segment := range strings.Split(model, "+") {
+		if segment == "" || utf8.RuneCountInString(segment) > 128 {
 			return ""
 		}
 	}

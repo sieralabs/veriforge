@@ -57,6 +57,26 @@ class ContractFixtureTests(unittest.TestCase):
             )
         )
 
+    def test_open_review_result_schema_accepts_model_provenance(self):
+        base = {
+            "job_id": "open-0123456789abcdef01234567",
+            "status": "completed",
+            "findings": [],
+            "model_status": "reviewed",
+            "repository": "org/repo",
+            "commit_sha": "abcdef1234567",
+            "mode": "review",
+            "files_reviewed": 1,
+            "truncated": False,
+            "rate_limit": {"limit": 30, "remaining": 29, "reset_at": "2026-12-14T00:00:00Z"},
+        }
+        # A chunked review may report a "+"-joined model label bounded at
+        # 4096 runes.
+        validate_instance("open-review-result.schema.json", {**base, "model": "muse-ember-1.1+muse-spark-contributor"})
+        validate_instance("open-review-result.schema.json", {**base, "model": "x" * 4096})
+        self.assertFalse(is_valid("open-review-result.schema.json", {**base, "model": "x" * 4097}))
+        self.assertFalse(is_valid("open-review-result.schema.json", {**base, "model": ""}))
+
     def test_open_review_recording_schema_accepts_minimal_terminal_recording(self):
         validate_instance(
             "open-review-recording.schema.json",

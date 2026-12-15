@@ -76,10 +76,14 @@ type openReviewRequest struct {
 }
 
 type openReviewResponse struct {
-	JobID          string              `json:"job_id"`
-	Status         JobState            `json:"status"`
-	Findings       []ReviewFinding     `json:"findings"`
-	ModelStatus    string              `json:"model_status,omitempty"`
+	JobID       string          `json:"job_id"`
+	Status      JobState        `json:"status"`
+	Findings    []ReviewFinding `json:"findings"`
+	ModelStatus string          `json:"model_status,omitempty"`
+	// Model is the model provenance of the review (empty when no model
+	// produced it). A chunked review may report a "+"-joined label when
+	// the primary and fallback models both produced chunk findings.
+	Model          string              `json:"model,omitempty"`
 	Repository     string              `json:"repository"`
 	PullRequest    *int                `json:"pull_request,omitempty"`
 	PullRequestURL string              `json:"pull_request_url,omitempty"`
@@ -1625,6 +1629,7 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 		Status:         result.Status,
 		Findings:       findings,
 		ModelStatus:    result.ModelStatus,
+		Model:          result.Model,
 		Repository:     input.repository,
 		PullRequest:    input.pullRequest,
 		PullRequestURL: input.pullRequestURL,

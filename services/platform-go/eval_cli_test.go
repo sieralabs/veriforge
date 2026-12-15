@@ -1907,13 +1907,14 @@ func TestSeedExcerptAlignsBlankContextLine(t *testing.T) {
 }
 
 // replayChunkedExcerpt builds a single-file excerpt the chunked review
-// splits into exactly maxChunkedReviewChunks chunks of one 50,000-rune line
-// each (the per-piece limit), plus up to overlapMaxLines of leading overlap.
+// splits into several chunks of one maxReviewContentChars-rune line each
+// (the per-piece limit), plus up to overlapMaxLines of leading overlap,
+// while staying within the 2,000,000-rune admission total (10 such lines).
 // Line markerLine carries marker at its start, so only the chunk whose
 // primary range covers it — and no chunk's leading overlap, which keeps the
 // latest runes of the preceding line — ever forwards it.
 func replayChunkedExcerpt(markerLine int, marker string) string {
-	lines := make([]string, maxChunkedReviewChunks)
+	lines := make([]string, maxChunkedReviewTotalContentChars/maxReviewContentChars)
 	for i := range lines {
 		if i+1 == markerLine {
 			lines[i] = marker

@@ -178,17 +178,22 @@ class ReviewPipeline:
         adapter: ReviewModelAdapter | None = None,
         *,
         fallback: ReviewModelAdapter | None = None,
+        model_fallback: ReviewModelAdapter | None = None,
         config: PipelineConfig | None = None,
     ) -> None:
         self.adapter = adapter or DeterministicFallbackAdapter()
         self.fallback = fallback or DeterministicFallbackAdapter()
+        # model_fallback is a second model adapter (the fallback model), not
+        # the deterministic fallback: it runs only after primary timeout
+        # exhaustion and must never be reached by other error classes.
+        self.model_fallback = model_fallback
         self.config = config or PipelineConfig()
         # True only when a real model adapter was supplied. A pipeline
         # built without one keeps deterministic behaviour and reports
         # model_status="skipped" (see run()).
         self._model_configured = adapter is not None
         self._inflight_lock = threading.Lock()
-        self._inflight_jobs: set[tuple[str, str, str, str, str]] = set()
+        self._inflight_jobs: set[tuple[str, ...]] = set()
 
     def _guard_key(self, job: Mapping[str, Any]) -> tuple[str, str, str, str, str]:
         """Scope the in-flight marker beyond the raw job_id (finding D).
@@ -215,27 +220,37 @@ class ReviewPipeline:
             digest,
         )
 
-    def _guarded_attempt(self, adapter: ReviewModelAdapter, job: Mapping[str, Any]) -> list[dict[str, Any]]:
+    def _guarded_attempt(
+        self,
+        adapter: ReviewModelAdapter,
+        job: Mapping[str, Any],
+        *,
+        identity: str,
+    ) -> list[dict[str, Any]]:
         """Run one attempt, refusing duplicates while one is outstanding.
 
         The per-request marker is held until the provider worker truly
         finishes (finding C): on a pipeline timeout the caller stops
         waiting, but the marker stays held and the worker releases it in
         its own finally block, so a retry cannot overlap a still-running
-        attempt. The deterministic fallback is never guarded (finding D):
-        it does no provider work, so it always returns promptly even
-        while a distinct request holds its provider marker.
+        attempt. The key also binds the adapter identity: the fallback
+        model attempt for the same job must not be blocked by (or collide
+        with) a still-running primary attempt marker, so "primary" and
+        "model-fallback" guard separate keys. The deterministic fallback
+        is never guarded (finding D): it does no provider work, so it
+        always returns promptly even while a distinct request holds its
+        provider marker.
         """
         if isinstance(adapter, DeterministicFallbackAdapter):
             return self._call_with_timeout(adapter, job, guard_key=None)
-        key = self._guard_key(job)
+        key = (identity,) + self._guard_key(job)
         with self._inflight_lock:
             if key in self._inflight_jobs:
                 raise AttemptInFlightError()
             self._inflight_jobs.add(key)
         return self._call_with_timeout(adapter, job, guard_key=key)
 
-    def _release_inflight(self, key: tuple[str, str, str, str, str]) -> None:
+    def _release_inflight(self, key: tuple[str, ...]) -> None:
         with self._inflight_lock:
             self._inflight_jobs.discard(key)
 
@@ -299,10 +314,10 @@ class ReviewPipeline:
         except ValueError as exc:
             raise ModelAdapterError("adapter_invalid_output", "model adapter returned invalid output", retryable=False) from exc
 
-    def _model_name(self) -> str:
+    def _model_name(self, adapter: ReviewModelAdapter | None = None) -> str:
         if not self._model_configured:
             return ""
-        value = getattr(self.adapter, "model_name", "")
+        value = getattr(self.adapter if adapter is None else adapter, "model_name", "")
         if not isinstance(value, str):
             return ""
         value = value.strip()
@@ -310,7 +325,15 @@ class ReviewPipeline:
             return ""
         return value
 
-    def _result(self, job: Mapping[str, Any], status: str, findings: list[dict[str, Any]], model_status: str, include_model: bool = False) -> dict[str, Any]:
+    def _result(
+        self,
+        job: Mapping[str, Any],
+        status: str,
+        findings: list[dict[str, Any]],
+        model_status: str,
+        include_model: bool = False,
+        model_adapter: ReviewModelAdapter | None = None,
+    ) -> dict[str, Any]:
         result: dict[str, Any] = {
             "job_id": job["job_id"],
             "status": status,
@@ -318,7 +341,7 @@ class ReviewPipeline:
             "model_status": model_status,
         }
         if include_model:
-            model = self._model_name()
+            model = self._model_name(model_adapter)
             if model:
                 result["model"] = model
         return result
@@ -339,7 +362,7 @@ class ReviewPipeline:
         model_status = "skipped" if not self._model_configured else "failed"
         for attempt in range(attempts):
             try:
-                findings = self._guarded_attempt(self.adapter, job)
+                findings = self._guarded_attempt(self.adapter, job, identity="primary")
                 return self._result(
                     job,
                     "completed",
@@ -356,8 +379,34 @@ class ReviewPipeline:
                 if attempt + 1 >= attempts:
                     break
 
+        # The fallback model runs ONLY after primary timeout exhaustion
+        # ("model_timeout" from the adapter's transport classification,
+        # "adapter_timeout" from the pipeline queue wait): a timeout is the
+        # one failure a slower/second model can plausibly recover from. Any
+        # other error class (model_error, invalid output, config errors)
+        # must go straight to the deterministic fallback.
+        if self.model_fallback is not None and last_error is not None and last_error.code in {
+            "model_timeout",
+            "adapter_timeout",
+        }:
+            try:
+                findings = self._guarded_attempt(self.model_fallback, job, identity="model-fallback")
+                return self._result(
+                    job,
+                    "completed",
+                    findings,
+                    "skipped" if _ember_empty else "reviewed",
+                    include_model=not _ember_empty,
+                    model_adapter=self.model_fallback,
+                )
+            except Exception:
+                # Fallback failure: deterministic result below. It must not
+                # be labelled with the fallback model either — the fallback
+                # did not produce it.
+                pass
+
         try:
-            findings = self._guarded_attempt(self.fallback, job)
+            findings = self._guarded_attempt(self.fallback, job, identity="deterministic-fallback")
             return self._result(job, "completed", findings, "skipped" if _ember_empty else model_status)
         except Exception:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")

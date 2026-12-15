@@ -25,10 +25,10 @@ const (
 	// up to 2,000,000 characters is exactly the input this path exists for.
 	maxChunkedReviewTotalContentChars = 2_000_000
 	// maxChunkedReviewChunks bounds how many chunks one job may be split
-	// into. The chunker packs at most maxReviewTotalContentChars (100k)
+	// into. The chunker packs at most maxReviewTotalContentChars (400k)
 	// runes per chunk, but overlap context counts against chunk budgets,
 	// so an input at the total cap can plan more than
-	// maxChunkedReviewTotalContentChars/100k chunks; the plan-length cap is
+	// maxChunkedReviewTotalContentChars/400k chunks; the plan-length cap is
 	// therefore enforced separately (at admission and by the input trim
 	// helper below), never derived from the total cap.
 	maxChunkedReviewChunks = 20
@@ -315,8 +315,8 @@ func chunkAliasOrigins(chunks []reviewChunk, aliasList [][]string) map[string]st
 }
 
 // isSinglePassContents reports whether contents fit one analyze call under
-// the unchanged single-pass caps (at most 20 items, at most 50k runes per
-// item, at most 100k runes in total). Single-pass behavior must stay
+// the unchanged single-pass caps (at most 50 items, at most 200k runes per
+// item, at most 400k runes in total). Single-pass behavior must stay
 // byte-for-byte the old behavior.
 func isSinglePassContents(contents []ReviewContentItem) bool {
 	if len(contents) > maxReviewContents {
@@ -337,7 +337,8 @@ func isSinglePassContents(contents []ReviewContentItem) bool {
 }
 
 // planJobChunks plans the chunk split with the pinned production budgets:
-// planReviewChunks(contents, 50000, 100000, 20).
+// planReviewChunks(contents, 200000, 400000, 50). The chunking admission
+// caps stay 2,000,000 total runes / 20 chunks.
 func planJobChunks(contents []ReviewContentItem) []reviewChunk {
 	return planReviewChunks(contents, maxReviewContentChars, maxReviewTotalContentChars, maxReviewContents)
 }
@@ -994,16 +995,25 @@ func aggregatedChunkModelStatus(executions []chunkExecution) string {
 	return "failed"
 }
 
-// aggregatedChunkModel returns the first non-empty normalized model name in
-// chunk order, so the reported model does not depend on call completion
-// order.
+// aggregatedChunkModel returns every distinct non-empty normalized model
+// name that produced chunk findings, in chunk order and joined with "+"
+// (for example "muse-ember-1.1+muse-spark-1.0"): a chunked review may mix
+// the primary and fallback models when the primary times out on some
+// chunks, and the label must not depend on call completion order. Each
+// per-chunk model is already normalizeModelName-clean (analyzeOnce), so
+// the join only concatenates valid single names; normalizeModelName
+// accepts the joined form up to maxJoinedModelNameRunes.
 func aggregatedChunkModel(executions []chunkExecution) string {
+	seen := make(map[string]bool)
+	models := make([]string, 0, len(executions))
 	for _, execution := range executions {
-		if execution.model != "" {
-			return execution.model
+		if execution.model == "" || seen[execution.model] {
+			continue
 		}
+		seen[execution.model] = true
+		models = append(models, execution.model)
 	}
-	return ""
+	return strings.Join(models, "+")
 }
 
 // analyzeChunked reviews an oversized job with one analyze call per chunk,

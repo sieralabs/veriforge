@@ -522,5 +522,133 @@ class ReviewPipelineTests(unittest.TestCase):
         self.assertEqual(result["findings"], [])
 
 
+class NamedSuccessAdapter:
+    """Adapter that succeeds and reports model provenance."""
+
+    def __init__(self, name):
+        self.name = name
+        self.calls = 0
+
+    def review(self, job):
+        self.calls += 1
+        return [{"severity": "low", "title": "Checked", "validated": True}]
+
+    @property
+    def model_name(self):
+        return self.name
+
+
+class NamedFailureAdapter(NamedSuccessAdapter):
+    def __init__(self, name, error):
+        super().__init__(name)
+        self.error = error
+
+    def review(self, job):
+        self.calls += 1
+        raise self.error
+
+
+class ModelFallbackTests(unittest.TestCase):
+    """The model fallback runs ONLY after primary timeout exhaustion."""
+
+    def _pipeline(self, primary, model_fallback, **config):
+        return ReviewPipeline(primary, model_fallback=model_fallback, config=PipelineConfig(max_retries=0, **config))
+
+    def test_fallback_runs_on_model_timeout_and_labels_the_model(self):
+        primary = NamedFailureAdapter("muse-ember-1.1", ModelAdapterError("model_timeout", "provider timed out"))
+        fallback = NamedSuccessAdapter("muse-spark-contributor")
+        result = self._pipeline(primary, fallback).run(JOB)
+        self.assertEqual(primary.calls, 1)
+        self.assertEqual(fallback.calls, 1)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["model_status"], "reviewed")
+        self.assertEqual(result["model"], "muse-spark-contributor")
+
+    def test_fallback_runs_on_queue_timeout(self):
+        class Slow:
+            def review(self, job):
+                time.sleep(0.2)
+                return []
+
+        fallback = NamedSuccessAdapter("muse-spark-contributor")
+        result = self._pipeline(Slow(), fallback, timeout_seconds=0.01).run(JOB)
+        self.assertEqual(fallback.calls, 1)
+        self.assertEqual(result["model_status"], "reviewed")
+        self.assertEqual(result["model"], "muse-spark-contributor")
+
+    def test_fallback_never_runs_on_model_error(self):
+        for code in ("model_error", "adapter_invalid_output", "adapter_config_error"):
+            with self.subTest(code=code):
+                primary = NamedFailureAdapter("muse-ember-1.1", ModelAdapterError(code, "broken", retryable=False))
+                fallback = NamedSuccessAdapter("muse-spark-contributor")
+                result = self._pipeline(primary, fallback).run(JOB)
+                self.assertEqual(fallback.calls, 0)
+                self.assertEqual(result["status"], "completed")
+                self.assertEqual(result["model_status"], "failed")
+                self.assertNotIn("model", result)
+
+    def test_fallback_never_runs_on_retryable_model_error_after_retries(self):
+        primary = NamedFailureAdapter("muse-ember-1.1", ModelAdapterError("model_error", "broken"))
+        fallback = NamedSuccessAdapter("muse-spark-contributor")
+        pipeline = ReviewPipeline(primary, model_fallback=fallback, config=PipelineConfig(max_retries=1))
+        result = pipeline.run(JOB)
+        self.assertEqual(primary.calls, 2)
+        self.assertEqual(fallback.calls, 0)
+        self.assertEqual(result["model_status"], "failed")
+
+    def test_fallback_failure_keeps_deterministic_semantics_without_false_label(self):
+        primary = NamedFailureAdapter("muse-ember-1.1", ModelAdapterError("model_timeout", "provider timed out"))
+        fallback = NamedFailureAdapter("muse-spark-contributor", ModelAdapterError("model_error", "fallback down"))
+        result = self._pipeline(primary, fallback).run(JOB)
+        self.assertEqual(primary.calls, 1)
+        self.assertEqual(fallback.calls, 1)
+        self.assertEqual(
+            result,
+            {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "failed"},
+        )
+
+    def test_fallback_is_inert_when_unconfigured(self):
+        primary = NamedFailureAdapter("muse-ember-1.1", ModelAdapterError("model_timeout", "provider timed out"))
+        result = self._pipeline(primary, None).run(JOB)
+        self.assertEqual(
+            result,
+            {"job_id": "job-1", "status": "completed", "findings": [], "model_status": "failed"},
+        )
+
+    def test_fallback_attempt_is_not_blocked_by_a_still_running_primary_marker(self):
+        # The primary attempt times out at the pipeline wait but its worker
+        # thread is still blocked inside adapter.review, so the primary
+        # marker is still held. The fallback attempt must run anyway: the
+        # in-flight key binds the adapter identity.
+        release = threading.Event()
+        entered = threading.Event()
+
+        class Blocking:
+            def review(self, job):
+                entered.set()
+                release.wait(timeout=5)
+                return []
+
+        fallback = NamedSuccessAdapter("muse-spark-contributor")
+        pipeline = self._pipeline(Blocking(), fallback, timeout_seconds=0.01)
+        result = pipeline.run(JOB)
+        release.set()
+        self.assertEqual(fallback.calls, 1)
+        self.assertEqual(result["model_status"], "reviewed")
+        self.assertEqual(result["model"], "muse-spark-contributor")
+
+    def test_fallback_without_a_valid_model_name_is_not_labelled(self):
+        class NamelessSuccessAdapter(NamedSuccessAdapter):
+            @property
+            def model_name(self):
+                return ""
+
+        primary = NamedFailureAdapter("muse-ember-1.1", ModelAdapterError("model_timeout", "provider timed out"))
+        fallback = NamelessSuccessAdapter("muse-spark-contributor")
+        result = self._pipeline(primary, fallback).run(JOB)
+        self.assertEqual(result["model_status"], "reviewed")
+        self.assertNotIn("model", result)
+
+
 if __name__ == "__main__":
     unittest.main()

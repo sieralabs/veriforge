@@ -60,7 +60,7 @@ func TestValidateReviewJobContentsLimits(t *testing.T) {
 		tooMany.Contents = append(tooMany.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: "x"})
 	}
 	if err := validateReviewJob(tooMany); err == nil {
-		t.Fatal("21 contents items must be rejected")
+		t.Fatal("one contents item over the cap must be rejected")
 	}
 
 	oversized := base()
@@ -73,7 +73,7 @@ func TestValidateReviewJobContentsLimits(t *testing.T) {
 	chunked := base()
 	chunked.Contents = []ReviewContentItem{{Path: "main.go", Content: strings.Repeat("x", maxReviewContentChars+1)}}
 	if err := validateReviewJob(chunked); err != nil {
-		t.Fatalf("content over 50000 chars must stay valid under the chunked caps: %v", err)
+		t.Fatalf("content over the per-item single-pass cap must stay valid under the chunked caps: %v", err)
 	}
 
 	longPath := base()
@@ -660,10 +660,10 @@ func TestValidateReviewJobAggregateContentLimit(t *testing.T) {
 	base := func() ReviewJob {
 		return ReviewJob{JobID: "job-agg", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
 	}
-	// Just above the chunked 2,000,000-character aggregate budget: 20
-	// files of 105,000 characters each pass every per-file limit but must
-	// be rejected at admission, otherwise accepted jobs could plan far
-	// more chunks than the worker will ever review.
+	// Just above the chunked 2,000,000-character aggregate budget:
+	// maxReviewContents files of 105,000 characters each pass every
+	// per-file limit but must be rejected at admission, otherwise accepted
+	// jobs could plan far more chunks than the worker will ever review.
 	above := base()
 	for i := 0; i < maxReviewContents; i++ {
 		above.Contents = append(above.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", 105000)})
@@ -673,12 +673,15 @@ func TestValidateReviewJobAggregateContentLimit(t *testing.T) {
 	}
 
 	// Exactly at the chunked total cap stays valid when the split stays
-	// within the chunk cap: each file is a 50,000-character line plus a
-	// 49,999-character line, so the chunker produces exactly two segments
-	// per file and 20 chunks of at most 100k characters for the 20 files.
+	// within the chunk cap: each file is a 40,000-character line, so the
+	// maxReviewContents files total exactly 2,000,000 characters and pack
+	// ten per 400,000-character chunk (5 chunks — with the raised
+	// per-call budget the 20-chunk cap cannot bind at the admission total,
+	// because every split segment is at most 200,000 runes and two of them
+	// fit in every 400,000-rune chunk).
 	atLimit := base()
 	for i := 0; i < maxReviewContents; i++ {
-		atLimit.Contents = append(atLimit.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxReviewContentChars) + "\n" + strings.Repeat("x", maxReviewContentChars-1)})
+		atLimit.Contents = append(atLimit.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxChunkedReviewTotalContentChars/maxReviewContents)})
 	}
 	if total := func() int {
 		sum := 0
@@ -692,8 +695,8 @@ func TestValidateReviewJobAggregateContentLimit(t *testing.T) {
 	if err := validateReviewJob(atLimit); err != nil {
 		t.Fatalf("contents totaling exactly 2000000 chars must stay valid: %v", err)
 	}
-	if plan := len(planJobChunks(atLimit.Contents)); plan != maxChunkedReviewChunks {
-		t.Fatalf("at-limit fixture plans %d chunks; want exactly %d", plan, maxChunkedReviewChunks)
+	if plan := len(planJobChunks(atLimit.Contents)); plan != maxChunkedReviewTotalContentChars/maxReviewTotalContentChars {
+		t.Fatalf("at-limit fixture plans %d chunks; want exactly %d", plan, maxChunkedReviewTotalContentChars/maxReviewTotalContentChars)
 	}
 
 	// One character over the chunked total is rejected.
@@ -702,31 +705,34 @@ func TestValidateReviewJobAggregateContentLimit(t *testing.T) {
 		justOver.Contents = append(justOver.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", 100001)})
 	}
 	if err := validateReviewJob(justOver); err == nil {
-		t.Fatal("contents totaling 2000020 chars must be rejected")
+		t.Fatal("contents totaling more than the 2000000-char chunked cap must be rejected")
 	}
 
-	// A total within the chunked cap but a chunk plan over the chunk cap
-	// is rejected too: overlap context counts against chunk budgets, so
-	// multi-line files waste plan capacity and 20 such files cannot fit
-	// into 20 chunks.
-	overPlan := base()
+	// With the raised per-call budget (200,000 per item, 400,000 in total,
+	// 400,000 per chunk) a job at the 2,000,000-character admission total
+	// can no longer plan more than maxChunkedReviewChunks raw chunks:
+	// every split segment is at most 200,000 runes, so at least two
+	// segments pack into every 400,000-rune chunk. The plan-over-cap
+	// admission guard remains for masked-content growth and legacy
+	// persisted jobs; the boundary that still binds is the single-pass
+	// per-call total — exactly at it the job stays one call, one character
+	// over it moves to the chunked path while remaining valid at admission.
+	atPerCallTotal := base()
 	for i := 0; i < maxReviewContents; i++ {
-		overPlan.Contents = append(overPlan.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat(strings.Repeat("x", 9900)+"\n", 10)})
+		atPerCallTotal.Contents = append(atPerCallTotal.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxReviewTotalContentChars/maxReviewContents)})
 	}
-	if total := func() int {
-		sum := 0
-		for _, item := range overPlan.Contents {
-			sum += len([]rune(item.Content))
-		}
-		return sum
-	}(); total > maxChunkedReviewTotalContentChars {
-		t.Fatalf("plan fixture totals %d chars; must stay within %d", total, maxChunkedReviewTotalContentChars)
+	if !isSinglePassContents(atPerCallTotal.Contents) {
+		t.Fatal("contents at exactly the per-call total cap must stay single-pass")
 	}
-	if plan := len(planJobChunks(overPlan.Contents)); plan <= maxChunkedReviewChunks {
-		t.Fatalf("plan fixture plans only %d chunks; want more than %d", plan, maxChunkedReviewChunks)
+	overPerCallTotal := base()
+	for i := 0; i < maxReviewContents; i++ {
+		overPerCallTotal.Contents = append(overPerCallTotal.Contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxReviewTotalContentChars/maxReviewContents+1)})
 	}
-	if err := validateReviewJob(overPlan); err == nil {
-		t.Fatal("contents whose chunk plan exceeds the chunk count cap must be rejected")
+	if isSinglePassContents(overPerCallTotal.Contents) {
+		t.Fatal("contents over the per-call total cap must go to the chunked path")
+	}
+	if err := validateReviewJob(overPerCallTotal); err != nil {
+		t.Fatalf("contents over the per-call total but within the chunked caps must stay valid: %v", err)
 	}
 }
 
@@ -1294,16 +1300,17 @@ func TestReviewWorkerRejectsOversizedResponse(t *testing.T) {
 }
 
 func TestValidateReviewJobRejectsOversizedForwardedBody(t *testing.T) {
-	// Two excerpts of 50,000 ampersands expand to 300,000 bytes each under
-	// default HTML escaping; with a large file list the incoming body can
-	// fit under 1 MiB while the forwarded job exceeds the AI limit.
+	// Contents at the per-call rune caps plus a large file list of
+	// ampersand paths: every '&' expands to 6 bytes under default HTML
+	// escaping, so with a large file list the incoming body can fit under
+	// 8 MiB while the forwarded job exceeds the AI limit (4 MiB).
 	job := ReviewJob{JobID: "job-808", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review"}
 	job.Contents = []ReviewContentItem{
 		{Path: "a.go", Content: strings.Repeat("&", maxReviewContentChars)},
-		{Path: "b.go", Content: strings.Repeat("&", maxReviewContentChars)},
+		{Path: "b.go", Content: strings.Repeat("&", maxReviewTotalContentChars-maxReviewContentChars)},
 	}
-	for i := 0; i < 20000; i++ {
-		job.Files = append(job.Files, fmt.Sprintf("path/to/file-%d.go", i))
+	for i := 0; i < 15000; i++ {
+		job.Files = append(job.Files, strings.Repeat("&", maxReviewContentPathChars))
 	}
 	if err := validateReviewJob(job); err == nil {
 		t.Fatal("job whose forwarded encoding exceeds the AI limit must be rejected at admission")
@@ -1561,36 +1568,35 @@ func TestNormalizeModelNameCountsRunes(t *testing.T) {
 
 // --- Finding: admission validates the masked chunk plan ---
 
-// maskedPlanOverChunkCapFixture builds 20 files whose raw plan and raw total
-// stay within every cap (one ~50,000-rune piece per file, two files packed per
-// 100,000-rune chunk) while masking expands every file past both masked caps:
-// the triple-quoted value a\nb\n masks to a marker four runes longer, pushing
-// each file to 100,004 runes, the masked plan to 30 chunks and the masked
-// total past the 2,000,000-rune cap, while the raw plan stays on the 20-chunk
-// cap and the raw total within the 2,000,000-rune cap, so admission over the
-// raw input would accept what the worker's masked plan violates.
+// maskedPlanOverChunkCapFixture builds maxReviewContents files whose raw
+// total stays exactly at the 2,000,000-rune chunked cap (40,000 runes per
+// file, packing into 5 raw chunks) while masking expands every file:
+// the triple-quoted value a\nb\n masks to a marker eight runes longer,
+// pushing the masked total past the 2,000,000-rune cap, so admission over
+// the raw input would accept what the worker's masked plan violates.
 func maskedPlanOverChunkCapFixture() ReviewJob {
 	contents := make([]ReviewContentItem, 0, maxReviewContents)
 	for i := 0; i < maxReviewContents; i++ {
-		contents = append(contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", maxReviewContentChars+49973) + "\npassword = \"\"\"a\nb\n\"\"\"\n"})
+		contents = append(contents, ReviewContentItem{Path: fmt.Sprintf("f%d.go", i), Content: strings.Repeat("x", 39977) + "\npassword = \"\"\"a\nb\n\"\"\"\n"})
 	}
 	return ReviewJob{JobID: "job-masked-plan", Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: contents}
 }
 
-func TestValidateReviewJobRejectsMaskedContentsOverChunkedCaps(t *testing.T) {
+func TestValidateReviewJobPlansMaskedContentsAtChunkedCaps(t *testing.T) {
 	// The worker masks multiline credentials BEFORE the chunk split
 	// (maskedReviewContents), and the [REDACTED] markers can be longer than
-	// the secrets they replace, so the admission checks must run on the
-	// masked contents: a job over the raw caps would be admitted and then
-	// partially reviewed, the worker recording the chunks it never
-	// dispatched as failed. The fixture keeps the raw plan and raw total
-	// within every cap while masking pushes the masked total past the
-	// chunked cap, so the old admission accepted it. Masking is idempotent,
-	// so masking the dispatched contents again changes nothing, and the raw
-	// contents are never mutated, stored, or logged.
+	// the secrets they replace, so the admission plan must be computed on
+	// the masked contents: admission and the worker must otherwise disagree
+	// about the chunk split. With the raised per-call budget (200,000 per
+	// item, 400,000 per chunk) masking growth can no longer push a plan
+	// past the 20-chunk cap — every masked segment is at most 200,000
+	// runes and at least two of them fit in every 400,000-rune chunk — so
+	// the fixture stays at the chunked total cap and pins the remaining
+	// invariant: the job whose masked total exceeds the raw total is still
+	// planned from the masked contents, every planned chunk fits the
+	// per-call caps, masking is idempotent, and the raw contents are never
+	// mutated, stored, or logged.
 	raw := maskedPlanOverChunkCapFixture()
-	// The raw caps all hold: the old admission (which checked the raw
-	// contents) accepted this job.
 	rawTotal := 0
 	for _, item := range raw.Contents {
 		rawTotal += utf8.RuneCountInString(item.Content)
@@ -1598,11 +1604,8 @@ func TestValidateReviewJobRejectsMaskedContentsOverChunkedCaps(t *testing.T) {
 			t.Fatalf("file %q holds %d runes; must stay within %d", item.Path, runes, maxChunkedReviewTotalContentChars)
 		}
 	}
-	if rawTotal > maxChunkedReviewTotalContentChars {
-		t.Fatalf("raw fixture totals %d runes; must stay within %d", rawTotal, maxChunkedReviewTotalContentChars)
-	}
-	if plan := len(planJobChunks(raw.Contents)); plan > maxChunkedReviewChunks {
-		t.Fatalf("raw fixture plans %d chunks; want at most %d", plan, maxChunkedReviewChunks)
+	if rawTotal != maxChunkedReviewTotalContentChars {
+		t.Fatalf("raw fixture totals %d runes; want exactly %d", rawTotal, maxChunkedReviewTotalContentChars)
 	}
 	masked := maskedReviewContents(raw.Contents)
 	maskedTotal := 0
@@ -1612,16 +1615,31 @@ func TestValidateReviewJobRejectsMaskedContentsOverChunkedCaps(t *testing.T) {
 		}
 		maskedTotal += utf8.RuneCountInString(item.Content)
 	}
-	if maskedTotal <= maxChunkedReviewTotalContentChars {
-		t.Fatalf("masked fixture totals %d runes; must exceed %d", maskedTotal, maxChunkedReviewTotalContentChars)
+	if maskedTotal <= rawTotal {
+		t.Fatalf("masked fixture totals %d runes; must exceed the raw total %d", maskedTotal, rawTotal)
 	}
-	if err := validateReviewJob(raw); err == nil {
-		t.Fatal("a job whose masked contents exceed the chunked caps must be rejected at admission")
+	// Admission accepts the job and must dispatch exactly the plan it
+	// computed over the masked contents; every chunk stays within the
+	// per-call caps the AI service enforces.
+	if err := validateReviewJob(raw); err != nil {
+		t.Fatalf("job at the chunked total cap must stay valid: %v", err)
 	}
-	// The admission plan must be the dispatched plan: enforcing the masked
-	// bounds at admission leaves nothing for the worker to fail after.
-	if err := validateReviewJob(ReviewJob{JobID: raw.JobID, Repository: raw.Repository, CommitSHA: raw.CommitSHA, Mode: raw.Mode, Contents: maskedReviewContents(raw.Contents)}); err == nil {
-		t.Fatal("admission accepted the masked contents the worker dispatches")
+	plan := planJobChunks(masked)
+	if len(plan) > maxChunkedReviewChunks {
+		t.Fatalf("masked fixture plans %d chunks; want at most %d", len(plan), maxChunkedReviewChunks)
+	}
+	for i, chunk := range plan {
+		total := 0
+		for _, item := range chunk.Contents {
+			runes := utf8.RuneCountInString(item.Content)
+			if runes > maxReviewContentChars {
+				t.Fatalf("chunk %d item %q holds %d runes; per-call cap is %d", i, item.Path, runes, maxReviewContentChars)
+			}
+			total += runes
+		}
+		if total > maxReviewTotalContentChars {
+			t.Fatalf("chunk %d holds %d runes; per-call cap is %d", i, total, maxReviewTotalContentChars)
+		}
 	}
 	if plan := len(planJobChunks(maskedReviewContents(masked))); plan != len(planJobChunks(masked)) {
 		t.Fatal("re-masking the masked contents replanned the chunks")
@@ -1675,5 +1693,85 @@ func TestCompleteClaimedWithCoverageRefusesCompleteOnTruncatedAdmission(t *testi
 	_, _, metadata, ok := orchestrator.openSnapshotOwned(jobID, openReviewTenant)
 	if !ok || metadata.Coverage == nil || metadata.Coverage.Complete {
 		t.Fatalf("stored coverage kept the complete verdict on a truncated admission: %#v", metadata.Coverage)
+	}
+}
+
+// --- Caps + fallback lane: model provenance and timeout coordination ---
+
+func TestDerivedWorkerHTTPTimeoutCoversFallbackAttempt(t *testing.T) {
+	t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "")
+	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_NAME", "")
+	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", "")
+	base := derivedWorkerHTTPTimeout()
+	if want := 2*(defaultAIProviderTimeout+30*time.Second) + 30*time.Second; base != want {
+		t.Fatalf("derivedWorkerHTTPTimeout = %v; want %v", base, want)
+	}
+	// The API key alone is not the signal: the worker deadline only moves
+	// when the non-secret fallback name is configured.
+	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_API_KEY", "irrelevant-here")
+	if got := derivedWorkerHTTPTimeout(); got != base {
+		t.Fatalf("fallback key without a name changed the deadline to %v; want %v", got, base)
+	}
+	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_API_KEY", "")
+	// With a fallback name the deadline adds one fallback attempt budget;
+	// an unset fallback timeout inherits the primary provider timeout
+	// (mirroring build_fallback_adapter_from_env).
+	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_NAME", "muse-spark-contributor")
+	if got := derivedWorkerHTTPTimeout(); got != base+defaultAIProviderTimeout+30*time.Second {
+		t.Fatalf("derivedWorkerHTTPTimeout with fallback = %v; want %v", got, base+defaultAIProviderTimeout+30*time.Second)
+	}
+	// An explicit fallback timeout overrides the inherited one, with the
+	// same 150s per-attempt floor as the primary attempt: 120s + 30s
+	// headroom lands exactly on the floor, 60s + 30s is floored to it.
+	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", "120")
+	if got := derivedWorkerHTTPTimeout(); got != base+aiMinAttemptBudget {
+		t.Fatalf("fallback timeout 120s deadline = %v; want %v", got, base+aiMinAttemptBudget)
+	}
+	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", "60")
+	if got := derivedWorkerHTTPTimeout(); got != base+aiMinAttemptBudget {
+		t.Fatalf("fallback timeout 60s deadline = %v; want the floored %v", got, base+aiMinAttemptBudget)
+	}
+	// Hexadecimal forms are refused for the fallback timeout exactly like
+	// the primary one: Python's float grammar rejects them.
+	t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", "0x1p8")
+	if got := derivedWorkerHTTPTimeout(); got != base+defaultAIProviderTimeout+30*time.Second {
+		t.Fatalf("hex fallback timeout deadline = %v; want the inherited %v", got, base+defaultAIProviderTimeout+30*time.Second)
+	}
+}
+
+func TestNormalizeModelNameAcceptsBoundedJoinedAggregate(t *testing.T) {
+	joined := "muse-ember-1.1+muse-spark-contributor"
+	if got := normalizeModelName(joined); got != joined {
+		t.Fatalf("joined aggregate = %q; want %q", got, joined)
+	}
+	// A join of two maximal single names (257 runes) survives the 128-rune
+	// single-name limit inside the joined bound.
+	twoMaximal := strings.Repeat("m", 128) + "+" + strings.Repeat("s", 128)
+	if got := normalizeModelName(twoMaximal); got != twoMaximal {
+		t.Fatalf("join of two 128-rune names was rejected: %q", got)
+	}
+	// Past the joined bound the label is dropped.
+	over := strings.Repeat("m", 128)
+	for i := 0; i < 33; i++ {
+		over += "+" + strings.Repeat("s", 128)
+	}
+	if utf8.RuneCountInString(over) <= maxJoinedModelNameRunes {
+		t.Fatalf("over-bound fixture is only %d runes", utf8.RuneCountInString(over))
+	}
+	if got := normalizeModelName(over); got != "" {
+		t.Fatalf("over-bound joined aggregate was accepted: %d runes", utf8.RuneCountInString(got))
+	}
+	// A long value that is not a join of valid names stays rejected.
+	if got := normalizeModelName(strings.Repeat("m", 129)); got != "" {
+		t.Fatalf("129-rune single name was accepted: %q", got)
+	}
+	if got := normalizeModelName(strings.Repeat("m", 200) + "+x"); got != "" {
+		t.Fatalf("join with an oversized segment was accepted: %q", got)
+	}
+	if got := normalizeModelName(strings.Repeat("m", 64) + "++" + strings.Repeat("s", 64)); got != "" {
+		t.Fatalf("long join with an empty segment was accepted: %q", got)
+	}
+	if got := normalizeModelName(strings.Repeat("m", 64) + "+bad\x07model"); got != "" {
+		t.Fatalf("long join with a control character was accepted: %q", got)
 	}
 }

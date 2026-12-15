@@ -27,15 +27,24 @@ import (
 const maxReviewBodyBytes int64 = 8 << 20
 
 const (
-	maxReviewContents         = 20
+	// maxReviewContents / maxReviewContentChars / maxReviewTotalContentChars
+	// are the per-call caps sized for the Ember 500k-token context window:
+	// 400,000 characters of code is roughly 100-130k tokens, and with the
+	// system prompt plus the 130k max_tokens output budget the worst-case
+	// call stays well inside 500k tokens. Mirrored in the AI service
+	// (MAX_FILES / MAX_FILE_CHARS / MAX_TOTAL_CHARS in
+	// ai-python/model_adapter.py and MAX_CONTENT_FILES /
+	// MAX_CONTENT_CHARS_PER_FILE / MAX_CONTENT_CHARS_TOTAL in server.py).
+	// The chunked admission caps (maxChunkedReviewTotalContentChars /
+	// maxChunkedReviewChunks) are unchanged.
+	maxReviewContents         = 50
 	maxReviewContentPathChars = 512
-	maxReviewContentChars     = 50000
+	maxReviewContentChars     = 200000
 	// maxReviewTotalContentChars is the aggregate budget shared with the AI
-	// service (MAX_CONTENT_CHARS_TOTAL in ai-python server.py and
-	// MAX_TOTAL_CHARS in model_adapter.py: 100,000).
+	// service (400,000 on both sides).
 	// Enforcing it at admission prevents accepted jobs that the model
 	// adapter would reject before analysis.
-	maxReviewTotalContentChars = 100000
+	maxReviewTotalContentChars = 400000
 )
 
 var platformMetrics = NewMetrics()
@@ -696,7 +705,7 @@ func validateReviewJob(job ReviewJob) error {
 		return errors.New("pull_request must be at least 1")
 	}
 	if len(job.Contents) > maxReviewContents {
-		return errors.New("contents must contain at most 20 items")
+		return errors.New("contents must contain at most 50 items")
 	}
 	totalContentChars := 0
 	seenPaths := make(map[string]bool, len(job.Contents))
