@@ -191,7 +191,7 @@ func analyzeFake(t *testing.T, buggyPath string, buggyLine int) *httptest.Server
 			if item.Path == buggyPath {
 				response["findings"] = []any{map[string]any{
 					"severity": "medium", "file": buggyPath, "line": buggyLine,
-					"title": "dummy defect", "evidence": "dummy evidence", "validated": false,
+					"title": "dummy defect", "evidence": excerptLineText(item.Content, buggyLine), "validated": false,
 				}}
 			}
 		}
@@ -201,9 +201,34 @@ func analyzeFake(t *testing.T, buggyPath string, buggyLine int) *httptest.Server
 	return server
 }
 
+// excerptLineText returns the 1-based line of a newline-separated excerpt,
+// or "" when the line does not exist. Test fakes use it to quote the cited
+// line the way a real model's evidence quotes the code it points at, so the
+// findings they emit pass deterministic citation verification.
+func excerptLineText(content string, line int) string {
+	lines := strings.Split(content, "\n")
+	if line < 1 || line > len(lines) {
+		return ""
+	}
+	return lines[line-1]
+}
+
+// contentForPath returns the excerpt content the job carried for path.
+func contentForPath(job ReviewJob, path string) string {
+	for _, item := range job.Contents {
+		if item.Path == path {
+			return item.Content
+		}
+	}
+	return ""
+}
+
 func TestReplayRunsConfirmedEntriesAndReportsCatchRates(t *testing.T) {
 	server := analyzeFake(t, "tool/main.go", 3)
 	caught := cliEntry("vb-replay-caught")
+	// Three lines so the fake's line-3 finding quotes a line that exists
+	// and passes citation verification against the dispatched excerpt.
+	caught.FileContext.Excerpt = "func a() {}\nfunc b() {}\nfunc dummy() {}"
 	confirmedAt := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
 	caught.Status = eval.StatusConfirmed
 	caught.ConfirmedAt = &confirmedAt
@@ -271,6 +296,7 @@ func TestReplayRunsConfirmedEntriesAndReportsCatchRates(t *testing.T) {
 func TestReplayIncludeCandidatesFlag(t *testing.T) {
 	server := analyzeFake(t, "tool/main.go", 3)
 	candidate := cliEntry("vb-replay-cand2")
+	candidate.FileContext.Excerpt = "func a() {}\nfunc b() {}\nfunc dummy() {}"
 	candidate.Status = eval.StatusCandidate
 	datasetDir := t.TempDir()
 	store, err := eval.NewStore(datasetDir)
@@ -420,12 +446,14 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 			return
 		}
 		// The pipeline numbers the excerpt from 1: excerpt line 11 is file
-		// line 100 when the excerpt starts at file line 90.
+		// line 100 when the excerpt starts at file line 90. The evidence
+		// quotes the cited line so the finding passes deterministic
+		// citation verification against the dispatched excerpt.
 		writeJSON(w, http.StatusOK, map[string]any{
 			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
 			"findings": []any{map[string]any{
 				"severity": "medium", "file": "tool/main.go", "line": 11,
-				"title": "dummy defect", "evidence": "e", "validated": false,
+				"title": "dummy defect", "evidence": excerptLineText(contentForPath(job, "tool/main.go"), 11), "validated": false,
 			}},
 		})
 	}))
@@ -435,13 +463,15 @@ func TestReplayTranslatesExcerptStartLine(t *testing.T) {
 	absolute.Status = eval.StatusConfirmed
 	absolute.ConfirmedAt = &time.Time{}
 	absolute.ConfirmedBy = "test"
-	absolute.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 90}
+	// Eleven lines so excerpt line 11 exists and the finding's evidence
+	// can quote it.
+	absolute.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func filler() {}\nfunc filler2() {}\nfunc filler3() {}\nfunc filler4() {}\nfunc filler5() {}\nfunc filler6() {}\nfunc filler7() {}\nfunc filler8() {}\nfunc filler9() {}\nfunc filler10() {}\nfunc dummy() {}", StartLine: 90}
 	absolute.ComparatorFinding.Line = 100
 	relative := cliEntry("vb-replay-rel")
 	relative.Status = eval.StatusConfirmed
 	relative.ConfirmedAt = &time.Time{}
 	relative.ConfirmedBy = "test"
-	relative.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 0}
+	relative.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func filler() {}\nfunc filler2() {}\nfunc filler3() {}\nfunc filler4() {}\nfunc filler5() {}\nfunc filler6() {}\nfunc filler7() {}\nfunc filler8() {}\nfunc filler9() {}\nfunc filler10() {}\nfunc dummy() {}", StartLine: 0}
 	relative.ComparatorFinding.Line = 100
 	// Seed imports keep the commit diff but drop start_line: the excerpt is
 	// cut from the pre-image, so the first hunk recovers its file offset.
@@ -694,7 +724,7 @@ func TestReplayMapsSeedExcerptLinesThroughDiffHunks(t *testing.T) {
 			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
 			"findings": []any{map[string]any{
 				"severity": "high", "file": "tool/main.go", "line": line,
-				"title": "dummy defect", "evidence": "e", "validated": false,
+				"title": "dummy defect", "evidence": excerptLineText(contentForPath(job, "tool/main.go"), line), "validated": false,
 			}},
 		})
 	}))
@@ -1299,7 +1329,7 @@ func TestReplayIgnoresRemovedLinesForRecordedEntries(t *testing.T) {
 			"job_id": job.JobID, "status": "completed", "model_status": "reviewed",
 			"findings": []any{map[string]any{
 				"severity": "high", "file": "tool/main.go", "line": line,
-				"title": "dummy defect", "evidence": "e", "validated": false,
+				"title": "dummy defect", "evidence": excerptLineText(contentForPath(job, "tool/main.go"), line), "validated": false,
 			}},
 		})
 	}))
@@ -1320,7 +1350,9 @@ func TestReplayIgnoresRemovedLinesForRecordedEntries(t *testing.T) {
 		entry.ConfirmedAt = &time.Time{}
 		entry.ConfirmedBy = "test"
 		entry.DiffHunk = hunk
-		entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}", StartLine: 100}
+		// Nineteen lines so excerpt line 19 exists and the finding's
+		// evidence can quote it.
+		entry.FileContext = eval.FileContext{Path: "tool/main.go", Excerpt: "func dummy() {}\n" + strings.Repeat("context filler\n", 17) + "handle(&readme_entry)?", StartLine: 100}
 		entry.ComparatorFinding.Line = 118
 		if err := store.Put(entry); err != nil {
 			t.Fatal(err)
@@ -1752,7 +1784,7 @@ func TestReplayRecordsModelStatusForUnperformedReview(t *testing.T) {
 			"error": map[string]any{"code": "adapter_attempt_in_flight", "message": "attempt in flight"},
 			"findings": []any{map[string]any{
 				"severity": "low", "file": "tool/main.go", "line": 1,
-				"title": "fallback suspicion", "evidence": "e", "validated": false,
+				"title": "fallback suspicion", "evidence": "context", "validated": false,
 			}},
 		})
 	}))
@@ -1950,7 +1982,7 @@ func TestReplayErrorsWhenChunkedCoverageIsIncomplete(t *testing.T) {
 		t.Fatalf("fixture plans %d chunks; want at most %d", plan, maxChunkedReviewChunks)
 	}
 
-	ai := httptest.NewServer(replayChunkedHandler(marker, true, false))
+	ai := httptest.NewServer(replayChunkedHandler(marker, true))
 	defer ai.Close()
 
 	reportPath := filepath.Join(t.TempDir(), "report.json")
@@ -1984,7 +2016,7 @@ func TestReplayKeepsCaughtFindingInIncompleteChunkedReview(t *testing.T) {
 	entry.ComparatorFinding = eval.ComparatorFinding{File: "tool/main.go", Line: 0, Text: "file-level coverage"}
 
 	_, datasetDir := confirmDataset(t, entry)
-	ai := httptest.NewServer(replayChunkedHandler(marker, true, true))
+	ai := httptest.NewServer(replayChunkedHandler(marker, true))
 	defer ai.Close()
 
 	reportPath := filepath.Join(t.TempDir(), "report.json")

@@ -459,6 +459,8 @@ class SystemPromptCoverageTests(unittest.TestCase):
         from model_adapter import _SYSTEM_PROMPT
 
         self.assertIn("line that holds the defective code", _SYSTEM_PROMPT)
+        self.assertIn("verbatim", _SYSTEM_PROMPT)
+        self.assertIn("not an exact quote", _SYSTEM_PROMPT)
         self.assertIn("missing guard", _SYSTEM_PROMPT)
 
     def test_prompt_allows_empty_findings_for_disproved_suspicions(self):
@@ -480,9 +482,10 @@ class SystemPromptCoverageTests(unittest.TestCase):
     def test_prompt_stays_within_size_budget(self):
         from model_adapter import _SYSTEM_PROMPT
 
-        # The precision (proven-failure-path) rules add about 60 words;
-        # keep a hard ceiling so the prompt cannot grow without review.
-        self.assertLess(len(_SYSTEM_PROMPT.split()), 1300)
+        # The precision (proven-failure-path) rules and the verbatim
+        # evidence requirement add about 100 words; keep a hard ceiling so
+        # the prompt cannot grow without review.
+        self.assertLess(len(_SYSTEM_PROMPT.split()), 1350)
 
 
 class ModelTimeoutConfigTests(unittest.TestCase):

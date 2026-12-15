@@ -414,7 +414,7 @@ func TestChunkedAnalyzeMapsDuplicateSegmentFindings(t *testing.T) {
 		findings := []map[string]any{}
 		for _, item := range sub.Contents {
 			if strings.HasPrefix(item.Path, "dup.go#chunk0-") && chunkSegmentSuffixIndex(item.Path) == segmentIndex {
-				findings = append(findings, map[string]any{"severity": "medium", "file": item.Path, "line": 100, "title": "dup segment finding"})
+				findings = append(findings, map[string]any{"severity": "medium", "file": item.Path, "line": 100, "title": "dup segment finding", "evidence": strings.Repeat("d", 9)})
 			}
 		}
 		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": findings})
@@ -814,7 +814,7 @@ func TestCoverageStoredOnCompleteAndTerminalFailure(t *testing.T) {
 	if !ok {
 		t.Fatal("job was not claimed")
 	}
-	if err := o.completeClaimedWithCoverage(claimed, []ReviewFinding{}, "reviewed", "model-1", coverage); err != nil {
+	if err := o.completeClaimedWithCoverage(claimed, []ReviewFinding{}, "reviewed", "model-1", coverage, nil); err != nil {
 		t.Fatal(err)
 	}
 	stored, ok := o.openInputMetadata(claimed.storageID)
@@ -911,7 +911,7 @@ func TestAuthenticatedCoverageDoesNotMakeJobPublic(t *testing.T) {
 	if !ok {
 		t.Fatal("job was not claimed")
 	}
-	if err := o.completeClaimedWithCoverage(claimed, []ReviewFinding{}, "reviewed", "", coverage); err != nil {
+	if err := o.completeClaimedWithCoverage(claimed, []ReviewFinding{}, "reviewed", "", coverage, nil); err != nil {
 		t.Fatal(err)
 	}
 	o.mu.RLock()
@@ -1203,7 +1203,7 @@ func TestChunkedAnalyzeKeepsPerSegmentFindingsDistinct(t *testing.T) {
 			// with overlap lines, whose findings belong to the owning
 			// chunk by the primary-range rule).
 			line := strings.Count(item.Content, "\n")
-			findings = append(findings, map[string]any{"severity": "low", "file": item.Path, "line": line, "title": "same title"})
+			findings = append(findings, map[string]any{"severity": "low", "file": item.Path, "line": line, "title": "same title", "evidence": strings.Repeat("x", 16)})
 		}
 		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": findings})
 		w.Header().Set("Content-Type", "application/json")
@@ -1478,8 +1478,11 @@ func TestChunkedAnalyzeMasksMultilineCredentialAcrossChunks(t *testing.T) {
 
 // replayChunkedHandler fails the marker-carrying chunk requests and answers
 // the others with one finding on the alias path the request carried, the way
-// the AI service reports on the paths its prompt named.
-func replayChunkedHandler(marker string, failMarker, matching bool) http.Handler {
+// the AI service reports on the paths its prompt named. The finding cites
+// line 1 of that segment and quotes it, so it passes deterministic citation
+// verification against the dispatched chunk content; caught vs unmatched is
+// decided by the matcher alone (a far-away comparator line stays unmatched).
+func replayChunkedHandler(marker string, failMarker bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data, _ := readLimitedBody(r)
 		var sub ReviewJob
@@ -1492,11 +1495,14 @@ func replayChunkedHandler(marker string, failMarker, matching bool) http.Handler
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		file := path
-		if !matching {
-			file = "unrelated/other.go"
+		evidence := ""
+		if len(sub.Contents) > 0 {
+			evidence = excerptLineText(sub.Contents[0].Content, 1)
+			if runes := []rune(evidence); len(runes) > 16 {
+				evidence = string(runes[:16])
+			}
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []any{map[string]any{"severity": "low", "file": file, "line": 7, "title": "no match"}}})
+		writeJSON(w, http.StatusOK, map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": []any{map[string]any{"severity": "low", "file": path, "line": 1, "title": "no match", "evidence": evidence}}})
 	})
 }
 
@@ -2038,10 +2044,24 @@ func TestChunkedAnalyzeRemapsFindingsAcrossUnicodeSeparators(t *testing.T) {
 		findings := []map[string]any{}
 		for _, item := range sub.Contents {
 			lineMap := pythonSplitLineMap(item.Content)
-			findings = append(findings, map[string]any{"severity": "low", "file": item.Path, "line": len(lineMap), "title": "last logical line"})
+			// Quote the cited line (shortened to a 16-rune excerpt) so the
+			// finding passes deterministic citation verification against
+			// the dispatched segment, as a real model quote would.
+			quote := func(line int) string {
+				lines := pythonSplitLines(item.Content)
+				if line-1 < 0 || line-1 >= len(lines) {
+					return ""
+				}
+				if runes := []rune(lines[line-1]); len(runes) > 16 {
+					return string(runes[:16])
+				} else {
+					return string(runes)
+				}
+			}
+			findings = append(findings, map[string]any{"severity": "low", "file": item.Path, "line": len(lineMap), "title": "last logical line", "evidence": quote(len(lineMap))})
 			if index := strings.Index(item.Content, "\u2028"); index >= 0 {
 				after := len(pythonSplitLineMap(item.Content[:index])) + 1
-				findings = append(findings, map[string]any{"severity": "low", "file": item.Path, "line": after, "title": "after the separator"})
+				findings = append(findings, map[string]any{"severity": "low", "file": item.Path, "line": after, "title": "after the separator", "evidence": quote(after)})
 			}
 		}
 		response, _ := json.Marshal(map[string]any{"job_id": sub.JobID, "status": "completed", "model_status": "reviewed", "findings": findings})

@@ -1037,6 +1037,11 @@ func aggregatedChunkModel(executions []chunkExecution) string {
 //   - only HTTP-ok chunks with model_status exactly "reviewed" or "skipped"
 //     are successes; a skipped chunk simply has no findings.
 //
+// Every chunk's analyze call also runs deterministic citation verification
+// against the exact contents that call dispatched (see analyzeOnce); a
+// finding whose quoted evidence does not match is dropped before
+// aggregation, and the per-chunk drop counts are summed into the outcome.
+//
 // If at least one chunk succeeded the job completes with the aggregated
 // findings and model_status, and coverage.Complete is false when any chunk
 // failed. If no chunk reached the AI service at all (every call errored),
@@ -1150,6 +1155,18 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 	findings = rewriteAliasFindings(findings, origins)
 	findings = dedupeRewrittenFindings(findings)
 	coverage := chunkCoverageFromSummary(summary, results, origins)
+	// Citation verification ran per chunk inside analyzeOnce, against that
+	// chunk's dispatched contents; the job total sums the chunks whose
+	// findings are actually used. (Duplicate findings removed by the
+	// aggregator's dedupe were each verified before dedupe, so the counts
+	// describe verification events, not the final deduplicated list.)
+	citations := citationStats{}
+	for _, result := range results {
+		if !result.Failed {
+			citations.Verified += result.Citations.Verified
+			citations.Dropped += result.Citations.Dropped
+		}
+	}
 
 	if err := jobCtx.Err(); err != nil {
 		// Cancellation must fail the job like a single-pass analyze
@@ -1177,7 +1194,7 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 		return analysisOutcome{coverage: &coverage}, errors.New(message)
 	}
 	model := aggregatedChunkModel(executions)
-	return analysisOutcome{findings: findings, modelStatus: aggregatedChunkModelStatus(executions), model: model, coverage: &coverage}, nil
+	return analysisOutcome{findings: findings, modelStatus: aggregatedChunkModelStatus(executions), model: model, coverage: &coverage, citations: citations}, nil
 }
 
 // analyzeChunk runs one chunk's analyze call and classifies the outcome as
@@ -1201,6 +1218,11 @@ func (w *reviewWorker) analyzeChunk(ctx context.Context, parent ReviewJob, chunk
 		result.Failure = fmt.Sprintf("chunk model_status %q is neither reviewed nor skipped", outcome.modelStatus)
 		return result, execution
 	}
+	// The chunk's findings survived citation verification inside analyzeOnce
+	// (against the alias-path segment contents this call dispatched); keep
+	// its counts so the job total reports the drops honestly. A chunk that
+	// failed above discards its findings and its counts together.
+	result.Citations = outcome.citations
 	result.Findings = remapChunkFindingsToAliases(outcome.findings, chunk, aliases)
 	return result, execution
 }

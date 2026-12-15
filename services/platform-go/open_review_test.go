@@ -1544,6 +1544,13 @@ func TestOpenReviewResponseCoverageMatchesPublishedSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A completed run that ran citation verification reports its counts in
+	// the coverage; the fixture sets them so the serialized coverage covers
+	// every schema-declared property, including the optional citation
+	// counts.
+	input.citationsRun = true
+	input.citationsVerified = 2
+	input.citationsDropped = 1
 	response := openResponseFor(input, ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted, Findings: []ReviewFinding{}}, openRateStatus{Limit: 10, Remaining: 9})
 	body, err := json.Marshal(response)
 	if err != nil {

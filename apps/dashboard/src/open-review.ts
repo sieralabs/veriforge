@@ -3,8 +3,8 @@ const terminalStatuses = new Set(['completed', 'failed', 'cancelled'])
 const pullPathPattern = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/
 
 export type OpenReviewStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
-export type OpenReviewFinding = Readonly<{ severity: typeof severityOrder[number]; file?: string; line?: number; title: string; evidence?: string; validated?: boolean }>
-export type OpenReviewCoverage = Readonly<{ chunks_total: number; chunks_reviewed: number; chunks_failed: number; files_total: number; files_reviewed: number; complete: boolean; failed_chunks: readonly number[] }>
+export type OpenReviewFinding = Readonly<{ severity: typeof severityOrder[number]; file?: string; line?: number; title: string; evidence?: string; validated?: boolean; citation_verified?: boolean }>
+export type OpenReviewCoverage = Readonly<{ chunks_total: number; chunks_reviewed: number; chunks_failed: number; files_total: number; files_reviewed: number; complete: boolean; failed_chunks: readonly number[]; citations_verified?: number; citations_dropped?: number }>
 export type OpenReviewResult = Readonly<{ job_id: string; status: OpenReviewStatus; findings: readonly OpenReviewFinding[]; model_status?: string; model?: string; repository: string; pull_request?: number; pull_request_url?: string; commit_sha: string; mode: string; files_reviewed: number; truncated: boolean; warnings?: readonly string[]; rate_limit: Readonly<{ limit: number; remaining: number; reset_at: string }>; coverage?: OpenReviewCoverage }>
 
 export function normalizeGitHubPullRequestUrl(rawValue: string): string {
@@ -42,6 +42,7 @@ export function mergePolledOpenReview(submitted: OpenReviewResult, polled: OpenR
 export function openReviewCoverageSummary(coverage: OpenReviewCoverage): string {
   const parts = [`${coverage.chunks_reviewed}/${coverage.chunks_total} chunks reviewed`, `${coverage.files_reviewed}/${coverage.files_total} files reviewed`]
   if (coverage.failed_chunks.length) parts.push(`failed chunks ${coverage.failed_chunks.join(', ')}`)
+  if (coverage.citations_verified !== undefined || coverage.citations_dropped !== undefined) parts.push(`citations verified ${coverage.citations_verified ?? 0}, dropped ${coverage.citations_dropped ?? 0}`)
   parts.push(coverage.complete ? 'complete' : 'incomplete')
   return `Coverage: ${parts.join(' · ')}`
 }
@@ -75,10 +76,16 @@ async function getOpenReview(jobId: string): Promise<OpenReviewResult> {
   return payload as OpenReviewResult
 }
 function badge(text: string, className: string): HTMLSpanElement { return el('span', text, `badge ${className}`) }
+export function findingBadges(finding: OpenReviewFinding): string[] {
+  const badges: string[] = [finding.severity]
+  if (finding.citation_verified) badges.push('citation verified')
+  return badges
+}
 function findingCard(finding: OpenReviewFinding): HTMLElement {
   const article = el('article', undefined, 'finding')
   const top = el('div', undefined, 'finding-header')
-  top.append(el('h3', finding.title || 'Untitled finding'), badge(finding.severity, `severity-${finding.severity}`))
+  top.append(el('h3', finding.title || 'Untitled finding'))
+  findingBadges(finding).forEach((text) => top.append(badge(text, text === 'citation verified' ? 'citation-verified' : `severity-${text}`)))
   article.append(top)
   article.append(el('p', `${finding.file ?? 'Location redacted'}${finding.line ? `:${finding.line}` : ''}`, 'code-location'))
   if (finding.evidence) article.append(el('p', finding.evidence, 'evidence'))
@@ -141,6 +148,6 @@ export function mountOpenReviewPage(root: HTMLElement): void {
 
 function installOpenReviewStyle(): void {
 const style = document.createElement('style')
-style.textContent = '.open-review-page .page-header h1{font-size:clamp(3rem,8vw,6rem)}.open-review-form{display:flex;gap:12px}.open-review-form input{flex:1;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:inherit;padding:13px 14px}.open-review-form input:focus{border-color:#79d7c5;outline:2px solid #173c3a}.open-review-form .primary-button{margin:0;white-space:nowrap}.open-review-form .primary-button:disabled{cursor:wait;opacity:.55}.open-review-output:empty{display:none}.open-result-summary h2{font-size:1.7rem;margin:0 0 8px}.open-pr-link{color:#79d7c5;display:inline-block;margin-top:10px}.open-warnings{border:1px solid #5c4d25;border-radius:8px;color:#f6cd74;margin:16px 0;padding:10px 14px}.open-warnings p{margin:4px 0}.open-no-findings{color:#78e2b4}@media(max-width:650px){.open-review-form{align-items:stretch;flex-direction:column}.open-review-form .primary-button{width:100%}}'
+style.textContent = '.open-review-page .page-header h1{font-size:clamp(3rem,8vw,6rem)}.open-review-form{display:flex;gap:12px}.open-review-form input{flex:1;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:inherit;padding:13px 14px}.open-review-form input:focus{border-color:#79d7c5;outline:2px solid #173c3a}.open-review-form .primary-button{margin:0;white-space:nowrap}.open-review-form .primary-button:disabled{cursor:wait;opacity:.55}.open-review-output:empty{display:none}.open-result-summary h2{font-size:1.7rem;margin:0 0 8px}.open-pr-link{color:#79d7c5;display:inline-block;margin-top:10px}.open-warnings{border:1px solid #5c4d25;border-radius:8px;color:#f6cd74;margin:16px 0;padding:10px 14px}.open-warnings p{margin:4px 0}.open-no-findings{color:#78e2b4}.badge.citation-verified{border-color:#2c5c4d;color:#78e2b4}@media(max-width:650px){.open-review-form{align-items:stretch;flex-direction:column}.open-review-form .primary-button{width:100%}}'
 document.head.appendChild(style)
 }

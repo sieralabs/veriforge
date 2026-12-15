@@ -141,6 +141,12 @@ type ReviewFinding struct {
 	Title     string `json:"title"`
 	Evidence  string `json:"evidence,omitempty"`
 	Validated bool   `json:"validated"`
+	// CitationVerified reports that the platform machine-checked the
+	// finding's quoted evidence against the reviewed content lines (see
+	// citation_verify.go). It is always serialized so consumers can rely
+	// on its absence meaning the finding was not verified: only findings
+	// whose citation matched the source are stored with it set.
+	CitationVerified bool `json:"citation_verified"`
 	// lineUnmappable marks a finding whose model line could not be
 	// converted to a Git line (see gitNumberedFindings). It is set only
 	// on converted in-memory copies and never serialized; matchers use
@@ -173,15 +179,22 @@ type ErrorResponse struct {
 // the lifecycle record (and on the job handed to finish listeners). Coverage
 // is the chunked review coverage stored by the worker at completion or
 // terminal failure; it is nil for single-pass jobs and until a worker
-// finishes the job. Oversized records that the admitted input exceeded the
-// single-pass limits and took the chunked path, so a fallback without
-// stored coverage knows the input was chunked-scale even when the excerpts
-// themselves are gone.
+// finishes the job. The citation counts are kept outside Coverage so a
+// single-pass job never grows stored coverage (its presence marks chunked
+// recordings elsewhere): CitationsRun records that the worker ran
+// deterministic citation verification for a completed job, with the kept and
+// dropped counts next to it. Oversized records that the admitted input
+// exceeded the single-pass limits and took the chunked path, so a fallback
+// without stored coverage knows the input was chunked-scale even when the
+// excerpts themselves are gone.
 type openReviewJobMetadata struct {
-	Truncated bool                `json:"truncated,omitempty"`
-	Warnings  []string            `json:"warnings,omitempty"`
-	Coverage  *openReviewCoverage `json:"coverage,omitempty"`
-	Oversized bool                `json:"oversized,omitempty"`
+	Truncated         bool                `json:"truncated,omitempty"`
+	Warnings          []string            `json:"warnings,omitempty"`
+	Coverage          *openReviewCoverage `json:"coverage,omitempty"`
+	Oversized         bool                `json:"oversized,omitempty"`
+	CitationsRun      bool                `json:"citations_run,omitempty"`
+	CitationsVerified int                 `json:"citations_verified,omitempty"`
+	CitationsDropped  int                 `json:"citations_dropped,omitempty"`
 }
 
 func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadata {
@@ -218,6 +231,10 @@ type reviewRecord struct {
 	// pendingCoverage preserves the chunk coverage of a pending finish
 	// outcome so a retried persistence keeps the same coverage.
 	pendingCoverage *openReviewCoverage
+	// pendingCitations preserves the citation-verification counts of a
+	// pending finish outcome so a retried persistence keeps the same
+	// counts.
+	pendingCitations *citationStats
 	// modelStatus records the AI model execution status stored when the
 	// job completes, so the platform result carries the same field the
 	// AI service returns. Empty until a worker finishes the job.

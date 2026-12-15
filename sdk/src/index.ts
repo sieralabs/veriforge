@@ -22,6 +22,8 @@ export interface ReviewFinding {
   title: string;
   evidence?: string;
   validated: boolean;
+  /** True when the platform machine-verified the quoted evidence against the reviewed code. */
+  citation_verified?: boolean;
 }
 
 export interface OpenRateLimit {

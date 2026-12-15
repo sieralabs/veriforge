@@ -98,6 +98,9 @@ func validateOpenReviewJobMetadata(metadata *openReviewJobMetadata) error {
 	if total > maxOpenInputWarningTotalChars {
 		return errors.New("open input warnings are too long in total")
 	}
+	if metadata.CitationsVerified < 0 || metadata.CitationsDropped < 0 {
+		return errors.New("open input citation counts must be non-negative")
+	}
 	return validateOpenReviewCoverage(metadata.Coverage)
 }
 
@@ -112,6 +115,9 @@ func validateOpenReviewCoverage(coverage *openReviewCoverage) error {
 	}
 	if coverage.ChunksTotal < 0 || coverage.ChunksReviewed < 0 || coverage.ChunksFailed < 0 || coverage.FilesTotal < 0 || coverage.FilesReviewed < 0 {
 		return errors.New("open review coverage counts must be non-negative")
+	}
+	if coverage.CitationsVerified < 0 || coverage.CitationsDropped < 0 {
+		return errors.New("open review coverage citation counts must be non-negative")
 	}
 	if coverage.ChunksTotal > maxOpenReviewCoverageChunks {
 		return errors.New("open review coverage names too many chunks")

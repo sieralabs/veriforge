@@ -94,12 +94,16 @@ type reviewWorker struct {
 // analysis; finishClaimed rejects it if the generation token went stale
 // (job cancelled or already retried).
 // analysisOutcome is one analyze result. Coverage is the chunked review
-// coverage; it is nil for single-pass jobs.
+// coverage; it is nil for single-pass jobs. Citations is the deterministic
+// citation-verification outcome for the analyze call(s) behind the findings:
+// every kept finding's citation was verified against the dispatched content,
+// and Dropped counts the findings whose citation did not verify.
 type analysisOutcome struct {
 	findings    []ReviewFinding
 	modelStatus string
 	model       string
 	coverage    *openReviewCoverage
+	citations   citationStats
 }
 
 type pendingFinish struct {
@@ -109,6 +113,7 @@ type pendingFinish struct {
 	modelStatus string
 	model       string
 	coverage    *openReviewCoverage
+	citations   *citationStats
 }
 
 // newReviewWorker builds a worker that POSTs to analyzeURL. timeout separate
@@ -312,7 +317,7 @@ func (w *reviewWorker) retryPendingFinish() bool {
 		return false
 	}
 	pending := w.pendingFinish
-	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings, pending.modelStatus, pending.model, pending.coverage)
+	err := w.finishWithOutcome(pending.claimed, pending.final, pending.findings, pending.modelStatus, pending.model, pending.coverage, pending.citations)
 	if err == nil {
 		w.pendingFinish = nil
 		return true
@@ -360,10 +365,11 @@ func (w *reviewWorker) runClaimed(ctx context.Context, claimed claimedJob) {
 		w.failClaimedWithCoverage(claimed, err, outcome.coverage)
 		return
 	}
-	if err := w.orchestrator.completeClaimedWithCoverage(claimed, outcome.findings, outcome.modelStatus, outcome.model, outcome.coverage); err != nil {
+	citations := outcome.citations
+	if err := w.orchestrator.completeClaimedWithCoverage(claimed, outcome.findings, outcome.modelStatus, outcome.model, outcome.coverage, &citations); err != nil {
 		log.Printf("veriforge platform: could not complete job %s: %s", sanitizeJobIDForLog(claimed.job.JobID), sanitizeForLog(err.Error()))
 		if w.orchestrator.hasPendingOutcome(claimed) {
-			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(outcome.findings), modelStatus: outcome.modelStatus, model: outcome.model, coverage: cloneOpenReviewCoverage(outcome.coverage)}
+			w.pendingFinish = &pendingFinish{claimed: claimed, final: StateCompleted, findings: cloneFindings(outcome.findings), modelStatus: outcome.modelStatus, model: outcome.model, coverage: cloneOpenReviewCoverage(outcome.coverage), citations: cloneCitations(&citations)}
 		}
 	}
 }
@@ -389,10 +395,12 @@ func (w *reviewWorker) failClaimedWithCoverage(claimed claimedJob, cause error, 
 }
 
 // finishWithOutcome applies a finish outcome, preferring a preserved
-// pending outcome on the record when one exists for this generation.
-func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage) error {
+// pending outcome on the record when one exists for this generation. For a
+// completed state, citations carries the citation-verification outcome to
+// store with the job metadata (nil when verification did not run).
+func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage, citations *citationStats) error {
 	if finalState == StateCompleted {
-		return w.orchestrator.completeClaimedWithCoverage(claimed, findings, modelStatus, model, coverage)
+		return w.orchestrator.completeClaimedWithCoverage(claimed, findings, modelStatus, model, coverage, citations)
 	}
 	return w.orchestrator.failClaimedWithCoverage(claimed, coverage)
 }
@@ -401,6 +409,14 @@ func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState
 // one call and returns the mapped findings on a completed response. It is
 // the unchanged single-call path; analyze dispatches to it for single-pass
 // jobs and to analyzeChunked for oversized ones.
+//
+// This is also the deterministic citation-verification point: the mapped
+// findings are verified against exactly the job.Contents this call
+// dispatched (original contents for a single-pass job, one chunk's
+// alias-path segment contents for a chunked job), before any chunk
+// aggregation remaps lines and files. Findings whose quoted evidence does
+// not match the dispatched content are dropped and counted in the
+// returned citation stats; see citation_verify.go.
 func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
 	body, err := encodeReviewJobForAI(job)
 	if err != nil {
@@ -430,7 +446,9 @@ func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysis
 	if analysis.Status != string(StateCompleted) {
 		return analysisOutcome{}, fmt.Errorf("ai analyze endpoint returned status %q", analysis.Status)
 	}
-	return analysisOutcome{findings: mapAIFindings(analysis.Findings), modelStatus: analysis.ModelStatus, model: normalizeModelName(analysis.Model)}, nil
+	findings := mapAIFindings(analysis.Findings)
+	findings, citations := verifyFindingCitations(findings, job.Contents)
+	return analysisOutcome{findings: findings, modelStatus: analysis.ModelStatus, model: normalizeModelName(analysis.Model), citations: citations}, nil
 }
 
 // decodeAIAnalysisResponse reads at most maxAIResponseBytes+1 bytes,
@@ -516,9 +534,11 @@ type aiFinding struct {
 }
 
 // mapAIFindings maps AI findings to ReviewFinding. Findings from the AI are
-// always Validated=false; gateway validation does not exist yet and is out of
-// scope. Any finding that fails validation is dropped rather than failing
-// the whole job.
+// marked Validated=false here; Validated is set by the deterministic
+// citation verification in analyzeOnce (verifyFindingCitations), which only
+// keeps findings whose quoted evidence matches the dispatched content. Any
+// finding that fails validation is dropped rather than failing the whole
+// job.
 func mapAIFindings(in []aiFinding) []ReviewFinding {
 	out := make([]ReviewFinding, 0, len(in))
 	for _, f := range in {
@@ -657,7 +677,7 @@ func (o *Orchestrator) completeClaimed(claimed claimedJob, findings []ReviewFind
 // completeClaimedWithModel completes a claimed job without chunk coverage
 // (the single-pass shape). It stays as the stable wrapper signature.
 func (o *Orchestrator) completeClaimedWithModel(claimed claimedJob, findings []ReviewFinding, modelStatus, model string) error {
-	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus, model, nil)
+	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus, model, nil, nil)
 }
 
 // completeClaimedWithCoverage completes a claimed job and stores the chunked
@@ -665,22 +685,23 @@ func (o *Orchestrator) completeClaimedWithModel(claimed claimedJob, findings []R
 // jobs (no open input) the holder is created solely to carry coverage; this
 // cannot misclassify the job as a public open record because
 // isPublicOpenReviewRecord also requires the open tenant and the open-
-// job-id prefix.
-func (o *Orchestrator) completeClaimedWithCoverage(claimed claimedJob, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage) error {
-	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus, model, coverage)
+// job-id prefix. citations carries the deterministic citation-verification
+// outcome to store with the metadata (nil when verification did not run).
+func (o *Orchestrator) completeClaimedWithCoverage(claimed claimedJob, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage, citations *citationStats) error {
+	return o.finishClaimed(claimed, StateCompleted, findings, modelStatus, model, coverage, citations)
 }
 
 // failClaimed marks the claimed job failed, or re-queues it for another
 // attempt while RetryPolicy still allows one.
 func (o *Orchestrator) failClaimed(claimed claimedJob) error {
-	return o.finishClaimed(claimed, StateFailed, nil, "", "", nil)
+	return o.finishClaimed(claimed, StateFailed, nil, "", "", nil, nil)
 }
 
 // failClaimedWithCoverage marks the claimed job failed with the coverage
 // computed before the failure, or re-queues it (clearing the coverage) while
 // RetryPolicy still allows one.
 func (o *Orchestrator) failClaimedWithCoverage(claimed claimedJob, coverage *openReviewCoverage) error {
-	return o.finishClaimed(claimed, StateFailed, nil, "", "", coverage)
+	return o.finishClaimed(claimed, StateFailed, nil, "", "", coverage, nil)
 }
 
 // storeRecordCoverage stores chunk coverage in the record's open-input
@@ -706,11 +727,32 @@ func storeRecordCoverage(r *reviewRecord, coverage *openReviewCoverage) {
 	r.openInput.Coverage = stored
 }
 
-// clearRecordCoverage drops stored coverage so a requeued retry or a fresh
-// admission never exposes stale coverage that describes an earlier attempt.
+// storeRecordCitations stores the deterministic citation-verification counts
+// in the record's open-input metadata, creating the holder if needed. Only a
+// completed outcome stores counts: a failed or requeued run has no findings
+// to describe. The counts live outside Coverage so a single-pass job never
+// grows stored coverage (its presence marks chunked recordings elsewhere).
+func storeRecordCitations(r *reviewRecord, citations *citationStats) {
+	if citations == nil {
+		return
+	}
+	if r.openInput == nil {
+		r.openInput = &openReviewJobMetadata{}
+	}
+	r.openInput.CitationsRun = true
+	r.openInput.CitationsVerified = citations.Verified
+	r.openInput.CitationsDropped = citations.Dropped
+}
+
+// clearRecordCoverage drops stored coverage and citation counts so a
+// requeued retry or a fresh admission never exposes stale coverage or stale
+// citation counts that describe an earlier attempt.
 func clearRecordCoverage(r *reviewRecord) {
 	if r.openInput != nil {
 		r.openInput.Coverage = nil
+		r.openInput.CitationsRun = false
+		r.openInput.CitationsVerified = 0
+		r.openInput.CitationsDropped = 0
 	}
 }
 
@@ -755,7 +797,7 @@ func normalizeModelName(model string) string {
 	return model
 }
 
-func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage) error {
+func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, findings []ReviewFinding, modelStatus, model string, coverage *openReviewCoverage, citations *citationStats) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	previous := o.captureState()
@@ -771,6 +813,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 		modelStatus = r.pendingModelStatus
 		model = r.pendingModel
 		coverage = cloneOpenReviewCoverage(r.pendingCoverage)
+		citations = cloneCitations(r.pendingCitations)
 		if finalState == StateCompleted {
 			findings = cloneFindings(r.pendingFindings)
 		}
@@ -786,10 +829,12 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 		r.modelStatus = modelStatus
 		r.model = model
 		storeRecordCoverage(r, coverage)
+		storeRecordCitations(r, citations)
 	} else if o.retry.CanRetry(r.attempts) {
 		// Retry within the worker: failed -> queued transition semantics
 		// without exposing an intermediate failed state. Stale coverage
-		// from the failed attempt must never describe the new one.
+		// and citation counts from the failed attempt must never
+		// describe the new one.
 		r.state = StateQueued
 		r.generation++
 		clearRecordCoverage(r)
@@ -803,6 +848,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 	r.pendingModelStatus = ""
 	r.pendingModel = ""
 	r.pendingCoverage = nil
+	r.pendingCitations = nil
 	r.updatedAt = o.now()
 	o.pruneLocked()
 	if err := o.persistLocked(); err != nil {
@@ -821,6 +867,7 @@ func (o *Orchestrator) finishClaimed(claimed claimedJob, finalState JobState, fi
 				restored.pendingModelStatus = modelStatus
 				restored.pendingModel = model
 				restored.pendingCoverage = cloneOpenReviewCoverage(coverage)
+				restored.pendingCitations = cloneCitations(citations)
 			}
 		}
 		return err
@@ -851,11 +898,12 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 	var modelStatus string
 	var model string
 	var coverage *openReviewCoverage
+	var citations *citationStats
 	for id, r := range o.jobs {
 		if r.pendingState != "" && r.state == StateRunning && r.generation == r.pendingGeneration {
 			targetID = id
 			target = claimedJob{storageID: id, job: cloneReviewJob(r.job), generation: r.pendingGeneration}
-			state, findings, modelStatus, model, coverage = r.pendingState, cloneFindings(r.pendingFindings), r.pendingModelStatus, r.pendingModel, cloneOpenReviewCoverage(r.pendingCoverage)
+			state, findings, modelStatus, model, coverage, citations = r.pendingState, cloneFindings(r.pendingFindings), r.pendingModelStatus, r.pendingModel, cloneOpenReviewCoverage(r.pendingCoverage), cloneCitations(r.pendingCitations)
 			break
 		}
 	}
@@ -863,7 +911,7 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 	if targetID == "" {
 		return false
 	}
-	if err := o.finishClaimed(target, state, findings, modelStatus, model, coverage); err != nil {
+	if err := o.finishClaimed(target, state, findings, modelStatus, model, coverage, citations); err != nil {
 		if isPersistenceFailure(err) {
 			return true
 		}
@@ -877,6 +925,7 @@ func (o *Orchestrator) retryPendingFinishes() bool {
 			r.pendingModelStatus = ""
 			r.pendingModel = ""
 			r.pendingCoverage = nil
+			r.pendingCitations = nil
 		}
 		o.mu.Unlock()
 		return true

@@ -107,6 +107,13 @@ type openReviewResponse struct {
 // inputs keep the historical one-chunk shape, and chunkable inputs report
 // the planned chunk totals with zero reviewed chunks until a completed
 // legacy/recording fallback fills them in.
+//
+// The citation counts (CitationsVerified/CitationsDropped) are filled in
+// from the job metadata for a completed job whose worker ran deterministic
+// citation verification (see citation_verify.go); they are omitted
+// otherwise, so a queued or running job never claims citation counts. They
+// are never stored inside a chunked job's stored coverage: the counts live
+// in the job metadata next to it.
 type openReviewCoverage struct {
 	ChunksTotal    int   `json:"chunks_total"`
 	ChunksReviewed int   `json:"chunks_reviewed"`
@@ -115,6 +122,12 @@ type openReviewCoverage struct {
 	FilesReviewed  int   `json:"files_reviewed"`
 	Complete       bool  `json:"complete"`
 	FailedChunks   []int `json:"failed_chunks"`
+	// CitationsVerified counts the findings whose quoted evidence was
+	// machine-verified against the reviewed content; CitationsDropped
+	// counts the findings removed because their evidence did not match.
+	// Both are omitted when citation verification did not run.
+	CitationsVerified int `json:"citations_verified,omitempty"`
+	CitationsDropped  int `json:"citations_dropped,omitempty"`
 }
 
 // cloneOpenReviewCoverage deep-copies a coverage value, including its
@@ -167,6 +180,12 @@ type openReviewInput struct {
 	// limits and took the chunked path, even when the excerpts themselves
 	// are no longer available to re-derive that.
 	oversized bool
+	// citationsRun records that the worker ran deterministic citation
+	// verification for this job (set only on a completed job's metadata);
+	// the counts next to it are then reported in the response coverage.
+	citationsRun      bool
+	citationsVerified int
+	citationsDropped  int
 }
 
 type openAPIError struct {
@@ -1494,14 +1513,18 @@ func (s *openReviewService) admittedInput(jobID string, fallback openReviewInput
 }
 
 // applyOpenInputMetadata copies the admitted input metadata into an input:
-// the admission truncation, warnings, stored coverage, and the oversized
+// the admission truncation, warnings, stored coverage, the oversized
 // marker that records the input took the chunked path (from the metadata or,
-// when the excerpts are still present, from the excerpts themselves).
+// when the excerpts are still present, from the excerpts themselves), and
+// the deterministic citation-verification counts a completed run stored.
 func applyOpenInputMetadata(input *openReviewInput, metadata openReviewJobMetadata) {
 	input.truncated = metadata.Truncated
 	input.warnings = append([]string(nil), metadata.Warnings...)
 	input.coverage = cloneOpenReviewCoverage(metadata.Coverage)
 	input.oversized = metadata.Oversized || !isSinglePassContents(input.contents)
+	input.citationsRun = metadata.CitationsRun
+	input.citationsVerified = metadata.CitationsVerified
+	input.citationsDropped = metadata.CitationsDropped
 }
 
 // applyRecordingCoverageFallback fills a missing lifecycle coverage from the
@@ -1575,6 +1598,20 @@ func openResultFromRecording(record openReviewRecording) ReviewResult {
 //     outcome is unknown, and a completion status alone — for example a
 //     status that survived a rollback that dropped the coverage — must
 //     never be read as proof the whole input was reviewed.
+//
+// applyCitationCounts fills the citation-verification counts into a response
+// coverage, but only for a completed job whose worker actually ran the
+// verification: a queued or running job must not claim counts, and a failed
+// job has no findings to describe. The counts come from the job metadata
+// (citationsRun), never from the input shape.
+func applyCitationCounts(coverage *openReviewCoverage, input openReviewInput, result ReviewResult) {
+	if coverage == nil || result.Status != StateCompleted || !input.citationsRun {
+		return
+	}
+	coverage.CitationsVerified = input.citationsVerified
+	coverage.CitationsDropped = input.citationsDropped
+}
+
 func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCoverage {
 	if input.coverage != nil {
 		coverage := cloneOpenReviewCoverage(input.coverage)
@@ -1582,6 +1619,7 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 		if coverage.FailedChunks == nil {
 			coverage.FailedChunks = []int{}
 		}
+		applyCitationCounts(coverage, input, result)
 		return coverage
 	}
 	// len(input.contents) is the same reviewed-file count the top-level
@@ -1598,7 +1636,7 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 		// chunks the worker dispatches.
 		chunks := planJobChunks(maskedReviewContents(input.contents))
 		filesTotal := distinctContentPaths(input.contents)
-		return &openReviewCoverage{
+		coverage := &openReviewCoverage{
 			ChunksTotal:    len(chunks),
 			ChunksReviewed: 0,
 			ChunksFailed:   0,
@@ -1607,8 +1645,10 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 			Complete:       false,
 			FailedChunks:   []int{},
 		}
+		applyCitationCounts(coverage, input, result)
+		return coverage
 	}
-	return &openReviewCoverage{
+	coverage := &openReviewCoverage{
 		ChunksTotal:    1,
 		ChunksReviewed: 1,
 		ChunksFailed:   0,
@@ -1617,12 +1657,23 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 		Complete:       !input.truncated,
 		FailedChunks:   []int{},
 	}
+	applyCitationCounts(coverage, input, result)
+	return coverage
 }
 
 func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {
 	findings := cloneFindings(result.Findings)
 	if findings == nil {
 		findings = []ReviewFinding{}
+	}
+	warnings := append([]string(nil), input.warnings...)
+	coverage := openCoverageFor(input, result)
+	// A dropped citation is never silent: when deterministic citation
+	// verification removed findings, the response says so exactly once.
+	if coverage != nil && coverage.CitationsDropped > 0 {
+		if warning := citationDropWarning(coverage.CitationsDropped); !containsWarning(warnings, warning) {
+			warnings = append(warnings, warning)
+		}
 	}
 	return openReviewResponse{
 		JobID:          result.JobID,
@@ -1637,10 +1688,31 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 		Mode:           input.mode,
 		FilesReviewed:  len(input.contents),
 		Truncated:      input.truncated,
-		Warnings:       append([]string(nil), input.warnings...),
+		Warnings:       warnings,
 		RateLimit:      rate,
-		Coverage:       openCoverageFor(input, result),
+		Coverage:       coverage,
 	}
+}
+
+// citationDropWarning is the single warning appended to a response whose
+// citation verification dropped findings.
+func citationDropWarning(dropped int) string {
+	unit := "findings"
+	if dropped == 1 {
+		unit = "finding"
+	}
+	return fmt.Sprintf("citation verification dropped %d %s whose quoted evidence did not match the reviewed code", dropped, unit)
+}
+
+// containsWarning reports whether the warning list already carries the exact
+// warning text.
+func containsWarning(warnings []string, warning string) bool {
+	for _, existing := range warnings {
+		if existing == warning {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *openReviewService) result(jobID string) (ReviewResult, bool) {

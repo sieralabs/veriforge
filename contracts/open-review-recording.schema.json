@@ -40,7 +40,8 @@
           "line": { "type": "integer", "minimum": 1 },
           "title": { "type": "string" },
           "evidence": { "type": "string" },
-          "validated": { "type": "boolean" }
+          "validated": { "type": "boolean" },
+          "citation_verified": { "type": "boolean", "description": "True when the platform machine-verified the finding's quoted evidence against the reviewed code lines; findings whose citation did not verify are not reported." }
         },
         "additionalProperties": false
       }
@@ -72,7 +73,9 @@
         "files_total": { "type": "integer", "minimum": 0 },
         "files_reviewed": { "type": "integer", "minimum": 0 },
         "complete": { "type": "boolean" },
-        "failed_chunks": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+        "failed_chunks": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "citations_verified": { "type": "integer", "minimum": 0, "description": "Findings whose quoted evidence was machine-verified against the reviewed code. Omitted when citation verification did not run." },
+        "citations_dropped": { "type": "integer", "minimum": 0, "description": "Findings removed because their quoted evidence did not match the reviewed code. Omitted when citation verification did not run." }
       },
       "additionalProperties": false
     },

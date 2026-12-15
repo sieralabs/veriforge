@@ -82,12 +82,17 @@ type chunkSpanRef struct {
 // chunkResult is the raw outcome of reviewing one chunk of a large diff.
 // Index identifies the chunk within the split; Failed/Failure mark a chunk
 // whose review failed, and Findings from a failed chunk are ignored.
+// Citations is the deterministic citation-verification outcome of the
+// chunk's analyze call; it is counted only for chunks whose findings are
+// actually used (a failed chunk's findings and counts are discarded
+// together).
 type chunkResult struct {
-	Index    int
-	Spans    []chunkSpanRef
-	Findings []ReviewFinding
-	Failed   bool
-	Failure  string
+	Index     int
+	Spans     []chunkSpanRef
+	Findings  []ReviewFinding
+	Failed    bool
+	Failure   string
+	Citations citationStats
 }
 
 // chunkCoverageSummary reports how completely the chunks covered the diff.
