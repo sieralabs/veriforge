@@ -2692,6 +2692,12 @@ func TestPythonNumberedLineToGitLine(t *testing.T) {
 	if got, ok := pythonNumberedLineToGitLine("alpha\nbeta\ngamma\n", 3); !ok || got != 3 {
 		t.Fatalf("real line 3 mapped to %d (ok=%v), want 3", got, ok)
 	}
+	if got, ok := pythonNumberedLineToGitLine("", 1); ok {
+		t.Fatalf("line 1 of an empty excerpt mapped to git line %d, want unmappable", got)
+	}
+	if got, ok := pythonNumberedLineToGitLine("alpha\n", 1); !ok || got != 1 {
+		t.Fatalf("line 1 of a nonempty excerpt mapped to %d (ok=%v), want 1", got, ok)
+	}
 	// An unmappable finding reports an unknown line instead of being
 	// moved to the excerpt's last Git line or keeping a model number
 	// that matchers would compare against Git lines.

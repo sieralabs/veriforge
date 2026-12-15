@@ -258,6 +258,57 @@ var missedStopWords = map[string]bool{
 // split it, while a visible code span that merely mentions the
 // comment opener cannot delete the prose that follows it. An
 // unterminated comment swallows the rest of the text.
+// missedCodeSpanEnd returns the end of the code span whose opening
+// backtick run starts at start, matching a closing run of the same
+// length (CommonMark). Newlines inside the span disqualify it, matching
+// the single-backtick inline rule. The second result is false when no
+// closing run exists on the same line.
+func missedCodeSpanEnd(text string, start int) (int, bool) {
+	n := 0
+	for start+n < len(text) && text[start+n] == '`' {
+		n++
+	}
+	if n == 0 {
+		return 0, false
+	}
+	for i := start + n; i < len(text); {
+		if text[i] == '\n' {
+			return 0, false
+		}
+		if text[i] != '`' {
+			i++
+			continue
+		}
+		run := 0
+		for i+run < len(text) && text[i+run] == '`' {
+			run++
+		}
+		if run == n {
+			return i + run, true
+		}
+		i += run
+	}
+	return 0, false
+}
+
+// removeMissedCodeSpans blanks code spans (any backtick run length) so
+// their contents contribute no tokens.
+func removeMissedCodeSpans(text string) string {
+	var out strings.Builder
+	for i := 0; i < len(text); {
+		if text[i] == '`' {
+			if end, ok := missedCodeSpanEnd(text, i); ok {
+				out.WriteString(" ")
+				i = end
+				continue
+			}
+		}
+		out.WriteByte(text[i])
+		i++
+	}
+	return out.String()
+}
+
 func stripMissedHTMLComments(text string) string {
 	var stripped strings.Builder
 	inComment := false
@@ -279,6 +330,17 @@ func stripMissedHTMLComments(text string) string {
 			stripped.WriteString(text)
 			text = ""
 		case codeStart >= 0 && (commentStart < 0 || codeStart < commentStart):
+			run := 0
+			for codeStart+run < len(text) && text[codeStart+run] == '`' {
+				run++
+			}
+			if run != 3 {
+				if end, ok := missedCodeSpanEnd(text, codeStart); ok {
+					stripped.WriteString(text[:end])
+					text = text[end:]
+					continue
+				}
+			}
 			if loc := missedFencePattern.FindStringIndex(text[codeStart:]); loc != nil && loc[0] == 0 {
 				stripped.WriteString(text[:codeStart+loc[1]])
 				text = text[codeStart+loc[1]:]
@@ -318,7 +380,7 @@ func missedTokens(text string) map[string]bool {
 	text = missedFencePattern.ReplaceAllString(text, " ")
 	text = missedURLPattern.ReplaceAllString(text, " ")
 	text = missedHTMLTagPattern.ReplaceAllString(text, " ")
-	text = missedInlinePattern.ReplaceAllString(text, " ")
+	text = removeMissedCodeSpans(text)
 	tokens := make(map[string]bool)
 	for _, token := range missedTokenPattern.FindAllString(strings.ToLower(text), -1) {
 		if len(token) < 3 || missedStopWords[token] {
@@ -1489,6 +1551,52 @@ func (s *missedStore) prepareDirLocked() error {
 	return nil
 }
 
+// validMissedInitJournal reports whether journal contents are a complete
+// plan (non-empty, every line an absolute path). A partial copy from a
+// failed write is invalid and must not suppress an intact ancestor plan.
+func validMissedInitJournal(data []byte) bool {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" {
+		return false
+	}
+	for _, dir := range strings.Split(trimmed, "\n") {
+		if !filepath.IsAbs(dir) {
+			return false
+		}
+	}
+	return true
+}
+
+// writeMissedInitJournal publishes a journal atomically (temp file,
+// fsync, rename, directory sync) so readers only ever see complete plans.
+func writeMissedInitJournal(path string, dirs []string) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".init-journal-*")
+	if err != nil {
+		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.WriteString(strings.Join(dirs, "\n") + "\n"); err != nil {
+		tmp.Close()
+		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+	}
+	if err := syncMissedDir(dir); err != nil {
+		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+	}
+	return nil
+}
+
 // createDirLocked creates the store directory and syncs the
 // directories this call actually created (plus any left pending by a
 // failed earlier initialization), so a steady-state store never
@@ -1541,7 +1649,7 @@ func (s *missedStore) createDirLocked() error {
 		}
 	}
 	for _, candidate := range []string{leafJournalPath, legacyPendingPath} {
-		if data, err := os.ReadFile(candidate); err == nil {
+		if data, err := os.ReadFile(candidate); err == nil && validMissedInitJournal(data) {
 			foundJournalPath = candidate
 			queueJournal(data)
 			break
@@ -1550,7 +1658,7 @@ func (s *missedStore) createDirLocked() error {
 	if foundJournalPath == "" {
 		for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
 			candidate := filepath.Join(dir, journalName)
-			if data, err := os.ReadFile(candidate); err == nil {
+			if data, err := os.ReadFile(candidate); err == nil && validMissedInitJournal(data) {
 				foundJournalPath = candidate
 				queueJournal(data)
 				break
@@ -1572,12 +1680,9 @@ func (s *missedStore) createDirLocked() error {
 		}
 	}
 	if len(todo) > 0 {
-		if err := os.WriteFile(journalPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
-			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
-		}
-		if err := syncMissedDir(anchor); err != nil {
+		if err := writeMissedInitJournal(journalPath, todo); err != nil {
 			s.pendingDirSyncs = append([]string{}, todo...)
-			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+			return err
 		}
 	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
@@ -1587,12 +1692,9 @@ func (s *missedStore) createDirLocked() error {
 		// Leaf copy so later handles anchored at the existing store
 		// directory discover the plan; the anchor journal remains as
 		// well and a failure here leaves it to resume from.
-		if err := os.WriteFile(leafJournalPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
-			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
-		}
-		if err := syncMissedDir(s.dir); err != nil {
+		if err := writeMissedInitJournal(leafJournalPath, todo); err != nil {
 			s.pendingDirSyncs = append([]string{}, todo...)
-			return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+			return err
 		}
 	}
 	for i, dir := range todo {
@@ -1857,7 +1959,7 @@ func (s *missedService) exportDurable() bool {
 // the export retry that finishes the sync. Callers check existence
 // before syncing so an entry linked after the sync cannot become
 // visible through that read.
-func (s *missedService) visibleExportedEntryID(entryID string, durable, exists, completed bool) string {
+func (s *missedService) visibleExportedEntryID(entryID string, durable, exists, completed, confirmed bool) string {
 	if entryID == "" || s.evalStore == nil {
 		return entryID
 	}
@@ -1869,7 +1971,10 @@ func (s *missedService) visibleExportedEntryID(entryID string, durable, exists, 
 		}
 		return ""
 	}
-	if !durable || !exists {
+	// Pending markers stay hidden until the entry is verified to hold
+	// confirmed evidence: a candidate file at the marker ID (created by
+	// the webhook writer before the export ran) is not an export.
+	if !durable || !exists || !confirmed {
 		return ""
 	}
 	return entryID
@@ -1891,19 +1996,23 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 	// dashboard. The marker itself stays in the store for recovery.
 	if s.evalStore != nil {
 		existing := make(map[string]bool)
+		confirmed := make(map[string]bool)
 		needsSync := false
 		for _, item := range comparison.Items {
 			if item.ExportedEntryID != "" && s.evalStore.Exists(item.ExportedEntryID) {
 				existing[item.ExportedEntryID] = true
 				if !item.exportCompleted {
 					needsSync = true
+					if entry, err := s.evalStore.Get(item.ExportedEntryID); err == nil && entry.Status == eval.StatusConfirmed {
+						confirmed[item.ExportedEntryID] = true
+					}
 				}
 			}
 		}
 		durable := !needsSync || s.exportDurable()
 		for i := range comparison.Items {
 			marker := comparison.Items[i].ExportedEntryID
-			comparison.Items[i].ExportedEntryID = s.visibleExportedEntryID(marker, durable, existing[marker], comparison.Items[i].exportCompleted)
+			comparison.Items[i].ExportedEntryID = s.visibleExportedEntryID(marker, durable, existing[marker], comparison.Items[i].exportCompleted, confirmed[marker])
 		}
 	}
 	return comparison, nil
@@ -2275,13 +2384,19 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 		item.AdjudicatedSeq = updated.Seq
 		durable := true
 		exists := false
+		confirmed := false
 		if updated.ExportedEntryID != "" && s.evalStore != nil {
 			exists = s.evalStore.Exists(updated.ExportedEntryID)
 			if !updated.ExportCompleted {
 				durable = s.exportDurable()
+				if exists {
+					if entry, err := s.evalStore.Get(updated.ExportedEntryID); err == nil && entry.Status == eval.StatusConfirmed {
+						confirmed = true
+					}
+				}
 			}
 		}
-		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID, durable, exists, updated.ExportCompleted)
+		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID, durable, exists, updated.ExportCompleted, confirmed)
 		setMissedNoStore(w)
 		writeJSON(w, http.StatusOK, item)
 	}

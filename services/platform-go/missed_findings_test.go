@@ -1742,6 +1742,19 @@ func TestUnmappableFindingCannotMatchLocatedComment(t *testing.T) {
 	}
 }
 
+func TestMissedTokensKeepProseAfterDoubleBacktickSpan(t *testing.T) {
+	body := "Intro ``code ` with <!-- literal opener`` unchecked error return value ignored here\n"
+	if got := stripMissedHTMLComments(body); !strings.Contains(got, "unchecked error return value ignored here") {
+		t.Fatalf("stripped text lost prose after double-backtick span: %q", got)
+	}
+	tokens := missedTokens(body)
+	for _, want := range []string{"unchecked", "error", "return", "value", "ignored"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q from prose after the span", tokens, want)
+		}
+	}
+}
+
 func TestMissedTokensKeepProseAfterFencedCommentOpener(t *testing.T) {
 	body := "Intro text\n```\n<!-- literal opener inside code\n```\nunchecked error return value ignored here\n"
 	tokens := missedTokens(body)
@@ -2009,16 +2022,19 @@ func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := &missedService{evalStore: datasetStore}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true, false); got != "" {
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true, false, true); got != "" {
 		t.Fatalf("pending marker visible after failed durability sync: %q", got)
 	}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false, false); got != "" {
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false, false, true); got != "" {
 		t.Fatalf("missing entry marker visible: %q", got)
 	}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true, true); got != "vb-0000000000000000" {
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, true, false, false); got != "" {
+		t.Fatalf("pending candidate entry displayed as exported: %q", got)
+	}
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true, true, false); got != "vb-0000000000000000" {
 		t.Fatalf("completed marker hidden after a later sync failure: %q", got)
 	}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false, true); got != "" {
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false, true, false); got != "" {
 		t.Fatalf("completed marker with missing entry visible: %q", got)
 	}
 	// A durably synced existing entry stays visible.
@@ -2037,11 +2053,16 @@ func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
 	if err := datasetStore.Put(entry); err != nil {
 		t.Fatal(err)
 	}
-	if got := svc.visibleExportedEntryID(entry.ID, false, true, false); got != "" {
+	if got := svc.visibleExportedEntryID(entry.ID, false, true, false, true); got != "" {
 		t.Fatalf("existing entry visible after failed durability sync: %q", got)
 	}
-	if got := svc.visibleExportedEntryID(entry.ID, true, true, false); got != entry.ID {
-		t.Fatalf("durable existing entry hidden: %q", got)
+	// The seeded entry is a candidate: pending markers stay hidden
+	// until the entry is confirmed, then become visible when durable.
+	if got := svc.visibleExportedEntryID(entry.ID, true, true, false, false); got != "" {
+		t.Fatalf("pending candidate entry displayed as exported: %q", got)
+	}
+	if got := svc.visibleExportedEntryID(entry.ID, true, true, false, true); got != entry.ID {
+		t.Fatalf("durable confirmed entry hidden: %q", got)
 	}
 }
 

@@ -1591,6 +1591,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 
 func pythonNumberedLineToGitLine(content string, line int) (int, bool) {
 	if line <= 1 {
+		if line == 1 && content == "" {
+			return 0, false
+		}
 		return line, true
 	}
 	logicalLine, gitLine := 1, 1

@@ -225,19 +225,63 @@ func (s *Store) initJournalPath(anchor string) string {
 // over the initialized marker: its syncs always run to completion
 // before the marker is rewritten, so no writer can acknowledge while
 // another writer's created links are still unsynced.
+// validInitJournal reports whether journal contents are a complete plan:
+// non-empty with every line an absolute directory path. A partial copy
+// left by a failed write is invalid and must not suppress an intact
+// ancestor journal.
+func validInitJournal(data []byte) bool {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" {
+		return false
+	}
+	for _, dir := range strings.Split(trimmed, "\n") {
+		if !filepath.IsAbs(dir) {
+			return false
+		}
+	}
+	return true
+}
+
+// writeInitJournal publishes a journal atomically (temp file, fsync,
+// rename, directory sync) so readers only ever see complete plans.
+func writeInitJournal(path string, dirs []string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".init-journal-*")
+	if err != nil {
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.WriteString(strings.Join(dirs, "\n") + "\n"); err != nil {
+		tmp.Close()
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	return syncDirPath(filepath.Dir(path))
+}
+
 // findInitJournal locates an initialization journal left by a concurrent
 // or crashed writer: the leaf copy first, then journals in ancestors
 // from the leaf upward (the creating writer's anchor is an ancestor
-// once the dataset directory exists).
+// once the dataset directory exists). Incomplete copies are skipped in
+// favor of an intact ancestor plan.
 func (s *Store) findInitJournal() (string, []byte) {
 	if path := s.initJournalPath(s.dir); path != "" {
-		if data, err := os.ReadFile(path); err == nil {
+		if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
 			return path, data
 		}
 	}
 	for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
 		path := s.initJournalPath(dir)
-		if data, err := os.ReadFile(path); err == nil {
+		if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
 			return path, data
 		}
 		if filepath.Dir(dir) == dir {
@@ -274,10 +318,7 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 		queue(filepath.Dir(dir))
 	}
 	if len(todo) > 0 {
-		if err := os.WriteFile(journalPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
-			return fmt.Errorf("record pending dataset directory syncs: %w", err)
-		}
-		if err := syncDirPath(anchor); err != nil {
+		if err := writeInitJournal(journalPath, todo); err != nil {
 			return err
 		}
 	}
@@ -289,10 +330,7 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 		// anchor their lookup at the leaf, so the plan must also be
 		// discoverable there. The anchor journal remains as well; a
 		// failure here leaves it to resume from.
-		if err := os.WriteFile(leafJournalPath, []byte(strings.Join(todo, "\n")+"\n"), 0o600); err != nil {
-			return fmt.Errorf("record pending dataset directory syncs: %w", err)
-		}
-		if err := s.syncDir(); err != nil {
+		if err := writeInitJournal(leafJournalPath, todo); err != nil {
 			return err
 		}
 	}
@@ -331,11 +369,10 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 }
 
 // lock acquires the store-wide file lock serializing conditional updates
-// across processes (the platform and the eval CLI).
+// across processes (the platform and the eval CLI). It never creates
+// the dataset directory: lock-time creation would be unjournaled, and a
+// later Put would mistake the visible directory for an initialized one.
 func (s *Store) lock() (func(), error) {
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
-		return nil, fmt.Errorf("create dataset directory: %w", err)
-	}
 	file, err := os.OpenFile(filepath.Join(s.dir, ".store.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("open dataset lock file: %w", err)
