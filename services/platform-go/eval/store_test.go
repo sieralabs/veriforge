@@ -493,6 +493,31 @@ func TestInitJournalJSONRoundTripPreservesSpecialNames(t *testing.T) {
 	}
 }
 
+func TestFindInitJournalForeignDoesNotSuppressOwnReadError(t *testing.T) {
+	root := t.TempDir()
+	storeDir := filepath.Join(root, "store", "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The own leaf journal is unreadable (oversized).
+	if err := os.WriteFile(store.initJournalPath(storeDir), []byte(strings.Repeat("a", maxInitJournalBytes+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// An intact foreign journal in an ancestor carries an on-chain
+	// path, but only part of this store's plan: it must not
+	// suppress the own-journal read error.
+	if err := os.WriteFile(filepath.Join(root, ".veriforge-other.pending"), []byte(root+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := store.findInitJournal(); err == nil {
+		t.Fatal("foreign journal suppressed the unreadable own journal error")
+	}
+}
+
 func TestDeleteCandidateRemovesOnlyStagedCandidates(t *testing.T) {
 	dir := t.TempDir()
 	store, err := NewStore(dir)

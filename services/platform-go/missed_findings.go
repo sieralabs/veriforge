@@ -2012,14 +2012,16 @@ func (s *missedStore) createDirLocked() error {
 	// is an ancestor once the store directory exists).
 	foundJournalPath := ""
 	var journalReadErr error
-	journalQueued := false
+	ownJournalQueued := false
 	noteJournalRead := func(err error) {
 		if err != nil && !errors.Is(err, os.ErrNotExist) && journalReadErr == nil {
 			journalReadErr = err
 		}
 	}
 	queueJournal := func(data []byte, foreign bool) {
-		journalQueued = true
+		if !foreign {
+			ownJournalQueued = true
+		}
 		for _, dir := range missedJournalLines(data) {
 			if dir == "" {
 				continue
@@ -2089,11 +2091,12 @@ func (s *missedStore) createDirLocked() error {
 			break
 		}
 	}
-	// No intact journal copy and no in-memory pending plan supplied
-	// the recoverable syncs: an unreadable journal must fail here
-	// instead of letting this write acknowledge while recorded
-	// parent syncs may still be pending.
-	if journalReadErr != nil && !journalQueued && len(s.pendingDirSyncs) == 0 {
+	// No intact OWN journal copy and no in-memory pending plan
+	// supplied this store's recoverable syncs (a foreign journal
+	// may carry only part of the plan): an unreadable journal must
+	// fail here instead of letting this write acknowledge while
+	// recorded parent syncs may still be pending.
+	if journalReadErr != nil && !ownJournalQueued && len(s.pendingDirSyncs) == 0 {
 		return fmt.Errorf("read missed findings init journal: %w", journalReadErr)
 	}
 	for _, dir := range created {

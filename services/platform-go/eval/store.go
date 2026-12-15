@@ -543,13 +543,15 @@ func (s *Store) findInitJournal() (string, []byte, bool, error) {
 			}
 		}
 	}
+	// An unreadable journal is not an absent one: fail so the
+	// caller cannot acknowledge a write while recorded parent syncs
+	// may still be pending. Only an intact OWN copy (leaf or anchor
+	// fallback, ownPath set) suppresses the error; a foreign
+	// journal may carry only part of this store's plan.
+	if readErr != nil && ownPath == "" {
+		return "", nil, false, fmt.Errorf("read init journal: %w", readErr)
+	}
 	if len(lines) == 0 {
-		// No intact copy supplied a plan. An unreadable journal is
-		// not an absent one: fail so the caller cannot acknowledge
-		// a write while recorded parent syncs may still be pending.
-		if readErr != nil {
-			return "", nil, false, fmt.Errorf("read init journal: %w", readErr)
-		}
 		return ownPath, nil, false, nil
 	}
 	// Transport the aggregated plan as JSON too: joining with

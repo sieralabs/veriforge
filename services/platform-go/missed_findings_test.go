@@ -1931,6 +1931,31 @@ func TestMissedTokensInlineTripleBacktickSpanIsNotFence(t *testing.T) {
 	}
 }
 
+func TestMissedCreateDirForeignDoesNotSuppressOwnReadError(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "store")
+	store, err := newMissedStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(store.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// The own leaf journal is unreadable (oversized).
+	journalName := ".veriforge-missed-init-" + missedShortHash(store.dir) + ".pending"
+	if err := os.WriteFile(filepath.Join(store.dir, journalName), []byte(strings.Repeat("a", maxMissedInitJournalBytes+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// An intact foreign journal in an ancestor must not suppress
+	// the own-journal read error.
+	if err := os.WriteFile(filepath.Join(root, ".veriforge-foreign.pending"), encodeMissedInitJournal([]string{root}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.createDirLocked(); err == nil {
+		t.Fatal("foreign journal suppressed the unreadable own journal error")
+	}
+}
+
 func TestMissedWithdrawRemovesStagedExportCandidate(t *testing.T) {
 	datasetDir := t.TempDir()
 	do, recordingDir, missedDir := setupMissedExportHandler(t, datasetDir, nil)
