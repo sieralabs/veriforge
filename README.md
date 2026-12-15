@@ -316,9 +316,13 @@ unique match nearby (within five lines, then the whole file) and corrects the
 line number; when the quote matches several lines or nothing at all, the
 finding is ambiguous or unsupported and is dropped. Drops are never silent:
 for a completed review the response coverage carries `citations_verified` and
-`citations_dropped` counts, and when anything was dropped the response adds a
-warning saying so. Findings from a review whose citations could not be
-checked (for example a queued or running job) carry no such counts.
+`citations_dropped` counts — zero counts included, so a review that checked
+and found nothing is distinguishable from one that was never checked — and
+when anything was dropped the response adds a warning saying so. The
+authenticated `GET /v1/reviews/{job_id}` response reports the same counts
+and warning for completed jobs whose verification ran. Findings from a review
+whose citations could not be checked (for example a queued or running job)
+carry no such counts.
 
 ## Dashboard and demo
 

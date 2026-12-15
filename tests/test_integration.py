@@ -431,6 +431,11 @@ class ServiceSmokeTests(unittest.TestCase):
                 "status": "completed",
                 "findings": [],
                 "model_status": "skipped",
+                # Deterministic citation verification ran with no
+                # findings: both counts are present at zero, so a client
+                # can tell this checked-empty review from an unchecked one.
+                "citations_verified": 0,
+                "citations_dropped": 0,
             },
         )
 

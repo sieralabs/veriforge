@@ -166,6 +166,21 @@ type ReviewResult struct {
 	// Model is the configured provider model identifier reported by the AI
 	// service. It is internal provenance metadata only, not public result JSON.
 	Model string `json:"-"`
+	// CitationsVerified and CitationsDropped report the deterministic
+	// citation-verification counts (see citation_verify.go) for a
+	// completed job whose worker ran the verification. They are pointers
+	// so a verification with zero counts still serializes them: a client
+	// can tell a checked-empty review (0/0) from one that was never
+	// checked. They stay nil — and omitted from the JSON — for queued,
+	// running, or failed results and for completed jobs whose
+	// verification did not run.
+	CitationsVerified *int `json:"citations_verified,omitempty"`
+	CitationsDropped  *int `json:"citations_dropped,omitempty"`
+	// Warnings carries the response warnings for this result. Today that
+	// is the citation-drop warning (a dropped citation is never silent);
+	// it is empty — and omitted from the JSON — when verification ran
+	// without dropping anything or did not run at all.
+	Warnings []string `json:"warnings,omitempty"`
 }
 type ErrorDetail struct {
 	Code    string `json:"code"`
@@ -692,7 +707,11 @@ func resultFor(r *reviewRecord) ReviewResult {
 	if findings == nil {
 		findings = []ReviewFinding{}
 	}
-	return ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus, Model: r.model}
+	result := ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus, Model: r.model}
+	if r.openInput != nil {
+		applyCitationResultFields(&result, r.openInput.CitationsRun, r.openInput.CitationsVerified, r.openInput.CitationsDropped)
+	}
+	return result
 }
 func jobFingerprint(job ReviewJob) string {
 	b, _ := json.Marshal(job)

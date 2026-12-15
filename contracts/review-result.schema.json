@@ -26,6 +26,13 @@
     },
     "model_status": { "type": "string", "enum": ["reviewed", "skipped", "failed"], "description": "Model execution status, distinct from the deterministic fallback: reviewed when the model adapter ran, skipped when it was inert (no model key configured) or the job had no contents to review, failed when the model attempt failed and the fallback result was returned." },
     "model": { "type": "string", "minLength": 1, "maxLength": 4096, "description": "Model identifier reported as provenance when that model produced the review; a chunked review joins the distinct chunk models with \"+\", so the bound matches the open-review schemas and the platform's 4096-rune joined-label limit rather than the 128-rune single-model limit." },
+    "citations_verified": { "type": "integer", "minimum": 0, "description": "Findings whose quoted evidence was machine-verified against the reviewed code, reported for a completed job whose deterministic citation verification ran — zero included, so a checked-empty review stays distinguishable from one that was never checked. Omitted when verification did not run." },
+    "citations_dropped": { "type": "integer", "minimum": 0, "description": "Findings removed because their quoted evidence did not match the reviewed code, reported for a completed job whose deterministic citation verification ran. Omitted when verification did not run." },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Response warnings for this result; a citation verification that dropped findings reports it here, so a drop is never silent. Omitted when verification ran without dropping anything or did not run."
+    },
     "error": {
       "type": "object",
       "required": ["code", "message", "retryable"],

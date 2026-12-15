@@ -416,7 +416,11 @@ func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState
 // alias-path segment contents for a chunked job), before any chunk
 // aggregation remaps lines and files. Findings whose quoted evidence does
 // not match the dispatched content are dropped and counted in the
-// returned citation stats; see citation_verify.go.
+// returned citation stats; see citation_verify.go. Verification is bounded
+// by the job context: it checks for cancellation per finding and inside the
+// drift scan, drops evidence beyond the short-quote size limits before any
+// scan, and a cancellation aborts it with the context error so the job
+// fails instead of completing with partially verified findings.
 func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
 	body, err := encodeReviewJobForAI(job)
 	if err != nil {
@@ -447,7 +451,14 @@ func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysis
 		return analysisOutcome{}, fmt.Errorf("ai analyze endpoint returned status %q", analysis.Status)
 	}
 	findings := mapAIFindings(analysis.Findings)
-	findings, citations := verifyFindingCitations(findings, job.Contents)
+	findings, citations, err := verifyFindingCitations(ctx, findings, job.Contents)
+	if err != nil {
+		// A cancelled job must stop here rather than store partial
+		// findings: analyzeClaimed and analyzeChunked turn this error
+		// into the job's cancellation failure exactly like a canceled
+		// analyze call.
+		return analysisOutcome{}, err
+	}
 	return analysisOutcome{findings: findings, modelStatus: analysis.ModelStatus, model: normalizeModelName(analysis.Model), citations: citations}, nil
 }
 
