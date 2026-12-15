@@ -63,6 +63,17 @@ const (
 	// drift and still be corrected: the model sometimes points one or two
 	// lines away from the quoted code.
 	citationDriftWindow = 5
+	// citationEvidenceSlack bounds the contains-source direction of
+	// lineMatchesEvidence: normalized evidence that contains the whole
+	// source line may exceed that line by at most this many runes, enough
+	// for trailing punctuation, a short trailing comment, or minor inline
+	// context. Evidence longer than the line plus this slack is padded
+	// fabrication — a long invented quote that merely embeds the real
+	// line — and must not verify. The source-contains-evidence (fragment
+	// quote) direction stays unbounded: a fragment is exactly text that
+	// appears in the source, so a short quote of a long line cannot carry
+	// invented content.
+	citationEvidenceSlack = 40
 	// redactedMarker is the token the AI service's redaction substitutes
 	// for secrets (and maskMultilineCredentials substitutes for multiline
 	// secrets before the chunk split). The model only ever sees
@@ -169,7 +180,9 @@ func prepareEvidenceLines(evidence string) []string {
 
 // lineMatchesEvidence reports whether one normalized source line matches one
 // normalized evidence line: the source contains the quoted fragment, or the
-// quote contains the full source line. [REDACTED] markers in the evidence
+// quote contains the full source line with at most citationEvidenceSlack
+// extra runes (an evidence much longer than the line is padded fabrication
+// and does not match). [REDACTED] markers in the evidence
 // act as wildcards (see redactedMarker), so a quote of redacted output
 // matches the line that still holds the real secret. An empty source line
 // matches nothing: blank lines carry no quotable code.
@@ -177,7 +190,10 @@ func lineMatchesEvidence(source, evidence string) bool {
 	if source == "" || evidence == "" {
 		return false
 	}
-	if strings.Contains(source, evidence) || strings.Contains(evidence, source) {
+	if strings.Contains(source, evidence) {
+		return true
+	}
+	if strings.Contains(evidence, source) && utf8.RuneCountInString(evidence) <= utf8.RuneCountInString(source)+citationEvidenceSlack {
 		return true
 	}
 	return redactedSegmentsMatch(source, evidence)
@@ -189,8 +205,20 @@ func lineMatchesEvidence(source, evidence string) bool {
 // redaction markers identifies no code, and a line that really was masked to
 // "[REDACTED]" is matched through the masked source variant instead (see
 // citationSource), which only lines that were actually masked contain.
+//
+// The same padding bound as the contains-source direction applies: the
+// literal segments must appear disjointly and in order in the source, so an
+// evidence much longer than the source line pads only with markers —
+// wildcards that match arbitrary context around the quoted line. Such
+// oversized evidence is rejected with the same citationEvidenceSlack slack.
+// A quote that legitimately replaces short secrets with (longer) markers is
+// still verified through the masked source variant, where marker and
+// redacted text are the same length.
 func redactedSegmentsMatch(source, evidence string) bool {
 	if !redactedSegmentPattern.MatchString(evidence) {
+		return false
+	}
+	if utf8.RuneCountInString(evidence) > utf8.RuneCountInString(source)+citationEvidenceSlack {
 		return false
 	}
 	nonEmpty := false

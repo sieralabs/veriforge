@@ -1598,20 +1598,6 @@ func openResultFromRecording(record openReviewRecording) ReviewResult {
 //     outcome is unknown, and a completion status alone — for example a
 //     status that survived a rollback that dropped the coverage — must
 //     never be read as proof the whole input was reviewed.
-//
-// applyCitationCounts fills the citation-verification counts into a response
-// coverage, but only for a completed job whose worker actually ran the
-// verification: a queued or running job must not claim counts, and a failed
-// job has no findings to describe. The counts come from the job metadata
-// (citationsRun), never from the input shape.
-func applyCitationCounts(coverage *openReviewCoverage, input openReviewInput, result ReviewResult) {
-	if coverage == nil || result.Status != StateCompleted || !input.citationsRun {
-		return
-	}
-	coverage.CitationsVerified = input.citationsVerified
-	coverage.CitationsDropped = input.citationsDropped
-}
-
 func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCoverage {
 	if input.coverage != nil {
 		coverage := cloneOpenReviewCoverage(input.coverage)
@@ -1659,6 +1645,19 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 	}
 	applyCitationCounts(coverage, input, result)
 	return coverage
+}
+
+// applyCitationCounts fills the citation-verification counts into a response
+// coverage, but only for a completed job whose worker actually ran the
+// verification: a queued or running job must not claim counts, and a failed
+// job has no findings to describe. The counts come from the job metadata
+// (citationsRun), never from the input shape.
+func applyCitationCounts(coverage *openReviewCoverage, input openReviewInput, result ReviewResult) {
+	if coverage == nil || result.Status != StateCompleted || !input.citationsRun {
+		return
+	}
+	coverage.CitationsVerified = input.citationsVerified
+	coverage.CitationsDropped = input.citationsDropped
 }
 
 func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {

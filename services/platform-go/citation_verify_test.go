@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 )
 
 // citationTestContents is a small two-file fixture whose lines are quoted by
@@ -76,6 +77,63 @@ func TestVerifyFindingCitationsDropsEmptyAndWeakEvidence(t *testing.T) {
 	findings := []ReviewFinding{{Severity: "low", File: "main.go", Line: 5, Title: "full line", Evidence: "return err"}}
 	if kept, stats := verifyFindingCitations(findings, contents); len(kept) != 1 || stats.Verified != 1 {
 		t.Fatalf("full-line quote kept = %#v, stats = %+v; want kept", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsDropsPaddedEvidence(t *testing.T) {
+	// The evidence embeds the real line inside a much longer fabricated
+	// quote: the contains-source direction is bounded by
+	// citationEvidenceSlack, so this padding must not verify.
+	line := `password = "hunter2secret"`
+	padded := line + " " + strings.Repeat("invented filler context ", 4)
+	if utf8.RuneCountInString(strings.Join(strings.Fields(padded), " "))-utf8.RuneCountInString(line) <= citationEvidenceSlack {
+		t.Fatalf("padded evidence exceeds the slack by construction; fix the fixture")
+	}
+	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 7, Title: "padded", Evidence: padded}}
+	kept, stats := verifyFindingCitations(findings, citationTestContents())
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the padded finding dropped", kept, stats)
+	}
+	// Padded redacted evidence pads with wildcard markers instead of
+	// invented text; the same bound rejects it.
+	redactedPadded := `password = "[REDACTED]` + strings.Repeat(" [REDACTED]", 8)
+	findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 7, Title: "padded redacted", Evidence: redactedPadded}}
+	kept, stats = verifyFindingCitations(findings, citationTestContents())
+	if len(kept) != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the padded redacted finding dropped", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsKeepsShortTrailingContext(t *testing.T) {
+	// A quote of the line plus a short trailing comment (or trailing
+	// punctuation) stays within citationEvidenceSlack and still verifies.
+	contents := citationTestContents()
+	cases := []struct {
+		name     string
+		evidence string
+	}{
+		{"trailing comment", `password = "hunter2secret" // flagged here`},
+		{"trailing punctuation", `password = "hunter2secret".`},
+	}
+	for _, testCase := range cases {
+		findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 7, Title: "slack", Evidence: testCase.evidence}}
+		kept, stats := verifyFindingCitations(findings, contents)
+		if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 7 {
+			t.Fatalf("%s: kept = %#v, stats = %+v; want kept at line 7", testCase.name, kept, stats)
+		}
+	}
+}
+
+func TestVerifyFindingCitationsKeepsFragmentQuote(t *testing.T) {
+	// A short fragment quoted from a long line verifies through the
+	// unbounded source-contains-evidence direction: only the fragment's
+	// own text must appear in the source.
+	longLine := "for i := 0; i < len(items); i++ { process(items[i]) }"
+	contents := []ReviewContentItem{{Path: "loop.go", Content: "package loop\n\nfunc run(items []int) {\n\t" + longLine + "\n}\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "loop.go", Line: 4, Title: "fragment", Evidence: "process(items[i])"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 4 {
+		t.Fatalf("kept = %#v, stats = %+v; want the fragment quote kept at line 4", kept, stats)
 	}
 }
 
