@@ -159,6 +159,10 @@ type openReviewInput struct {
 	// coverage is the stored chunk coverage from the job metadata (or the
 	// recording fallback); nil when no worker coverage has been stored.
 	coverage *openReviewCoverage
+	// oversized records that the admitted input exceeded the single-pass
+	// limits and took the chunked path, even when the excerpts themselves
+	// are no longer available to re-derive that.
+	oversized bool
 }
 
 type openAPIError struct {
@@ -1468,11 +1472,30 @@ func (s *openReviewService) admittedInput(jobID string, fallback openReviewInput
 	}
 	input := openInputFromStoredJob(job)
 	if metadata, ok := s.orchestrator.openInputMetadata(scopedJobID(jobID, openReviewTenant)); ok {
-		input.truncated = metadata.Truncated
-		input.warnings = append([]string(nil), metadata.Warnings...)
-		input.coverage = cloneOpenReviewCoverage(metadata.Coverage)
+		applyOpenInputMetadata(&input, metadata)
 	}
 	return input
+}
+
+// applyOpenInputMetadata copies the admitted input metadata into an input:
+// the admission truncation, warnings, stored coverage, and the oversized
+// marker that records the input took the chunked path (from the metadata or,
+// when the excerpts are still present, from the excerpts themselves).
+func applyOpenInputMetadata(input *openReviewInput, metadata openReviewJobMetadata) {
+	input.truncated = metadata.Truncated
+	input.warnings = append([]string(nil), metadata.Warnings...)
+	input.coverage = cloneOpenReviewCoverage(metadata.Coverage)
+	input.oversized = metadata.Oversized || !isSinglePassContents(input.contents)
+}
+
+// applyRecordingCoverageFallback fills a missing lifecycle coverage from the
+// recording's surviving coverage. An existing coverage on the input is never
+// replaced: the lifecycle record is the primary source when it has one.
+func applyRecordingCoverageFallback(input *openReviewInput, record openReviewRecording) {
+	if input.coverage != nil || record.Coverage == nil {
+		return
+	}
+	input.coverage = cloneOpenReviewCoverage(record.Coverage)
 }
 
 func cloneOpenPullRequest(value *int) *int {
@@ -1487,12 +1510,20 @@ func cloneOpenPullRequest(value *int) *int {
 // status fallback. FilesReviewed is bounded before it sizes the placeholder
 // contents slice: recordings cap at the 20-item admission limit, so a
 // corrupted recording file cannot make this allocate an unbounded slice.
+// The input's truncation is the admission truncation: the recording's
+// Truncated flag is also set by archive trimming, which says nothing about
+// how much of the input was admitted, so new recordings carry the admission
+// flag separately and older ones fall back to Truncated.
 func openInputFromRecording(record openReviewRecording) openReviewInput {
 	filesReviewed := record.FilesReviewed
 	if filesReviewed < 0 {
 		filesReviewed = 0
 	} else if filesReviewed > maxReviewContents {
 		filesReviewed = maxReviewContents
+	}
+	truncated := record.Truncated
+	if record.AdmissionTruncated != nil {
+		truncated = *record.AdmissionTruncated
 	}
 	return openReviewInput{
 		repository:     record.Repository,
@@ -1501,9 +1532,10 @@ func openInputFromRecording(record openReviewRecording) openReviewInput {
 		commitSHA:      record.CommitSHA,
 		mode:           record.Mode,
 		contents:       make([]ReviewContentItem, filesReviewed),
-		truncated:      record.Truncated,
+		truncated:      truncated,
 		warnings:       append([]string(nil), record.Warnings...),
 		coverage:       cloneOpenReviewCoverage(record.Coverage),
+		oversized:      record.Chunked,
 	}
 }
 
@@ -1511,8 +1543,9 @@ func openResultFromRecording(record openReviewRecording) ReviewResult {
 	return ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
 }
 
-// openCoverageFor reports the response coverage. It needs the result status
-// to fill in planned coverage for a completed legacy/recording fallback.
+// openCoverageFor reports the response coverage. The result parameter stays
+// in the signature for call-site stability; coverage no longer derives from
+// the job status.
 //
 //   - Stored chunk coverage wins when present: it reports the real per-chunk
 //     and per-file numbers from the worker, and Complete combines the stored
@@ -1520,13 +1553,12 @@ func openResultFromRecording(record openReviewRecording) ReviewResult {
 //     claims complete coverage. FailedChunks is always non-nil.
 //   - Without stored coverage, a single-pass input keeps exactly the
 //     historical one-chunk shape (existing tests rely on it).
-//   - Without stored coverage, a chunkable input reports planned coverage —
-//     even when the split plans a single chunk, because the job still takes
-//     the chunked path and its coverage must follow the job status:
-//     chunks_total is the plan length, files_total the distinct content
-//     paths, chunks/files reviewed are 0 while queued or running and equal
-//     the totals when completed (legacy/recording fallback), and complete is
-//     !truncated && terminal-completed.
+//   - Without stored coverage, a chunked-scale input (oversized by the
+//     admission marker or by its excerpts) reports the planned totals with
+//     nothing reviewed and Complete always false: the real per-chunk
+//     outcome is unknown, and a completion status alone — for example a
+//     status that survived a rollback that dropped the coverage — must
+//     never be read as proof the whole input was reviewed.
 func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCoverage {
 	if input.coverage != nil {
 		coverage := cloneOpenReviewCoverage(input.coverage)
@@ -1541,23 +1573,19 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 	// a reconstructed recording input has file names but this count still
 	// matches, and an empty input reports zero instead of a false full count.
 	reviewedFiles := len(input.contents)
-	if !isSinglePassContents(input.contents) {
+	if !isSinglePassContents(input.contents) || input.oversized {
+		// Without stored coverage the real per-chunk outcome is unknown:
+		// report the planned totals with nothing reviewed and never claim
+		// complete from the job status alone.
 		chunks := planJobChunks(input.contents)
 		filesTotal := distinctContentPaths(input.contents)
-		completed := result.Status == StateCompleted
-		chunksReviewed := 0
-		filesReviewed := 0
-		if completed {
-			chunksReviewed = len(chunks)
-			filesReviewed = filesTotal
-		}
 		return &openReviewCoverage{
 			ChunksTotal:    len(chunks),
-			ChunksReviewed: chunksReviewed,
+			ChunksReviewed: 0,
 			ChunksFailed:   0,
 			FilesTotal:     filesTotal,
-			FilesReviewed:  filesReviewed,
-			Complete:       !input.truncated && completed,
+			FilesReviewed:  0,
+			Complete:       false,
 			FailedChunks:   []int{},
 		}
 	}
@@ -1606,9 +1634,7 @@ func (s *openReviewService) openSnapshot(jobID string) (ReviewResult, openReview
 		return ReviewResult{}, openReviewInput{}, false
 	}
 	input := openInputFromStoredJob(job)
-	input.truncated = metadata.Truncated
-	input.warnings = append([]string(nil), metadata.Warnings...)
-	input.coverage = cloneOpenReviewCoverage(metadata.Coverage)
+	applyOpenInputMetadata(&input, metadata)
 	return result, input, true
 }
 
@@ -1765,7 +1791,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			return
 		}
 		wait := openReviewWaitRequested(request.Wait, r.Header.Get(publicIngressHeader) == "1")
-		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings)}
+		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings), Oversized: !isSinglePassContents(input.contents)}
 		submit := s.orchestrator.SubmitOwnedDeterministicSnapshot
 		if wait {
 			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPinSnapshot
@@ -1774,9 +1800,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		admittedInput := input
 		if err == nil {
 			admittedInput = openInputFromStoredJob(admittedJob)
-			admittedInput.truncated = admittedMetadata.Truncated
-			admittedInput.warnings = append([]string(nil), admittedMetadata.Warnings...)
-			admittedInput.coverage = cloneOpenReviewCoverage(admittedMetadata.Coverage)
+			applyOpenInputMetadata(&admittedInput, admittedMetadata)
 			s.recorder.recordSubmission(admittedInput, admittedJob, result)
 		}
 		if err != nil {
@@ -1846,6 +1870,15 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 				result = openResultFromRecording(record)
 				input = openInputFromRecording(record)
 				ok = true
+			}
+		}
+		if ok && s.recorder != nil && input.coverage == nil {
+			// The lifecycle metadata can lose its stored coverage (for
+			// example when an older binary rewrote the snapshot) while the
+			// recording still carries it; the surviving recording coverage
+			// is the better evidence and wins over the status fallback.
+			if record, exists, recordErr := s.recorder.snapshot(jobID); recordErr == nil && exists {
+				applyRecordingCoverageFallback(&input, record)
 			}
 		}
 		if !ok {

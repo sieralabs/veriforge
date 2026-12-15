@@ -3363,3 +3363,125 @@ func TestOpenReviewRecordingCoverageMatchesPublishedSchema(t *testing.T) {
 		t.Fatalf("cloned coverage serialized failed_chunks as null: %s", clonedBody)
 	}
 }
+
+// --- Regression: archive trimming is not admission truncation ---
+
+func TestArchiveTrimmingDoesNotFlipCoverageComplete(t *testing.T) {
+	// A fully reviewed chunked job whose recording JSON exceeds the archive
+	// size limit: the fit pass drops the excerpts and sets the recording's
+	// Truncated flag. That archive trimming says nothing about how much of
+	// the input was admitted, so the coverage fallback must keep the stored
+	// complete verdict; only admission truncation may flip it.
+	recordings := t.TempDir()
+	recorder, err := newOpenReviewRecorder(recordings, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coverage := &openReviewCoverage{ChunksTotal: 4, ChunksReviewed: 4, FilesTotal: 2, FilesReviewed: 2, Complete: true, FailedChunks: []int{}}
+	jobID := "open-0123456789abcdef01234570"
+	job := ReviewJob{
+		JobID: jobID, Repository: "external/diff", CommitSHA: "diff-0001", Mode: "review", admissionID: 5,
+		Contents: []ReviewContentItem{
+			{Path: "a.txt", Content: strings.Repeat("x", 2100000)},
+			{Path: "b.txt", Content: strings.Repeat("y", 2100000)},
+		},
+		openInput: &openReviewJobMetadata{Truncated: false, Coverage: cloneOpenReviewCoverage(coverage), Oversized: true},
+	}
+	recorder.recordTerminalAttempt(job, ReviewResult{JobID: jobID, Status: StateCompleted, Findings: []ReviewFinding{}}, 0)
+	saved, exists, err := recorder.snapshot(jobID)
+	if err != nil || !exists {
+		t.Fatalf("recording snapshot missing: exists=%v err=%v", exists, err)
+	}
+	// The archive was trimmed (the excerpts were dropped to fit), but the
+	// admission was not.
+	if !saved.Truncated {
+		t.Fatal("archive trim did not set the recording truncated flag; fixture premise broken")
+	}
+	if saved.AdmissionTruncated == nil || *saved.AdmissionTruncated {
+		t.Fatalf("admission truncation not recorded separately: %+v", saved.AdmissionTruncated)
+	}
+	input := openInputFromRecording(saved)
+	if input.truncated {
+		t.Fatal("archive trimming leaked into the input truncation")
+	}
+	response := openResponseFor(input, openResultFromRecording(saved), openRateStatus{})
+	if response.Coverage == nil || !response.Coverage.Complete {
+		t.Fatalf("archive-trimmed but fully reviewed coverage = %#v; want complete", response.Coverage)
+	}
+
+	// An admission-truncated input keeps flipping the coverage to
+	// incomplete: the flag separation must not weaken that.
+	admissionTruncated := *job.openInput
+	admissionTruncated.Truncated = true
+	job2 := job
+	job2.JobID = "open-0123456789abcdef01234571"
+	job2.openInput = &admissionTruncated
+	recorder.recordTerminalAttempt(job2, ReviewResult{JobID: job2.JobID, Status: StateCompleted, Findings: []ReviewFinding{}}, 0)
+	saved2, exists, err := recorder.snapshot(job2.JobID)
+	if err != nil || !exists {
+		t.Fatalf("second recording snapshot missing: exists=%v err=%v", exists, err)
+	}
+	input2 := openInputFromRecording(saved2)
+	if !input2.truncated {
+		t.Fatal("admission truncation was lost")
+	}
+	response2 := openResponseFor(input2, openResultFromRecording(saved2), openRateStatus{})
+	if response2.Coverage == nil || response2.Coverage.Complete {
+		t.Fatalf("admission-truncated coverage = %#v; want incomplete", response2.Coverage)
+	}
+}
+
+// --- Regression: no coverage evidence, no complete claim ---
+
+func TestOversizedInputWithoutCoverageNeverReportsComplete(t *testing.T) {
+	// An oversized (chunked-scale) admitted input with no stored coverage —
+	// the state after a rollback dropped the coverage-bearing state — must
+	// not report complete coverage from the completed status alone.
+	contents := []ReviewContentItem{{Path: "big.txt", Content: strings.Repeat(strings.Repeat("x", 9993)+"\n", 169)}}
+	if isSinglePassContents(contents) {
+		t.Fatal("fixture must be chunked-scale")
+	}
+	input := openReviewInput{repository: "external/diff", commitSHA: "diff-0001", mode: "review", contents: contents}
+	completed := ReviewResult{JobID: "open-0123456789abcdef01234567", Status: StateCompleted}
+	coverage := openCoverageFor(input, completed)
+	if coverage == nil || coverage.Complete {
+		t.Fatalf("oversized input without coverage reported complete: %#v", coverage)
+	}
+	if coverage.ChunksReviewed != 0 || coverage.FilesReviewed != 0 {
+		t.Fatalf("coverage without evidence claims reviewed work: %#v", coverage)
+	}
+
+	// Surviving coverage still wins over the fallback.
+	withCoverage := input
+	withCoverage.coverage = &openReviewCoverage{ChunksTotal: 21, ChunksReviewed: 21, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	if coverage := openCoverageFor(withCoverage, completed); !coverage.Complete {
+		t.Fatalf("surviving coverage lost: %#v", coverage)
+	}
+
+	// The recording fallback carries the same rule: a chunked-scale
+	// recording without coverage never reports complete, and its surviving
+	// coverage is preferred over a lifecycle fallback that lost it.
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+		Repository: "external/diff", CommitSHA: "diff-0001", Mode: "review",
+		FilesReviewed: 2, Chunked: true,
+	}
+	recInput := openInputFromRecording(record)
+	if !recInput.oversized {
+		t.Fatal("chunked recording did not mark the input oversized")
+	}
+	if coverage := openCoverageFor(recInput, openResultFromRecording(record)); coverage == nil || coverage.Complete {
+		t.Fatalf("chunked-scale recording without coverage reported complete: %#v", coverage)
+	}
+	lost := openReviewInput{repository: "external/diff", contents: []ReviewContentItem{}}
+	applyRecordingCoverageFallback(&lost, openReviewRecording{Coverage: cloneOpenReviewCoverage(withCoverage.coverage)})
+	if lost.coverage == nil || !lost.coverage.Complete {
+		t.Fatalf("recording coverage not preferred over the lifecycle fallback: %#v", lost.coverage)
+	}
+	// An existing coverage is never replaced.
+	kept := openReviewInput{coverage: cloneOpenReviewCoverage(withCoverage.coverage)}
+	applyRecordingCoverageFallback(&kept, openReviewRecording{})
+	if kept.coverage == nil {
+		t.Fatal("existing coverage was replaced by the fallback")
+	}
+}

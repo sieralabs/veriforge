@@ -88,6 +88,19 @@ type openReviewRecording struct {
 	FilesReviewed  int                 `json:"files_reviewed"`
 	Truncated      bool                `json:"truncated"`
 	Warnings       []string            `json:"warnings,omitempty"`
+	// AdmissionTruncated records the admitted input's truncation separately
+	// from Truncated: the fit pass below also sets Truncated when the
+	// archive JSON exceeded the recording size limit, and that archive
+	// trimming says nothing about how much of the review input was
+	// admitted. Nil on recordings written before this field existed; those
+	// fall back to Truncated.
+	AdmissionTruncated *bool `json:"admission_truncated,omitempty"`
+	// Chunked records that the admitted input exceeded the single-pass
+	// limits and took the chunked path, so a fallback without stored
+	// coverage knows the input was chunked-scale even when the excerpts
+	// are gone. Its findings, when present, are already in original-file
+	// coordinates.
+	Chunked bool `json:"chunked,omitempty"`
 	// Coverage carries the stored chunk coverage so the recording fallback
 	// reports real numbers after lifecycle eviction. Nil on recordings
 	// written before this field existed (omitempty keeps them loadable).
@@ -1115,6 +1128,9 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Contents = cloneContentsValue(input.contents)
 		record.FilesReviewed = len(input.contents)
 		record.Truncated = input.truncated
+		admissionTruncated := input.truncated
+		record.AdmissionTruncated = &admissionTruncated
+		record.Chunked = !isSinglePassContents(input.contents)
 		record.Warnings = append([]string(nil), input.warnings...)
 		if budgetTrimmed {
 			markOpenRecordingBudgetTrimmed(record)
@@ -1257,6 +1273,9 @@ func mergeRecordingJob(record *openReviewRecording, job ReviewJob, result Review
 	if len(job.Contents) > 0 {
 		record.Contents = cloneContentsValue(job.Contents)
 		record.FilesReviewed = len(job.Contents)
+		if !isSinglePassContents(job.Contents) {
+			record.Chunked = true
+		}
 	}
 	if record.CompletedAt == nil {
 		completed := completedAt.UTC()
@@ -1474,6 +1493,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		mergeRecordingJob(record, job, result, completedAt)
 		if admitted != nil {
 			record.Truncated = admitted.Truncated
+			admissionTruncated := admitted.Truncated
+			record.AdmissionTruncated = &admissionTruncated
+			record.Chunked = record.Chunked || admitted.Oversized
 			record.Warnings = append([]string(nil), admitted.Warnings...)
 			record.Coverage = cloneOpenReviewCoverage(admitted.Coverage)
 		} else if legacyAdmission {

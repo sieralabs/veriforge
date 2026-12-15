@@ -164,11 +164,15 @@ type ErrorResponse struct {
 // the lifecycle record (and on the job handed to finish listeners). Coverage
 // is the chunked review coverage stored by the worker at completion or
 // terminal failure; it is nil for single-pass jobs and until a worker
-// finishes the job.
+// finishes the job. Oversized records that the admitted input exceeded the
+// single-pass limits and took the chunked path, so a fallback without
+// stored coverage knows the input was chunked-scale even when the excerpts
+// themselves are gone.
 type openReviewJobMetadata struct {
 	Truncated bool                `json:"truncated,omitempty"`
 	Warnings  []string            `json:"warnings,omitempty"`
 	Coverage  *openReviewCoverage `json:"coverage,omitempty"`
+	Oversized bool                `json:"oversized,omitempty"`
 }
 
 func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadata {
