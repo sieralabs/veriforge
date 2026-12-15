@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net/http"
@@ -1349,7 +1350,7 @@ func newMissedStore(dir string) (*missedStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve missed findings directory: %w", err)
 	}
-	return &missedStore{dir: abs, clock: func() time.Time { return time.Now().UTC() }}, nil
+	return &missedStore{dir: canonicalMissedPath(abs), clock: func() time.Time { return time.Now().UTC() }}, nil
 }
 
 func newMissedStoreFromEnv() *missedStore {
@@ -1746,9 +1747,19 @@ func (s *missedStore) prepareDirLocked() error {
 // validMissedInitJournal reports whether journal contents are a complete
 // plan (non-empty, every line an absolute path). A partial copy from a
 // failed write is invalid and must not suppress an intact ancestor plan.
-// missedJournalLines splits journal contents on their terminating
-// newline only, preserving any trailing space in directory names.
+// missedJournalLines decodes journal contents. New journals are a
+// JSON string array, so a directory name containing a newline stays
+// one record; legacy newline-separated journals are still read,
+// splitting on the terminating newline only so a trailing space in
+// a directory name survives.
 func missedJournalLines(data []byte) []string {
+	trimmed := strings.TrimSpace(string(data))
+	if strings.HasPrefix(trimmed, "[") {
+		var dirs []string
+		if err := json.Unmarshal([]byte(trimmed), &dirs); err == nil {
+			return dirs
+		}
+	}
 	lines := strings.Split(string(data), "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
@@ -1756,12 +1767,66 @@ func missedJournalLines(data []byte) []string {
 	return lines
 }
 
+// readMissedJournalFile reads a journal without ever blocking on a
+// special file: the open is nonblocking and does not follow
+// symlinks, the descriptor must refer to a regular file, and the
+// read is bounded.
+func readMissedJournalFile(p string) ([]byte, error) {
+	file, err := os.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("missed init journal %s is not a regular file", p)
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 1<<20+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > 1<<20 {
+		return nil, fmt.Errorf("missed init journal %s exceeds size limit", p)
+	}
+	return data, nil
+}
+
+// canonicalMissedPath resolves symlinks in the longest existing
+// prefix of path and reattaches the not-yet-existing remainder
+// lexically, so paths below a not-yet-created directory still
+// canonicalize through their existing ancestors.
+func canonicalMissedPath(p string) string {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return filepath.Clean(p)
+	}
+	suffix := ""
+	for cur := abs; ; {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			if suffix == "" {
+				return resolved
+			}
+			return filepath.Join(resolved, suffix)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return abs
+		}
+		suffix = filepath.Join(filepath.Base(cur), suffix)
+		cur = parent
+	}
+}
+
 // missedPathOnStoreChain reports whether dir is storeDir itself or
 // one of its ancestors: the directories whose sync this store's own
-// writes depend on.
+// writes depend on. Both paths are canonicalized first so a symlink
+// alias of the same directory still matches the chain.
 func missedPathOnStoreChain(dir, storeDir string) bool {
-	dir = filepath.Clean(dir)
-	storeDir = filepath.Clean(storeDir)
+	dir = canonicalMissedPath(dir)
+	storeDir = canonicalMissedPath(storeDir)
 	if dir == storeDir {
 		return true
 	}
@@ -1792,7 +1857,12 @@ func writeMissedInitJournal(path string, dirs []string) error {
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
-	if _, err := tmp.WriteString(strings.Join(dirs, "\n") + "\n"); err != nil {
+	encoded, err := json.Marshal(dirs)
+	if err != nil {
+		tmp.Close()
+		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
+	}
+	if _, err := tmp.Write(append(encoded, '\n')); err != nil {
 		tmp.Close()
 		return fmt.Errorf("record pending missed findings directory syncs: %w", err)
 	}
@@ -1879,7 +1949,7 @@ func (s *missedStore) createDirLocked() error {
 		}
 	}
 	for _, candidate := range []string{leafJournalPath, legacyPendingPath} {
-		if data, err := os.ReadFile(candidate); err == nil && validMissedInitJournal(data) {
+		if data, err := readMissedJournalFile(candidate); err == nil && validMissedInitJournal(data) {
 			foundJournalPath = candidate
 			queueJournal(data, false)
 			break
@@ -1888,7 +1958,7 @@ func (s *missedStore) createDirLocked() error {
 	if foundJournalPath == "" {
 		for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
 			candidate := filepath.Join(dir, journalName)
-			if data, err := os.ReadFile(candidate); err == nil && validMissedInitJournal(data) {
+			if data, err := readMissedJournalFile(candidate); err == nil && validMissedInitJournal(data) {
 				foundJournalPath = candidate
 				queueJournal(data, false)
 				break
@@ -1910,7 +1980,7 @@ func (s *missedStore) createDirLocked() error {
 				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == journalName {
 					continue
 				}
-				if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil && validMissedInitJournal(data) {
+				if data, err := readMissedJournalFile(filepath.Join(dir, name)); err == nil && validMissedInitJournal(data) {
 					queueJournal(data, true)
 				}
 			}
@@ -2261,8 +2331,11 @@ func (s *missedService) visibleExportedEntryID(entryID string, durable, exists, 
 	}
 	if completed {
 		// A completed export already finished its durability barrier;
-		// a later sync failure cannot un-complete it.
-		if exists {
+		// a later sync failure cannot un-complete it. The entry must
+		// also be confirmed: a completed marker whose promotion was
+		// interrupted leaves a candidate that replay excludes, so it
+		// stays unbadged (and retryable) until promotion succeeds.
+		if exists && confirmed {
 			return entryID
 		}
 		return ""
@@ -2299,9 +2372,9 @@ func (s *missedService) comparisonFromRecord(record openReviewRecording) (missed
 				existing[item.ExportedEntryID] = true
 				if !item.exportCompleted {
 					needsSync = true
-					if entry, err := s.evalStore.Get(item.ExportedEntryID); err == nil && entry.Status == eval.StatusConfirmed {
-						confirmed[item.ExportedEntryID] = true
-					}
+				}
+				if entry, err := s.evalStore.Get(item.ExportedEntryID); err == nil && entry.Status == eval.StatusConfirmed {
+					confirmed[item.ExportedEntryID] = true
 				}
 			}
 		}
@@ -2686,10 +2759,10 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			exists = s.evalStore.Exists(updated.ExportedEntryID)
 			if !updated.ExportCompleted {
 				durable = s.exportDurable()
-				if exists {
-					if entry, err := s.evalStore.Get(updated.ExportedEntryID); err == nil && entry.Status == eval.StatusConfirmed {
-						confirmed = true
-					}
+			}
+			if exists {
+				if entry, err := s.evalStore.Get(updated.ExportedEntryID); err == nil && entry.Status == eval.StatusConfirmed {
+					confirmed = true
 				}
 			}
 		}

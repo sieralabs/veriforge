@@ -2169,8 +2169,11 @@ func TestMissedVisibleExportedEntryIDRequiresDurableSync(t *testing.T) {
 	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, true, false, false); got != "" {
 		t.Fatalf("pending candidate entry displayed as exported: %q", got)
 	}
-	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true, true, false); got != "vb-0000000000000000" {
-		t.Fatalf("completed marker hidden after a later sync failure: %q", got)
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", false, true, true, true); got != "vb-0000000000000000" {
+		t.Fatalf("completed confirmed marker hidden after a later sync failure: %q", got)
+	}
+	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, true, true, false); got != "" {
+		t.Fatalf("completed candidate entry displayed as exported: %q", got)
 	}
 	if got := svc.visibleExportedEntryID("vb-0000000000000000", true, false, true, false); got != "" {
 		t.Fatalf("completed marker with missing entry visible: %q", got)

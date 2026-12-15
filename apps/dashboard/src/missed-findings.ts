@@ -408,7 +408,12 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             }
           })
           .finally(() => {
-            state.pendingActions.delete(actionKey)
+            // Only the load that started this action may clear its
+            // key: a settled older request must not unlock a newer
+            // action reusing the same key.
+            if (renderGeneration === getGeneration()) {
+              state.pendingActions.delete(actionKey)
+            }
             if (renderGeneration === getGeneration()) {
               paint()
               void rerender()
@@ -638,6 +643,9 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     formMessage.textContent = ''
     requestGeneration += 1
     readSequence += 1
+    // A new load starts fresh: an action left pending by the previous
+    // selection must not keep this selection's buttons disabled.
+    state.pendingActions.clear()
     state.refreshWarning = undefined
     const generation = requestGeneration
     const token = tokenInput.value.trim()

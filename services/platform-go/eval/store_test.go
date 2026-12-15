@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -406,5 +407,64 @@ func TestEnsureInitializedPreservesSpacedParentPath(t *testing.T) {
 	}
 	if _, err := os.Stat(store.initJournalPath(storeDir)); !os.IsNotExist(err) {
 		t.Fatalf("journal not cleared after recovery, stat err = %v", err)
+	}
+}
+
+func TestStorePathCanonicalizesSymlinkAlias(t *testing.T) {
+	root := t.TempDir()
+	real := filepath.Join(root, "real")
+	storeDir := filepath.Join(real, "dataset")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(real, alias); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(filepath.Join(alias, "dataset"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.Dir() != storeDir {
+		t.Fatalf("store dir = %q, want canonical %q", store.Dir(), storeDir)
+	}
+	if !pathOnStoreChain(real, filepath.Join(alias, "dataset")) {
+		t.Fatalf("real parent %q not recognized on alias store chain", real)
+	}
+	if pathOnStoreChain(filepath.Join(root, "elsewhere"), filepath.Join(alias, "dataset")) {
+		t.Fatalf("unrelated dir recognized on alias store chain")
+	}
+}
+
+func TestInitJournalJSONRoundTripPreservesSpecialNames(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, ".veriforge-store-init-test.pending")
+	dirs := []string{filepath.Join(root, "one\ntwo"), filepath.Join(root, "spaced ")}
+	if err := writeInitJournal(path, dirs); err != nil {
+		t.Fatal(err)
+	}
+	data, err := readInitJournalFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := initJournalLines(data)
+	if len(got) != 2 || got[0] != dirs[0] || got[1] != dirs[1] {
+		t.Fatalf("round trip = %q, want %q", got, dirs)
+	}
+	// Legacy newline journals still parse, trailing space intact.
+	legacy := initJournalLines([]byte("/a/b \n/c\n"))
+	if len(legacy) != 2 || legacy[0] != "/a/b " || legacy[1] != "/c" {
+		t.Fatalf("legacy parse = %q", legacy)
+	}
+}
+
+func TestReadInitJournalFileRejectsFIFO(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, ".veriforge-store-init-fifo.pending")
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Skipf("cannot create fifo: %v", err)
+	}
+	if _, err := readInitJournalFile(path); err == nil {
+		t.Fatal("fifo journal accepted, want rejection without blocking")
 	}
 }

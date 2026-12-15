@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -30,11 +31,13 @@ func NewStore(dir string) (*Store, error) {
 	}
 	// Resolve relative paths once so journal plans always record
 	// absolute directories that later processes can discover.
+	// Canonicalize the existing prefix so a symlink alias of the same
+	// dataset shares one store identity and one journal chain.
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve dataset directory: %w", err)
 	}
-	return &Store{dir: abs}, nil
+	return &Store{dir: canonicalStorePath(abs)}, nil
 }
 
 // Dir returns the dataset directory path.
@@ -235,9 +238,19 @@ func (s *Store) initJournalPath(anchor string) string {
 // non-empty with every line an absolute directory path. A partial copy
 // left by a failed write is invalid and must not suppress an intact
 // ancestor journal.
-// initJournalLines splits journal contents on their terminating
-// newline only, preserving any trailing space in directory names.
+// initJournalLines decodes journal contents. New journals are a
+// JSON string array, so a directory name containing a newline stays
+// one record; legacy newline-separated journals are still read,
+// splitting on the terminating newline only so a trailing space in
+// a directory name survives.
 func initJournalLines(data []byte) []string {
+	trimmed := strings.TrimSpace(string(data))
+	if strings.HasPrefix(trimmed, "[") {
+		var dirs []string
+		if err := json.Unmarshal([]byte(trimmed), &dirs); err == nil {
+			return dirs
+		}
+	}
 	lines := strings.Split(string(data), "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
@@ -245,12 +258,66 @@ func initJournalLines(data []byte) []string {
 	return lines
 }
 
+// readInitJournalFile reads a journal without ever blocking on a
+// special file: the open is nonblocking and does not follow
+// symlinks, the descriptor must refer to a regular file, and the
+// read is bounded.
+func readInitJournalFile(path string) ([]byte, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("init journal %s is not a regular file", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 1<<20+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > 1<<20 {
+		return nil, fmt.Errorf("init journal %s exceeds size limit", path)
+	}
+	return data, nil
+}
+
+// canonicalStorePath resolves symlinks in the longest existing
+// prefix of path and reattaches the not-yet-existing remainder
+// lexically, so paths below a not-yet-created directory still
+// canonicalize through their existing ancestors.
+func canonicalStorePath(p string) string {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return filepath.Clean(p)
+	}
+	suffix := ""
+	for cur := abs; ; {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			if suffix == "" {
+				return resolved
+			}
+			return filepath.Join(resolved, suffix)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return abs
+		}
+		suffix = filepath.Join(filepath.Base(cur), suffix)
+		cur = parent
+	}
+}
+
 // pathOnStoreChain reports whether dir is storeDir itself or one of
 // its ancestors: the directories whose sync this store's own writes
-// depend on.
+// depend on. Both paths are canonicalized first so a symlink alias
+// of the same directory still matches the chain.
 func pathOnStoreChain(dir, storeDir string) bool {
-	dir = filepath.Clean(dir)
-	storeDir = filepath.Clean(storeDir)
+	dir = canonicalStorePath(dir)
+	storeDir = canonicalStorePath(storeDir)
 	if dir == storeDir {
 		return true
 	}
@@ -280,7 +347,12 @@ func writeInitJournal(path string, dirs []string) error {
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
-	if _, err := tmp.WriteString(strings.Join(dirs, "\n") + "\n"); err != nil {
+	encoded, err := json.Marshal(dirs)
+	if err != nil {
+		tmp.Close()
+		return fmt.Errorf("record pending dataset directory syncs: %w", err)
+	}
+	if _, err := tmp.Write(append(encoded, '\n')); err != nil {
 		tmp.Close()
 		return fmt.Errorf("record pending dataset directory syncs: %w", err)
 	}
@@ -324,7 +396,7 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 	}
 	ownName := filepath.Base(s.initJournalPath(s.dir))
 	if path := s.initJournalPath(s.dir); path != "" {
-		if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
+		if data, err := readInitJournalFile(path); err == nil && validInitJournal(data) {
 			ownPath = path
 			collect(data, false)
 		}
@@ -341,7 +413,7 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 				if entry.IsDir() || !strings.HasPrefix(name, ".veriforge-") || !strings.HasSuffix(name, ".pending") || name == ownName {
 					continue
 				}
-				if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil && validInitJournal(data) {
+				if data, err := readInitJournalFile(filepath.Join(dir, name)); err == nil && validInitJournal(data) {
 					collect(data, true)
 				}
 			}
@@ -353,7 +425,7 @@ func (s *Store) findInitJournal() (string, []byte, bool) {
 	if ownPath == "" {
 		for dir := filepath.Dir(s.dir); ; dir = filepath.Dir(dir) {
 			path := s.initJournalPath(dir)
-			if data, err := os.ReadFile(path); err == nil && validInitJournal(data) {
+			if data, err := readInitJournalFile(path); err == nil && validInitJournal(data) {
 				ownPath = path
 				collect(data, false)
 				break
