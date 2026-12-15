@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -172,6 +173,26 @@ func TestVerifyFindingCitationsCorrectsUniqueFarMatch(t *testing.T) {
 	}
 }
 
+func TestVerifyFindingCitationsHandlesExtremeClaimedLine(t *testing.T) {
+	// A broken upstream line number near math.MaxInt must not send the
+	// drift search outside the source: the window is clamped to the file,
+	// so with fabricated evidence the finding is dropped quickly.
+	contents := citationTestContents()
+	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: math.MaxInt, Title: "overflow", Evidence: "entirely fabricated evidence"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the finding dropped", kept, stats)
+	}
+	// With evidence that matches exactly one real line, the empty window
+	// falls through to the whole-file rule and the line is corrected to
+	// that line — the same treatment any far-off claimed line gets.
+	findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: math.MaxInt, Title: "overflow unique", Evidence: `password = "hunter2secret"`}}
+	kept, stats = verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 7 {
+		t.Fatalf("kept = %#v, stats = %+v; want the line corrected to the unique match at 7", kept, stats)
+	}
+}
+
 func TestVerifyFindingCitationsDropsAmbiguousRepeatedLine(t *testing.T) {
 	// The evidence quotes a line that repeats several times near the
 	// (wrong) claimed line: no principled correction exists, so the
@@ -208,6 +229,25 @@ func TestVerifyFindingCitationsMultiLineEvidence(t *testing.T) {
 	}
 }
 
+func TestVerifyFindingCitationsPreservesInteriorBlankLine(t *testing.T) {
+	// A multi-line quote that contains a blank line must match the blank
+	// source line at the same position: the blank line is part of the
+	// quote and keeps the lines after it aligned.
+	contents := []ReviewContentItem{{Path: "gap.go", Content: "alpha\nbeta\n\ngamma\ndelta\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "gap.go", Line: 2, Title: "gap", Evidence: "beta\n\ngamma"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 2 {
+		t.Fatalf("kept = %#v, stats = %+v; want the quote with the interior blank line kept at line 2", kept, stats)
+	}
+	// The same quote against a source without the blank line does not
+	// verify: its lines would have to skip a source line.
+	noGap := []ReviewContentItem{{Path: "gap.go", Content: "alpha\nbeta\ngamma\ndelta\n"}}
+	kept, stats = verifyFindingCitations(findings, noGap)
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the quote dropped against the source without the blank line", kept, stats)
+	}
+}
+
 func TestVerifyFindingCitationsToleratesWhitespaceAndIndentation(t *testing.T) {
 	contents := citationTestContents()
 	// The source line carries tabs; the quote uses spaces and extra
@@ -229,6 +269,8 @@ func TestVerifyFindingCitationsStripsLineNumberPrefixAndMarkdown(t *testing.T) {
 		{"per-line prefixes on a multi-line quote", "4: if err != nil {\n5: return err"},
 		{"inline backticks", "`return err`"},
 		{"fenced block", "```\nreturn err\n```"},
+		{"fenced block with language tag", "```go\nreturn err\n```"},
+		{"fenced block with language tag and blank line", "```go\n\nreturn err\n```"},
 	}
 	for _, testCase := range cases {
 		findings := []ReviewFinding{{Severity: "low", File: "main.go", Line: 5, Title: "prefixed", Evidence: testCase.evidence}}
@@ -267,6 +309,26 @@ func TestVerifyFindingCitationsRedactedWildcardWithoutLeaking(t *testing.T) {
 	findings = []ReviewFinding{{Severity: "low", File: "plain.go", Line: 1, Title: "marker only", Evidence: "[REDACTED]"}}
 	if kept, stats := verifyFindingCitations(findings, plain); len(kept) != 0 || stats.Dropped != 1 {
 		t.Fatalf("kept = %#v, stats = %+v; want the marker-only quote dropped", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsDropsWhitespaceOnlyRedactedEvidence(t *testing.T) {
+	// "[REDACTED] [REDACTED]" carries no literal text between its markers:
+	// the spaces between them are not identifying evidence, and the marker
+	// runes themselves are wildcards that must not count toward the
+	// evidence strength, so this fabricated quote verifies against nothing.
+	contents := citationTestContents()
+	findings := []ReviewFinding{{Severity: "high", File: "main.go", Line: 4, Title: "marker padding", Evidence: "[REDACTED] [REDACTED]"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the marker-padded finding dropped", kept, stats)
+	}
+	// An honest redacted quote keeps real literal context around the
+	// marker and still verifies.
+	findings = []ReviewFinding{{Severity: "high", File: "main.go", Line: 7, Title: "redacted", Evidence: `password = "[REDACTED]"`}}
+	kept, stats = verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 7 {
+		t.Fatalf("kept = %#v, stats = %+v; want the honest redacted quote kept at line 7", kept, stats)
 	}
 }
 
