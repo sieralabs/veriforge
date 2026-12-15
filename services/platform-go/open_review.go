@@ -110,8 +110,10 @@ type openReviewResponse struct {
 //
 // The citation counts (CitationsVerified/CitationsDropped) are filled in
 // from the job metadata for a completed job whose worker ran deterministic
-// citation verification (see citation_verify.go); they are omitted
-// otherwise, so a queued or running job never claims citation counts. They
+// citation verification (see citation_verify.go) — zero counts included,
+// so a checked-empty review stays distinguishable from one that never ran
+// the verification; they are omitted otherwise, so a queued or running job
+// never claims citation counts. They
 // are never stored inside a chunked job's stored coverage: the counts live
 // in the job metadata next to it.
 type openReviewCoverage struct {
@@ -125,16 +127,19 @@ type openReviewCoverage struct {
 	// CitationsVerified counts the findings whose quoted evidence was
 	// machine-verified against the reviewed content; CitationsDropped
 	// counts the findings removed because their evidence did not match.
-	// Both are omitted when citation verification did not run.
-	CitationsVerified int `json:"citations_verified,omitempty"`
-	CitationsDropped  int `json:"citations_dropped,omitempty"`
+	// Both are pointers so a completed verification with zero counts
+	// still serializes them (omitempty on a pointer omits only nil): a
+	// checked-empty review is distinguishable from verification that did
+	// not run, where both stay nil and absent.
+	CitationsVerified *int `json:"citations_verified,omitempty"`
+	CitationsDropped  *int `json:"citations_dropped,omitempty"`
 }
 
 // cloneOpenReviewCoverage deep-copies a coverage value, including its
-// failed-chunk list. An empty non-nil list stays non-nil: coverage is
-// serialized into recordings, results, and persistence, and the schemas
-// require failed_chunks to be an array, so a clone must never turn [] into
-// a nil that marshals as null.
+// failed-chunk list and citation-count pointers. An empty non-nil list
+// stays non-nil: coverage is serialized into recordings, results, and
+// persistence, and the schemas require failed_chunks to be an array, so a
+// clone must never turn [] into a nil that marshals as null.
 func cloneOpenReviewCoverage(in *openReviewCoverage) *openReviewCoverage {
 	if in == nil {
 		return nil
@@ -143,6 +148,14 @@ func cloneOpenReviewCoverage(in *openReviewCoverage) *openReviewCoverage {
 	if in.FailedChunks != nil {
 		out.FailedChunks = make([]int, len(in.FailedChunks))
 		copy(out.FailedChunks, in.FailedChunks)
+	}
+	if in.CitationsVerified != nil {
+		verified := *in.CitationsVerified
+		out.CitationsVerified = &verified
+	}
+	if in.CitationsDropped != nil {
+		dropped := *in.CitationsDropped
+		out.CitationsDropped = &dropped
 	}
 	return &out
 }
@@ -1597,7 +1610,31 @@ func openInputFromRecording(record openReviewRecording) openReviewInput {
 }
 
 func openResultFromRecording(record openReviewRecording) ReviewResult {
-	return ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
+	result := ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
+	applyCitationResultFields(&result, record.CitationsRun, record.CitationsVerified, record.CitationsDropped)
+	return result
+}
+
+// applyCitationResultFields fills the citation-verification counts and the
+// drop warning into a ReviewResult for a completed job whose verification
+// ran, so the authenticated GET /v1/reviews/{job_id} response reports
+// drops as honestly as the open-review response does: the counts are
+// present even when both are zero (checked-empty), and anything dropped
+// adds the citation-drop warning exactly once. Nothing is filled in for
+// any other status or when verification did not run, so a queued or
+// running job never claims counts.
+func applyCitationResultFields(result *ReviewResult, citationsRun bool, verified, dropped int) {
+	if result.Status != StateCompleted || !citationsRun {
+		return
+	}
+	result.CitationsVerified = &verified
+	result.CitationsDropped = &dropped
+	if dropped > 0 {
+		warning := citationDropWarning(dropped)
+		if !containsWarning(result.Warnings, warning) {
+			result.Warnings = append(result.Warnings, warning)
+		}
+	}
 }
 
 // openCoverageFor reports the response coverage. The result parameter stays
@@ -1669,13 +1706,15 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 // coverage, but only for a completed job whose worker actually ran the
 // verification: a queued or running job must not claim counts, and a failed
 // job has no findings to describe. The counts come from the job metadata
-// (citationsRun), never from the input shape.
+// (citationsRun), never from the input shape. Both counts are set whenever
+// verification ran — including zero, which is why they are pointers.
 func applyCitationCounts(coverage *openReviewCoverage, input openReviewInput, result ReviewResult) {
 	if coverage == nil || result.Status != StateCompleted || !input.citationsRun {
 		return
 	}
-	coverage.CitationsVerified = input.citationsVerified
-	coverage.CitationsDropped = input.citationsDropped
+	verified, dropped := input.citationsVerified, input.citationsDropped
+	coverage.CitationsVerified = &verified
+	coverage.CitationsDropped = &dropped
 }
 
 func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {
@@ -1687,8 +1726,8 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 	coverage := openCoverageFor(input, result)
 	// A dropped citation is never silent: when deterministic citation
 	// verification removed findings, the response says so exactly once.
-	if coverage != nil && coverage.CitationsDropped > 0 {
-		if warning := citationDropWarning(coverage.CitationsDropped); !containsWarning(warnings, warning) {
+	if coverage != nil && coverage.CitationsDropped != nil && *coverage.CitationsDropped > 0 {
+		if warning := citationDropWarning(*coverage.CitationsDropped); !containsWarning(warnings, warning) {
 			warnings = append(warnings, warning)
 		}
 	}

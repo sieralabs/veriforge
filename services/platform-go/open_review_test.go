@@ -1771,7 +1771,7 @@ func TestOpenReviewStatusRestoresCitationCountsFromMatchingRecording(t *testing.
 		CitationsVerified: 1, CitationsDropped: 1,
 	})
 	response := statusOpenResponse(t, service, jobID)
-	if response.Coverage == nil || response.Coverage.CitationsVerified != 1 || response.Coverage.CitationsDropped != 1 {
+	if response.Coverage == nil || response.Coverage.CitationsVerified == nil || *response.Coverage.CitationsVerified != 1 || response.Coverage.CitationsDropped == nil || *response.Coverage.CitationsDropped != 1 {
 		t.Fatalf("matching recording lost the citation counts: %#v", response.Coverage)
 	}
 	warning := citationDropWarning(1)
@@ -1790,7 +1790,7 @@ func TestOpenReviewStatusRestoresCitationCountsFromMatchingRecording(t *testing.
 		CitationsVerified: 3, CitationsDropped: 2,
 	})
 	foreign := statusOpenResponse(t, service, jobID)
-	if foreign.Coverage == nil || foreign.Coverage.CitationsVerified != 0 || foreign.Coverage.CitationsDropped != 0 {
+	if foreign.Coverage == nil || foreign.Coverage.CitationsVerified != nil || foreign.Coverage.CitationsDropped != nil {
 		t.Fatalf("foreign admission leaked citation counts: %#v", foreign.Coverage)
 	}
 	if containsWarning(foreign.Warnings, warning) {
@@ -1806,7 +1806,7 @@ func TestOpenReviewStatusRestoresCitationCountsFromMatchingRecording(t *testing.
 		Coverage: &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
 	})
 	legacy := statusOpenResponse(t, service, jobID)
-	if legacy.Coverage == nil || legacy.Coverage.CitationsVerified != 0 || legacy.Coverage.CitationsDropped != 0 {
+	if legacy.Coverage == nil || legacy.Coverage.CitationsVerified != nil || legacy.Coverage.CitationsDropped != nil {
 		t.Fatalf("recording without citation fields restored counts: %#v", legacy.Coverage)
 	}
 	if containsWarning(legacy.Warnings, warning) {

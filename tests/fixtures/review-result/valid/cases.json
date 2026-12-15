@@ -1,5 +1,7 @@
 [
   {"job_id":"job-001","status":"queued","findings":[]},
   {"job_id":"job-001","status":"cancelled","findings":[]},
-  {"job_id":"レビュー-日本語","status":"completed","findings":[{"severity":"high","file":"src/naïve café.go","line":1,"title":"危険な入力","evidence":"évidence","validated":true}]}
+  {"job_id":"レビュー-日本語","status":"completed","findings":[{"severity":"high","file":"src/naïve café.go","line":1,"title":"危険な入力","evidence":"évidence","validated":true}]},
+  {"job_id":"job-002","status":"completed","findings":[],"model_status":"reviewed","citations_verified":0,"citations_dropped":0},
+  {"job_id":"job-003","status":"completed","findings":[],"model_status":"reviewed","citations_verified":1,"citations_dropped":2,"warnings":["citation verification dropped 2 findings whose quoted evidence did not match the reviewed code"]}
 ]

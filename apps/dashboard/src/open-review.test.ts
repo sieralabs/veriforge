@@ -98,6 +98,10 @@ describe('openReviewCoverageSummary with citation counts', () => {
     const coverage: OpenReviewCoverage = { ...base, citations_verified: 2 }
     expect(openReviewCoverageSummary(coverage)).toContain('citations verified 2, dropped 0')
   })
+  it('reports explicit zero counts, distinguishing checked-empty from not-run', () => {
+    const coverage: OpenReviewCoverage = { ...base, citations_verified: 0, citations_dropped: 0 }
+    expect(openReviewCoverageSummary(coverage)).toBe('Coverage: 1/1 chunks reviewed · 4/4 files reviewed · citations verified 0, dropped 0 · complete')
+  })
 })
 
 describe('findingBadges', () => {

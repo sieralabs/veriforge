@@ -466,6 +466,129 @@ func TestPythonSplitLinesMatchesPromptNumbering(t *testing.T) {
 	}
 }
 
+// --- CodeRabbit follow-up: fence runs, wildcard redactability, suffix anchoring ---
+
+func TestVerifyFindingCitationsStripsLongerBacktickFenceRuns(t *testing.T) {
+	// A fence of four (or more) backticks must lose its whole opening run,
+	// and it counts as a wrapper only when the closing run is at least as
+	// long (CommonMark closing-fence rule). Stripping exactly three ticks
+	// left orphaned backticks behind as bogus evidence lines, which broke
+	// multi-line quotes in a four-backtick fence.
+	contents := citationTestContents()
+	cases := []struct {
+		name     string
+		evidence string
+		wantLine int
+	}{
+		{"four-backtick fence multi-line quote", "````\nif err != nil {\n\t\treturn err\n````", 4},
+		{"four-backtick fence single-line quote", "````go\nreturn err\n````", 5},
+		{"closing run longer than opening", "````\nreturn err\n``````", 5},
+	}
+	for _, testCase := range cases {
+		findings := []ReviewFinding{{Severity: "low", File: "main.go", Line: testCase.wantLine, Title: "fence", Evidence: testCase.evidence}}
+		kept, stats := verifyFindingCitations(findings, contents)
+		if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != testCase.wantLine {
+			t.Fatalf("%s: kept = %#v, stats = %+v; want kept at line %d", testCase.name, kept, stats, testCase.wantLine)
+		}
+	}
+}
+
+func TestVerifyFindingCitationsRedactedWildcardNeedsRedactableSource(t *testing.T) {
+	// A [REDACTED] marker stands only for text the redaction pipeline
+	// actually masked. status=healthy reaches the model unmasked, so a
+	// marker over its value is padding and the finding must drop.
+	contents := []ReviewContentItem{{Path: "config.go", Content: "ready = true\nstatus=healthy\nuse(status)\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "config.go", Line: 2, Title: "status", Evidence: "status=[REDACTED]"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the unmasked-marker quote dropped", kept, stats)
+	}
+	// A secret-bearing assignment is masked before the model sees it, so
+	// the marker stands for text the model could not quote and the quote
+	// still verifies.
+	contents = []ReviewContentItem{{Path: "token.go", Content: "token = \"demo-value\"\nuse(token)\n"}}
+	findings = []ReviewFinding{{Severity: "high", File: "token.go", Line: 1, Title: "hardcoded token", Evidence: "token = [REDACTED]"}}
+	kept, stats = verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the redacted token assignment kept at line 1", kept, stats)
+	}
+	if kept[0].Evidence != "token = [REDACTED]" {
+		t.Fatalf("evidence = %q; want the redacted text preserved (no secret leak)", kept[0].Evidence)
+	}
+}
+
+func TestVerifyFindingCitationsMatchesFinalLiteralAsLineSuffix(t *testing.T) {
+	// token="a;b"; is presented to the model as token=[REDACTED]; — the
+	// masked value contains the semicolon. The final literal must anchor
+	// to the end of the source line, so the semicolon inside the value
+	// cannot be mistaken for the line-ending one and drop the quote.
+	contents := []ReviewContentItem{{Path: "tok.go", Content: "token=\"a;b\";\nuse(token)\n"}}
+	findings := []ReviewFinding{{Severity: "high", File: "tok.go", Line: 1, Title: "token", Evidence: "token=[REDACTED];"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the redacted quote with the semicolon kept at line 1", kept, stats)
+	}
+	// The same quote against a line whose final literal is not the line
+	// suffix must not count as covering the line: its literals are too
+	// short to carry the citation alone, so the finding drops instead of
+	// falsely anchoring on the semicolon inside the value.
+	contents = []ReviewContentItem{{Path: "tok.go", Content: "token=\"a;b\"; fin\n"}}
+	kept, stats = verifyFindingCitations(findings, contents)
+	if len(kept) != 0 || stats.Verified != 0 || stats.Dropped != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the non-suffix final literal not to anchor", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsChecksBothFormsAtClaimedLineBeforeDrift(t *testing.T) {
+	// Line 1 is break and line 2 is a comment carrying the prompt prefix.
+	// Evidence "1: break" quotes line 1 with its prompt number: the
+	// de-numbered form must verify at the claimed line 1 instead of the
+	// preserved form drift-correcting to the comment on line 2.
+	contents := []ReviewContentItem{{Path: "loop.go", Content: "break\n// 1: break\ncontinue\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "loop.go", Line: 1, Title: "loop", Evidence: "1: break"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the de-numbered quote kept at the claimed line 1", kept, stats)
+	}
+	// With a longer quote the preserved form is strong enough to match the
+	// comment line on its own, so only the claimed-line-first ordering
+	// keeps this at line 1 (the old variant-by-variant order drifted to 2).
+	contents = []ReviewContentItem{{Path: "loop.go", Content: "break;\n// 1: break;\ncontinue\n"}}
+	findings = []ReviewFinding{{Severity: "low", File: "loop.go", Line: 1, Title: "loop", Evidence: "1: break;"}}
+	kept, stats = verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the de-numbered quote kept at the claimed line 1, not drift-corrected to the comment", kept, stats)
+	}
+}
+
+func TestVerifyFindingCitationsPrefersUniqueExactQuoteOverReverseContainment(t *testing.T) {
+	// The finding claims line 1 but quotes line 2 verbatim. Line 1 merely
+	// appears inside the longer quote (reverse containment), so the
+	// unique exact match outranks it and the finding lands on line 2.
+	contents := []ReviewContentItem{{Path: "flow.go", Content: "return err\nif ready { return err }\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "flow.go", Line: 1, Title: "misplaced", Evidence: "if ready { return err }"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the finding kept", kept, stats)
+	}
+	if kept[0].Line != 2 {
+		t.Fatalf("line = %d; want the unique exact quote on line 2, not the claimed line 1", kept[0].Line)
+	}
+}
+
+func TestVerifyFindingCitationsKeepsReverseContainmentWithoutExactMatch(t *testing.T) {
+	// A genuine reverse-containment quote — the claimed line plus a short
+	// trailing comment — with no exact-quality match anywhere else still
+	// verifies at the claimed line: reverse containment is the fallback,
+	// not a competitor of an exact match that does not exist.
+	contents := []ReviewContentItem{{Path: "flow.go", Content: "return err\nif ready { return err }\n"}}
+	findings := []ReviewFinding{{Severity: "low", File: "flow.go", Line: 1, Title: "early exit", Evidence: "return err // early exit"}}
+	kept, stats := verifyFindingCitations(findings, contents)
+	if len(kept) != 1 || stats.Verified != 1 || kept[0].Line != 1 {
+		t.Fatalf("kept = %#v, stats = %+v; want the trailing-context quote kept at the claimed line 1", kept, stats)
+	}
+}
+
 // --- Wiring: single-pass open review reports drops honestly ---
 
 func TestOpenReviewSinglePassCitationVerificationEndToEnd(t *testing.T) {
@@ -515,7 +638,7 @@ func TestOpenReviewSinglePassCitationVerificationEndToEnd(t *testing.T) {
 	}
 	// The single-pass coverage shape gains the citation counts (without
 	// growing stored coverage: the counts ride in the job metadata).
-	if response.Coverage == nil || response.Coverage.CitationsVerified != 1 || response.Coverage.CitationsDropped != 1 {
+	if response.Coverage == nil || response.Coverage.CitationsVerified == nil || *response.Coverage.CitationsVerified != 1 || response.Coverage.CitationsDropped == nil || *response.Coverage.CitationsDropped != 1 {
 		t.Fatalf("coverage = %#v; want citations verified 1, dropped 1", response.Coverage)
 	}
 	// The drop is reported honestly, exactly once.
@@ -531,7 +654,7 @@ func TestOpenReviewSinglePassCitationVerificationEndToEnd(t *testing.T) {
 	}
 
 	polled := getOpenReviewStatus(t, handler, response.JobID)
-	if polled.Coverage == nil || polled.Coverage.CitationsVerified != 1 || polled.Coverage.CitationsDropped != 1 {
+	if polled.Coverage == nil || polled.Coverage.CitationsVerified == nil || *polled.Coverage.CitationsVerified != 1 || polled.Coverage.CitationsDropped == nil || *polled.Coverage.CitationsDropped != 1 {
 		t.Fatalf("polled coverage = %#v; want the same citation counts", polled.Coverage)
 	}
 }
@@ -680,7 +803,7 @@ func TestOpenReviewCitationCountsSurviveLifecycleEvictionViaRecording(t *testing
 	if response.Status != StateCompleted {
 		t.Fatalf("status = %s; want completed (warnings=%#v)", response.Status, response.Warnings)
 	}
-	if response.Coverage == nil || response.Coverage.CitationsVerified != 1 || response.Coverage.CitationsDropped != 1 {
+	if response.Coverage == nil || response.Coverage.CitationsVerified == nil || *response.Coverage.CitationsVerified != 1 || response.Coverage.CitationsDropped == nil || *response.Coverage.CitationsDropped != 1 {
 		t.Fatalf("live coverage = %#v; want citations verified 1, dropped 1 (fixture premise)", response.Coverage)
 	}
 
@@ -709,11 +832,208 @@ func TestOpenReviewCitationCountsSurviveLifecycleEvictionViaRecording(t *testing
 	if polled.Status != StateCompleted {
 		t.Fatalf("polled status = %s; want completed from the recording", polled.Status)
 	}
-	if polled.Coverage == nil || polled.Coverage.CitationsVerified != 1 || polled.Coverage.CitationsDropped != 1 {
+	if polled.Coverage == nil || polled.Coverage.CitationsVerified == nil || *polled.Coverage.CitationsVerified != 1 || polled.Coverage.CitationsDropped == nil || *polled.Coverage.CitationsDropped != 1 {
 		t.Fatalf("polled coverage = %#v; want the persisted citation counts after eviction", polled.Coverage)
 	}
 	warning := citationDropWarning(1)
 	if count := warningCount(polled.Warnings, warning); count != 1 {
 		t.Fatalf("polled warnings = %#v; want the citation-drop warning exactly once, got %d", polled.Warnings, count)
 	}
+}
+
+// --- Wiring: zero counts survive serialization; authenticated clients see drops ---
+
+func TestOpenReviewZeroCitationCountsSurviveNoFindingsCompletion(t *testing.T) {
+	// A completed review that ran verification with no findings at all
+	// still ran it: both counts are zero, and the response must serialize
+	// them so the dashboard can tell checked-empty from not-run. Before
+	// the counts became pointers, omitempty dropped both zeros and the
+	// citation summary disappeared.
+	diff := "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -0,0 +1,3 @@\n" +
+		"+package main\n+const ok = \"fine\"\n+func main() {}\n"
+
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			t.Errorf("decode ai request: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		response, _ := json.Marshal(map[string]any{"job_id": job.JobID, "status": "completed", "model_status": "reviewed", "findings": []map[string]any{}})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	handler := newChunkTestHandler(t, o)
+	worker := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go worker.run(ctx)
+
+	response := postOpenReview(t, handler, diff, true)
+	if response.Status != StateCompleted {
+		t.Fatalf("status = %s; want completed (warnings=%#v)", response.Status, response.Warnings)
+	}
+	if len(response.Findings) != 0 {
+		t.Fatalf("findings = %#v; want none", response.Findings)
+	}
+	if response.Coverage == nil || response.Coverage.CitationsVerified == nil || *response.Coverage.CitationsVerified != 0 ||
+		response.Coverage.CitationsDropped == nil || *response.Coverage.CitationsDropped != 0 {
+		t.Fatalf("coverage = %#v; want zero citation counts present after the checked-empty review", response.Coverage)
+	}
+	data, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"citations_verified":0`) || !strings.Contains(string(data), `"citations_dropped":0`) {
+		t.Fatalf("serialized response lost the zero counts: %s", data)
+	}
+
+	// A queued job has not run verification: both count fields stay
+	// absent from the serialized response. The diff differs so the
+	// admission does not dedupe onto the completed job above.
+	queuedDiff := "diff --git a/util.go b/util.go\n--- a/util.go\n+++ b/util.go\n@@ -0,0 +1,3 @@\n" +
+		"+package util\n+const fine = \"ok\"\n+func helper() {}\n"
+	queued := postOpenReview(t, handler, queuedDiff, false)
+	if queued.Status != StateQueued {
+		t.Fatalf("status = %s; want queued", queued.Status)
+	}
+	data, err = json.Marshal(queued)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "citations_verified") || strings.Contains(string(data), "citations_dropped") {
+		t.Fatalf("queued response claimed citation counts: %s", data)
+	}
+}
+
+func TestReviewStatusReportsCitationCountsToAuthenticatedClients(t *testing.T) {
+	// The authenticated GET /v1/reviews/{job_id} response must carry the
+	// citation counts (and the drop warning when anything was dropped),
+	// so an all-dropped review cannot look like an empty one. A queued
+	// job never claims counts.
+	authorizer, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{
+		{Token: "cite-secret", Principal: Principal{ID: "svc", TenantID: "tenant-a", Repository: "org/repo", Role: RoleService}},
+	}, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var mu sync.Mutex
+	withDrops := true
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var job ReviewJob
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			t.Errorf("decode ai request: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		fabricated := withDrops
+		mu.Unlock()
+		findings := []map[string]any{
+			{"severity": "high", "file": "main.go", "line": 2, "title": "hardcoded secret", "evidence": "const secret = \"x\""},
+		}
+		if fabricated {
+			findings = append(findings, map[string]any{"severity": "low", "file": "main.go", "line": 1, "title": "fabricated", "evidence": "entirely fabricated evidence"})
+		} else {
+			findings = findings[:0]
+		}
+		response, _ := json.Marshal(map[string]any{"job_id": job.JobID, "status": "completed", "model_status": "reviewed", "findings": findings})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer ai.Close()
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	handler := newHandlerWithOrchestrator(o, authorizer)
+	worker := newWorkerTestWorker(o, ai.URL+"/v1/analyze")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go worker.run(ctx)
+
+	submit := func(jobID string) {
+		t.Helper()
+		body := `{"job_id":"` + jobID + `","repository":"org/repo","commit_sha":"abcdef1","mode":"review","contents":[{"path":"main.go","content":"package main\nconst secret = \"x\"\nfunc main() {}\n"}]}`
+		req := httptest.NewRequest(http.MethodPost, "/v1/reviews", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer cite-secret")
+		req.Header.Set("X-Veriforge-Tenant", "tenant-a")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("submit %s = %d: %s", jobID, rec.Code, rec.Body)
+		}
+		if strings.Contains(rec.Body.String(), "citations_verified") {
+			t.Fatalf("queued submit response claimed citation counts: %s", rec.Body)
+		}
+	}
+	status := func(jobID string) map[string]any {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/v1/reviews/"+jobID, nil)
+		req.Header.Set("Authorization", "Bearer cite-secret")
+		req.Header.Set("X-Veriforge-Tenant", "tenant-a")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status %s = %d: %s", jobID, rec.Code, rec.Body)
+		}
+		var payload map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+			t.Fatal(err)
+		}
+		return payload
+	}
+	waitCompleted := func(jobID string) map[string]any {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			payload := status(jobID)
+			if payload["status"] == string(StateCompleted) {
+				return payload
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("job %s never completed: %#v", jobID, payload)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+
+	// A review with one verified and one dropped citation reports both
+	// counts and the drop warning on the authenticated response.
+	submit("job-cite-drop")
+	payload := waitCompleted("job-cite-drop")
+	if payload["citations_verified"] != float64(1) || payload["citations_dropped"] != float64(1) {
+		t.Fatalf("payload counts = %#v; want verified 1, dropped 1", payload)
+	}
+	warnings, _ := payload["warnings"].([]any)
+	if warningCount(stringWarnings(warnings), citationDropWarning(1)) != 1 {
+		t.Fatalf("payload warnings = %#v; want the citation-drop warning exactly once", payload["warnings"])
+	}
+
+	// A completed review with no findings reports zero counts and no
+	// warning.
+	mu.Lock()
+	withDrops = false
+	mu.Unlock()
+	submit("job-cite-zero")
+	payload = waitCompleted("job-cite-zero")
+	if payload["citations_verified"] != float64(0) || payload["citations_dropped"] != float64(0) {
+		t.Fatalf("payload counts = %#v; want verified 0, dropped 0 present after the checked-empty review", payload)
+	}
+	if _, present := payload["warnings"]; present {
+		t.Fatalf("payload warnings = %#v; want none for a zero-drop review", payload["warnings"])
+	}
+}
+
+// stringWarnings narrows a decoded warnings array to plain strings.
+func stringWarnings(warnings []any) []string {
+	out := make([]string, 0, len(warnings))
+	for _, warning := range warnings {
+		if text, ok := warning.(string); ok {
+			out = append(out, text)
+		}
+	}
+	return out
 }
