@@ -664,7 +664,15 @@ func storeRecordCoverage(r *reviewRecord, coverage *openReviewCoverage) {
 	if r.openInput == nil {
 		r.openInput = &openReviewJobMetadata{}
 	}
-	r.openInput.Coverage = cloneOpenReviewCoverage(coverage)
+	stored := cloneOpenReviewCoverage(coverage)
+	// Admission truncation means part of the input never reached the
+	// worker, so the stored verdict can never claim complete coverage:
+	// status, comparison, and export all read this value, and a trimmed
+	// input must not be certified as fully reviewed.
+	if r.openInput.Truncated {
+		stored.Complete = false
+	}
+	r.openInput.Coverage = stored
 }
 
 // clearRecordCoverage drops stored coverage so a requeued retry or a fresh

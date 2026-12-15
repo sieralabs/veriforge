@@ -1580,3 +1580,136 @@ func TestOpenReviewResponseCoverageMatchesPublishedSchema(t *testing.T) {
 		t.Fatalf("serialized coverage keys %v do not match schema-declared coverage properties %v", serializedCoverage, declaredCoverage)
 	}
 }
+
+// submitTerminalOpenJob admits a public open review job, runs it to
+// completion without stored coverage, and returns the live admission ID.
+func submitTerminalOpenJob(t *testing.T, orchestrator *Orchestrator, jobID, key string, metadata openReviewJobMetadata) uint64 {
+	t.Helper()
+	job := ReviewJob{JobID: jobID, Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, key, openReviewTenant, metadata); err != nil {
+		t.Fatal(err)
+	}
+	completeLifecycleTestJob(t, orchestrator, jobID, openReviewTenant)
+	_, live, _, ok := orchestrator.openSnapshotOwned(jobID, openReviewTenant)
+	if !ok {
+		t.Fatal("terminal job lost its live snapshot")
+	}
+	return live.admissionID
+}
+
+func writeTestRecording(t *testing.T, dir string, record openReviewRecording) {
+	t.Helper()
+	body, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, record.JobID+".json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func statusOpenResponse(t *testing.T, service *openReviewService, jobID string) openReviewResponse {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/v1/open/reviews/"+jobID, nil)
+	req.SetPathValue("job_id", jobID)
+	rec := httptest.NewRecorder()
+	service.statusHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var response openReviewResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	return response
+}
+
+func TestOpenReviewStatusSkipsArchiveFallbackForSinglePassLiveJob(t *testing.T) {
+	// Single-pass jobs never store chunk coverage: their status polls must
+	// not decode the whole recording under the recorder lock just to derive
+	// the same one-chunk shape.
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newIsolatedOpenReviewService(t, orchestrator)
+	service.recorder = recorder
+	jobID := "open-0123456789abcdef01234581"
+	admissionID := submitTerminalOpenJob(t, orchestrator, jobID, "single-pass-skip", openReviewJobMetadata{})
+	writeTestRecording(t, dir, openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", ModelStatus: "reviewed",
+		Chunked: true, AdmissionID: admissionID,
+		Coverage: &openReviewCoverage{ChunksTotal: 5, ChunksReviewed: 5, ChunksFailed: 0, FilesTotal: 3, FilesReviewed: 3, Complete: true, FailedChunks: []int{}},
+	})
+	response := statusOpenResponse(t, service, jobID)
+	if response.Coverage == nil || response.Coverage.ChunksTotal != 1 || response.Coverage.ChunksReviewed != 1 {
+		t.Fatalf("single-pass live job read archived coverage: %#v", response.Coverage)
+	}
+}
+
+func TestOpenReviewStatusFallsBackToTerminalChunkedRecordingCoverage(t *testing.T) {
+	// The guard must not over-restrict: a terminal chunked admission whose
+	// lifecycle metadata lost its coverage still falls back to the matching
+	// recording's coverage.
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newIsolatedOpenReviewService(t, orchestrator)
+	service.recorder = recorder
+	jobID := "open-0123456789abcdef01234582"
+	admissionID := submitTerminalOpenJob(t, orchestrator, jobID, "chunked-fallback", openReviewJobMetadata{Oversized: true})
+	writeTestRecording(t, dir, openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", ModelStatus: "reviewed",
+		Chunked: true, AdmissionID: admissionID,
+		Coverage: &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 3, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+	})
+	response := statusOpenResponse(t, service, jobID)
+	if response.Coverage == nil || !response.Coverage.Complete || response.Coverage.ChunksReviewed != 3 {
+		t.Fatalf("terminal chunked admission lost the recording fallback: %#v", response.Coverage)
+	}
+}
+
+func TestOpenReviewStatusRejectsForeignAdmissionCoverage(t *testing.T) {
+	// After a terminal run, a resubmitted input reuses the job ID under a
+	// new admission ID. Until the rerun stores its own coverage, the
+	// recording of the previous admission must not report complete.
+	dir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	service := newIsolatedOpenReviewService(t, orchestrator)
+	service.recorder = recorder
+	jobID := "open-0123456789abcdef01234583"
+	admissionID := submitTerminalOpenJob(t, orchestrator, jobID, "stale-admission", openReviewJobMetadata{Oversized: true})
+	coverage := &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 3, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	writeTestRecording(t, dir, openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", ModelStatus: "reviewed",
+		Chunked: true, AdmissionID: admissionID + 1,
+		Coverage: coverage,
+	})
+	response := statusOpenResponse(t, service, jobID)
+	if response.Coverage == nil || response.Coverage.Complete || response.Coverage.ChunksReviewed != 0 {
+		t.Fatalf("rerun reported the previous admission's coverage: %#v", response.Coverage)
+	}
+	// The zero-ID wildcard keeps legacy recordings eligible.
+	writeTestRecording(t, dir, openReviewRecording{
+		Version: openRecordingVersion, JobID: jobID, Status: StateCompleted,
+		Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", ModelStatus: "reviewed",
+		Chunked: true, AdmissionID: 0,
+		Coverage: coverage,
+	})
+	response = statusOpenResponse(t, service, jobID)
+	if response.Coverage == nil || !response.Coverage.Complete {
+		t.Fatalf("legacy recording lost the coverage fallback: %#v", response.Coverage)
+	}
+}

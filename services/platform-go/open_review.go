@@ -1643,14 +1643,24 @@ func (s *openReviewService) result(jobID string) (ReviewResult, bool) {
 	return result, ok
 }
 
-func (s *openReviewService) openSnapshot(jobID string) (ReviewResult, openReviewInput, bool) {
+// openSnapshot returns the live result, input, and admission ID. The
+// admission ID lets callers tie recording evidence to the admission the
+// result came from.
+func (s *openReviewService) openSnapshot(jobID string) (ReviewResult, openReviewInput, uint64, bool) {
 	result, job, metadata, ok := s.orchestrator.openSnapshotOwned(jobID, openReviewTenant)
 	if !ok {
-		return ReviewResult{}, openReviewInput{}, false
+		return ReviewResult{}, openReviewInput{}, 0, false
 	}
 	input := openInputFromStoredJob(job)
 	applyOpenInputMetadata(&input, metadata)
-	return result, input, true
+	return result, input, job.admissionID, true
+}
+
+// openRecordingCoversAdmission reports whether the recording may speak for
+// the live admission. The zero-ID wildcard matches sameOpenRecordingRun, so
+// legacy recordings written before admission IDs still fall back.
+func openRecordingCoversAdmission(record openReviewRecording, admissionID uint64) bool {
+	return record.AdmissionID == 0 || admissionID == 0 || record.AdmissionID == admissionID
 }
 
 func terminalOpenState(state JobState) bool {
@@ -1855,7 +1865,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			// admitted input so the response reports the real coverage
 			// instead of the submit-time planned totals. The wait pin
 			// keeps the record alive until the deferred unpin.
-			if _, refreshed, ok := s.openSnapshot(job.JobID); ok {
+			if _, refreshed, _, ok := s.openSnapshot(job.JobID); ok {
 				admittedInput = refreshed
 			}
 		}
@@ -1876,7 +1886,7 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}
-		result, input, ok := s.openSnapshot(jobID)
+		result, input, admissionID, ok := s.openSnapshot(jobID)
 		if !ok && s.recorder != nil {
 			record, exists, recordErr := s.recorder.snapshot(jobID)
 			if recordErr != nil {
@@ -1887,12 +1897,18 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 				ok = true
 			}
 		}
-		if ok && s.recorder != nil && input.coverage == nil {
+		if ok && s.recorder != nil && input.coverage == nil && terminalOpenState(result.Status) && input.oversized {
 			// The lifecycle metadata can lose its stored coverage (for
 			// example when an older binary rewrote the snapshot) while the
 			// recording still carries it; the surviving recording coverage
 			// is the better evidence and wins over the status fallback.
-			if record, exists, recordErr := s.recorder.snapshot(jobID); recordErr == nil && exists {
+			// The read stays limited to terminal chunked admissions with
+			// missing coverage: single-pass jobs never store chunk
+			// coverage, so a live poll would only decode the whole
+			// recording under the recorder lock for no effect, and an
+			// in-flight job must not report a previous admission's
+			// coverage as its own.
+			if record, exists, recordErr := s.recorder.snapshot(jobID); recordErr == nil && exists && openRecordingCoversAdmission(record, admissionID) {
 				applyRecordingCoverageFallback(&input, record)
 			}
 		}

@@ -945,7 +945,12 @@ func (o *Orchestrator) openSnapshotOwned(id, tenant string) (ReviewResult, Revie
 	if r.openInput != nil {
 		metadata = *cloneOpenReviewJobMetadata(r.openInput)
 	}
-	return resultFor(r), cloneReviewJob(r.job), metadata, true
+	// The admission ID lives on the record, not on the stored job, so it
+	// must be stamped here: callers compare recording evidence against the
+	// admission the reported result came from.
+	job := cloneReviewJob(r.job)
+	job.admissionID = r.admissionID
+	return resultFor(r), job, metadata, true
 }
 func (o *Orchestrator) cancelOwned(id, tenant string, principal Principal, a *Authorizer) (ReviewResult, error) {
 	o.mu.Lock()

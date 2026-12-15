@@ -841,6 +841,16 @@ func missedFindingsIntact(record openReviewRecording) bool {
 	return true
 }
 
+// openRecordingAdmissionTruncated reports whether the admitted input was
+// truncated. Recordings written before the stored coverage was corrected
+// keep Complete: true on a truncated input, so readers refuse them through
+// this flag. A recording without the flag proves nothing either way: the
+// older Truncated flag is also set by archive trimming, which says nothing
+// about how much of the input was admitted.
+func openRecordingAdmissionTruncated(record openReviewRecording) bool {
+	return record.AdmissionTruncated != nil && *record.AdmissionTruncated
+}
+
 func missedComparisonComplete(record openReviewRecording) bool {
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" || record.ComparatorFetch.Truncated || !comparatorCollectionFinished(record.ComparatorFetch) {
 		return false
@@ -851,7 +861,7 @@ func missedComparisonComplete(record openReviewRecording) bool {
 	// is partial no matter how complete the archived excerpts look. A
 	// chunked job whose coverage was lost (archive trim, legacy writer)
 	// cannot prove completeness either, so it stays partial as well.
-	if record.Coverage != nil && !record.Coverage.Complete {
+	if (record.Coverage != nil && !record.Coverage.Complete) || openRecordingAdmissionTruncated(record) {
 		return false
 	}
 	if record.Chunked && record.Coverage == nil {
@@ -1086,7 +1096,7 @@ func missedExportBlockReasonIndexed(record openReviewRecording, comment openComp
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return "Model review did not complete"
 	}
-	if record.Coverage != nil && !record.Coverage.Complete {
+	if (record.Coverage != nil && !record.Coverage.Complete) || openRecordingAdmissionTruncated(record) {
 		return "Chunk coverage was incomplete"
 	}
 	if record.Chunked && record.Coverage == nil {
@@ -3618,7 +3628,7 @@ func (s *missedService) buildExportEntry(record openReviewRecording, item missed
 	// truncated input) means the archived excerpt alone proves nothing, and
 	// a chunked review whose coverage was lost cannot prove it either, so
 	// the candidate is not certifiable.
-	if record.Coverage != nil && !record.Coverage.Complete {
+	if (record.Coverage != nil && !record.Coverage.Complete) || openRecordingAdmissionTruncated(record) {
 		return eval.Entry{}, errors.New("missed candidate review did not cover the whole input (chunk coverage incomplete)")
 	}
 	if record.Chunked && record.Coverage == nil {

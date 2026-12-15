@@ -1630,3 +1630,50 @@ func TestValidateReviewJobRejectsMaskedContentsOverChunkedCaps(t *testing.T) {
 		t.Fatalf("raw contents = %d items; want %d (admission must not mutate the job)", got, maxReviewContents)
 	}
 }
+
+func TestStoreRecordCoverageMarksTruncatedAdmissionIncomplete(t *testing.T) {
+	coverage := &openReviewCoverage{ChunksTotal: 4, ChunksReviewed: 4, ChunksFailed: 0, FilesTotal: 2, FilesReviewed: 2, Complete: true, FailedChunks: []int{}}
+	truncated := &reviewRecord{openInput: &openReviewJobMetadata{Truncated: true}}
+	storeRecordCoverage(truncated, coverage)
+	if truncated.openInput.Coverage == nil || truncated.openInput.Coverage.Complete {
+		t.Fatalf("truncated admission stored complete coverage: %#v", truncated.openInput.Coverage)
+	}
+	if truncated.openInput.Coverage.ChunksReviewed != 4 || truncated.openInput.Coverage.FilesReviewed != 2 {
+		t.Fatalf("truncation dropped the coverage numbers: %#v", truncated.openInput.Coverage)
+	}
+	complete := &reviewRecord{openInput: &openReviewJobMetadata{}}
+	storeRecordCoverage(complete, coverage)
+	if complete.openInput.Coverage == nil || !complete.openInput.Coverage.Complete {
+		t.Fatalf("untruncated admission lost complete coverage: %#v", complete.openInput.Coverage)
+	}
+	holder := &reviewRecord{}
+	storeRecordCoverage(holder, coverage)
+	if holder.openInput == nil || holder.openInput.Coverage == nil || !holder.openInput.Coverage.Complete {
+		t.Fatalf("authenticated coverage holder mishandled: %#v", holder.openInput)
+	}
+}
+
+func TestCompleteClaimedWithCoverageRefusesCompleteOnTruncatedAdmission(t *testing.T) {
+	// Public admission trimmed the PR to the chunk cap: the worker reviewed
+	// every retained chunk, but the stored coverage must never claim the
+	// whole input was reviewed, or comparison and export certify a false
+	// negative from the trimmed part.
+	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	jobID := "open-0123456789abcdef01234591"
+	job := ReviewJob{JobID: jobID, Repository: "org/repo", CommitSHA: "abcdef1", Mode: "review", Contents: ReviewContents{{Path: "a.go", Content: "one"}}}
+	if _, _, err := orchestrator.SubmitOwnedDeterministic(job, "truncated-coverage", openReviewTenant, openReviewJobMetadata{Truncated: true, Oversized: true}); err != nil {
+		t.Fatal(err)
+	}
+	claimed, ok := orchestrator.claimNextQueued()
+	if !ok {
+		t.Fatal("job was not claimable")
+	}
+	coverage := &openReviewCoverage{ChunksTotal: 2, ChunksReviewed: 2, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}}
+	if err := orchestrator.completeClaimedWithCoverage(claimed, []ReviewFinding{}, "reviewed", "", coverage); err != nil {
+		t.Fatal(err)
+	}
+	_, _, metadata, ok := orchestrator.openSnapshotOwned(jobID, openReviewTenant)
+	if !ok || metadata.Coverage == nil || metadata.Coverage.Complete {
+		t.Fatalf("stored coverage kept the complete verdict on a truncated admission: %#v", metadata.Coverage)
+	}
+}

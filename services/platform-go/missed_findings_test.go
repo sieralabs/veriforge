@@ -2580,3 +2580,49 @@ func TestMissedRecordingRevisionStableWithoutCoverage(t *testing.T) {
 		t.Fatal("unmappable-line markers did not change the recording revision")
 	}
 }
+
+// --- Regression: admission truncation keeps the comparison partial ---
+
+func TestMissedExportRefusedWhenAdmissionTruncated(t *testing.T) {
+	// Recordings written before the stored coverage was corrected keep
+	// Complete: true on a truncated input, so the comparison and both
+	// export gates must refuse through the admission flag itself.
+	headSHA := strings.Repeat("d", 40)
+	svc := &missedService{clock: func() time.Time { return time.Now().UTC() }}
+	pr := 58
+	truncated := true
+	record := openReviewRecording{
+		Version: openRecordingVersion, JobID: "open-0123456789abcdef01234567", Status: StateCompleted,
+		Repository: "org/repo", PullRequest: &pr, CommitSHA: headSHA, ModelStatus: "reviewed",
+		Contents:           []ReviewContentItem{{Path: "main.go", Content: "package main\n\nfunc main() {}\n"}},
+		Findings:           []ReviewFinding{},
+		Coverage:           &openReviewCoverage{ChunksTotal: 3, ChunksReviewed: 3, ChunksFailed: 0, FilesTotal: 1, FilesReviewed: 1, Complete: true, FailedChunks: []int{}},
+		AdmissionTruncated: &truncated,
+		ComparatorComments: []openComparatorComment{
+			{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA},
+		},
+		ComparatorFetch: openComparatorFetch{Status: comparatorFetchSuccess},
+	}
+	comparison := buildMissedComparison(record, record.Findings, nil, time.Now().UTC())
+	if comparison.Complete {
+		t.Fatalf("truncated-admission comparison marked complete: %#v", comparison)
+	}
+	item, ok := findMissedItem(comparison, "coderabbit-31")
+	if !ok {
+		t.Fatalf("candidate missing: %#v", comparison.Items)
+	}
+	if _, err := svc.buildExportEntry(record, item, "owner-1"); err == nil || !strings.Contains(err.Error(), "chunk coverage incomplete") {
+		t.Fatalf("truncated-admission export err = %v; want refusal", err)
+	}
+	rawComment := openComparatorComment{ID: 31, Author: codeRabbitAuthor, Path: "main.go", Line: 3, Side: "RIGHT", Body: "unchecked error ignored", CommitSHA: headSHA}
+	if reason := missedExportBlockReason(record, rawComment, item.ID); reason != "Chunk coverage was incomplete" {
+		t.Fatalf("truncated-admission block reason = %q; want the coverage reason", reason)
+	}
+	// Sanity: the same recording without the admission flag still exports,
+	// so the flag itself is what blocks, not the shape of the fixture.
+	unflagged := record
+	unflagged.AdmissionTruncated = nil
+	if _, err := svc.buildExportEntry(unflagged, item, "owner-1"); err != nil {
+		t.Fatalf("unflagged recording export rejected: %v", err)
+	}
+}
