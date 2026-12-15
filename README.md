@@ -272,6 +272,20 @@ curl -s http://127.0.0.1:8080/v1/reviews/job-001 \
 full field list, and the gateway examples are in the
 [API reference](docs/api.md).
 
+## Honest coverage reporting
+
+Open-review responses include a `coverage` object with chunk and file counts
+(`chunks_total`, `chunks_reviewed`, `chunks_failed`, `files_total`,
+`files_reviewed`) plus a `complete` flag and the indexes of any
+`failed_chunks`. `complete` is false when the review input was truncated, so
+empty findings must not be read as proof the whole change was reviewed — check
+`coverage.complete` alongside `model_status`, which separately distinguishes a
+skipped or failed model run. The chunk and file counts describe the review
+input, not the model outcome. The current path reports one
+chunk; these same fields are the reporting shape for multi-chunk review of
+large diffs. The `/review` dashboard page shows this coverage line next to the
+result summary.
+
 ## Dashboard and demo
 
 `npm run dev` in `apps/dashboard` starts the Vite dev server on port 5173.

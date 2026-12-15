@@ -63,19 +63,38 @@ type openReviewRequest struct {
 }
 
 type openReviewResponse struct {
-	JobID          string          `json:"job_id"`
-	Status         JobState        `json:"status"`
-	Findings       []ReviewFinding `json:"findings"`
-	ModelStatus    string          `json:"model_status,omitempty"`
-	Repository     string          `json:"repository"`
-	PullRequest    *int            `json:"pull_request,omitempty"`
-	PullRequestURL string          `json:"pull_request_url,omitempty"`
-	CommitSHA      string          `json:"commit_sha"`
-	Mode           string          `json:"mode"`
-	FilesReviewed  int             `json:"files_reviewed"`
-	Truncated      bool            `json:"truncated"`
-	Warnings       []string        `json:"warnings,omitempty"`
-	RateLimit      openRateStatus  `json:"rate_limit"`
+	JobID          string              `json:"job_id"`
+	Status         JobState            `json:"status"`
+	Findings       []ReviewFinding     `json:"findings"`
+	ModelStatus    string              `json:"model_status,omitempty"`
+	Repository     string              `json:"repository"`
+	PullRequest    *int                `json:"pull_request,omitempty"`
+	PullRequestURL string              `json:"pull_request_url,omitempty"`
+	CommitSHA      string              `json:"commit_sha"`
+	Mode           string              `json:"mode"`
+	FilesReviewed  int                 `json:"files_reviewed"`
+	Truncated      bool                `json:"truncated"`
+	Warnings       []string            `json:"warnings,omitempty"`
+	RateLimit      openRateStatus      `json:"rate_limit"`
+	Coverage       *openReviewCoverage `json:"coverage,omitempty"`
+}
+
+// openReviewCoverage reports how much of the review input was included for
+// review. Complete is false when the input was truncated, so empty findings must
+// not be read as proof the whole change was reviewed; model_status separately
+// reports whether a real model review ran. The current single-chunk
+// path always reports one chunk and counts only the files represented in the
+// review input, so files_total equals files_reviewed here and cannot surface
+// files dropped by the content limits; a later multi-chunk path reports real
+// per-chunk and per-file totals in this same shape.
+type openReviewCoverage struct {
+	ChunksTotal    int   `json:"chunks_total"`
+	ChunksReviewed int   `json:"chunks_reviewed"`
+	ChunksFailed   int   `json:"chunks_failed"`
+	FilesTotal     int   `json:"files_total"`
+	FilesReviewed  int   `json:"files_reviewed"`
+	Complete       bool  `json:"complete"`
+	FailedChunks   []int `json:"failed_chunks"`
 }
 
 type openRateStatus struct {
@@ -1384,6 +1403,23 @@ func openResultFromRecording(record openReviewRecording) ReviewResult {
 	return ReviewResult{JobID: record.JobID, Status: record.Status, Findings: cloneFindings(record.Findings), ModelStatus: record.ModelStatus, Model: record.Model}
 }
 
+func openCoverageFor(input openReviewInput) *openReviewCoverage {
+	// len(input.contents) is the same reviewed-file count the top-level
+	// FilesReviewed field uses, so coverage never contradicts files_reviewed:
+	// a reconstructed recording input has file names but this count still
+	// matches, and an empty input reports zero instead of a false full count.
+	reviewedFiles := len(input.contents)
+	return &openReviewCoverage{
+		ChunksTotal:    1,
+		ChunksReviewed: 1,
+		ChunksFailed:   0,
+		FilesTotal:     reviewedFiles,
+		FilesReviewed:  reviewedFiles,
+		Complete:       !input.truncated,
+		FailedChunks:   []int{},
+	}
+}
+
 func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {
 	findings := cloneFindings(result.Findings)
 	if findings == nil {
@@ -1403,6 +1439,7 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 		Truncated:      input.truncated,
 		Warnings:       append([]string(nil), input.warnings...),
 		RateLimit:      rate,
+		Coverage:       openCoverageFor(input),
 	}
 }
 

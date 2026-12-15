@@ -4,7 +4,8 @@ const pullPathPattern = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/
 
 export type OpenReviewStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 export type OpenReviewFinding = Readonly<{ severity: typeof severityOrder[number]; file?: string; line?: number; title: string; evidence?: string; validated?: boolean }>
-export type OpenReviewResult = Readonly<{ job_id: string; status: OpenReviewStatus; findings: readonly OpenReviewFinding[]; model_status?: string; repository: string; pull_request?: number; pull_request_url?: string; commit_sha: string; mode: string; files_reviewed: number; truncated: boolean; warnings?: readonly string[]; rate_limit: Readonly<{ limit: number; remaining: number; reset_at: string }> }>
+export type OpenReviewCoverage = Readonly<{ chunks_total: number; chunks_reviewed: number; chunks_failed: number; files_total: number; files_reviewed: number; complete: boolean; failed_chunks: readonly number[] }>
+export type OpenReviewResult = Readonly<{ job_id: string; status: OpenReviewStatus; findings: readonly OpenReviewFinding[]; model_status?: string; repository: string; pull_request?: number; pull_request_url?: string; commit_sha: string; mode: string; files_reviewed: number; truncated: boolean; warnings?: readonly string[]; rate_limit: Readonly<{ limit: number; remaining: number; reset_at: string }>; coverage?: OpenReviewCoverage }>
 
 export function normalizeGitHubPullRequestUrl(rawValue: string): string {
   const value = rawValue.trim()
@@ -34,7 +35,15 @@ export function mergePolledOpenReview(submitted: OpenReviewResult, polled: OpenR
     files_reviewed: polled.files_reviewed || submitted.files_reviewed,
     truncated: polled.truncated || submitted.truncated,
     warnings: polled.warnings?.length ? polled.warnings : submitted.warnings,
+    coverage: polled.coverage ?? submitted.coverage,
   }
+}
+
+export function openReviewCoverageSummary(coverage: OpenReviewCoverage): string {
+  const parts = [`${coverage.chunks_reviewed}/${coverage.chunks_total} chunks reviewed`, `${coverage.files_reviewed}/${coverage.files_total} files reviewed`]
+  if (coverage.failed_chunks.length) parts.push(`failed chunks ${coverage.failed_chunks.join(', ')}`)
+  parts.push(coverage.complete ? 'complete' : 'incomplete')
+  return `Coverage: ${parts.join(' · ')}`
 }
 
 export function emptyFindingsMessage(modelStatus: string | undefined): string {
@@ -76,6 +85,7 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult): void {
   const title = el('h2', result.status === 'completed' ? 'Findings' : `Review ${result.status}`)
   const meta = el('p', `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''} · ${shortSha(result.commit_sha)} · ${result.files_reviewed} files${result.truncated ? ' · truncated input' : ''} · model ${result.model_status ?? 'not reported'}`, 'muted')
   summary.append(title, meta)
+  if (result.coverage) summary.append(el('p', openReviewCoverageSummary(result.coverage), 'open-coverage'))
   if (result.pull_request_url) { const link = el('a', 'Open the pull request', 'open-pr-link'); link.href = result.pull_request_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; summary.append(link) }
   panel.append(summary)
   if (result.warnings?.length) { const warnings = el('div', undefined, 'open-warnings'); result.warnings.forEach((warning) => warnings.append(el('p', warning))); panel.append(warnings) }

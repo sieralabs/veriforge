@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFindingsMessage, isTerminalOpenStatus, mergePolledOpenReview, normalizeGitHubPullRequestUrl, openReviewErrorMessage, type OpenReviewResult } from './open-review'
+import { emptyFindingsMessage, isTerminalOpenStatus, mergePolledOpenReview, normalizeGitHubPullRequestUrl, openReviewCoverageSummary, openReviewErrorMessage, type OpenReviewCoverage, type OpenReviewResult } from './open-review'
 
 describe('normalizeGitHubPullRequestUrl', () => {
   it('canonicalizes a direct public pull request URL', () => {
@@ -30,11 +30,42 @@ describe('open review state helpers', () => {
 
 describe('mergePolledOpenReview', () => {
   const base: OpenReviewResult = { job_id: 'open-0123456789abcdef01234567', status: 'queued', findings: [], repository: 'o/r', pull_request_url: 'https://github.com/o/r/pull/1', commit_sha: 'abcdef1', mode: 'review', files_reviewed: 3, truncated: true, warnings: ['truncated'], rate_limit: { limit: 30, remaining: 29, reset_at: '2026-01-01T00:00:00Z' } }
+  const completeCoverage: OpenReviewCoverage = { chunks_total: 1, chunks_reviewed: 1, chunks_failed: 0, files_total: 3, files_reviewed: 3, complete: true, failed_chunks: [] }
   it('preserves submission coverage metadata missing from polling', () => {
     const merged = mergePolledOpenReview(base, { ...base, status: 'completed', truncated: false, warnings: undefined, files_reviewed: 0 })
     expect(merged.truncated).toBe(true)
     expect(merged.warnings).toEqual(['truncated'])
     expect(merged.files_reviewed).toBe(3)
+  })
+  it('keeps submitted coverage when a polled response omits it', () => {
+    const submitted = { ...base, status: 'running' as const, coverage: completeCoverage }
+    const merged = mergePolledOpenReview(submitted, { ...base, status: 'completed' })
+    expect(merged.coverage).toEqual(completeCoverage)
+  })
+  it('prefers coverage from the polled response when present', () => {
+    const submitted = { ...base, status: 'running' as const, coverage: { ...completeCoverage, complete: false } }
+    const polledCoverage: OpenReviewCoverage = { chunks_total: 2, chunks_reviewed: 2, chunks_failed: 0, files_total: 5, files_reviewed: 5, complete: true, failed_chunks: [] }
+    const merged = mergePolledOpenReview(submitted, { ...base, status: 'completed', coverage: polledCoverage })
+    expect(merged.coverage).toEqual(polledCoverage)
+  })
+  it('still merges when neither response has coverage', () => {
+    const merged = mergePolledOpenReview(base, { ...base, status: 'completed' })
+    expect(merged.coverage).toBeUndefined()
+  })
+})
+
+describe('openReviewCoverageSummary', () => {
+  it('renders a complete single-chunk coverage line', () => {
+    const coverage: OpenReviewCoverage = { chunks_total: 1, chunks_reviewed: 1, chunks_failed: 0, files_total: 4, files_reviewed: 4, complete: true, failed_chunks: [] }
+    expect(openReviewCoverageSummary(coverage)).toBe('Coverage: 1/1 chunks reviewed · 4/4 files reviewed · complete')
+  })
+  it('renders an incomplete coverage line', () => {
+    const coverage: OpenReviewCoverage = { chunks_total: 1, chunks_reviewed: 1, chunks_failed: 0, files_total: 4, files_reviewed: 2, complete: false, failed_chunks: [] }
+    expect(openReviewCoverageSummary(coverage)).toBe('Coverage: 1/1 chunks reviewed · 2/4 files reviewed · incomplete')
+  })
+  it('lists failed chunk indexes when present', () => {
+    const coverage: OpenReviewCoverage = { chunks_total: 3, chunks_reviewed: 2, chunks_failed: 2, files_total: 4, files_reviewed: 4, complete: false, failed_chunks: [2] }
+    expect(openReviewCoverageSummary(coverage)).toBe('Coverage: 2/3 chunks reviewed · 4/4 files reviewed · failed chunks 2 · incomplete')
   })
 })
 
