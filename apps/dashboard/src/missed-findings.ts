@@ -220,6 +220,10 @@ function shortSha(value: string): string { return value.length > 7 ? value.slice
 
 type MissedPageState = {
   comparison: MissedComparison
+  // Bumped whenever a fresh comparison replaces the current one
+  // wholesale (load or refresh). An action captures it on click so a
+  // delayed response cannot overwrite a newer accepted comparison.
+  revision: number
   live: boolean
   auth: MissedAuth
   busy: boolean
@@ -269,6 +273,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
         if (document.activeElement === btn) {
           state.focusRestore = { itemId: item.id, label }
         }
+        const startRevision = state.revision
         state.actionErrors.delete(errorKey)
         state.pendingActions.add(actionKey)
         actions.querySelectorAll('button').forEach((button) => { button.disabled = true })
@@ -278,7 +283,11 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             // A PR refresh can switch to a newer recording job without a
             // generation change; never apply an older job's result there.
             if (state.comparison.job_id !== actionJobId) return
-            apply?.(result)
+            // A refresh may have accepted a newer comparison while this
+            // action was in flight; applying the delayed result would
+            // overwrite it. Skip the local apply and let the settle
+            // path reconcile with a fresh read instead.
+            if (state.revision === startRevision) apply?.(result)
             state.actionErrors.delete(errorKey)
             if (state.actionErrors.size === 0) state.message = undefined
             paint()
@@ -445,7 +454,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   main.append(header, formCard, output)
   root.replaceChildren(main)
 
-  const state: MissedPageState = { comparison: demoMissedComparison, live: false, auth: { token: '', tenant: 'open' }, busy: false, pendingActions: new Set<string>(), actionErrors: new Map<string, string>() }
+  const state: MissedPageState = { comparison: demoMissedComparison, revision: 0, live: false, auth: { token: '', tenant: 'open' }, busy: false, pendingActions: new Set<string>(), actionErrors: new Map<string, string>() }
   let requestGeneration = 0
   let readSequence = 0
   const getGeneration = (): number => requestGeneration
@@ -472,6 +481,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
         const comparison = await loadMissedComparison(fetch, state.query, state.auth)
         if (generation !== requestGeneration || sequence !== readSequence) return
         state.comparison = comparison
+        state.revision += 1
         state.refreshWarning = undefined
       } catch {
         // Keep the last acknowledged state (including any applied action
@@ -514,6 +524,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       state.actionErrors.clear()
       state.live = false
       state.comparison = demoMissedComparison
+      state.revision += 1
       state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'
       renderComparison(output, state, rerender, getGeneration, redraw, paint)
       return
@@ -531,8 +542,8 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     loading.append(el('h2', 'Loading comparison…'))
     output.replaceChildren(loading)
     void loadMissedComparison(fetch, query, state.auth)
-      .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.live = true })
-      .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
+      .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.revision += 1; state.live = true })
+      .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.revision += 1; state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
       .finally(() => {
         if (generation !== requestGeneration) return
         state.busy = false

@@ -232,6 +232,23 @@ func TestMissedTokensKeepProseAfterLink(t *testing.T) {
 	}
 }
 
+func TestMissedTextIgnoresCommentOpenerInCodeSpan(t *testing.T) {
+	body := "`<!--` is not HTML here because this pointer dereference crashes the worker"
+	tokens := missedTokens(body)
+	for _, want := range []string{"pointer", "dereference", "crashes", "worker"} {
+		if !tokens[want] {
+			t.Fatalf("tokens %v missing %q after code-span comment mention", tokens, want)
+		}
+	}
+	if got := missedSummary(body); !strings.Contains(got, "pointer dereference crashes") {
+		t.Fatalf("summary = %q, want issue text after code-span mention", got)
+	}
+	real := missedTokens("<!-- generated header --> unchecked error return value ignored")
+	if !real["unchecked"] || !real["ignored"] {
+		t.Fatalf("real HTML comment tokens = %v, want defect words kept", real)
+	}
+}
+
 func TestMissedBuildExcludesLeftSideAndPathlessComments(t *testing.T) {
 	comparison := missedTestComparison(nil, []openComparatorComment{
 		{ID: 12, Author: codeRabbitAuthor, Path: "cmd/main.go", Line: 3, Side: "LEFT", Body: "old side note"},

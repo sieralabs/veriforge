@@ -247,9 +247,30 @@ var missedHTMLCommentPattern = regexp.MustCompile(`(?s)<!--.*?-->`)
 
 var missedHTMLCommentTailPattern = regexp.MustCompile(`(?s)<!--.*$`)
 
+// stripMissedHTMLComments removes HTML comments outside inline code
+// spans, so a code span that merely mentions the comment opener
+// cannot delete the issue text that follows it.
+func stripMissedHTMLComments(text string) string {
+	var stripped strings.Builder
+	for {
+		loc := missedInlinePattern.FindStringIndex(text)
+		if loc == nil {
+			stripped.WriteString(stripMissedHTMLCommentSegment(text))
+			return stripped.String()
+		}
+		stripped.WriteString(stripMissedHTMLCommentSegment(text[:loc[0]]))
+		stripped.WriteString(text[loc[0]:loc[1]])
+		text = text[loc[1]:]
+	}
+}
+
+func stripMissedHTMLCommentSegment(segment string) string {
+	segment = missedHTMLCommentPattern.ReplaceAllString(segment, " ")
+	return missedHTMLCommentTailPattern.ReplaceAllString(segment, " ")
+}
+
 func missedTokens(text string) map[string]bool {
-	text = missedHTMLCommentPattern.ReplaceAllString(text, " ")
-	text = missedHTMLCommentTailPattern.ReplaceAllString(text, " ")
+	text = stripMissedHTMLComments(text)
 	// Drop generated badge and metadata lines (the CodeRabbit header
 	// block) so boilerplate such as a Security category badge cannot
 	// manufacture a token match.
@@ -320,8 +341,7 @@ func missedVeriforgeItemID(finding ReviewFinding) string {
 // substantive line, tags are stripped, whitespace is collapsed, and the
 // result is truncated on a rune boundary.
 func missedSummary(body string) string {
-	body = missedHTMLCommentPattern.ReplaceAllString(body, " ")
-	body = missedHTMLCommentTailPattern.ReplaceAllString(body, " ")
+	body = stripMissedHTMLComments(body)
 	var fallback string
 	for _, line := range strings.Split(body, "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -577,47 +597,88 @@ func missedPathCouldCover(findingPath, commentPath string, recordedPaths []strin
 // covered by that finding. Basenames resolve against the full eligible
 // comment set, exactly as the comparison did.
 func missedCoverage(record openReviewRecording, raw openComparatorComment, itemID string) (covered, ambiguous bool) {
-	coveringFindings := gitNumberedFindings(record.Findings, record.Contents)
-	eligibleComments := make([]openComparatorComment, 0, len(record.ComparatorComments))
-	targetIndex := -1
+	return prepareMissedCoverage(record).coverage(raw, itemID)
+}
+
+// missedCoverageIndex holds the recording-wide inputs every candidate
+// coverage check shares: converted findings, normalized paths, alias
+// keys, and per-text token sets. Preparing them once per comparison
+// keeps coverage linear in the number of comments instead of
+// rescanning and retokenizing for every unmatched candidate.
+type missedCoverageIndex struct {
+	coveringFindings  []ReviewFinding
+	findingPaths      []string
+	findingTokens     []map[string]bool
+	eligibleComments  []openComparatorComment
+	commentPaths      []string
+	commentTokens     []map[string]bool
+	recordedPaths     []string
+	recordedRawPaths  []string
+	aliasKeys         map[string]bool
+	eligibleIndexByID map[string]int
+}
+
+func prepareMissedCoverage(record openReviewRecording) missedCoverageIndex {
+	index := missedCoverageIndex{eligibleIndexByID: map[string]int{}}
+	index.coveringFindings = gitNumberedFindings(record.Findings, record.Contents)
+	index.findingPaths = make([]string, len(index.coveringFindings))
+	index.findingTokens = make([]map[string]bool, len(index.coveringFindings))
+	for i, finding := range index.coveringFindings {
+		index.findingPaths[i] = normalizeMissedPath(finding.File)
+		index.findingTokens[i] = missedTokens(finding.Title + " " + finding.Evidence)
+	}
 	for _, candidate := range record.ComparatorComments {
 		if strings.TrimSpace(candidate.Path) == "" || strings.EqualFold(candidate.Side, "LEFT") {
 			continue
 		}
-		if missedCodeRabbitItemID(candidate) == itemID {
-			targetIndex = len(eligibleComments)
+		if _, seen := index.eligibleIndexByID[missedCodeRabbitItemID(candidate)]; !seen {
+			index.eligibleIndexByID[missedCodeRabbitItemID(candidate)] = len(index.eligibleComments)
 		}
-		eligibleComments = append(eligibleComments, candidate)
+		index.eligibleComments = append(index.eligibleComments, candidate)
 	}
-	if targetIndex < 0 {
-		eligibleComments = []openComparatorComment{raw}
-		targetIndex = 0
+	index.commentPaths = make([]string, len(index.eligibleComments))
+	index.commentTokens = make([]map[string]bool, len(index.eligibleComments))
+	for i, candidate := range index.eligibleComments {
+		index.commentPaths[i] = normalizeMissedPath(candidate.Path)
+		index.commentTokens[i] = missedTokens(candidate.Body)
 	}
-	target := eligibleComments[targetIndex]
-	findingPaths := make([]string, len(coveringFindings))
-	for i, finding := range coveringFindings {
-		findingPaths[i] = normalizeMissedPath(finding.File)
-	}
-	commentPaths := make([]string, len(eligibleComments))
-	for i, candidate := range eligibleComments {
-		commentPaths[i] = normalizeMissedPath(candidate.Path)
-	}
-	recordedPaths := make([]string, 0, len(record.Contents))
-	recordedRawPaths := make([]string, 0, len(record.Contents))
 	for _, content := range record.Contents {
-		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
-		recordedRawPaths = append(recordedRawPaths, content.Path)
+		index.recordedPaths = append(index.recordedPaths, normalizeMissedPath(content.Path))
+		index.recordedRawPaths = append(index.recordedRawPaths, content.Path)
 	}
-	aliasSpellings := make([]string, 0, len(recordedRawPaths)+len(eligibleComments))
-	aliasSpellings = append(aliasSpellings, recordedRawPaths...)
-	for _, candidate := range eligibleComments {
+	aliasSpellings := make([]string, 0, len(index.recordedRawPaths)+len(index.eligibleComments))
+	aliasSpellings = append(aliasSpellings, index.recordedRawPaths...)
+	for _, candidate := range index.eligibleComments {
 		aliasSpellings = append(aliasSpellings, candidate.Path)
 	}
-	aliasKeys := missedAliasKeys(aliasSpellings)
-	targetTokens := missedTokens(target.Body)
-	for fi, finding := range coveringFindings {
-		fileMatches := missedFilesMatch(findingPaths, commentPaths, recordedPaths, aliasKeys, finding.File, target.Path, findingPaths[fi], commentPaths[targetIndex])
-		if !fileMatches && !missedPathCouldCover(findingPaths[fi], commentPaths[targetIndex], recordedPaths, finding.File, target.Path, recordedRawPaths) {
+	index.aliasKeys = missedAliasKeys(aliasSpellings)
+	return index
+}
+
+func (index missedCoverageIndex) coverage(raw openComparatorComment, itemID string) (covered, ambiguous bool) {
+	targetIndex, found := index.eligibleIndexByID[itemID]
+	var target openComparatorComment
+	var targetPath string
+	var targetTokens map[string]bool
+	if found {
+		target = index.eligibleComments[targetIndex]
+		targetPath = index.commentPaths[targetIndex]
+		targetTokens = index.commentTokens[targetIndex]
+	} else {
+		target = raw
+		targetPath = normalizeMissedPath(raw.Path)
+		targetTokens = missedTokens(raw.Body)
+	}
+	aliasKeys := index.aliasKeys
+	if !found {
+		// Single-candidate fallback: only the recorded paths and the
+		// target's own spelling participate, as before.
+		aliasSpellings := append(append([]string{}, index.recordedRawPaths...), raw.Path)
+		aliasKeys = missedAliasKeys(aliasSpellings)
+	}
+	for fi, finding := range index.coveringFindings {
+		fileMatches := missedFilesMatch(index.findingPaths, index.effectiveCommentPaths(targetIndex, found, targetPath), index.recordedPaths, aliasKeys, finding.File, target.Path, index.findingPaths[fi], targetPath)
+		if !fileMatches && !missedPathCouldCover(index.findingPaths[fi], targetPath, index.recordedPaths, finding.File, target.Path, index.recordedRawPaths) {
 			continue
 		}
 		lineDelta := -1
@@ -633,7 +694,7 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 				continue
 			}
 		}
-		findingTokens := missedTokens(finding.Title + " " + finding.Evidence)
+		findingTokens := index.findingTokens[fi]
 		eligible := false
 		if len(findingTokens) == 0 || len(targetTokens) == 0 {
 			// An ambiguous finding's line may be unconverted, so a
@@ -654,6 +715,17 @@ func missedCoverage(record openReviewRecording, raw openComparatorComment, itemI
 	return covered, ambiguous
 }
 
+// effectiveCommentPaths returns the eligible comment path set the
+// file matcher resolves basenames against. When the target is not in
+// the eligible set (single-candidate coverage calls), only the
+// target's own path participates, mirroring the previous fallback.
+func (index missedCoverageIndex) effectiveCommentPaths(targetIndex int, found bool, targetPath string) []string {
+	if found {
+		return index.commentPaths
+	}
+	return []string{targetPath}
+}
+
 // missedCommentBodyTruncated reports whether this comment's own body
 // was shortened. Newer recordings carry the per-comment flag; older
 // recordings only have the fetch-level flag, where a body saved at
@@ -671,6 +743,10 @@ func missedCommentBodyTruncated(record openReviewRecording, comment openComparat
 // from this recording, or "" when it can. It mirrors the buildExportEntry
 // gates that are knowable from the recording alone.
 func missedExportBlockReason(record openReviewRecording, comment openComparatorComment, itemID string) string {
+	return missedExportBlockReasonIndexed(record, comment, itemID, nil)
+}
+
+func missedExportBlockReasonIndexed(record openReviewRecording, comment openComparatorComment, itemID string, index *missedCoverageIndex) string {
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return "Model review did not complete"
 	}
@@ -683,7 +759,12 @@ func missedExportBlockReason(record openReviewRecording, comment openComparatorC
 	if comment.ID == 0 {
 		return "Comment has no stable identity"
 	}
-	covered, ambiguous := missedCoverage(record, comment, itemID)
+	var covered, ambiguous bool
+	if index != nil {
+		covered, ambiguous = index.coverage(comment, itemID)
+	} else {
+		covered, ambiguous = missedCoverage(record, comment, itemID)
+	}
 	if covered {
 		return "Already reported by the recorded review"
 	}
@@ -720,6 +801,7 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 		recordedPaths = append(recordedPaths, normalizeMissedPath(content.Path))
 		recordedRawPaths = append(recordedRawPaths, content.Path)
 	}
+	coverageIndex := prepareMissedCoverage(record)
 	pairs := matchMissedFindings(findings, comments, record.CommitSHA, recordedPaths, recordedRawPaths)
 	matchedFinding := make(map[int]missedPair)
 	matchedComment := make(map[int]missedPair)
@@ -786,7 +868,7 @@ func buildMissedComparison(record openReviewRecording, findings []ReviewFinding,
 				item.AdjudicatedAt = &at
 			}
 		}
-		item.ExportReason = missedExportBlockReason(record, comment, item.ID)
+		item.ExportReason = missedExportBlockReasonIndexed(record, comment, item.ID, &coverageIndex)
 		item.ExportEligible = item.ExportReason == ""
 		comparison.Items = append(comparison.Items, item)
 		comparison.Counts.CodeRabbitOnly++
