@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sieralabs/veriforge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sieralabs/veriforge/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <a href="https://github.com/veriforgeai/veriforge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/veriforgeai/veriforge/ci.yml?branch=main&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&logoColor=white" alt="Go 1.27.4">
   <img src="https://img.shields.io/badge/Rust-2021%20edition-DEA584?logo=rust&logoColor=black" alt="Rust 2021 edition">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
