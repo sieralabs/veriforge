@@ -94,8 +94,11 @@ export type AppRoute =
   | LandingRoute
   | Readonly<{ page: 'dashboard' }>
   | Readonly<{ page: 'review' }>
+  | Readonly<{ page: 'verify' }>
+  | Readonly<{ page: 'secure' }>
   | Readonly<{ page: 'workspace' }>
   | Readonly<{ page: 'missed-findings' }>
+  | Readonly<{ page: 'settings' }>
 
 export function routeForPath(pathname: string): AppRoute {
   if (pathname === '/') return { page: 'landing', notFound: false, pathname }
@@ -107,10 +110,13 @@ export function routeForPath(pathname: string): AppRoute {
   }
   if (pathname === '/dashboard' || pathname === '/dashboard/') return { page: 'dashboard' }
   if (pathname === '/review' || pathname === '/review/') return { page: 'review' }
+  if (pathname === '/verify' || pathname === '/verify/') return { page: 'verify' }
+  if (pathname === '/secure' || pathname === '/secure/') return { page: 'secure' }
   if (pathname === '/workspace' || pathname === '/workspace/') return { page: 'workspace' }
   if (pathname === '/missed-findings' || pathname === '/missed-findings/') {
     return { page: 'missed-findings' }
   }
+  if (pathname === '/settings' || pathname === '/settings/') return { page: 'settings' }
   return { page: 'landing', notFound: true, pathname }
 }
 
@@ -804,91 +810,93 @@ function installLandingStyle(): void {
   const style = document.createElement('style')
   style.id = 'vf-landing-style'
   style.textContent = `
-.vf-landing-root{color:#e8edf5;min-height:100vh;display:flex;flex-direction:column}
+.vf-landing-root{color:#0f172a;background:#f8fafc;min-height:100vh;display:flex;flex-direction:column}
 .vf-landing-root *{box-sizing:border-box}
-.vf-landing-root a:focus-visible,.vf-landing-root button:focus-visible,.vf-landing-root textarea:focus-visible{outline:2px solid #79d7c5;outline-offset:2px}
+.vf-landing-root a:focus-visible,.vf-landing-root button:focus-visible,.vf-landing-root textarea:focus-visible{outline:2px solid #0d9488;outline-offset:2px}
 .vf-landing-container{width:100%;max-width:1120px;margin:0 auto;padding:0 24px}
-.vf-landing-header{border-bottom:1px solid #1e2c40;background:rgba(10,14,23,.86);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20}
-.vf-landing-nav-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;flex-wrap:wrap}
-.vf-landing-brand{color:#e8edf5;font-weight:800;font-size:1.05rem;letter-spacing:-.02em;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
-.vf-landing-brand-dot{width:9px;height:9px;border-radius:999px;background:#79d7c5;display:inline-block}
-.vf-landing-nav{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
-.vf-landing-nav a{color:#a8b8cd;text-decoration:none;font-size:.9rem;font-weight:500;padding:6px 8px;border-radius:6px}
-.vf-landing-nav a:hover{color:#e8edf5;background:#142033}
+.vf-landing-header{border-bottom:1px solid #e2e8f0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20}
+.vf-landing-nav-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;flex-wrap:wrap}
+.vf-landing-brand{color:#0f172a;font-weight:800;font-size:1.02rem;letter-spacing:-.02em;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.vf-landing-brand-dot{width:10px;height:10px;border-radius:3px;background:#0d9488;display:inline-block}
+.vf-landing-nav{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
+.vf-landing-nav a{color:#475569;text-decoration:none;font-size:.88rem;font-weight:500;padding:6px 10px;border-radius:7px;transition:background-color 120ms ease,color 120ms ease}
+.vf-landing-nav a:hover{color:#0f172a;background:#f1f5f9}
+.vf-landing-nav a.vf-landing-nav-cta{background:#111827;color:#ffffff;font-weight:600;padding:7px 12px}
+.vf-landing-nav a.vf-landing-nav-cta:hover{background:#1f2937;color:#ffffff}
 .vf-landing-main{flex:1;padding-bottom:72px}
-.vf-landing-notfound{margin-top:24px;background:#2b1f16;border:1px solid #6b4b2a;border-radius:12px;padding:14px 18px;color:#f6cd74;font-size:.92rem;line-height:1.5;overflow-wrap:anywhere}
-.vf-landing-notfound strong{display:block;margin-bottom:4px;color:#ffe09c}
-.vf-landing-hero{padding:64px 0 48px}
-.vf-landing-eyebrow{color:#79d7c5;letter-spacing:.14em;font-size:.72rem;font-weight:800;text-transform:uppercase;margin:0 0 14px}
-.vf-landing-hero h1{font-size:clamp(2.2rem,5.8vw,3.9rem);line-height:1.06;letter-spacing:-.04em;margin:0 0 18px;max-width:820px}
-.vf-landing-lead{color:#a8b8cd;font-size:clamp(1.02rem,2vw,1.22rem);line-height:1.6;max-width:700px;margin:0 0 28px}
-.vf-landing-actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:26px}
-.vf-landing-root .vf-landing-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:9px;padding:12px 18px;font-weight:700;font-size:.95rem;text-decoration:none;cursor:pointer;border:1px solid transparent;line-height:1.2}
-.vf-landing-root .vf-landing-btn-primary{background:#79d7c5;color:#08151a;border-color:#79d7c5}
-.vf-landing-root .vf-landing-btn-primary:hover{background:#8ee2d1}
-.vf-landing-root .vf-landing-btn-secondary{background:#131f31;color:#e8edf5;border-color:#2d405b}
-.vf-landing-root .vf-landing-btn-secondary:hover{border-color:#79d7c5}
+.vf-landing-notfound{margin-top:24px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:14px 18px;color:#b45309;font-size:.92rem;line-height:1.5;overflow-wrap:anywhere}
+.vf-landing-notfound strong{display:block;margin-bottom:4px;color:#92400e}
+.vf-landing-hero{padding:64px 0 48px;background:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%)}
+.vf-landing-eyebrow{color:#0f766e;letter-spacing:.1em;font-size:.72rem;font-weight:800;text-transform:uppercase;margin:0 0 12px}
+.vf-landing-hero h1{font-size:clamp(2.2rem,5.4vw,3.6rem);line-height:1.06;letter-spacing:-.04em;color:#0f172a;margin:0 0 16px;max-width:820px}
+.vf-landing-lead{color:#475569;font-size:clamp(1.02rem,1.9vw,1.18rem);line-height:1.6;max-width:680px;margin:0 0 26px}
+.vf-landing-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:26px}
+.vf-landing-root .vf-landing-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:9px;padding:11px 18px;font-weight:600;font-size:.92rem;text-decoration:none;cursor:pointer;border:1px solid transparent;line-height:1.2}
+.vf-landing-root .vf-landing-btn-primary{background:#111827;color:#ffffff;border-color:#111827}
+.vf-landing-root .vf-landing-btn-primary:hover{background:#1f2937}
+.vf-landing-root .vf-landing-btn-secondary{background:#ffffff;color:#0f172a;border-color:#cbd5e1}
+.vf-landing-root .vf-landing-btn-secondary:hover{border-color:#0d9488;background:#f0fdfa}
 .vf-landing-root .vf-landing-btn:disabled{opacity:.55;cursor:not-allowed}
 .vf-landing-hero-install{max-width:560px}
-.vf-landing-hero-install-label{color:#8fa2b9;font-size:.78rem;margin:0 0 8px}
-.vf-landing-section{padding:48px 0;border-top:1px solid #192537;scroll-margin-top:76px}
-.vf-landing-section-head{max-width:720px;margin-bottom:26px}
-.vf-landing-section-head h2{font-size:clamp(1.55rem,3vw,2.1rem);letter-spacing:-.03em;margin:0 0 10px}
-.vf-landing-section-head p{color:#9db0c7;line-height:1.6;margin:0}
+.vf-landing-hero-install-label{color:#64748b;font-size:.8rem;margin:0 0 8px}
+.vf-landing-section{padding:48px 0;border-top:1px solid #e2e8f0;scroll-margin-top:76px}
+.vf-landing-section-head{max-width:720px;margin-bottom:24px}
+.vf-landing-section-head h2{font-size:clamp(1.5rem,2.8vw,2rem);letter-spacing:-.03em;color:#0f172a;margin:0 0 8px}
+.vf-landing-section-head p{color:#475569;line-height:1.6;margin:0}
 .vf-landing-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .vf-landing-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.vf-landing-card{background:#111a29;border:1px solid #263449;border-radius:14px;padding:22px;min-width:0}
-.vf-landing-card h3{font-size:1.05rem;margin:0 0 8px;line-height:1.35}
-.vf-landing-card p{color:#9db0c7;font-size:.92rem;line-height:1.6;margin:0}
-.vf-landing-step-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:#163138;color:#79d7c5;font-weight:800;font-size:.82rem;margin-bottom:12px}
-.vf-landing-demo-card{background:#111a29;border:1px solid #263449;border-radius:16px;padding:24px}
-.vf-landing-label{display:block;font-size:.85rem;font-weight:700;color:#cbd6e4;margin-bottom:8px}
-.vf-landing-textarea{width:100%;min-width:0;max-width:100%;min-height:240px;background:#0a0e17;color:#e8edf5;border:1px solid #324967;border-radius:10px;padding:14px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;resize:vertical}
+.vf-landing-card{background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;min-width:0;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.vf-landing-card h3{font-size:1.02rem;color:#0f172a;margin:0 0 8px;line-height:1.35}
+.vf-landing-card p{color:#475569;font-size:.9rem;line-height:1.6;margin:0}
+.vf-landing-step-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:#f0fdfa;border:1px solid #99f6e4;color:#0f766e;font-weight:800;font-size:.82rem;margin-bottom:12px}
+.vf-landing-demo-card{background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.vf-landing-label{display:block;font-size:.85rem;font-weight:700;color:#334155;margin-bottom:8px}
+.vf-landing-textarea{width:100%;min-width:0;max-width:100%;min-height:240px;background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:14px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;resize:vertical}
 .vf-landing-demo-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
 .vf-landing-demo-btn-group{display:flex;gap:10px;flex-wrap:wrap}
-.vf-landing-demo-hint{color:#8fa2b9;font-size:.8rem;margin:0}
-.vf-landing-demo-output{margin-top:20px;padding-top:20px;border-top:1px solid #233247}
+.vf-landing-demo-hint{color:#64748b;font-size:.8rem;margin:0}
+.vf-landing-demo-output{margin-top:20px;padding-top:20px;border-top:1px solid #e2e8f0}
 .vf-landing-demo-output:empty{display:none}
 .vf-landing-demo-status-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.vf-landing-demo-heading{font-size:1.08rem;margin:0}
-.vf-landing-demo-meta{color:#9db0c7;font-size:.82rem;line-height:1.5;margin:0 0 12px;overflow-wrap:anywhere}
-.vf-landing-muted{color:#9db0c7;font-size:.9rem;line-height:1.55;margin:0 0 10px}
-.vf-landing-coverage{color:#79d7c5;font:.82rem/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0 0 14px;overflow-wrap:anywhere}
-.vf-landing-empty{color:#cbd6e4;background:#0d1624;border:1px solid #263449;border-radius:10px;padding:14px 16px;margin:0;font-size:.92rem;line-height:1.55}
+.vf-landing-demo-heading{font-size:1.06rem;color:#0f172a;margin:0}
+.vf-landing-demo-meta{color:#475569;font-size:.82rem;line-height:1.5;margin:0 0 12px;overflow-wrap:anywhere}
+.vf-landing-muted{color:#475569;font-size:.9rem;line-height:1.55;margin:0 0 10px}
+.vf-landing-coverage{color:#0f766e;font:.82rem/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0 0 14px;overflow-wrap:anywhere}
+.vf-landing-empty{color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin:0;font-size:.92rem;line-height:1.55}
 .vf-landing-callout{border-radius:10px;padding:12px 16px;margin:0 0 14px;font-size:.88rem;line-height:1.55}
 .vf-landing-callout p{margin:6px 0 0;overflow-wrap:anywhere}
-.vf-landing-callout-warn{background:#241e12;border:1px solid #6b5426;color:#f6cd74}
-.vf-landing-callout-error{background:#2d161a;border:1px solid #6e2d34;color:#ffabab}
-.vf-landing-demo-stale strong{display:block;margin-bottom:4px;color:#ffe09c}
-.vf-landing-demo-results-stale{border-left:2px solid #6b5426;padding-left:14px}
+.vf-landing-callout-warn{background:#fffbeb;border:1px solid #fde68a;color:#b45309}
+.vf-landing-callout-error{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+.vf-landing-demo-stale strong{display:block;margin-bottom:4px;color:#92400e}
+.vf-landing-demo-results-stale{border-left:2px solid #f59e0b;padding-left:14px}
 .vf-landing-finding-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.vf-landing-finding{background:#0c1320;border:1px solid #26374e;border-radius:12px;padding:16px;min-width:0}
+.vf-landing-finding{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;min-width:0}
 .vf-landing-finding-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.vf-landing-finding-title{font-size:.98rem;margin:0;line-height:1.4;overflow-wrap:anywhere}
+.vf-landing-finding-title{font-size:.96rem;color:#0f172a;margin:0;line-height:1.4;overflow-wrap:anywhere}
 .vf-landing-badge-row{display:flex;gap:6px;flex-wrap:wrap}
-.vf-landing-pill{display:inline-flex;align-items:center;border-radius:999px;padding:4px 9px;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
-.vf-landing-sev-critical,.vf-landing-sev-high,.vf-landing-status-failed{color:#ff9b9b;background:#482424}
-.vf-landing-sev-medium,.vf-landing-status-running{color:#f6cd74;background:#3b301b}
-.vf-landing-sev-low{color:#8fd3ff;background:#183650}
-.vf-landing-sev-info{color:#c0ccd9;background:#273346}
-.vf-landing-pill-verified,.vf-landing-status-completed{color:#78e2b4;background:#12362d}
-.vf-landing-finding-loc{color:#79d7c5;font:.78rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0 0 8px;overflow-wrap:anywhere}
-.vf-landing-finding-evidence{color:#b6c3d4;border-left:2px solid #355272;padding-left:12px;margin:0;font-size:.88rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.vf-landing-pill{display:inline-flex;align-items:center;border-radius:999px;padding:3px 9px;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border:1px solid transparent}
+.vf-landing-sev-critical,.vf-landing-sev-high,.vf-landing-status-failed{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+.vf-landing-sev-medium,.vf-landing-status-running{color:#b45309;background:#fffbeb;border-color:#fde68a}
+.vf-landing-sev-low{color:#1d4ed8;background:#eff6ff;border-color:#bfdbfe}
+.vf-landing-sev-info{color:#334155;background:#f1f5f9;border-color:#e2e8f0}
+.vf-landing-pill-verified,.vf-landing-status-completed{color:#047857;background:#ecfdf5;border-color:#a7f3d0}
+.vf-landing-finding-loc{color:#0f766e;font:.78rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0 0 8px;overflow-wrap:anywhere}
+.vf-landing-finding-evidence{color:#334155;border-left:2px solid #99f6e4;padding-left:12px;margin:0;font-size:.88rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .vf-landing-pricing-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
-.vf-landing-price-tag{font-size:2.6rem;font-weight:800;letter-spacing:-.04em;color:#79d7c5;margin:4px 0 10px}
-.vf-landing-list{margin:12px 0 0;padding-left:18px;color:#b4c3d6;font-size:.92rem;line-height:1.7}
+.vf-landing-price-tag{font-size:2.6rem;font-weight:800;letter-spacing:-.04em;color:#0f766e;margin:4px 0 10px}
+.vf-landing-list{margin:12px 0 0;padding-left:18px;color:#334155;font-size:.9rem;line-height:1.7}
 .vf-landing-list li{margin-bottom:4px}
-.vf-landing-inline-link{color:#79d7c5;text-decoration:underline;text-underline-offset:3px}
-.vf-landing-inline-link:hover{color:#a1ece0}
-.vf-landing-code-wrap{position:relative;display:flex;align-items:flex-start;gap:8px;background:#0a0e17;border:1px solid #263449;border-radius:10px;padding:12px 14px;min-width:0}
-.vf-landing-code{margin:0;flex:1;min-width:0;overflow-x:auto;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color:#c9e1ff;white-space:pre}
-.vf-landing-root .vf-landing-copy-btn{flex-shrink:0;background:#182438;border:1px solid #304561;color:#cfe2f7;border-radius:7px;padding:5px 10px;font-size:.75rem;font-weight:700;cursor:pointer}
-.vf-landing-root .vf-landing-copy-btn:hover{border-color:#79d7c5;color:#79d7c5}
+.vf-landing-inline-link{color:#0f766e;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.vf-landing-inline-link:hover{color:#0d9488}
+.vf-landing-code-wrap{position:relative;display:flex;align-items:flex-start;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:11px 13px;min-width:0}
+.vf-landing-code{margin:0;flex:1;min-width:0;overflow-x:auto;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color:#0f172a;white-space:pre}
+.vf-landing-root .vf-landing-copy-btn{flex-shrink:0;background:#ffffff;border:1px solid #cbd5e1;color:#334155;border-radius:7px;padding:5px 10px;font-size:.75rem;font-weight:600;cursor:pointer}
+.vf-landing-root .vf-landing-copy-btn:hover{border-color:#0d9488;color:#0f766e}
 .vf-landing-docs-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.vf-landing-inline-code{background:#0a0e17;border:1px solid #263449;border-radius:5px;padding:1px 6px;font:.82rem ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9e1ff}
-.vf-landing-doc-note{color:#9db0c7;font-size:.86rem;line-height:1.55;margin:10px 0 0}
+.vf-landing-inline-code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:1px 6px;font:.82rem ui-monospace,SFMono-Regular,Menlo,monospace;color:#0f172a}
+.vf-landing-doc-note{color:#475569;font-size:.86rem;line-height:1.55;margin:10px 0 0}
 .vf-landing-doc-links{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px}
-.vf-landing-footer{border-top:1px solid #1e2c40;padding:28px 0 40px;color:#8fa2b9;font-size:.84rem;line-height:1.6}
+.vf-landing-footer{border-top:1px solid #e2e8f0;background:#ffffff;padding:28px 0 40px;color:#64748b;font-size:.84rem;line-height:1.6}
 .vf-landing-footer-inner{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .vf-landing-footer p{margin:0;max-width:740px}
 @media(max-width:860px){
@@ -913,7 +921,10 @@ function installLandingStyle(): void {
   document.head.appendChild(style)
 }
 
-function buildNav(onInPageSection: (section: LandingSection | undefined, targetPath: string) => void): HTMLElement {
+function buildNav(
+  onInPageSection: (section: LandingSection | undefined, targetPath: string) => void,
+  onNavigate?: (path: string) => void,
+): HTMLElement {
   const header = el('header', undefined, 'vf-landing-header')
   const container = el('div', undefined, 'vf-landing-container vf-landing-nav-bar')
 
@@ -929,17 +940,20 @@ function buildNav(onInPageSection: (section: LandingSection | undefined, targetP
   const nav = el('nav', undefined, 'vf-landing-nav')
   nav.setAttribute('aria-label', 'Primary')
 
-  const navItems: ReadonlyArray<{ label: string; href: string; section?: LandingSection; external?: boolean }> = [
-    { label: 'Review', href: '/review' },
+  const navItems: ReadonlyArray<{ label: string; href: string; section?: LandingSection; external?: boolean; cta?: boolean }> = [
+    { label: 'Triage & PRs', href: '/review' },
     { label: 'Workspace', href: '/workspace' },
+    { label: 'Secure', href: '/secure' },
+    { label: 'Bug Bank', href: '/missed-findings' },
     { label: 'Pricing', href: '/pricing', section: 'pricing' },
     { label: 'Docs', href: '/docs', section: 'docs' },
-    { label: 'Dashboard', href: '/dashboard' },
+    { label: 'Settings', href: '/settings' },
     { label: 'GitHub', href: GITHUB_REPO_URL, external: true },
+    { label: 'Open App', href: '/review', cta: true },
   ]
 
   for (const item of navItems) {
-    const link = el('a', item.label)
+    const link = el('a', item.label, item.cta ? 'vf-landing-nav-cta' : undefined)
     link.href = item.href
     if (item.external) {
       link.target = '_blank'
@@ -951,6 +965,13 @@ function buildNav(onInPageSection: (section: LandingSection | undefined, targetP
         event.preventDefault()
         onInPageSection(targetSection, item.href)
       })
+    } else if (onNavigate) {
+      const targetHref = item.href
+      link.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        event.preventDefault()
+        onNavigate(targetHref)
+      })
     }
     nav.append(link)
   }
@@ -960,15 +981,15 @@ function buildNav(onInPageSection: (section: LandingSection | undefined, targetP
   return header
 }
 
-function buildHero(): HTMLElement {
+function buildHero(onNavigate?: (path: string) => void): HTMLElement {
   const section = el('section', undefined, 'vf-landing-hero')
   const container = el('div', undefined, 'vf-landing-container')
   container.append(
-    el('p', 'OPEN CODE REVIEW', 'vf-landing-eyebrow'),
-    el('h1', 'Open code review for public PRs and diffs.'),
+    el('p', 'OPEN CODE REVIEW · SECURITY · SANDBOX', 'vf-landing-eyebrow'),
+    el('h1', 'Open code review for public PRs, diffs, and security audits.'),
     el(
       'p',
-      'Open code review for public pull requests and unified diffs — no account and no API key required.',
+      'Open code review for public pull requests and unified diffs — plus OSV dependency audits, runtime checks, and an isolated E2B coding sandbox. No account and no API key required.',
       'vf-landing-lead',
     ),
   )
@@ -976,14 +997,28 @@ function buildHero(): HTMLElement {
   const actions = el('div', undefined, 'vf-landing-actions')
   const primaryCta = el('a', 'Review a public PR', 'vf-landing-btn vf-landing-btn-primary')
   primaryCta.href = '/review'
+  const workspaceCta = el('a', 'Open Workspace', 'vf-landing-btn vf-landing-btn-secondary')
+  workspaceCta.href = '/workspace'
   const secondaryCta = el('a', 'Try live demo', 'vf-landing-btn vf-landing-btn-secondary')
   secondaryCta.href = '#demo'
+  if (onNavigate) {
+    primaryCta.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate('/review')
+    })
+    workspaceCta.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate('/workspace')
+    })
+  }
   secondaryCta.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
     scrollToSection('demo', true)
   })
-  actions.append(primaryCta, secondaryCta)
+  actions.append(primaryCta, workspaceCta, secondaryCta)
 
   const installBox = el('div', undefined, 'vf-landing-hero-install')
   installBox.append(
@@ -1402,8 +1437,17 @@ export function truncateNotFoundPath(requestedPath: string, maxCodePoints = 160)
   return `${codePoints.slice(0, prefixLength).join('')}…`
 }
 
-export function mountLandingPage(root: HTMLElement, route: LandingRoute): void {
+export type MountLandingOptions = Readonly<{
+  onNavigate?: (path: string) => void
+}>
+
+export function mountLandingPage(
+  root: HTMLElement,
+  route: LandingRoute,
+  options: MountLandingOptions = {},
+): () => void {
   installLandingStyle()
+  document.title = 'Veriforge — open code review, security audit & coding sandbox'
 
   if (activeMountController) {
     activeMountController.abort()
@@ -1451,10 +1495,10 @@ export function mountLandingPage(root: HTMLElement, route: LandingRoute): void {
     }
   }
 
-  const header = buildNav(handleInPageSection)
+  const header = buildNav(handleInPageSection, options.onNavigate)
   main.append(
     notFoundContainer,
-    buildHero(),
+    buildHero(options.onNavigate),
     buildHowItWorks(),
     buildDifferentiators(),
     buildLiveDemo(mountSignal),
@@ -1464,23 +1508,36 @@ export function mountLandingPage(root: HTMLElement, route: LandingRoute): void {
   wrapper.append(header, main, buildFooter())
   root.replaceChildren(wrapper)
 
-  activePopstateHandler = () => {
-    const nextRoute = routeForPath(window.location.pathname)
-    if (nextRoute.page !== 'landing') {
-      window.location.reload()
-      return
+  if (!options.onNavigate) {
+    activePopstateHandler = () => {
+      const nextRoute = routeForPath(window.location.pathname)
+      if (nextRoute.page !== 'landing') {
+        window.location.reload()
+        return
+      }
+      updateNotFoundBanner(nextRoute.notFound, nextRoute.pathname)
+      if (nextRoute.section) {
+        scrollToSection(nextRoute.section, false)
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      }
     }
-    updateNotFoundBanner(nextRoute.notFound, nextRoute.pathname)
-    if (nextRoute.section) {
-      scrollToSection(nextRoute.section, false)
-    } else {
-      window.scrollTo({ top: 0, behavior: 'auto' })
-    }
+    window.addEventListener('popstate', activePopstateHandler)
   }
-  window.addEventListener('popstate', activePopstateHandler)
 
   if (route.section) {
     const initialSection = route.section
     queueMicrotask(() => scrollToSection(initialSection, false))
+  }
+
+  return () => {
+    if (activeMountController) {
+      activeMountController.abort()
+      activeMountController = undefined
+    }
+    if (activePopstateHandler) {
+      window.removeEventListener('popstate', activePopstateHandler)
+      activePopstateHandler = undefined
+    }
   }
 }

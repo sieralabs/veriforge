@@ -303,7 +303,7 @@ function badge(text: string, className: string): HTMLSpanElement { return el('sp
 function shortSha(value: string): string { return value.length > 7 ? value.slice(0, 7) : value }
 
 type MissedPageState = {
-  comparison: MissedComparison
+  comparison?: MissedComparison
   // Bumped whenever a fresh comparison replaces the current one
   // wholesale (load or refresh). An action captures it on click so a
   // delayed response cannot overwrite a newer accepted comparison.
@@ -325,8 +325,8 @@ type MissedPageState = {
 }
 
 function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void, paint: () => void): HTMLElement {
-  const actionJobId = state.comparison.job_id
-  const actionRecordingRevision = state.comparison.recording_revision ?? ''
+  const actionJobId = state.comparison?.job_id ?? ''
+  const actionRecordingRevision = state.comparison?.recording_revision ?? ''
   const actionAuth = state.auth
   const renderGeneration = getGeneration()
   const article = el('article', undefined, 'finding')
@@ -369,7 +369,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             if (renderGeneration !== getGeneration()) return
             // A PR refresh can switch to a newer recording job without a
             // generation change; never apply an older job's result there.
-            if (state.comparison.job_id !== actionJobId) return
+            if (!state.comparison || state.comparison.job_id !== actionJobId) return
             // A refresh may have accepted a newer comparison while this
             // action was in flight. Replacing the item from that newer
             // read is unsafe, but the service already acknowledged this
@@ -402,7 +402,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
             paint()
           })
           .catch((error: unknown) => {
-            if (renderGeneration === getGeneration() && state.comparison.job_id === actionJobId && missedAckApplies(actionRecordingRevision, state.comparison.recording_revision)) {
+            if (renderGeneration === getGeneration() && state.comparison && state.comparison.job_id === actionJobId && missedAckApplies(actionRecordingRevision, state.comparison.recording_revision)) {
               state.actionErrors.set(errorKey, error instanceof Error ? error.message : 'The action could not be completed.')
               paint()
             }
@@ -441,6 +441,21 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
 
 function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender: () => Promise<void>, getGeneration: () => number, redraw: () => void, paint: () => void): void {
   const comparison = state.comparison
+  if (!comparison) {
+    const emptyPanel = el('section', undefined, 'panel')
+    const box = el('div', undefined, 'vf-empty-state')
+    box.append(
+      el('h3', state.message ? 'Comparison not loaded' : 'Sign in with an operator token to inspect missed findings'),
+      el(
+        'p',
+        state.message ??
+          'Enter a job ID (or repository and pull request number), tenant (default "open"), and an owner or operator bearer token above. Confirmed CodeRabbit-only candidates promote into the production bug bank.',
+      ),
+    )
+    emptyPanel.append(box)
+    rootEl.replaceChildren(emptyPanel)
+    return
+  }
   const summary = el('section', undefined, 'panel')
   summary.append(el('h2', `${comparison.repository}${comparison.pull_request ? ` · PR #${comparison.pull_request}` : ''} · ${shortSha(comparison.commit_sha)}`))
   const stats = el('div', undefined, 'stats')
@@ -553,9 +568,9 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
 
 export function mountMissedFindingsPage(root: HTMLElement): void {
   installMissedStyle()
-  const main = el('main', undefined, 'shell missed-page')
+  const main = el('div', undefined, 'shell missed-page')
   const header = el('header', undefined, 'page-header')
-  header.append(el('p', 'VERIFORGE / MISSED FINDINGS'), el('h1', 'What did the review miss?'), el('p', 'CodeRabbit-only candidates from recorded pull request reviews. Candidates never enter the bug bank until an owner or operator confirms and exports them.'))
+  header.append(el('p', 'VERIFORGE / BUG BANK & MISSED FINDINGS'), el('h1', 'Missed findings & bug bank adjudication'), el('p', 'Compare recorded Veriforge reviews against CodeRabbit findings. Confirmed misses promote into the production bug bank only after owner or operator adjudication.'))
   const formCard = el('section', undefined, 'panel')
   const form = el('form', undefined, 'open-review-form') as HTMLFormElement
   const field = (label: string, type: string, value: string, placeholder: string): HTMLInputElement => {
@@ -566,8 +581,8 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     input.setAttribute('aria-label', label)
     return input
   }
-  const repositoryInput = field('Repository', 'text', 'sieralabs/veriforge', 'owner/repo')
-  const prInput = field('Pull request number', 'text', '58', '58')
+  const repositoryInput = field('Repository', 'text', '', 'veriforgeai/veriforge')
+  const prInput = field('Pull request number', 'text', '', 'PR # (e.g. 58)')
   const jobInput = field('Job ID', 'text', '', 'open-… job id (optional, overrides repository)')
   const tenantInput = field('Tenant', 'text', 'open', 'open')
   const tokenInput = field('Access token', 'password', '', 'owner or operator bearer token')
@@ -581,7 +596,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   main.append(header, formCard, output)
   root.replaceChildren(main)
 
-  const state: MissedPageState = { comparison: demoMissedComparison, revision: 0, acknowledged: new Map(), live: false, auth: { token: '', tenant: 'open' }, busy: false, pendingActions: new Set<string>(), actionErrors: new Map<string, string>() }
+  const state: MissedPageState = { comparison: undefined, revision: 0, acknowledged: new Map(), live: false, auth: { token: '', tenant: 'open' }, busy: false, pendingActions: new Set<string>(), actionErrors: new Map<string, string>() }
   let requestGeneration = 0
   let readSequence = 0
   const getGeneration = (): number => requestGeneration
@@ -607,7 +622,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       try {
         const comparison = await loadMissedComparison(fetch, state.query, state.auth)
         if (generation !== requestGeneration || sequence !== readSequence) return
-        pruneMissedActionErrors(state.actionErrors, comparison.job_id, state.comparison.recording_revision, comparison.recording_revision)
+        pruneMissedActionErrors(state.actionErrors, comparison.job_id, state.comparison?.recording_revision, comparison.recording_revision)
         state.comparison = comparison
         state.revision += 1
         state.acknowledged.clear()
@@ -655,10 +670,10 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       state.busy = false
       state.actionErrors.clear()
       state.live = false
-      state.comparison = demoMissedComparison
+      state.comparison = undefined
       state.revision += 1
       state.acknowledged.clear()
-      state.message = 'Showing demo data. Enter an access token to load a recorded comparison.'
+      state.message = 'An owner or operator bearer token is required to load a recorded comparison. No placeholder data is shown.'
       renderComparison(output, state, rerender, getGeneration, redraw, paint)
       return
     }
@@ -676,7 +691,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     output.replaceChildren(loading)
     void loadMissedComparison(fetch, query, state.auth)
       .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.revision += 1; state.acknowledged.clear(); state.live = true })
-      .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = demoMissedComparison; state.revision += 1; state.acknowledged.clear(); state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
+      .catch((error: unknown) => { if (generation !== requestGeneration) return; state.live = false; state.comparison = undefined; state.revision += 1; state.acknowledged.clear(); state.message = error instanceof Error ? error.message : 'The comparison could not be loaded.' })
       .finally(() => {
         if (generation !== requestGeneration) return
         state.busy = false

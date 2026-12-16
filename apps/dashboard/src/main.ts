@@ -1,52 +1,548 @@
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
-import { actionErrorMessage, clearActionError, restoreHorizontalScroll, retainActionError } from './ui-state'
-import { mountOpenReviewPage } from './open-review'
-import { mountWorkspacePage } from './workspace'
-import { mountMissedFindingsPage } from './missed-findings'
+import { installAppShellStyles, mountAppShell } from './app-shell'
 import { mountLandingPage, routeForPath } from './landing'
+import { mountMissedFindingsPage } from './missed-findings'
+import { mountOpenReviewPage } from './open-review'
+import { mountSettingsPage } from './settings-page'
+import { actionErrorMessage, clearActionError, restoreHorizontalScroll, retainActionError } from './ui-state'
+import { mountWorkspacePage } from './workspace'
 
 type ConfiguredAdapter = ReturnType<typeof createConfiguredAdapter>
 let configuredAdapter: ConfiguredAdapter | undefined
-function operatorAdapter(): ConfiguredAdapter { configuredAdapter ??= createConfiguredAdapter(); return configuredAdapter }
+function operatorAdapter(): ConfiguredAdapter {
+  configuredAdapter ??= createConfiguredAdapter()
+  return configuredAdapter
+}
+
 const rootElement = document.querySelector<HTMLDivElement>('#app')
 if (!rootElement) throw new Error('Dashboard root is missing')
 const root: HTMLDivElement = rootElement
+
 const severityOrder: readonly Finding['severity'][] = ['critical', 'high', 'medium', 'low', 'info']
-const statusLabels: Record<JobStatus, string> = { queued: 'Queued', running: 'Running', retrying: 'Retrying', recovering: 'Recovering', completed: 'Completed', failed: 'Failed', cancelled: 'Cancelled' }
-const severityLabels: Record<Finding['severity'], string> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' }
-let jobs: readonly ReviewJob[] = []
-let selectedId: string | undefined
-let preferredJobId: string | undefined
-const actionErrors = new Map<string, unknown>()
-let timer: number | undefined
+const statusLabels: Record<JobStatus, string> = {
+  queued: 'Queued',
+  running: 'Running',
+  retrying: 'Retrying',
+  recovering: 'Recovering',
+  completed: 'Completed',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+}
+const severityLabels: Record<Finding['severity'], string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+  info: 'Info',
+}
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node }
-function safe(value: string | undefined, fallback = 'Redacted'): string { return value?.trim() ? value : fallback }
-function shortSha(value: string): string { return value.length > 12 ? `${value.slice(0, 7)}…${value.slice(-4)}` : value }
-function time(value?: string): string { if (!value) return 'Not reported'; const date = new Date(value); return Number.isNaN(date.valueOf()) ? 'Not reported' : new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(date) }
-function badge(text: string, className: string): HTMLSpanElement { const node = el('span', text); node.className = `badge ${className}`; return node }
-function statusBadge(status: JobStatus): HTMLSpanElement { return badge(statusLabels[status], `status-${status}`) }
-function button(text: string, onClick: () => void, className = '', errorJobId?: string): HTMLButtonElement { const node = el('button', text); node.type = 'button'; node.className = className; node.dataset.focusKey = text.toLowerCase().replace(/[^a-z]+/g, '-'); node.addEventListener('click', () => { void Promise.resolve(onClick()).catch((error: unknown) => { if (!errorJobId) renderError(error); else if (retainActionError(actionErrors, errorJobId, error, selectedId)) renderError(error) }) }); return node }
-function heading(eyebrow: string, title: string, copy: string): HTMLElement { const wrapper = el('div'); wrapper.className = 'section-heading'; const label = el('p', eyebrow); label.className = 'eyebrow'; wrapper.append(label, el('h2', title), el('p', copy)); return wrapper }
-function findingRow(finding: Finding): HTMLElement { const article = el('article'); article.className = 'finding'; const top = el('div'); top.className = 'finding-header'; const title = el('h3', safe(finding.title, 'Untitled finding')); const tags = el('div'); tags.className = 'finding-tags'; tags.append(badge(severityLabels[finding.severity], `severity-${finding.severity}`)); if (finding.confidence) tags.append(badge(finding.confidence, 'confidence')); tags.append(badge(finding.validated ? 'Validated' : 'Not validated', finding.validated ? 'validated' : 'unvalidated')); top.append(title, tags); article.append(top); const location = el('p', finding.file ? `${safe(finding.file)}${finding.line ? `:${finding.line}` : ''}` : 'Location redacted'); location.className = 'code-location'; article.append(location); if (finding.evidence) { const evidence = el('p', safe(finding.evidence)); evidence.className = 'evidence'; article.append(evidence) } return article }
-function actionPanel(job: ReviewJob, refresh: () => Promise<void>): HTMLElement { const adapter = operatorAdapter(); const panel = el('section'); panel.className = 'panel action-panel'; const actionError = actionErrors.get(job.job_id); const copy = el('p', actionError ? `Action failed: ${actionErrorMessage(actionError)}` : job.error ? `${safe(job.error.code)}: ${safe(job.error.message)}` : 'Lifecycle actions are performed through the configured adapter.'); copy.className = 'muted'; panel.append(copy); if (adapter.cancelJob && ['queued', 'running', 'retrying', 'recovering'].includes(job.status)) panel.append(button(job.cancellation?.requested ? 'Cancellation requested' : 'Cancel job', async () => { if (adapter.cancelJob) { await adapter.cancelJob(job.job_id); clearActionError(actionErrors, job.job_id); await refresh() } }, 'secondary-button', job.job_id)); if (adapter.retryJob && ['failed', 'cancelled'].includes(job.status)) panel.append(button('Retry job', async () => { if (adapter.retryJob) { await adapter.retryJob(job.job_id); clearActionError(actionErrors, job.job_id); await refresh() } }, 'primary-button', job.job_id)); return panel }
-function detail(job: ReviewJob, refresh: () => Promise<void>): HTMLElement { const main = el('main'); main.className = 'shell detail-view'; const back = button('← All jobs', () => { preferredJobId = job.job_id; selectedId = undefined; render() }, 'back-button'); back.dataset.focusKey = 'back'; main.append(back); const header = el('header'); header.className = 'detail-header'; const title = el('h1', `Review ${job.job_id}`); title.tabIndex = -1; title.dataset.focusKey = 'detail-heading'; header.append(el('p', 'REVIEW JOB'), title, el('p', `${safe(job.repository)} · ${job.pull_request ? `pull request #${job.pull_request}` : 'commit review'} · ${shortSha(job.commit_sha)}`), statusBadge(job.status)); main.append(header); const summary = el('section'); summary.className = 'panel job-summary'; [['Mode', job.mode.toUpperCase()], ['Started', time(job.started_at)], ['Updated', time(job.updated_at)], ['Findings', String(job.findings.length)]].forEach(([label, value]) => { const metric = el('div'); metric.className = 'metric'; metric.append(el('span', label), el('strong', value)); summary.append(metric) }); main.append(summary, actionPanel(job, refresh)); const findings = el('section'); findings.className = 'panel'; findings.append(heading('Analysis output', 'Findings', job.findings.length ? 'Severity, confidence, and validation remain separate.' : `No findings have been returned for this ${statusLabels[job.status].toLowerCase()} job.`)); const findingList = el('div'); findingList.className = 'finding-list'; [...job.findings].sort((a, b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity)).forEach((finding) => findingList.append(findingRow(finding))); findings.append(findingList); main.append(findings); const logs = el('section'); logs.className = 'panel'; logs.append(heading('Execution trail', 'Logs', 'Only logs returned by the adapter are displayed.')); const logList = el('div'); logList.className = 'log-list'; if (!job.logs.length) logList.append(el('p', 'No logs returned.')); job.logs.forEach((log) => { const row = el('p', `[${time(log.timestamp)}] ${log.level.toUpperCase()} ${log.message}`); row.className = `log-${log.level}`; logList.append(row) }); logs.append(logList); main.append(logs); const reproduction = el('section'); reproduction.className = 'panel'; reproduction.append(heading('Reproduction', 'Reproduce this finding', 'Commands are untrusted output from the review service; inspect before running.')); if (job.reproduction?.status === 'available') { reproduction.append(el('pre', [job.reproduction.command, job.reproduction.expected && `Expected: ${job.reproduction.expected}`, job.reproduction.observed && `Observed: ${job.reproduction.observed}`].filter(Boolean).join('\n'))) } else reproduction.append(el('p', job.reproduction?.status === 'failed' ? 'The service could not prepare reproduction steps.' : 'No reproduction steps are available yet.')); main.append(reproduction); const provenance = el('section'); provenance.className = 'panel'; provenance.append(heading('Evidence trail', 'Provenance', 'Every signal is tied to a commit, tool, reviewer, and validation result.')); const tableScroll = el('div'); tableScroll.className = 'table-scroll'; tableScroll.tabIndex = 0; tableScroll.dataset.focusKey = 'provenance-scroll'; tableScroll.setAttribute('aria-label', 'Scrollable provenance table'); const table = el('table'); const head = el('tr'); ['Commit', 'Tool', 'Reviewer', 'Timestamp', 'Validation'].forEach((label) => head.append(el('th', label))); const thead = el('thead'); thead.append(head); table.append(thead); const body = el('tbody'); job.provenance.forEach((item) => { const row = el('tr'); row.append(el('td', shortSha(safe(item.commit))), el('td', safe(item.tool)), el('td', safe(item.reviewer)), el('td', time(item.timestamp))); const validation = el('td'); validation.append(badge(item.validation, `validation-${item.validation}`)); row.append(validation); body.append(row) }); table.append(body); tableScroll.append(table); provenance.append(tableScroll); main.append(provenance); return main }
-function listView(refresh: () => Promise<void>): HTMLElement { const adapter = operatorAdapter(); const main = el('main'); main.className = 'shell'; const header = el('header'); header.className = 'page-header'; header.append(el('p', 'VERIFORGE / REVIEW OPS'), el('h1', 'Evidence, in motion.'), el('p', 'Track every review from queue to validation without losing the context behind a finding.')); const openLink = el('a', 'Open public PR review'); openLink.className = 'open-entry-link'; openLink.href = '/review'; header.append(openLink); const workspaceLink = el('a', 'Workspace'); workspaceLink.className = 'open-entry-link'; workspaceLink.href = '/workspace'; header.append(' ', workspaceLink, ' '); const missedLink = el('a', 'Missed findings'); missedLink.className = 'open-entry-link'; missedLink.href = '/missed-findings'; header.append(missedLink); const stats = el('div'); stats.className = 'stats'; [['Active jobs', String(jobs.filter((job) => ['running', 'queued', 'retrying', 'recovering'].includes(job.status)).length)], ['Total findings', String(jobs.reduce((total, job) => total + job.findings.length, 0))], ['Validated', String(jobs.flatMap((job) => job.findings).filter((finding) => finding.validated).length)]].forEach(([label, value]) => { const stat = el('div'); stat.className = 'stat'; stat.append(el('strong', value), el('span', label)); stats.append(stat) }); main.append(header, stats); const section = el('section'); section.append(heading('Job lifecycle', 'Review queue', adapter.source === 'http' ? 'Live adapter connected; active jobs refresh automatically.' : 'Demo adapter active; set VITE_VERIFORGE_DASHBOARD_ADAPTER=live to connect a platform adapter.')); const grid = el('div'); grid.className = 'job-grid'; jobs.forEach((job) => { const card = el('button'); card.type = 'button'; card.className = 'job-card'; card.dataset.jobId = job.job_id; card.append(el('div', `${statusLabels[job.status]} · ${job.mode.toUpperCase()}`), el('h3', `Review ${job.job_id}`), el('p', `${safe(job.repository)} · ${job.pull_request ? `PR #${job.pull_request}` : 'commit review'}`), el('footer', `${shortSha(job.commit_sha)} · ${time(job.updated_at)}`)); card.addEventListener('click', () => { selectedId = job.job_id; render() }); grid.append(card) }); section.append(grid); main.append(section); return main }
-function state(title: string, copy: string, action?: HTMLButtonElement): HTMLElement { const main = el('main'); main.className = 'shell centered-state'; const panel = el('section'); panel.className = 'state-card'; panel.append(el('p', 'DASHBOARD STATUS'), el('h1', title), el('p', copy)); if (action) panel.append(action); main.append(panel); return main }
-function renderLoading(): void { root.replaceChildren(state('Loading review jobs…', 'The configured adapter is requesting the latest lifecycle state.')) }
-function renderError(error: unknown): void { const adapterError = error instanceof AdapterError ? error : undefined; const title = adapterError?.code === 'auth_required' ? 'Sign-in required' : adapterError?.code === 'forbidden' ? 'Access denied' : 'Jobs could not be loaded'; const copy = adapterError?.message ?? 'The adapter did not return a response. No review data was fabricated.'; root.replaceChildren(state(title, copy, button('Try again', () => void load(), 'primary-button'))) }
-function render(): void { const active = document.activeElement instanceof HTMLElement ? document.activeElement : undefined; const focusJobId = active?.dataset.jobId; const focusKey = active?.dataset.focusKey; const previousTableScroll = root.querySelector<HTMLElement>('.table-scroll')?.scrollLeft; const preserveScroll = loading; if (selectedId) { const job = jobs.find((item) => item.job_id === selectedId); if (job) { root.replaceChildren(detail(job, load)); queueMicrotask(() => { const target = focusKey ? root.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`) : root.querySelector<HTMLElement>('[data-focus-key="detail-heading"]'); target?.focus(preserveScroll ? { preventScroll: true } : undefined); restoreHorizontalScroll(previousTableScroll, root.querySelector<HTMLElement>('.table-scroll') ?? undefined); }); return } } if (!jobs.length) { root.replaceChildren(state('Your review queue is clear', 'When a review job is submitted through the platform adapter, its lifecycle and evidence will appear here.')); return } root.replaceChildren(listView(load)); queueMicrotask(() => { const restoreJobId = focusJobId ?? preferredJobId; if (restoreJobId) Array.from(root.querySelectorAll<HTMLElement>('[data-job-id]')).find((node) => node.dataset.jobId === restoreJobId)?.focus(preserveScroll ? { preventScroll: true } : undefined); preferredJobId = undefined; }) }
-let loading = false
-let activeLoad: Promise<void> | undefined
-let queuedRefresh = false
-const LOAD_TIMEOUT_MS = 10000
-function load(): Promise<void> { const adapter = operatorAdapter(); if (activeLoad) { queuedRefresh = true; return activeLoad.then(() => { if (!queuedRefresh) return; queuedRefresh = false; return load() }) } activeLoad = (async () => { loading = true; const controller = new AbortController(); const timeout = window.setTimeout(() => controller.abort(), LOAD_TIMEOUT_MS); if (!jobs.length) renderLoading(); try { jobs = await adapter.listJobs(controller.signal); render(); if (adapter.refreshMs && !timer) timer = window.setInterval(() => void load(), adapter.refreshMs) } catch (error) { renderError(error) } finally { window.clearTimeout(timeout); loading = false; activeLoad = undefined } })(); return activeLoad }
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag)
+  if (text !== undefined) node.textContent = text
+  return node
+}
+function safe(value: string | undefined, fallback = 'Redacted'): string {
+  return value?.trim() ? value : fallback
+}
+function shortSha(value: string): string {
+  return value.length > 12 ? `${value.slice(0, 7)}…${value.slice(-4)}` : value
+}
+function time(value?: string): string {
+  if (!value) return 'Not reported'
+  const date = new Date(value)
+  return Number.isNaN(date.valueOf())
+    ? 'Not reported'
+    : new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
+function badge(text: string, className: string): HTMLSpanElement {
+  const node = el('span', text)
+  node.className = `badge ${className}`
+  return node
+}
+function statusBadge(status: JobStatus): HTMLSpanElement {
+  return badge(statusLabels[status], `status-${status}`)
+}
+function heading(eyebrow: string, title: string, copy: string): HTMLElement {
+  const wrapper = el('div')
+  wrapper.className = 'section-heading'
+  const label = el('p', eyebrow)
+  label.className = 'eyebrow'
+  wrapper.append(label, el('h2', title), el('p', copy))
+  return wrapper
+}
+function findingRow(finding: Finding): HTMLElement {
+  const article = el('article')
+  article.className = 'finding'
+  const top = el('div')
+  top.className = 'finding-header'
+  const title = el('h3', safe(finding.title, 'Untitled finding'))
+  const tags = el('div')
+  tags.className = 'finding-tags'
+  tags.append(badge(severityLabels[finding.severity], `severity-${finding.severity}`))
+  if (finding.confidence) tags.append(badge(finding.confidence, 'confidence'))
+  tags.append(badge(finding.validated ? 'Validated' : 'Not validated', finding.validated ? 'validated' : 'unvalidated'))
+  top.append(title, tags)
+  article.append(top)
+  const location = el('p', finding.file ? `${safe(finding.file)}${finding.line ? `:${finding.line}` : ''}` : 'Location redacted')
+  location.className = 'code-location'
+  article.append(location)
+  if (finding.evidence) {
+    const evidence = el('p', safe(finding.evidence))
+    evidence.className = 'evidence'
+    article.append(evidence)
+  }
+  return article
+}
 
-const route = routeForPath(window.location.pathname)
-if (route.page === 'review') mountOpenReviewPage(root)
-else if (route.page === 'workspace') mountWorkspacePage(root)
-else if (route.page === 'missed-findings') mountMissedFindingsPage(root)
-else if (route.page === 'dashboard') void load()
-else mountLandingPage(root, route)
+function mountLiveOperatorQueue(container: HTMLElement, adapter: ConfiguredAdapter): () => void {
+  let jobs: readonly ReviewJob[] = []
+  let selectedId: string | undefined
+  let preferredJobId: string | undefined
+  const actionErrors = new Map<string, unknown>()
+  let timer: number | undefined
+  let loading = false
+  let activeLoad: Promise<void> | undefined
+  let activeLoadController: AbortController | undefined
+  let queuedRefresh = false
+  let unmounted = false
+  const LOAD_TIMEOUT_MS = 10000
 
-const style = document.createElement('style'); style.textContent = `:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#e8edf5;background:#0a0e17;font-synthesis:none}*{box-sizing:border-box}body{margin:0;min-width:320px;background:radial-gradient(circle at 80% -10%,#173250 0,transparent 38%),#0a0e17}button{font:inherit;color:inherit}.shell{max-width:1180px;margin:0 auto;padding:58px 28px 80px}.page-header{max-width:760px}.page-header>p:first-child,.state-card>p:first-child,.detail-header>p:first-child{color:#79d7c5;letter-spacing:.16em;font-size:.68rem;font-weight:800;margin:0 0 18px}.page-header h1,.detail-header h1{font-size:clamp(3.1rem,8vw,6.8rem);line-height:.9;letter-spacing:-.07em;margin:0 0 24px}.page-header>p:last-child,.detail-header>p:not(:first-child),.state-card>p:last-child{color:#93a4ba;font-size:1.13rem;line-height:1.6;max-width:650px;margin:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#263449;border:1px solid #263449;border-radius:14px;overflow:hidden;margin:52px 0 64px;max-width:670px}.stat{background:#111a29;padding:20px}.stat strong{display:block;font-size:1.8rem}.stat span,.muted{display:block;color:#8292a8;font-size:.78rem;margin-top:5px}.section-heading{margin-bottom:22px}.section-heading h2{font-size:1.7rem;margin:0 0 8px}.section-heading>p:last-child{color:#8292a8;margin:0;line-height:1.5}.job-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}.job-card{text-align:left;background:#111a29;border:1px solid #263449;border-radius:14px;padding:20px;cursor:pointer}.job-card:hover{border-color:#79d7c5}.job-card>div{font-size:.7rem;color:#79d7c5;text-transform:uppercase;letter-spacing:.08em}.job-card h3{font-size:1.15rem;margin:28px 0 7px}.job-card p,.job-card footer{color:#8292a8;font-size:.78rem}.job-card footer{margin-top:30px}.badge{display:inline-flex;border-radius:999px;padding:5px 9px;font-size:.68rem;font-weight:800;text-transform:uppercase}.status-completed,.status-recovering,.validation-passed,.validated{color:#78e2b4;background:#12362d}.status-running,.status-retrying,.validation-pending{color:#f6cd74;background:#3b301b}.status-queued{color:#91b8ff;background:#182c50}.status-failed,.status-cancelled,.validation-failed{color:#ff9b9b;background:#482424}.panel{background:#111a29;border:1px solid #263449;border-radius:14px;padding:25px;margin-top:20px}.job-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.metric span{display:block;color:#8292a8;text-transform:uppercase;font-size:.65rem}.metric strong{display:block;margin-top:8px;font-size:1rem}.finding-list,.log-list{display:grid;gap:10px}.finding{border:1px solid #2a3a50;border-radius:10px;padding:16px}.finding-header{display:flex;justify-content:space-between;gap:12px}.finding h3{font-size:1rem;margin:0;line-height:1.45}.finding-tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}.severity-critical,.severity-high{color:#ff9b9b;background:#482424}.severity-medium{color:#f6cd74;background:#3b301b}.severity-low{color:#8fd3ff;background:#183650}.severity-info{color:#b6c2d1;background:#273346}.confidence{color:#c7b8ff;background:#30254c}.unvalidated{color:#f6cd74;background:#3b301b}.code-location{color:#79d7c5;font:.76rem ui-monospace,monospace;overflow-wrap:anywhere}.evidence{color:#aab7c9;border-left:2px solid #355272;padding-left:12px}.log-list{font:.78rem ui-monospace,monospace;color:#aab7c9}.log-error{color:#ff9b9b}.log-warn{color:#f6cd74}.panel pre{white-space:pre-wrap;background:#0a0e17;padding:16px;border-radius:8px;color:#b9d9ff}.table-scroll{overflow-x:auto}.panel table{border-collapse:collapse;width:100%;min-width:700px}.panel th{text-align:left;color:#8292a8;font-size:.65rem;text-transform:uppercase}.panel td,.panel th{padding:13px 10px;border-bottom:1px solid #263449}.panel td{font-size:.78rem;color:#bdc9d8}.centered-state{min-height:70vh;display:grid;place-items:center}.state-card{max-width:560px;background:#111a29;border:1px solid #263449;padding:40px;border-radius:16px}.state-card h1{font-size:2.2rem;letter-spacing:-.05em;margin:0 0 14px}.primary-button,.secondary-button{border:0;border-radius:8px;padding:11px 16px;font-weight:800;cursor:pointer;margin:12px 8px 0 0}.primary-button{background:#79d7c5;color:#08151a}.secondary-button{background:#27364b}.back-button{background:none;border:0;color:#79d7c5;padding:0;cursor:pointer;margin-bottom:48px}.open-entry-link{color:#79d7c5;display:inline-block;margin-top:18px}.detail-header{position:relative}.detail-header>.badge{position:absolute;right:0;top:0}@media(max-width:650px){.shell{padding:36px 18px 60px}.stats,.job-summary{grid-template-columns:1fr 1fr}.detail-header>.badge{position:static;margin-top:22px}.finding-header{align-items:flex-start;flex-direction:column}.finding-tags{justify-content:flex-start}}`; document.head.appendChild(style)
+  function button(text: string, onClick: () => void, className = '', errorJobId?: string, disabled = false): HTMLButtonElement {
+    const node = el('button', text)
+    node.type = 'button'
+    node.className = className
+    node.disabled = disabled
+    node.dataset.focusKey = text.toLowerCase().replace(/[^a-z]+/g, '-')
+    node.addEventListener('click', () => {
+      if (node.disabled) return
+      void Promise.resolve().then(onClick).catch((error: unknown) => {
+        if (unmounted) return
+        if (!errorJobId) renderError(error)
+        else if (retainActionError(actionErrors, errorJobId, error, selectedId)) renderError(error)
+      })
+    })
+    return node
+  }
+
+  function actionPanel(job: ReviewJob, refresh: () => Promise<void>): HTMLElement {
+    const panel = el('section')
+    panel.className = 'panel action-panel'
+    const actionError = actionErrors.get(job.job_id)
+    const copy = el(
+      'p',
+      actionError
+        ? `Action failed: ${actionErrorMessage(actionError)}`
+        : job.error
+          ? `${safe(job.error.code)}: ${safe(job.error.message)}`
+          : 'Lifecycle actions are performed through the configured adapter.',
+    )
+    copy.className = 'muted'
+    panel.append(copy)
+    if (adapter.cancelJob && ['queued', 'running', 'retrying', 'recovering'].includes(job.status)) {
+      const requested = Boolean(job.cancellation?.requested)
+      panel.append(
+        button(
+          requested ? 'Cancellation requested' : 'Cancel job',
+          async () => {
+            if (adapter.cancelJob && !requested) {
+              await adapter.cancelJob(job.job_id)
+              clearActionError(actionErrors, job.job_id)
+              await refresh()
+            }
+          },
+          'secondary-button',
+          job.job_id,
+          requested,
+        ),
+      )
+    }
+    if (adapter.retryJob && ['failed', 'cancelled'].includes(job.status)) {
+      panel.append(
+        button(
+          'Retry job',
+          async () => {
+            if (adapter.retryJob) {
+              await adapter.retryJob(job.job_id)
+              clearActionError(actionErrors, job.job_id)
+              await refresh()
+            }
+          },
+          'primary-button',
+          job.job_id,
+        ),
+      )
+    }
+    return panel
+  }
+
+  function detail(job: ReviewJob, refresh: () => Promise<void>): HTMLElement {
+    const wrap = el('div')
+    wrap.className = 'shell detail-view'
+    const back = button('← All jobs', () => {
+      preferredJobId = job.job_id
+      selectedId = undefined
+      render()
+    }, 'back-button')
+    back.dataset.focusKey = 'back'
+    wrap.append(back)
+    const header = el('header')
+    header.className = 'detail-header'
+    const title = el('h1', `Review ${job.job_id}`)
+    title.tabIndex = -1
+    title.dataset.focusKey = 'detail-heading'
+    header.append(
+      el('p', 'REVIEW JOB'),
+      title,
+      el('p', `${safe(job.repository)} · ${job.pull_request ? `pull request #${job.pull_request}` : 'commit review'} · ${shortSha(job.commit_sha)}`),
+      statusBadge(job.status),
+    )
+    wrap.append(header)
+    const summary = el('section')
+    summary.className = 'panel job-summary'
+    ;[
+      ['Mode', job.mode.toUpperCase()],
+      ['Started', time(job.started_at)],
+      ['Updated', time(job.updated_at)],
+      ['Findings', String(job.findings.length)],
+    ].forEach(([label, value]) => {
+      const metric = el('div')
+      metric.className = 'metric'
+      metric.append(el('span', label), el('strong', value))
+      summary.append(metric)
+    })
+    wrap.append(summary, actionPanel(job, refresh))
+    const findings = el('section')
+    findings.className = 'panel'
+    findings.append(
+      heading(
+        'Analysis output',
+        'Findings',
+        job.findings.length
+          ? 'Severity, confidence, and validation remain separate.'
+          : `No findings have been returned for this ${(statusLabels[job.status] ?? job.status).toLowerCase()} job.`,
+      ),
+    )
+    const findingList = el('div')
+    findingList.className = 'finding-list'
+    ;[...job.findings]
+      .sort((a, b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity))
+      .forEach((finding) => findingList.append(findingRow(finding)))
+    findings.append(findingList)
+    wrap.append(findings)
+
+    const logs = el('section')
+    logs.className = 'panel'
+    logs.append(heading('Execution trail', 'Logs', 'Only logs returned by the adapter are displayed.'))
+    const logList = el('div')
+    logList.className = 'log-list'
+    if (!job.logs.length) logList.append(el('p', 'No logs returned.'))
+    job.logs.forEach((log) => {
+      const row = el('p', `[${time(log.timestamp)}] ${log.level.toUpperCase()} ${log.message}`)
+      row.className = `log-${log.level}`
+      logList.append(row)
+    })
+    logs.append(logList)
+    wrap.append(logs)
+
+    const reproduction = el('section')
+    reproduction.className = 'panel'
+    reproduction.append(
+      heading('Reproduction', 'Reproduce this finding', 'Commands are untrusted output from the review service; inspect before running.'),
+    )
+    if (job.reproduction?.status === 'available') {
+      reproduction.append(
+        el(
+          'pre',
+          [
+            job.reproduction.command,
+            job.reproduction.expected && `Expected: ${job.reproduction.expected}`,
+            job.reproduction.observed && `Observed: ${job.reproduction.observed}`,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        ),
+      )
+    } else {
+      reproduction.append(
+        el(
+          'p',
+          job.reproduction?.status === 'failed'
+            ? 'The service could not prepare reproduction steps.'
+            : 'No reproduction steps are available yet.',
+        ),
+      )
+    }
+    wrap.append(reproduction)
+
+    const provenance = el('section')
+    provenance.className = 'panel'
+    provenance.append(heading('Evidence trail', 'Provenance', 'Every signal is tied to a commit, tool, reviewer, and validation result.'))
+    const tableScroll = el('div')
+    tableScroll.className = 'table-scroll'
+    tableScroll.tabIndex = 0
+    tableScroll.dataset.focusKey = 'provenance-scroll'
+    tableScroll.setAttribute('aria-label', 'Scrollable provenance table')
+    const table = el('table')
+    const head = el('tr')
+    ;['Commit', 'Tool', 'Reviewer', 'Timestamp', 'Validation'].forEach((label) => head.append(el('th', label)))
+    const thead = el('thead')
+    thead.append(head)
+    table.append(thead)
+    const body = el('tbody')
+    job.provenance.forEach((item) => {
+      const row = el('tr')
+      row.append(el('td', shortSha(safe(item.commit))), el('td', safe(item.tool)), el('td', safe(item.reviewer)), el('td', time(item.timestamp)))
+      const validation = el('td')
+      validation.append(badge(item.validation, `validation-${item.validation}`))
+      row.append(validation)
+      body.append(row)
+    })
+    table.append(body)
+    tableScroll.append(table)
+    provenance.append(tableScroll)
+    wrap.append(provenance)
+    return wrap
+  }
+
+  function listView(): HTMLElement {
+    const wrap = el('div')
+    wrap.className = 'shell'
+    const header = el('header')
+    header.className = 'page-header'
+    header.append(
+      el('p', 'VERIFORGE / OPERATOR REVIEW QUEUE'),
+      el('h1', 'Live review queue'),
+      el('p', 'Track active and completed review jobs returned by the configured platform adapter.'),
+    )
+    const stats = el('div')
+    stats.className = 'stats'
+    ;[
+      ['Active jobs', String(jobs.filter((job) => ['running', 'queued', 'retrying', 'recovering'].includes(job.status)).length)],
+      ['Total findings', String(jobs.reduce((total, job) => total + job.findings.length, 0))],
+      ['Validated', String(jobs.flatMap((job) => job.findings).filter((finding) => finding.validated).length)],
+    ].forEach(([label, value]) => {
+      const stat = el('div')
+      stat.className = 'stat'
+      stat.append(el('strong', value), el('span', label))
+      stats.append(stat)
+    })
+    wrap.append(header, stats)
+    const section = el('section')
+    section.append(heading('Job lifecycle', 'Review queue', 'Live adapter connected; active jobs refresh automatically.'))
+    const grid = el('div')
+    grid.className = 'job-grid'
+    jobs.forEach((job) => {
+      const card = el('button')
+      card.type = 'button'
+      card.className = 'job-card'
+      card.dataset.jobId = job.job_id
+      card.append(
+        el('div', `${statusLabels[job.status]} · ${job.mode.toUpperCase()}`),
+        el('h3', `Review ${job.job_id}`),
+        el('p', `${safe(job.repository)} · ${job.pull_request ? `PR #${job.pull_request}` : 'commit review'}`),
+        el('footer', `${shortSha(job.commit_sha)} · ${time(job.updated_at)}`),
+      )
+      card.addEventListener('click', () => {
+        selectedId = job.job_id
+        render()
+      })
+      grid.append(card)
+    })
+    section.append(grid)
+    wrap.append(section)
+    return wrap
+  }
+
+  function stateCard(title: string, copy: string, action?: HTMLButtonElement): HTMLElement {
+    const wrap = el('div')
+    wrap.className = 'shell centered-state'
+    const panel = el('section')
+    panel.className = 'state-card'
+    panel.append(el('p', 'DASHBOARD STATUS'), el('h1', title), el('p', copy))
+    if (action) panel.append(action)
+    wrap.append(panel)
+    return wrap
+  }
+
+  function renderLoading(): void {
+    container.replaceChildren(stateCard('Loading review jobs…', 'The configured adapter is requesting the latest lifecycle state.'))
+  }
+
+  function renderError(error: unknown): void {
+    const adapterError = error instanceof AdapterError ? error : undefined
+    const title =
+      adapterError?.code === 'auth_required'
+        ? 'Sign-in required'
+        : adapterError?.code === 'forbidden'
+          ? 'Access denied'
+          : 'Jobs could not be loaded'
+    const copy = adapterError?.message ?? 'The adapter did not return a response. No review data was fabricated.'
+    container.replaceChildren(stateCard(title, copy, button('Try again', () => void load(), 'primary-button')))
+  }
+
+  function render(): void {
+    if (unmounted) return
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+    const focusJobId = active?.dataset.jobId
+    const focusKey = active?.dataset.focusKey
+    const previousTableScroll = container.querySelector<HTMLElement>('.table-scroll')?.scrollLeft
+    const preserveScroll = loading
+    if (selectedId) {
+      const job = jobs.find((item) => item.job_id === selectedId)
+      if (job) {
+        container.replaceChildren(detail(job, load))
+        queueMicrotask(() => {
+          const target = focusKey
+            ? container.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`)
+            : container.querySelector<HTMLElement>('[data-focus-key="detail-heading"]')
+          target?.focus(preserveScroll ? { preventScroll: true } : undefined)
+          restoreHorizontalScroll(previousTableScroll, container.querySelector<HTMLElement>('.table-scroll') ?? undefined)
+        })
+        return
+      }
+    }
+    if (!jobs.length) {
+      container.replaceChildren(
+        stateCard(
+          'Your review queue is clear',
+          'When a review job is submitted through the platform adapter, its lifecycle and evidence will appear here.',
+        ),
+      )
+      return
+    }
+    container.replaceChildren(listView())
+    queueMicrotask(() => {
+      const restoreJobId = focusJobId ?? preferredJobId
+      if (restoreJobId) {
+        Array.from(container.querySelectorAll<HTMLElement>('[data-job-id]'))
+          .find((node) => node.dataset.jobId === restoreJobId)
+          ?.focus(preserveScroll ? { preventScroll: true } : undefined)
+      }
+      preferredJobId = undefined
+    })
+  }
+
+  function load(): Promise<void> {
+    if (unmounted) return Promise.resolve()
+    if (activeLoad) {
+      queuedRefresh = true
+      return activeLoad.then(() => {
+        if (!queuedRefresh || unmounted) return
+        queuedRefresh = false
+        return load()
+      })
+    }
+    activeLoad = (async () => {
+      loading = true
+      const controller = new AbortController()
+      activeLoadController = controller
+      const timeout = window.setTimeout(() => controller.abort(), LOAD_TIMEOUT_MS)
+      if (!jobs.length) renderLoading()
+      try {
+        const loaded = await adapter.listJobs(controller.signal)
+        if (unmounted) return
+        jobs = loaded
+        render()
+        if (adapter.refreshMs && !timer) {
+          timer = window.setInterval(() => void load(), adapter.refreshMs)
+        }
+      } catch (error) {
+        if (!unmounted) renderError(error)
+      } finally {
+        window.clearTimeout(timeout)
+        if (activeLoadController === controller) activeLoadController = undefined
+        loading = false
+        activeLoad = undefined
+      }
+    })()
+    return activeLoad
+  }
+
+  void load()
+
+  return () => {
+    unmounted = true
+    activeLoadController?.abort()
+    activeLoadController = undefined
+    if (timer !== undefined) {
+      window.clearInterval(timer)
+      timer = undefined
+    }
+  }
+}
+
+let activeCleanup: (() => void) | undefined
+
+function navigateTo(targetPath: string): void {
+  if (window.location.pathname !== targetPath || window.location.hash !== '') {
+    window.history.pushState(null, '', targetPath)
+  }
+  mountCurrentRoute()
+  window.scrollTo({ top: 0, behavior: 'auto' })
+}
+
+function mountCurrentRoute(): void {
+  if (activeCleanup) {
+    activeCleanup()
+    activeCleanup = undefined
+  }
+
+  const route = routeForPath(window.location.pathname)
+  if (route.page === 'landing') {
+    activeCleanup = mountLandingPage(root, route, { onNavigate: navigateTo })
+    return
+  }
+
+  activeCleanup = mountAppShell(root, {
+    route,
+    onNavigate: navigateTo,
+    mountContent: (container) => {
+      if (route.page === 'review') {
+        return mountOpenReviewPage(container, { onNavigate: navigateTo })
+      }
+      if (route.page === 'verify') {
+        return mountWorkspacePage(container, { focus: 'verify' })
+      }
+      if (route.page === 'secure') {
+        return mountWorkspacePage(container, { focus: 'secure' })
+      }
+      if (route.page === 'workspace') {
+        return mountWorkspacePage(container, { focus: 'all' })
+      }
+      if (route.page === 'missed-findings') {
+        mountMissedFindingsPage(container)
+        return
+      }
+      if (route.page === 'settings') {
+        return mountSettingsPage(container)
+      }
+      if (route.page === 'dashboard') {
+        const adapter = operatorAdapter()
+        if (adapter.source === 'http') {
+          return mountLiveOperatorQueue(container, adapter)
+        }
+        return mountOpenReviewPage(container, {
+          onNavigate: navigateTo,
+          notice:
+            'No live operator job-list adapter is configured for this deployment. Showing real public PR review & session triage instead of demo fixtures.',
+        })
+      }
+      return undefined
+    },
+  })
+}
+
+installAppShellStyles()
+installBaseLegacyLayoutStyles()
+window.addEventListener('popstate', () => {
+  mountCurrentRoute()
+})
+mountCurrentRoute()
+
+function installBaseLegacyLayoutStyles(): void {
+  if (document.getElementById('vf-base-layout-style')) return
+  const style = document.createElement('style')
+  style.id = 'vf-base-layout-style'
+  style.textContent = `.section-heading{margin-bottom:16px}.section-heading .eyebrow{color:var(--vf-accent-hover,#0f766e);letter-spacing:.08em;font-size:.7rem;font-weight:700;text-transform:uppercase;margin:0 0 4px}.job-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.job-card{text-align:left;border-radius:12px;padding:18px;cursor:pointer}.job-card>div{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700}.job-card h3{font-size:1.05rem;margin:16px 0 6px}.job-card p,.job-card footer{font-size:.8rem;margin:0}.job-card footer{margin-top:16px}.job-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.metric span{display:block;color:var(--vf-text-muted,#64748b);text-transform:uppercase;font-size:.68rem;font-weight:700}.metric strong{display:block;margin-top:6px;font-size:.98rem}.finding-list,.log-list{display:grid;gap:10px}.finding-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.finding h3{margin:0;line-height:1.45}.finding-tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}.log-list{font:.78rem var(--vf-font-mono,ui-monospace,monospace)}.log-error{color:var(--vf-danger-text,#b91c1c)}.log-warn{color:var(--vf-warn-text,#b45309)}.table-scroll{overflow-x:auto}.panel table{border-collapse:collapse;width:100%;min-width:620px}.panel th{text-align:left;font-size:.68rem;text-transform:uppercase}.panel td,.panel th{padding:11px 10px}.panel td{font-size:.82rem}.centered-state{min-height:55vh;display:grid;place-items:center}.state-card{max-width:540px;padding:32px;border-radius:14px}.state-card h1{margin:0 0 10px}.back-button{background:none;border:0;padding:0;cursor:pointer;margin-bottom:24px;font-size:.88rem}.detail-header{position:relative}.detail-header>.badge{position:absolute;right:0;top:0}@media(max-width:650px){.job-summary{grid-template-columns:1fr 1fr}.detail-header>.badge{position:static;margin-top:14px}.finding-header{align-items:flex-start;flex-direction:column}.finding-tags{justify-content:flex-start}}`
+  document.head.appendChild(style)
+}
