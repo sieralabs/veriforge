@@ -1,6 +1,7 @@
 package bugbank
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -261,6 +262,33 @@ func TestLoadProductionDirEmptyMissingAndIsolation(t *testing.T) {
 	}
 	if len(loadSkips) != 7 {
 		t.Fatalf("expected 7 skipped non-production/invalid files, got %d: %+v", len(loadSkips), loadSkips)
+	}
+}
+
+func TestLoadProductionDirAcceptsUTF8BOM(t *testing.T) {
+	prodDir := filepath.Join(t.TempDir(), "production")
+	if err := os.MkdirAll(prodDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	valid := testOnlyGoPathTraversalEntry()
+	raw, err := json.MarshalIndent(valid, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bomPrefixed := append([]byte{0xEF, 0xBB, 0xBF}, raw...)
+	if err := os.WriteFile(filepath.Join(prodDir, "pb-test-go-path-traversal-bom.json"), bomPrefixed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, skips, err := LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	if len(skips) != 0 {
+		t.Fatalf("expected 0 skips for BOM-prefixed valid entry, got %+v", skips)
+	}
+	if len(loaded) != 1 || loaded[0].ID != valid.ID {
+		t.Fatalf("loaded = %+v, want [%s]", loaded, valid.ID)
 	}
 }
 
@@ -1315,6 +1343,12 @@ func TestLoadSeedEntriesFromFSFailsLoudlyOnBrokenSeed(t *testing.T) {
 				"seed/b.json": {Data: validJSON},
 			},
 		},
+		{
+			name: "oversized seed",
+			files: fstest.MapFS{
+				"seed/oversized.json": {Data: bytes.Repeat([]byte(" "), maxEntryFileBytes+1)},
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -1405,7 +1439,11 @@ func TestEmbeddedSeedMarkdownRetrievalMatchesAndRejectsWeakDiffs(t *testing.T) {
 		t.Fatalf("unrelated changelog Markdown diff unexpectedly injected entries: %+v", resChangelog.Entries)
 	}
 	// Log raw cosine similarities against both seeds for reporting honesty.
-	changelogVec := emb.Embed(SplitContentChunksWithKind(changelogDiff, ContentKindDiff)[0])
+	changelogChunks := SplitContentChunksWithKind(changelogDiff, ContentKindDiff)
+	if len(changelogChunks) == 0 {
+		t.Fatalf("SplitContentChunksWithKind returned 0 chunks for changelog diff")
+	}
+	changelogVec := emb.Embed(changelogChunks[0])
 	for _, s := range seeds {
 		sim := CosineSimilarity(changelogVec, emb.Embed(s.EmbeddingText()))
 		t.Logf("weak changelog diff vs %s: similarity=%.4f", s.ID, sim)

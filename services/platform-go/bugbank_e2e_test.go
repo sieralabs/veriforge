@@ -1139,9 +1139,17 @@ internal networks.`
 	}
 
 	mu.Lock()
-	rawMatch := (*rawBodies)[0]
-	sentHints := (*captured)[0].BugBankHints
+	rawLen, capLen := len(*rawBodies), len(*captured)
+	var rawMatch string
+	var sentHints []BugBankHint
+	if rawLen > 0 && capLen > 0 {
+		rawMatch = (*rawBodies)[0]
+		sentHints = (*captured)[0].BugBankHints
+	}
 	mu.Unlock()
+	if rawLen == 0 || capLen == 0 {
+		t.Fatalf("expected captured AI request, got len(rawBodies)=%d len(captured)=%d", rawLen, capLen)
+	}
 	if len(sentHints) != 2 {
 		t.Fatalf("expected 2 injected hints in AI request, got %d: %+v", len(sentHints), sentHints)
 	}

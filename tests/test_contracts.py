@@ -195,7 +195,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(len(seed_files), 2)
         for seed_path in seed_files:
             with self.subTest(seed=seed_path.name):
-                with seed_path.open("r", encoding="utf-8") as handle:
+                with seed_path.open("r", encoding="utf-8-sig") as handle:
                     jsonschema.validate(json.load(handle), schema)
         full = {
             **minimal,

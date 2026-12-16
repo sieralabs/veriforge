@@ -38,6 +38,13 @@ func loadSeedEntriesFromFS(fsys fs.FS, dir string) ([]Entry, error) {
 		if de.IsDir() || !strings.HasSuffix(strings.ToLower(name), ".json") {
 			continue
 		}
+		info, err := de.Info()
+		if err != nil {
+			return nil, fmt.Errorf("stat embedded seed %q: %w", name, err)
+		}
+		if info.Size() > maxEntryFileBytes {
+			return nil, fmt.Errorf("embedded seed %q size %d exceeds %d bytes", name, info.Size(), maxEntryFileBytes)
+		}
 		data, err := fs.ReadFile(fsys, path.Join(dir, name))
 		if err != nil {
 			return nil, fmt.Errorf("read embedded seed %q: %w", name, err)
