@@ -1,3 +1,4 @@
+import { resolveDocsSectionSlug } from './docs-page'
 import { mountHeroBackdrop } from './hero-scene-loader'
 import { observeReveals, prefersReducedMotion } from './motion'
 import {
@@ -71,6 +72,7 @@ export type LandingRoute = Readonly<{
 export type AppRoute =
   | LandingRoute
   | Readonly<{ page: 'pricing' }>
+  | Readonly<{ page: 'docs'; sectionId?: string }>
   | Readonly<{ page: 'dashboard' }>
   | Readonly<{ page: 'review' }>
   | Readonly<{ page: 'verify' }>
@@ -85,7 +87,15 @@ export function routeForPath(pathname: string): AppRoute {
     return { page: 'pricing' }
   }
   if (pathname === '/docs' || pathname === '/docs/') {
-    return { page: 'landing', section: 'docs', notFound: false, pathname }
+    return { page: 'docs' }
+  }
+  if (pathname.startsWith('/docs/')) {
+    const slug = pathname.slice('/docs/'.length)
+    const sectionId = resolveDocsSectionSlug(slug)
+    if (sectionId) {
+      return { page: 'docs', sectionId }
+    }
+    return { page: 'landing', notFound: true, pathname }
   }
   if (pathname === '/dashboard' || pathname === '/dashboard/') return { page: 'dashboard' }
   if (pathname === '/review' || pathname === '/review/') return { page: 'review' }
@@ -1316,6 +1326,9 @@ function buildDocs(onNavigate?: (path: string) => void): HTMLElement {
       onNavigate(path)
     })
   }
+  const fullDocsLink = el('a', 'Read full documentation (/docs) →', 'vf-landing-inline-link')
+  fullDocsLink.href = '/docs'
+  attachInternal(fullDocsLink, '/docs')
   const reviewLink = el('a', 'Open PR review (/review)', 'vf-landing-inline-link')
   reviewLink.href = '/review'
   attachInternal(reviewLink, '/review')
@@ -1329,7 +1342,7 @@ function buildDocs(onNavigate?: (path: string) => void): HTMLElement {
   repoLink.href = GITHUB_REPO_URL
   repoLink.target = '_blank'
   repoLink.rel = 'noopener noreferrer'
-  linksRow.append(reviewLink, workspaceLink, settingsLink, repoLink)
+  linksRow.append(fullDocsLink, reviewLink, workspaceLink, settingsLink, repoLink)
 
   container.append(head, grid, linksRow)
   section.append(container)
@@ -1406,19 +1419,12 @@ export function mountLandingPage(
   }
 
   const header = createPublicHeader({
-    activePath: route.section === 'docs' ? '/docs' : '/',
+    activePath: '/',
     signal: mountSignal,
     onNavigate: options.onNavigate,
     onBrandClick: () => {
       handleInPageSection(undefined, '/')
       return true
-    },
-    onOverrideHref: (href) => {
-      if (href === '/docs') {
-        handleInPageSection('docs', '/docs')
-        return true
-      }
-      return false
     },
   })
   main.append(
