@@ -159,10 +159,12 @@ class FakeSandbox:
             swallow_callback_errors=swallow_callback_errors,
         )
         self.kill_calls = 0
+        self._kill_lock = threading.Lock()
         self._kill_error = kill_error
 
     def kill(self) -> bool:
-        self.kill_calls += 1
+        with self._kill_lock:
+            self.kill_calls += 1
         if self._kill_error is not None:
             raise self._kill_error
         return True
@@ -834,6 +836,147 @@ class E2BSandboxBrokerTests(unittest.TestCase):
         self.assertFalse(data["timed_out"])
         self.assertTrue(data["truncated"])
         self.assertEqual(data["stdout"], "B" * 2048)
+        self.assertEqual(self.factory.sandboxes[0].kill_calls, 1)
+
+    def test_split_multibyte_utf8_bytes_across_stream_chunks(self) -> None:
+        # Directly verify _CappedStreamBuffer handles 3-byte (€) and 4-byte (🚀) UTF-8 split across chunks.
+        euro = "€".encode("utf-8")  # 3 bytes: b"\xe2\x82\xac"
+        rocket = "🚀".encode("utf-8")  # 4 bytes: b"\xf0\x9f\x9a\x80"
+        buf = runner._CappedStreamBuffer(16)
+        self.assertEqual(buf.append(euro[:2]), 2)
+        self.assertEqual(buf.append(euro[2:] + rocket[:1]), 2)
+        self.assertEqual(buf.append(rocket[1:3]), 2)
+        self.assertEqual(buf.append(rocket[3:]), 1)
+        received, text, truncated = buf.snapshot()
+        self.assertTrue(received)
+        self.assertFalse(truncated)
+        self.assertEqual(text, "€🚀")
+
+        # Incomplete trailing UTF-8 prefix at EOF emits a single U+FFFD without breaking cap.
+        eof_buf = runner._CappedStreamBuffer(3)
+        eof_buf.append(b"a")
+        eof_buf.append(euro[:2])
+        eof_received, eof_text, eof_truncated = eof_buf.snapshot()
+        self.assertTrue(eof_received)
+        self.assertTrue(eof_truncated)
+        self.assertEqual(eof_text, "a")
+
+        # End-to-end streaming over /v1/run with split bytes chunks on stdout and stderr.
+        self.factory._builder = lambda: FakeSandbox(
+            result=FakeCommandResult(exit_code=0, stdout=None, stderr=None),
+            stream_events=[
+                ("stdout", b"ok:" + euro[:1]),
+                ("stdout", euro[1:2]),
+                ("stdout", euro[2:] + b":" + rocket[:2]),
+                ("stdout", rocket[2:] + b"\n"),
+                ("stderr", rocket[:3]),
+                ("stderr", rocket[3:]),
+            ],
+        )
+        status, data = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "utf8_split.py",
+                "files": [{"path": "utf8_split.py", "content": "print('ok')\n"}],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertFalse(data["truncated"])
+        self.assertEqual(data["stdout"], "ok:€:🚀\n")
+        self.assertEqual(data["stderr"], "🚀")
+        self.assertNotIn("\ufffd", data["stdout"])
+        self.assertNotIn("\ufffd", data["stderr"])
+        self.assertEqual(self.factory.sandboxes[0].kill_calls, 1)
+
+    def test_concurrent_stream_callbacks_and_kill_once_under_lock(self) -> None:
+        # 1. Concurrent appends directly to _CappedStreamBuffer never drop or corrupt lines.
+        buf = runner._CappedStreamBuffer(64 * 1024)
+        barrier = threading.Barrier(4)
+        errors: list[BaseException] = []
+
+        def worker(worker_id: int) -> None:
+            try:
+                barrier.wait(timeout=3.0)
+                for i in range(50):
+                    buf.append(f"w{worker_id}-{i}\n".encode("utf-8"))
+            except BaseException as exc:  # pragma: no cover
+                errors.append(exc)
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=5.0)
+        self.assertEqual(errors, [])
+        received, text, truncated = buf.snapshot()
+        self.assertTrue(received)
+        self.assertFalse(truncated)
+        lines = text.splitlines()
+        self.assertEqual(len(lines), 200)
+        self.assertEqual(len(set(lines)), 200)
+
+        # 2. Concurrent stdout/stderr callbacks hitting the streamed-byte ceiling kill sandbox exactly once.
+        class ConcurrentCommands:
+            def run(
+                self,
+                cmd: str,
+                *,
+                cwd: str | None = None,
+                timeout: float | None = None,
+                envs: dict[str, str] | None = None,
+                on_stdout: Any = None,
+                on_stderr: Any = None,
+                retain_output: bool = True,
+            ) -> FakeCommandResult:
+                cb_barrier = threading.Barrier(2)
+
+                def emit(cb: Any, ch: bytes) -> None:
+                    cb_barrier.wait(timeout=3.0)
+                    for _ in range(10):
+                        try:
+                            cb(ch)
+                        except Exception:
+                            pass
+
+                t_out = threading.Thread(target=emit, args=(on_stdout, b"O" * 512))
+                t_err = threading.Thread(target=emit, args=(on_stderr, b"E" * 512))
+                t_out.start()
+                t_err.start()
+                t_out.join(timeout=5.0)
+                t_err.join(timeout=5.0)
+                return FakeCommandResult(exit_code=0, stdout=None, stderr=None)
+
+        class ConcurrentSandbox:
+            def __init__(self) -> None:
+                self.files = FakeFiles()
+                self.commands = ConcurrentCommands()
+                self.kill_calls = 0
+                self._kill_lock = threading.Lock()
+
+            def kill(self) -> bool:
+                with self._kill_lock:
+                    self.kill_calls += 1
+                return True
+
+        self.srv.max_output_bytes = 2048
+        self.srv.max_streamed_bytes = 4096
+        self.factory._builder = lambda: ConcurrentSandbox()
+        status, data = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "concurrent.py",
+                "files": [{"path": "concurrent.py", "content": "print(1)\n"}],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["exit_code"])
+        self.assertTrue(data["truncated"])
         self.assertEqual(self.factory.sandboxes[0].kill_calls, 1)
 
 

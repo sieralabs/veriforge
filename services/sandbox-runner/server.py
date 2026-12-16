@@ -7,6 +7,7 @@ No user code is ever executed locally or written to the local filesystem.
 
 from __future__ import annotations
 
+import codecs
 import inspect
 import json
 import logging
@@ -78,46 +79,87 @@ class _CappedStreamBuffer:
     def __init__(self, max_bytes: int) -> None:
         self._max_bytes = max(1, int(max_bytes))
         self._buf = bytearray()
+        self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        self._finalized = False
+        self._lock = threading.Lock()
         self.truncated = False
         self.received_any = False
 
-    def append(self, chunk: Any) -> int:
-        """Append chunk up to max_bytes without splitting UTF-8 code points.
-
-        Once truncated, all further chunks on this stream are discarded while
-        still returning their UTF-8 byte length for hard-ceiling accounting.
-        """
-        if chunk is None:
-            return 0
-        if isinstance(chunk, bytes):
-            encoded = chunk.decode("utf-8", errors="replace").encode("utf-8")
-        elif isinstance(chunk, str):
-            encoded = chunk.encode("utf-8", errors="replace")
-        else:
-            encoded = str(chunk).encode("utf-8", errors="replace")
-
-        chunk_len = len(encoded)
-        if chunk_len == 0:
-            return 0
-
-        self.received_any = True
-        if self.truncated:
-            return chunk_len
-
+    def _append_encoded_locked(self, encoded: bytes) -> None:
+        if not encoded or self.truncated:
+            return
         remaining = self._max_bytes - len(self._buf)
-        if chunk_len <= remaining:
+        if len(encoded) <= remaining:
             self._buf.extend(encoded)
-            return chunk_len
-
+            return
         self.truncated = True
         if remaining > 0:
             prefix_text, _ = _truncate_utf8(encoded, remaining)
             if prefix_text:
                 self._buf.extend(prefix_text.encode("utf-8"))
-        return chunk_len
+
+    def _finalize_locked(self) -> None:
+        if self._finalized:
+            return
+        self._finalized = True
+        if not self.truncated:
+            tail = self._decoder.decode(b"", final=True)
+            if tail:
+                self._append_encoded_locked(tail.encode("utf-8", errors="replace"))
+        self._decoder.reset()
+
+    def append(self, chunk: Any) -> int:
+        """Append chunk up to max_bytes without splitting UTF-8 code points.
+
+        Bytes chunks are decoded through a per-stream incremental UTF-8 decoder so
+        multi-byte code points split across chunk boundaries are preserved.
+        Once truncated, all further chunks on this stream are discarded while
+        still returning their byte length for hard-ceiling accounting.
+        """
+        if chunk is None:
+            return 0
+        if isinstance(chunk, (bytes, bytearray, memoryview)):
+            raw = chunk if isinstance(chunk, bytes) else bytes(chunk)
+            raw_len = len(raw)
+            if raw_len == 0:
+                return 0
+            with self._lock:
+                self._finalized = False
+                self.received_any = True
+                if self.truncated:
+                    return raw_len
+                decoded = self._decoder.decode(raw, final=False)
+                if decoded:
+                    self._append_encoded_locked(decoded.encode("utf-8", errors="replace"))
+                return raw_len
+
+        text = chunk if isinstance(chunk, str) else str(chunk)
+        encoded = text.encode("utf-8", errors="replace")
+        chunk_len = len(encoded)
+        if chunk_len == 0:
+            return 0
+
+        with self._lock:
+            self._finalized = False
+            self.received_any = True
+            if self.truncated:
+                return chunk_len
+            pending = self._decoder.decode(b"", final=True)
+            self._decoder.reset()
+            if pending:
+                self._append_encoded_locked(pending.encode("utf-8", errors="replace"))
+            self._append_encoded_locked(encoded)
+            return chunk_len
 
     def text(self) -> str:
-        return bytes(self._buf).decode("utf-8", errors="replace")
+        with self._lock:
+            self._finalize_locked()
+            return bytes(self._buf).decode("utf-8", errors="replace")
+
+    def snapshot(self) -> tuple[bool, str, bool]:
+        with self._lock:
+            self._finalize_locked()
+            return self.received_any, bytes(self._buf).decode("utf-8", errors="replace"), self.truncated
 
 
 def is_secret_like_path(path: str) -> bool:
@@ -400,27 +442,46 @@ def execute_sandbox_run(
     timed_out = False
     stdout_buf = _CappedStreamBuffer(effective_cap)
     stderr_buf = _CappedStreamBuffer(effective_cap)
+    stream_lock = threading.Lock()
     total_streamed_bytes = 0
     output_limit_exceeded = False
     sandbox_killed = False
 
     def _kill_sandbox_once() -> None:
         nonlocal sandbox_killed
-        if sbx is None or sandbox_killed:
-            return
+        with stream_lock:
+            if sbx is None or sandbox_killed:
+                return
+            sandbox_killed = True
         try:
             sbx.kill()
-            sandbox_killed = True
         except Exception:
             LOGGER.debug("ignoring error while killing E2B sandbox")
 
     def _handle_stream_chunk(buf: _CappedStreamBuffer, chunk: Any) -> None:
         nonlocal total_streamed_bytes, output_limit_exceeded
+        with stream_lock:
+            if output_limit_exceeded:
+                should_abort = True
+                already_exceeded = True
+            else:
+                should_abort = False
+                already_exceeded = False
+        if should_abort:
+            if already_exceeded:
+                _kill_sandbox_once()
+            raise _OutputStreamLimitExceeded()
+
         chunk_bytes = buf.append(chunk)
-        total_streamed_bytes += chunk_bytes
-        if total_streamed_bytes > effective_stream_ceiling:
-            already_exceeded = output_limit_exceeded
-            output_limit_exceeded = True
+        with stream_lock:
+            total_streamed_bytes += chunk_bytes
+            if total_streamed_bytes > effective_stream_ceiling:
+                already_exceeded = output_limit_exceeded
+                output_limit_exceeded = True
+                should_abort = True
+            else:
+                should_abort = False
+        if should_abort:
             if already_exceeded:
                 _kill_sandbox_once()
             raise _OutputStreamLimitExceeded()
@@ -464,7 +525,9 @@ def execute_sandbox_run(
         )
         try:
             cmd_result = sbx.commands.run(cmd, **run_kwargs)
-            if output_limit_exceeded:
+            with stream_lock:
+                limit_exceeded = output_limit_exceeded
+            if limit_exceeded:
                 exit_code = None
                 timed_out = False
             else:
@@ -480,7 +543,9 @@ def execute_sandbox_run(
             exit_code = None
             timed_out = False
         except Exception as exc:
-            if output_limit_exceeded:
+            with stream_lock:
+                limit_exceeded = output_limit_exceeded
+            if limit_exceeded:
                 exit_code = None
                 timed_out = False
             elif _is_command_exit_exception(exc, cmd_exit_types):
@@ -501,17 +566,22 @@ def execute_sandbox_run(
         _kill_sandbox_once()
 
     duration_ms = int((time.monotonic() - started) * 1000)
-    if stdout_buf.received_any:
-        stdout_text = stdout_buf.text()
-        stdout_truncated = stdout_buf.truncated
+    stdout_received, stdout_stream_text, stdout_stream_truncated = stdout_buf.snapshot()
+    if stdout_received:
+        stdout_text = stdout_stream_text
+        stdout_truncated = stdout_stream_truncated
     else:
         stdout_text, stdout_truncated = _truncate_utf8(raw_stdout, effective_cap)
 
-    if stderr_buf.received_any:
-        stderr_text = stderr_buf.text()
-        stderr_truncated = stderr_buf.truncated
+    stderr_received, stderr_stream_text, stderr_stream_truncated = stderr_buf.snapshot()
+    if stderr_received:
+        stderr_text = stderr_stream_text
+        stderr_truncated = stderr_stream_truncated
     else:
         stderr_text, stderr_truncated = _truncate_utf8(raw_stderr, effective_cap)
+
+    with stream_lock:
+        limit_exceeded = output_limit_exceeded
 
     return {
         "exit_code": exit_code,
@@ -519,7 +589,7 @@ def execute_sandbox_run(
         "stderr": stderr_text,
         "duration_ms": duration_ms,
         "timed_out": timed_out,
-        "truncated": bool(stdout_truncated or stderr_truncated or output_limit_exceeded),
+        "truncated": bool(stdout_truncated or stderr_truncated or limit_exceeded),
     }
 
 

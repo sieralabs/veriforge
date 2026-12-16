@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applyWrites,
   buildTurnRequest,
+  buildWritePreviewItems,
   captureComposerDraftOnSubmit,
   captureWriteBaselines,
   codingErrorMessage,
@@ -121,10 +122,26 @@ describe('applyWrites and diffLineCounts', () => {
   })
 
   it('computes accurate added and removed line counts', () => {
+    expect(diffLineCounts('', '')).toEqual({ added: 0, removed: 0 })
     expect(diffLineCounts('', 'a\nb')).toEqual({ added: 2, removed: 0 })
     expect(diffLineCounts('a\nb', '')).toEqual({ added: 0, removed: 2 })
     expect(diffLineCounts('a\nb\nc', 'a\nx\ny\nc')).toEqual({ added: 2, removed: 1 })
     expect(diffLineCounts('same\nline', 'same\nline')).toEqual({ added: 0, removed: 0 })
+  })
+
+  it('normalizes a single trailing newline as a line terminator without counting an extra empty line', () => {
+    expect(diffLineCounts('', 'a\n')).toEqual({ added: 1, removed: 0 })
+    expect(diffLineCounts('a\n', '')).toEqual({ added: 0, removed: 1 })
+    expect(diffLineCounts('a', 'a\n')).toEqual({ added: 0, removed: 0 })
+    expect(diffLineCounts('a\n', 'a')).toEqual({ added: 0, removed: 0 })
+    expect(diffLineCounts('a\nb\n', 'a\nb')).toEqual({ added: 0, removed: 0 })
+    expect(diffLineCounts('a\nb\r\n', 'a\nb\n')).toEqual({ added: 0, removed: 0 })
+    expect(diffLineCounts('a\nb\n', 'a\nx\ny\n')).toEqual({ added: 2, removed: 1 })
+    expect(diffLineCounts('a\nb', 'a\nx\ny\n')).toEqual({ added: 2, removed: 1 })
+    expect(diffLineCounts('a\nb\n', 'a\nx\ny')).toEqual({ added: 2, removed: 1 })
+    // A second trailing newline represents an actual trailing blank line.
+    expect(diffLineCounts('a\n', 'a\n\n')).toEqual({ added: 1, removed: 0 })
+    expect(diffLineCounts('', '\n')).toEqual({ added: 1, removed: 0 })
   })
 })
 
@@ -183,17 +200,38 @@ describe('buildTurnRequest, parseTurnJob, parseRunResult, and helpers', () => {
         run: null,
       }),
     ).toThrow()
-    expect(() =>
-      parseTurnJob({
-        job_id: 'code-1',
-        status: 'completed',
-        reply: 'Done',
-        plan: ['Step'],
-        discovered_files: [],
-        files: [{ path: '.env', content: 'SECRET=1', action: 'create' }],
-        run: null,
-      }),
-    ).toThrow()
+    for (const badWritePath of [
+      '.env',
+      '../escape.py',
+      '/etc/passwd',
+      'keys/server.pem',
+      'app/my_secret.py',
+      'src\\main.py',
+    ]) {
+      expect(
+        () =>
+          parseTurnJob({
+            job_id: 'code-1',
+            status: 'completed',
+            reply: 'Done',
+            plan: ['Step'],
+            discovered_files: [],
+            files: [{ path: badWritePath, content: 'x = 1', action: 'create' }],
+            run: null,
+          }),
+        `expected parseTurnJob to reject ${badWritePath}`,
+      ).toThrow()
+    }
+    const padded = parseTurnJob({
+      job_id: 'code-1',
+      status: 'completed',
+      reply: 'Done',
+      plan: ['Step'],
+      discovered_files: [],
+      files: [{ path: '  main.py  ', content: 'print(2)\n', action: 'update' }],
+      run: null,
+    })
+    expect(padded.files).toEqual([{ path: 'main.py', content: 'print(2)\n', action: 'update' }])
     expect(() =>
       parseTurnJob({
         job_id: 'code-1',
@@ -365,6 +403,21 @@ describe('captureWriteBaselines and planWriteApplication (conflict-safe write ap
     }
 
     expect(planWriteApplication(current, [], []).ok).toBe(true)
+  })
+
+  it('looks up baselines in render preview using validated paths rather than raw write.path', () => {
+    const baselineFiles: CodingFile[] = [{ path: 'main.py', content: 'print(1)\nprint(2)\n' }]
+    const writes: CodingFileWrite[] = [{ path: '  main.py  ', content: 'print(1)\nprint(3)\n', action: 'update' }]
+    const previews = buildWritePreviewItems(baselineFiles, writes)
+    expect(previews).toEqual([
+      {
+        path: 'main.py',
+        action: 'update',
+        content: 'print(1)\nprint(3)\n',
+        beforeText: 'print(1)\nprint(2)\n',
+        counts: { added: 1, removed: 1 },
+      },
+    ])
   })
 })
 

@@ -81,6 +81,14 @@ export type LineDiffCounts = Readonly<{
   removed: number
 }>
 
+export type WritePreviewItem = Readonly<{
+  path: string
+  action: CodingFileWrite['action']
+  content: string
+  beforeText: string
+  counts: LineDiffCounts
+}>
+
 export type WriteBaseline = Readonly<{
   path: string
   existed: boolean
@@ -516,7 +524,10 @@ export function resolveComposerDraftAfterTurn(
 
 function splitLinesForDiff(text: string): string[] {
   if (text.length === 0) return []
-  return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  // Treat a single trailing newline as a line terminator rather than an extra empty line.
+  const withoutTrailingTerminator = normalized.endsWith('\n') ? normalized.slice(0, -1) : normalized
+  return withoutTrailingTerminator.split('\n')
 }
 
 /** Count added and removed lines between before and after using an LCS diff with bounded fallback. */
@@ -585,6 +596,27 @@ export function diffLineCounts(before: string, after: string): LineDiffCounts {
     added: midB.length - lcs,
     removed: midA.length - lcs,
   }
+}
+
+/** Build per-write before/after diff previews using validated path lookups against captured baselines. */
+export function buildWritePreviewItems(
+  baselineFiles: readonly CodingFile[],
+  writes: readonly CodingFileWrite[],
+  baselines: readonly WriteBaseline[] = captureWriteBaselines(baselineFiles, writes),
+): WritePreviewItem[] {
+  const baselineMap = new Map(baselines.map((entry) => [entry.path, entry]))
+  return writes.map((write) => {
+    const validPath = validateCodingPath(write.path)
+    const baseline = baselineMap.get(validPath)
+    const beforeText = baseline?.existed ? (baseline.content ?? '') : ''
+    return {
+      path: validPath,
+      action: write.action,
+      content: write.content,
+      beforeText,
+      counts: diffLineCounts(beforeText, write.content),
+    }
+  })
 }
 
 export function buildTurnRequest(
@@ -1375,18 +1407,15 @@ export function mountCodingAgent(container: HTMLElement): void {
       writesBox.append(el('h4', `Proposed writes (${writes.length})`, 'coding-sub-heading'))
 
       const baselines = captureWriteBaselines(baselineFiles, writes)
-      const baselineMap = new Map(baselines.map((entry) => [entry.path, entry]))
+      const previews = buildWritePreviewItems(baselineFiles, writes, baselines)
 
-      for (const write of writes) {
-        const baseline = baselineMap.get(write.path)
-        const beforeText = baseline?.existed ? (baseline.content ?? '') : ''
-        const counts = diffLineCounts(beforeText, write.content)
+      for (const preview of previews) {
         const card = el('article', undefined, 'coding-write-card')
         const top = el('div', undefined, 'coding-write-header')
         top.append(
-          el('span', write.path, 'code-location'),
-          el('span', write.action, `badge coding-action-${write.action}`),
-          el('span', `+${counts.added} / -${counts.removed} lines`, 'muted coding-diff-counts'),
+          el('span', preview.path, 'code-location'),
+          el('span', preview.action, `badge coding-action-${preview.action}`),
+          el('span', `+${preview.counts.added} / -${preview.counts.removed} lines`, 'muted coding-diff-counts'),
         )
         const toggleBtn = el('button', 'Show before/after', 'secondary-button workspace-compact-button') as HTMLButtonElement
         toggleBtn.type = 'button'
@@ -1396,13 +1425,13 @@ export function mountCodingAgent(container: HTMLElement): void {
         compareWrap.hidden = true
         const beforeCol = el('div', undefined, 'coding-compare-col')
         beforeCol.append(
-          el('p', write.action === 'create' ? 'Before (new file)' : 'Before', 'muted coding-compare-label'),
-          el('pre', write.action === 'create' ? '(does not exist yet)' : beforeText, 'coding-pre'),
+          el('p', preview.action === 'create' ? 'Before (new file)' : 'Before', 'muted coding-compare-label'),
+          el('pre', preview.action === 'create' ? '(does not exist yet)' : preview.beforeText, 'coding-pre'),
         )
         const afterCol = el('div', undefined, 'coding-compare-col')
         afterCol.append(
           el('p', 'After (proposed)', 'muted coding-compare-label'),
-          el('pre', write.content, 'coding-pre'),
+          el('pre', preview.content, 'coding-pre'),
         )
         compareWrap.append(beforeCol, afterCol)
 
