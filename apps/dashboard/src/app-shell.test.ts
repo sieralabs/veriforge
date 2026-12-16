@@ -4,6 +4,7 @@ import {
   pageMetaForRoute,
   resolveActiveNavId,
   SHELL_NAV_GROUPS,
+  SHELL_RESOURCE_LINKS,
 } from './app-shell'
 import { routeForPath } from './landing'
 
@@ -65,5 +66,13 @@ describe('app-shell navigation model', () => {
     const settingsMeta = pageMetaForRoute(routeForPath('/settings'))
     expect(settingsMeta.ctaExternal).toBe(true)
     expect(settingsMeta.ctaHref).toBe(GITHUB_APP_INSTALL_URL)
+  })
+
+  it('exposes real Docs and Pricing links in sidebar resources', () => {
+    expect(SHELL_RESOURCE_LINKS.map((l) => l.href)).toEqual(['/docs', '/pricing'])
+    for (const link of SHELL_RESOURCE_LINKS) {
+      const route = routeForPath(link.href)
+      expect(['docs', 'pricing']).toContain(route.page)
+    }
   })
 })

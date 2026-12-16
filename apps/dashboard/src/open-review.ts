@@ -1,3 +1,12 @@
+import { probeServiceHealth } from './health'
+import {
+  computeSessionMetrics,
+  effectiveOnboardingState,
+  loadOnboardingState,
+  markOnboardingMilestone,
+  onboardingCompletionCount,
+  setOnboardingDismissed,
+} from './onboarding'
 import {
   clearSessionReviews,
   loadSessionReviews,
@@ -5,6 +14,7 @@ import {
   upsertSessionReview,
   type SessionReviewEntry,
 } from './session-reviews'
+import { GITHUB_APP_INSTALL_URL, INSTALL_COMMANDS } from './site-config'
 import { showToast } from './toast'
 
 const severityOrder = ['critical', 'high', 'medium', 'low', 'info'] as const
@@ -309,6 +319,26 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   output.hidden = true
   output.setAttribute('aria-live', 'polite')
 
+  // Verifiable Getting Started Checklist (CodeRabbit Quick Start pattern, zero fake states)
+  const onboardingSection = el('section', undefined, 'panel open-onboarding-panel')
+  const onboardingBody = el('div', undefined, 'open-onboarding-body')
+  onboardingSection.append(onboardingBody)
+
+  // Honest Session KPI Strip (strictly derived from this browser session; zero fabricated org analytics)
+  const kpiSection = el('section', undefined, 'panel open-kpi-panel')
+  const kpiHead = el('div', undefined, 'open-kpi-head')
+  kpiHead.append(
+    el('h2', 'Session summary'),
+    el('span', 'This browser session', 'badge status-neutral'),
+  )
+  const kpiGrid = el('div', undefined, 'open-kpi-grid')
+  const kpiNote = el(
+    'p',
+    'Veriforge open access is stateless — counters above reflect only reviews run in this browser session. Historical org-wide analytics and trend charts are not available on the current backend.',
+    'open-kpi-note',
+  )
+  kpiSection.append(kpiHead, kpiGrid, kpiNote)
+
   // Session Triage Queue (real session reviews only, zero fake data)
   const triageSection = el('section', undefined, 'panel open-triage-panel')
   const triageHeader = el('div', undefined, 'open-triage-head')
@@ -321,10 +351,45 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   clearBtn.type = 'button'
   clearBtn.hidden = true
   triageHeader.append(triageTitleWrap, clearBtn)
-  const triageBody = el('div', undefined, 'open-triage-body')
-  triageSection.append(triageHeader, triageBody)
 
-  container.append(header, formCard, output, triageSection)
+  const triageControls = el('div', undefined, 'open-triage-controls')
+  triageControls.hidden = true
+  const triageSearch = el('input', undefined, 'open-triage-search') as HTMLInputElement
+  triageSearch.type = 'search'
+  triageSearch.placeholder = 'Filter by repository or job ID…'
+  triageSearch.setAttribute('aria-label', 'Filter session reviews')
+  const triageFilters = el('div', undefined, 'open-triage-filters')
+  triageFilters.setAttribute('role', 'group')
+  triageFilters.setAttribute('aria-label', 'Filter by review mode')
+  let activeModeFilter: 'all' | OpenReviewMode = 'all'
+  const filterButtons: HTMLButtonElement[] = []
+  for (const [value, label] of [
+    ['all', 'All'],
+    ['review', 'Review'],
+    ['security', 'Security'],
+    ['qa', 'QA'],
+  ] as const) {
+    const btn = el('button', label, 'open-filter-pill') as HTMLButtonElement
+    btn.type = 'button'
+    btn.dataset.mode = value
+    btn.setAttribute('aria-pressed', String(value === 'all'))
+    btn.addEventListener('click', () => {
+      activeModeFilter = value
+      for (const peer of filterButtons) {
+        peer.setAttribute('aria-pressed', String(peer.dataset.mode === value))
+      }
+      renderTriageQueue()
+    })
+    filterButtons.push(btn)
+    triageFilters.append(btn)
+  }
+  triageSearch.addEventListener('input', () => renderTriageQueue(), { signal: mountController.signal })
+  triageControls.append(triageSearch, triageFilters)
+
+  const triageBody = el('div', undefined, 'open-triage-body')
+  triageSection.append(triageHeader, triageControls, triageBody)
+
+  container.append(header, onboardingSection, formCard, output, kpiSection, triageSection)
   root.replaceChildren(container)
 
   let running = false
@@ -336,9 +401,196 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     activeRunController?.abort()
   }
 
+  function renderOnboardingChecklist(): void {
+    const state = effectiveOnboardingState(loadOnboardingState(), sessionEntries)
+    const { done, total } = onboardingCompletionCount(state)
+    onboardingBody.replaceChildren()
+
+    if (state.dismissed) {
+      const collapsed = el('div', undefined, 'open-onboarding-collapsed')
+      collapsed.append(
+        el('span', `Quick Start checklist (${done}/${total} verified)`, 'open-onboarding-collapsed-label'),
+      )
+      const showBtn = el('button', 'Show checklist', 'secondary-button open-onboarding-toggle') as HTMLButtonElement
+      showBtn.type = 'button'
+      showBtn.addEventListener('click', () => {
+        setOnboardingDismissed(false)
+        renderOnboardingChecklist()
+      })
+      collapsed.append(showBtn)
+      onboardingBody.append(collapsed)
+      return
+    }
+
+    const head = el('div', undefined, 'open-onboarding-head')
+    const headLeft = el('div')
+    headLeft.append(
+      el('p', 'QUICK START · VERIFIABLE SETUP', 'open-onboarding-kicker'),
+      el('h2', `Getting started (${done} / ${total} verified)`),
+    )
+    const hideBtn = el('button', 'Hide', 'secondary-button open-onboarding-toggle') as HTMLButtonElement
+    hideBtn.type = 'button'
+    hideBtn.addEventListener('click', () => {
+      setOnboardingDismissed(true)
+      renderOnboardingChecklist()
+    })
+    head.append(headLeft, hideBtn)
+
+    const progressTrack = el('div', undefined, 'open-onboarding-progress')
+    const progressFill = el('div', undefined, 'open-onboarding-progress-fill')
+    progressFill.style.width = `${Math.round((done / total) * 100)}%`
+    progressTrack.append(progressFill)
+
+    const list = el('ul', undefined, 'open-onboarding-list')
+
+    const makeStep = (
+      completed: boolean,
+      title: string,
+      detail: string,
+      actionEl?: HTMLElement,
+    ): HTMLLIElement => {
+      const li = el('li', undefined, `open-onboarding-item${completed ? ' is-done' : ''}`)
+      const check = el('span', completed ? '✓' : '○', 'open-onboarding-check')
+      check.setAttribute('aria-hidden', 'true')
+      const copy = el('div', undefined, 'open-onboarding-copy')
+      copy.append(el('strong', title), el('p', detail))
+      li.append(check, copy)
+      if (actionEl) li.append(actionEl)
+      return li
+    }
+
+    const statusAction = el('a', 'Status', 'secondary-button open-onboarding-action')
+    statusAction.href = '/settings'
+    if (options.onNavigate) {
+      const nav = options.onNavigate
+      statusAction.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        event.preventDefault()
+        nav('/settings')
+      })
+    }
+
+    const reviewAction = el('button', 'Focus PR form', 'secondary-button open-onboarding-action') as HTMLButtonElement
+    reviewAction.type = 'button'
+    reviewAction.addEventListener('click', () => {
+      input.focus()
+    })
+
+    const secAction = el('a', 'Open Secure', 'secondary-button open-onboarding-action')
+    secAction.href = '/secure'
+    if (options.onNavigate) {
+      const nav = options.onNavigate
+      secAction.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        event.preventDefault()
+        nav('/secure')
+      })
+    }
+
+    const setupActions = el('div', undefined, 'open-onboarding-action-group')
+    const copyCliBtn = el('button', 'Copy CLI', 'secondary-button open-onboarding-action') as HTMLButtonElement
+    copyCliBtn.type = 'button'
+    copyCliBtn.addEventListener('click', () => {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(INSTALL_COMMANDS.cliNpx).then(
+          () => {
+            if (mountController.signal.aborted) return
+            markOnboardingMilestone('githubAppOrCliOpened')
+            renderOnboardingChecklist()
+            showToast('Copied CLI review command', 'ok')
+          },
+          () => {
+            if (!mountController.signal.aborted) showToast('Clipboard copy failed', 'error')
+          },
+        )
+      } else {
+        showToast('Clipboard API unavailable', 'error')
+      }
+    })
+    const ghAppBtn = el('a', 'GitHub App ↗', 'secondary-button open-onboarding-action')
+    ghAppBtn.href = GITHUB_APP_INSTALL_URL
+    ghAppBtn.target = '_blank'
+    ghAppBtn.rel = 'noopener noreferrer'
+    ghAppBtn.addEventListener('click', () => {
+      markOnboardingMilestone('githubAppOrCliOpened')
+      renderOnboardingChecklist()
+    })
+    setupActions.append(copyCliBtn, ghAppBtn)
+
+    list.append(
+      makeStep(
+        state.edgeVerified,
+        'Confirm live edge reachability',
+        'Verified automatically when GET /healthz returns 200 OK.',
+        statusAction,
+      ),
+      makeStep(
+        state.reviewCompleted,
+        'Complete a citation-verified PR or diff review',
+        'Checked automatically once a /v1/open/reviews job reaches status completed.',
+        reviewAction,
+      ),
+      makeStep(
+        state.securityOrSandboxRun,
+        'Run a security audit or E2B sandbox execution',
+        'Checked automatically after an OSV/runtime scan in /secure or a sandbox run in /workspace.',
+        secAction,
+      ),
+      makeStep(
+        state.githubAppOrCliOpened,
+        'Open GitHub App install or copy the CLI command',
+        'Tracks only link click or copy in this browser — GitHub App installation state lives on GitHub.',
+        setupActions,
+      ),
+    )
+
+    onboardingBody.append(head, progressTrack, list)
+  }
+
+  function renderSessionKpis(): void {
+    const metrics = computeSessionMetrics(sessionEntries)
+    kpiGrid.replaceChildren()
+    const tiles: ReadonlyArray<{ label: string; value: string; hint: string }> = [
+      {
+        label: 'Session reviews',
+        value: String(metrics.totalReviews),
+        hint: `${metrics.completedReviews} completed`,
+      },
+      {
+        label: 'Findings surfaced',
+        value: String(metrics.totalFindings),
+        hint: 'Across session jobs',
+      },
+      {
+        label: 'High / Critical',
+        value: String(metrics.highCriticalFindings),
+        hint: 'Prioritized severity',
+      },
+      {
+        label: 'Verified citations',
+        value: String(metrics.verifiedCitations),
+        hint: 'Line-grounded quotes',
+      },
+    ]
+    for (const tile of tiles) {
+      const card = el('div', undefined, 'open-kpi-tile')
+      card.append(
+        el('span', tile.label, 'open-kpi-label'),
+        el('strong', tile.value, 'open-kpi-value'),
+        el('span', tile.hint, 'open-kpi-hint'),
+      )
+      kpiGrid.append(card)
+    }
+  }
+
   function recordSessionResult(result: OpenReviewResult, kind: 'pr' | 'diff', runEpoch: number): void {
     if (runEpoch !== historyClearEpoch) return
     sessionEntries = upsertSessionReview(sessionReviewFromOpenResult(result, kind))
+    if (result.status === 'completed') {
+      markOnboardingMilestone('reviewCompleted')
+    }
+    renderOnboardingChecklist()
+    renderSessionKpis()
     renderTriageQueue()
   }
 
@@ -361,6 +613,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   function renderTriageQueue(): void {
     triageBody.replaceChildren()
     clearBtn.hidden = sessionEntries.length === 0
+    triageControls.hidden = sessionEntries.length === 0
     if (!sessionEntries.length) {
       const empty = el('div', undefined, 'vf-empty-state')
       empty.append(
@@ -391,8 +644,26 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       return
     }
 
+    const query = triageSearch.value.trim().toLowerCase()
+    const filtered = sessionEntries.filter((entry) => {
+      if (activeModeFilter !== 'all' && entry.mode !== activeModeFilter) return false
+      if (!query) return true
+      const haystack = `${entry.repository} ${entry.pull_request ?? ''} ${entry.job_id} ${entry.status}`.toLowerCase()
+      return haystack.includes(query)
+    })
+
+    if (!filtered.length) {
+      const noMatch = el('div', undefined, 'vf-empty-state')
+      noMatch.append(
+        el('h3', 'No matching session reviews'),
+        el('p', 'Clear the search box or switch the mode filter to see all reviews submitted in this browser session.'),
+      )
+      triageBody.append(noMatch)
+      return
+    }
+
     const list = el('div', undefined, 'open-triage-list')
-    for (const entry of sessionEntries) {
+    for (const entry of filtered) {
       const row = el('button', undefined, 'open-triage-card') as HTMLButtonElement
       row.type = 'button'
       const top = el('div', undefined, 'open-triage-card-top')
@@ -492,6 +763,8 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     historyClearEpoch += 1
     clearSessionReviews()
     sessionEntries = []
+    renderOnboardingChecklist()
+    renderSessionKpis()
     renderTriageQueue()
     showToast('Session review history cleared', 'neutral')
   })
@@ -553,7 +826,23 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     })()
   })
 
+  renderOnboardingChecklist()
+  renderSessionKpis()
   renderTriageQueue()
+
+  if (typeof fetch === 'function') {
+    void probeServiceHealth(fetch, mountController.signal)
+      .then((state) => {
+        if (mountController.signal.aborted) return
+        if (state.kind === 'ok') {
+          markOnboardingMilestone('edgeVerified')
+          renderOnboardingChecklist()
+        }
+      })
+      .catch(() => {
+        // Ignore transient probe failures.
+      })
+  }
 
   return () => {
     mountController.abort()

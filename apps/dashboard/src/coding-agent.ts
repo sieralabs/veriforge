@@ -1,3 +1,5 @@
+import { markOnboardingMilestone } from './onboarding'
+
 export const MAX_CODING_FILES = 50
 export const MAX_CODING_FILE_CHARS = 100_000
 export const MAX_CODING_TOTAL_CHARS = 400_000
@@ -1045,7 +1047,9 @@ async function postSandboxRun(
   if (!response.ok) {
     throw new Error(codingErrorMessage(response.status, payload, response.headers.get('Retry-After')))
   }
-  return parseRunResult(payload)
+  const runResult = parseRunResult(payload)
+  markOnboardingMilestone('securityOrSandboxRun')
+  return runResult
 }
 
 export type CodingAgentBridge = Readonly<{

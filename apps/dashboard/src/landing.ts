@@ -11,7 +11,7 @@ import {
   type OpenReviewStatus,
 } from './open-review'
 import { createPublicFooter, createPublicHeader } from './public-chrome'
-import { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './site-config'
+import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './site-config'
 import { showToast } from './toast'
 
 export { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS }
@@ -1349,6 +1349,204 @@ function buildDocs(onNavigate?: (path: string) => void): HTMLElement {
   return section
 }
 
+function buildCapabilities(onNavigate?: (path: string) => void): HTMLElement {
+  const section = el('section', undefined, 'vf-landing-section')
+  section.id = 'features'
+  const container = el('div', undefined, 'vf-landing-container')
+  const head = el('div', undefined, 'vf-landing-section-head')
+  head.dataset.reveal = ''
+  head.append(
+    el('p', 'PLATFORM CAPABILITIES', 'vf-landing-eyebrow'),
+    el('h2', 'Four verification surfaces, one auditable backend'),
+    el(
+      'p',
+      'Every surface below runs against live Veriforge services or browser-local scanners — zero placeholder dashboards or simulated responses.',
+    ),
+  )
+
+  const grid = el('div', undefined, 'vf-landing-grid-2')
+  const pillars: ReadonlyArray<{
+    kicker: string
+    title: string
+    metric: string
+    body: string
+    ctaLabel: string
+    href: string
+    external?: boolean
+  }> = [
+    {
+      kicker: 'PR TRIAGE & GITHUB APP',
+      title: 'Public PR reviews & automated comments',
+      metric: '30/hr open · 20/hr GitHub App',
+      body: 'Paste any public GitHub PR URL at /review for immediate triage, or install veriforge-code-review on public or private repositories for idempotent PR comments.',
+      ctaLabel: 'Open PR Review',
+      href: '/review',
+    },
+    {
+      kicker: 'DIFF VERIFICATION',
+      title: 'Citation-verified code & diff review',
+      metric: '50 files · 2M chars · 20 chunks',
+      body: 'Paste raw code or unified diffs in /verify. Findings are deterministically grounded against dispatched lines, with verified/dropped citation counts reported explicitly.',
+      ctaLabel: 'Open Verify Code',
+      href: '/verify',
+    },
+    {
+      kicker: 'SECURITY AUDIT',
+      title: 'Browser-local OSV.dev & 9 runtime rules',
+      metric: '4 ecosystems · 0 source sent',
+      body: 'Scan package.json, go.mod, Cargo.toml, and requirements.txt against live OSV.dev advisories (names/versions only) alongside 9 deterministic runtime security rules.',
+      ctaLabel: 'Open Security Audit',
+      href: '/secure',
+    },
+    {
+      kicker: 'CODING AGENT & E2B SANDBOX',
+      title: 'Multi-file edits & isolated execution',
+      metric: '10s cap · no-internet sandbox',
+      body: 'Iterate on files with the Coding Agent, preview diffs in browser memory, and execute Python (.py) or Node (.js/.mjs) code inside ephemeral no-internet E2B sandboxes.',
+      ctaLabel: 'Open Coding Workspace',
+      href: '/workspace',
+    },
+  ]
+
+  pillars.forEach((pillar, idx) => {
+    const card = el('article', undefined, 'vf-landing-card vf-landing-feature-card')
+    card.dataset.reveal = ''
+    card.style.setProperty('--stagger-index', String(idx))
+    const top = el('div', undefined, 'vf-landing-feature-top')
+    top.append(
+      el('span', pillar.kicker, 'vf-card-kicker'),
+      el('span', pillar.metric, 'vf-landing-feature-metric'),
+    )
+    const link = el('a', `${pillar.ctaLabel} →`, 'vf-landing-inline-link vf-landing-feature-link')
+    link.href = pillar.href
+    if (pillar.external) {
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+    } else if (onNavigate) {
+      link.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        event.preventDefault()
+        onNavigate(pillar.href)
+      })
+    }
+    card.append(top, el('h3', pillar.title), el('p', pillar.body), link)
+    grid.append(card)
+  })
+
+  container.append(head, grid)
+  section.append(container)
+  return section
+}
+
+function buildLandingFaq(onNavigate?: (path: string) => void): HTMLElement {
+  const section = el('section', undefined, 'vf-landing-section')
+  section.id = 'faq'
+  const container = el('div', undefined, 'vf-landing-container')
+  const head = el('div', undefined, 'vf-landing-section-head')
+  head.dataset.reveal = ''
+  head.append(
+    el('p', 'COMMON QUESTIONS', 'vf-landing-eyebrow'),
+    el('h2', 'Straight answers, zero marketing fluff'),
+    el('p', 'Verified details on pricing, citation verification, private repos, and sandbox isolation.'),
+  )
+
+  const items: ReadonlyArray<{ q: string; a: string }> = [
+    {
+      q: 'Is Veriforge free, and do I need an account or API key?',
+      a: 'Yes — open access is $0 today with no account and no API key required (default 30 requests/hour/IP). There is no paid plan or checkout today, and limits may change.',
+    },
+    {
+      q: 'How does deterministic citation verification reduce false positives?',
+      a: 'Every candidate finding quote is checked verbatim against submitted code lines (±5 line drift repair, [REDACTED] wildcard support). Ungrounded quotes are dropped before display and counted openly in coverage.citations_dropped.',
+    },
+    {
+      q: 'Can I use Veriforge on private repositories?',
+      a: 'Yes — install the veriforge-code-review GitHub App on selected private repositories (private reviews omit public links and skip comparator recording), or self-host Veriforge from GitHub with your own model and E2B keys.',
+    },
+    {
+      q: 'What are the real limits and gaps today?',
+      a: 'Reviews cap at 50 files / 2,000,000 chars / 20 chunks; E2B runs Python 3.11 or Node 20 stdlib for up to 10s with no internet; the embedded Bug Bank has 2 Markdown seed entries and uses a 384-dim non-neural hashed n-gram embedder.',
+    },
+  ]
+
+  const grid = el('div', undefined, 'vf-faq-grid')
+  items.forEach((item, index) => {
+    const details = el('details', undefined, 'vf-faq-item')
+    if (index < 2) details.open = true
+    details.append(el('summary', item.q), el('p', item.a, 'vf-faq-answer'))
+    grid.append(details)
+  })
+
+  const moreRow = el('div', undefined, 'vf-landing-doc-links')
+  const docsLink = el('a', 'Read full documentation & honest limitations (/docs) →', 'vf-landing-inline-link')
+  docsLink.href = '/docs#limitations'
+  const pricingLink = el('a', 'Compare access modes & limits (/pricing) →', 'vf-landing-inline-link')
+  pricingLink.href = '/pricing'
+  if (onNavigate) {
+    docsLink.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate('/docs#limitations')
+    })
+    pricingLink.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate('/pricing')
+    })
+  }
+  moreRow.append(docsLink, pricingLink)
+
+  container.append(head, grid, moreRow)
+  section.append(container)
+  return section
+}
+
+function buildFinalCta(onNavigate?: (path: string) => void): HTMLElement {
+  const section = el('section', undefined, 'vf-landing-section')
+  const container = el('div', undefined, 'vf-landing-container')
+  const band = el('div', undefined, 'vf-landing-final-cta')
+  band.dataset.reveal = ''
+
+  const copy = el('div', undefined, 'vf-landing-final-cta-copy')
+  copy.append(
+    el('p', 'START NOW', 'vf-landing-eyebrow'),
+    el('h2', 'Verify your next pull request in 60 seconds'),
+    el(
+      'p',
+      'Run a citation-verified review in the browser, install the GitHub App on your repositories, or call the open CLI directly from your terminal.',
+    ),
+  )
+
+  const actions = el('div', undefined, 'vf-landing-final-cta-actions')
+  const reviewBtn = el('a', 'Review a public PR', 'vf-landing-btn vf-landing-btn-primary')
+  reviewBtn.href = '/review'
+  const ghBtn = el('a', 'Install GitHub App ↗', 'vf-landing-btn vf-landing-btn-secondary')
+  ghBtn.href = GITHUB_APP_INSTALL_URL
+  ghBtn.target = '_blank'
+  ghBtn.rel = 'noopener noreferrer'
+  const docsBtn = el('a', 'Read documentation', 'vf-landing-btn vf-landing-btn-secondary')
+  docsBtn.href = '/docs'
+
+  if (onNavigate) {
+    reviewBtn.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate('/review')
+    })
+    docsBtn.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate('/docs')
+    })
+  }
+
+  actions.append(reviewBtn, ghBtn, docsBtn)
+  band.append(copy, actions)
+  container.append(band)
+  section.append(container)
+  return section
+}
+
 let activePopstateHandler: (() => void) | undefined
 let activeMountController: AbortController | undefined
 
@@ -1431,10 +1629,13 @@ export function mountLandingPage(
     notFoundContainer,
     buildHero(mountSignal, options.onNavigate),
     buildLiveDemo(mountSignal),
+    buildCapabilities(options.onNavigate),
     buildHowItWorks(),
     buildDifferentiators(),
     buildPricing(options.onNavigate),
     buildDocs(options.onNavigate),
+    buildLandingFaq(options.onNavigate),
+    buildFinalCta(options.onNavigate),
   )
   wrapper.append(header, main, createPublicFooter({ signal: mountSignal, onNavigate: options.onNavigate }))
   root.replaceChildren(wrapper)

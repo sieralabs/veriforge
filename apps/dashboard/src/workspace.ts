@@ -11,6 +11,7 @@ import {
   type OpenReviewMode,
   type OpenReviewResult,
 } from './open-review'
+import { markOnboardingMilestone } from './onboarding'
 import { sessionReviewFromOpenResult, upsertSessionReview } from './session-reviews'
 import {
   buildOsvAdvisoryUrl,
@@ -1091,11 +1092,39 @@ export function mountWorkspacePage(
     tabBar.hidden = true
   }
 
-  // Compact Quick-Start Action Cards on unified /workspace hub (100% wired to real Veriforge engines)
+  // Real Security Capability Summary Strip on /secure (zero fake charts or synthetic findings)
+  const securitySummaryStrip = el('div', undefined, 'vf-security-kpi-strip')
+  if (focus === 'secure') {
+    const secTiles: ReadonlyArray<{ value: string; label: string }> = [
+      { value: '9 rules', label: 'Static runtime checks' },
+      { value: '4 ecosystems', label: 'npm · Go · Cargo · PyPI' },
+      { value: '0 source sent', label: 'OSV receives names/versions only' },
+      { value: '200 deps', label: 'Per-scan OSV lookup cap' },
+    ]
+    for (const tile of secTiles) {
+      const box = el('div', undefined, 'vf-security-kpi-tile')
+      box.append(el('strong', tile.value), el('span', tile.label))
+      securitySummaryStrip.append(box)
+    }
+  } else {
+    securitySummaryStrip.hidden = true
+  }
+
+  // Contextual Quick-Start Action Cards across /workspace, /secure, and /verify (100% wired to real engines)
   const quickStartGrid = el('div', undefined, 'vf-quickstart-grid')
   quickStartGrid.setAttribute('aria-label', 'Quick start actions')
-  if (focus === 'all') {
-    for (const card of QUICK_START_CARDS) {
+  const visibleQuickStarts =
+    focus === 'all'
+      ? QUICK_START_CARDS
+      : focus === 'secure'
+        ? QUICK_START_CARDS.filter((c) => c.id === 'security-audit' || c.id === 'dependency-scan')
+        : QUICK_START_CARDS.filter((c) => c.id === 'verify-diff')
+
+  if (visibleQuickStarts.length > 0) {
+    if (focus !== 'all') {
+      quickStartGrid.classList.add('is-focused')
+    }
+    for (const card of visibleQuickStarts) {
       const btn = el('button', undefined, 'vf-quickstart-card') as HTMLButtonElement
       btn.type = 'button'
       btn.dataset.quickStart = card.id
@@ -1227,7 +1256,7 @@ export function mountWorkspacePage(
     })
     main.append(header, tabBar, quickStartGrid, workbenchNotice, codingContainer, grid)
   } else {
-    main.append(header, quickStartGrid, workbenchNotice, grid)
+    main.append(header, securitySummaryStrip, quickStartGrid, workbenchNotice, grid)
   }
   root.replaceChildren(main)
 
@@ -2107,6 +2136,9 @@ export function mountWorkspacePage(
         if (runToken !== activeRunToken || securityController.signal.aborted) return
         if (currentView) {
           currentView.securityState = { kind: 'completed', result: securityResult }
+          if (securityResult.ran) {
+            markOnboardingMilestone('securityOrSandboxRun')
+          }
           renderWorkspaceView(currentView)
         }
       } catch {
@@ -2219,6 +2251,9 @@ export function mountWorkspacePage(
 
         if (currentView && runToken === activeRunToken) {
           upsertSessionReview(sessionReviewFromOpenResult(result as OpenReviewResult, 'diff'))
+          if (result.status === 'completed') {
+            markOnboardingMilestone('reviewCompleted')
+          }
           currentView.reviewState = { kind: 'completed', result }
           renderWorkspaceView(currentView)
         }
