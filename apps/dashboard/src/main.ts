@@ -6,6 +6,10 @@ import './styles/motion.css'
 import './styles/components.css'
 import './styles/shell.css'
 import './styles/landing.css'
+import './styles/open-review.css'
+import './styles/workspace.css'
+import './styles/missed-findings.css'
+import './styles/settings.css'
 
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
 import { installAppShellStyles, mountAppShell } from './app-shell'
@@ -345,12 +349,15 @@ function mountLiveOperatorQueue(container: HTMLElement, adapter: ConfiguredAdapt
       card.type = 'button'
       card.className = 'job-card'
       card.dataset.jobId = job.job_id
-      card.append(
-        el('div', `${statusLabels[job.status]} · ${job.mode.toUpperCase()}`),
-        el('h3', `Review ${job.job_id}`),
-        el('p', `${safe(job.repository)} · ${job.pull_request ? `PR #${job.pull_request}` : 'commit review'}`),
-        el('footer', `${shortSha(job.commit_sha)} · ${time(job.updated_at)}`),
-      )
+      const kicker = el('span', `${statusLabels[job.status]} · ${job.mode.toUpperCase()}`)
+      kicker.className = 'job-card-kicker'
+      const title = el('span', `Review ${job.job_id}`)
+      title.className = 'job-card-title'
+      const repo = el('span', `${safe(job.repository)} · ${job.pull_request ? `PR #${job.pull_request}` : 'commit review'}`)
+      repo.className = 'job-card-repo'
+      const meta = el('span', `${shortSha(job.commit_sha)} · ${time(job.updated_at)}`)
+      meta.className = 'job-card-meta'
+      card.append(kicker, title, repo, meta)
       card.addEventListener('click', () => {
         selectedId = job.job_id
         render()

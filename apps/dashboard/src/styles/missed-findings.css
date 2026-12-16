@@ -1,0 +1,104 @@
+/* Bug Bank & Missed Findings Adjudication (/missed-findings) */
+
+.missed-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.missed-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.missed-field label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.missed-field input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  font-size: 0.84rem;
+}
+
+.missed-field-submit {
+  display: flex;
+  align-items: flex-end;
+}
+
+.missed-field-submit .primary-button {
+  width: 100%;
+  height: 40px;
+}
+
+.missed-form-note {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+  line-height: 1.5;
+}
+
+.missed-form-error {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--status-danger);
+}
+
+.missed-form-error:empty {
+  display: none;
+}
+
+.missed-summary-stats {
+  margin-top: 14px;
+}
+
+.missed-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.missed-actions-bar .secondary-button {
+  min-height: 30px;
+  padding: 5px 11px;
+  font-size: 0.76rem;
+}
+
+.missed-action-note {
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+}
+
+.missed-loading-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.missed-loading-panel h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .missed-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .missed-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
