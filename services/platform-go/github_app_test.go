@@ -557,7 +557,7 @@ index 1111111..2222222 100644
 `
 
 	// Isolate open review recordings and prevent comparator network fetches.
-	recordingsDir := t.TempDir()
+	recordingsDir := recordingsTempDir(t)
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingsDir)
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 2})
 	openReviews := newOpenReviewService(o)
@@ -904,7 +904,7 @@ func TestGitHubAppTerminalFailureEmptyDiffAndBusySemaphore(t *testing.T) {
 	key := generateTestRSAKey(t)
 
 	t.Run("terminal failure posts short failure comment with marker", func(t *testing.T) {
-		recordingsDir := t.TempDir()
+		recordingsDir := recordingsTempDir(t)
 		t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingsDir)
 		o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 		openReviews := newOpenReviewService(o)
@@ -1850,7 +1850,7 @@ func TestGitHubAppSkippedAndNoModelVerdictComments(t *testing.T) {
 	}
 
 	t.Run("end to end skipped worker posts non-clean comment", func(t *testing.T) {
-		recordingsDir := t.TempDir()
+		recordingsDir := recordingsTempDir(t)
 		t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingsDir)
 		o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 		openReviews := newOpenReviewService(o)
@@ -2408,7 +2408,7 @@ func TestGitHubAppPrepTransientRetries(t *testing.T) {
 func TestGitHubAppCanonicalRepositoryIdentity(t *testing.T) {
 	secret := []byte("canon-secret")
 	key := generateTestRSAKey(t)
-	recordingsDir := t.TempDir()
+	recordingsDir := recordingsTempDir(t)
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingsDir)
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	openReviews := newOpenReviewService(o)

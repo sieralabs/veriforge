@@ -13,10 +13,56 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
 )
+
+var (
+	testRecordersMu    sync.Mutex
+	testRecordersByDir = make(map[string][]*openReviewRecorder)
+)
+
+func trackTestRecorder(r *openReviewRecorder) {
+	if r == nil {
+		return
+	}
+	dir := filepath.Clean(r.dir)
+	testRecordersMu.Lock()
+	testRecordersByDir[dir] = append(testRecordersByDir[dir], r)
+	testRecordersMu.Unlock()
+}
+
+func closeTestRecordersUnder(dir string) {
+	clean := filepath.Clean(dir)
+	prefix := clean + string(os.PathSeparator)
+	testRecordersMu.Lock()
+	var toClose []*openReviewRecorder
+	for trackedDir, recorders := range testRecordersByDir {
+		if trackedDir == clean || strings.HasPrefix(trackedDir, prefix) {
+			toClose = append(toClose, recorders...)
+			delete(testRecordersByDir, trackedDir)
+		}
+	}
+	testRecordersMu.Unlock()
+	for _, r := range toClose {
+		r.close()
+	}
+}
+
+func closeAllTestRecorders() {
+	testRecordersMu.Lock()
+	var toClose []*openReviewRecorder
+	for trackedDir, recorders := range testRecordersByDir {
+		toClose = append(toClose, recorders...)
+		delete(testRecordersByDir, trackedDir)
+	}
+	testRecordersMu.Unlock()
+	for _, r := range toClose {
+		r.close()
+	}
+}
 
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "veriforge-open-review-test-recordings-")
@@ -26,38 +72,24 @@ func TestMain(m *testing.M) {
 	if err := os.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", dir); err != nil {
 		panic(err)
 	}
+	setOpenReviewRecorderCreatedHook(trackTestRecorder)
 	code := m.Run()
+	closeAllTestRecorders()
+	setOpenReviewRecorderCreatedHook(nil)
 	_ = os.RemoveAll(dir)
 	os.Exit(code)
 }
 
-// recordingsTempDir is a t.TempDir replacement for the open-review
-// recordings directory. Terminal recordings are written by goroutines
-// (finish listeners, recovery, retries) that can still be in flight when
-// the test ends; t.TempDir's single RemoveAll then fails with "directory
-// not empty" if a write lands mid-removal. Retry removal until the
-// in-flight writers finish instead of failing the test on cleanup.
+// recordingsTempDir returns a t.TempDir for open-review recordings and drains
+// any openReviewRecorder targeting it before t.TempDir removes the directory.
+// Because t.Cleanup runs LIFO, closing recorders before removal prevents
+// in-flight finish-listener, recovery, and retry goroutines from writing into
+// the directory mid-RemoveAll or leaking retry timers across tests.
 func recordingsTempDir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "veriforge-open-review-recordings-")
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
 	t.Cleanup(func() {
-		deadline := time.Now().Add(10 * time.Second)
-		for {
-			err := os.RemoveAll(dir)
-			if err == nil {
-				if _, statErr := os.Stat(dir); os.IsNotExist(statErr) {
-					return
-				}
-			}
-			if time.Now().After(deadline) {
-				t.Errorf("remove recordings dir %s: %v", dir, err)
-				return
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
+		closeTestRecordersUnder(dir)
 	})
 	return dir
 }
@@ -1853,4 +1885,72 @@ func warningCount(warnings []string, warning string) int {
 		}
 	}
 	return count
+}
+
+func TestOpenReviewRecorderCloseDrainsInFlightWritesAndCancelsRetries(t *testing.T) {
+	dir := recordingsTempDir(t)
+	recorder, err := newOpenReviewRecorder(dir, newGitHubOpenClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder.terminalRetryDelay = 10 * time.Second
+
+	writeStarted := make(chan struct{})
+	allowWrite := make(chan struct{})
+	var writesMu sync.Mutex
+	writes := 0
+	recorder.writeRecording = func(path string, record openReviewRecording) error {
+		writesMu.Lock()
+		writes++
+		call := writes
+		writesMu.Unlock()
+		if call == 1 {
+			close(writeStarted)
+			<-allowWrite
+			// Trigger a long-lived retry timer to verify close() cancels it promptly.
+			return errors.New("injected transient write failure")
+		}
+		return writeOpenRecordingAtomic(path, record)
+	}
+
+	job := ReviewJob{
+		JobID:       "open-0123456789abcdef01234585",
+		Repository:  "org/repo",
+		CommitSHA:   "abcdef1",
+		Mode:        "review",
+		admissionID: 1,
+	}
+	result := ReviewResult{JobID: job.JobID, Status: StateCompleted, ModelStatus: "reviewed"}
+
+	go recorder.recordTerminal(job, result)
+	<-writeStarted
+
+	closeDone := make(chan struct{})
+	go func() {
+		recorder.close()
+		close(closeDone)
+	}()
+
+	select {
+	case <-closeDone:
+		t.Fatal("close() returned while an in-flight terminal write was still blocked")
+	case <-time.After(30 * time.Millisecond):
+	}
+
+	close(allowWrite)
+
+	select {
+	case <-closeDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("close() did not return promptly after in-flight write finished and retry timer cancelled")
+	}
+
+	// Late post-close terminal writes must be ignored without touching disk.
+	recorder.recordTerminal(job, result)
+	writesMu.Lock()
+	gotWrites := writes
+	writesMu.Unlock()
+	if gotWrites != 1 {
+		t.Fatalf("writeRecording called %d times after close(); want 1", gotWrites)
+	}
 }
