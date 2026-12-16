@@ -448,13 +448,28 @@ func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState
 // fails instead of completing with partially verified findings.
 func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
 	jobWithHints, bugBankMeta := w.attachBugBankHints(job)
+	if len(jobWithHints.ContextFiles) > 0 {
+		jobWithHints.ContextFiles = maskedReviewContents(jobWithHints.ContextFiles)
+	}
+	if jobWithHints.DiffContext != "" {
+		jobWithHints.DiffContext = maskMultilineCredentials(jobWithHints.DiffContext)
+	}
 	body, err := encodeReviewJobForAI(jobWithHints)
+	if err != nil && (len(jobWithHints.ContextFiles) > 0 || jobWithHints.DiffContext != "") {
+		// Shed optional context_files / diff_context before failing a near-cap review.
+		jobWithHints.ContextFiles = nil
+		jobWithHints.DiffContext = ""
+		body, err = encodeReviewJobForAI(jobWithHints)
+	}
 	if err != nil && len(jobWithHints.BugBankHints) > 0 {
 		// If optional hints would push an otherwise-valid near-cap job past
 		// maxAIForwardedBytes, drop the hints safely rather than failing the
 		// review.
 		bugBankMeta = nil
-		body, err = encodeReviewJobForAI(job)
+		jobFallback := job
+		jobFallback.ContextFiles = nil
+		jobFallback.DiffContext = ""
+		body, err = encodeReviewJobForAI(jobFallback)
 	}
 	if err != nil {
 		return analysisOutcome{}, err
@@ -634,6 +649,9 @@ func cloneReviewJob(job ReviewJob) ReviewJob {
 	}
 	if job.Contents != nil {
 		out.Contents = append([]ReviewContentItem(nil), job.Contents...)
+	}
+	if job.ContextFiles != nil {
+		out.ContextFiles = append([]ReviewContentItem(nil), job.ContextFiles...)
 	}
 	out.BugBankHints = cloneBugBankHints(job.BugBankHints)
 	out.openInput = cloneOpenReviewJobMetadata(job.openInput)

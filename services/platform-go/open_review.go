@@ -15,6 +15,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -68,11 +69,13 @@ var (
 )
 
 type openReviewRequest struct {
-	PullRequestURL    string `json:"pull_request_url,omitempty"`
-	Diff              string `json:"diff,omitempty"`
-	Mode              string `json:"mode,omitempty"`
-	Wait              *bool  `json:"wait,omitempty"`
-	WaitSeconds       *int   `json:"wait_seconds,omitempty"`
+	PullRequestURL    string         `json:"pull_request_url,omitempty"`
+	Diff              string         `json:"diff,omitempty"`
+	ContextFiles      ReviewContents `json:"context_files,omitempty"`
+	FullFiles         ReviewContents `json:"full_files,omitempty"`
+	Mode              string         `json:"mode,omitempty"`
+	Wait              *bool          `json:"wait,omitempty"`
+	WaitSeconds       *int           `json:"wait_seconds,omitempty"`
 	pullRequestURLSet bool
 	diffSet           bool
 }
@@ -185,6 +188,8 @@ type openReviewInput struct {
 	commitSHA      string
 	mode           string
 	contents       []ReviewContentItem
+	contextFiles   []ReviewContentItem
+	diffContext    string
 	files          []string
 	truncated      bool
 	warnings       []string
@@ -1075,33 +1080,243 @@ func diffHash(diff string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func isLockfilePath(p string) bool {
+	base := strings.ToLower(path.Base(strings.TrimSpace(p)))
+	switch base {
+	case "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "cargo.lock", "go.sum", "poetry.lock", "pipfile.lock", "composer.lock", "gemfile.lock":
+		return true
+	}
+	return false
+}
+
+// buildDiffContext extracts a compact summary of hunk headers and removed ("-")
+// lines from parsed unified diff files so the reviewer can detect regressions
+// like dark/light token polarity flips or deleted guards even though postimage
+// contents only contain post-change lines.
+func buildDiffContext(files []diffFile) string {
+	var b strings.Builder
+	runes := 0
+	appendLine := func(line string) bool {
+		lineRunes := utf8.RuneCountInString(line) + 1
+		if runes+lineRunes > maxReviewDiffContextChars {
+			return false
+		}
+		b.WriteString(line)
+		b.WriteByte('\n')
+		runes += lineRunes
+		return true
+	}
+	for _, f := range files {
+		if f.binary {
+			continue
+		}
+		p := f.newPath
+		if f.deleted || p == "" {
+			p = f.oldPath
+		}
+		if !validGitHubFilePath(p) || isLockfilePath(p) {
+			continue
+		}
+		hasRemovals := false
+		for _, h := range f.hunks {
+			for _, line := range h.lines {
+				if strings.HasPrefix(line, "-") {
+					hasRemovals = true
+					break
+				}
+			}
+			if hasRemovals {
+				break
+			}
+		}
+		if !hasRemovals && !f.deleted {
+			continue
+		}
+		header := "=== " + p + " ==="
+		if f.deleted {
+			header = "=== " + p + " (deleted) ==="
+		}
+		if !appendLine(header) {
+			break
+		}
+		for _, h := range f.hunks {
+			hunkRemovals := make([]string, 0)
+			for _, line := range h.lines {
+				if strings.HasPrefix(line, "-") {
+					hunkRemovals = append(hunkRemovals, line)
+				}
+			}
+			if len(hunkRemovals) == 0 {
+				continue
+			}
+			if !appendLine(fmt.Sprintf("@@ +%d @@", h.newStart)) {
+				return b.String()
+			}
+			for _, rem := range hunkRemovals {
+				if !appendLine(rem) {
+					return b.String()
+				}
+			}
+		}
+	}
+	return b.String()
+}
+
+func hasControlRune(s string) bool {
+	for _, r := range s {
+		if r < 32 || (r >= 0x7f && r <= 0x9f) || r == '\u2028' || r == '\u2029' {
+			return true
+		}
+	}
+	return false
+}
+
+func validateReviewContextFiles(items []ReviewContentItem) error {
+	if len(items) > maxReviewContextFiles {
+		return fmt.Errorf("context_files must contain at most %d items", maxReviewContextFiles)
+	}
+	total := 0
+	seen := make(map[string]bool, len(items))
+	for _, item := range items {
+		pathLen := utf8.RuneCountInString(item.Path)
+		if pathLen < 1 || pathLen > maxReviewContentPathChars || hasControlRune(item.Path) || !validGitHubFilePath(item.Path) {
+			return errors.New("context_files path is invalid")
+		}
+		if seen[item.Path] {
+			return errors.New("duplicate context_files path")
+		}
+		seen[item.Path] = true
+		n := utf8.RuneCountInString(item.Content)
+		if n > maxReviewContextFileChars {
+			return fmt.Errorf("context_files content must be at most %d characters", maxReviewContextFileChars)
+		}
+		total += n
+		if total > maxReviewContextTotalChars {
+			return fmt.Errorf("context_files total must be at most %d characters", maxReviewContextTotalChars)
+		}
+	}
+	return nil
+}
+
+func validateOpenFullFiles(items []ReviewContentItem) (map[string]string, error) {
+	if len(items) == 0 {
+		return nil, nil
+	}
+	if len(items) > maxReviewContents {
+		return nil, fmt.Errorf("full_files must contain at most %d items", maxReviewContents)
+	}
+	total := 0
+	byPath := make(map[string]string, len(items))
+	for _, item := range items {
+		pathLen := utf8.RuneCountInString(item.Path)
+		if pathLen < 1 || pathLen > maxReviewContentPathChars || hasControlRune(item.Path) || !validGitHubFilePath(item.Path) {
+			return nil, errors.New("full_files path is invalid")
+		}
+		if _, dup := byPath[item.Path]; dup {
+			return nil, errors.New("duplicate full_files path")
+		}
+		n := utf8.RuneCountInString(item.Content)
+		if n > maxReviewContentChars {
+			return nil, fmt.Errorf("full_files content must be at most %d characters", maxReviewContentChars)
+		}
+		total += n
+		if total > maxChunkedReviewTotalContentChars {
+			return nil, fmt.Errorf("full_files total must be at most %d characters", maxChunkedReviewTotalContentChars)
+		}
+		byPath[item.Path] = item.Content
+	}
+	return byPath, nil
+}
+
+func hashReviewItems(items []ReviewContentItem) string {
+	if len(items) == 0 {
+		return ""
+	}
+	h := sha256.New()
+	for _, item := range items {
+		fmt.Fprintf(h, "%d:%s|%d:%s|", len(item.Path), item.Path, len(item.Content), item.Content)
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 func inputFromDiff(diff, mode string) (openReviewInput, error) {
+	return inputFromDiffWithContext(diff, mode, nil, nil)
+}
+
+func inputFromDiffWithContext(diff, mode string, fullFiles, contextFiles []ReviewContentItem) (openReviewInput, error) {
 	if strings.TrimSpace(diff) == "" {
 		return openReviewInput{}, invalidOpenRequest("diff must not be empty")
 	}
 	if !utf8.ValidString(diff) {
 		return openReviewInput{}, invalidOpenRequest("diff must be valid UTF-8")
 	}
+	if err := validateReviewContextFiles(contextFiles); err != nil {
+		return openReviewInput{}, invalidOpenRequest(err.Error())
+	}
+	fullByPath, err := validateOpenFullFiles(fullFiles)
+	if err != nil {
+		return openReviewInput{}, invalidOpenRequest(err.Error())
+	}
 	files := parseUnifiedDiff(diff)
 	if len(files) == 0 {
 		return openReviewInput{}, invalidOpenRequest("diff must contain at least one unified diff file header")
 	}
 	contents, warnings, truncated := diffContents(files)
+	if len(fullByPath) > 0 {
+		// Upgrade modified diff files to their full postimage when supplied
+		// by the caller so unchanged functions in modified files remain visible
+		// while staying strictly bounded by the chunked review caps.
+		upgraded := make([]ReviewContentItem, len(contents))
+		totalRunes := 0
+		for i, item := range contents {
+			candidate := item.Content
+			if full, ok := fullByPath[item.Path]; ok && strings.TrimSpace(full) != "" {
+				candidate = full
+			}
+			n := utf8.RuneCountInString(candidate)
+			if totalRunes+n > maxChunkedReviewTotalContentChars {
+				candidate = item.Content
+				n = utf8.RuneCountInString(candidate)
+			}
+			upgraded[i] = ReviewContentItem{Path: item.Path, Content: candidate}
+			totalRunes += n
+		}
+		if contentsWithinChunkedCaps(maskedReviewContents(upgraded)) {
+			contents = upgraded
+		}
+	}
 	paths := make([]string, 0, len(contents))
+	reviewedPathSet := make(map[string]bool, len(contents))
 	for _, item := range contents {
 		paths = append(paths, item.Path)
+		reviewedPathSet[item.Path] = true
 	}
+	// Filter out any context_files that duplicate already-reviewed contents paths.
+	filteredContext := make([]ReviewContentItem, 0, len(contextFiles))
+	for _, item := range contextFiles {
+		if !validGitHubFilePath(item.Path) || reviewedPathSet[item.Path] {
+			continue
+		}
+		filteredContext = append(filteredContext, item)
+	}
+	diffCtx := buildDiffContext(files)
 	sum := sha256.Sum256([]byte(diff))
 	commit := "diff-" + hex.EncodeToString(sum[:8])
+	identity := "diff\x00" + hex.EncodeToString(sum[:])
+	if len(fullFiles) > 0 || len(filteredContext) > 0 {
+		identity += "\x00" + hashReviewItems(contents) + "\x00" + hashReviewItems(filteredContext)
+	}
 	return openReviewInput{
-		repository: "external/diff",
-		commitSHA:  commit,
-		mode:       mode,
-		contents:   contents,
-		files:      paths,
-		truncated:  truncated,
-		warnings:   warnings,
-		identity:   "diff\x00" + hex.EncodeToString(sum[:]),
+		repository:   "external/diff",
+		commitSHA:    commit,
+		mode:         mode,
+		contents:     contents,
+		contextFiles: filteredContext,
+		diffContext:  diffCtx,
+		files:        paths,
+		truncated:    truncated,
+		warnings:     warnings,
+		identity:     identity,
 	}, nil
 }
 
@@ -1256,6 +1471,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		commitSHA:      headSHA,
 		mode:           mode,
 		contents:       contents,
+		diffContext:    buildDiffContext(diffFiles),
 		files:          paths,
 		truncated:      truncated,
 		warnings:       warnings,
@@ -1444,11 +1660,13 @@ func decodeOpenReviewRequest(w http.ResponseWriter, r *http.Request) (openReview
 		return request, &http.MaxBytesError{Limit: maxOpenReviewBodyBytes}
 	}
 	var wire struct {
-		PullRequestURL *string `json:"pull_request_url,omitempty"`
-		Diff           *string `json:"diff,omitempty"`
-		Mode           string  `json:"mode,omitempty"`
-		Wait           *bool   `json:"wait,omitempty"`
-		WaitSeconds    *int    `json:"wait_seconds,omitempty"`
+		PullRequestURL *string        `json:"pull_request_url,omitempty"`
+		Diff           *string        `json:"diff,omitempty"`
+		ContextFiles   ReviewContents `json:"context_files,omitempty"`
+		FullFiles      ReviewContents `json:"full_files,omitempty"`
+		Mode           string         `json:"mode,omitempty"`
+		Wait           *bool          `json:"wait,omitempty"`
+		WaitSeconds    *int           `json:"wait_seconds,omitempty"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxOpenReviewBodyBytes))
 	decoder.DisallowUnknownFields()
@@ -1458,6 +1676,8 @@ func decodeOpenReviewRequest(w http.ResponseWriter, r *http.Request) (openReview
 	request.Mode = wire.Mode
 	request.Wait = wire.Wait
 	request.WaitSeconds = wire.WaitSeconds
+	request.ContextFiles = wire.ContextFiles
+	request.FullFiles = wire.FullFiles
 	if wire.PullRequestURL != nil {
 		request.PullRequestURL = *wire.PullRequestURL
 		request.pullRequestURLSet = true
@@ -1491,14 +1711,16 @@ func openJobFor(input openReviewInput) (ReviewJob, string) {
 	sum := sha256.Sum256([]byte(identity))
 	jobID := "open-" + hex.EncodeToString(sum[:12])
 	job := ReviewJob{
-		JobID:       jobID,
-		Repository:  input.repository,
-		PullRequest: input.pullRequest,
-		CommitSHA:   input.commitSHA,
-		Mode:        input.mode,
-		Files:       append([]string(nil), input.files...),
-		Contents:    append([]ReviewContentItem(nil), input.contents...),
-		contentKind: bugbank.ContentKindSource,
+		JobID:        jobID,
+		Repository:   input.repository,
+		PullRequest:  input.pullRequest,
+		CommitSHA:    input.commitSHA,
+		Mode:         input.mode,
+		Files:        append([]string(nil), input.files...),
+		Contents:     append([]ReviewContentItem(nil), input.contents...),
+		ContextFiles: append([]ReviewContentItem(nil), input.contextFiles...),
+		DiffContext:  input.diffContext,
+		contentKind:  bugbank.ContentKindSource,
 	}
 	return job, "open:" + hex.EncodeToString(sum[:])
 }
@@ -1699,6 +1921,25 @@ func openCoverageFor(input openReviewInput, result ReviewResult) *openReviewCove
 		applyCitationCounts(coverage, input, result)
 		return coverage
 	}
+	if result.Status == StateFailed || result.Status == StateCancelled || result.ModelStatus == "failed" || result.ModelStatus == "skipped" {
+		failedCount := 0
+		failedChunks := []int{}
+		if result.Status == StateFailed || result.ModelStatus == "failed" {
+			failedCount = 1
+			failedChunks = []int{0}
+		}
+		coverage := &openReviewCoverage{
+			ChunksTotal:    1,
+			ChunksReviewed: 0,
+			ChunksFailed:   failedCount,
+			FilesTotal:     reviewedFiles,
+			FilesReviewed:  0,
+			Complete:       false,
+			FailedChunks:   failedChunks,
+		}
+		applyCitationCounts(coverage, input, result)
+		return coverage
+	}
 	coverage := &openReviewCoverage{
 		ChunksTotal:    1,
 		ChunksReviewed: 1,
@@ -1872,11 +2113,14 @@ func (s *openReviewService) loadInput(ctx context.Context, request openReviewReq
 		return openReviewInput{}, invalidOpenRequest("diff must not be empty")
 	}
 	if hasDiff {
-		input, err := inputFromDiff(request.Diff, mode)
+		input, err := inputFromDiffWithContext(request.Diff, mode, request.FullFiles, request.ContextFiles)
 		if err != nil {
 			return openReviewInput{}, err
 		}
 		return input, nil
+	}
+	if len(request.FullFiles) > 0 || len(request.ContextFiles) > 0 {
+		return openReviewInput{}, invalidOpenRequest("context_files and full_files are only supported with diff reviews")
 	}
 	pr, err := parseGitHubPullURL(request.PullRequestURL)
 	if err != nil {
