@@ -38,9 +38,13 @@ const (
 	// worker concurrency or running chunked primary+fallback model calls. Give
 	// the post-submission wait loop a bounded 60-minute budget and keep
 	// GitHub API preparation and comment posting separately bounded.
-	defaultGitHubAppReviewTimeout = 60 * time.Minute
-	githubAppPrepTimeout          = 2 * time.Minute
-	githubAppPostTimeout          = 2 * time.Minute
+	defaultGitHubAppReviewTimeout   = 60 * time.Minute
+	githubAppPrepTimeout            = 2 * time.Minute
+	githubAppPostTimeout            = 2 * time.Minute
+	githubAppPrepRetryAttempts      = 3
+	githubAppRetryBaseDelay         = 200 * time.Millisecond
+	githubAppRetryMaxDelay          = 2 * time.Second
+	defaultGitHubAppMaxCommentPages = 50
 
 	githubAppMaxWebhookBodyBytes     = int64(1 << 20)
 	githubAppMaxPrivateKeyBytes      = int64(64 << 10)
@@ -49,7 +53,6 @@ const (
 	githubAppJWTLifetime             = 9 * time.Minute
 	githubAppTokenRefreshMargin      = 5 * time.Minute
 	githubAppMaxTokenCacheEntries    = 1000
-	githubAppMaxCommentPages         = 5
 	githubAppCommentPageSize         = 100
 	githubAppMaxCommentFindings      = 20
 	githubAppMaxCommentTitleRunes    = 240
@@ -80,20 +83,22 @@ type githubAppCachedToken struct {
 }
 
 type githubAppService struct {
-	openReviews   *openReviewService
-	webhookSecret []byte
-	appID         string
-	privateKey    *rsa.PrivateKey
-	apiBase       string
-	apiBaseURL    *url.URL
-	publicBaseURL string
-	client        *http.Client
-	limiter       *ipRateLimiter
-	concurrency   int
-	queueSize     int
-	reviewTimeout time.Duration
-	now           func() time.Time
-	waitForResult func(ctx context.Context, jobID string, timeout time.Duration) ReviewResult
+	openReviews     *openReviewService
+	webhookSecret   []byte
+	appID           string
+	privateKey      *rsa.PrivateKey
+	apiBase         string
+	apiBaseURL      *url.URL
+	publicBaseURL   string
+	client          *http.Client
+	limiter         *ipRateLimiter
+	concurrency     int
+	queueSize       int
+	reviewTimeout   time.Duration
+	maxCommentPages int
+	retryBaseDelay  time.Duration
+	now             func() time.Time
+	waitForResult   func(ctx context.Context, jobID string, timeout time.Duration) ReviewResult
 
 	tokenMu sync.Mutex
 	tokens  map[int64]githubAppCachedToken
@@ -267,20 +272,22 @@ func newGitHubAppService(openReviews *openReviewService, cfg githubAppConfig) *g
 	}
 
 	svc := &githubAppService{
-		openReviews:   openReviews,
-		webhookSecret: secretCopy,
-		appID:         appID,
-		privateKey:    cfg.PrivateKey,
-		apiBase:       validatedBase,
-		apiBaseURL:    parsedBase,
-		publicBaseURL: publicBase,
-		limiter:       newIPRateLimiter(cfg.MaxReviewsPerHour, time.Hour),
-		concurrency:   cfg.Concurrency,
-		queueSize:     cfg.QueueSize,
-		reviewTimeout: cfg.ReviewTimeout,
-		now:           time.Now,
-		tokens:        make(map[int64]githubAppCachedToken),
-		inFlight:      make(map[string]struct{}),
+		openReviews:     openReviews,
+		webhookSecret:   secretCopy,
+		appID:           appID,
+		privateKey:      cfg.PrivateKey,
+		apiBase:         validatedBase,
+		apiBaseURL:      parsedBase,
+		publicBaseURL:   publicBase,
+		limiter:         newIPRateLimiter(cfg.MaxReviewsPerHour, time.Hour),
+		concurrency:     cfg.Concurrency,
+		queueSize:       cfg.QueueSize,
+		reviewTimeout:   cfg.ReviewTimeout,
+		maxCommentPages: defaultGitHubAppMaxCommentPages,
+		retryBaseDelay:  githubAppRetryBaseDelay,
+		now:             time.Now,
+		tokens:          make(map[int64]githubAppCachedToken),
+		inFlight:        make(map[string]struct{}),
 	}
 	if openReviews != nil {
 		svc.waitForResult = openReviews.waitForResult
@@ -289,12 +296,14 @@ func newGitHubAppService(openReviews *openReviewService, cfg githubAppConfig) *g
 	return svc
 }
 
+var errGitHubAppRedirectBlocked = errors.New("github app redirect blocked")
+
 func newGitHubAppHTTPClient(apiBaseURL *url.URL) *http.Client {
 	return &http.Client{
 		Timeout: 30 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
-				return errors.New("github app redirect limit exceeded")
+				return fmt.Errorf("%w: redirect limit exceeded", errGitHubAppRedirectBlocked)
 			}
 			if apiBaseURL != nil && req.URL.User == nil &&
 				strings.EqualFold(req.URL.Scheme, apiBaseURL.Scheme) &&
@@ -308,7 +317,7 @@ func newGitHubAppHTTPClient(apiBaseURL *url.URL) *http.Client {
 				req.Header.Del("Authorization")
 				return nil
 			}
-			return errors.New("github app redirect blocked")
+			return errGitHubAppRedirectBlocked
 		},
 	}
 }
@@ -537,30 +546,19 @@ func (s *githubAppService) installationToken(ctx context.Context, installationID
 		return "", err
 	}
 	endpoint := fmt.Sprintf("%s/app/installations/%d/access_tokens", s.apiBase, installationID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, nil)
+	_, body, _, err := s.doGitHubRequestWithRetry(
+		ctx,
+		func() (*http.Request, error) {
+			return newGitHubAPIRequest(ctx, http.MethodPost, endpoint, "application/vnd.github+json", jwtToken, nil)
+		},
+		githubAppMaxAPIResponseBytes,
+		func(status int) bool {
+			return status == http.StatusCreated || status == http.StatusOK
+		},
+		"installation token",
+	)
 	if err != nil {
-		return "", errors.New("failed to construct access token request")
-	}
-	req.Header.Set("Authorization", "Bearer "+jwtToken)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", githubAppAPIVersion)
-	req.Header.Set("User-Agent", githubAppUserAgent)
-
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return "", errors.New("github installation token request failed")
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, githubAppMaxAPIResponseBytes+1))
-	if err != nil {
-		return "", errors.New("failed to read installation token response")
-	}
-	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("github installation token request returned status %d", resp.StatusCode)
-	}
-	if int64(len(body)) > githubAppMaxAPIResponseBytes {
-		return "", errors.New("installation token response exceeded size limit")
+		return "", err
 	}
 
 	var parsed struct {
@@ -695,7 +693,9 @@ func (s *githubAppService) handlePullRequestEvent(w http.ResponseWriter, payload
 		writeError(w, http.StatusBadRequest, "invalid_pull_request_event", "repository full_name must be owner/repo")
 		return
 	}
-	fullName := owner + "/" + repo
+	// Canonicalize owner/repo to lowercase for job identity, dedupe, markers,
+	// and recording while preserving parsed casing for GitHub API URLs.
+	fullName := canonicalGitHubFullName(owner + "/" + repo)
 
 	prNumber := payload.PullRequest.Number
 	if prNumber < 1 {
@@ -728,7 +728,7 @@ func (s *githubAppService) handlePullRequestEvent(w http.ResponseWriter, payload
 		}
 	}
 
-	inFlightKey := fmt.Sprintf("%s#%d@%s", fullName, prNumber, headSHA)
+	inFlightKey := githubAppInFlightKey(fullName, prNumber, headSHA)
 
 	s.queueMu.Lock()
 	if _, exists := s.inFlight[inFlightKey]; exists {
@@ -800,8 +800,12 @@ func (s *githubAppService) handlePullRequestEvent(w http.ResponseWriter, payload
 	writeJSON(w, http.StatusAccepted, resp)
 }
 
+func canonicalGitHubFullName(fullName string) string {
+	return strings.ToLower(strings.TrimSpace(fullName))
+}
+
 func githubAppInFlightKey(fullName string, prNumber int, headSHA string) string {
-	return fmt.Sprintf("%s#%d@%s", fullName, prNumber, headSHA)
+	return fmt.Sprintf("%s#%d@%s", canonicalGitHubFullName(fullName), prNumber, strings.ToLower(strings.TrimSpace(headSHA)))
 }
 
 func (s *githubAppService) runWorker(req githubAppReviewRequest) {
@@ -861,11 +865,13 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 		return
 	}
 
-	// Check for an existing app-attributed review comment BEFORE submitting so
-	// redeliveries after job archival do not rerun deterministic jobs or mutate
-	// linked results under an already-posted comment.
-	marker := githubAppReviewMarker(req.FullName, req.PullRequest, req.HeadSHA)
-	exists, err := s.hasReviewComment(prepCtx, token, req.Owner, req.Repo, req.PullRequest, marker)
+	// Check for an existing app-attributed success/no-content review comment
+	// BEFORE submitting so redeliveries after job archival do not rerun
+	// deterministic jobs or mutate linked results under an already-posted
+	// comment. Prior failure comments use a separate marker so same-head retries
+	// after terminal failure can still run and post a success comment.
+	successMarker := githubAppReviewMarker(req.FullName, req.PullRequest, req.HeadSHA)
+	exists, err := s.hasReviewComment(prepCtx, token, req.Owner, req.Repo, req.PullRequest, successMarker)
 	if err != nil {
 		log.Printf("github app comment check error repo=%s pr=%d: %s",
 			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
@@ -902,8 +908,8 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 	input, err := inputFromDiff(diff, "review")
 	if err != nil || len(input.contents) == 0 {
 		diffFiles := parseUnifiedDiff(diff)
-		commentBody := formatGitHubAppNoContentComment(marker, req, len(diffFiles) == 0)
-		s.postCommentIfAbsent(req, marker, "", commentBody)
+		commentBody := formatGitHubAppNoContentComment(successMarker, req, len(diffFiles) == 0)
+		s.postCommentIfAbsent(req, "", commentBody, successMarker)
 		return
 	}
 
@@ -970,11 +976,18 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 		admittedInput = refreshed
 	}
 
-	commentBody := formatGitHubAppComment(marker, req, job.JobID, result, admittedInput, s.publicBaseURL)
-	s.postCommentIfAbsent(req, marker, job.JobID, commentBody)
+	if result.Status != StateCompleted {
+		failureMarker := githubAppFailureMarker(req.FullName, req.PullRequest, req.HeadSHA)
+		commentBody := formatGitHubAppComment(failureMarker, req, job.JobID, result, admittedInput, s.publicBaseURL)
+		s.postCommentIfAbsent(req, job.JobID, commentBody, failureMarker, successMarker)
+		return
+	}
+
+	commentBody := formatGitHubAppComment(successMarker, req, job.JobID, result, admittedInput, s.publicBaseURL)
+	s.postCommentIfAbsent(req, job.JobID, commentBody, successMarker)
 }
 
-func (s *githubAppService) postCommentIfAbsent(req githubAppReviewRequest, marker, jobID, commentBody string) {
+func (s *githubAppService) postCommentIfAbsent(req githubAppReviewRequest, jobID, commentBody string, dedupeMarkers ...string) {
 	postCtx, postCancel := context.WithTimeout(context.Background(), githubAppPostTimeout)
 	defer postCancel()
 
@@ -986,7 +999,7 @@ func (s *githubAppService) postCommentIfAbsent(req githubAppReviewRequest, marke
 		return
 	}
 
-	exists, err := s.hasReviewComment(postCtx, postToken, req.Owner, req.Repo, req.PullRequest, marker)
+	exists, err := s.hasReviewComment(postCtx, postToken, req.Owner, req.Repo, req.PullRequest, dedupeMarkers...)
 	if err != nil {
 		log.Printf("github app comment check error repo=%s pr=%d: %s",
 			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
@@ -1005,33 +1018,113 @@ func (s *githubAppService) postCommentIfAbsent(req githubAppReviewRequest, marke
 	}
 }
 
+func newGitHubAPIRequest(ctx context.Context, method, endpoint, accept, bearerToken string, body io.Reader) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+bearerToken)
+	req.Header.Set("Accept", accept)
+	req.Header.Set("X-GitHub-Api-Version", githubAppAPIVersion)
+	req.Header.Set("User-Agent", githubAppUserAgent)
+	return req, nil
+}
+
+func isTransientGitHubHTTPStatus(status int) bool {
+	return status == http.StatusTooManyRequests || status == http.StatusRequestTimeout || (status >= 500 && status <= 599)
+}
+
+func (s *githubAppService) retryDelay(attempt int) time.Duration {
+	if attempt <= 0 {
+		return 0
+	}
+	base := s.retryBaseDelay
+	if base <= 0 {
+		base = githubAppRetryBaseDelay
+	}
+	delay := base << (attempt - 1)
+	if delay > githubAppRetryMaxDelay {
+		return githubAppRetryMaxDelay
+	}
+	return delay
+}
+
+func (s *githubAppService) doGitHubRequestWithRetry(
+	ctx context.Context,
+	buildReq func() (*http.Request, error),
+	maxBytes int64,
+	validStatus func(int) bool,
+	reqLabel string,
+) (int, []byte, http.Header, error) {
+	var lastErr error
+	for attempt := 0; attempt < githubAppPrepRetryAttempts; attempt++ {
+		if attempt > 0 {
+			timer := time.NewTimer(s.retryDelay(attempt))
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return 0, nil, nil, ctx.Err()
+			case <-timer.C:
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return 0, nil, nil, err
+		}
+		req, err := buildReq()
+		if err != nil {
+			return 0, nil, nil, fmt.Errorf("failed to construct %s request", reqLabel)
+		}
+		resp, err := s.client.Do(req)
+		if err != nil {
+			if ctx.Err() != nil {
+				return 0, nil, nil, ctx.Err()
+			}
+			reqErr := fmt.Errorf("github %s request failed", reqLabel)
+			if errors.Is(err, errGitHubAppRedirectBlocked) {
+				return 0, nil, nil, reqErr
+			}
+			lastErr = reqErr
+			continue
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+		resp.Body.Close()
+		if readErr != nil {
+			if ctx.Err() != nil {
+				return 0, nil, nil, ctx.Err()
+			}
+			lastErr = fmt.Errorf("failed to read %s response", reqLabel)
+			continue
+		}
+		if !validStatus(resp.StatusCode) {
+			statusErr := fmt.Errorf("github %s request returned status %d", reqLabel, resp.StatusCode)
+			if isTransientGitHubHTTPStatus(resp.StatusCode) {
+				lastErr = statusErr
+				continue
+			}
+			return resp.StatusCode, nil, nil, statusErr
+		}
+		if int64(len(body)) > maxBytes {
+			return resp.StatusCode, nil, nil, fmt.Errorf("%s response exceeded size limit", reqLabel)
+		}
+		return resp.StatusCode, body, resp.Header, nil
+	}
+	return 0, nil, nil, lastErr
+}
+
 func (s *githubAppService) fetchPullMetadata(ctx context.Context, token, owner, repo string, prNumber int) (githubAppPullMetadata, error) {
 	endpoint := fmt.Sprintf("%s/repos/%s/%s/pulls/%d",
 		s.apiBase, url.PathEscape(owner), url.PathEscape(repo), prNumber)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	_, body, _, err := s.doGitHubRequestWithRetry(
+		ctx,
+		func() (*http.Request, error) {
+			return newGitHubAPIRequest(ctx, http.MethodGet, endpoint, "application/vnd.github+json", token, nil)
+		},
+		githubAppMaxAPIResponseBytes,
+		func(status int) bool { return status == http.StatusOK },
+		"pull metadata",
+	)
 	if err != nil {
-		return githubAppPullMetadata{}, errors.New("failed to construct pull metadata request")
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", githubAppAPIVersion)
-	req.Header.Set("User-Agent", githubAppUserAgent)
-
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return githubAppPullMetadata{}, errors.New("github pull metadata request failed")
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, githubAppMaxAPIResponseBytes+1))
-	if err != nil {
-		return githubAppPullMetadata{}, errors.New("failed to read pull metadata response")
-	}
-	if resp.StatusCode != http.StatusOK {
-		return githubAppPullMetadata{}, fmt.Errorf("github pull metadata request returned status %d", resp.StatusCode)
-	}
-	if int64(len(body)) > githubAppMaxAPIResponseBytes {
-		return githubAppPullMetadata{}, errors.New("pull metadata response exceeded size limit")
+		return githubAppPullMetadata{}, err
 	}
 
 	var parsed struct {
@@ -1060,30 +1153,17 @@ func (s *githubAppService) fetchPullMetadata(ctx context.Context, token, owner, 
 func (s *githubAppService) fetchPullDiff(ctx context.Context, token, owner, repo string, prNumber int) (string, error) {
 	endpoint := fmt.Sprintf("%s/repos/%s/%s/pulls/%d",
 		s.apiBase, url.PathEscape(owner), url.PathEscape(repo), prNumber)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	_, body, _, err := s.doGitHubRequestWithRetry(
+		ctx,
+		func() (*http.Request, error) {
+			return newGitHubAPIRequest(ctx, http.MethodGet, endpoint, "application/vnd.github.diff", token, nil)
+		},
+		maxGitHubDiffBytes,
+		func(status int) bool { return status == http.StatusOK },
+		"pull diff",
+	)
 	if err != nil {
-		return "", errors.New("failed to construct pull diff request")
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/vnd.github.diff")
-	req.Header.Set("X-GitHub-Api-Version", githubAppAPIVersion)
-	req.Header.Set("User-Agent", githubAppUserAgent)
-
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return "", errors.New("github pull diff request failed")
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("github pull diff request returned status %d", resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxGitHubDiffBytes+1))
-	if err != nil {
-		return "", errors.New("failed to read pull diff response")
-	}
-	if int64(len(body)) > maxGitHubDiffBytes {
-		return "", errors.New("pull diff exceeds maximum size")
+		return "", err
 	}
 	if !utf8.Valid(body) {
 		return "", errors.New("pull diff is not valid UTF-8")
@@ -1102,33 +1182,67 @@ func (s *githubAppService) configuredAppID() (int64, bool) {
 	return id, true
 }
 
-func (s *githubAppService) hasReviewComment(ctx context.Context, token, owner, repo string, prNumber int, marker string) (bool, error) {
-	for page := 1; page <= githubAppMaxCommentPages; page++ {
+func parseGitHubLinkLastPage(header string) int {
+	if strings.TrimSpace(header) == "" {
+		return 0
+	}
+	for _, part := range strings.Split(header, ",") {
+		sections := strings.Split(part, ";")
+		if len(sections) < 2 {
+			continue
+		}
+		rawURL := strings.TrimSpace(sections[0])
+		if !strings.HasPrefix(rawURL, "<") || !strings.HasSuffix(rawURL, ">") {
+			continue
+		}
+		isLast := false
+		for _, param := range sections[1:] {
+			p := strings.TrimSpace(param)
+			if p == `rel="last"` || p == "rel=last" {
+				isLast = true
+				break
+			}
+		}
+		if !isLast {
+			continue
+		}
+		u, err := url.Parse(rawURL[1 : len(rawURL)-1])
+		if err != nil {
+			return 0
+		}
+		page, err := strconv.Atoi(u.Query().Get("page"))
+		if err != nil || page < 1 {
+			return 0
+		}
+		return page
+	}
+	return 0
+}
+
+func (s *githubAppService) hasReviewComment(ctx context.Context, token, owner, repo string, prNumber int, markers ...string) (bool, error) {
+	if len(markers) == 0 {
+		return false, nil
+	}
+	maxPages := s.maxCommentPages
+	if maxPages <= 0 {
+		maxPages = defaultGitHubAppMaxCommentPages
+	}
+	wantAppID, hasAppID := s.configuredAppID()
+
+	fetchPage := func(page int) (bool, int, string, error) {
 		endpoint := fmt.Sprintf("%s/repos/%s/%s/issues/%d/comments?per_page=%d&page=%d",
 			s.apiBase, url.PathEscape(owner), url.PathEscape(repo), prNumber, githubAppCommentPageSize, page)
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		_, body, headers, err := s.doGitHubRequestWithRetry(
+			ctx,
+			func() (*http.Request, error) {
+				return newGitHubAPIRequest(ctx, http.MethodGet, endpoint, "application/vnd.github+json", token, nil)
+			},
+			githubAppMaxAPIResponseBytes,
+			func(status int) bool { return status == http.StatusOK },
+			"issue comments",
+		)
 		if err != nil {
-			return false, errors.New("failed to construct issue comments request")
-		}
-		req.Header.Set("Authorization", "Bearer "+token)
-		req.Header.Set("Accept", "application/vnd.github+json")
-		req.Header.Set("X-GitHub-Api-Version", githubAppAPIVersion)
-		req.Header.Set("User-Agent", githubAppUserAgent)
-
-		resp, err := s.client.Do(req)
-		if err != nil {
-			return false, errors.New("github issue comments request failed")
-		}
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body, githubAppMaxAPIResponseBytes+1))
-		resp.Body.Close()
-		if readErr != nil {
-			return false, errors.New("failed to read issue comments response")
-		}
-		if resp.StatusCode != http.StatusOK {
-			return false, fmt.Errorf("github issue comments request returned status %d", resp.StatusCode)
-		}
-		if int64(len(body)) > githubAppMaxAPIResponseBytes {
-			return false, errors.New("issue comments response exceeded size limit")
+			return false, 0, "", err
 		}
 
 		var comments []struct {
@@ -1141,28 +1255,80 @@ func (s *githubAppService) hasReviewComment(ctx context.Context, token, owner, r
 			} `json:"performed_via_github_app"`
 		}
 		if err := json.Unmarshal(body, &comments); err != nil {
-			return false, errors.New("failed to decode issue comments response")
+			return false, 0, "", errors.New("failed to decode issue comments response")
 		}
-		wantAppID, hasAppID := s.configuredAppID()
 		for _, c := range comments {
-			if !strings.Contains(c.Body, marker) {
+			matched := false
+			for _, marker := range markers {
+				if marker != "" && strings.Contains(c.Body, marker) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
 				continue
 			}
 			if hasAppID {
 				// Require comments performed by this GitHub App so third parties cannot spoof the marker.
 				if c.PerformedViaGitHubApp != nil && c.PerformedViaGitHubApp.ID == wantAppID {
-					return true, nil
+					return true, len(comments), headers.Get("Link"), nil
 				}
 				continue
 			}
 			if c.User != nil && strings.EqualFold(c.User.Type, "Bot") {
-				return true, nil
+				return true, len(comments), headers.Get("Link"), nil
 			}
 		}
-		if len(comments) < githubAppCommentPageSize {
+		return false, len(comments), headers.Get("Link"), nil
+	}
+
+	found, count, linkHeader, err := fetchPage(1)
+	if err != nil {
+		return false, err
+	}
+	if found {
+		return true, nil
+	}
+	if count < githubAppCommentPageSize {
+		return false, nil
+	}
+
+	scanned := 1
+	if lastPage := parseGitHubLinkLastPage(linkHeader); lastPage > 1 {
+		// GitHub issue comments ascend by ID; scan newest pages down from rel="last"
+		// so recent review markers on long PR threads are found immediately.
+		for page := lastPage; page >= 2 && scanned < maxPages; page-- {
+			found, _, _, err := fetchPage(page)
+			if err != nil {
+				return false, err
+			}
+			if found {
+				return true, nil
+			}
+			scanned++
+		}
+		if lastPage > maxPages {
+			log.Printf("github app comment scan reached page cap repo=%s pr=%d scanned_pages=%d total_pages=%d",
+				sanitizeForLog(owner+"/"+repo), prNumber, scanned, lastPage)
+		}
+		return false, nil
+	}
+
+	for page := 2; page <= maxPages; page++ {
+		found, count, _, err := fetchPage(page)
+		if err != nil {
+			return false, err
+		}
+		if found {
+			return true, nil
+		}
+		scanned++
+		if count < githubAppCommentPageSize {
 			return false, nil
 		}
 	}
+	log.Printf("github app comment scan reached page cap repo=%s pr=%d scanned_pages=%d",
+		sanitizeForLog(owner+"/"+repo), prNumber, scanned)
 	return false, nil
 }
 
@@ -1178,15 +1344,11 @@ func (s *githubAppService) postIssueComment(ctx context.Context, token, owner, r
 
 	endpoint := fmt.Sprintf("%s/repos/%s/%s/issues/%d/comments",
 		s.apiBase, url.PathEscape(owner), url.PathEscape(repo), prNumber)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	req, err := newGitHubAPIRequest(ctx, http.MethodPost, endpoint, "application/vnd.github+json", token, bytes.NewReader(payload))
 	if err != nil {
 		return errors.New("failed to construct issue comment request")
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-GitHub-Api-Version", githubAppAPIVersion)
-	req.Header.Set("User-Agent", githubAppUserAgent)
 
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -1201,7 +1363,13 @@ func (s *githubAppService) postIssueComment(ctx context.Context, token, owner, r
 }
 
 func githubAppReviewMarker(fullName string, prNumber int, headSHA string) string {
-	return fmt.Sprintf("<!-- veriforge-review:%s#%d@%s -->", fullName, prNumber, headSHA)
+	return fmt.Sprintf("<!-- veriforge-review:%s#%d@%s -->",
+		canonicalGitHubFullName(fullName), prNumber, strings.ToLower(strings.TrimSpace(headSHA)))
+}
+
+func githubAppFailureMarker(fullName string, prNumber int, headSHA string) string {
+	return fmt.Sprintf("<!-- veriforge-review-failed:%s#%d@%s -->",
+		canonicalGitHubFullName(fullName), prNumber, strings.ToLower(strings.TrimSpace(headSHA)))
 }
 
 func formatGitHubAppNoContentComment(marker string, req githubAppReviewRequest, emptyDiff bool) string {

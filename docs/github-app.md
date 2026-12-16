@@ -16,13 +16,13 @@ Unlike the operator-allowlisted `POST /v1/webhooks/github` endpoint (see [docs/g
 
 Every accepted `pull_request` event (`opened`, `reopened`, `synchronize`, `ready_for_review`) enters a bounded worker pool (4 concurrent workers backed by a bounded pending queue of 32; webhook deliveries return `202` when queued and `503` only when the queue is full so GitHub can redeliver) and feeds the exact same pipeline as public open reviews:
 
-1. Verify the pull request's current head SHA via GitHub PR metadata (`GET /repos/{owner}/{repo}/pulls/{number}`, `Accept: application/vnd.github+json`) using the installation token; if the head SHA has already moved beyond the delivered webhook SHA, log sanitized and stop so the newer delivery reviews the new head.
-2. Check for an existing app-attributed review comment marker (`<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->`) across up to 5 pages of issue comments (100 per page) **before** fetching the diff or submitting a job, so redeliveries after job archival do not rerun deterministic jobs or mutate linked results.
+1. Verify the pull request's current head SHA via GitHub PR metadata (`GET /repos/{owner}/{repo}/pulls/{number}`, `Accept: application/vnd.github+json`) using the installation token (with bounded retries up to 3 attempts and short backoff for transient 5xx/408/429/network errors across prep calls); if the head SHA has already moved beyond the delivered webhook SHA, log sanitized and stop so the newer delivery reviews the new head.
+2. Check for an existing app-attributed success/no-content review comment marker (`<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->`, using canonical lowercase `<owner/repo>`) across up to 50 pages of issue comments (100 per page, scanning newest pages down from `Link` `rel="last"` when present and logging honestly if capped) **before** fetching the diff or submitting a job, so redeliveries after job archival do not rerun deterministic jobs or mutate linked results. Terminal failure comments use a separate failure marker (`<!-- veriforge-review-failed:<owner/repo>#<pr>@<headSHA> -->`), so same-head retries after a failure still run and can post a success comment while repeated failures remain idempotent.
 3. Fetch the pull request diff using the installation token (`Accept: application/vnd.github.diff`, capped at 8 MiB, UTF-8 validated) and re-verify the PR head SHA to close any race between metadata and diff fetches.
-4. Reconstruct review input via `inputFromDiff` and assign the deterministic open-PR identity (`pull\x00<owner/repo>\x00<pr>\x00<headSHA>\x00<diffHash>`), so reviews of the same PR head via `/review` and via the GitHub App deduplicate to a single job and recording. If the diff has no reviewable content (deletions only, binary files, or empty excerpts/diff), post one idempotent marker notice comment instead of exiting silently.
+4. Reconstruct review input via `inputFromDiff` and assign the deterministic open-PR identity (`pull\x00<owner/repo>\x00<pr>\x00<headSHA>\x00<diffHash>` with canonical lowercase `<owner/repo>`), so reviews of the same PR head via `/review` and via the GitHub App deduplicate to a single job and recording. If the diff has no reviewable content (deletions only, binary files, or empty excerpts/diff), post one idempotent marker notice comment instead of exiting silently.
 5. Submit through `openReviewService` (`openJobFor`, `validateReviewJob`, `SubmitOwnedDeterministicWithWaitPinSnapshot` under the `open` tenant) and record via `openReviewRecorder.recordSubmission(...)`.
 6. For public repositories, the recording feeds the existing comparator comment fetch (CodeRabbit) -> missed-finding comparison -> adjudication queue (`GET /v1/missed-findings/queue`) -> production bug bank flow unchanged.
-7. Wait for the terminal job state (up to a bounded 60-minute post-submission wait budget, separate from the 2-minute prep and comment-post budgets) and post one idempotent PR issue comment prefixed with `<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->` (re-checking for the marker right before posting). If `model_status` is `skipped`, `failed`, or unavailable with zero findings, the comment explicitly reports that no model verdict was produced rather than claiming `No issues found`.
+7. Wait for the terminal job state (up to a bounded 60-minute post-submission wait budget, separate from the 2-minute prep and comment-post budgets) and post one idempotent PR issue comment prefixed with `<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->` on completion/no-content or `<!-- veriforge-review-failed:<owner/repo>#<pr>@<headSHA> -->` on terminal failure (re-checking right before posting). If `model_status` is `skipped`, `failed`, or unavailable with zero findings, the comment explicitly reports that no model verdict was produced rather than claiming `No issues found`.
 
 ### Private repositories and known limitations
 
@@ -139,7 +139,7 @@ docker compose -f docker-compose.staging.yml -f docker-compose.public.yml up -d 
 
 (If running loopback-only without the public Traefik overlay, omit `-f docker-compose.public.yml`.)
 
-Verify the container health and check that GitHub's initial `ping` delivery under **App Settings -> Advanced -> Recent Deliveries** returned `200 {"status":"pong"}`.
+Verify the container health, then open **App Settings -> Advanced -> Recent Deliveries**, redeliver the initial `ping` webhook (which may have failed before deploy), and confirm it returns `200 {"status":"pong"}`.
 
 ### 4. Smoke test on a repository
 
@@ -153,9 +153,27 @@ Verify the container health and check that GitHub's initial `ping` delivery unde
    - Truncation/coverage notes if the diff was truncated or partial
    - For public repositories, a `[View full review](https://veriforge.sieralabs.com/v1/open/reviews/<job_id>)` link (omitted for private repositories)
 5. Redeliver the same `pull_request` webhook from **Recent Deliveries** and confirm no duplicate comment is posted.
-6. Check that the review flowed into the missed-findings queue (using a configured bearer token with `review_read` scope):
+6. Check that the review flowed into the missed-findings queue (using a configured bearer token with `review_read` scope on the `open` tenant, plus either `job_id` or canonical lowercase `repository` + `pull_request`):
 
 ```bash
-curl -fsS -H "Authorization: Bearer <review-read-token>" \
-  https://veriforge.sieralabs.com/v1/missed-findings/queue
+# By job ID (from the PR comment's /v1/open/reviews/<job_id> link):
+curl -fsS \
+  -H "Authorization: Bearer <review-read-token>" \
+  -H "X-Veriforge-Tenant: open" \
+  "https://veriforge.sieralabs.com/v1/missed-findings/queue?job_id=<open-job-id>"
+
+# Or by canonical lowercase repository and pull request number:
+curl -fsS \
+  -H "Authorization: Bearer <review-read-token>" \
+  -H "X-Veriforge-Tenant: open" \
+  "https://veriforge.sieralabs.com/v1/missed-findings/queue?repository=<owner/repo>&pull_request=<pr-number>"
 ```
+
+### 5. Operator redelivery procedure (`503` busy / `429` rate-limited)
+
+When traffic spikes or an installation hits its hourly cap, Veriforge returns `503 github_app_busy` (pending queue full; quota charge refunded) or `429 rate_limit_exceeded` (with a `Retry-After` header in seconds) so GitHub marks the delivery as failed and keeps it redeliverable:
+
+1. Open **GitHub App Settings -> Advanced -> Recent Deliveries** and inspect failed `pull_request` deliveries (`503` or `429`).
+2. For `503 github_app_busy`, wait for active reviews to drain (check `platform` container logs) and click **Redeliver** on the latest `pull_request` delivery for each affected PR.
+3. For `429 rate_limit_exceeded`, wait at least the `Retry-After` seconds reported in the delivery response before clicking **Redeliver** (or raise `VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR` and redeploy `platform` if sustained legitimate volume requires a higher cap).
+4. If newer commits were pushed before redelivery, redeliver only the latest `pull_request` delivery per PR; any redelivered stale-SHA webhook is skipped automatically once Veriforge checks current PR metadata. If a review previously failed terminally and posted `<!-- veriforge-review-failed:... -->`, redelivering the same head SHA reruns the review and posts the success comment once completed.
