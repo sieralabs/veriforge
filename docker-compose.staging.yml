@@ -69,6 +69,13 @@ services:
       # a higher value can trust client-supplied forwarding entries.
       VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-1}"
       VERIFORGE_CODING_SANDBOX_SOCKET: "/run/veriforge-sandbox/runner.sock"
+      # Installable GitHub App webhook (stateless HMAC + installation token).
+      # Empty defaults keep staging bootable unconfigured (returns 503).
+      VERIFORGE_GITHUB_APP_ID: "${VERIFORGE_GITHUB_APP_ID:-}"
+      VERIFORGE_GITHUB_APP_WEBHOOK_SECRET: "${VERIFORGE_GITHUB_APP_WEBHOOK_SECRET:-}"
+      VERIFORGE_GITHUB_APP_PRIVATE_KEY_B64: "${VERIFORGE_GITHUB_APP_PRIVATE_KEY_B64:-}"
+      VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR: "${VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR:-20}"
+      VERIFORGE_PUBLIC_BASE_URL: "${VERIFORGE_PUBLIC_BASE_URL:-https://veriforge.sieralabs.com}"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
       - sandbox_sock:/run/veriforge-sandbox

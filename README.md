@@ -63,6 +63,10 @@ source text — all behind versioned JSON contracts.
   bind to a configured tenant/repository identity, and use the event plus a
   SHA-256 body digest for replay semantics. See
   [docs/github-webhooks.md](docs/github-webhooks.md).
+- **Installable GitHub App for automatic PR comments.** External repositories
+  can install the Veriforge GitHub App (`POST /v1/webhooks/github-app`) to get
+  automated PR head review comments routed through the open-review recording
+  pipeline. See [docs/github-app.md](docs/github-app.md).
 - **Offers one-link open public PR review.** `/review` accepts a pasted public
   GitHub pull request URL without accounts, signup, or API keys. Agents can
   call `POST /v1/open/reviews` with the same URL or a unified diff. Abuse

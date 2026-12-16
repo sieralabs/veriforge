@@ -1,5 +1,7 @@
 # GitHub webhook integration
 
+> For external repositories that want automatic pull request review comments without maintaining a repository allowlist, see the installable GitHub App flow in [docs/github-app.md](github-app.md) (`POST /v1/webhooks/github-app`).
+
 `POST /v1/webhooks/github` accepts native GitHub deliveries directly. It reads at most 1 MiB and verifies `X-Hub-Signature-256` with constant-time HMAC-SHA256 over the exact raw request body, as GitHub documents. `X-GitHub-Delivery` and `X-GitHub-Event` are required routing metadata, but native mode does not treat them as signed freshness, authenticity, or replay identity. Native idempotency is scoped to the authenticated body digest and event, so changing the unsigned delivery ID cannot bypass replay protection or consume another tenant quota slot. Production admission uses the same configured tenant quota reservation as authenticated submissions; it does not create an unbounded webhook queue.
 
 The public environment path defaults to native GitHub verification. Set `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS=true` only when a trusted relay signs the private envelope over body, timestamp, delivery, and event; only that mode accepts `X-Veriforge-Timestamp`. `VERIFORGE_GITHUB_WEBHOOK_MAX_SKEW` configures the relay replay window (default `5m`, bounded to `24h`; invalid or oversized values use the safe default). Native mode does not require or invent the timestamp header.
