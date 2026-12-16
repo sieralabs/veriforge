@@ -67,6 +67,24 @@ func cloneBugBankHints(in []BugBankHint) []BugBankHint {
 	return out
 }
 
+func validateBugBankEntry(entry BugBankInjectedEntry) error {
+	if strings.TrimSpace(entry.ID) == "" || utf8.RuneCountInString(entry.ID) > 128 {
+		return errors.New("bug_bank entry id is invalid")
+	}
+	if strings.TrimSpace(entry.Class) == "" || utf8.RuneCountInString(entry.Class) > bugbank.MaxClassChars {
+		return errors.New("bug_bank entry class is invalid")
+	}
+	switch entry.Language {
+	case "Go", "Rust", "TypeScript", "Python", "Gno", "Markdown":
+	default:
+		return errors.New("bug_bank entry language is invalid")
+	}
+	if math.IsNaN(entry.Similarity) || math.IsInf(entry.Similarity, 0) || entry.Similarity < 0 || entry.Similarity > 1 {
+		return errors.New("bug_bank entry similarity is out of range")
+	}
+	return nil
+}
+
 func validateBugBankMetadata(meta *BugBankMetadata) error {
 	if meta == nil {
 		return nil
@@ -75,22 +93,44 @@ func validateBugBankMetadata(meta *BugBankMetadata) error {
 		return errors.New("bug_bank metadata contains too many entries")
 	}
 	for _, entry := range meta.Entries {
-		if strings.TrimSpace(entry.ID) == "" || utf8.RuneCountInString(entry.ID) > 128 {
-			return errors.New("bug_bank entry id is invalid")
-		}
-		if strings.TrimSpace(entry.Class) == "" || utf8.RuneCountInString(entry.Class) > bugbank.MaxClassChars {
-			return errors.New("bug_bank entry class is invalid")
-		}
-		switch entry.Language {
-		case "Go", "Rust", "TypeScript", "Python", "Gno", "Markdown":
-		default:
-			return errors.New("bug_bank entry language is invalid")
-		}
-		if math.IsNaN(entry.Similarity) || math.IsInf(entry.Similarity, 0) || entry.Similarity < 0 || entry.Similarity > 1 {
-			return errors.New("bug_bank entry similarity is out of range")
+		if err := validateBugBankEntry(entry); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// sanitizeStoredBugBankMetadata filters persisted bug_bank tracing metadata on
+// lifecycle snapshot load for forward compatibility across binary rollbacks.
+// Newer binaries may add bug-bank languages (or raise entry caps) and persist
+// them in a lifecycle snapshot; if an operator rolls back to this binary,
+// rejecting the whole snapshot would block startup and drop all restored jobs.
+// Dropping entries that fail per-entry validation (including unknown
+// languages), capping kept entries at bugbank.MaxInjectedEntries, and clearing
+// the object when no valid entries remain preserves the job, its findings, and
+// all other metadata while keeping validateBugBankMetadata strict for freshly
+// produced metadata.
+func sanitizeStoredBugBankMetadata(meta *BugBankMetadata) *BugBankMetadata {
+	if meta == nil || !meta.Assisted || len(meta.Entries) == 0 {
+		return nil
+	}
+	kept := make([]BugBankInjectedEntry, 0, min(len(meta.Entries), bugbank.MaxInjectedEntries))
+	for _, entry := range meta.Entries {
+		if validateBugBankEntry(entry) != nil {
+			continue
+		}
+		kept = append(kept, entry)
+		if len(kept) == bugbank.MaxInjectedEntries {
+			break
+		}
+	}
+	if len(kept) == 0 {
+		return nil
+	}
+	return &BugBankMetadata{
+		Assisted: true,
+		Entries:  kept,
+	}
 }
 
 // mergeBugBankMetadata aggregates injected entries across succeeded chunks in a

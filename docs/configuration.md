@@ -89,6 +89,17 @@ Each submitted open review is atomically rewritten as one `open-<job>.json` reco
 
 Production bug-bank retrieval (`VERIFORGE_BUGBANK_ENABLED=true`, binary default `false`, staging Compose default `true` and overridable to `false`) merges the embedded reviewed seed shipped in the platform binary (2 adjudicated Markdown entries) with any validated `bank: "production"` entries in `VERIFORGE_BUGBANK_PRODUCTION_DIR` (optional; on-disk entries win on ID collision so operators can override a seed, and no host directory is required). It never reads the eval-dataset root `vb-*.json` fixtures, `open-reviews/`, `missed-findings/`, or any measurement/held-out bank. Entries use a brutally compressed five-field format (`class`, `trigger`, `guard_missing`, `example`, `trap`, ~60–90 tokens each); offline `provenance` is stored in seed/on-disk metadata only and never included in model prompts. In v1, embeddings are computed locally with a zero-dependency deterministic 384-dim signed hashed n-gram TF vector (`HashedNGramEmbedder`, L2-normalized) behind the `bugbank.Embedder` interface — this is not a neural embedding model, and no paid embedding API is called.
 
+**Rollback note for durable snapshots:** if `VERIFORGE_PLATFORM_STATE_PATH` is set and a Markdown-assisted review has been persisted, rolling back to a platform binary predating Markdown bug-bank support will fail snapshot load at startup because older binaries reject `language: "Markdown"` in `jobs.<id>.open_input.bug_bank.entries` (setting `VERIFORGE_BUGBANK_ENABLED=false` does not rewrite metadata already on disk; current and newer binaries sanitize unknown `bug_bank` languages on snapshot load so future language additions do not block rollback). Before starting a pre-Markdown binary against an existing snapshot, stop the platform and either remove the snapshot file or strip `Markdown` entries (removing `open_input.bug_bank` when no entries remain):
+
+```bash
+install -m 0600 /dev/null "$VERIFORGE_PLATFORM_STATE_PATH.tmp" && \
+jq 'if .jobs then .jobs |= map_values(if .open_input.bug_bank? then .open_input.bug_bank.entries |= ((. // []) | map(select(.language != "Markdown"))) | if (.open_input.bug_bank.entries | length) == 0 then del(.open_input.bug_bank) else . end else . end) else . end' \
+  "$VERIFORGE_PLATFORM_STATE_PATH" > "$VERIFORGE_PLATFORM_STATE_PATH.tmp" && \
+mv "$VERIFORGE_PLATFORM_STATE_PATH.tmp" "$VERIFORGE_PLATFORM_STATE_PATH"
+```
+
+The staging Compose bundle (`docker-compose.staging.yml`) does not set `VERIFORGE_PLATFORM_STATE_PATH`, so it keeps no lifecycle snapshot and needs no migration on rollback.
+
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
 jobs are retained for 30 minutes after their last update, capped at 10,000
 entries; under count or retained-content capacity pressure a new admission can evict a terminal record
