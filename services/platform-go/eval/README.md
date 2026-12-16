@@ -223,18 +223,21 @@ A tiny first canary repo (one small tool, CI, and the comparator installed)
 is a straightforward follow-up; the core record/confirm/replay flow does not
 depend on it.
 
-## Production bug-bank retrieval (`production/`)
+## Production bug-bank retrieval (`production/` and embedded seed)
 
-Opt-in pre-model retrieval (`VERIFORGE_BUGBANK_ENABLED=true`, default `false`)
-reads **only** from `<VERIFORGE_EVAL_DATASET_DIR>/production/` (or
+Pre-model retrieval (`VERIFORGE_BUGBANK_ENABLED=true`; binary/local default
+`false`, enabled by default in `docker-compose.staging.yml` and overridable to
+`false`) merges the embedded reviewed seed shipped in the platform binary (2
+adjudicated Markdown entries) with any optional validated entries from
+`<VERIFORGE_EVAL_DATASET_DIR>/production/` (or
 `VERIFORGE_BUGBANK_PRODUCTION_DIR`), never from the eval-dataset root
 (`vb-*.json`) or any measurement/held-out bank.
 
 - Entry schema: `contracts/bug-bank-entry.schema.json` (`version: 1`,
   `id: pb-*`, `bank: "production"`, compressed fields `class`, `trigger`,
   `guard_missing`, `example`, `trap` at ~60–90 tokens each).
-- Offline `provenance` is stored on disk only and is never serialized into
-  `bug_bank_hints` or LLM prompts.
+- Offline `provenance` is stored in seed/on-disk metadata only and is never
+  serialized into `bug_bank_hints` or LLM prompts.
 - Strict isolation: entries without `bank: "production"`, eval fixtures
   (`purpose: "eval-fixture-intentionally-buggy"`, `vb-*` IDs), `held_out: true`
   entries, and held-out measurement PRs (#51–#53) are rejected at both load
@@ -243,6 +246,9 @@ reads **only** from `<VERIFORGE_EVAL_DATASET_DIR>/production/` (or
   384-dim signed hashed n-gram TF vector (L2-normalized) behind the `Embedder`
   interface — **not** a neural embedding model — so retrieval has zero API
   cost and a local neural embedder can swap in later.
-- Like the eval dataset itself, the production directory is host runtime data
-  and ships empty by default; test fixtures live only in unit/E2E tests and
-  are marked `test-only`.
+- Embedded seed + optional override: the 2 reviewed Markdown seed entries ship
+  in `services/platform-go/bugbank/seed/` so staging/production does not
+  require a populated host directory; when `<VERIFORGE_EVAL_DATASET_DIR>/production/`
+  is present, valid on-disk entries are merged and win on ID collision so
+  operators can override a seed without rebuilding. Test-only fixtures live
+  exclusively in unit/E2E tests and are marked `test-only`.

@@ -44,6 +44,11 @@ services:
       # at the same in-container path so entries survive container restarts
       # and the replay CLI reads the same files.
       VERIFORGE_EVAL_DATASET_DIR: "/var/lib/veriforge/eval-dataset"
+      # Production bug-bank retrieval defaults to enabled in the staging/production
+      # bundle (override to false in the staging env to disable). The reviewed seed
+      # ships embedded in the binary so no host production/ directory is required;
+      # on-disk production entries are still read and win on ID collision when present.
+      VERIFORGE_BUGBANK_ENABLED: "${VERIFORGE_BUGBANK_ENABLED:-true}"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR: "/var/lib/veriforge/eval-dataset/open-reviews"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
       # Open review admission is public and unauthenticated; these bounded

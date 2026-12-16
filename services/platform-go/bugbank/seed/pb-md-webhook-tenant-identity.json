@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-md-webhook-tenant-identity",
+  "bank": "production",
+  "language": "Markdown",
+  "class": "docs-missing-webhook-tenant-identity",
+  "trigger": "Webhook docs listing secret, allowed repositories, and webhook tenant",
+  "guard_missing": "Tenant needs owner, operator, or service identity per repo, else 403 webhook_forbidden",
+  "example": "Set VERIFORGE_GITHUB_WEBHOOK_SECRET, ALLOWED_REPOSITORIES, WEBHOOK_TENANT",
+  "trap": "Skip if docs require an owner/operator/service identity for the webhook tenant",
+  "provenance": {
+    "source": "adjudicated-missed-finding-review",
+    "repository": "sieralabs/veriforge",
+    "commit_sha": "5fc5722344e3d8c58014dacfcc9c71b9d1aef7ee",
+    "pr_number": 58,
+    "note": "Adjudicated true miss from comparator comment 4905682096 on docs/configuration.md:32 (auth.go:173-179, github_webhook.go:268-281).",
+    "held_out": false,
+    "tags": [
+      "docs",
+      "webhooks",
+      "auth"
+    ]
+  }
+}

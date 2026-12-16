@@ -4,10 +4,11 @@
 // Design:
 //   - Embedding to choose, brutal compression to present: production entries
 //     store compressed defect patterns (class / trigger / guard-missing /
-//     example / trap, ~60-90 tokens each). Provenance is stored on disk for
-//     auditing and is NEVER included in prompts or retrieval hints.
+//     example / trap, ~60-90 tokens each). Provenance is stored offline in
+//     seed/on-disk metadata for auditing and is NEVER included in prompts or
+//     retrieval hints.
 //   - Strict isolation: ONLY entries explicitly marked bank="production" from
-//     the production bank directory are eligible. Measurement / held-out
+//     the embedded reviewed seed or the production bank directory are eligible. Measurement / held-out
 //     entries (including PRs #51-#53 and eval-dataset fixtures) are rejected
 //     both at load time and at retrieval time.
 //   - Local zero-cost v1 embedder: HashedNGramEmbedder produces deterministic

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-md-tls-proxy-external-network",
+  "bank": "production",
+  "language": "Markdown",
+  "class": "docs-tls-proxy-internal-only-network",
+  "trigger": "Compose webhook docs putting TLS reverse proxy on internal networks for platform port 8080",
+  "guard_missing": "Proxy must also join a non-internal network or Docker never publishes its port for GitHub",
+  "example": "Place TLS reverse proxy on internal networks to platform port 8080 and publish only the proxy",
+  "trap": "Skip if proxy joins both internal platform networks and an external network",
+  "provenance": {
+    "source": "adjudicated-missed-finding-review",
+    "repository": "sieralabs/veriforge",
+    "commit_sha": "5fc5722344e3d8c58014dacfcc9c71b9d1aef7ee",
+    "pr_number": 58,
+    "note": "Adjudicated true miss from comparator comment 4905682101 on docs/configuration.md:36.",
+    "held_out": false,
+    "tags": [
+      "docs",
+      "docker-compose",
+      "networking"
+    ]
+  }
+}

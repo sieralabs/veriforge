@@ -196,17 +196,20 @@ carries `severity`, `title`, and `validated`, plus optional `file`, `line`, and
 review, but the field is optional and can be absent; treat an absent status
 as unknown rather than assuming either.
 
-When opt-in production bug-bank retrieval (`VERIFORGE_BUGBANK_ENABLED=true`)
-injects one or more compressed entries before the model call, completed
-responses (`GET /v1/reviews/{job_id}`, `/v1/open/reviews`, and durable open
-recordings) include an optional `bug_bank` object for bank-assisted tracing:
+When production bug-bank retrieval (`VERIFORGE_BUGBANK_ENABLED=true`; opt-in
+`false` binary default, enabled by default in `docker-compose.staging.yml` and
+overridable to `false`) injects one or more compressed entries before the model
+call, completed responses (`GET /v1/reviews/{job_id}`, `/v1/open/reviews`, and
+durable open recordings) include an optional `bug_bank` object for
+bank-assisted tracing:
 
 ```json
 {"assisted":true,"entries":[{"id":"pb-example","class":"path-traversal","language":"Go","similarity":0.5421}]}
 ```
 
-When retrieval is disabled (the default) or no production entry clears the
-similarity floor, `bug_bank` is omitted and nothing is injected into the prompt.
+When retrieval is disabled (the binary/local default) or no production entry
+clears the similarity floor, `bug_bank` is omitted and nothing is injected into
+the prompt.
 The internal `bug_bank_hints` field on `contracts/review-job.schema.json` is
 attached only by the platform worker before calling the AI service; external
 clients submitting `bug_bank_hints` to `POST /v1/reviews` are rejected with

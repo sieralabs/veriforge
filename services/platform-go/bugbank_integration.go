@@ -82,7 +82,7 @@ func validateBugBankMetadata(meta *BugBankMetadata) error {
 			return errors.New("bug_bank entry class is invalid")
 		}
 		switch entry.Language {
-		case "Go", "Rust", "TypeScript", "Python", "Gno":
+		case "Go", "Rust", "TypeScript", "Python", "Gno", "Markdown":
 		default:
 			return errors.New("bug_bank entry language is invalid")
 		}
@@ -176,36 +176,73 @@ func bugBankDirSignature(dir string) (string, error) {
 	return b.String(), nil
 }
 
-func loadBugBankRetrieverFromDir(cfg bugbank.Config) (*bugbank.Retriever, string, error) {
-	entries, skips, err := bugbank.LoadProductionDir(cfg.ProductionDir)
+type bugBankLoadResult struct {
+	retriever    *bugbank.Retriever
+	embedderName string
+	seedCount    int
+	dirCount     int
+}
+
+func loadBugBankRetrieverFromDir(cfg bugbank.Config, loadSeed func() ([]bugbank.Entry, error)) (bugBankLoadResult, error) {
+	dirEntries, skips, err := bugbank.LoadProductionDir(cfg.ProductionDir)
 	if err != nil {
-		return nil, "", err
+		return bugBankLoadResult{}, err
 	}
 	if len(skips) > 0 {
 		log.Printf("veriforge platform: bug-bank loader skipped %d non-production or invalid file(s) in %s", len(skips), sanitizeForLog(cfg.ProductionDir))
 	}
+	var seedEntries []bugbank.Entry
+	if loadSeed != nil {
+		var seedErr error
+		seedEntries, seedErr = loadSeed()
+		if seedErr != nil {
+			log.Printf("veriforge platform: bug-bank embedded seed failed to load (falling back to production dir entries only): %s", sanitizeForLog(seedErr.Error()))
+			seedEntries = nil
+			if len(dirEntries) == 0 {
+				return bugBankLoadResult{}, nil
+			}
+		}
+	}
+	merged := bugbank.MergeEntries(dirEntries, seedEntries)
 	embedder := bugbank.NewHashedNGramEmbedder()
-	retriever := bugbank.NewRetriever(embedder, entries, cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
-	return retriever, embedder.Name(), nil
+	retriever := bugbank.NewRetriever(embedder, merged, cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+	return bugBankLoadResult{
+		retriever:    retriever,
+		embedderName: embedder.Name(),
+		seedCount:    len(seedEntries),
+		dirCount:     len(dirEntries),
+	}, nil
 }
 
 // newBugBankRetrieverFromEnv initializes the production bug-bank retriever when
-// VERIFORGE_BUGBANK_ENABLED is true. When the flag is off (the default) or the
-// production directory is empty/missing/unreadable, it returns nil safely so
-// reviews proceed without injection.
+// VERIFORGE_BUGBANK_ENABLED is true. When the flag is off (the default) or
+// loading the production directory returns an error, it returns nil safely so
+// reviews proceed without injection. Otherwise it merges valid on-disk
+// production entries with the embedded reviewed seed (on-disk entries win on ID
+// collision so operators can override a seed). If the embedded seed fails to
+// parse or validate, the error is logged without crashing the platform and
+// initialization falls back to on-disk production entries only (returning nil
+// when none are present).
 func newBugBankRetrieverFromEnv() *bugbank.Retriever {
-	cfg := bugbank.ConfigFromEnv(os.Getenv)
+	return newBugBankRetriever(os.Getenv, bugbank.SeedEntries)
+}
+
+func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.Entry, error)) *bugbank.Retriever {
+	cfg := bugbank.ConfigFromEnv(getenv)
 	if !cfg.Enabled {
 		return nil
 	}
-	retriever, embedderName, err := loadBugBankRetrieverFromDir(cfg)
+	res, err := loadBugBankRetrieverFromDir(cfg, loadSeed)
 	if err != nil {
 		log.Printf("veriforge platform: bug-bank retrieval disabled after load error (%s): %s", sanitizeForLog(cfg.ProductionDir), sanitizeForLog(err.Error()))
 		return nil
 	}
-	log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, entries=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
-		embedderName, retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
-	return retriever
+	if res.retriever == nil {
+		return nil
+	}
+	log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
+		res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+	return res.retriever
 }
 
 // initBugBankFromEnv initializes the worker's opt-in production bug-bank
@@ -224,19 +261,21 @@ func (w *reviewWorker) initBugBankFromEnv() {
 	}
 	w.bugBankCfg = cfg
 	sig, sigErr := bugBankDirSignature(cfg.ProductionDir)
-	retriever, embedderName, err := loadBugBankRetrieverFromDir(cfg)
+	res, err := loadBugBankRetrieverFromDir(cfg, bugbank.SeedEntries)
 	if err != nil {
 		log.Printf("veriforge platform: bug-bank retrieval disabled after load error (%s): %s", sanitizeForLog(cfg.ProductionDir), sanitizeForLog(err.Error()))
 		w.bugBank = nil
 		return
 	}
-	w.bugBank = retriever
+	w.bugBank = res.retriever
 	if sigErr == nil {
 		w.bugBankDirSig = sig
 		w.bugBankDirSigKnown = true
 	}
-	log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, entries=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
-		embedderName, retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+	if res.retriever != nil {
+		log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
+			res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+	}
 }
 
 // currentBugBankRetriever returns the active production bug-bank retriever,
@@ -259,15 +298,19 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 	if w.bugBankDirSigKnown && sig == w.bugBankDirSig {
 		return w.bugBank
 	}
-	next, _, err := loadBugBankRetrieverFromDir(w.bugBankCfg)
+	res, err := loadBugBankRetrieverFromDir(w.bugBankCfg, bugbank.SeedEntries)
 	if err != nil {
 		log.Printf("veriforge platform: bug-bank refresh failed, keeping previous retriever (%s): %s", sanitizeForLog(w.bugBankCfg.ProductionDir), sanitizeForLog(err.Error()))
 		return w.bugBank
 	}
-	w.bugBank = next
+	w.bugBank = res.retriever
 	w.bugBankDirSig = sig
 	w.bugBankDirSigKnown = true
 	w.bugBankReloadCount++
+	if res.retriever != nil {
+		log.Printf("veriforge platform: bug-bank retriever refreshed (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
+			res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), w.bugBankCfg.MinSimilarity, w.bugBankCfg.MaxEntries, w.bugBankCfg.MaxTokens)
+	}
 	return w.bugBank
 }
 

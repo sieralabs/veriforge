@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -1027,5 +1028,249 @@ func TestBugBankRetrieverDisabledDoesNotRefreshAndDirectWorkerUnchanged(t *testi
 	}
 	if wDirect.bugBankReloadCount != 0 {
 		t.Fatalf("direct worker bugBankReloadCount = %d, want 0", wDirect.bugBankReloadCount)
+	}
+}
+
+func TestValidateBugBankMetadataAcceptsMarkdownAndRejectsInvalid(t *testing.T) {
+	for _, lang := range []string{"Go", "Rust", "TypeScript", "Python", "Gno", "Markdown"} {
+		meta := &BugBankMetadata{
+			Assisted: true,
+			Entries: []BugBankInjectedEntry{{
+				ID:         "pb-md-webhook-tenant-identity",
+				Class:      "docs-missing-webhook-tenant-identity",
+				Language:   lang,
+				Similarity: 0.45,
+			}},
+		}
+		if err := validateBugBankMetadata(meta); err != nil {
+			t.Errorf("validateBugBankMetadata(%q) returned unexpected error: %v", lang, err)
+		}
+	}
+
+	for _, badLang := range []string{"", "Ruby", "Java", "markdown", "MD"} {
+		meta := &BugBankMetadata{
+			Assisted: true,
+			Entries: []BugBankInjectedEntry{{
+				ID:         "pb-test-bad-lang",
+				Class:      "some-class",
+				Language:   badLang,
+				Similarity: 0.45,
+			}},
+		}
+		if err := validateBugBankMetadata(meta); err == nil {
+			t.Errorf("validateBugBankMetadata(%q) succeeded, want error", badLang)
+		}
+	}
+}
+
+func TestBugBankE2E_EmbeddedSeedActivatedWithEmptyOrMissingDir(t *testing.T) {
+	aiServer, captured, rawBodies, mu := newCapturingAnalyzeServer(t)
+
+	// Point production dir at a missing directory; embedded seed still activates when flag is true.
+	missingDir := filepath.Join(t.TempDir(), "does-not-exist", "production")
+	t.Setenv("VERIFORGE_BUGBANK_ENABLED", "true")
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", missingDir)
+	t.Setenv("VERIFORGE_AI_ANALYZE_URL", aiServer.URL)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newReviewWorkerFromEnv(o)
+	if w.bugBank == nil {
+		t.Fatal("expected non-nil bugBank retriever from embedded seed when VERIFORGE_BUGBANK_ENABLED=true")
+	}
+	if got := w.bugBank.EntryCount(); got != 2 {
+		t.Fatalf("bugBank.EntryCount() = %d, want 2 (embedded Markdown seed)", got)
+	}
+
+	// Case 1: Realistic Markdown docs excerpt (PR #58 docs/configuration.md webhook + TLS proxy lines)
+	// should retrieve both embedded Markdown seed entries and never leak provenance.
+	pr58ConfigSnippet := `Webhooks need both settings and ingress:
+add ` + "`VERIFORGE_GITHUB_WEBHOOK_SECRET`" + `,
+` + "`VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`" + `, and
+` + "`VERIFORGE_GITHUB_WEBHOOK_TENANT`" + ` to the platform environment in the
+Compose override (setting them in ` + "`staging.env`" + ` alone does not pass them
+into the container), and place a TLS reverse proxy on a network that also
+reaches the platform on port 8080, route ` + "`POST /v1/webhooks/github`" + ` to it,
+and publish only the proxy — the platform publishes no port and sits on
+internal networks.`
+
+	matchJob := ReviewJob{
+		JobID:      "job-seed-md-match",
+		Repository: "sieralabs/veriforge",
+		CommitSHA:  "aaaaaaa123456",
+		Mode:       "review",
+		Files:      []string{"docs/configuration.md"},
+		Contents: ReviewContents{{
+			Path:    "docs/configuration.md",
+			Content: pr58ConfigSnippet,
+		}},
+	}
+	if _, _, err := o.Submit(matchJob, "k-seed-md-match"); err != nil {
+		t.Fatalf("Submit match failed: %v", err)
+	}
+	if !w.processOnce(context.Background()) {
+		t.Fatal("worker did not claim seed Markdown job")
+	}
+
+	resMatch, ok := o.Get(matchJob.JobID)
+	if !ok || resMatch.Status != StateCompleted {
+		t.Fatalf("seed Markdown job status = %+v, ok=%v", resMatch, ok)
+	}
+	if resMatch.BugBank == nil || !resMatch.BugBank.Assisted {
+		t.Fatalf("expected bank-assisted metadata for Markdown docs match, got %+v", resMatch.BugBank)
+	}
+	if err := validateBugBankMetadata(resMatch.BugBank); err != nil {
+		t.Fatalf("validateBugBankMetadata rejected seed metadata: %v", err)
+	}
+	matchedIDs := make(map[string]float64, len(resMatch.BugBank.Entries))
+	for _, e := range resMatch.BugBank.Entries {
+		if e.Language != "Markdown" {
+			t.Fatalf("expected Markdown entry, got %+v", e)
+		}
+		if e.Similarity < bugbank.DefaultMinSimilarity {
+			t.Fatalf("entry %s similarity %.4f < %.2f", e.ID, e.Similarity, bugbank.DefaultMinSimilarity)
+		}
+		matchedIDs[e.ID] = e.Similarity
+		t.Logf("E2E PR#58 docs/configuration.md matched seed %s (similarity=%.4f)", e.ID, e.Similarity)
+	}
+	for _, wantID := range []string{"pb-md-webhook-tenant-identity", "pb-md-tls-proxy-external-network"} {
+		if _, found := matchedIDs[wantID]; !found {
+			t.Fatalf("expected PR #58 docs/configuration.md excerpt to match %q, got %+v", wantID, resMatch.BugBank.Entries)
+		}
+	}
+
+	mu.Lock()
+	rawMatch := (*rawBodies)[0]
+	sentHints := (*captured)[0].BugBankHints
+	mu.Unlock()
+	if len(sentHints) != 2 {
+		t.Fatalf("expected 2 injected hints in AI request, got %d: %+v", len(sentHints), sentHints)
+	}
+	for _, forbidden := range []string{
+		"4905682096",
+		"4905682101",
+		"5fc5722344e3d8c58014dacfcc9c71b9d1aef7ee",
+		"adjudicated-missed-finding-review",
+		"pb-md-webhook-tenant-identity",
+		"pb-md-tls-proxy-external-network",
+	} {
+		if strings.Contains(rawMatch, forbidden) {
+			t.Fatalf("provenance/id %q leaked into AI request body: %s", forbidden, rawMatch)
+		}
+	}
+
+	// Case 2: Unrelated Markdown release notes inject nothing.
+	weakJob := ReviewJob{
+		JobID:      "job-seed-md-weak",
+		Repository: "sieralabs/veriforge",
+		CommitSHA:  "bbbbbbb123456",
+		Mode:       "review",
+		Files:      []string{"CHANGELOG.md"},
+		Contents: ReviewContents{{
+			Path:    "CHANGELOG.md",
+			Content: "## Release 1.2.0\n\n- Improved sidebar keyboard shortcuts and button contrast.\n- Refreshed TypeScript formatter settings.",
+		}},
+	}
+	if _, _, err := o.Submit(weakJob, "k-seed-md-weak"); err != nil {
+		t.Fatalf("Submit weak failed: %v", err)
+	}
+	if !w.processOnce(context.Background()) {
+		t.Fatal("worker did not claim weak Markdown job")
+	}
+	resWeak, ok := o.Get(weakJob.JobID)
+	if !ok || resWeak.Status != StateCompleted {
+		t.Fatalf("weak Markdown job status = %+v, ok=%v", resWeak, ok)
+	}
+	if resWeak.BugBank != nil {
+		t.Fatalf("weak Markdown diff must not carry bug_bank metadata, got %+v", resWeak.BugBank)
+	}
+}
+
+func TestBugBankRetrieverEnvDedupeOverrideForbiddenDirAndSeedErrorFallback(t *testing.T) {
+	// 1. On-disk production entry with same ID as embedded seed wins (deduped to 2 entries).
+	prodDir := filepath.Join(t.TempDir(), "production")
+	override := bugbank.Entry{
+		Version:      bugbank.EntryVersion,
+		ID:           "pb-md-webhook-tenant-identity",
+		Bank:         bugbank.BankProduction,
+		Language:     "Markdown",
+		Class:        "operator-override-webhook-identity",
+		Trigger:      "Operator custom webhook docs listing secret allowlist tenant",
+		GuardMissing: "Operator custom identity guard for webhook tenant",
+		Example:      "Operator custom VERIFORGE_GITHUB_WEBHOOK_SECRET ALLOWED_REPOSITORIES WEBHOOK_TENANT",
+		Trap:         "Skip when operator override guard is documented",
+	}
+	writeTestOnlyProductionEntry(t, prodDir, "override.json", override)
+
+	r := newBugBankRetriever(func(k string) string {
+		switch k {
+		case "VERIFORGE_BUGBANK_ENABLED":
+			return "true"
+		case "VERIFORGE_BUGBANK_PRODUCTION_DIR":
+			return prodDir
+		default:
+			return ""
+		}
+	}, bugbank.SeedEntries)
+	if r == nil {
+		t.Fatal("expected non-nil retriever")
+	}
+	if r.EntryCount() != 2 {
+		t.Fatalf("EntryCount() = %d, want 2 (1 override + 1 remaining seed)", r.EntryCount())
+	}
+	res := r.Retrieve([]bugbank.QueryItem{{
+		Path:    "docs/configuration.md",
+		Content: "Operator custom webhook docs: VERIFORGE_GITHUB_WEBHOOK_SECRET ALLOWED_REPOSITORIES WEBHOOK_TENANT",
+	}})
+	if len(res.Entries) == 0 || res.Entries[0].ID != override.ID || res.Entries[0].Class != override.Class {
+		t.Fatalf("expected on-disk override %q to win, got %+v", override.Class, res.Entries)
+	}
+
+	// 2. Forbidden production dir still disables retrieval safely (returns nil).
+	rForbidden := newBugBankRetriever(func(k string) string {
+		switch k {
+		case "VERIFORGE_BUGBANK_ENABLED":
+			return "true"
+		case "VERIFORGE_BUGBANK_PRODUCTION_DIR":
+			return "/tmp/measurement"
+		default:
+			return ""
+		}
+	}, bugbank.SeedEntries)
+	if rForbidden != nil {
+		t.Fatalf("expected nil retriever for forbidden measurement dir, got EntryCount=%d", rForbidden.EntryCount())
+	}
+
+	// 3. Seed load error does not crash: falls back to nil when dir is empty,
+	// or to dir entries only when dir has valid entries.
+	brokenSeed := func() ([]bugbank.Entry, error) {
+		return nil, errors.New("corrupt embedded seed")
+	}
+	emptyDir := filepath.Join(t.TempDir(), "empty-prod")
+	rSeedErrEmpty := newBugBankRetriever(func(k string) string {
+		switch k {
+		case "VERIFORGE_BUGBANK_ENABLED":
+			return "true"
+		case "VERIFORGE_BUGBANK_PRODUCTION_DIR":
+			return emptyDir
+		default:
+			return ""
+		}
+	}, brokenSeed)
+	if rSeedErrEmpty != nil {
+		t.Fatalf("expected nil fallback when seed fails and dir is empty, got EntryCount=%d", rSeedErrEmpty.EntryCount())
+	}
+
+	rSeedErrWithDir := newBugBankRetriever(func(k string) string {
+		switch k {
+		case "VERIFORGE_BUGBANK_ENABLED":
+			return "true"
+		case "VERIFORGE_BUGBANK_PRODUCTION_DIR":
+			return prodDir
+		default:
+			return ""
+		}
+	}, brokenSeed)
+	if rSeedErrWithDir == nil || rSeedErrWithDir.EntryCount() != 1 {
+		t.Fatalf("expected dir-only fallback with 1 entry when seed fails, got %v", rSeedErrWithDir)
 	}
 }
