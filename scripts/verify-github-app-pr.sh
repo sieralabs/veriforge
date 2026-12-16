@@ -131,10 +131,15 @@ done
 # Validate inputs.
 [[ "$APP_SLUG" =~ ^[A-Za-z0-9-]+$ ]] || die_usage "invalid --app-slug: $APP_SLUG"
 [[ "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die_usage "invalid --repo (expected owner/repo): $REPO"
+OWNER="${REPO%%/*}"
+REPO_NAME="${REPO#*/}"
+if [[ "$OWNER" == "." || "$OWNER" == ".." || "$REPO_NAME" == "." || "$REPO_NAME" == ".." ]]; then
+  die_usage "invalid --repo (dot segments not allowed): $REPO"
+fi
 [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || die_usage "invalid --pr (expected positive integer): $PR_NUMBER"
 [[ "$TIMEOUT" =~ ^[0-9]+$ ]] || die_usage "invalid --timeout (expected non-negative integer): $TIMEOUT"
 [[ "$POLL_INTERVAL" =~ ^[1-9][0-9]*$ ]] || die_usage "invalid --poll-interval (expected positive integer): $POLL_INTERVAL"
-[[ "$API_BASE" =~ ^https://[^[:space:]?#]+$ ]] || [[ "$API_BASE" =~ ^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?(/[^[:space:]?#]*)?$ ]] || die_usage "invalid --api-base: must be https:// (or loopback http:// without query/fragment): $API_BASE"
+[[ "$API_BASE" =~ ^https://[^[:space:]/?#@]+(:[0-9]+)?(/[^[:space:]?#]*)?$ ]] || [[ "$API_BASE" =~ ^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?(/[^[:space:]?#]*)?$ ]] || die_usage "invalid --api-base: must be https:// (or loopback http:// without userinfo/query/fragment): $API_BASE"
 
 require_cmd curl
 require_cmd jq
@@ -144,8 +149,6 @@ if [[ -n "$APP_PRIVATE_KEY_FILE" ]]; then
   require_cmd openssl
 fi
 
-OWNER="${REPO%%/*}"
-REPO_NAME="${REPO#*/}"
 CANONICAL_REPO="$(printf '%s' "$REPO" | tr '[:upper:]' '[:lower:]')"
 
 # Create private temporary directory for response bodies and curl auth configs.
@@ -586,7 +589,7 @@ REVIEW_URL="$(printf '%s' "$MATCHED_COMMENT_JSON" | jq -r '
 ')"
 
 if [[ -n "$REVIEW_URL" ]]; then
-  if [[ ! "$REVIEW_URL" =~ ^https://[^[:space:]]+$ ]] && [[ ! "$REVIEW_URL" =~ ^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?/[^[:space:]]*$ ]]; then
+  if [[ ! "$REVIEW_URL" =~ ^https://[^[:space:]/?#@]+(:[0-9]+)?(/[^[:space:]]*)?$ ]] && [[ ! "$REVIEW_URL" =~ ^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?/[^[:space:]]*$ ]]; then
     die "review link has disallowed URL scheme/host: ${REVIEW_URL}"
   fi
   REVIEW_BODY_FILE="$TMP_DIR/review_link_body.out"

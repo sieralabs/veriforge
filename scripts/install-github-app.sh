@@ -233,10 +233,9 @@ def fail(msg):
 
 def write_private(path, data_bytes):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        os.write(fd, data_bytes)
-    finally:
-        os.close(fd)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data_bytes)
+        fh.flush()
     os.chmod(path, 0o600)
 
 def validate_api_base(raw):
@@ -279,46 +278,39 @@ def validate_rsa_pem(pem_bytes):
     if not m or m.group(1) != m.group(3):
         fail("PEM does not contain a valid RSA/PKCS#8 PRIVATE KEY block")
     openssl_bin = shutil.which("openssl")
-    if openssl_bin:
-        p1 = subprocess.run(
-            [openssl_bin, "rsa", "-passin", "pass:", "-check", "-noout"],
-            input=pem_bytes,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        if p1.returncode != 0:
-            fail("RSA private key validation failed (openssl rsa -check)")
-        p2 = subprocess.run(
-            [openssl_bin, "pkey", "-passin", "pass:", "-check", "-noout"],
-            input=pem_bytes,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        if p2.returncode != 0:
-            fail("private key validation failed (openssl pkey -check)")
-        p3 = subprocess.run(
-            [openssl_bin, "rsa", "-passin", "pass:", "-text", "-noout"],
-            input=pem_bytes,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        if p3.returncode != 0:
-            fail("unable to inspect RSA private key size")
-        first_line = p3.stdout.decode("ascii", errors="ignore").splitlines()[:1]
-        bits_match = re.search(r"\b(\d+)\s+bit\b", first_line[0] if first_line else "")
-        if not bits_match or int(bits_match.group(1)) < 2048:
-            fail("RSA private key must be at least 2048 bits")
-    else:
-        b64_body = re.sub(r"\s+", "", m.group(2))
-        try:
-            der = base64.b64decode(b64_body, validate=True)
-        except Exception:
-            fail("PEM base64 body is invalid")
-        if len(der) < 256 or der[0] != 0x30:
-            fail("PEM DER payload is not a valid RSA private key")
+    if not openssl_bin:
+        fail("openssl is required to validate RSA private key strength and format")
+    p1 = subprocess.run(
+        [openssl_bin, "rsa", "-passin", "pass:", "-check", "-noout"],
+        input=pem_bytes,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if p1.returncode != 0:
+        fail("RSA private key validation failed (openssl rsa -check)")
+    p2 = subprocess.run(
+        [openssl_bin, "pkey", "-passin", "pass:", "-check", "-noout"],
+        input=pem_bytes,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if p2.returncode != 0:
+        fail("private key validation failed (openssl pkey -check)")
+    p3 = subprocess.run(
+        [openssl_bin, "rsa", "-passin", "pass:", "-text", "-noout"],
+        input=pem_bytes,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if p3.returncode != 0:
+        fail("unable to inspect RSA private key size")
+    first_line = p3.stdout.decode("ascii", errors="ignore").splitlines()[:1]
+    bits_match = re.search(r"\b(\d+)\s+bit\b", first_line[0] if first_line else "")
+    if not bits_match or int(bits_match.group(1)) < 2048:
+        fail("RSA private key must be at least 2048 bits")
 
 api_base = validate_api_base(api_base_raw)
 with open(code_file, "r", encoding="utf-8") as fh:
@@ -348,7 +340,7 @@ except urllib.error.HTTPError as exc:
     try:
         err_json = json.loads(exc.read(16384).decode("utf-8", errors="ignore"))
         if isinstance(err_json, dict) and isinstance(err_json.get("message"), str):
-            safe_msg = re.sub(r"[\r\n]+", " ", err_json["message"])[:160]
+            safe_msg = re.sub(r"[\x00-\x1f\x7f]+", " ", err_json["message"]).strip()[:160]
     except Exception:
         safe_msg = ""
     if safe_msg:
@@ -378,7 +370,7 @@ elif isinstance(raw_id, str):
 else:
     fail("manifest conversion response missing numeric app id")
 
-if not re.fullmatch(r"[0-9]+", app_id_str) or int(app_id_str) <= 0 or int(app_id_str) > (1 << 63) - 1:
+if not re.fullmatch(r"[0-9]+", app_id_str) or len(app_id_str) > 19 or int(app_id_str) <= 0 or int(app_id_str) > (1 << 63) - 1:
     fail("manifest conversion response has invalid numeric app id")
 app_id_str = str(int(app_id_str))
 
@@ -417,7 +409,7 @@ elif [[ "$MODE" == "manual" ]]; then
   elif [[ "$WEBHOOK_SECRET_STDIN" -eq 1 ]]; then
     : > "$RAW_SECRET_IN"
     chmod 600 "$RAW_SECRET_IN"
-    cat > "$RAW_SECRET_IN"
+    head -c 65537 > "$RAW_SECRET_IN"
     STRIP_TRAILING_LF=1
   elif [[ "$WEBHOOK_SECRET_ARG_SET" -eq 1 ]]; then
     : > "$RAW_SECRET_IN"
@@ -472,14 +464,13 @@ def fail(msg):
 
 def write_private(path, data_bytes):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        os.write(fd, data_bytes)
-    finally:
-        os.close(fd)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data_bytes)
+        fh.flush()
     os.chmod(path, 0o600)
 
 app_id_trimmed = raw_app_id.strip()
-if not re.fullmatch(r"[0-9]+", app_id_trimmed) or int(app_id_trimmed) <= 0 or int(app_id_trimmed) > (1 << 63) - 1:
+if not re.fullmatch(r"[0-9]+", app_id_trimmed) or len(app_id_trimmed) > 19 or int(app_id_trimmed) <= 0 or int(app_id_trimmed) > (1 << 63) - 1:
     fail("invalid --app-id: must be a positive integer")
 app_id_canonical = str(int(app_id_trimmed))
 
@@ -531,46 +522,39 @@ if not m or m.group(1) != m.group(3):
     fail("PEM does not contain a valid RSA/PKCS#8 PRIVATE KEY block")
 
 openssl_bin = shutil.which("openssl")
-if openssl_bin:
-    p1 = subprocess.run(
-        [openssl_bin, "rsa", "-passin", "pass:", "-check", "-noout"],
-        input=pem_bytes,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    if p1.returncode != 0:
-        fail("RSA private key validation failed (openssl rsa -check)")
-    p2 = subprocess.run(
-        [openssl_bin, "pkey", "-passin", "pass:", "-check", "-noout"],
-        input=pem_bytes,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    if p2.returncode != 0:
-        fail("private key validation failed (openssl pkey -check)")
-    p3 = subprocess.run(
-        [openssl_bin, "rsa", "-passin", "pass:", "-text", "-noout"],
-        input=pem_bytes,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    if p3.returncode != 0:
-        fail("unable to inspect RSA private key size")
-    first_line = p3.stdout.decode("ascii", errors="ignore").splitlines()[:1]
-    bits_match = re.search(r"\b(\d+)\s+bit\b", first_line[0] if first_line else "")
-    if not bits_match or int(bits_match.group(1)) < 2048:
-        fail("RSA private key must be at least 2048 bits")
-else:
-    b64_body = re.sub(r"\s+", "", m.group(2))
-    try:
-        der = base64.b64decode(b64_body, validate=True)
-    except Exception:
-        fail("PEM base64 body is invalid")
-    if len(der) < 256 or der[0] != 0x30:
-        fail("PEM DER payload is not a valid RSA private key")
+if not openssl_bin:
+    fail("openssl is required to validate RSA private key strength and format")
+p1 = subprocess.run(
+    [openssl_bin, "rsa", "-passin", "pass:", "-check", "-noout"],
+    input=pem_bytes,
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
+    check=False,
+)
+if p1.returncode != 0:
+    fail("RSA private key validation failed (openssl rsa -check)")
+p2 = subprocess.run(
+    [openssl_bin, "pkey", "-passin", "pass:", "-check", "-noout"],
+    input=pem_bytes,
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
+    check=False,
+)
+if p2.returncode != 0:
+    fail("private key validation failed (openssl pkey -check)")
+p3 = subprocess.run(
+    [openssl_bin, "rsa", "-passin", "pass:", "-text", "-noout"],
+    input=pem_bytes,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.DEVNULL,
+    check=False,
+)
+if p3.returncode != 0:
+    fail("unable to inspect RSA private key size")
+first_line = p3.stdout.decode("ascii", errors="ignore").splitlines()[:1]
+bits_match = re.search(r"\b(\d+)\s+bit\b", first_line[0] if first_line else "")
+if not bits_match or int(bits_match.group(1)) < 2048:
+    fail("RSA private key must be at least 2048 bits")
 
 pem_b64 = base64.b64encode(pem_bytes).decode("ascii")
 write_private(app_id_out, app_id_canonical.encode("ascii"))
@@ -641,16 +625,15 @@ if os.path.exists(env_abs):
         backup_path = f"{backup_path}-{os.getpid()}-{secrets.token_hex(3)}"
 
     bfd = os.open(backup_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        os.write(bfd, raw_existing)
-        os.fsync(bfd)
-    finally:
-        os.close(bfd)
+    with os.fdopen(bfd, "wb") as bfh:
+        bfh.write(raw_existing)
+        bfh.flush()
+        os.fsync(bfh.fileno())
     os.chmod(backup_path, 0o600)
     if (os.stat(backup_path).st_mode & 0o777) != 0o600:
         fail(f"failed to enforce mode 0600 on backup file: {backup_path}")
 
-    existing_lines = raw_existing.decode("utf-8").splitlines(keepends=True)
+    existing_lines = raw_existing.decode("utf-8-sig").splitlines(keepends=True)
 
 key_pattern = re.compile(
     r"^([ \t]*)(export[ \t]+)?(VERIFORGE_GITHUB_APP_ID|VERIFORGE_GITHUB_APP_WEBHOOK_SECRET|VERIFORGE_GITHUB_APP_PRIVATE_KEY_B64)[ \t]*="
@@ -685,10 +668,11 @@ tmp_name = f".{os.path.basename(env_abs)}.tmp.{os.getpid()}.{secrets.token_hex(6
 tmp_path = os.path.join(env_dir, tmp_name)
 tfd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 try:
-    os.write(tfd, output_bytes)
-    os.fsync(tfd)
-    os.close(tfd)
-    tfd = -1
+    with os.fdopen(tfd, "wb") as tfh:
+        tfd = -1
+        tfh.write(output_bytes)
+        tfh.flush()
+        os.fsync(tfh.fileno())
     os.chmod(tmp_path, 0o600)
     os.replace(tmp_path, env_abs)
 except Exception:
@@ -738,8 +722,8 @@ PY
     last_dashboard="unknown"
 
     while ((SECONDS < deadline)); do
-      platform_cid="$(cd "$REPO_DIR" && docker compose --env-file "$ENV_ABS" "${compose_args[@]}" ps -q platform | head -n 1)"
-      dashboard_cid="$(cd "$REPO_DIR" && docker compose --env-file "$ENV_ABS" "${compose_args[@]}" ps -q dashboard | head -n 1)"
+      platform_cid="$( (cd "$REPO_DIR" && docker compose --env-file "$ENV_ABS" "${compose_args[@]}" ps -q platform 2>/dev/null) | head -n 1 || true )"
+      dashboard_cid="$( (cd "$REPO_DIR" && docker compose --env-file "$ENV_ABS" "${compose_args[@]}" ps -q dashboard 2>/dev/null) | head -n 1 || true )"
 
       if [[ -n "$platform_cid" ]]; then
         last_platform="$(docker inspect --format '{{.State.Status}}:{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$platform_cid" 2>/dev/null || echo 'inspect_failed')"
@@ -831,10 +815,9 @@ if "\n" in secret or "\r" in secret:
     fail("webhook secret in --env-file contains CR/LF")
 
 fd = os.open(secret_out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-try:
-    os.write(fd, secret.encode("utf-8"))
-finally:
-    os.close(fd)
+with os.fdopen(fd, "wb") as sfh:
+    sfh.write(secret.encode("utf-8"))
+    sfh.flush()
 os.chmod(secret_out, 0o600)
 PY
 fi
