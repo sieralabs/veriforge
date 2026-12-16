@@ -83,6 +83,14 @@ source text — all behind versioned JSON contracts.
   `Cargo.toml`, `requirements.txt`)—sending only package names and versions to
   OSV.dev, never source code—either standalone via **Security checks** or in
   parallel with **Run review**.
+- **Includes a conversational coding workspace with isolated sandbox execution.**
+  `/workspace` also hosts an in-browser project coding panel backed by
+  `POST /v1/open/coding/turns`, `GET /v1/open/coding/turns/{job_id}`, and
+  `POST /v1/open/coding/run`: project files stay in browser memory, deterministic
+  file discovery selects context for the configured model provider, proposed
+  writes show line-diff summaries with before/after review before apply, and
+  Python 3.12 / Node.js stdlib runs execute in a network-isolated Unix-socket
+  sandbox.
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo
   adapter by default; see [Dashboard](#dashboard-and-demo).

@@ -47,9 +47,12 @@ jobs:
           python-version: '3.12'
       - name: Compile
         run: |
-          python -m py_compile services/ai-python/server.py
+          python -m py_compile services/ai-python/server.py services/ai-python/coding_agent.py services/sandbox-runner/server.py
       - name: Test
         working-directory: services/ai-python
+        run: python -m unittest discover -s tests -v
+      - name: Test sandbox runner
+        working-directory: services/sandbox-runner
         run: python -m unittest discover -s tests -v
 
   rust:

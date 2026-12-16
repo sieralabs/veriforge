@@ -1,3 +1,4 @@
+import { mountCodingAgent } from './coding-agent'
 import {
   emptyFindingsMessage,
   findingBadges,
@@ -1101,7 +1102,9 @@ export function mountWorkspacePage(root: HTMLElement): void {
   findingsPanel.setAttribute('aria-live', 'polite')
 
   grid.append(editorPanel, findingsPanel)
-  main.append(header, grid)
+  const codingContainer = el('div', undefined, 'workspace-coding-host')
+  mountCodingAgent(codingContainer)
+  main.append(header, grid, codingContainer)
   root.replaceChildren(main)
 
   type ReviewRunState =

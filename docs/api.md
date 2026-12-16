@@ -22,12 +22,16 @@ file does.
 | Platform | `GET /healthz`, `GET /readyz`, `GET /metrics` | No | Liveness, readiness (`ready`), JSON metrics snapshot |
 | Platform | `POST /v1/open/reviews` | No | Submit a public GitHub PR URL or unified diff for open review; no account or token |
 | Platform | `GET /v1/open/reviews/{job_id}` | No | Current open `open-review-result`, or structured `404` |
+| Platform | `POST /v1/open/coding/turns` | No | Submit a stateless conversational coding turn; returns `202` with pollable `job_id` |
+| Platform | `GET /v1/open/coding/turns/{job_id}` | No | Poll coding turn status (`queued`/`running`/`completed`/`failed`), or structured `404` |
+| Platform | `POST /v1/open/coding/run` | No | Synchronously execute validated Python/Node files in the isolated sandbox runner |
 | Platform | `POST /v1/reviews` | Bearer + tenant | Submit a review job; `202` queued, `200` on idempotent replay |
 | Platform | `GET /v1/reviews/{job_id}` | Bearer + tenant | Current `review-result`, or structured `404` |
 | Platform | `POST /v1/reviews/{job_id}/cancel` | Bearer + tenant | Cancel a job |
 | Platform | `POST /v1/webhooks/github` | HMAC signature | GitHub webhook intake (see [github-webhooks.md](github-webhooks.md)) |
 | AI | `GET /healthz` | No | Liveness |
 | AI | `POST /v1/analyze` | No (internal only) | Analyze a review job; returns the `review-result` shape |
+| AI | `POST /v1/code` | No (internal only) | Run a single coding-agent turn against the configured model; `503` when unconfigured |
 | Security | `GET /healthz` | No | Liveness |
 | Security | `POST /v1/validate` | Bearer | Check one exact command string against the allowlist |
 | Security | `POST /v1/scan` | Bearer | Scan source text for path-traversal findings |
@@ -331,3 +335,121 @@ a Python snippet where an unsanitized `--output` argument reaches
 The scan is a line-oriented heuristic, not a dataflow analysis: it can miss
 flows it does not model and can over-report. An empty result is not proof that
 a path is safe.
+
+## Open coding workspace and isolated sandbox
+
+The `/workspace` coding panel uses three unauthenticated same-origin endpoints
+on the Go platform. They share the open-review per-IP sliding-window rate
+limiter, `RateLimit-*` headers, trusted-proxy handling, and
+`VERIFORGE_RATE_LIMIT_ALLOWLIST` bypass rules (untrusted forwarded headers are
+never allowlisted). Project state is held in browser memory; the platform keeps
+at most 64 in-memory coding turn results for 15 minutes after completion.
+
+### `POST /v1/open/coding/turns`
+
+Validates and charges one per-IP rate-limit unit, queues a coding turn
+asynchronously (to avoid public edge timeouts), and returns `202 Accepted` with
+`Location: /v1/open/coding/turns/{job_id}`:
+
+```json
+{
+  "message": "Add a greet helper and call it from main.py",
+  "files": [{"path": "main.py", "content": "print('hello')\n"}],
+  "history": [{"role": "user", "content": "Start a small Python script"}]
+}
+```
+
+Response (`202 Accepted`):
+
+```json
+{"job_id":"code-0123456789abcdef0123456789abcdef","status":"queued","rate_limit":{"limit":30,"remaining":29,"reset_at":"2026-12-16T08:00:00Z"}}
+```
+
+Limits and validation (enforced in Go before any model call; unknown fields and
+trailing JSON are rejected):
+
+- Request body cap: 2 MiB (`413 request_too_large`).
+- `message`: 1–8,000 characters, non-blank, no NUL bytes.
+- `history`: up to 20 items, `role` in `{"user", "assistant"}`, each 1–8,000
+  characters, aggregate ≤ 40,000 characters, no NUL bytes.
+- `files`: up to 50 files, unique paths, each content ≤ 100,000 characters,
+  aggregate ≤ 400,000 characters, no NUL bytes.
+- Path rules: relative forward-slash paths of length ≤ 512 using only
+  `[A-Za-z0-9._/-]`; no empty, `.`, or `..` segments; no leading `./` or
+  trailing `/`. Secret-looking basenames are rejected (`.env`, `.env.*` except
+  `.env.example`, `*.pem`, `*.key`, `*.p12`, `id_rsa*`, `id_ed25519*`,
+  `credentials*`, and `*secret*`).
+- Discovery: deterministic scoring ranks path matches highest, then symbol
+  definitions and capped content mentions, with an entrypoint bonus and a test
+  file penalty unless the message mentions tests/specs, selecting up to 12
+  files and 120,000 characters of context for the AI service (`POST /v1/code`).
+- Concurrency and timeouts: 2 concurrent model turns (additional accepted turns
+  queue in memory), 360 s job timeout, 340 s AI HTTP timeout, 1 MiB AI response
+  cap, redirects disallowed.
+- Defense-in-depth output validation: `reply` ≤ 8,000 chars, `plan` 1–8 steps
+  ≤ 500 chars each, `files` ≤ 8 valid non-secret unique paths (each ≤ 60,000
+  chars, total ≤ 200,000 chars, no `[REDACTED]` markers), `action` (`create` or
+  `update`) computed server-side, and `run` either `null` or a valid
+  `{language, entrypoint}` present after writes with a matching extension
+  (`.py` for `python`, `.js`/`.mjs` for `node`). Any violation fails the job
+  with `invalid_model_output` and returns no partial writes.
+
+### `GET /v1/open/coding/turns/{job_id}`
+
+Polls a coding turn without consuming rate-limit budget. Returns `404` for
+unknown or expired IDs. Terminal `completed` responses include `reply`, `plan`,
+`discovered_files` (`path`, `score`, `reason`), `files` (`path`, `content`,
+`action`), `run` (object or `null`), `model`, `model_status` (`"completed"`),
+and `rate_limit`. Terminal `failed` responses return `error` (`code`, `message`)
+— for example `model_unavailable` when no model is configured, `model_timeout`,
+or `invalid_model_output` — with no fabricated fields.
+
+### `POST /v1/open/coding/run`
+
+Synchronously executes validated project files in the isolated sandbox runner
+over a Unix domain socket (`VERIFORGE_CODING_SANDBOX_SOCKET`):
+
+```json
+{
+  "language": "python",
+  "entrypoint": "main.py",
+  "files": [{"path": "main.py", "content": "print('hello')\n"}]
+}
+```
+
+Response (`200 OK`):
+
+```json
+{"exit_code":0,"stdout":"hello\n","stderr":"","duration_ms":18,"timed_out":false,"truncated":false,"rate_limit":{"limit":30,"remaining":28,"reset_at":"2026-12-16T08:00:00Z"}}
+```
+
+- Charges one rate-limit unit per run. Concurrency is capped at 2 active runs;
+  saturation (`sandbox_busy`) or an unconfigured/unreachable sandbox
+  (`sandbox_unavailable`) returns `503` and refunds the rate-limit charge.
+- No user-supplied command, arguments, or environment variables exist in the
+  API. Only validated `language` (`python` | `node`), `entrypoint` (must exist
+  in `files` and match `.py` or `.js`/`.mjs`), and `files` are forwarded.
+
+### Sandbox isolation boundaries
+
+`services/sandbox-runner` runs as a separate hardened container in
+`docker-compose.staging.yml`:
+
+- **No network:** `network_mode: "none"` and no TCP listener; the platform
+  reaches the runner solely over a shared tmpfs Unix domain socket volume
+  (`/run/veriforge-sandbox/runner.sock`).
+- **Filesystem & privileges:** `read_only: true`, ephemeral `/tmp` tmpfs
+  (`64m`), `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`,
+  non-root UID `10002`, `mem_limit: 512m`, `cpus: 1.0`, `pids_limit: 128`.
+- **Subprocess hardening:** files are written into a fresh `/tmp` directory
+  with `O_NOFOLLOW` containment checks and always removed after execution.
+  Execution uses fixed argv only (`[python, "-I", entrypoint]` or
+  `["node", entrypoint]`), `shell=False`, `stdin=DEVNULL`, and a minimal
+  environment allowlist (`PATH`, `HOME=/tmp`, `LANG`, `PYTHONDONTWRITEBYTECODE`,
+  `PYTHONNOUSERSITE`, `NODE_NO_WARNINGS`).
+- **Time, output, and resource caps:** 10 s wall-clock timeout kills the entire
+  process group (`SIGKILL`) and reports `timed_out: true, exit_code: null`;
+  `stdout` and `stderr` are capped at 64 KiB each (draining excess output to
+  avoid pipe deadlocks and runner OOM, setting `truncated: true`); child
+  `preexec_fn` applies `RLIMIT_CPU=5s`, `RLIMIT_FSIZE=16 MiB`, and
+  `RLIMIT_NOFILE=256`.
