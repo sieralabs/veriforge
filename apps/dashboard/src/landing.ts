@@ -1439,6 +1439,7 @@ export function truncateNotFoundPath(requestedPath: string, maxCodePoints = 160)
 
 export type MountLandingOptions = Readonly<{
   onNavigate?: (path: string) => void
+  onRegisterRouteUpdater?: (updater: (nextRoute: LandingRoute) => void) => void
 }>
 
 export function mountLandingPage(
@@ -1508,6 +1509,19 @@ export function mountLandingPage(
   wrapper.append(header, main, buildFooter())
   root.replaceChildren(wrapper)
 
+  const applyLandingRouteUpdate = (nextRoute: LandingRoute): void => {
+    updateNotFoundBanner(nextRoute.notFound, nextRoute.pathname)
+    if (nextRoute.section) {
+      scrollToSection(nextRoute.section, false)
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
+  }
+
+  if (options.onRegisterRouteUpdater) {
+    options.onRegisterRouteUpdater(applyLandingRouteUpdate)
+  }
+
   if (!options.onNavigate) {
     activePopstateHandler = () => {
       const nextRoute = routeForPath(window.location.pathname)
@@ -1515,12 +1529,7 @@ export function mountLandingPage(
         window.location.reload()
         return
       }
-      updateNotFoundBanner(nextRoute.notFound, nextRoute.pathname)
-      if (nextRoute.section) {
-        scrollToSection(nextRoute.section, false)
-      } else {
-        window.scrollTo({ top: 0, behavior: 'auto' })
-      }
+      applyLandingRouteUpdate(nextRoute)
     }
     window.addEventListener('popstate', activePopstateHandler)
   }

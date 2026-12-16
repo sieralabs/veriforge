@@ -1135,9 +1135,10 @@ export function mountWorkspacePage(
   findingsPanel.setAttribute('aria-live', 'polite')
 
   grid.append(editorPanel, findingsPanel)
+  let disposeCodingAgent: (() => void) | undefined
   if (focus === 'all') {
     const codingContainer = el('div', undefined, 'workspace-coding-host')
-    mountCodingAgent(codingContainer)
+    disposeCodingAgent = mountCodingAgent(codingContainer)
     main.append(header, grid, codingContainer)
   } else {
     main.append(header, grid)
@@ -1987,6 +1988,7 @@ export function mountWorkspacePage(
     activeRunToken += 1
     activeReviewController?.abort()
     activeSecurityController?.abort()
+    disposeCodingAgent?.()
   }
 }
 

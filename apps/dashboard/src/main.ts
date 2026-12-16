@@ -1,6 +1,6 @@
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
 import { installAppShellStyles, mountAppShell } from './app-shell'
-import { mountLandingPage, routeForPath } from './landing'
+import { mountLandingPage, routeForPath, type LandingRoute } from './landing'
 import { mountMissedFindingsPage } from './missed-findings'
 import { mountOpenReviewPage } from './open-review'
 import { mountSettingsPage } from './settings-page'
@@ -472,24 +472,38 @@ function mountLiveOperatorQueue(container: HTMLElement, adapter: ConfiguredAdapt
 }
 
 let activeCleanup: (() => void) | undefined
+let activeLandingUpdater: ((nextRoute: LandingRoute) => void) | undefined
 
 function navigateTo(targetPath: string): void {
   if (window.location.pathname !== targetPath || window.location.hash !== '') {
     window.history.pushState(null, '', targetPath)
   }
   mountCurrentRoute()
-  window.scrollTo({ top: 0, behavior: 'auto' })
+  if (routeForPath(window.location.pathname).page !== 'landing') {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }
 }
 
 function mountCurrentRoute(): void {
+  const route = routeForPath(window.location.pathname)
+  if (route.page === 'landing' && activeLandingUpdater) {
+    activeLandingUpdater(route)
+    return
+  }
+
   if (activeCleanup) {
     activeCleanup()
     activeCleanup = undefined
   }
+  activeLandingUpdater = undefined
 
-  const route = routeForPath(window.location.pathname)
   if (route.page === 'landing') {
-    activeCleanup = mountLandingPage(root, route, { onNavigate: navigateTo })
+    activeCleanup = mountLandingPage(root, route, {
+      onNavigate: navigateTo,
+      onRegisterRouteUpdater: (updater) => {
+        activeLandingUpdater = updater
+      },
+    })
     return
   }
 

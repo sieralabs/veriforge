@@ -473,12 +473,28 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   root.replaceChildren(shell)
 
   let mobileOpen = false
+  const mobileMedia =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 900px)')
+      : undefined
+
+  function syncSidebarInteractivity(): void {
+    const isMobileViewport = mobileMedia ? mobileMedia.matches : false
+    const hiddenFromKeyboard = isMobileViewport && !mobileOpen
+    sidebar.inert = hiddenFromKeyboard
+    if (hiddenFromKeyboard) {
+      sidebar.setAttribute('aria-hidden', 'true')
+    } else {
+      sidebar.removeAttribute('aria-hidden')
+    }
+  }
 
   function openMobileNav(): void {
     mobileOpen = true
     sidebar.classList.add('is-open')
     backdrop.hidden = false
     menuBtn.setAttribute('aria-expanded', 'true')
+    syncSidebarInteractivity()
     closeNavBtn.focus()
   }
 
@@ -488,7 +504,20 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     sidebar.classList.remove('is-open')
     backdrop.hidden = true
     menuBtn.setAttribute('aria-expanded', 'false')
+    syncSidebarInteractivity()
     if (restoreFocus) menuBtn.focus()
+  }
+
+  syncSidebarInteractivity()
+  if (mobileMedia) {
+    const onViewportChange = (): void => {
+      if (!mobileMedia.matches && mobileOpen) {
+        closeMobileNav(false)
+      } else {
+        syncSidebarInteractivity()
+      }
+    }
+    mobileMedia.addEventListener('change', onViewportChange, { signal })
   }
 
   menuBtn.addEventListener(

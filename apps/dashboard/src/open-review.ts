@@ -311,9 +311,24 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   let running = false
   let activeRunController: AbortController | undefined
   let sessionEntries: SessionReviewEntry[] = loadSessionReviews()
+  let historyClearEpoch = 0
 
   function stopActiveRun(): void {
     activeRunController?.abort()
+  }
+
+  function recordSessionResult(result: OpenReviewResult, kind: 'pr' | 'diff', runEpoch: number): void {
+    if (runEpoch !== historyClearEpoch) return
+    sessionEntries = upsertSessionReview(sessionReviewFromOpenResult(result, kind))
+    renderTriageQueue()
+  }
+
+  function mountInitialPendingView(headingText: string, detailCopy: string): void {
+    output.hidden = false
+    const stopBtn = el('button', 'Stop waiting', 'secondary-button') as HTMLButtonElement
+    stopBtn.type = 'button'
+    stopBtn.addEventListener('click', stopActiveRun)
+    output.replaceChildren(el('h2', headingText), el('p', detailCopy, 'muted'), stopBtn)
   }
 
   function renderTriageQueue(): void {
@@ -380,14 +395,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     initial: OpenReviewResult,
     kind: 'pr' | 'diff',
     signal: AbortSignal,
-    startedAt: number,
+    runEpoch: number,
   ): Promise<OpenReviewResult> {
     let result = initial
     let progressView: ProgressView | undefined
     while (!isTerminalOpenStatus(result.status)) {
-      if (Date.now() - startedAt > OPEN_REVIEW_TIMEOUT_MS) {
-        throw new Error(`Review ${result.job_id} is still ${result.status} after 5 minutes. Select it from the session queue to check again.`)
-      }
       if (!progressView) {
         progressView = mountProgressView(output, result, stopActiveRun)
       } else {
@@ -396,8 +408,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       await abortableSleep(OPEN_REVIEW_POLL_INTERVAL_MS, signal)
       const polled = await getOpenReview(result.job_id, signal)
       result = mergePolledOpenReview(result, polled)
-      sessionEntries = upsertSessionReview(sessionReviewFromOpenResult(result, kind))
-      renderTriageQueue()
+      recordSessionResult(result, kind, runEpoch)
     }
     return result
   }
@@ -405,24 +416,31 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   async function inspectExistingJob(entry: SessionReviewEntry): Promise<void> {
     running = true
     submit.disabled = true
+    const runEpoch = historyClearEpoch
     const runController = new AbortController()
     activeRunController = runController
+    let timedOut = false
+    const deadlineTimer = window.setTimeout(() => {
+      timedOut = true
+      runController.abort()
+    }, OPEN_REVIEW_TIMEOUT_MS)
     const onMountAbort = (): void => runController.abort()
     mountController.signal.addEventListener('abort', onMountAbort, { once: true })
-    output.hidden = false
-    output.replaceChildren(
-      el('h2', 'Loading review'),
-      el('p', `Fetching live status for ${entry.job_id} from /v1/open/reviews…`, 'muted'),
-    )
+    mountInitialPendingView('Loading review', `Fetching live status for ${entry.job_id} from /v1/open/reviews…`)
     try {
-      const startedAt = Date.now()
       const current = await getOpenReview(entry.job_id, runController.signal)
-      const finalResult = await pollUntilTerminal(current, entry.kind, runController.signal, startedAt)
-      sessionEntries = upsertSessionReview(sessionReviewFromOpenResult(finalResult, entry.kind))
-      renderTriageQueue()
+      const finalResult = await pollUntilTerminal(current, entry.kind, runController.signal, runEpoch)
+      recordSessionResult(finalResult, entry.kind, runEpoch)
       renderResult(output, finalResult)
     } catch (error) {
       if (mountController.signal.aborted) return
+      if (timedOut) {
+        output.replaceChildren(
+          el('h2', 'Review timed out'),
+          el('p', `Review ${entry.job_id} did not finish within 5 minutes. Select it below to check again.`, 'muted'),
+        )
+        return
+      }
       if (runController.signal.aborted) {
         output.replaceChildren(
           el('h2', 'Stopped waiting'),
@@ -435,6 +453,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
         el('p', error instanceof Error ? error.message : 'The review service could not be reached.', 'muted'),
       )
     } finally {
+      window.clearTimeout(deadlineTimer)
       mountController.signal.removeEventListener('abort', onMountAbort)
       running = false
       submit.disabled = false
@@ -443,6 +462,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   }
 
   clearBtn.addEventListener('click', () => {
+    historyClearEpoch += 1
     clearSessionReviews()
     sessionEntries = []
     renderTriageQueue()
@@ -456,40 +476,47 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     try { canonical = normalizeGitHubPullRequestUrl(input.value) } catch (error) { output.hidden = false; output.replaceChildren(el('h2', 'Check the link'), el('p', error instanceof Error ? error.message : 'Enter a valid pull request URL.', 'muted')); input.focus(); return }
 
     const mode = normalizeOpenReviewMode(modeSelect.value)
+    const runEpoch = historyClearEpoch
     running = true
     submit.disabled = true
     input.value = canonical
     const runController = new AbortController()
     activeRunController = runController
+    let timedOut = false
+    const deadlineTimer = window.setTimeout(() => {
+      timedOut = true
+      runController.abort()
+    }, OPEN_REVIEW_TIMEOUT_MS)
     const onMountAbort = (): void => runController.abort()
     mountController.signal.addEventListener('abort', onMountAbort, { once: true })
 
-    output.hidden = false
-    output.replaceChildren(
-      el('h2', 'Submitting review'),
-      el('p', `Queueing ${mode} analysis for ${canonical}…`, 'muted'),
-    )
+    mountInitialPendingView('Submitting review', `Queueing ${mode} analysis for ${canonical}…`)
     void (async () => {
       try {
-        const startedAt = Date.now()
         const submitted = await postOpenReview(canonical, mode, runController.signal)
-        sessionEntries = upsertSessionReview(sessionReviewFromOpenResult(submitted, 'pr'))
-        renderTriageQueue()
-        const finalResult = await pollUntilTerminal(submitted, 'pr', runController.signal, startedAt)
-        sessionEntries = upsertSessionReview(sessionReviewFromOpenResult(finalResult, 'pr'))
-        renderTriageQueue()
+        recordSessionResult(submitted, 'pr', runEpoch)
+        const finalResult = await pollUntilTerminal(submitted, 'pr', runController.signal, runEpoch)
+        recordSessionResult(finalResult, 'pr', runEpoch)
         renderResult(output, finalResult)
       } catch (error) {
         if (mountController.signal.aborted) return
+        if (timedOut) {
+          output.replaceChildren(
+            el('h2', 'Review timed out'),
+            el('p', 'The review did not finish within 5 minutes. If it was queued, select it from your session queue below to check again.', 'muted'),
+          )
+          return
+        }
         if (runController.signal.aborted) {
           output.replaceChildren(
             el('h2', 'Stopped waiting'),
-            el('p', 'Stopped polling in this tab. The submitted review remains in your session queue below.', 'muted'),
+            el('p', 'Stopped waiting in this tab. Any queued review remains in your session queue below.', 'muted'),
           )
           return
         }
         output.replaceChildren(el('h2', 'Review could not start'), el('p', error instanceof Error ? error.message : 'The review service could not be reached.', 'muted'))
       } finally {
+        window.clearTimeout(deadlineTimer)
         mountController.signal.removeEventListener('abort', onMountAbort)
         running = false
         submit.disabled = false

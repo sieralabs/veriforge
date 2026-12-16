@@ -98,7 +98,10 @@ export async function probeServiceHealth(
       if (typeof data?.service === 'string' && data.service.trim()) {
         service = data.service.trim()
       }
-    } catch {
+    } catch (parseError) {
+      if (timeoutController.signal.aborted) {
+        throw parseError
+      }
       // Plain 200 OK is still healthy.
     }
     return { kind: 'ok', service, checkedAt }

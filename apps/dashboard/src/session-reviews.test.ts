@@ -153,4 +153,35 @@ describe('session-reviews store', () => {
     expect(loadSessionReviews(undefined)).toHaveLength(2)
     clearSessionReviews(undefined)
   })
+
+  it('keeps in-memory state authoritative after failed setItem or removeItem', () => {
+    let failWrites = false
+    const backing = new Map<string, string>()
+    const flakyStorage: StorageLike = {
+      getItem: (key) => backing.get(key) ?? null,
+      setItem: (key, value) => {
+        if (failWrites) throw new Error('quota exceeded')
+        backing.set(key, value)
+      },
+      removeItem: (key) => {
+        if (failWrites) throw new Error('storage locked')
+        backing.delete(key)
+      },
+    }
+
+    const first = sessionReviewFromOpenResult(sampleOpenResult({ job_id: 'open-aaaaaaaaaaaaaaaaaaaaaaaa' }), 'pr')
+    const second = sessionReviewFromOpenResult(sampleOpenResult({ job_id: 'open-bbbbbbbbbbbbbbbbbbbbbbbb' }), 'diff')
+    upsertSessionReview(first, flakyStorage)
+
+    failWrites = true
+    upsertSessionReview(second, flakyStorage)
+    const loadedAfterFailedWrite = loadSessionReviews(flakyStorage)
+    expect(loadedAfterFailedWrite.map((item) => item.job_id)).toEqual([
+      'open-bbbbbbbbbbbbbbbbbbbbbbbb',
+      'open-aaaaaaaaaaaaaaaaaaaaaaaa',
+    ])
+
+    clearSessionReviews(flakyStorage)
+    expect(loadSessionReviews(flakyStorage)).toEqual([])
+  })
 })

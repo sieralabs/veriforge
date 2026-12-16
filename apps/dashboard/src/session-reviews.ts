@@ -119,9 +119,10 @@ export function sessionReviewFromOpenResult(
 }
 
 let memoryFallbackEntries: SessionReviewEntry[] = []
+const authoritativeMemoryStorages = new WeakSet<StorageLike>()
 
 export function loadSessionReviews(storage: StorageLike | undefined = defaultStorage()): SessionReviewEntry[] {
-  if (!storage) return [...memoryFallbackEntries]
+  if (!storage || authoritativeMemoryStorages.has(storage)) return [...memoryFallbackEntries]
   try {
     const raw = storage.getItem(SESSION_REVIEWS_STORAGE_KEY)
     if (!raw) return [...memoryFallbackEntries]
@@ -156,8 +157,10 @@ export function upsertSessionReview(
   if (storage) {
     try {
       storage.setItem(SESSION_REVIEWS_STORAGE_KEY, JSON.stringify(next))
+      authoritativeMemoryStorages.delete(storage)
     } catch {
-      // Keep in-memory fallback when sessionStorage rejects writes.
+      // Keep in-memory fallback authoritative when sessionStorage rejects writes.
+      authoritativeMemoryStorages.add(storage)
     }
   }
   return next
@@ -168,7 +171,9 @@ export function clearSessionReviews(storage: StorageLike | undefined = defaultSt
   if (!storage) return
   try {
     storage.removeItem(SESSION_REVIEWS_STORAGE_KEY)
+    authoritativeMemoryStorages.delete(storage)
   } catch {
-    // Ignore storage restrictions.
+    // Keep cleared in-memory state authoritative if removal fails.
+    authoritativeMemoryStorages.add(storage)
   }
 }

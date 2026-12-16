@@ -17,6 +17,8 @@ export type MissedItem = Readonly<{
   exported_entry_id?: string
   export_eligible?: boolean
   export_reason?: string
+  production_entry_id?: string
+  production_reason?: string
   adjudicated_by?: string
   adjudicated_at?: string
   adjudicated_seq?: number
@@ -97,6 +99,8 @@ export function normalizeMissedItem(entry: unknown): MissedItem {
     exported_entry_id: optionalStringOf(item.exported_entry_id),
     export_eligible: typeof item.export_eligible === 'boolean' ? item.export_eligible : undefined,
     export_reason: optionalStringOf(item.export_reason),
+    production_entry_id: optionalStringOf(item.production_entry_id),
+    production_reason: optionalStringOf(item.production_reason),
     adjudicated_by: optionalStringOf(item.adjudicated_by),
     adjudicated_at: optionalStringOf(item.adjudicated_at),
     adjudicated_seq: typeof item.adjudicated_seq === 'number' && item.adjudicated_seq >= 0 ? item.adjudicated_seq : undefined,
@@ -336,6 +340,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   const tags = el('div', undefined, 'finding-tags')
   tags.append(badge(item.severity, `severity-${item.severity}`))
   if (item.classification === 'coderabbit_only') tags.append(badge(missedStatusLabel(item.status), 'unvalidated'))
+  if (item.production_entry_id) tags.append(badge('In bug bank', 'validated'))
   if (item.exported_entry_id) tags.append(badge('Exported', 'validated'))
   top.append(tags)
   article.append(top)
@@ -433,6 +438,11 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
     if (item.export_eligible === false && !item.exported_entry_id && item.export_reason) {
       actions.append(el('span', `Export unavailable: ${item.export_reason}`, 'muted'))
     }
+    if (item.production_entry_id) {
+      actions.append(el('span', `Promoted to production bug bank (${item.production_entry_id}).`, 'muted'))
+    } else if (item.production_reason) {
+      actions.append(el('span', `Bug bank promotion skipped: ${item.production_reason}`, 'muted'))
+    }
     article.append(actions)
     if (!state.live) article.append(el('p', 'Demo data: sign in with an owner or operator token to adjudicate.', 'muted'))
   }
@@ -445,11 +455,11 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
     const emptyPanel = el('section', undefined, 'panel')
     const box = el('div', undefined, 'vf-empty-state')
     box.append(
-      el('h3', state.message ? 'Comparison not loaded' : 'Sign in with an operator token to inspect missed findings'),
+      el('h3', state.message ? 'Comparison not loaded' : 'Sign in with a bearer token to inspect missed findings'),
       el(
         'p',
         state.message ??
-          'Enter a job ID (or repository and pull request number), tenant (default "open"), and an owner or operator bearer token above. Confirmed CodeRabbit-only candidates promote into the production bug bank.',
+          'Enter a job ID (or repository and pull request number), tenant (default "open"), and an access token above. Reviewer tokens can read comparisons for authorized repositories; owner or operator tokens are required to adjudicate or export. Eligible confirmed misses may promote into the production bug bank.',
       ),
     )
     emptyPanel.append(box)
@@ -570,7 +580,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   installMissedStyle()
   const main = el('div', undefined, 'shell missed-page')
   const header = el('header', undefined, 'page-header')
-  header.append(el('p', 'VERIFORGE / BUG BANK & MISSED FINDINGS'), el('h1', 'Missed findings & bug bank adjudication'), el('p', 'Compare recorded Veriforge reviews against CodeRabbit findings. Confirmed misses promote into the production bug bank only after owner or operator adjudication.'))
+  header.append(el('p', 'VERIFORGE / BUG BANK & MISSED FINDINGS'), el('h1', 'Missed findings & bug bank adjudication'), el('p', 'Compare recorded Veriforge reviews against CodeRabbit findings. Eligible confirmed misses may promote into the production bug bank after owner or operator adjudication.'))
   const formCard = el('section', undefined, 'panel')
   const form = el('form', undefined, 'open-review-form') as HTMLFormElement
   const field = (label: string, type: string, value: string, placeholder: string): HTMLInputElement => {
@@ -585,7 +595,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   const prInput = field('Pull request number', 'text', '', 'PR # (e.g. 58)')
   const jobInput = field('Job ID', 'text', '', 'open-… job id (optional, overrides repository)')
   const tenantInput = field('Tenant', 'text', 'open', 'open')
-  const tokenInput = field('Access token', 'password', '', 'owner or operator bearer token')
+  const tokenInput = field('Access token', 'password', '', 'reviewer, operator, or owner bearer token')
   tokenInput.autocomplete = 'off'
   const submit = el('button', 'Load comparison', 'primary-button') as HTMLButtonElement
   submit.type = 'submit'
@@ -673,7 +683,7 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
       state.comparison = undefined
       state.revision += 1
       state.acknowledged.clear()
-      state.message = 'An owner or operator bearer token is required to load a recorded comparison. No placeholder data is shown.'
+      state.message = 'An access token for the recorded repository is required to load a comparison (reviewer tokens can read; owner or operator tokens can adjudicate). No placeholder data is shown.'
       renderComparison(output, state, rerender, getGeneration, redraw, paint)
       return
     }
