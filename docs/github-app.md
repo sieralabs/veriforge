@@ -14,18 +14,26 @@ Unlike the operator-allowlisted `POST /v1/webhooks/github` endpoint (see [docs/g
 
 ### Shared open-review and bug-bank recording pipeline
 
-Every accepted `pull_request` event (`opened`, `reopened`, `synchronize`, `ready_for_review`) runs in a bounded background worker (semaphore cap of 4 concurrent reviews; excess returns `503` so GitHub can redeliver) and feeds the exact same pipeline as public open reviews:
+Every accepted `pull_request` event (`opened`, `reopened`, `synchronize`, `ready_for_review`) enters a bounded worker pool (4 concurrent workers backed by a bounded pending queue of 32; webhook deliveries return `202` when queued and `503` only when the queue is full so GitHub can redeliver) and feeds the exact same pipeline as public open reviews:
 
-1. Fetch the pull request diff using the installation token (`Accept: application/vnd.github.diff`, capped at 8 MiB, UTF-8 validated).
-2. Reconstruct review input via `inputFromDiff` and assign the deterministic open-PR identity (`pull\x00<owner/repo>\x00<pr>\x00<headSHA>\x00<diffHash>`), so reviews of the same PR head via `/review` and via the GitHub App deduplicate to a single job and recording.
-3. Submit through `openReviewService` (`openJobFor`, `validateReviewJob`, `SubmitOwnedDeterministicWithWaitPinSnapshot` under the `open` tenant) and record via `openReviewRecorder.recordSubmission(...)`.
-4. The recording feeds the existing comparator comment fetch (CodeRabbit) -> missed-finding comparison -> adjudication queue (`GET /v1/missed-findings/queue`) -> production bug bank flow unchanged.
-5. Wait for the terminal job state and post one idempotent PR issue comment prefixed with `<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->`. Before posting, Veriforge scans up to 5 pages of issue comments (100 per page) and skips posting if the marker is already present.
+1. Verify the pull request's current head SHA via GitHub PR metadata (`GET /repos/{owner}/{repo}/pulls/{number}`, `Accept: application/vnd.github+json`) using the installation token; if the head SHA has already moved beyond the delivered webhook SHA, log sanitized and stop so the newer delivery reviews the new head.
+2. Check for an existing app-attributed review comment marker (`<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->`) across up to 5 pages of issue comments (100 per page) **before** fetching the diff or submitting a job, so redeliveries after job archival do not rerun deterministic jobs or mutate linked results.
+3. Fetch the pull request diff using the installation token (`Accept: application/vnd.github.diff`, capped at 8 MiB, UTF-8 validated) and re-verify the PR head SHA to close any race between metadata and diff fetches.
+4. Reconstruct review input via `inputFromDiff` and assign the deterministic open-PR identity (`pull\x00<owner/repo>\x00<pr>\x00<headSHA>\x00<diffHash>`), so reviews of the same PR head via `/review` and via the GitHub App deduplicate to a single job and recording. If the diff has no reviewable content (deletions only, binary files, or empty excerpts/diff), post one idempotent marker notice comment instead of exiting silently.
+5. Submit through `openReviewService` (`openJobFor`, `validateReviewJob`, `SubmitOwnedDeterministicWithWaitPinSnapshot` under the `open` tenant) and record via `openReviewRecorder.recordSubmission(...)`.
+6. For public repositories, the recording feeds the existing comparator comment fetch (CodeRabbit) -> missed-finding comparison -> adjudication queue (`GET /v1/missed-findings/queue`) -> production bug bank flow unchanged.
+7. Wait for the terminal job state (up to a bounded 60-minute post-submission wait budget, separate from the 2-minute prep and comment-post budgets) and post one idempotent PR issue comment prefixed with `<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->` (re-checking for the marker right before posting). If `model_status` is `skipped`, `failed`, or unavailable with zero findings, the comment explicitly reports that no model verdict was produced rather than claiming `No issues found`.
+
+### Private repositories and known limitations
+
+- **Private repository comments:** When `repository.private` is `true`, automated review and PR commenting work via the installation token, and Veriforge omits the `[View full review](...)` public status link from the PR comment, noting that findings are shown only in the comment.
+- **Recorded job ID reachability:** Because GitHub App reviews currently share the `openReviewService` orchestrator and `openReviewRecorder` pipeline, the underlying recorded job remains reachable by its unlinked `open-<hash>` ID on `GET /v1/open/reviews/{job_id}` (the `job_id` is derived from `pull\x00<owner/repo>\x00<pr>\x00<headSHA>\x00<diffHash>`, so it is not guessable without knowing the diff hash).
+- **Public-only comparator collection:** For private repositories, review and comment posting work, while CodeRabbit comparator collection in `openReviewRecorder` is public-only today because it runs asynchronously on completion and retry without installation-token access (installation tokens are never stored on disk).
 
 ### Abuse controls and honest degradation
 
 - **Loop prevention:** Draft pull requests (except `ready_for_review`) and bot senders (`sender.type == "Bot"` or login ending in `[bot]`) are skipped with `200`.
-- **Rate limiting & deduplication:** Each installation is limited to `VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR` reviews per hour (default `20`; exceeded returns `429` with `Retry-After`). Duplicate deliveries for an already in-flight `<repo>#<pr>@<head>` return `200 {"status":"duplicate"}`.
+- **Rate limiting & deduplication:** Each installation is limited to `VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR` reviews per hour (default `20`; exceeded returns `429` with `Retry-After`). Duplicate deliveries for an already queued or running `<repo>#<pr>@<head>` return `200 {"status":"duplicate"}`. When all 4 workers and all 32 pending queue slots are full, new deliveries return `503 github_app_busy` and refund their rate-limit charge.
 - **Comparator comment events:** `pull_request_review_comment` and `issue_comment` deliveries return `200` (`ignored`) because comparator comments are already collected by the review recording pipeline; this endpoint never writes the eval dataset directly.
 - **Honest unconfigured behavior:** If no webhook secret is configured, every delivery returns `503 github_app_not_configured`. If the webhook secret is set but the App ID or RSA private key is missing or invalid, `ping` and `installation` events still return `200`, while `pull_request` deliveries return `503 github_app_not_configured` so failed deliveries remain visible and redeliverable in GitHub.
 
@@ -141,9 +149,9 @@ Verify the container health and check that GitHub's initial `ping` delivery unde
 4. Once analysis finishes, expect a single PR comment containing:
    - First line marker: `<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->`
    - Heading `## Veriforge Review`
-   - Findings (`[SEVERITY]`, `` `file:line` ``, title, truncated evidence; up to 20 listed plus an honest remainder count) or an explicit `No issues found in the reviewed diff.` line
+   - Findings (`[SEVERITY]`, `` `file:line` ``, title, truncated evidence; up to 20 listed plus an honest remainder count), an explicit `No issues found in the reviewed diff.` line (only when `model_status` is `reviewed`), or a no-model-verdict / no-reviewable-content notice
    - Truncation/coverage notes if the diff was truncated or partial
-   - A `[View full review](https://veriforge.sieralabs.com/v1/open/reviews/<job_id>)` link
+   - For public repositories, a `[View full review](https://veriforge.sieralabs.com/v1/open/reviews/<job_id>)` link (omitted for private repositories)
 5. Redeliver the same `pull_request` webhook from **Recent Deliveries** and confirm no duplicate comment is posted.
 6. Check that the review flowed into the missed-findings queue (using a configured bearer token with `review_read` scope):
 

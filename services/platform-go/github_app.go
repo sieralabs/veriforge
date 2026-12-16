@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,7 +33,14 @@ const (
 	defaultGitHubAppPublicBaseURL     = "https://veriforge.sieralabs.com"
 	defaultGitHubAppMaxReviewsPerHour = 20
 	defaultGitHubAppConcurrency       = 4
-	defaultGitHubAppReviewTimeout     = 15 * time.Minute
+	defaultGitHubAppQueueSize         = 32
+	// Background reviews can take well over 15 minutes when queued behind
+	// worker concurrency or running chunked primary+fallback model calls. Give
+	// the post-submission wait loop a bounded 60-minute budget and keep
+	// GitHub API preparation and comment posting separately bounded.
+	defaultGitHubAppReviewTimeout = 60 * time.Minute
+	githubAppPrepTimeout          = 2 * time.Minute
+	githubAppPostTimeout          = 2 * time.Minute
 
 	githubAppMaxWebhookBodyBytes     = int64(1 << 20)
 	githubAppMaxPrivateKeyBytes      = int64(64 << 10)
@@ -62,6 +70,7 @@ type githubAppConfig struct {
 	PublicBaseURL     string
 	MaxReviewsPerHour int
 	Concurrency       int
+	QueueSize         int
 	ReviewTimeout     time.Duration
 }
 
@@ -80,15 +89,19 @@ type githubAppService struct {
 	publicBaseURL string
 	client        *http.Client
 	limiter       *ipRateLimiter
-	sem           chan struct{}
+	concurrency   int
+	queueSize     int
 	reviewTimeout time.Duration
 	now           func() time.Time
+	waitForResult func(ctx context.Context, jobID string, timeout time.Duration) ReviewResult
 
 	tokenMu sync.Mutex
 	tokens  map[int64]githubAppCachedToken
 
-	inFlightMu sync.Mutex
-	inFlight   map[string]struct{}
+	queueMu  sync.Mutex
+	running  int
+	pending  []githubAppReviewRequest
+	inFlight map[string]struct{}
 
 	bgWG sync.WaitGroup
 }
@@ -100,6 +113,7 @@ type githubAppWebhookPayload struct {
 	} `json:"installation"`
 	Repository *struct {
 		FullName string `json:"full_name"`
+		Private  bool   `json:"private"`
 	} `json:"repository"`
 	Sender *struct {
 		Login string `json:"login"`
@@ -119,8 +133,14 @@ type githubAppReviewRequest struct {
 	Owner          string
 	Repo           string
 	FullName       string
+	Private        bool
 	PullRequest    int
 	HeadSHA        string
+}
+
+type githubAppPullMetadata struct {
+	HeadSHA string
+	Private bool
 }
 
 func newGitHubAppServiceFromEnv(openReviews *openReviewService) *githubAppService {
@@ -212,6 +232,9 @@ func newGitHubAppService(openReviews *openReviewService, cfg githubAppConfig) *g
 	if cfg.Concurrency <= 0 {
 		cfg.Concurrency = defaultGitHubAppConcurrency
 	}
+	if cfg.QueueSize <= 0 {
+		cfg.QueueSize = defaultGitHubAppQueueSize
+	}
 	if cfg.ReviewTimeout <= 0 {
 		cfg.ReviewTimeout = defaultGitHubAppReviewTimeout
 	}
@@ -252,11 +275,15 @@ func newGitHubAppService(openReviews *openReviewService, cfg githubAppConfig) *g
 		apiBaseURL:    parsedBase,
 		publicBaseURL: publicBase,
 		limiter:       newIPRateLimiter(cfg.MaxReviewsPerHour, time.Hour),
-		sem:           make(chan struct{}, cfg.Concurrency),
+		concurrency:   cfg.Concurrency,
+		queueSize:     cfg.QueueSize,
 		reviewTimeout: cfg.ReviewTimeout,
 		now:           time.Now,
 		tokens:        make(map[int64]githubAppCachedToken),
 		inFlight:      make(map[string]struct{}),
+	}
+	if openReviews != nil {
+		svc.waitForResult = openReviews.waitForResult
 	}
 	svc.client = newGitHubAppHTTPClient(parsedBase)
 	return svc
@@ -420,6 +447,8 @@ func isLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+var githubRepoNamePattern = regexp.MustCompile(`^[A-Za-z0-9.](?:[A-Za-z0-9_.-]{0,99})?$`)
+
 func parseGitHubFullName(full string) (string, string, bool) {
 	if strings.Count(full, "/") != 1 {
 		return "", "", false
@@ -429,7 +458,7 @@ func parseGitHubFullName(full string) (string, string, bool) {
 	if owner == "" || repo == "" || owner == "." || owner == ".." || repo == "." || repo == ".." {
 		return "", "", false
 	}
-	if !githubNamePattern.MatchString(owner) || !githubNamePattern.MatchString(repo) {
+	if !githubNamePattern.MatchString(owner) || !githubRepoNamePattern.MatchString(repo) {
 		return "", "", false
 	}
 	return owner, repo, true
@@ -701,13 +730,13 @@ func (s *githubAppService) handlePullRequestEvent(w http.ResponseWriter, payload
 
 	inFlightKey := fmt.Sprintf("%s#%d@%s", fullName, prNumber, headSHA)
 
-	s.inFlightMu.Lock()
+	s.queueMu.Lock()
 	if _, exists := s.inFlight[inFlightKey]; exists {
-		s.inFlightMu.Unlock()
+		s.queueMu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]string{"status": "duplicate"})
 		return
 	}
-	s.inFlightMu.Unlock()
+	s.queueMu.Unlock()
 
 	rateKey := fmt.Sprintf("installation:%d", payload.Installation.ID)
 	allowed, _, retryAfter, charge := s.limiter.allowWithCharge(rateKey)
@@ -721,76 +750,160 @@ func (s *githubAppService) handlePullRequestEvent(w http.ResponseWriter, payload
 		return
 	}
 
-	select {
-	case s.sem <- struct{}{}:
-	default:
-		s.limiter.refund(rateKey, charge)
-		writeError(w, http.StatusServiceUnavailable, "github_app_busy", "too many concurrent GitHub App reviews; redeliver shortly")
-		return
-	}
-
-	s.inFlightMu.Lock()
-	if _, exists := s.inFlight[inFlightKey]; exists {
-		s.inFlightMu.Unlock()
-		<-s.sem
-		s.limiter.refund(rateKey, charge)
-		writeJSON(w, http.StatusOK, map[string]string{"status": "duplicate"})
-		return
-	}
-	s.inFlight[inFlightKey] = struct{}{}
-	s.inFlightMu.Unlock()
-
 	reviewReq := githubAppReviewRequest{
 		InstallationID: payload.Installation.ID,
 		Owner:          owner,
 		Repo:           repo,
 		FullName:       fullName,
+		Private:        payload.Repository.Private,
 		PullRequest:    prNumber,
 		HeadSHA:        headSHA,
 	}
 
-	s.bgWG.Add(1)
-	go func() {
-		defer s.bgWG.Done()
-		defer func() {
-			s.inFlightMu.Lock()
-			delete(s.inFlight, inFlightKey)
-			s.inFlightMu.Unlock()
-			<-s.sem
-		}()
-		s.runPullRequestReview(reviewReq)
-	}()
+	s.queueMu.Lock()
+	if _, exists := s.inFlight[inFlightKey]; exists {
+		s.queueMu.Unlock()
+		s.limiter.refund(rateKey, charge)
+		writeJSON(w, http.StatusOK, map[string]string{"status": "duplicate"})
+		return
+	}
+	queued := false
+	switch {
+	case s.running < s.concurrency:
+		s.running++
+		s.inFlight[inFlightKey] = struct{}{}
+		s.bgWG.Add(1)
+		s.queueMu.Unlock()
+		go s.runWorker(reviewReq)
+	case len(s.pending) < s.queueSize:
+		s.pending = append(s.pending, reviewReq)
+		s.inFlight[inFlightKey] = struct{}{}
+		s.bgWG.Add(1)
+		queued = true
+		s.queueMu.Unlock()
+	default:
+		s.queueMu.Unlock()
+		s.limiter.refund(rateKey, charge)
+		writeError(w, http.StatusServiceUnavailable, "github_app_busy", "GitHub App review queue is full; redeliver shortly")
+		return
+	}
 
-	writeJSON(w, http.StatusAccepted, map[string]any{
+	resp := map[string]any{
 		"status":       "accepted",
 		"repository":   fullName,
 		"pull_request": prNumber,
 		"head_sha":     headSHA,
-	})
+	}
+	if queued {
+		resp["queued"] = true
+	}
+	writeJSON(w, http.StatusAccepted, resp)
+}
+
+func githubAppInFlightKey(fullName string, prNumber int, headSHA string) string {
+	return fmt.Sprintf("%s#%d@%s", fullName, prNumber, headSHA)
+}
+
+func (s *githubAppService) runWorker(req githubAppReviewRequest) {
+	for {
+		s.processQueuedRequest(req)
+
+		s.queueMu.Lock()
+		if len(s.pending) == 0 {
+			s.running--
+			s.queueMu.Unlock()
+			return
+		}
+		req = s.pending[0]
+		copy(s.pending, s.pending[1:])
+		s.pending[len(s.pending)-1] = githubAppReviewRequest{}
+		s.pending = s.pending[:len(s.pending)-1]
+		s.queueMu.Unlock()
+	}
+}
+
+func (s *githubAppService) processQueuedRequest(req githubAppReviewRequest) {
+	defer s.bgWG.Done()
+	defer func() {
+		key := githubAppInFlightKey(req.FullName, req.PullRequest, req.HeadSHA)
+		s.queueMu.Lock()
+		delete(s.inFlight, key)
+		s.queueMu.Unlock()
+	}()
+	s.runPullRequestReview(req)
 }
 
 func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
-	ctx, cancel := context.WithTimeout(context.Background(), s.reviewTimeout)
-	defer cancel()
+	prepCtx, prepCancel := context.WithTimeout(context.Background(), githubAppPrepTimeout)
+	defer prepCancel()
 
-	token, err := s.installationToken(ctx, req.InstallationID)
+	token, err := s.installationToken(prepCtx, req.InstallationID)
 	if err != nil {
 		log.Printf("github app review token error repo=%s pr=%d installation=%d: %s",
 			sanitizeForLog(req.FullName), req.PullRequest, req.InstallationID, sanitizeForLog(err.Error()))
 		return
 	}
 
-	diff, err := s.fetchPullDiff(ctx, token, req.Owner, req.Repo, req.PullRequest)
+	// Verify the PR's current head SHA before fetching diff or checking comments
+	// so a stale-head redelivery never attributes a newer diff to an old SHA.
+	metaBefore, err := s.fetchPullMetadata(prepCtx, token, req.Owner, req.Repo, req.PullRequest)
+	if err != nil {
+		log.Printf("github app review metadata error repo=%s pr=%d: %s",
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
+		return
+	}
+	if metaBefore.Private {
+		req.Private = true
+	}
+	if metaBefore.HeadSHA != req.HeadSHA {
+		log.Printf("github app review skipped stale head repo=%s pr=%d delivered=%s current=%s",
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(req.HeadSHA), sanitizeForLog(metaBefore.HeadSHA))
+		return
+	}
+
+	// Check for an existing app-attributed review comment BEFORE submitting so
+	// redeliveries after job archival do not rerun deterministic jobs or mutate
+	// linked results under an already-posted comment.
+	marker := githubAppReviewMarker(req.FullName, req.PullRequest, req.HeadSHA)
+	exists, err := s.hasReviewComment(prepCtx, token, req.Owner, req.Repo, req.PullRequest, marker)
+	if err != nil {
+		log.Printf("github app comment check error repo=%s pr=%d: %s",
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
+		return
+	}
+	if exists {
+		log.Printf("github app comment already exists repo=%s pr=%d head=%s",
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(req.HeadSHA))
+		return
+	}
+
+	diff, err := s.fetchPullDiff(prepCtx, token, req.Owner, req.Repo, req.PullRequest)
 	if err != nil {
 		log.Printf("github app review diff error repo=%s pr=%d: %s",
 			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
 		return
 	}
 
+	// Re-verify head SHA after fetching the diff to close the TOCTOU window
+	// between metadata and diff endpoints.
+	metaAfter, err := s.fetchPullMetadata(prepCtx, token, req.Owner, req.Repo, req.PullRequest)
+	if err != nil {
+		log.Printf("github app review post-diff metadata error repo=%s pr=%d: %s",
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
+		return
+	}
+	if metaAfter.HeadSHA != req.HeadSHA {
+		log.Printf("github app review skipped moved head repo=%s pr=%d delivered=%s current=%s",
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(req.HeadSHA), sanitizeForLog(metaAfter.HeadSHA))
+		return
+	}
+	prepCancel()
+
 	input, err := inputFromDiff(diff, "review")
 	if err != nil || len(input.contents) == 0 {
-		log.Printf("github app review skipped empty or unparseable diff repo=%s pr=%d",
-			sanitizeForLog(req.FullName), req.PullRequest)
+		diffFiles := parseUnifiedDiff(diff)
+		commentBody := formatGitHubAppNoContentComment(marker, req, len(diffFiles) == 0)
+		s.postCommentIfAbsent(req, marker, "", commentBody)
 		return
 	}
 
@@ -837,8 +950,16 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 		s.openReviews.recorder.recordSubmission(admittedInput, admittedJob, result)
 	}
 
+	// Start the wait budget after job submission so preparation time never eats
+	// into the review wait window.
 	if !terminalOpenState(result.Status) {
-		result = s.openReviews.waitForResult(ctx, job.JobID, s.reviewTimeout)
+		waitFn := s.waitForResult
+		if waitFn == nil {
+			waitFn = s.openReviews.waitForResult
+		}
+		waitCtx, waitCancel := context.WithTimeout(context.Background(), s.reviewTimeout)
+		result = waitFn(waitCtx, job.JobID, s.reviewTimeout)
+		waitCancel()
 	}
 	if !terminalOpenState(result.Status) {
 		log.Printf("github app review timed out waiting for terminal state repo=%s pr=%d job=%s status=%s",
@@ -849,16 +970,23 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 		admittedInput = refreshed
 	}
 
+	commentBody := formatGitHubAppComment(marker, req, job.JobID, result, admittedInput, s.publicBaseURL)
+	s.postCommentIfAbsent(req, marker, job.JobID, commentBody)
+}
+
+func (s *githubAppService) postCommentIfAbsent(req githubAppReviewRequest, marker, jobID, commentBody string) {
+	postCtx, postCancel := context.WithTimeout(context.Background(), githubAppPostTimeout)
+	defer postCancel()
+
 	// Refresh token if near expiry after waiting for review completion.
-	postToken, err := s.installationToken(ctx, req.InstallationID)
+	postToken, err := s.installationToken(postCtx, req.InstallationID)
 	if err != nil {
 		log.Printf("github app comment token error repo=%s pr=%d installation=%d: %s",
 			sanitizeForLog(req.FullName), req.PullRequest, req.InstallationID, sanitizeForLog(err.Error()))
 		return
 	}
 
-	marker := githubAppReviewMarker(req.FullName, req.PullRequest, req.HeadSHA)
-	exists, err := s.hasReviewComment(ctx, postToken, req.Owner, req.Repo, req.PullRequest, marker)
+	exists, err := s.hasReviewComment(postCtx, postToken, req.Owner, req.Repo, req.PullRequest, marker)
 	if err != nil {
 		log.Printf("github app comment check error repo=%s pr=%d: %s",
 			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
@@ -870,12 +998,63 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 		return
 	}
 
-	commentBody := formatGitHubAppComment(marker, req, job.JobID, result, admittedInput, s.publicBaseURL)
-	if err := s.postIssueComment(ctx, postToken, req.Owner, req.Repo, req.PullRequest, commentBody); err != nil {
+	if err := s.postIssueComment(postCtx, postToken, req.Owner, req.Repo, req.PullRequest, commentBody); err != nil {
 		log.Printf("github app comment post error repo=%s pr=%d job=%s: %s",
-			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(job.JobID), sanitizeForLog(err.Error()))
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(jobID), sanitizeForLog(err.Error()))
 		return
 	}
+}
+
+func (s *githubAppService) fetchPullMetadata(ctx context.Context, token, owner, repo string, prNumber int) (githubAppPullMetadata, error) {
+	endpoint := fmt.Sprintf("%s/repos/%s/%s/pulls/%d",
+		s.apiBase, url.PathEscape(owner), url.PathEscape(repo), prNumber)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return githubAppPullMetadata{}, errors.New("failed to construct pull metadata request")
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("X-GitHub-Api-Version", githubAppAPIVersion)
+	req.Header.Set("User-Agent", githubAppUserAgent)
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return githubAppPullMetadata{}, errors.New("github pull metadata request failed")
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, githubAppMaxAPIResponseBytes+1))
+	if err != nil {
+		return githubAppPullMetadata{}, errors.New("failed to read pull metadata response")
+	}
+	if resp.StatusCode != http.StatusOK {
+		return githubAppPullMetadata{}, fmt.Errorf("github pull metadata request returned status %d", resp.StatusCode)
+	}
+	if int64(len(body)) > githubAppMaxAPIResponseBytes {
+		return githubAppPullMetadata{}, errors.New("pull metadata response exceeded size limit")
+	}
+
+	var parsed struct {
+		Head struct {
+			SHA string `json:"sha"`
+		} `json:"head"`
+		Base struct {
+			Repo *struct {
+				Private bool `json:"private"`
+			} `json:"repo"`
+		} `json:"base"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return githubAppPullMetadata{}, errors.New("failed to decode pull metadata response")
+	}
+	headSHA := strings.ToLower(strings.TrimSpace(parsed.Head.SHA))
+	if !hexSHAPattern.MatchString(headSHA) {
+		return githubAppPullMetadata{}, errors.New("pull metadata response missing valid head SHA")
+	}
+	return githubAppPullMetadata{
+		HeadSHA: headSHA,
+		Private: parsed.Base.Repo != nil && parsed.Base.Repo.Private,
+	}, nil
 }
 
 func (s *githubAppService) fetchPullDiff(ctx context.Context, token, owner, repo string, prNumber int) (string, error) {
@@ -1025,6 +1204,25 @@ func githubAppReviewMarker(fullName string, prNumber int, headSHA string) string
 	return fmt.Sprintf("<!-- veriforge-review:%s#%d@%s -->", fullName, prNumber, headSHA)
 }
 
+func formatGitHubAppNoContentComment(marker string, req githubAppReviewRequest, emptyDiff bool) string {
+	shortSHA := req.HeadSHA
+	if len(shortSHA) > 12 {
+		shortSHA = shortSHA[:12]
+	}
+	var b strings.Builder
+	b.WriteString(marker)
+	b.WriteString("\n## Veriforge Review\n\n")
+	if emptyDiff {
+		fmt.Fprintf(&b, "Commit `%s` had no reviewable content (empty diff or no unified diff file headers).\n", shortSHA)
+	} else {
+		fmt.Fprintf(&b, "Commit `%s` had no reviewable content (only deletions, binary files, or empty diff excerpts).\n", shortSHA)
+	}
+	if req.Private {
+		b.WriteString("\n---\n*Private repository: public status link omitted; findings are shown only in this comment.*")
+	}
+	return b.String()
+}
+
 func formatGitHubAppComment(
 	marker string,
 	req githubAppReviewRequest,
@@ -1037,8 +1235,11 @@ func formatGitHubAppComment(
 	if len(shortSHA) > 12 {
 		shortSHA = shortSHA[:12]
 	}
-	statusURL := fmt.Sprintf("%s/v1/open/reviews/%s", strings.TrimRight(publicBaseURL, "/"), url.PathEscape(jobID))
-	footer := fmt.Sprintf("\n\n---\n[View full review](%s)", statusURL)
+	footer := "\n\n---\n*Private repository: public status link omitted; findings are shown only in this comment.*"
+	if !req.Private {
+		statusURL := fmt.Sprintf("%s/v1/open/reviews/%s", strings.TrimRight(publicBaseURL, "/"), url.PathEscape(jobID))
+		footer = fmt.Sprintf("\n\n---\n[View full review](%s)", statusURL)
+	}
 
 	if result.Status != StateCompleted {
 		body := fmt.Sprintf("%s\n## Veriforge Review Failed\n\nVeriforge could not complete the automated review for commit `%s` (status: `%s`).%s",
@@ -1052,7 +1253,16 @@ func formatGitHubAppComment(
 	fmt.Fprintf(&b, "Commit `%s` reviewed via pull request diff excerpts.\n", shortSHA)
 
 	if len(result.Findings) == 0 {
-		b.WriteString("\nNo issues found in the reviewed diff.\n")
+		switch result.ModelStatus {
+		case "reviewed":
+			b.WriteString("\nNo issues found in the reviewed diff.\n")
+		case "skipped":
+			b.WriteString("\nReview was skipped; no model verdict was produced for this diff (not a clean result).\n")
+		case "failed":
+			b.WriteString("\nModel review failed; no model verdict was produced for this diff (not a clean result).\n")
+		default:
+			b.WriteString("\nNo model verdict was produced (model status unavailable); cannot report this diff as clean.\n")
+		}
 	} else {
 		shown := len(result.Findings)
 		if shown > githubAppMaxCommentFindings {
@@ -1077,7 +1287,11 @@ func formatGitHubAppComment(
 
 		if len(result.Findings) > shown {
 			remaining := len(result.Findings) - shown
-			fmt.Fprintf(&b, "\n*... and %d more finding(s) not shown; see the full review link below.*\n", remaining)
+			if req.Private {
+				fmt.Fprintf(&b, "\n*... and %d more finding(s) not shown (comment display is capped at %d findings; public status link is omitted for private repositories).*\n", remaining, githubAppMaxCommentFindings)
+			} else {
+				fmt.Fprintf(&b, "\n*... and %d more finding(s) not shown; see the full review link below.*\n", remaining)
+			}
 		}
 	}
 

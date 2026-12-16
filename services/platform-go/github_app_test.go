@@ -558,8 +558,10 @@ index 1111111..2222222 100644
 		}, nil
 	})
 
+	var aiCalls atomic.Int32
 	// Real AI analyze mock responding with a finding whose evidence matches the diff.
 	aiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		aiCalls.Add(1)
 		var job ReviewJob
 		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -610,12 +612,22 @@ index 1111111..2222222 100644
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
-			if r.Header.Get("Accept") != "application/vnd.github.diff" {
-				http.Error(w, "expected diff accept header", http.StatusNotAcceptable)
-				return
+			switch r.Header.Get("Accept") {
+			case "application/vnd.github+json":
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"number": 42,
+					"head":   map[string]any{"sha": headSHA},
+					"base": map[string]any{
+						"repo": map[string]any{"private": false},
+					},
+				})
+			case "application/vnd.github.diff":
+				w.WriteHeader(http.StatusOK)
+				_, _ = io.WriteString(w, testDiff)
+			default:
+				http.Error(w, "unexpected accept header", http.StatusNotAcceptable)
 			}
-			w.WriteHeader(http.StatusOK)
-			_, _ = io.WriteString(w, testDiff)
 
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/issues/42/comments":
 			if r.Header.Get("Authorization") != "Bearer ghs_e2e_token" {
@@ -742,7 +754,8 @@ index 1111111..2222222 100644
 		t.Fatalf("expected completed recording with 1 finding, got status=%s findings=%d", recorded.Status, len(recorded.Findings))
 	}
 
-	// Redelivery of the same head after completion must find the marker and NOT post a second comment.
+	// Redelivery of the same head after completion must find the marker BEFORE
+	// submitting so it neither reruns the deterministic job nor posts a second comment.
 	firstAdmission := recorded.AdmissionID
 	rec2 := httptest.NewRecorder()
 	svc.webhookHandler().ServeHTTP(rec2, newSignedGitHubAppRequest("pull_request", secret, payload))
@@ -751,19 +764,13 @@ index 1111111..2222222 100644
 	}
 	svc.waitIdle()
 
-	// Wait for the readmitted terminal recording + comparator write to settle before TempDir cleanup.
-	deadline2 := time.Now().Add(3 * time.Second)
-	for {
-		r2 := readTestRecording(t, recordingsDir, expectedJob.JobID)
-		if r2.AdmissionID > firstAdmission && r2.Status == StateCompleted && r2.ComparatorFetch.Status != "" {
-			break
-		}
-		if time.Now().After(deadline2) {
-			break
-		}
-		time.Sleep(15 * time.Millisecond)
+	r2 := readTestRecording(t, recordingsDir, expectedJob.JobID)
+	if r2.AdmissionID != firstAdmission {
+		t.Fatalf("expected redelivery with existing comment not to resubmit job (admission %d -> %d)", firstAdmission, r2.AdmissionID)
 	}
-
+	if aiCalls.Load() != 1 {
+		t.Fatalf("expected AI analyze to run only once, got %d calls", aiCalls.Load())
+	}
 	if postCount.Load() != 1 {
 		t.Fatalf("expected marker search to prevent duplicate comment, got %d posts", postCount.Load())
 	}
@@ -920,6 +927,13 @@ func TestGitHubAppTerminalFailureEmptyDiffAndBusySemaphore(t *testing.T) {
 					"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
 				})
 			case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/pulls/"):
+				if r.Header.Get("Accept") == "application/vnd.github+json" {
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"head": map[string]any{"sha": "2222222222222222222222222222222222222222"},
+					})
+					return
+				}
 				_, _ = io.WriteString(w, openTestDiff)
 			case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/comments"):
 				_, _ = io.WriteString(w, "[]")
@@ -990,11 +1004,15 @@ func TestGitHubAppTerminalFailureEmptyDiffAndBusySemaphore(t *testing.T) {
 		}
 	})
 
-	t.Run("empty diff posts no comment and busy semaphore returns 503 with quota refund", func(t *testing.T) {
+	t.Run("empty diff posts notice comment and full queue returns 503 with quota refund", func(t *testing.T) {
 		o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 		openReviews := newIsolatedOpenReviewService(t, o)
-		var postCalls atomic.Int32
+		var posted []string
+		var postedMu sync.Mutex
 		gate := make(chan struct{})
+		var closeGateOnce sync.Once
+		closeGate := func() { closeGateOnce.Do(func() { close(gate) }) }
+		defer closeGate()
 		started := make(chan struct{}, 2)
 
 		ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1011,9 +1029,24 @@ func TestGitHubAppTerminalFailureEmptyDiffAndBusySemaphore(t *testing.T) {
 					"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
 				})
 			case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/pulls/"):
+				if r.Header.Get("Accept") == "application/vnd.github+json" {
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"head": map[string]any{"sha": "3333333333333333333333333333333333333333"},
+					})
+					return
+				}
 				_, _ = io.WriteString(w, "   \n")
+			case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/comments"):
+				_, _ = io.WriteString(w, "[]")
 			case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comments"):
-				postCalls.Add(1)
+				var p struct {
+					Body string `json:"body"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&p)
+				postedMu.Lock()
+				posted = append(posted, p.Body)
+				postedMu.Unlock()
 				w.WriteHeader(http.StatusCreated)
 			default:
 				http.NotFound(w, r)
@@ -1026,8 +1059,9 @@ func TestGitHubAppTerminalFailureEmptyDiffAndBusySemaphore(t *testing.T) {
 			WebhookSecret:     secret,
 			PrivateKey:        key,
 			APIBase:           ghAPI.URL,
-			MaxReviewsPerHour: 2,
+			MaxReviewsPerHour: 3,
 			Concurrency:       1,
+			QueueSize:         1,
 		})
 
 		mkPayload := func(pr int, sha string) []byte {
@@ -1053,25 +1087,38 @@ func TestGitHubAppTerminalFailureEmptyDiffAndBusySemaphore(t *testing.T) {
 		}
 		<-started
 
-		// Second distinct PR hits busy semaphore -> 503 and refunds quota.
+		// Second distinct PR enters pending queue (1/1) -> 202.
 		rec2 := httptest.NewRecorder()
 		svc.webhookHandler().ServeHTTP(rec2, newSignedGitHubAppRequest("pull_request", secret, mkPayload(2, "4444444444444444444444444444444444444444")))
-		if rec2.Code != http.StatusServiceUnavailable {
-			t.Fatalf("expected 503 github_app_busy, got %d %s", rec2.Code, rec2.Body.String())
+		if rec2.Code != http.StatusAccepted {
+			t.Fatalf("expected 202 queued, got %d %s", rec2.Code, rec2.Body.String())
 		}
 
-		// Unblock first review (empty diff -> no comment posted).
-		close(gate)
-		svc.waitIdle()
-		if postCalls.Load() != 0 {
-			t.Fatalf("expected 0 comments posted for empty diff, got %d", postCalls.Load())
-		}
-
-		// Because rec2 refunded its rate-limit charge, we still have 1 review remaining out of 2.
+		// Third distinct PR hits full queue -> 503 and refunds quota.
 		rec3 := httptest.NewRecorder()
-		svc.webhookHandler().ServeHTTP(rec3, newSignedGitHubAppRequest("pull_request", secret, mkPayload(2, "4444444444444444444444444444444444444444")))
-		if rec3.Code != http.StatusAccepted {
-			t.Fatalf("expected 202 after quota refund, got %d %s", rec3.Code, rec3.Body.String())
+		svc.webhookHandler().ServeHTTP(rec3, newSignedGitHubAppRequest("pull_request", secret, mkPayload(3, "5555555555555555555555555555555555555555")))
+		if rec3.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 github_app_busy, got %d %s", rec3.Code, rec3.Body.String())
+		}
+
+		closeGate()
+		svc.waitIdle()
+		postedMu.Lock()
+		postedCount := len(posted)
+		postedBody := ""
+		if postedCount > 0 {
+			postedBody = posted[0]
+		}
+		postedMu.Unlock()
+		if postedCount != 1 || !strings.Contains(postedBody, "no reviewable content") {
+			t.Fatalf("expected 1 no-content notice comment for PR 1, got count=%d body=%q", postedCount, postedBody)
+		}
+
+		// Because rec3 refunded its rate-limit charge, 1 of 3 hourly slots remains.
+		rec4 := httptest.NewRecorder()
+		svc.webhookHandler().ServeHTTP(rec4, newSignedGitHubAppRequest("pull_request", secret, mkPayload(3, "5555555555555555555555555555555555555555")))
+		if rec4.Code != http.StatusAccepted {
+			t.Fatalf("expected 202 after quota refund, got %d %s", rec4.Code, rec4.Body.String())
 		}
 		svc.waitIdle()
 	})
@@ -1228,4 +1275,940 @@ func TestGitHubAppRouteRegisteredInHandler(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503 from registered /v1/webhooks/github-app route, got %d %s", rec.Code, rec.Body.String())
 	}
+}
+
+func TestGitHubAppStaleAndMovedHeadStopsWithoutReview(t *testing.T) {
+	secret := []byte("stale-head-secret")
+	key := generateTestRSAKey(t)
+	shaOld := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	shaNew := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+	runCase := func(t *testing.T, metaSHAs []string, wantDiffCalls int32) {
+		t.Helper()
+		o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+		openReviews := newIsolatedOpenReviewService(t, o)
+		var metaCalls, diffCalls, commentCheckCalls, postCalls atomic.Int32
+
+		ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/access_tokens"):
+				w.WriteHeader(http.StatusCreated)
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"token":      "ghs_stale_tok",
+					"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
+				})
+			case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/pulls/15":
+				if r.Header.Get("Accept") == "application/vnd.github+json" {
+					idx := int(metaCalls.Add(1)) - 1
+					if idx >= len(metaSHAs) {
+						idx = len(metaSHAs) - 1
+					}
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"head": map[string]any{"sha": metaSHAs[idx]},
+					})
+					return
+				}
+				diffCalls.Add(1)
+				_, _ = io.WriteString(w, openTestDiff)
+			case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/comments"):
+				commentCheckCalls.Add(1)
+				_, _ = io.WriteString(w, "[]")
+			case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comments"):
+				postCalls.Add(1)
+				w.WriteHeader(http.StatusCreated)
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer ghAPI.Close()
+
+		svc := newGitHubAppService(openReviews, githubAppConfig{
+			AppID:         "321",
+			WebhookSecret: secret,
+			PrivateKey:    key,
+			APIBase:       ghAPI.URL,
+		})
+
+		payload, _ := json.Marshal(map[string]any{
+			"action":       "synchronize",
+			"installation": map[string]any{"id": 811},
+			"repository":   map[string]any{"full_name": "octo/repo"},
+			"sender":       map[string]any{"type": "User", "login": "alice"},
+			"pull_request": map[string]any{
+				"number": 15,
+				"draft":  false,
+				"head":   map[string]any{"sha": shaOld},
+			},
+		})
+		rec := httptest.NewRecorder()
+		svc.webhookHandler().ServeHTTP(rec, newSignedGitHubAppRequest("pull_request", secret, payload))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d %s", rec.Code, rec.Body.String())
+		}
+		svc.waitIdle()
+
+		if diffCalls.Load() != wantDiffCalls {
+			t.Fatalf("expected diffCalls=%d, got %d", wantDiffCalls, diffCalls.Load())
+		}
+		if postCalls.Load() != 0 {
+			t.Fatalf("expected no comment posted for stale/moved head, got %d", postCalls.Load())
+		}
+		expectedIdentity := fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", "octo/repo", 15, shaOld, diffHash(openTestDiff))
+		job, _ := openJobFor(openReviewInput{identity: expectedIdentity, mode: "review"})
+		if _, _, _, ok := openReviews.openSnapshot(job.JobID); ok {
+			t.Fatalf("expected no job submitted for stale/moved head")
+		}
+		if wantDiffCalls == 0 && commentCheckCalls.Load() != 0 {
+			t.Fatalf("expected no comment check when head already moved before review, got %d", commentCheckCalls.Load())
+		}
+	}
+
+	t.Run("stale head detected before diff fetch stops immediately", func(t *testing.T) {
+		runCase(t, []string{shaNew}, 0)
+	})
+
+	t.Run("head moved between metadata and diff fetch stops before submit", func(t *testing.T) {
+		runCase(t, []string{shaOld, shaNew}, 1)
+	})
+}
+
+func TestGitHubAppBoundedQueueDedupeAndQuotaRefund(t *testing.T) {
+	secret := []byte("queue-secret")
+	key := generateTestRSAKey(t)
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	openReviews := newIsolatedOpenReviewService(t, o)
+
+	gate := make(chan struct{})
+	var closeOnce sync.Once
+	closeGate := func() { closeOnce.Do(func() { close(gate) }) }
+	defer closeGate()
+	workerEntered := make(chan struct{}, 2)
+
+	var seenMu sync.Mutex
+	seenPRs := make(map[int]int)
+	ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/access_tokens"):
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"token":      "ghs_queue_tok",
+				"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
+			})
+		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/pulls/"):
+			var pr int
+			_, _ = fmt.Sscanf(r.URL.Path, "/repos/octo/repo/pulls/%d", &pr)
+			if r.Header.Get("Accept") == "application/vnd.github+json" {
+				if pr == 1 {
+					select {
+					case workerEntered <- struct{}{}:
+					default:
+					}
+					<-gate
+				}
+				seenMu.Lock()
+				seenPRs[pr]++
+				seenMu.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"head": map[string]any{"sha": "0000000000000000000000000000000000000000"},
+				})
+				return
+			}
+			_, _ = io.WriteString(w, "")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ghAPI.Close()
+
+	svc := newGitHubAppService(openReviews, githubAppConfig{
+		AppID:             "321",
+		WebhookSecret:     secret,
+		PrivateKey:        key,
+		APIBase:           ghAPI.URL,
+		MaxReviewsPerHour: 4,
+		Concurrency:       1,
+		QueueSize:         2,
+	})
+
+	mkPayload := func(pr int, sha string) []byte {
+		b, _ := json.Marshal(map[string]any{
+			"action":       "opened",
+			"installation": map[string]any{"id": 901},
+			"repository":   map[string]any{"full_name": "octo/repo"},
+			"sender":       map[string]any{"type": "User", "login": "alice"},
+			"pull_request": map[string]any{
+				"number": pr,
+				"draft":  false,
+				"head":   map[string]any{"sha": sha},
+			},
+		})
+		return b
+	}
+
+	sha1 := "1111111111111111111111111111111111111111"
+	sha2 := "2222222222222222222222222222222222222222"
+	sha3 := "3333333333333333333333333333333333333333"
+	sha4 := "4444444444444444444444444444444444444444"
+	sha5 := "5555555555555555555555555555555555555555"
+
+	// PR 1 starts running immediately and blocks on gate -> 202.
+	rec1 := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec1, newSignedGitHubAppRequest("pull_request", secret, mkPayload(1, sha1)))
+	if rec1.Code != http.StatusAccepted || strings.Contains(rec1.Body.String(), `"queued":true`) {
+		t.Fatalf("expected immediate 202 acceptance for PR 1, got %d %s", rec1.Code, rec1.Body.String())
+	}
+	<-workerEntered
+
+	// PR 2 and PR 3 enter bounded queue (size 2) -> 202 queued.
+	rec2 := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec2, newSignedGitHubAppRequest("pull_request", secret, mkPayload(2, sha2)))
+	if rec2.Code != http.StatusAccepted || !strings.Contains(rec2.Body.String(), `"queued":true`) {
+		t.Fatalf("expected 202 queued for PR 2, got %d %s", rec2.Code, rec2.Body.String())
+	}
+
+	// Duplicate of queued PR 2 while still pending -> 200 duplicate (no queue slot or quota consumed).
+	dup2 := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(dup2, newSignedGitHubAppRequest("pull_request", secret, mkPayload(2, sha2)))
+	if dup2.Code != http.StatusOK || !strings.Contains(dup2.Body.String(), `"duplicate"`) {
+		t.Fatalf("expected 200 duplicate for queued PR 2, got %d %s", dup2.Code, dup2.Body.String())
+	}
+
+	rec3 := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec3, newSignedGitHubAppRequest("pull_request", secret, mkPayload(3, sha3)))
+	if rec3.Code != http.StatusAccepted || !strings.Contains(rec3.Body.String(), `"queued":true`) {
+		t.Fatalf("expected 202 queued for PR 3, got %d %s", rec3.Code, rec3.Body.String())
+	}
+
+	// PR 4 arrives when worker + queue (1+2) are full -> 503 and quota refunded.
+	rec4 := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec4, newSignedGitHubAppRequest("pull_request", secret, mkPayload(4, sha4)))
+	if rec4.Code != http.StatusServiceUnavailable || !strings.Contains(rec4.Body.String(), "github_app_busy") {
+		t.Fatalf("expected 503 github_app_busy when queue full, got %d %s", rec4.Code, rec4.Body.String())
+	}
+
+	closeGate()
+	svc.waitIdle()
+
+	seenMu.Lock()
+	for _, pr := range []int{1, 2, 3} {
+		if seenPRs[pr] != 1 {
+			seenMu.Unlock()
+			t.Fatalf("expected queued/running PR %d to execute once, got %d (seen=%v)", pr, seenPRs[pr], seenPRs)
+		}
+	}
+	seenMu.Unlock()
+
+	// Refunded 4th quota slot allows PR 4 now, while PR 5 hits 429.
+	rec4Retry := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec4Retry, newSignedGitHubAppRequest("pull_request", secret, mkPayload(4, sha4)))
+	if rec4Retry.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 for PR 4 using refunded quota, got %d %s", rec4Retry.Code, rec4Retry.Body.String())
+	}
+	svc.waitIdle()
+
+	rec5 := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec5, newSignedGitHubAppRequest("pull_request", secret, mkPayload(5, sha5)))
+	if rec5.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 after all 4 quota slots used, got %d %s", rec5.Code, rec5.Body.String())
+	}
+}
+
+func TestGitHubAppReviewTimeoutBudget(t *testing.T) {
+	t.Run("default timeout is 60 minutes", func(t *testing.T) {
+		svc := newGitHubAppService(nil, githubAppConfig{})
+		if svc.reviewTimeout != 60*time.Minute {
+			t.Fatalf("expected default reviewTimeout=60m, got %v", svc.reviewTimeout)
+		}
+	})
+
+	t.Run("wait budget starts after submission and post uses bounded post context", func(t *testing.T) {
+		key := generateTestRSAKey(t)
+		o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+		openReviews := newIsolatedOpenReviewService(t, o)
+		headSHA := "6666666666666666666666666666666666666666"
+		var posted atomic.Int32
+
+		ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/access_tokens"):
+				w.WriteHeader(http.StatusCreated)
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"token":      "ghs_timeout_tok",
+					"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
+				})
+			case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/pulls/19":
+				if r.Header.Get("Accept") == "application/vnd.github+json" {
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"head": map[string]any{"sha": headSHA},
+					})
+					return
+				}
+				// Preparation sleep intentionally exceeds ReviewTimeout (60ms).
+				time.Sleep(90 * time.Millisecond)
+				_, _ = io.WriteString(w, openTestDiff)
+			case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/comments"):
+				_, _ = io.WriteString(w, "[]")
+			case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comments"):
+				posted.Add(1)
+				w.WriteHeader(http.StatusCreated)
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer ghAPI.Close()
+
+		svc := newGitHubAppService(openReviews, githubAppConfig{
+			AppID:         "321",
+			PrivateKey:    key,
+			APIBase:       ghAPI.URL,
+			ReviewTimeout: 60 * time.Millisecond,
+		})
+		var waitBudgetRemaining time.Duration
+		svc.waitForResult = func(ctx context.Context, jobID string, timeout time.Duration) ReviewResult {
+			deadline, ok := ctx.Deadline()
+			if !ok {
+				t.Fatalf("expected waitCtx to carry a bounded deadline")
+			}
+			waitBudgetRemaining = time.Until(deadline)
+			if err := ctx.Err(); err != nil {
+				t.Fatalf("waitCtx expired before wait began: %v", err)
+			}
+			return ReviewResult{JobID: jobID, Status: StateCompleted, ModelStatus: "reviewed"}
+		}
+
+		svc.runPullRequestReview(githubAppReviewRequest{
+			InstallationID: 12,
+			Owner:          "octo",
+			Repo:           "repo",
+			FullName:       "octo/repo",
+			PullRequest:    19,
+			HeadSHA:        headSHA,
+		})
+
+		if waitBudgetRemaining < 30*time.Millisecond || waitBudgetRemaining > 70*time.Millisecond {
+			t.Fatalf("expected waitCtx to start with ~60ms post-submission budget, got %v", waitBudgetRemaining)
+		}
+		if posted.Load() != 1 {
+			t.Fatalf("expected review comment to post after wait, got %d", posted.Load())
+		}
+	})
+}
+
+func TestGitHubAppArchivedRedeliveryDoesNotResubmit(t *testing.T) {
+	secret := []byte("archived-secret")
+	key := generateTestRSAKey(t)
+	headSHA := "7777777777777777777777777777777777777777"
+	marker := githubAppReviewMarker("octo/repo", 21, headSHA)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	openReviews := newIsolatedOpenReviewService(t, o)
+
+	var diffCalls, postCalls atomic.Int32
+	var commentsJSON string
+	ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/access_tokens"):
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"token":      "ghs_archive_tok",
+				"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/pulls/21":
+			if r.Header.Get("Accept") == "application/vnd.github+json" {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"head": map[string]any{"sha": headSHA},
+				})
+				return
+			}
+			diffCalls.Add(1)
+			_, _ = io.WriteString(w, openTestDiff)
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/issues/21/comments":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, commentsJSON)
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/octo/repo/issues/21/comments":
+			postCalls.Add(1)
+			w.WriteHeader(http.StatusCreated)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ghAPI.Close()
+
+	svc := newGitHubAppService(openReviews, githubAppConfig{
+		AppID:         "321",
+		WebhookSecret: secret,
+		PrivateKey:    key,
+		APIBase:       ghAPI.URL,
+		ReviewTimeout: 5 * time.Second,
+	})
+
+	payload, _ := json.Marshal(map[string]any{
+		"action":       "opened",
+		"installation": map[string]any{"id": 910},
+		"repository":   map[string]any{"full_name": "octo/repo"},
+		"sender":       map[string]any{"type": "User", "login": "alice"},
+		"pull_request": map[string]any{
+			"number": 21,
+			"draft":  false,
+			"head":   map[string]any{"sha": headSHA},
+		},
+	})
+
+	// App-attributed existing comment stops before diff fetch or job submission.
+	appComment, _ := json.Marshal([]map[string]any{{
+		"body":                     marker + "\n## Veriforge Review",
+		"user":                     map[string]any{"type": "Bot", "login": "veriforge[bot]"},
+		"performed_via_github_app": map[string]any{"id": 321},
+	}})
+	commentsJSON = string(appComment)
+
+	rec := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec, newSignedGitHubAppRequest("pull_request", secret, payload))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d %s", rec.Code, rec.Body.String())
+	}
+	svc.waitIdle()
+
+	if diffCalls.Load() != 0 {
+		t.Fatalf("expected no diff fetch when app comment already exists, got %d", diffCalls.Load())
+	}
+	if postCalls.Load() != 0 {
+		t.Fatalf("expected no comment posted on redelivery, got %d", postCalls.Load())
+	}
+	expectedIdentity := fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", "octo/repo", 21, headSHA, diffHash(openTestDiff))
+	job, _ := openJobFor(openReviewInput{identity: expectedIdentity, mode: "review"})
+	if _, _, _, ok := openReviews.openSnapshot(job.JobID); ok {
+		t.Fatalf("expected deterministic job not to be submitted/reanimated when app comment already exists")
+	}
+
+	// A spoofed user comment with the marker must NOT block submission.
+	spoofComment, _ := json.Marshal([]map[string]any{{
+		"body": marker,
+		"user": map[string]any{"type": "User", "login": "mallory"},
+	}})
+	commentsJSON = string(spoofComment)
+	submitted := make(chan struct{}, 1)
+	svc.waitForResult = func(ctx context.Context, jobID string, timeout time.Duration) ReviewResult {
+		select {
+		case submitted <- struct{}{}:
+		default:
+		}
+		return ReviewResult{JobID: jobID, Status: StateCompleted, ModelStatus: "reviewed"}
+	}
+	rec2 := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec2, newSignedGitHubAppRequest("pull_request", secret, payload))
+	if rec2.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d", rec2.Code)
+	}
+	svc.waitIdle()
+	select {
+	case <-submitted:
+	default:
+		t.Fatal("expected spoofed non-app comment not to prevent job submission")
+	}
+	if diffCalls.Load() != 1 || postCalls.Load() != 1 {
+		t.Fatalf("expected diffCalls=1 and postCalls=1 after spoofed comment, got diff=%d post=%d", diffCalls.Load(), postCalls.Load())
+	}
+}
+
+func TestGitHubAppParseFullNameDotRepos(t *testing.T) {
+	valid := []struct {
+		full  string
+		owner string
+		repo  string
+	}{
+		{"octo/.github", "octo", ".github"},
+		{"octo/.dotfiles", "octo", ".dotfiles"},
+		{"octo/a.b", "octo", "a.b"},
+		{"octo/repo_1-2.3", "octo", "repo_1-2.3"},
+		{"org-1/.well-known", "org-1", ".well-known"},
+	}
+	for _, tc := range valid {
+		owner, repo, ok := parseGitHubFullName(tc.full)
+		if !ok || owner != tc.owner || repo != tc.repo {
+			t.Fatalf("expected %q to parse as (%q, %q), got ok=%v (%q, %q)", tc.full, tc.owner, tc.repo, ok, owner, repo)
+		}
+	}
+
+	invalid := []string{
+		"octo/.",
+		"octo/..",
+		".octo/repo",
+		"-octo/repo",
+		"_octo/repo",
+		"octo/-repo",
+		"octo/_repo",
+		"octo",
+		"octo/a/b",
+		"octo/",
+		"/repo",
+		"octo/bad space",
+		"octo/" + strings.Repeat("a", 101),
+		strings.Repeat("a", 101) + "/repo",
+	}
+	for _, full := range invalid {
+		if _, _, ok := parseGitHubFullName(full); ok {
+			t.Fatalf("expected %q to be rejected by parseGitHubFullName", full)
+		}
+	}
+
+	// Webhook handler accepts octo/.github (not 400).
+	secret := []byte("dot-repo-secret")
+	key := generateTestRSAKey(t)
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	openReviews := newIsolatedOpenReviewService(t, o)
+	ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "stop", http.StatusServiceUnavailable)
+	}))
+	defer ghAPI.Close()
+	svc := newGitHubAppService(openReviews, githubAppConfig{
+		AppID:         "321",
+		WebhookSecret: secret,
+		PrivateKey:    key,
+		APIBase:       ghAPI.URL,
+	})
+	payload, _ := json.Marshal(map[string]any{
+		"action":       "opened",
+		"installation": map[string]any{"id": 111},
+		"repository":   map[string]any{"full_name": "octo/.github"},
+		"sender":       map[string]any{"type": "User", "login": "alice"},
+		"pull_request": map[string]any{
+			"number": 1,
+			"draft":  false,
+			"head":   map[string]any{"sha": "8888888888888888888888888888888888888888"},
+		},
+	})
+	rec := httptest.NewRecorder()
+	svc.webhookHandler().ServeHTTP(rec, newSignedGitHubAppRequest("pull_request", secret, payload))
+	svc.waitIdle()
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 for octo/.github repository, got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestGitHubAppSkippedAndNoModelVerdictComments(t *testing.T) {
+	req := githubAppReviewRequest{
+		FullName:    "octo/repo",
+		PullRequest: 33,
+		HeadSHA:     "9999999999999999999999999999999999999999",
+	}
+	marker := githubAppReviewMarker(req.FullName, req.PullRequest, req.HeadSHA)
+
+	for _, tc := range []struct {
+		name        string
+		modelStatus string
+		wantSubstr  string
+	}{
+		{"skipped", "skipped", "Review was skipped; no model verdict was produced"},
+		{"failed", "failed", "Model review failed; no model verdict was produced"},
+		{"unavailable empty", "", "No model verdict was produced (model status unavailable)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := formatGitHubAppComment(marker, req, "open-skip1", ReviewResult{
+				JobID:       "open-skip1",
+				Status:      StateCompleted,
+				ModelStatus: tc.modelStatus,
+				Findings:    nil,
+			}, openReviewInput{}, "https://veriforge.sieralabs.com")
+
+			if strings.Contains(body, "No issues found") {
+				t.Fatalf("must never claim 'No issues found' when model_status=%q:\n%s", tc.modelStatus, body)
+			}
+			if !strings.Contains(body, tc.wantSubstr) {
+				t.Fatalf("expected %q in comment for model_status=%q, got:\n%s", tc.wantSubstr, tc.modelStatus, body)
+			}
+		})
+	}
+
+	t.Run("end to end skipped worker posts non-clean comment", func(t *testing.T) {
+		recordingsDir := t.TempDir()
+		t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingsDir)
+		o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+		openReviews := newOpenReviewService(o)
+		openReviews.github.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader("[]")),
+			}, nil
+		})
+
+		aiSkipped := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var job ReviewJob
+			_ = json.NewDecoder(r.Body).Decode(&job)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"job_id":       job.JobID,
+				"status":       "completed",
+				"model_status": "skipped",
+				"findings":     []any{},
+			})
+		}))
+		defer aiSkipped.Close()
+
+		worker := newWorkerTestWorker(o, aiSkipped.URL+"/v1/analyze")
+		workerCtx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		go worker.run(workerCtx)
+
+		secret := []byte("skip-e2e-secret")
+		key := generateTestRSAKey(t)
+		var postedMu sync.Mutex
+		var posted []string
+		ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/access_tokens"):
+				w.WriteHeader(http.StatusCreated)
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"token":      "ghs_skip_tok",
+					"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
+				})
+			case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/pulls/"):
+				if r.Header.Get("Accept") == "application/vnd.github+json" {
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{"head": map[string]any{"sha": req.HeadSHA}})
+					return
+				}
+				_, _ = io.WriteString(w, openTestDiff)
+			case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/comments"):
+				_, _ = io.WriteString(w, "[]")
+			case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comments"):
+				var p struct {
+					Body string `json:"body"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&p)
+				postedMu.Lock()
+				posted = append(posted, p.Body)
+				postedMu.Unlock()
+				w.WriteHeader(http.StatusCreated)
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer ghAPI.Close()
+
+		svc := newGitHubAppService(openReviews, githubAppConfig{
+			AppID:         "321",
+			WebhookSecret: secret,
+			PrivateKey:    key,
+			APIBase:       ghAPI.URL,
+			ReviewTimeout: 15 * time.Second,
+		})
+		payload, _ := json.Marshal(map[string]any{
+			"action":       "opened",
+			"installation": map[string]any{"id": 920},
+			"repository":   map[string]any{"full_name": "octo/repo"},
+			"sender":       map[string]any{"type": "User", "login": "alice"},
+			"pull_request": map[string]any{
+				"number": 33,
+				"draft":  false,
+				"head":   map[string]any{"sha": req.HeadSHA},
+			},
+		})
+		rec := httptest.NewRecorder()
+		svc.webhookHandler().ServeHTTP(rec, newSignedGitHubAppRequest("pull_request", secret, payload))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d", rec.Code)
+		}
+		svc.waitIdle()
+
+		// Wait briefly for async terminal recording write before TempDir cleanup.
+		skipIdentity := fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", "octo/repo", 33, req.HeadSHA, diffHash(openTestDiff))
+		skipJob, _ := openJobFor(openReviewInput{identity: skipIdentity, mode: "review"})
+		dl := time.Now().Add(3 * time.Second)
+		for time.Now().Before(dl) {
+			if rec := readTestRecording(t, recordingsDir, skipJob.JobID); rec.Status == StateCompleted && rec.ComparatorFetch.Status != "" {
+				break
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+
+		postedMu.Lock()
+		defer postedMu.Unlock()
+		if len(posted) != 1 {
+			t.Fatalf("expected 1 comment, got %d", len(posted))
+		}
+		if strings.Contains(posted[0], "No issues found") {
+			t.Fatalf("skipped model review must never say 'No issues found':\n%s", posted[0])
+		}
+		if !strings.Contains(posted[0], "Review was skipped; no model verdict was produced") {
+			t.Fatalf("expected skipped notice in comment:\n%s", posted[0])
+		}
+	})
+}
+
+func TestGitHubAppDeletionOnlyAndEmptyDiffIdempotentComments(t *testing.T) {
+	secret := []byte("deletion-secret")
+	key := generateTestRSAKey(t)
+	deletionDiff := `diff --git a/removed.go b/removed.go
+deleted file mode 100644
+index 1111111..0000000
+--- a/removed.go
++++ /dev/null
+@@ -1,3 +0,0 @@
+-package old
+-func gone() {}
+`
+
+	for _, tc := range []struct {
+		name       string
+		diff       string
+		wantSubstr string
+	}{
+		{"deletion only diff", deletionDiff, "only deletions, binary files, or empty diff excerpts"},
+		{"truly empty diff", "   \n", "empty diff or no unified diff file headers"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+			openReviews := newIsolatedOpenReviewService(t, o)
+			headSHA := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+			var commentsMu sync.Mutex
+			var comments []string
+			ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/access_tokens"):
+					w.WriteHeader(http.StatusCreated)
+					_ = json.NewEncoder(w).Encode(map[string]string{
+						"token":      "ghs_del_tok",
+						"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
+					})
+				case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/pulls/44":
+					if r.Header.Get("Accept") == "application/vnd.github+json" {
+						w.Header().Set("Content-Type", "application/json")
+						_ = json.NewEncoder(w).Encode(map[string]any{"head": map[string]any{"sha": headSHA}})
+						return
+					}
+					_, _ = io.WriteString(w, tc.diff)
+				case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/issues/44/comments":
+					commentsMu.Lock()
+					resp := make([]map[string]any, 0, len(comments))
+					for _, c := range comments {
+						resp = append(resp, map[string]any{
+							"body":                     c,
+							"user":                     map[string]any{"type": "Bot"},
+							"performed_via_github_app": map[string]any{"id": 321},
+						})
+					}
+					commentsMu.Unlock()
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(resp)
+				case r.Method == http.MethodPost && r.URL.Path == "/repos/octo/repo/issues/44/comments":
+					var p struct {
+						Body string `json:"body"`
+					}
+					_ = json.NewDecoder(r.Body).Decode(&p)
+					commentsMu.Lock()
+					comments = append(comments, p.Body)
+					commentsMu.Unlock()
+					w.WriteHeader(http.StatusCreated)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer ghAPI.Close()
+
+			svc := newGitHubAppService(openReviews, githubAppConfig{
+				AppID:         "321",
+				WebhookSecret: secret,
+				PrivateKey:    key,
+				APIBase:       ghAPI.URL,
+			})
+			payload, _ := json.Marshal(map[string]any{
+				"action":       "opened",
+				"installation": map[string]any{"id": 930},
+				"repository":   map[string]any{"full_name": "octo/repo"},
+				"sender":       map[string]any{"type": "User", "login": "alice"},
+				"pull_request": map[string]any{
+					"number": 44,
+					"draft":  false,
+					"head":   map[string]any{"sha": headSHA},
+				},
+			})
+
+			rec1 := httptest.NewRecorder()
+			svc.webhookHandler().ServeHTTP(rec1, newSignedGitHubAppRequest("pull_request", secret, payload))
+			if rec1.Code != http.StatusAccepted {
+				t.Fatalf("expected 202, got %d", rec1.Code)
+			}
+			svc.waitIdle()
+
+			// Redelivery must stay idempotent and not post a second comment.
+			rec2 := httptest.NewRecorder()
+			svc.webhookHandler().ServeHTTP(rec2, newSignedGitHubAppRequest("pull_request", secret, payload))
+			if rec2.Code != http.StatusAccepted {
+				t.Fatalf("expected 202 on redelivery, got %d", rec2.Code)
+			}
+			svc.waitIdle()
+
+			commentsMu.Lock()
+			defer commentsMu.Unlock()
+			if len(comments) != 1 {
+				t.Fatalf("expected 1 idempotent notice comment, got %d", len(comments))
+			}
+			expectedMarker := githubAppReviewMarker("octo/repo", 44, headSHA)
+			if !strings.HasPrefix(comments[0], expectedMarker+"\n") {
+				t.Fatalf("expected marker prefix %q, got:\n%s", expectedMarker, comments[0])
+			}
+			if !strings.Contains(comments[0], tc.wantSubstr) {
+				t.Fatalf("expected %q in notice comment, got:\n%s", tc.wantSubstr, comments[0])
+			}
+		})
+	}
+}
+
+func TestGitHubAppPrivateRepoOmitsPublicStatusLink(t *testing.T) {
+	marker := githubAppReviewMarker("octo/secret", 55, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+	findings25 := make([]ReviewFinding, 25)
+	for i := range findings25 {
+		findings25[i] = ReviewFinding{Severity: "medium", File: "f.go", Line: i + 1, Title: fmt.Sprintf("Finding %d", i)}
+	}
+
+	t.Run("formatting omits link when private and keeps link when public", func(t *testing.T) {
+		privReq := githubAppReviewRequest{
+			FullName:    "octo/secret",
+			Private:     true,
+			PullRequest: 55,
+			HeadSHA:     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		}
+		pubReq := privReq
+		pubReq.Private = false
+
+		privBody := formatGitHubAppComment(marker, privReq, "open-privjob123", ReviewResult{
+			JobID:       "open-privjob123",
+			Status:      StateCompleted,
+			ModelStatus: "reviewed",
+			Findings:    findings25,
+		}, openReviewInput{}, "https://veriforge.example.com")
+		if strings.Contains(privBody, "https://veriforge.example.com") || strings.Contains(privBody, "/v1/open/reviews/") || strings.Contains(privBody, "open-privjob123") {
+			t.Fatalf("private repo comment leaked public status link:\n%s", privBody)
+		}
+		if strings.Contains(privBody, "see the full review link below") {
+			t.Fatalf("private repo comment referenced omitted full review link:\n%s", privBody)
+		}
+		if !strings.Contains(privBody, "Private repository: public status link omitted; findings are shown only in this comment.") {
+			t.Fatalf("expected private repo notice in comment:\n%s", privBody)
+		}
+
+		privFail := formatGitHubAppComment(marker, privReq, "open-privfail", ReviewResult{
+			JobID:  "open-privfail",
+			Status: StateFailed,
+		}, openReviewInput{}, "https://veriforge.example.com")
+		if strings.Contains(privFail, "/v1/open/reviews/") {
+			t.Fatalf("private failed comment leaked public status link:\n%s", privFail)
+		}
+
+		pubBody := formatGitHubAppComment(marker, pubReq, "open-pubjob123", ReviewResult{
+			JobID:       "open-pubjob123",
+			Status:      StateCompleted,
+			ModelStatus: "reviewed",
+			Findings:    findings25,
+		}, openReviewInput{}, "https://veriforge.example.com")
+		if !strings.Contains(pubBody, "https://veriforge.example.com/v1/open/reviews/open-pubjob123") {
+			t.Fatalf("expected public repo comment to keep status link:\n%s", pubBody)
+		}
+	})
+
+	t.Run("end to end private webhook payload omits status link", func(t *testing.T) {
+		secret := []byte("priv-webhook-secret")
+		key := generateTestRSAKey(t)
+		o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+		openReviews := newIsolatedOpenReviewService(t, o)
+		headSHA := "cccccccccccccccccccccccccccccccccccccccc"
+
+		var postedMu sync.Mutex
+		var posted []string
+		ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/access_tokens"):
+				w.WriteHeader(http.StatusCreated)
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"token":      "ghs_priv_tok",
+					"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
+				})
+			case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/secret/pulls/55":
+				if r.Header.Get("Accept") == "application/vnd.github+json" {
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"head": map[string]any{"sha": headSHA},
+						"base": map[string]any{"repo": map[string]any{"private": true}},
+					})
+					return
+				}
+				_, _ = io.WriteString(w, openTestDiff)
+			case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/secret/issues/55/comments":
+				_, _ = io.WriteString(w, "[]")
+			case r.Method == http.MethodPost && r.URL.Path == "/repos/octo/secret/issues/55/comments":
+				var p struct {
+					Body string `json:"body"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&p)
+				postedMu.Lock()
+				posted = append(posted, p.Body)
+				postedMu.Unlock()
+				w.WriteHeader(http.StatusCreated)
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer ghAPI.Close()
+
+		svc := newGitHubAppService(openReviews, githubAppConfig{
+			AppID:         "321",
+			WebhookSecret: secret,
+			PrivateKey:    key,
+			APIBase:       ghAPI.URL,
+			PublicBaseURL: "https://veriforge.example.com",
+		})
+		svc.waitForResult = func(ctx context.Context, jobID string, timeout time.Duration) ReviewResult {
+			return ReviewResult{
+				JobID:       jobID,
+				Status:      StateCompleted,
+				ModelStatus: "reviewed",
+				Findings: []ReviewFinding{{
+					Severity: "high",
+					File:     "main.go",
+					Line:     1,
+					Title:    "Private repo finding",
+				}},
+			}
+		}
+
+		payload, _ := json.Marshal(map[string]any{
+			"action":       "opened",
+			"installation": map[string]any{"id": 940},
+			"repository":   map[string]any{"full_name": "octo/secret", "private": true},
+			"sender":       map[string]any{"type": "User", "login": "alice"},
+			"pull_request": map[string]any{
+				"number": 55,
+				"draft":  false,
+				"head":   map[string]any{"sha": headSHA},
+			},
+		})
+		rec := httptest.NewRecorder()
+		svc.webhookHandler().ServeHTTP(rec, newSignedGitHubAppRequest("pull_request", secret, payload))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d", rec.Code)
+		}
+		svc.waitIdle()
+
+		postedMu.Lock()
+		defer postedMu.Unlock()
+		if len(posted) != 1 {
+			t.Fatalf("expected 1 posted comment, got %d", len(posted))
+		}
+		if strings.Contains(posted[0], "https://veriforge.example.com") || strings.Contains(posted[0], "/v1/open/reviews/") {
+			t.Fatalf("private repo comment leaked public status link:\n%s", posted[0])
+		}
+		if !strings.Contains(posted[0], "Private repository: public status link omitted; findings are shown only in this comment.") {
+			t.Fatalf("expected private repo notice in comment:\n%s", posted[0])
+		}
+		if !strings.Contains(posted[0], "Private repo finding") {
+			t.Fatalf("expected finding inline in private repo comment:\n%s", posted[0])
+		}
+	})
 }
