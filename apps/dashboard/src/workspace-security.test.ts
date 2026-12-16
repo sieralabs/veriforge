@@ -1461,3 +1461,439 @@ describe('self-review fix round 1 regressions', () => {
     }
   })
 })
+
+describe('Devin review round 2 regressions', () => {
+  it('1. scans 66KB inline base64 + document.write bundled JS without URL regex freeze and produces bounded evidence', () => {
+    const base64Body = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'.repeat(1500)
+    const longBundledLine = `document.write('<img src="data:image/png;base64,' + imgPayload + '">'); const bundled = "data:image/png;base64,${base64Body}";`
+    expect(longBundledLine.length).toBeGreaterThan(65_000)
+
+    const started = performance.now()
+    const res = scanRuntimeRisks({ mode: 'code', filename: 'dist/bundle.js', text: longBundledLine })
+    const elapsedMs = performance.now() - started
+
+    expect(res.linesScanned).toBe(1)
+    expect(res.findings).toHaveLength(1)
+    expect(res.findings[0]?.ruleId).toBe('xss-sink')
+    expect(res.findings[0]?.evidence?.startsWith('document.write(')).toBe(true)
+    expect(res.findings[0]?.evidence?.endsWith('…')).toBe(true)
+    expect((res.findings[0]?.evidence ?? '').length).toBeLessThanOrEqual(160)
+    expect(elapsedMs).toBeLessThan(1500)
+
+    // Still redacts adjacent URL userinfo credentials cleanly without quadratic backtracking.
+    const urlCredLine = `const u = "https://user:s3cr3t@https://user2:s3cr3t2@example.com";`
+    const redacted = redactSecretEvidence(urlCredLine)
+    expect(redacted).not.toContain('s3cr3t')
+    expect(redacted).toContain('https://[REDACTED]@https://[REDACTED]@example.com')
+  })
+
+  it('2. resolves go.mod replace directives: skips local replacements and queries module@version replacements instead of upstream', async () => {
+    const goMod = [
+      'module example.com/service',
+      '',
+      'go 1.22',
+      '',
+      'require (',
+      '  github.com/local/lib v1.0.0',
+      '  github.com/upstream/pkg v0.4.0',
+      '  github.com/versioned/pkg v1.0.0',
+      '  github.com/versioned/pkg v2.0.0',
+      '  github.com/clean/dep v1.5.0',
+      ')',
+      '',
+      'replace github.com/local/lib => ../local-lib',
+      'replace (',
+      '  github.com/upstream/pkg => github.com/fork/pkg v0.4.1',
+      '  github.com/versioned/pkg v1.0.0 => github.com/fork/versioned v1.0.1',
+      ')',
+    ].join('\n')
+
+    const queriedModules: string[] = []
+    const res = await runWorkspaceSecurityChecks(
+      { mode: 'code', filename: 'go.mod', text: goMod },
+      {
+        fetchImpl: async (input, init) => {
+          const url = String(input)
+          if (url === OSV_QUERYBATCH_URL) {
+            const body = JSON.parse(String(init?.body)) as {
+              queries: Array<{ package: { name: string }; version: string }>
+            }
+            queriedModules.push(...body.queries.map((q) => `${q.package.name}@${q.version}`))
+            return jsonResponse({
+              results: body.queries.map((q) =>
+                q.package.name === 'github.com/fork/pkg' ? { vulns: [{ id: 'GO-2024-9999' }] } : {},
+              ),
+            })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GO-2024-9999`) {
+            return jsonResponse({
+              id: 'GO-2024-9999',
+              summary: 'Forked Go package vulnerability',
+              affected: [
+                {
+                  package: { name: 'github.com/fork/pkg', ecosystem: 'Go' },
+                  database_specific: { severity: 'HIGH' },
+                  ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '0.4.2' }] }],
+                },
+              ],
+            })
+          }
+          throw new Error(`Unexpected URL: ${url}`)
+        },
+      },
+    )
+
+    // Local replacement must NOT be queried; replaced upstream versions must NOT be queried; only replacements + unaffected modules are queried.
+    expect(queriedModules).toEqual([
+      'github.com/fork/pkg@0.4.1',
+      'github.com/fork/versioned@1.0.1',
+      'github.com/versioned/pkg@2.0.0',
+      'github.com/clean/dep@1.5.0',
+    ])
+    expect(queriedModules).not.toContain('github.com/local/lib@1.0.0')
+    expect(queriedModules).not.toContain('github.com/upstream/pkg@0.4.0')
+    expect(queriedModules).not.toContain('github.com/versioned/pkg@1.0.0')
+
+    expect(res.dependencyStatus).toMatchObject({
+      manifestKind: 'go.mod',
+      ecosystem: 'Go',
+      dependenciesFound: 5,
+      queried: 4,
+      vulnerablePackages: 1,
+      lookup: 'ok',
+    })
+    expect(res.dependencyStatus.notes.some((n) => n.includes('replaced locally (not checked)'))).toBe(true)
+    expect(res.dependencyStatus.notes.some((n) => n.includes('replacement module@version'))).toBe(true)
+
+    const localFinding = res.findings.find((f) => f.packageName === 'github.com/local/lib')
+    expect(localFinding).toBeDefined()
+    expect(localFinding?.title).toContain('replaced locally, not checked')
+    expect(localFinding?.evidence).toContain('../local-lib')
+
+    const osvFinding = res.findings.find((f) => f.vulnerabilityId === 'GO-2024-9999')
+    expect(osvFinding).toMatchObject({
+      packageName: 'github.com/fork/pkg',
+      packageVersion: '0.4.1',
+      line: 7,
+    })
+    expect(osvFinding?.title).toContain('replaces github.com/upstream/pkg v0.4.0')
+    expect(osvFinding?.evidence).toContain('replaces github.com/upstream/pkg v0.4.0')
+    expect(osvFinding?.remediation).toContain('Upgrade github.com/fork/pkg to 0.4.2 or later')
+  })
+
+  it('3. queries Cargo renamed crates by package = "actual-crate", preserves local alias, and dedupes on actual name', async () => {
+    const cargo = [
+      '[dependencies]',
+      'my_serde_json = { package = "serde_json", version = "=1.0.100" }',
+      '',
+      '[dev-dependencies]',
+      'serde-json = "=1.0.100"',
+    ].join('\n')
+
+    const parsed = parseCargoTomlManifest(cargo)
+    expect(parsed.dependencies[0]).toMatchObject({
+      name: 'serde_json',
+      alias: 'my_serde_json',
+      exactVersion: '1.0.100',
+      line: 2,
+    })
+
+    const queried: string[] = []
+    const res = await runWorkspaceSecurityChecks(
+      { mode: 'code', filename: 'Cargo.toml', text: cargo },
+      {
+        fetchImpl: async (input, init) => {
+          const url = String(input)
+          if (url === OSV_QUERYBATCH_URL) {
+            const body = JSON.parse(String(init?.body)) as {
+              queries: Array<{ package: { name: string }; version: string }>
+            }
+            queried.push(...body.queries.map((q) => `${q.package.name}@${q.version}`))
+            return jsonResponse({ results: [{ vulns: [{ id: 'RUSTSEC-2024-0099' }] }] })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}RUSTSEC-2024-0099`) {
+            return jsonResponse({
+              id: 'RUSTSEC-2024-0099',
+              summary: 'Renamed crate vulnerability',
+              affected: [
+                {
+                  package: { name: 'serde-json', ecosystem: 'crates.io' },
+                  database_specific: { severity: 'HIGH' },
+                  ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.0.110' }] }],
+                },
+              ],
+            })
+          }
+          throw new Error(`Unexpected URL: ${url}`)
+        },
+      },
+    )
+
+    // Deduped on normalized actual crate name ("serde-json") instead of querying "my_serde_json".
+    expect(queried).toEqual(['serde_json@1.0.100'])
+    expect(res.dependencyStatus.queried).toBe(1)
+    expect(res.dependencyStatus.vulnerablePackages).toBe(1)
+
+    const finding = res.findings.find((f) => f.vulnerabilityId === 'RUSTSEC-2024-0099')
+    expect(finding).toMatchObject({
+      packageName: 'serde_json',
+      packageVersion: '1.0.100',
+      line: 2,
+      severity: 'high',
+    })
+    expect(finding?.title).toContain('alias my_serde_json')
+    expect(finding?.evidence).toContain('alias my_serde_json')
+    expect(finding?.remediation).toContain('Upgrade serde_json (Cargo alias "my_serde_json") to 1.0.110 or later')
+  })
+
+  it('4. shadows dependencies entries overridden by optionalDependencies in package.json', async () => {
+    const pkgJson = [
+      '{',
+      '  "dependencies": {',
+      '    "fsevents": "1.2.9",',
+      '    "unpinned-shadowed": "*",',
+      '    "kept-dep": "1.0.0"',
+      '  },',
+      '  "optionalDependencies": {',
+      '    "fsevents": "2.3.3",',
+      '    "unpinned-shadowed": "3.0.0"',
+      '  }',
+      '}',
+    ].join('\n')
+
+    const queried: string[] = []
+    const res = await runWorkspaceSecurityChecks(
+      { mode: 'code', filename: 'package.json', text: pkgJson },
+      {
+        fetchImpl: async (input, init) => {
+          const url = String(input)
+          if (url === OSV_QUERYBATCH_URL) {
+            const body = JSON.parse(String(init?.body)) as {
+              queries: Array<{ package: { name: string }; version: string }>
+            }
+            queried.push(...body.queries.map((q) => `${q.package.name}@${q.version}`))
+            return jsonResponse({
+              results: body.queries.map((q) =>
+                q.package.name === 'fsevents' ? { vulns: [{ id: 'GHSA-opt-only' }] } : {},
+              ),
+            })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GHSA-opt-only`) {
+            return jsonResponse({
+              id: 'GHSA-opt-only',
+              summary: 'Optional dependency advisory',
+              database_specific: { severity: 'MEDIUM' },
+            })
+          }
+          throw new Error(`Unexpected URL: ${url}`)
+        },
+      },
+    )
+
+    expect(queried).toEqual(['kept-dep@1.0.0', 'fsevents@2.3.3', 'unpinned-shadowed@3.0.0'])
+    expect(queried).not.toContain('fsevents@1.2.9')
+    expect(res.dependencyStatus.dependenciesFound).toBe(3)
+    expect(res.findings.filter((f) => f.ruleId === 'dep-unpinned-version')).toEqual([])
+
+    const finding = res.findings.find((f) => f.vulnerabilityId === 'GHSA-opt-only')
+    expect(finding).toMatchObject({
+      packageName: 'fsevents',
+      packageVersion: '2.3.3',
+      line: 8,
+    })
+  })
+
+  it('5. includes exactVersion in OSV dedupe key so two vulnerable versions of one package both emit findings', async () => {
+    const pkgJson = JSON.stringify(
+      {
+        dependencies: { lodash: '4.17.19' },
+        devDependencies: { lodash: '4.17.20' },
+      },
+      null,
+      2,
+    )
+
+    const res = await runWorkspaceSecurityChecks(
+      { mode: 'code', filename: 'package.json', text: pkgJson },
+      {
+        fetchImpl: async (input) => {
+          const url = String(input)
+          if (url === OSV_QUERYBATCH_URL) {
+            return jsonResponse({
+              results: [
+                { vulns: [{ id: 'GHSA-35jh-r3h4-6jhm' }, { id: 'GHSA-35jh-r3h4-6jhm' }] },
+                { vulns: [{ id: 'GHSA-35jh-r3h4-6jhm' }] },
+              ],
+            })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GHSA-35jh-r3h4-6jhm`) {
+            return jsonResponse({
+              id: 'GHSA-35jh-r3h4-6jhm',
+              summary: 'Command Injection in lodash',
+              database_specific: { severity: 'HIGH' },
+              affected: [
+                {
+                  package: { name: 'lodash', ecosystem: 'npm' },
+                  ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '4.17.21' }] }],
+                },
+              ],
+            })
+          }
+          throw new Error(`Unexpected URL: ${url}`)
+        },
+      },
+    )
+
+    const osvFindings = res.findings.filter((f) => f.ruleId === 'osv-vulnerability')
+    expect(osvFindings).toHaveLength(2)
+    expect(osvFindings.map((f) => f.packageVersion)).toEqual(['4.17.19', '4.17.20'])
+    expect(osvFindings.map((f) => f.line)).toEqual([3, 6])
+    expect(res.dependencyStatus.queried).toBe(2)
+    expect(res.dependencyStatus.vulnerablePackages).toBe(1)
+  })
+
+  it('6. compares semver prereleases accurately when selecting fixed versions without breaking non-comparable checks', async () => {
+    const res = await queryOsvDependencies(
+      [
+        { name: 'pkg-pre-to-stable', versionSpec: '1.2.3-beta.1', exactVersion: '1.2.3-beta.1', line: 1 },
+        { name: 'pkg-pre-num', versionSpec: '1.2.3-alpha.2', exactVersion: '1.2.3-alpha.2', line: 2 },
+        { name: 'pkg-stable-skip-pre', versionSpec: '1.2.2', exactVersion: '1.2.2', line: 3 },
+        { name: 'pkg-no-downgrade', versionSpec: '1.2.3', exactVersion: '1.2.3', line: 4 },
+      ],
+      'npm',
+      'package.json',
+      {
+        fetchImpl: async (input) => {
+          const url = String(input)
+          if (url === OSV_QUERYBATCH_URL) {
+            return jsonResponse({
+              results: [
+                { vulns: [{ id: 'GHSA-pre-1' }] },
+                { vulns: [{ id: 'GHSA-pre-2' }] },
+                { vulns: [{ id: 'GHSA-pre-3' }] },
+                { vulns: [{ id: 'GHSA-pre-4' }] },
+              ],
+            })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GHSA-pre-1`) {
+            return jsonResponse({
+              id: 'GHSA-pre-1',
+              database_specific: { severity: 'HIGH' },
+              affected: [
+                {
+                  package: { name: 'pkg-pre-to-stable', ecosystem: 'npm' },
+                  ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.2.3' }] }],
+                },
+              ],
+            })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GHSA-pre-2`) {
+            return jsonResponse({
+              id: 'GHSA-pre-2',
+              database_specific: { severity: 'HIGH' },
+              affected: [
+                {
+                  package: { name: 'pkg-pre-num', ecosystem: 'npm' },
+                  ranges: [
+                    {
+                      type: 'SEMVER',
+                      events: [{ introduced: '0' }, { fixed: '1.2.3-alpha.10' }, { fixed: '1.2.3-alpha.1' }],
+                    },
+                  ],
+                },
+              ],
+            })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GHSA-pre-3`) {
+            return jsonResponse({
+              id: 'GHSA-pre-3',
+              database_specific: { severity: 'HIGH' },
+              affected: [
+                {
+                  package: { name: 'pkg-stable-skip-pre', ecosystem: 'npm' },
+                  ranges: [
+                    {
+                      type: 'SEMVER',
+                      events: [{ introduced: '0' }, { fixed: '1.2.3-rc.1' }, { fixed: '1.2.3' }],
+                    },
+                  ],
+                },
+              ],
+            })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GHSA-pre-4`) {
+            return jsonResponse({
+              id: 'GHSA-pre-4',
+              database_specific: { severity: 'HIGH' },
+              affected: [
+                {
+                  package: { name: 'pkg-no-downgrade', ecosystem: 'npm' },
+                  ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.2.3-beta.1' }] }],
+                },
+              ],
+            })
+          }
+          throw new Error(`Unexpected URL: ${url}`)
+        },
+      },
+    )
+
+    expect(res.findings[0]?.remediation).toContain('Upgrade pkg-pre-to-stable to 1.2.3 or later')
+    expect(res.findings[1]?.remediation).toContain('Upgrade pkg-pre-num to 1.2.3-alpha.10 or later')
+    expect(res.findings[2]?.remediation).toContain('Upgrade pkg-stable-skip-pre to 1.2.3 or later')
+    expect(res.findings[3]?.remediation).toContain('version not affected per the OSV advisory')
+  })
+
+  it('7. redacts quoted secrets containing apostrophes or nested alternate quotes across rules', () => {
+    const doubleQuotedWithApostrophe = "it's-a-real-secret-value"
+    const singleQuotedWithDoubleQuote = 'say-"hello"-secret-value'
+    const backtickWithBoth = 'both-\'and-"-secret-value'
+    const code = [
+      `const password = "${doubleQuotedWithApostrophe}"; eval(userInput)`,
+      `const api_key = '${singleQuotedWithDoubleQuote}'; eval(userInput)`,
+      `const secret = \`${backtickWithBoth}\`; eval(userInput)`,
+      `const db_password = process.env.PASS || "${doubleQuotedWithApostrophe}"; eval(userInput)`,
+    ].join('\n')
+
+    const res = scanRuntimeRisks({ mode: 'code', filename: 'src/auth.ts', text: code })
+    const codeFindings = res.findings.filter((f) => f.ruleId === 'code-injection')
+    const secretFindings = res.findings.filter((f) => f.ruleId === 'hardcoded-secret')
+    expect(codeFindings).toHaveLength(4)
+    expect(secretFindings).toHaveLength(4)
+
+    const serialized = JSON.stringify(res.findings)
+    expect(serialized).not.toContain(doubleQuotedWithApostrophe)
+    expect(serialized).not.toContain(singleQuotedWithDoubleQuote)
+    expect(serialized).not.toContain(backtickWithBoth)
+    for (const f of codeFindings) {
+      expect(f.evidence).toContain('[REDACTED]')
+    }
+
+    expect(redactSecretEvidence(`password = "${doubleQuotedWithApostrophe}"`)).toBe('password = "[REDACTED]"')
+  })
+
+  it('8. never quotes submitted text or credential fragments from malformed package.json parser errors', async () => {
+    const fakeCredFragment = 'sk_test_leak_fragment_99887766'
+    const malformedJson = `{ "dependencies": { "pkg": "1.0.0" }, "token": "${fakeCredFragment}", bad_unquoted_key }`
+
+    const parsed = parsePackageJsonManifest(malformedJson)
+    expect(parsed.parseError).toContain('Invalid package.json JSON')
+    expect(parsed.parseError).not.toContain(fakeCredFragment)
+    expect(parsed.parseError).not.toContain('bad_unquoted_key')
+
+    const res = await runWorkspaceSecurityChecks({
+      mode: 'code',
+      filename: 'package.json',
+      text: malformedJson,
+    })
+    const serialized = JSON.stringify(res)
+    expect(serialized).not.toContain(fakeCredFragment)
+    expect(serialized).not.toContain('bad_unquoted_key')
+
+    const report = buildMarkdownReport(undefined, 'package.json', res)
+    expect(report).not.toContain(fakeCredFragment)
+    const jsonFinding = res.findings.find((f) => f.ruleId === 'invalid-manifest-json')
+    expect(jsonFinding).toBeDefined()
+    expect(buildFixPrompt(jsonFinding!)).not.toContain(fakeCredFragment)
+  })
+})

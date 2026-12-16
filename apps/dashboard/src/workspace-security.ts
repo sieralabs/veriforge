@@ -31,6 +31,9 @@ export type ParsedDependency = Readonly<{
   isRangeMinimum?: boolean
   isUnpinned?: boolean
   nonRegistrySource?: NonRegistrySourceKind
+  alias?: string
+  replacedFrom?: string
+  localReplaceTarget?: string
 }>
 
 export type DependencyCheckStatus = Readonly<{
@@ -311,6 +314,29 @@ type PackageJsonManifestParseResult = Readonly<{
   parseError?: string
 }>
 
+function sanitizePackageJsonParseError(error: unknown): string {
+  const base = 'Invalid package.json JSON: could not parse manifest.'
+  if (!(error instanceof Error) || typeof error.message !== 'string') {
+    return base
+  }
+  const lineColMatch = /\bline\s+(\d+)\s+column\s+(\d+)\b/i.exec(error.message)
+  if (lineColMatch) {
+    const lineNum = Number.parseInt(lineColMatch[1]!, 10)
+    const colNum = Number.parseInt(lineColMatch[2]!, 10)
+    if (Number.isSafeInteger(lineNum) && Number.isSafeInteger(colNum) && lineNum > 0 && colNum > 0) {
+      return `Invalid package.json JSON: could not parse manifest (line ${lineNum}, column ${colNum}).`
+    }
+  }
+  const posMatch = /\bat\s+position\s+(\d+)\b/i.exec(error.message)
+  if (posMatch) {
+    const pos = Number.parseInt(posMatch[1]!, 10)
+    if (Number.isSafeInteger(pos) && pos >= 0) {
+      return `Invalid package.json JSON: could not parse manifest (position ${pos}).`
+    }
+  }
+  return base
+}
+
 export function parsePackageJsonManifest(text: string): PackageJsonManifestParseResult {
   const cleanText = stripUtf8Bom(text)
   let parsed: unknown
@@ -320,10 +346,7 @@ export function parsePackageJsonManifest(text: string): PackageJsonManifestParse
     return {
       dependencies: [],
       installScripts: [],
-      parseError:
-        error instanceof Error && error.message
-          ? `Invalid package.json JSON: ${error.message}`
-          : 'Invalid package.json JSON: could not parse manifest.',
+      parseError: sanitizePackageJsonParseError(error),
     }
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -338,12 +361,24 @@ export function parsePackageJsonManifest(text: string): PackageJsonManifestParse
   const record = parsed as Record<string, unknown>
   const dependencies: ParsedDependency[] = []
 
+  // Per npm package.json semantics, optionalDependencies overrides same-named dependencies.
+  const shadowedByOptional = new Set<string>()
+  const rawOptional = record.optionalDependencies
+  if (rawOptional !== null && typeof rawOptional === 'object' && !Array.isArray(rawOptional)) {
+    for (const [optName, optVersion] of Object.entries(rawOptional as Record<string, unknown>)) {
+      if (typeof optVersion === 'string') {
+        shadowedByOptional.add(optName.toLowerCase())
+      }
+    }
+  }
+
   for (const section of NPM_DEP_SECTIONS) {
     const rawSection = record[section]
     if (rawSection === null || typeof rawSection !== 'object' || Array.isArray(rawSection)) continue
     const sectionLines = findJsonSectionLineMap(lines, section)
     for (const [name, rawVersion] of Object.entries(rawSection as Record<string, unknown>)) {
       if (typeof rawVersion !== 'string') continue
+      if (section === 'dependencies' && shadowedByOptional.has(name.toLowerCase())) continue
       const classified = classifyNpmVersionSpec(rawVersion)
       const line = sectionLines.get(name) ?? findJsonKeyLineFallback(lines, name)
       dependencies.push({
@@ -386,11 +421,57 @@ export function parsePackageJsonDependencies(text: string): ParsedDependency[] {
 type GoModManifestParseResult = Readonly<{
   dependencies: readonly ParsedDependency[]
   skippedReplaceCount: number
+  localReplaceCount: number
+  moduleReplaceCount: number
+  unmatchedReplaceCount: number
 }>
 
+type GoReplaceDirective =
+  | Readonly<{
+      kind: 'local'
+      oldName: string
+      oldVersion?: string
+      targetPath: string
+      line: number
+    }>
+  | Readonly<{
+      kind: 'module'
+      oldName: string
+      oldVersion?: string
+      newName: string
+      newVersionSpec: string
+      exactVersion?: string
+      isUnpinned?: boolean
+      line: number
+    }>
+
 function stripGoModComment(line: string): string {
-  const index = line.indexOf('//')
-  return index >= 0 ? line.slice(0, index) : line
+  let inDouble = false
+  let inBacktick = false
+  let escaped = false
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!
+    if (escaped) {
+      escaped = false
+      continue
+    }
+    if (ch === '\\' && inDouble) {
+      escaped = true
+      continue
+    }
+    if (ch === '"' && !inBacktick) {
+      inDouble = !inDouble
+      continue
+    }
+    if (ch === '`' && !inDouble) {
+      inBacktick = !inBacktick
+      continue
+    }
+    if (ch === '/' && i + 1 < line.length && line[i + 1] === '/' && !inDouble && !inBacktick) {
+      return line.slice(0, i)
+    }
+  }
+  return line
 }
 
 function unquoteSimple(token: string): string {
@@ -400,35 +481,157 @@ function unquoteSimple(token: string): string {
   return token
 }
 
-function parseGoRequireEntry(raw: string, line: number, section: string): ParsedDependency | undefined {
-  const trimmed = raw.trim()
-  if (!trimmed) return undefined
-  const parts = trimmed.split(/\s+/)
-  if (parts.length < 2) return undefined
-  const name = unquoteSimple(parts[0]!)
-  const versionSpec = unquoteSimple(parts[1]!)
-  if (!name || !versionSpec) return undefined
+function tokenizeGoModFields(raw: string): string[] {
+  const tokens: string[] = []
+  let i = 0
+  while (i < raw.length) {
+    while (i < raw.length && /\s/.test(raw[i]!)) i += 1
+    if (i >= raw.length) break
+    const ch = raw[i]!
+    if (ch === '"' || ch === '`') {
+      const quote = ch
+      let end = i + 1
+      let escaped = false
+      while (end < raw.length) {
+        const cur = raw[end]!
+        if (escaped) {
+          escaped = false
+        } else if (cur === '\\' && quote === '"') {
+          escaped = true
+        } else if (cur === quote) {
+          end += 1
+          break
+        }
+        end += 1
+      }
+      tokens.push(unquoteSimple(raw.slice(i, end)))
+      i = end
+    } else {
+      let end = i
+      while (end < raw.length && !/\s/.test(raw[end]!)) end += 1
+      tokens.push(raw.slice(i, end))
+      i = end
+    }
+  }
+  return tokens
+}
 
+function findGoReplaceArrowIndex(raw: string): number {
+  let inDouble = false
+  let inBacktick = false
+  let escaped = false
+  for (let i = 0; i < raw.length - 1; i += 1) {
+    const ch = raw[i]!
+    if (escaped) {
+      escaped = false
+      continue
+    }
+    if (ch === '\\' && inDouble) {
+      escaped = true
+      continue
+    }
+    if (ch === '"' && !inBacktick) {
+      inDouble = !inDouble
+      continue
+    }
+    if (ch === '`' && !inDouble) {
+      inBacktick = !inBacktick
+      continue
+    }
+    if (!inDouble && !inBacktick && ch === '=' && raw[i + 1] === '>') {
+      return i
+    }
+  }
+  return -1
+}
+
+function classifyGoVersionSpec(versionSpec: string): Readonly<{
+  exactVersion?: string
+  isUnpinned?: boolean
+}> {
   const lower = versionSpec.toLowerCase()
   if (lower === 'latest' || lower === '*') {
-    return { name, versionSpec, isUnpinned: true, line, section }
+    return { isUnpinned: true }
   }
   // OSV Go ecosystem expects versions without leading "v".
   const goVersionMatch = /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/.exec(versionSpec)
+  return goVersionMatch ? { exactVersion: goVersionMatch[1] } : {}
+}
+
+function normalizeGoModVersionForMatch(versionSpec: string): string {
+  const trimmed = versionSpec.trim()
+  return trimmed.startsWith('v') ? trimmed.slice(1) : trimmed
+}
+
+function parseGoRequireEntry(raw: string, line: number, section: string): ParsedDependency | undefined {
+  const trimmed = raw.trim()
+  if (!trimmed) return undefined
+  const parts = tokenizeGoModFields(trimmed)
+  if (parts.length < 2) return undefined
+  const name = parts[0]!
+  const versionSpec = parts[1]!
+  if (!name || !versionSpec) return undefined
+
+  const classified = classifyGoVersionSpec(versionSpec)
   return {
     name,
     versionSpec,
-    ...(goVersionMatch ? { exactVersion: goVersionMatch[1] } : {}),
+    ...(classified.exactVersion !== undefined ? { exactVersion: classified.exactVersion } : {}),
+    ...(classified.isUnpinned ? { isUnpinned: true } : {}),
     line,
     section,
   }
 }
 
+function parseGoReplaceEntry(raw: string, line: number): GoReplaceDirective | undefined {
+  const arrowIndex = findGoReplaceArrowIndex(raw)
+  if (arrowIndex < 0) return undefined
+  const lhs = tokenizeGoModFields(raw.slice(0, arrowIndex).trim())
+  const rhs = tokenizeGoModFields(raw.slice(arrowIndex + 2).trim())
+  if (lhs.length < 1 || lhs.length > 2) return undefined
+  const oldName = lhs[0]!
+  const oldVersion = lhs[1]
+  if (!oldName) return undefined
+
+  if (rhs.length === 1) {
+    const targetPath = rhs[0]!
+    if (!targetPath) return undefined
+    return { kind: 'local', oldName, ...(oldVersion ? { oldVersion } : {}), targetPath, line }
+  }
+  if (rhs.length === 2) {
+    const newName = rhs[0]!
+    const newVersionSpec = rhs[1]!
+    if (!newName || !newVersionSpec) return undefined
+    const classified = classifyGoVersionSpec(newVersionSpec)
+    return {
+      kind: 'module',
+      oldName,
+      ...(oldVersion ? { oldVersion } : {}),
+      newName,
+      newVersionSpec,
+      ...(classified.exactVersion !== undefined ? { exactVersion: classified.exactVersion } : {}),
+      ...(classified.isUnpinned ? { isUnpinned: true } : {}),
+      line,
+    }
+  }
+  return undefined
+}
+
 export function parseGoModManifest(text: string): GoModManifestParseResult {
   const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
-  const dependencies: ParsedDependency[] = []
-  let skippedReplaceCount = 0
+  const requiredDeps: ParsedDependency[] = []
+  const replaceDirectives: GoReplaceDirective[] = []
+  let unparsedReplaceCount = 0
   let activeBlock: 'require' | 'replace' | 'other' | undefined
+
+  const recordReplaceEntry = (entryText: string, lineNumber: number): void => {
+    const parsedReplace = parseGoReplaceEntry(entryText, lineNumber)
+    if (parsedReplace) {
+      replaceDirectives.push(parsedReplace)
+    } else {
+      unparsedReplaceCount += 1
+    }
+  }
 
   for (let i = 0; i < lines.length; i += 1) {
     const cleaned = stripGoModComment(lines[i]!).trim()
@@ -440,9 +643,9 @@ export function parseGoModManifest(text: string): GoModManifestParseResult {
       if (entryText) {
         if (activeBlock === 'require') {
           const parsed = parseGoRequireEntry(entryText, i + 1, 'require')
-          if (parsed) dependencies.push(parsed)
+          if (parsed) requiredDeps.push(parsed)
         } else if (activeBlock === 'replace') {
-          skippedReplaceCount += 1
+          recordReplaceEntry(entryText, i + 1)
         }
       }
       if (closesBlock) {
@@ -463,8 +666,15 @@ export function parseGoModManifest(text: string): GoModManifestParseResult {
       activeBlock = 'other'
       continue
     }
-    if (/^replace\s+/.test(cleaned)) {
-      skippedReplaceCount += 1
+    const singleReplace = /^replace\s+(.+)$/.exec(cleaned)
+    if (singleReplace) {
+      const inner = singleReplace[1]!.trim()
+      if (inner.startsWith('(') && inner.endsWith(')')) {
+        const innerBody = inner.slice(1, -1).trim()
+        if (innerBody) recordReplaceEntry(innerBody, i + 1)
+      } else {
+        recordReplaceEntry(inner, i + 1)
+      }
       continue
     }
     const singleRequire = /^require\s+(.+)$/.exec(cleaned)
@@ -472,15 +682,76 @@ export function parseGoModManifest(text: string): GoModManifestParseResult {
       const inner = singleRequire[1]!.trim()
       if (inner.startsWith('(') && inner.endsWith(')')) {
         const parsed = parseGoRequireEntry(inner.slice(1, -1), i + 1, 'require')
-        if (parsed) dependencies.push(parsed)
+        if (parsed) requiredDeps.push(parsed)
       } else {
         const parsed = parseGoRequireEntry(inner, i + 1, 'require')
-        if (parsed) dependencies.push(parsed)
+        if (parsed) requiredDeps.push(parsed)
       }
     }
   }
 
-  return { dependencies, skippedReplaceCount }
+  const matchedReplaceIndices = new Set<number>()
+  const dependencies: ParsedDependency[] = []
+  let localReplaceCount = 0
+  let moduleReplaceCount = 0
+
+  for (const dep of requiredDeps) {
+    let exactMatchIdx = -1
+    let unversionedMatchIdx = -1
+    const depNormVer = normalizeGoModVersionForMatch(dep.versionSpec)
+    for (let idx = 0; idx < replaceDirectives.length; idx += 1) {
+      const rep = replaceDirectives[idx]!
+      if (rep.oldName !== dep.name) continue
+      if (rep.oldVersion !== undefined) {
+        if (normalizeGoModVersionForMatch(rep.oldVersion) === depNormVer) {
+          exactMatchIdx = idx
+        }
+      } else {
+        unversionedMatchIdx = idx
+      }
+    }
+    const matchIdx = exactMatchIdx >= 0 ? exactMatchIdx : unversionedMatchIdx
+    if (matchIdx < 0) {
+      dependencies.push(dep)
+      continue
+    }
+
+    matchedReplaceIndices.add(matchIdx)
+    const matched = replaceDirectives[matchIdx]!
+    if (matched.kind === 'local') {
+      localReplaceCount += 1
+      dependencies.push({
+        name: dep.name,
+        versionSpec: matched.targetPath,
+        nonRegistrySource: 'file',
+        localReplaceTarget: matched.targetPath,
+        line: dep.line,
+        section: dep.section,
+      })
+    } else {
+      moduleReplaceCount += 1
+      dependencies.push({
+        name: matched.newName,
+        versionSpec: matched.newVersionSpec,
+        ...(matched.exactVersion !== undefined ? { exactVersion: matched.exactVersion } : {}),
+        ...(matched.isUnpinned ? { isUnpinned: true } : {}),
+        replacedFrom: `${dep.name} ${dep.versionSpec}`,
+        line: dep.line,
+        section: dep.section,
+      })
+    }
+  }
+
+  const unmatchedReplaceCount = replaceDirectives.length - matchedReplaceIndices.size
+  const skippedReplaceCount = localReplaceCount + unmatchedReplaceCount + unparsedReplaceCount
+
+  return {
+    dependencies,
+    skippedReplaceCount,
+    localReplaceCount,
+    moduleReplaceCount,
+    unmatchedReplaceCount,
+  }
 }
 
 export function parseGoModDependencies(text: string): ParsedDependency[] {
@@ -583,10 +854,10 @@ export function parseCargoTomlManifest(text: string): CargoTomlManifestParseResu
 
     if (!currentSection) continue
 
-    const simpleMatch = /^([A-Za-z0-9_-]+)\s*=\s*"([^"]*)"\s*$/.exec(cleaned)
+    const simpleMatch = /^([A-Za-z0-9_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')\s*$/.exec(cleaned)
     if (simpleMatch) {
       const name = simpleMatch[1]!
-      const versionSpec = simpleMatch[2]!
+      const versionSpec = (simpleMatch[2] ?? simpleMatch[3])!
       const classified = classifyCargoVersionSpec(versionSpec)
       dependencies.push({
         name,
@@ -602,16 +873,21 @@ export function parseCargoTomlManifest(text: string): CargoTomlManifestParseResu
 
     const inlineTableMatch = /^([A-Za-z0-9_-]+)\s*=\s*\{(.+)\}\s*$/.exec(cleaned)
     if (inlineTableMatch) {
-      const name = inlineTableMatch[1]!
+      const localAlias = inlineTableMatch[1]!
       const body = inlineTableMatch[2]!
-      const gitMatch = /\bgit\s*=\s*"([^"]+)"/.exec(body)
-      const pathMatch = /\bpath\s*=\s*"([^"]+)"/.exec(body)
+      const packageMatch = /\bpackage\s*=\s*(?:"([^"]+)"|'([^']+)')/.exec(body)
+      const explicitPackage = (packageMatch?.[1] ?? packageMatch?.[2])?.trim()
+      const name = explicitPackage && explicitPackage.length > 0 ? explicitPackage : localAlias
+      const alias = explicitPackage && explicitPackage.length > 0 && explicitPackage !== localAlias ? localAlias : undefined
+      const gitMatch = /\bgit\s*=\s*(?:"([^"]+)"|'([^']+)')/.exec(body)
+      const pathMatch = /\bpath\s*=\s*(?:"([^"]+)"|'([^']+)')/.exec(body)
       const workspaceMatch = /\bworkspace\s*=\s*true\b/.exec(body)
-      const versionMatch = /\bversion\s*=\s*"([^"]*)"/.exec(body)
+      const versionMatch = /\bversion\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(body)
 
       if (workspaceMatch) {
         dependencies.push({
           name,
+          ...(alias ? { alias } : {}),
           versionSpec: 'workspace = true',
           nonRegistrySource: 'workspace',
           line: i + 1,
@@ -620,9 +896,11 @@ export function parseCargoTomlManifest(text: string): CargoTomlManifestParseResu
         continue
       }
       if (gitMatch) {
+        const gitUrl = (gitMatch[1] ?? gitMatch[2])!
         dependencies.push({
           name,
-          versionSpec: `git:${gitMatch[1]!}`,
+          ...(alias ? { alias } : {}),
+          versionSpec: `git:${gitUrl}`,
           nonRegistrySource: 'git',
           line: i + 1,
           section: currentSection,
@@ -630,9 +908,11 @@ export function parseCargoTomlManifest(text: string): CargoTomlManifestParseResu
         continue
       }
       if (pathMatch) {
+        const pathVal = (pathMatch[1] ?? pathMatch[2])!
         dependencies.push({
           name,
-          versionSpec: `path:${pathMatch[1]!}`,
+          ...(alias ? { alias } : {}),
+          versionSpec: `path:${pathVal}`,
           nonRegistrySource: 'file',
           line: i + 1,
           section: currentSection,
@@ -640,10 +920,11 @@ export function parseCargoTomlManifest(text: string): CargoTomlManifestParseResu
         continue
       }
       if (versionMatch) {
-        const versionSpec = versionMatch[1]!
+        const versionSpec = (versionMatch[1] ?? versionMatch[2])!
         const classified = classifyCargoVersionSpec(versionSpec)
         dependencies.push({
           name,
+          ...(alias ? { alias } : {}),
           versionSpec,
           ...(classified.exactVersion !== undefined ? { exactVersion: classified.exactVersion } : {}),
           ...(classified.isRangeMinimum ? { isRangeMinimum: true } : {}),
@@ -824,18 +1105,36 @@ function buildDependencyHygieneFindings(
   for (const dep of dependencies) {
     const safeName = redactDependencyValue(dep.name)
     const safeVersionSpec = redactDependencyValue(dep.versionSpec)
+    const safeAlias = dep.alias ? redactDependencyValue(dep.alias) : undefined
+    const aliasSuffix = safeAlias ? ` (alias ${safeAlias})` : ''
+    const replaceSuffix = dep.replacedFrom ? ` (replaces ${redactDependencyValue(dep.replacedFrom)})` : ''
+    if (dep.localReplaceTarget) {
+      findings.push({
+        severity: 'medium',
+        file: filename,
+        line: dep.line,
+        title: `Local go.mod replace for ${safeName} (replaced locally, not checked)`,
+        evidence: truncateEvidence(`${safeName} => ${safeVersionSpec} (replaced locally, not checked)`),
+        source: 'dependency',
+        ruleId: 'dep-non-registry-source',
+        packageName: safeName,
+        packageVersion: safeVersionSpec,
+        remediation: `Module ${safeName} is replaced locally by ${safeVersionSpec} and was not checked against OSV.dev. Ensure the local copy includes upstream security fixes or restore a pinned registry release.`,
+      })
+      continue
+    }
     if (dep.isUnpinned) {
       findings.push({
         severity: 'medium',
         file: filename,
         line: dep.line,
-        title: `Unpinned dependency version for ${safeName}`,
-        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec || '(empty)'}`),
+        title: `Unpinned dependency version for ${safeName}${aliasSuffix}`,
+        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec || '(empty)'}${aliasSuffix}${replaceSuffix}`),
         source: 'dependency',
         ruleId: 'dep-unpinned-version',
         packageName: safeName,
         packageVersion: safeVersionSpec || undefined,
-        remediation: `Pin ${safeName} to a specific release version and commit a lockfile so builds are reproducible and vulnerability scanners can check the exact resolved release.`,
+        remediation: `Pin ${safeName}${aliasSuffix} to a specific release version and commit a lockfile so builds are reproducible and vulnerability scanners can check the exact resolved release.`,
       })
       continue
     }
@@ -844,8 +1143,8 @@ function buildDependencyHygieneFindings(
         severity: 'medium',
         file: filename,
         line: dep.line,
-        title: `Non-registry dependency source (${dep.nonRegistrySource}) for ${safeName}`,
-        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}`),
+        title: `Non-registry dependency source (${dep.nonRegistrySource}) for ${safeName}${aliasSuffix}`,
+        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}${aliasSuffix}`),
         source: 'dependency',
         ruleId: 'dep-non-registry-source',
         packageName: safeName,
@@ -1074,23 +1373,62 @@ export function mapOsvSeverity(
   return { severity: 'high', severityDefaulted: true }
 }
 
-function parseNumericSemver(version: string): readonly [number, number, number] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version.trim())
+type ParsedSimpleSemver = Readonly<{
+  major: number
+  minor: number
+  patch: number
+  prerelease: readonly string[]
+}>
+
+function parseSimpleSemver(version: string): ParsedSimpleSemver | undefined {
+  const match =
+    /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
+      version.trim(),
+    )
   if (!match) return undefined
-  return [
-    Number.parseInt(match[1]!, 10),
-    Number.parseInt(match[2]!, 10),
-    Number.parseInt(match[3]!, 10),
-  ]
+  return {
+    major: Number.parseInt(match[1]!, 10),
+    minor: Number.parseInt(match[2]!, 10),
+    patch: Number.parseInt(match[3]!, 10),
+    prerelease: match[4] ? match[4].split('.') : [],
+  }
+}
+
+function comparePrereleaseIdentifiers(a: string, b: string): number {
+  const aNumeric = /^\d+$/.test(a)
+  const bNumeric = /^\d+$/.test(b)
+  if (aNumeric && bNumeric) {
+    const aBig = BigInt(a)
+    const bBig = BigInt(b)
+    return aBig < bBig ? -1 : aBig > bBig ? 1 : 0
+  }
+  if (aNumeric !== bNumeric) {
+    // SemVer 2.0.0 §11.4.3: numeric identifiers always have lower precedence than non-numeric.
+    return aNumeric ? -1 : 1
+  }
+  return a < b ? -1 : a > b ? 1 : 0
 }
 
 function compareSimpleSemver(a: string, b: string): number | undefined {
-  const pa = parseNumericSemver(a)
-  const pb = parseNumericSemver(b)
+  const pa = parseSimpleSemver(a)
+  const pb = parseSimpleSemver(b)
   if (!pa || !pb) return undefined
-  if (pa[0] !== pb[0]) return pa[0] - pb[0]
-  if (pa[1] !== pb[1]) return pa[1] - pb[1]
-  return pa[2] - pb[2]
+  if (pa.major !== pb.major) return pa.major - pb.major
+  if (pa.minor !== pb.minor) return pa.minor - pb.minor
+  if (pa.patch !== pb.patch) return pa.patch - pb.patch
+
+  const aPre = pa.prerelease
+  const bPre = pb.prerelease
+  if (aPre.length === 0 && bPre.length === 0) return 0
+  if (aPre.length === 0) return 1
+  if (bPre.length === 0) return -1
+
+  const len = Math.min(aPre.length, bPre.length)
+  for (let i = 0; i < len; i += 1) {
+    const cmp = comparePrereleaseIdentifiers(aPre[i]!, bPre[i]!)
+    if (cmp !== 0) return cmp
+  }
+  return aPre.length - bPre.length
 }
 
 function normalizePackageKey(name: string, ecosystem: DependencyEcosystem): string {
@@ -1133,17 +1471,31 @@ function pickFixedVersion(
 
   if (!fixedVersions.length) return undefined
 
-  let smallestGreater: string | undefined
+  const currentParsed = parseSimpleSemver(currentVersion)
+  const greaterCandidates: Array<{ version: string; isPrerelease: boolean }> = []
   for (const candidate of fixedVersions) {
     const cmpCurrent = compareSimpleSemver(candidate, currentVersion)
-    if (cmpCurrent === undefined) continue
-    if (cmpCurrent > 0) {
-      if (
-        smallestGreater === undefined ||
-        (compareSimpleSemver(candidate, smallestGreater) ?? 1) < 0
-      ) {
-        smallestGreater = candidate
-      }
+    if (cmpCurrent === undefined || cmpCurrent <= 0) continue
+    const parsedCandidate = parseSimpleSemver(candidate)
+    greaterCandidates.push({
+      version: candidate,
+      isPrerelease: (parsedCandidate?.prerelease.length ?? 0) > 0,
+    })
+  }
+  if (!greaterCandidates.length) return undefined
+
+  // When current version is stable and at least one stable fix exists, prefer stable fixes over prereleases.
+  const currentIsStable = currentParsed !== undefined && currentParsed.prerelease.length === 0
+  const stableCandidates = greaterCandidates.filter((c) => !c.isPrerelease)
+  const pool = currentIsStable && stableCandidates.length > 0 ? stableCandidates : greaterCandidates
+
+  let smallestGreater: string | undefined
+  for (const { version } of pool) {
+    if (
+      smallestGreater === undefined ||
+      (compareSimpleSemver(version, smallestGreater) ?? 1) < 0
+    ) {
+      smallestGreater = version
     }
   }
   return smallestGreater
@@ -1229,7 +1581,7 @@ export async function queryOsvDependencies(
   const seenQueryKeys = new Set<string>()
   for (const dep of dependencies) {
     if (!dep.exactVersion) continue
-    const key = `${normalizePackageKey(dep.name, ecosystem)}@${dep.exactVersion}`
+    const key = JSON.stringify([normalizePackageKey(dep.name, ecosystem), dep.exactVersion])
     if (seenQueryKeys.has(key)) continue
     seenQueryKeys.add(key)
     queryable.push(dep)
@@ -1433,17 +1785,29 @@ export async function queryOsvDependencies(
 
     for (const { dep, id } of depVulnPairs) {
       const pkgKey = normalizePackageKey(dep.name, ecosystem)
-      const dedupeKey = `${pkgKey}::${id}`
+      const dedupeKey = JSON.stringify([pkgKey, dep.exactVersion, id])
       if (dedupeKeys.has(dedupeKey)) continue
       dedupeKeys.add(dedupeKey)
       vulnerablePackageSet.add(pkgKey)
 
       const safeName = redactDependencyValue(dep.name)
       const safeVersionSpec = redactDependencyValue(dep.versionSpec)
+      const safeAlias = dep.alias ? redactDependencyValue(dep.alias) : undefined
+      const safeReplacedFrom = dep.replacedFrom ? redactDependencyValue(dep.replacedFrom) : undefined
+      const labelAnnotations = [
+        safeAlias ? `alias ${safeAlias}` : '',
+        safeReplacedFrom ? `replaces ${safeReplacedFrom}` : '',
+      ]
+        .filter(Boolean)
+        .join(', ')
+      const titleSuffix = labelAnnotations ? ` (${labelAnnotations})` : ''
+      const evidenceSuffix = labelAnnotations ? ` (${labelAnnotations})` : ''
       const advisoryUrl = buildOsvAdvisoryUrl(id)
       const rangeNote = dep.isRangeMinimum
         ? ` Declared range "${safeVersionSpec}" resolves at or above ${dep.exactVersion}; lockfile not provided, verify resolved version.`
         : ''
+      const replaceNote = safeReplacedFrom ? ` (via go.mod replace for ${safeReplacedFrom})` : ''
+      const aliasNote = safeAlias ? ` (Cargo alias "${safeAlias}")` : ''
       const detail = detailsMap.get(id)
 
       if (!detail) {
@@ -1452,15 +1816,15 @@ export async function queryOsvDependencies(
           severity: 'info',
           file: filename,
           line: dep.line,
-          title: `${safeName}@${dep.exactVersion}: additional known vulnerability ${id}, ${reason}`,
-          evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}`),
+          title: `${safeName}@${dep.exactVersion}${titleSuffix}: additional known vulnerability ${id}, ${reason}`,
+          evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}${evidenceSuffix}`),
           source: 'dependency',
           ruleId: 'osv-vulnerability',
           packageName: safeName,
           packageVersion: dep.exactVersion,
           vulnerabilityId: id,
           referenceUrl: advisoryUrl,
-          remediation: `Inspect OSV advisory ${id} (${advisoryUrl}) and upgrade ${safeName} to a non-affected version.${rangeNote}`,
+          remediation: `Inspect OSV advisory ${id} (${advisoryUrl}) and upgrade ${safeName}${aliasNote} to a non-affected version${replaceNote}.${rangeNote}`,
         })
         continue
       }
@@ -1475,15 +1839,15 @@ export async function queryOsvDependencies(
         ? ' Severity was not reported by OSV and defaulted to high pending advisory review.'
         : ''
       const remediation = fixedVersion
-        ? `Upgrade ${safeName} to ${fixedVersion} or later. Advisory: ${advisoryUrl}.${rangeNote}${defaultNote}`
-        : `Upgrade ${safeName} to a version not affected per the OSV advisory: ${advisoryUrl}.${rangeNote}${defaultNote}`
+        ? `Upgrade ${safeName}${aliasNote} to ${fixedVersion} or later${replaceNote}. Advisory: ${advisoryUrl}.${rangeNote}${defaultNote}`
+        : `Upgrade ${safeName}${aliasNote} to a version not affected per the OSV advisory${replaceNote}: ${advisoryUrl}.${rangeNote}${defaultNote}`
 
       findings.push({
         severity,
         file: filename,
         line: dep.line,
-        title: `${safeName}@${dep.exactVersion}: ${summary}`,
-        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}`),
+        title: `${safeName}@${dep.exactVersion}${titleSuffix}: ${summary}`,
+        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}${evidenceSuffix}`),
         source: 'dependency',
         ruleId: 'osv-vulnerability',
         packageName: safeName,
@@ -1805,8 +2169,18 @@ const KNOWN_SECRET_TOKEN_PATTERNS: readonly RegExp[] = [
 const SECRET_KEYWORD_PRECHECK =
   /(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)/i
 
-const SECRET_ASSIGNMENT_PATTERN =
-  /(^|[^A-Za-z0-9_.'"-])(['"]?[A-Za-z0-9_.-]{0,64}(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)['"]?\s*(?::=|=|:)\s*)(['"`])([^'"`\r\n]{12,})\3/gi
+const SECRET_KEY_PATTERN_SOURCE =
+  '(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)'
+
+// Match double, single, or backtick-quoted secret literals while allowing other quote styles inside
+// (e.g. apostrophes inside double quotes: "it's-a-real-secret-value") and escaped same-quotes.
+const QUOTED_SECRET_VALUE_SOURCE =
+  '(?:"((?:\\\\.|[^"\\\\\\r\\n]){12,})"|\'((?:\\\\.|[^\'\\\\\\r\\n]){12,})\'|`((?:\\\\.|[^`\\\\\\r\\n]){12,})`)'
+
+const SECRET_ASSIGNMENT_PATTERN = new RegExp(
+  `(^|[^A-Za-z0-9_.'"-])(['"]?[A-Za-z0-9_.-]{0,64}${SECRET_KEY_PATTERN_SOURCE}['"]?\\s*(?::=|=|:)\\s*)${QUOTED_SECRET_VALUE_SOURCE}`,
+  'gi',
+)
 
 const PLACEHOLDER_SECRET_PATTERN =
   /(?:example|changeme|change[_-]?me|replace|your[_-]|dummy|placeholder|redacted|sample|fake|todo|fixme|not[_-]?a[_-]?secret|insert[_-]?here|my[_-]?secret)/i
@@ -1814,15 +2188,36 @@ const PLACEHOLDER_SECRET_PATTERN =
 const ENV_LOOKUP_PATTERN =
   /\b(?:process\.env|os\.Getenv|os\.LookupEnv|os\.environ|os\.getenv|env::var|import\.meta\.env|Deno\.env)\b/
 
-const SECRET_ENV_FALLBACK_PATTERN =
-  /(^|[^A-Za-z0-9_.'"-])(['"]?[A-Za-z0-9_.-]{0,64}(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)['"]?\s*(?::=|=|:)\s*(?:process\.env|os\.Getenv|os\.LookupEnv|os\.environ|os\.getenv|env::var|import\.meta\.env|Deno\.env)[A-Za-z0-9_.()[\]"'\s-]{0,60}?(?:\|\||\?\?|\bor\b)\s*)(['"`])([^'"`\r\n]{12,})\3/gi
+const SECRET_ENV_FALLBACK_PATTERN = new RegExp(
+  `(^|[^A-Za-z0-9_.'"-])(['"]?[A-Za-z0-9_.-]{0,64}${SECRET_KEY_PATTERN_SOURCE}['"]?\\s*(?::=|=|:)\\s*(?:process\\.env|os\\.Getenv|os\\.LookupEnv|os\\.environ|os\\.getenv|env::var|import\\.meta\\.env|Deno\\.env)[A-Za-z0-9_.()[\\]"'\\s-]{0,60}?(?:\\|\\||\\?\\?|\\bor\\b)\\s*)${QUOTED_SECRET_VALUE_SOURCE}`,
+  'gi',
+)
 
-const PY_ENV_DEFAULT_SECRET_PATTERN =
-  /(\b(?:os\.environ\.(?:get|setdefault)|os\.getenv)\s*\(\s*(['"])[^'"\r\n]{0,64}(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)[^'"\r\n]{0,64}\2\s*,\s*)(['"`])([^'"`\r\n]{12,})\3/gi
+const PY_ENV_DEFAULT_SECRET_PATTERN = new RegExp(
+  `(\\b(?:os\\.environ\\.(?:get|setdefault)|os\\.getenv)\\s*\\(\\s*(['"])[^'"\\r\\n]{0,64}${SECRET_KEY_PATTERN_SOURCE}[^'"\\r\\n]{0,64}\\2\\s*,\\s*)${QUOTED_SECRET_VALUE_SOURCE}`,
+  'gi',
+)
 
-const URL_USERINFO_PATTERN = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/\s@?#]+)@/g
+// Anchor scheme start with negative lookbehind so long base64/identifier runs do not backtrack O(N^2).
+const URL_USERINFO_PATTERN = /(?<![a-zA-Z0-9+.-])([a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/)([^/\s@?#]+)@/g
 const URL_QUERY_CREDENTIAL_PATTERN =
   /([?&](?:token|access_token|auth|auth_token|api_key|apikey|secret|password|passwd|sig|signature|key|private_token|job_token|bearer)=)([^&#\s]+)/gi
+
+function extractQuotedSecretMatch(
+  match: RegExpExecArray,
+  firstValueIndex: number,
+): Readonly<{ quote: string; value: string }> {
+  const dq = match[firstValueIndex]
+  if (dq !== undefined) return { quote: '"', value: dq }
+  const sq = match[firstValueIndex + 1]
+  if (sq !== undefined) return { quote: "'", value: sq }
+  return { quote: '`', value: match[firstValueIndex + 2]! }
+}
+
+function redactQuotedSecretGroup(dq?: string, sq?: string): string {
+  const quote = dq !== undefined ? '"' : sq !== undefined ? "'" : '`'
+  return `${quote}[REDACTED]${quote}`
+}
 
 function redactUrlCredentials(value: string): string {
   return value
@@ -1862,18 +2257,21 @@ export function redactSecretEvidence(line: string): string {
     SECRET_ASSIGNMENT_PATTERN.lastIndex = 0
     redacted = redacted.replace(
       SECRET_ASSIGNMENT_PATTERN,
-      (_full, prefix: string, lhs: string, quote: string) => `${prefix}${lhs}${quote}[REDACTED]${quote}`,
+      (_full, prefix: string, lhs: string, dq?: string, sq?: string) =>
+        `${prefix}${lhs}${redactQuotedSecretGroup(dq, sq)}`,
     )
     if (ENV_LOOKUP_PATTERN.test(redacted)) {
       SECRET_ENV_FALLBACK_PATTERN.lastIndex = 0
       redacted = redacted.replace(
         SECRET_ENV_FALLBACK_PATTERN,
-        (_full, prefix: string, lhs: string, quote: string) => `${prefix}${lhs}${quote}[REDACTED]${quote}`,
+        (_full, prefix: string, lhs: string, dq?: string, sq?: string) =>
+          `${prefix}${lhs}${redactQuotedSecretGroup(dq, sq)}`,
       )
       PY_ENV_DEFAULT_SECRET_PATTERN.lastIndex = 0
       redacted = redacted.replace(
         PY_ENV_DEFAULT_SECRET_PATTERN,
-        (_full, lhs: string, _keyQuote: string, valQuote: string) => `${lhs}${valQuote}[REDACTED]${valQuote}`,
+        (_full, lhs: string, _keyQuote: string, dq?: string, sq?: string) =>
+          `${lhs}${redactQuotedSecretGroup(dq, sq)}`,
       )
     }
   }
@@ -1997,7 +2395,7 @@ function matchHardcodedSecret(line: string): boolean {
   SECRET_ASSIGNMENT_PATTERN.lastIndex = 0
   let assignMatch: RegExpExecArray | null
   while ((assignMatch = SECRET_ASSIGNMENT_PATTERN.exec(line)) !== null) {
-    const value = assignMatch[4]!
+    const { value } = extractQuotedSecretMatch(assignMatch, 3)
     if (!isObviousPlaceholder(value)) {
       return true
     }
@@ -2006,7 +2404,7 @@ function matchHardcodedSecret(line: string): boolean {
     SECRET_ENV_FALLBACK_PATTERN.lastIndex = 0
     let fallbackMatch: RegExpExecArray | null
     while ((fallbackMatch = SECRET_ENV_FALLBACK_PATTERN.exec(line)) !== null) {
-      const value = fallbackMatch[4]!
+      const { value } = extractQuotedSecretMatch(fallbackMatch, 3)
       if (!isObviousPlaceholder(value)) {
         return true
       }
@@ -2014,7 +2412,7 @@ function matchHardcodedSecret(line: string): boolean {
     PY_ENV_DEFAULT_SECRET_PATTERN.lastIndex = 0
     let pyMatch: RegExpExecArray | null
     while ((pyMatch = PY_ENV_DEFAULT_SECRET_PATTERN.exec(line)) !== null) {
-      const value = pyMatch[4]!
+      const { value } = extractQuotedSecretMatch(pyMatch, 3)
       if (!isObviousPlaceholder(value)) {
         return true
       }
@@ -2506,9 +2904,19 @@ export async function runWorkspaceSecurityChecks(
   } else if (detected.manifestKind === 'go.mod') {
     const parsed = parseGoModManifest(input.text)
     dependencies = parsed.dependencies
-    if (parsed.skippedReplaceCount > 0) {
+    if (parsed.localReplaceCount > 0) {
       depNotes.push(
-        `Skipped ${parsed.skippedReplaceCount} go.mod replace directive(s); local or forked replacements are not queried against OSV.dev.`,
+        `Skipped OSV.dev lookup for ${parsed.localReplaceCount} go.mod module(s) replaced locally (not checked).`,
+      )
+    }
+    if (parsed.moduleReplaceCount > 0) {
+      depNotes.push(
+        `Applied ${parsed.moduleReplaceCount} go.mod module replacement(s); OSV.dev was queried for the replacement module@version.`,
+      )
+    }
+    if (parsed.unmatchedReplaceCount > 0) {
+      depNotes.push(
+        `Skipped ${parsed.unmatchedReplaceCount} unmatched go.mod replace directive(s) that did not match a required module.`,
       )
     }
   } else if (detected.manifestKind === 'Cargo.toml') {
