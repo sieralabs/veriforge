@@ -76,6 +76,13 @@ source text — all behind versioned JSON contracts.
   submit it to `POST /v1/open/reviews` without accounts or API keys, with
   verified findings, line-jump navigation, copyable fix prompts, and Markdown
   report export.
+- **Runs client-side workspace security checks.** `/workspace` also runs
+  deterministic runtime risk checks (secrets, injection sinks, TLS/CORS,
+  weak randomness, install scripts) and queries the public OSV.dev API from
+  the browser for supported dependency manifests (`package.json`, `go.mod`,
+  `Cargo.toml`, `requirements.txt`)—sending only package names and versions to
+  OSV.dev, never source code—either standalone via **Security checks** or in
+  parallel with **Run review**.
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo
   adapter by default; see [Dashboard](#dashboard-and-demo).

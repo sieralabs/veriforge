@@ -9,6 +9,13 @@ import {
   type OpenReviewFinding,
   type OpenReviewResult,
 } from './open-review'
+import {
+  buildOsvAdvisoryUrl,
+  isSecurityFinding,
+  runWorkspaceSecurityChecks,
+  type SecurityCheckInput,
+  type SecurityCheckResult,
+} from './workspace-security'
 
 export const MAX_WORKSPACE_CHARS = 2_000_000
 export const DEFAULT_WORKSPACE_FILENAME = 'snippet.go'
@@ -627,6 +634,24 @@ export function buildFixPrompt(finding: WorkspaceFinding, filename?: string): st
     `- Location: ${location}`,
     `- Finding: ${title}`,
   ]
+  if (isSecurityFinding(finding)) {
+    const sourceText = finding.source === 'dependency' ? 'Dependency check' : 'Runtime check'
+    lines.push(`- Source: ${sourceText} (${finding.ruleId})`)
+    if (finding.packageName) {
+      lines.push(
+        `- Package: ${finding.packageName}${finding.packageVersion ? `@${finding.packageVersion}` : ''}`,
+      )
+    }
+    if (finding.vulnerabilityId) {
+      lines.push(
+        `- Advisory: ${finding.vulnerabilityId} (${buildOsvAdvisoryUrl(finding.vulnerabilityId)})`,
+      )
+    }
+    const remediation = optionalTrimmedString(finding.remediation)
+    if (remediation) {
+      lines.push(`- Remediation: ${remediation}`)
+    }
+  }
   const evidence = optionalTrimmedString(finding?.evidence)
   if (evidence) {
     const fence = markdownFenceFor(evidence)
@@ -643,40 +668,80 @@ export function buildFixPrompt(finding: WorkspaceFinding, filename?: string): st
   return lines.join('\n')
 }
 
-export function buildMarkdownReport(result: WorkspaceReviewResult, sourceLabel: string): string {
-  const findings = sanitizeFindings(result?.findings)
-  const warnings = sanitizeWarnings(result?.warnings)
-  const coverage = sanitizeCoverage(result?.coverage)
+function formatDependencyStatusSummary(securityResult: SecurityCheckResult): string {
+  const dep = securityResult.dependencyStatus
+  if (!dep.manifestKind) {
+    return 'No dependency manifest detected (package.json, go.mod, Cargo.toml, requirements.txt) — dependency check skipped.'
+  }
+  const pkgWord = dep.vulnerablePackages === 1 ? 'package' : 'packages'
+  return `Dependencies (${dep.manifestKind} / ${dep.ecosystem}): ${dep.dependenciesFound} found, ${dep.queried} queried via OSV.dev, ${dep.vulnerablePackages} vulnerable ${pkgWord} — OSV lookup ${dep.lookup}.`
+}
+
+function formatRuntimeStatusSummary(securityResult: SecurityCheckResult): string {
+  const rt = securityResult.runtimeStatus
+  const lineWord = rt.linesScanned === 1 ? 'line' : 'lines'
+  const findingWord = rt.findingsCount === 1 ? 'finding' : 'findings'
+  return `Runtime checks: scanned ${rt.linesScanned} ${lineWord} (${rt.findingsCount} ${findingWord}${rt.truncated ? ', capped' : ''}).`
+}
+
+function emptySecurityFindingsMessage(securityResult: SecurityCheckResult): string {
+  if (securityResult.dependencyStatus.lookup === 'failed') {
+    return 'No static findings from deterministic checks. OSV.dev dependency lookup failed, so dependency vulnerabilities could not be verified.'
+  }
+  return 'No dependency or runtime findings from deterministic checks. Deterministic checks can miss issues and do not guarantee the code is secure.'
+}
+
+export function buildMarkdownReport(
+  result: WorkspaceReviewResult | undefined,
+  sourceLabel: string,
+  securityResult?: SecurityCheckResult,
+  reviewStatusNote?: string,
+): string {
+  const hasReviewResult = result !== undefined
+  const status = hasReviewResult ? (optionalTrimmedString(result?.status) ?? 'unknown') : undefined
+  const reviewFindings =
+    hasReviewResult && status === 'completed' ? sanitizeFindings(result?.findings) : []
+  const securityFindings = securityResult ? [...securityResult.findings] : []
+  const findings: WorkspaceFinding[] = [...reviewFindings, ...securityFindings]
+  const warnings = hasReviewResult ? sanitizeWarnings(result?.warnings) : undefined
+  const coverage = hasReviewResult ? sanitizeCoverage(result?.coverage) : undefined
   const counts = countFindingsBySeverity(findings)
   const knownTotal = counts.critical + counts.high + counts.medium + counts.low + counts.info
   const unknownCount = findings.length - knownTotal
   const label = optionalTrimmedString(sourceLabel) ?? 'Workspace input'
-  const jobId = optionalTrimmedString(result?.job_id) ?? 'unknown'
-  const status = optionalTrimmedString(result?.status) ?? 'unknown'
-  const filesReviewed =
-    typeof result?.files_reviewed === 'number' && Number.isFinite(result.files_reviewed)
-      ? Math.max(0, Math.trunc(result.files_reviewed))
-      : 0
-  const modelStatus = optionalTrimmedString(result?.model_status)
-  const model = optionalTrimmedString(result?.model)
-  const truncated = Boolean(result?.truncated)
 
-  const lines = [
-    '# Veriforge Workspace Review Report',
-    '',
-    `- Source: ${label}`,
-    `- Job ID: ${jobId}`,
-    `- Status: ${status}`,
-    `- Files reviewed: ${filesReviewed}`,
-    `- Model: ${modelSummary(modelStatus, model)}`,
-    `- Truncated input: ${truncated ? 'yes' : 'no'}`,
-  ]
-  if (coverage) {
-    lines.push(`- ${openReviewCoverageSummary(coverage)}`)
+  const lines = ['# Veriforge Workspace Review Report', '', `- Source: ${label}`]
+
+  if (hasReviewResult) {
+    const jobId = optionalTrimmedString(result?.job_id) ?? 'unknown'
+    const filesReviewed =
+      typeof result?.files_reviewed === 'number' && Number.isFinite(result.files_reviewed)
+        ? Math.max(0, Math.trunc(result.files_reviewed))
+        : 0
+    const modelStatus = optionalTrimmedString(result?.model_status)
+    const model = optionalTrimmedString(result?.model)
+    const truncated = Boolean(result?.truncated)
+    lines.push(
+      `- Job ID: ${jobId}`,
+      `- Status: ${status}`,
+      `- Files reviewed: ${filesReviewed}`,
+      `- Model: ${modelSummary(modelStatus, model)}`,
+      `- Truncated input: ${truncated ? 'yes' : 'no'}`,
+    )
+    if (coverage) {
+      lines.push(`- ${openReviewCoverageSummary(coverage)}`)
+    }
+  } else if (optionalTrimmedString(reviewStatusNote)) {
+    lines.push(`- Review core: ${optionalTrimmedString(reviewStatusNote)}`)
+  } else {
+    lines.push('- Mode: Security checks only (client-side runtime scan + OSV.dev dependency lookup)')
   }
+
   lines.push(
     '',
-    '> Note: Submitted code was analyzed statically by the Veriforge review core and was never executed.',
+    securityResult
+      ? '> Note: Submitted code was analyzed statically and was never executed. Only manifest package names and versions (not source code) are sent to OSV.dev from the browser.'
+      : '> Note: Submitted code was analyzed statically by the Veriforge review core and was never executed.',
     '',
     '## Summary',
     '',
@@ -685,18 +750,49 @@ export function buildMarkdownReport(result: WorkspaceReviewResult, sourceLabel: 
       ? `- Severity counts: critical ${counts.critical}, high ${counts.high}, medium ${counts.medium}, low ${counts.low}, info ${counts.info}, unknown ${unknownCount}`
       : `- Severity counts: critical ${counts.critical}, high ${counts.high}, medium ${counts.medium}, low ${counts.low}, info ${counts.info}`,
   )
+
+  if (securityResult) {
+    lines.push(
+      '',
+      '## Security checks status',
+      '',
+      `- ${formatDependencyStatusSummary(securityResult)}`,
+      `- ${formatRuntimeStatusSummary(securityResult)}`,
+    )
+    for (const note of [...securityResult.dependencyStatus.notes, ...securityResult.runtimeStatus.notes]) {
+      lines.push(`- Note: ${note}`)
+    }
+    lines.push(
+      '- Disclaimer: Deterministic checks can miss issues and can false-positive; review-core findings remain primary.',
+    )
+  }
+
   if (warnings?.length) {
     lines.push('', '## Warnings', '')
     for (const warning of warnings) {
       lines.push(`- ${warning}`)
     }
   }
+
   lines.push('', '## Findings', '')
-  if (status !== 'completed') {
+  if (hasReviewResult && status !== 'completed' && !findings.length) {
     lines.push(`The review ended with status \`${status}\` before findings were returned.`)
   } else if (!findings.length) {
-    lines.push(emptyFindingsMessage(modelStatus))
+    if (hasReviewResult) {
+      lines.push(emptyFindingsMessage(optionalTrimmedString(result?.model_status)))
+      if (securityResult) {
+        lines.push('', emptySecurityFindingsMessage(securityResult))
+      }
+    } else if (securityResult) {
+      lines.push(emptySecurityFindingsMessage(securityResult))
+    }
   } else {
+    if (hasReviewResult && status !== 'completed') {
+      lines.push(
+        `The review core ended with status \`${status}\` before returning findings; deterministic security findings are listed below.`,
+        '',
+      )
+    }
     const sorted = sortFindingsBySeverity(findings)
     sorted.forEach((finding, index) => {
       const title = safeFindingTitle(finding.title)
@@ -704,9 +800,28 @@ export function buildMarkdownReport(result: WorkspaceReviewResult, sourceLabel: 
       lines.push(`### ${index + 1}. [${severity.toUpperCase()}] ${title}`)
       lines.push('')
       lines.push(`- Severity: ${severity}`)
+      if (securityResult) {
+        if (isSecurityFinding(finding)) {
+          const sourceText = finding.source === 'dependency' ? 'Dependency check' : 'Runtime check'
+          lines.push(`- Source: ${sourceText} (${finding.ruleId})`)
+        } else {
+          lines.push('- Source: Review core')
+        }
+      }
       lines.push(`- Location: ${formatFindingLocation(finding)}`)
       if (finding.citation_verified === true) {
         lines.push('- Citation: verified')
+      }
+      if (isSecurityFinding(finding)) {
+        if (finding.vulnerabilityId) {
+          lines.push(
+            `- Advisory: ${finding.vulnerabilityId} (${buildOsvAdvisoryUrl(finding.vulnerabilityId)})`,
+          )
+        }
+        const remediation = optionalTrimmedString(finding.remediation)
+        if (remediation) {
+          lines.push(`- Remediation: ${remediation}`)
+        }
       }
       const evidence = optionalTrimmedString(finding.evidence)
       if (evidence) {
@@ -886,7 +1001,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
     el('h1', 'Paste code. Get verified findings.'),
     el(
       'p',
-      'No account or API key required. Submitted code is analyzed by the Veriforge review core (chunking and citation verification) and is never executed. Do not paste secrets or code you are not authorized to submit. A per-IP rate limit applies.',
+      'No account or API key required. Review runs submit code to the Veriforge review core (chunking and citation verification; per-IP rate limited). Security checks run client-side deterministic runtime checks plus OSV.dev dependency lookups without using review quota — only manifest package names and versions are sent to OSV.dev from your browser; source code is never sent to OSV.dev. Code is never executed. Do not paste secrets or code you are not authorized to submit.',
       'workspace-header-copy',
     ),
   )
@@ -941,7 +1056,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
 
   const filePrivacyNote = el(
     'p',
-    'Local files are read in your browser and sent only when you run a review.',
+    'Local files are read in your browser. Review runs send code to Veriforge; security checks inspect code locally and send only manifest package names/versions to OSV.dev.',
     'muted workspace-privacy-note',
   )
 
@@ -970,9 +1085,11 @@ export function mountWorkspacePage(root: HTMLElement): void {
   const actionRow = el('div', undefined, 'workspace-actions')
   const runButton = el('button', 'Run review', 'primary-button workspace-action-button') as HTMLButtonElement
   runButton.type = 'button'
+  const securityButton = el('button', 'Security checks', 'secondary-button workspace-action-button') as HTMLButtonElement
+  securityButton.type = 'button'
   const clearButton = el('button', 'Clear', 'secondary-button workspace-action-button') as HTMLButtonElement
   clearButton.type = 'button'
-  actionRow.append(runButton, clearButton)
+  actionRow.append(runButton, securityButton, clearButton)
 
   editorPanel.append(editorTop, filenameRow, filePrivacyNote, editorWrap, statusBar, inlineError, actionRow)
 
@@ -984,15 +1101,44 @@ export function mountWorkspacePage(root: HTMLElement): void {
   main.append(header, grid)
   root.replaceChildren(main)
 
+  type ReviewRunState =
+    | Readonly<{ kind: 'not_requested' }>
+    | Readonly<{ kind: 'running'; statusMessage: string; jobId?: string }>
+    | Readonly<{ kind: 'stopped'; jobId?: string }>
+    | Readonly<{ kind: 'error'; heading: string; message: string; jobId?: string }>
+    | Readonly<{ kind: 'completed'; result: WorkspaceReviewResult }>
+
+  type SecurityRunState =
+    | Readonly<{ kind: 'not_requested' }>
+    | Readonly<{ kind: 'running' }>
+    | Readonly<{ kind: 'completed'; result: SecurityCheckResult }>
+
+  type WorkspaceRunViewState = {
+    snapshot: WorkspaceSnapshot
+    sourceLabel: string
+    reviewState: ReviewRunState
+    securityState: SecurityRunState
+  }
+
   // Mutable page state
   let mode: WorkspaceMode = 'code'
   const drafts: Record<WorkspaceMode, string> = { code: '', diff: '' }
   let renderedGutterLines = 1
-  let running = false
+  let reviewRunning = false
+  let securityRunning = false
   let activeRunToken = 0
-  let activeAbortController: AbortController | undefined
+  let activeReviewController: AbortController | undefined
+  let activeSecurityController: AbortController | undefined
   let activeFilter: SeverityFilter = 'all'
   let syncJumpAvailability: (() => void) | undefined
+  let currentView: WorkspaceRunViewState | undefined
+  let liveReviewStatusNode: HTMLParagraphElement | undefined
+  let liveReviewJobNode: HTMLParagraphElement | undefined
+
+  const syncActionButtons = (): void => {
+    runButton.disabled = reviewRunning
+    securityButton.disabled = securityRunning || reviewRunning
+  }
 
   const currentSnapshot = (): WorkspaceSnapshot => ({
     mode,
@@ -1059,85 +1205,53 @@ export function mountWorkspacePage(root: HTMLElement): void {
 
   const renderEmptyFindings = (): void => {
     syncJumpAvailability = undefined
+    liveReviewStatusNode = undefined
+    liveReviewJobNode = undefined
     findingsPanel.replaceChildren(
       el('h2', 'Findings', 'workspace-panel-heading'),
-      el('p', 'Findings will appear here after you run a review.', 'workspace-empty-lead'),
+      el('p', 'Findings will appear here after you run a review or security checks.', 'workspace-empty-lead'),
       el(
         'p',
-        'A run submits your code (wrapped as a new-file unified diff) or pasted diff to Veriforge. The review core chunks large inputs, analyzes code without executing it, and verifies quoted evidence against submitted lines before returning findings.',
+        'Run review submits your code (wrapped as a new-file unified diff) or pasted diff to Veriforge and runs client-side security checks in parallel. Security checks runs deterministic runtime rules and OSV.dev manifest lookup directly from your browser without using review quota.',
         'muted',
       ),
     )
   }
 
-  const mountRunningView = (
-    initialStatus: string,
-  ): Readonly<{ update: (statusMessage: string, jobId?: string) => void }> => {
-    syncJumpAvailability = undefined
-    let latestJobId: string | undefined
-    const statusNode = el('p', initialStatus, 'muted')
-    const jobNode = el('p', '', 'code-location')
-    jobNode.hidden = true
-    const stopButton = el('button', 'Stop waiting', 'secondary-button workspace-compact-button') as HTMLButtonElement
-    stopButton.type = 'button'
-    stopButton.addEventListener('click', () => {
-      if (!running) return
-      activeRunToken += 1
-      activeAbortController?.abort()
-      activeAbortController = undefined
-      running = false
-      runButton.disabled = false
-      renderStoppedWaitingState(latestJobId)
-    })
-    findingsPanel.replaceChildren(
-      el('h2', 'Review in progress', 'workspace-panel-heading'),
-      statusNode,
-      jobNode,
-      stopButton,
-    )
-    return {
-      update: (statusMessage: string, jobId?: string) => {
-        latestJobId = jobId ?? latestJobId
-        if (statusNode.textContent !== statusMessage) {
-          statusNode.textContent = statusMessage
-        }
-        if (latestJobId) {
-          const label = `Job ${latestJobId}`
-          if (jobNode.textContent !== label) jobNode.textContent = label
-          jobNode.hidden = false
-        }
-      },
+  const renderSecurityStatusBox = (securityState: SecurityRunState): HTMLElement | undefined => {
+    if (securityState.kind === 'not_requested') return undefined
+    const box = el('div', undefined, 'workspace-security-status')
+    if (securityState.kind === 'running') {
+      box.append(el('p', 'Running deterministic runtime checks and OSV.dev dependency lookup…', 'muted'))
+      return box
     }
-  }
+    const { result } = securityState
+    const depClass =
+      result.dependencyStatus.lookup === 'failed' ? 'workspace-security-status-failed' : ''
+    box.append(el('p', formatDependencyStatusSummary(result), depClass))
+    box.append(el('p', formatRuntimeStatusSummary(result)))
 
-  const renderStoppedWaitingState = (jobId?: string): void => {
-    syncJumpAvailability = undefined
-    findingsPanel.replaceChildren()
-    findingsPanel.append(
-      el('h2', 'Stopped waiting', 'workspace-panel-heading'),
+    const combinedNotes = [...result.dependencyStatus.notes, ...result.runtimeStatus.notes].filter(
+      (note) =>
+        result.dependencyStatus.manifestKind !== undefined ||
+        !note.startsWith('No dependency manifest detected'),
+    )
+    if (combinedNotes.length > 0) {
+      const notesList = el('ul', undefined, 'workspace-security-notes')
+      for (const note of combinedNotes) {
+        notesList.append(el('li', note))
+      }
+      box.append(notesList)
+    }
+
+    box.append(
       el(
         'p',
-        jobId
-          ? `Stopped polling for job ${jobId}. The server job was not cancelled and may still finish in the background.`
-          : 'Stopped waiting in this browser tab. If the submission reached the server, that job was not cancelled and may still finish.',
-        'muted',
+        'Deterministic checks can miss issues and can false-positive — review-core findings remain primary.',
+        'workspace-security-disclaimer',
       ),
     )
-    if (jobId) {
-      findingsPanel.append(el('p', `Job ${jobId}`, 'code-location'))
-    }
-  }
-
-  const renderErrorState = (headingText: string, message: string, jobId?: string): void => {
-    syncJumpAvailability = undefined
-    findingsPanel.replaceChildren()
-    findingsPanel.append(
-      el('h2', headingText, 'workspace-panel-heading'),
-      el('p', message, 'workspace-error-copy'),
-    )
-    if (jobId) {
-      findingsPanel.append(el('p', `Job ${jobId}`, 'code-location'))
-    }
+    return box
   }
 
   const renderFindingCard = (
@@ -1149,6 +1263,16 @@ export function mountWorkspacePage(root: HTMLElement): void {
     const top = el('div', undefined, 'finding-header')
     top.append(el('h3', safeFindingTitle(finding.title)))
     const tags = el('div', undefined, 'finding-tags')
+    if (isSecurityFinding(finding)) {
+      tags.append(
+        badge(
+          finding.source === 'dependency' ? 'Dependency' : 'Runtime',
+          finding.source === 'dependency' ? 'source-dependency' : 'source-runtime',
+        ),
+      )
+    } else {
+      tags.append(badge('Review core', 'source-review-core'))
+    }
     const safeSeverity = safeSeverityLabel(finding.severity)
     findingBadges({
       ...finding,
@@ -1179,6 +1303,20 @@ export function mountWorkspacePage(root: HTMLElement): void {
       const pre = el('pre', undefined, 'workspace-evidence')
       pre.append(el('code', evidence))
       article.append(pre)
+    }
+
+    if (isSecurityFinding(finding)) {
+      const remediationBlock = el('p', undefined, 'workspace-security-remediation')
+      remediationBlock.append(el('strong', 'Remediation: '), document.createTextNode(finding.remediation))
+      article.append(remediationBlock)
+
+      if (finding.vulnerabilityId) {
+        const advisoryLink = el('a', `OSV advisory: ${finding.vulnerabilityId}`, 'workspace-advisory-link')
+        advisoryLink.href = buildOsvAdvisoryUrl(finding.vulnerabilityId)
+        advisoryLink.target = '_blank'
+        advisoryLink.rel = 'noopener noreferrer'
+        article.append(advisoryLink)
+      }
     }
 
     const remediation = el('div', undefined, 'workspace-remediation')
@@ -1233,70 +1371,201 @@ export function mountWorkspacePage(root: HTMLElement): void {
     return article
   }
 
-  const renderCompletedResult = (
-    result: WorkspaceReviewResult,
-    snapshot: WorkspaceSnapshot,
-    sourceLabel: string,
-  ): void => {
+  const updateLiveReviewBanner = (statusMessage: string, jobId?: string): void => {
+    if (currentView && currentView.reviewState.kind === 'running') {
+      currentView.reviewState = {
+        kind: 'running',
+        statusMessage,
+        jobId: jobId ?? currentView.reviewState.jobId,
+      }
+    }
+    if (liveReviewStatusNode && liveReviewStatusNode.textContent !== statusMessage) {
+      liveReviewStatusNode.textContent = statusMessage
+    }
+    const effectiveJobId = jobId ?? (currentView?.reviewState.kind === 'running' ? currentView.reviewState.jobId : undefined)
+    if (liveReviewJobNode && effectiveJobId) {
+      const label = `Job ${effectiveJobId}`
+      if (liveReviewJobNode.textContent !== label) liveReviewJobNode.textContent = label
+      liveReviewJobNode.hidden = false
+    }
+  }
+
+  const renderWorkspaceView = (view: WorkspaceRunViewState): void => {
     syncJumpAvailability = undefined
+    liveReviewStatusNode = undefined
+    liveReviewJobNode = undefined
     findingsPanel.replaceChildren()
-    const findings = sanitizeFindings(result.findings)
-    const warnings = sanitizeWarnings(result.warnings)
-    const coverage = sanitizeCoverage(result.coverage)
+
+    const { snapshot, sourceLabel, reviewState, securityState } = view
+    const completedReview =
+      reviewState.kind === 'completed' ? reviewState.result : undefined
+    const completedSecurity =
+      securityState.kind === 'completed' ? securityState.result : undefined
+
+    const reviewFindings =
+      completedReview && completedReview.status === 'completed'
+        ? sanitizeFindings(completedReview.findings)
+        : []
+    const securityFindings = completedSecurity ? [...completedSecurity.findings] : []
+    const findings: WorkspaceFinding[] = [...reviewFindings, ...securityFindings]
 
     const headerRow = el('div', undefined, 'workspace-result-header')
-    headerRow.append(
-      el('h2', result.status === 'completed' ? 'Findings' : `Review ${result.status}`, 'workspace-panel-heading'),
-    )
-    if (result.status === 'completed') {
+    let headingText = 'Findings'
+    if (reviewState.kind === 'running') {
+      headingText = completedSecurity ? 'Findings (review in progress)' : 'Review in progress'
+    } else if (reviewState.kind === 'stopped' && !completedSecurity) {
+      headingText = 'Stopped waiting'
+    } else if (reviewState.kind === 'error' && !completedSecurity) {
+      headingText = reviewState.heading
+    } else if (completedReview && completedReview.status !== 'completed') {
+      headingText = `Review ${completedReview.status}`
+    } else if (reviewState.kind === 'not_requested') {
+      headingText = securityState.kind === 'running' ? 'Running security checks' : 'Security checks'
+    }
+    headerRow.append(el('h2', headingText, 'workspace-panel-heading'))
+
+    const canDownload =
+      (completedReview !== undefined && completedReview.status === 'completed') ||
+      completedSecurity !== undefined
+    if (canDownload) {
       const downloadButton = el('button', 'Download report (.md)', 'secondary-button workspace-compact-button') as HTMLButtonElement
       downloadButton.type = 'button'
       downloadButton.addEventListener('click', () => {
-        const markdown = buildMarkdownReport(result, sourceLabel)
-        downloadMarkdownFile(safeReportFilename(result.job_id), markdown)
+        const reviewNote =
+          reviewState.kind === 'running'
+            ? `In progress${reviewState.jobId ? ` (job ${reviewState.jobId})` : ''}; only completed security findings are included.`
+            : reviewState.kind === 'stopped'
+              ? `Stopped waiting${reviewState.jobId ? ` (job ${reviewState.jobId})` : ''}; only completed security findings are included.`
+              : reviewState.kind === 'error'
+                ? `${reviewState.heading} (${reviewState.message}); only completed security findings are included.`
+                : undefined
+        const markdown = buildMarkdownReport(completedReview, sourceLabel, completedSecurity, reviewNote)
+        const reportName = completedReview
+          ? safeReportFilename(completedReview.job_id)
+          : safeReportFilename(`security-${sourceLabel}`)
+        downloadMarkdownFile(reportName, markdown)
       })
       headerRow.append(downloadButton)
     }
 
-    const fileWord = result.files_reviewed === 1 ? 'file' : 'files'
-    const summaryParts = [
-      `status ${result.status}`,
-      `${result.files_reviewed} ${fileWord} reviewed`,
-      `model ${modelSummary(result.model_status, result.model)}`,
-    ]
-    if (result.truncated) summaryParts.push('truncated input')
-    summaryParts.push(`job ${result.job_id}`)
-
     const summary = el('div', undefined, 'workspace-result-summary')
-    summary.append(headerRow, el('p', summaryParts.join(' · '), 'muted workspace-summary-meta'))
-    if (coverage) {
-      summary.append(el('p', openReviewCoverageSummary(coverage), 'open-coverage'))
+    summary.append(headerRow)
+
+    if (completedReview) {
+      const fileWord = completedReview.files_reviewed === 1 ? 'file' : 'files'
+      const summaryParts = [
+        `status ${completedReview.status}`,
+        `${completedReview.files_reviewed} ${fileWord} reviewed`,
+        `model ${modelSummary(completedReview.model_status, completedReview.model)}`,
+      ]
+      if (completedReview.truncated) summaryParts.push('truncated input')
+      summaryParts.push(`job ${completedReview.job_id}`)
+      summary.append(el('p', summaryParts.join(' · '), 'muted workspace-summary-meta'))
+      const coverage = sanitizeCoverage(completedReview.coverage)
+      if (coverage) {
+        summary.append(el('p', openReviewCoverageSummary(coverage), 'open-coverage'))
+      }
     }
     findingsPanel.append(summary)
 
-    if (warnings?.length) {
-      const warningsBox = el('div', undefined, 'open-warnings')
-      warnings.forEach((warning) => warningsBox.append(el('p', warning)))
-      findingsPanel.append(warningsBox)
-    }
-
-    if (result.status !== 'completed') {
-      findingsPanel.append(
+    if (reviewState.kind === 'running') {
+      const runningBox = el('div', undefined, 'workspace-running-box')
+      const statusNode = el('p', reviewState.statusMessage, 'muted')
+      const jobNode = el('p', reviewState.jobId ? `Job ${reviewState.jobId}` : '', 'code-location')
+      jobNode.hidden = !reviewState.jobId
+      liveReviewStatusNode = statusNode
+      liveReviewJobNode = jobNode
+      const stopButton = el('button', 'Stop waiting', 'secondary-button workspace-compact-button') as HTMLButtonElement
+      stopButton.type = 'button'
+      stopButton.addEventListener('click', () => {
+        if (!reviewRunning) return
+        const latestJobId =
+          currentView?.reviewState.kind === 'running' ? currentView.reviewState.jobId : reviewState.jobId
+        activeReviewController?.abort()
+        activeReviewController = undefined
+        reviewRunning = false
+        syncActionButtons()
+        if (currentView) {
+          currentView.reviewState = { kind: 'stopped', jobId: latestJobId }
+          renderWorkspaceView(currentView)
+        }
+      })
+      runningBox.append(statusNode, jobNode, stopButton)
+      findingsPanel.append(runningBox)
+    } else if (reviewState.kind === 'stopped') {
+      const stoppedBox = el('div', undefined, 'workspace-running-box')
+      stoppedBox.append(
         el(
           'p',
-          result.status === 'failed'
-            ? 'The review failed before findings were returned.'
-            : 'The review was cancelled before findings were returned.',
+          reviewState.jobId
+            ? `Stopped polling for job ${reviewState.jobId}. The server job was not cancelled and may still finish in the background.`
+            : 'Stopped waiting in this browser tab. If the submission reached the server, that job was not cancelled and may still finish.',
           'muted',
         ),
       )
+      if (reviewState.jobId) {
+        stoppedBox.append(el('p', `Job ${reviewState.jobId}`, 'code-location'))
+      }
+      findingsPanel.append(stoppedBox)
+    } else if (reviewState.kind === 'error') {
+      const errorBox = el('div', undefined, 'workspace-running-box')
+      if (completedSecurity) {
+        errorBox.append(el('p', `${reviewState.heading}: ${reviewState.message}`, 'workspace-error-copy'))
+      } else {
+        errorBox.append(el('p', reviewState.message, 'workspace-error-copy'))
+      }
+      if (reviewState.jobId) {
+        errorBox.append(el('p', `Job ${reviewState.jobId}`, 'code-location'))
+      }
+      findingsPanel.append(errorBox)
+    }
+
+    if (completedReview) {
+      const warnings = sanitizeWarnings(completedReview.warnings)
+      if (warnings?.length) {
+        const warningsBox = el('div', undefined, 'open-warnings')
+        warnings.forEach((warning) => warningsBox.append(el('p', warning)))
+        findingsPanel.append(warningsBox)
+      }
+      if (completedReview.status !== 'completed') {
+        findingsPanel.append(
+          el(
+            'p',
+            completedReview.status === 'failed'
+              ? 'The review failed before findings were returned.'
+              : 'The review was cancelled before findings were returned.',
+            'muted',
+          ),
+        )
+      }
+    }
+
+    const securityStatusBox = renderSecurityStatusBox(securityState)
+    if (securityStatusBox) {
+      findingsPanel.append(securityStatusBox)
+    }
+
+    const hasSettledFindingsSource =
+      (completedReview !== undefined && completedReview.status === 'completed') ||
+      completedSecurity !== undefined
+
+    if (!hasSettledFindingsSource) {
       return
     }
 
     if (!findings.length) {
-      const emptyClass =
-        result.model_status === 'reviewed' ? 'open-no-findings' : 'workspace-empty-nonreviewed'
-      findingsPanel.append(el('p', emptyFindingsMessage(result.model_status), emptyClass))
+      if (completedReview && completedReview.status === 'completed') {
+        const emptyClass =
+          completedReview.model_status === 'reviewed' ? 'open-no-findings' : 'workspace-empty-nonreviewed'
+        findingsPanel.append(el('p', emptyFindingsMessage(completedReview.model_status), emptyClass))
+      }
+      if (completedSecurity) {
+        const secEmptyClass =
+          completedSecurity.dependencyStatus.lookup === 'failed'
+            ? 'workspace-empty-nonreviewed'
+            : 'muted'
+        findingsPanel.append(el('p', emptySecurityFindingsMessage(completedSecurity), secEmptyClass))
+      }
       return
     }
 
@@ -1319,7 +1588,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
 
     const staleNotice = el(
       'p',
-      'Input changed since this review; re-run to refresh line links.',
+      'Input changed since this run; re-run to refresh line links.',
       'workspace-stale-notice',
     )
     staleNotice.hidden = true
@@ -1340,7 +1609,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
         button.setAttribute('aria-disabled', String(!current))
         button.title = current
           ? 'Jump to line in editor'
-          : 'Input changed since this review; re-run to refresh line links.'
+          : 'Input changed since this run; re-run to refresh line links.'
       }
     }
     syncJumpAvailability = updateJumpAvailability
@@ -1462,105 +1731,206 @@ export function mountWorkspacePage(root: HTMLElement): void {
     textarea.focus()
   })
 
-  runButton.addEventListener('click', () => {
-    if (running) return
+  const prepareSubmission = ():
+    | Readonly<{
+        snapshot: WorkspaceSnapshot
+        sourceLabel: string
+        diffPayload: string
+        securityInput: SecurityCheckInput
+      }>
+    | undefined => {
     setInlineError('')
     const editorText = textarea.value
     if (editorText.length > MAX_WORKSPACE_CHARS) {
       setInlineError(
         `Input has ${editorText.length.toLocaleString('en-US')} characters, exceeding the ${MAX_WORKSPACE_CHARS.toLocaleString('en-US')}-character limit.`,
       )
-      return
+      return undefined
     }
     if (hasBinaryContent(editorText)) {
-      setInlineError('Binary-looking content (NUL bytes) cannot be submitted for review.')
-      return
+      setInlineError('Binary-looking content (NUL bytes) cannot be analyzed as text source code.')
+      return undefined
     }
-
-    let diffPayload: string
-    let sourceLabel: string
-    let submittedFilename: string | undefined
 
     if (mode === 'code') {
       try {
         const validFilename = validateWorkspaceFilename(filenameInput.value)
         filenameInput.value = validFilename
-        diffPayload = codeToUnifiedDiff(validFilename, editorText)
-        sourceLabel = validFilename
-        submittedFilename = validFilename
+        const diffPayload = codeToUnifiedDiff(validFilename, editorText)
+        return {
+          snapshot: { mode: 'code', filename: validFilename, text: editorText },
+          sourceLabel: validFilename,
+          diffPayload,
+          securityInput: { mode: 'code', filename: validFilename, text: editorText },
+        }
       } catch (error) {
         setInlineError(error instanceof Error ? error.message : 'Check the filename and source code.')
-        return
+        return undefined
       }
-    } else {
-      const normalized = normalizeLineEndings(editorText)
-      if (!normalized.trim()) {
-        setInlineError('Paste a unified diff before running a review.')
-        return
-      }
-      if (!looksLikeUnifiedDiff(normalized)) {
-        setInlineError(
-          'Input does not look like a unified diff. Expected a "diff --git " header, or a "--- "/"+++ " header pair with an "@@" hunk header.',
-        )
-        return
-      }
-      diffPayload = normalized
-      sourceLabel = 'Unified diff'
-      submittedFilename = undefined
     }
 
-    const snapshot: WorkspaceSnapshot = {
-      mode,
-      filename: submittedFilename,
-      text: editorText,
+    const normalized = normalizeLineEndings(editorText)
+    if (!normalized.trim()) {
+      setInlineError('Paste a unified diff before running checks.')
+      return undefined
     }
+    if (!looksLikeUnifiedDiff(normalized)) {
+      setInlineError(
+        'Input does not look like a unified diff. Expected a "diff --git " header, or a "--- "/"+++ " header pair with an "@@" hunk header.',
+      )
+      return undefined
+    }
+    return {
+      snapshot: { mode: 'diff', filename: undefined, text: editorText },
+      sourceLabel: 'Unified diff',
+      diffPayload: normalized,
+      securityInput: { mode: 'diff', text: normalized },
+    }
+  }
 
-    running = true
-    runButton.disabled = true
+  const startSecurityCheckTask = (
+    runToken: number,
+    securityInput: SecurityCheckInput,
+    securityController: AbortController,
+  ): void => {
+    void (async () => {
+      try {
+        const securityResult = await runWorkspaceSecurityChecks(securityInput, {
+          signal: securityController.signal,
+        })
+        if (runToken !== activeRunToken || securityController.signal.aborted) return
+        if (currentView) {
+          currentView.securityState = { kind: 'completed', result: securityResult }
+          renderWorkspaceView(currentView)
+        }
+      } catch {
+        if (runToken !== activeRunToken || securityController.signal.aborted) return
+        if (currentView) {
+          currentView.securityState = {
+            kind: 'completed',
+            result: {
+              findings: [],
+              dependencyStatus: {
+                dependenciesFound: 0,
+                queried: 0,
+                vulnerablePackages: 0,
+                lookup: 'failed',
+                notes: ['Security check failed unexpectedly in the browser.'],
+              },
+              runtimeStatus: { linesScanned: 0, findingsCount: 0, truncated: false, notes: [] },
+              ran: true,
+            },
+          }
+          renderWorkspaceView(currentView)
+        }
+      } finally {
+        if (runToken === activeRunToken) {
+          securityRunning = false
+          activeSecurityController = undefined
+          syncActionButtons()
+        }
+      }
+    })()
+  }
+
+  securityButton.addEventListener('click', () => {
+    if (securityRunning || reviewRunning) return
+    const prepared = prepareSubmission()
+    if (!prepared) return
+
     activeRunToken += 1
     const runToken = activeRunToken
-    const controller = new AbortController()
-    activeAbortController = controller
+    activeReviewController?.abort()
+    activeSecurityController?.abort()
+    activeReviewController = undefined
+    const securityController = new AbortController()
+    activeSecurityController = securityController
+    securityRunning = true
     activeFilter = 'all'
+    syncActionButtons()
 
-    const runningView = mountRunningView('Submitting review input to Veriforge…')
+    currentView = {
+      snapshot: prepared.snapshot,
+      sourceLabel: prepared.sourceLabel,
+      reviewState: { kind: 'not_requested' },
+      securityState: { kind: 'running' },
+    }
+    renderWorkspaceView(currentView)
+    startSecurityCheckTask(runToken, prepared.securityInput, securityController)
+  })
+
+  runButton.addEventListener('click', () => {
+    if (reviewRunning) return
+    const prepared = prepareSubmission()
+    if (!prepared) return
+
+    activeRunToken += 1
+    const runToken = activeRunToken
+    activeReviewController?.abort()
+    activeSecurityController?.abort()
+    const reviewController = new AbortController()
+    const securityController = new AbortController()
+    activeReviewController = reviewController
+    activeSecurityController = securityController
+    reviewRunning = true
+    securityRunning = true
+    activeFilter = 'all'
+    syncActionButtons()
+
+    currentView = {
+      snapshot: prepared.snapshot,
+      sourceLabel: prepared.sourceLabel,
+      reviewState: { kind: 'running', statusMessage: 'Submitting review input to Veriforge…' },
+      securityState: { kind: 'running' },
+    }
+    renderWorkspaceView(currentView)
+
+    // Launch deterministic runtime + OSV dependency checks in parallel with review core.
+    startSecurityCheckTask(runToken, prepared.securityInput, securityController)
 
     void (async () => {
       let currentJobId: string | undefined
       try {
-        let result = await postOpenDiffReview(diffPayload, controller.signal)
-        if (runToken !== activeRunToken) return
+        let result = await postOpenDiffReview(prepared.diffPayload, reviewController.signal)
+        if (runToken !== activeRunToken || reviewController.signal.aborted) return
         currentJobId = result.job_id
 
         while (!isTerminalOpenStatus(result.status)) {
-          runningView.update(
+          updateLiveReviewBanner(
             `Status: ${result.status}. Analysis can take a few minutes; keep this tab open or stop waiting.`,
             result.job_id,
           )
-          await abortableSleep(POLL_INTERVAL_MS, controller.signal)
-          if (runToken !== activeRunToken) return
-          const polled = await getOpenReview(result.job_id, controller.signal)
-          if (runToken !== activeRunToken) return
+          await abortableSleep(POLL_INTERVAL_MS, reviewController.signal)
+          if (runToken !== activeRunToken || reviewController.signal.aborted) return
+          const polled = await getOpenReview(result.job_id, reviewController.signal)
+          if (runToken !== activeRunToken || reviewController.signal.aborted) return
           result = assertOpenReviewResult(
             mergePolledOpenReview(result as OpenReviewResult, polled as OpenReviewResult),
           )
         }
 
-        renderCompletedResult(result, snapshot, sourceLabel)
+        if (currentView && runToken === activeRunToken) {
+          currentView.reviewState = { kind: 'completed', result }
+          renderWorkspaceView(currentView)
+        }
       } catch (error) {
-        if (runToken !== activeRunToken || controller.signal.aborted) return
+        if (runToken !== activeRunToken || reviewController.signal.aborted) return
         const message =
           error instanceof Error ? error.message : 'The review service could not be reached.'
-        renderErrorState(
-          currentJobId ? 'Review did not finish' : 'Review could not start',
-          message,
-          currentJobId,
-        )
+        if (currentView) {
+          currentView.reviewState = {
+            kind: 'error',
+            heading: currentJobId ? 'Review did not finish' : 'Review could not start',
+            message,
+            jobId: currentJobId,
+          }
+          renderWorkspaceView(currentView)
+        }
       } finally {
         if (runToken === activeRunToken) {
-          running = false
-          runButton.disabled = false
-          activeAbortController = undefined
+          reviewRunning = false
+          activeReviewController = undefined
+          syncActionButtons()
         }
       }
     })()
@@ -1624,6 +1994,20 @@ function installWorkspaceStyle(): void {
     '.workspace-page .workspace-finding{min-width:0;max-width:100%}',
     '.workspace-page .badge.citation-verified{border:1px solid #2c5c4d;color:#78e2b4;background:#12362d}',
     '.workspace-page .badge.severity-unknown{color:#b6c2d1;background:#273346}',
+    '.workspace-page .badge.source-review-core{color:#91b8ff;background:#182c50;border:1px solid #2b4a80}',
+    '.workspace-page .badge.source-dependency{color:#d8b8ff;background:#30214a;border:1px solid #4e3775}',
+    '.workspace-page .badge.source-runtime{color:#79d7c5;background:#12362d;border:1px solid #2c5c4d}',
+    '.workspace-page .workspace-running-box{border:1px solid #2a3a50;background:#0d1524;border-radius:10px;padding:12px 14px;margin:12px 0;min-width:0;max-width:100%}',
+    '.workspace-page .workspace-running-box p{margin:4px 0;overflow-wrap:anywhere}',
+    '.workspace-page .workspace-security-status{border:1px solid #263449;background:#0d1524;border-radius:10px;padding:12px 14px;margin:12px 0;min-width:0;max-width:100%}',
+    '.workspace-page .workspace-security-status p{margin:4px 0;font-size:.82rem;line-height:1.45;color:#cbd6e4;overflow-wrap:anywhere}',
+    '.workspace-page .workspace-security-status .workspace-security-status-failed{color:#f6cd74}',
+    '.workspace-page .workspace-security-notes{margin:6px 0 0;padding-left:18px;color:#93a4ba;font-size:.8rem;line-height:1.45;overflow-wrap:anywhere}',
+    '.workspace-page .workspace-security-notes li{margin:2px 0}',
+    '.workspace-page .workspace-security-status .workspace-security-disclaimer{color:#8292a8;font-size:.76rem;margin-top:8px}',
+    '.workspace-page .workspace-security-remediation{margin:10px 0 0;padding:10px 12px;background:#0d1524;border:1px solid #223044;border-radius:8px;font-size:.82rem;line-height:1.45;color:#d5dfec;overflow-wrap:anywhere}',
+    '.workspace-page .workspace-advisory-link{display:inline-block;margin-top:8px;color:#79d7c5;font:.78rem ui-monospace,monospace;text-decoration:underline;overflow-wrap:anywhere}',
+    '.workspace-page .workspace-advisory-link:hover{color:#aef0e4}',
     '.workspace-page .workspace-jump-button{background:none;border:0;color:#79d7c5;cursor:pointer;font:.78rem ui-monospace,monospace;margin:10px 0 0;padding:0;text-align:left;text-decoration:underline;overflow-wrap:anywhere}',
     '.workspace-page .workspace-jump-button:hover:not(:disabled){color:#aef0e4}',
     '.workspace-page .workspace-jump-button:disabled{color:#6f8198;cursor:not-allowed;opacity:.7;text-decoration:none}',
