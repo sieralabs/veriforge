@@ -7,17 +7,23 @@ import {
   codeToUnifiedDiff,
   countFindingsBySeverity,
   countLines,
+  decodeUtf8FileBytes,
   filterFindingsBySeverity,
   findDiffLineRange,
   hasBinaryContent,
+  isSnapshotCurrent,
   lineRangeForLine,
   looksLikeUnifiedDiff,
+  MAX_WORKSPACE_CHARS,
+  resolveFindingJumpRange,
   safeSeverityLabel,
   sanitizeWarnings,
   sortFindingsBySeverity,
+  unquoteGitPath,
   validateWorkspaceFilename,
   type WorkspaceFinding,
   type WorkspaceReviewResult,
+  type WorkspaceSnapshot,
 } from './workspace'
 
 describe('validateWorkspaceFilename', () => {
@@ -237,10 +243,151 @@ describe('findDiffLineRange', () => {
     expect(diff.slice(matchB!.start, matchB!.end)).toBe('+addedInB()')
   })
 
-  it('returns undefined when the line is not an added line or file is absent', () => {
-    expect(findDiffLineRange(diff, 'a.go', 1)).toBeUndefined()
+  it('matches context lines including blank lines without leading space and never matches deleted lines', () => {
+    const matchContext = findDiffLineRange(diff, 'a.go', 1)
+    expect(matchContext).toBeDefined()
+    expect(diff.slice(matchContext!.start, matchContext!.end)).toBe(' package a')
+
+    const contextAndDeleteDiff = [
+      '--- a/ctx.go',
+      '+++ b/ctx.go',
+      '@@ -1,4 +1,3 @@',
+      '-deletedFirst()',
+      ' keptFirst()',
+      '',
+      '+addedThird()',
+    ].join('\n')
+
+    const line1 = findDiffLineRange(contextAndDeleteDiff, 'ctx.go', 1)
+    expect(line1).toBeDefined()
+    expect(contextAndDeleteDiff.slice(line1!.start, line1!.end)).toBe(' keptFirst()')
+
+    const blankLine2 = findDiffLineRange(contextAndDeleteDiff, 'ctx.go', 2)
+    expect(blankLine2).toBeDefined()
+    expect(contextAndDeleteDiff.slice(blankLine2!.start, blankLine2!.end)).toBe('')
+
+    const line3 = findDiffLineRange(contextAndDeleteDiff, 'ctx.go', 3)
+    expect(line3).toBeDefined()
+    expect(contextAndDeleteDiff.slice(line3!.start, line3!.end)).toBe('+addedThird()')
+
+    const deleteOnlyDiff = [
+      '--- a/del.go',
+      '+++ b/del.go',
+      '@@ -5,1 +4,0 @@',
+      '-removedOnly()',
+    ].join('\n')
+    expect(findDiffLineRange(deleteOnlyDiff, 'del.go', 4)).toBeUndefined()
+    expect(findDiffLineRange(deleteOnlyDiff, 'del.go', 5)).toBeUndefined()
+
+    const deletedFileDiff = [
+      'diff --git a/gone.go b/gone.go',
+      'deleted file mode 100644',
+      '--- a/gone.go',
+      '+++ /dev/null',
+      '@@ -1,1 +0,0 @@',
+      '-gone()',
+    ].join('\n')
+    expect(findDiffLineRange(deletedFileDiff, 'gone.go', 1)).toBeUndefined()
+
     expect(findDiffLineRange(diff, 'missing.go', 2)).toBeUndefined()
     expect(findDiffLineRange(diff, 'a.go', undefined)).toBeUndefined()
+  })
+
+  it('decodes quoted git paths with spaces and non-ASCII octal escapes to UTF-8', () => {
+    expect(unquoteGitPath('"dir with spaces/caf\\303\\251\\t\\042v\\042.go"')).toBe(
+      'dir with spaces/café\t"v".go',
+    )
+    expect(unquoteGitPath('"ok-\\342\\234\\223-\\360\\237\\230\\200.ts"')).toBe('ok-✓-😀.ts')
+    expect(unquoteGitPath('plain/path.go')).toBe('plain/path.go')
+
+    const quotedDiff = [
+      'diff --git "a/dir with spaces/caf\\303\\251.go" "b/dir with spaces/caf\\303\\251.go"',
+      'index 1111111..2222222 100644',
+      '--- "a/dir with spaces/caf\\303\\251.go"\t2026-12-16',
+      '+++ "b/dir with spaces/caf\\303\\251.go"\t2026-12-16',
+      '@@ -1,1 +1,2 @@',
+      ' package main',
+      '+func greet() {}',
+    ].join('\n')
+
+    const ctxRange = findDiffLineRange(quotedDiff, 'dir with spaces/café.go', 1)
+    expect(ctxRange).toBeDefined()
+    expect(quotedDiff.slice(ctxRange!.start, ctxRange!.end)).toBe(' package main')
+
+    const addRange = findDiffLineRange(quotedDiff, 'dir with spaces/café.go', 2)
+    expect(addRange).toBeDefined()
+    expect(quotedDiff.slice(addRange!.start, addRange!.end)).toBe('+func greet() {}')
+  })
+
+  it('follows server plain-patch and git-patch a/ b/ stripping rules and /dev/null new files', () => {
+    const plainLiteralADiff = [
+      '--- a/src/main.go',
+      '+++ a/src/main.go',
+      '@@ -1,1 +1,2 @@',
+      ' package main',
+      '+func keepLiteralA() {}',
+    ].join('\n')
+    expect(findDiffLineRange(plainLiteralADiff, 'src/main.go', 2)).toBeUndefined()
+    const literalAMatch = findDiffLineRange(plainLiteralADiff, 'a/src/main.go', 2)
+    expect(literalAMatch).toBeDefined()
+    expect(plainLiteralADiff.slice(literalAMatch!.start, literalAMatch!.end)).toBe('+func keepLiteralA() {}')
+
+    const plainLiteralBDiff = [
+      '--- b/example.go',
+      '+++ b/example.go',
+      '@@ -1,1 +1,2 @@',
+      ' package main',
+      '+func keepLiteralB() {}',
+    ].join('\n')
+    expect(findDiffLineRange(plainLiteralBDiff, 'example.go', 2)).toBeUndefined()
+    expect(findDiffLineRange(plainLiteralBDiff, 'b/example.go', 2)).toBeDefined()
+
+    const gitStrippedDiff = [
+      'diff --git a/src/main.go b/src/main.go',
+      '--- a/src/main.go',
+      '+++ b/src/main.go',
+      '@@ -1,1 +1,2 @@',
+      ' package main',
+      '+func strippedGit() {}',
+    ].join('\n')
+    const gitMatch = findDiffLineRange(gitStrippedDiff, 'src/main.go', 2)
+    expect(gitMatch).toBeDefined()
+    expect(gitStrippedDiff.slice(gitMatch!.start, gitMatch!.end)).toBe('+func strippedGit() {}')
+
+    const plainDevNullDiff = [
+      '--- /dev/null',
+      '+++ b/src/new.go',
+      '@@ -0,0 +1,2 @@',
+      '+package main',
+      '+func created() {}',
+    ].join('\n')
+    const newFileMatch = findDiffLineRange(plainDevNullDiff, 'src/new.go', 2)
+    expect(newFileMatch).toBeDefined()
+    expect(plainDevNullDiff.slice(newFileMatch!.start, newFileMatch!.end)).toBe('+func created() {}')
+
+    const plainDevNullLiteralADiff = [
+      '--- /dev/null',
+      '+++ a/src/new.go',
+      '@@ -0,0 +1,1 @@',
+      '+package main',
+    ].join('\n')
+    expect(findDiffLineRange(plainDevNullLiteralADiff, 'a/src/new.go', 1)).toBeDefined()
+    expect(findDiffLineRange(plainDevNullLiteralADiff, 'src/new.go', 1)).toBeUndefined()
+
+    const renameQuotedDiff = [
+      'diff --git a/old.go "b/caf\\303\\251.go"',
+      'similarity index 90%',
+      'rename from old.go',
+      'rename to "caf\\303\\251.go"',
+      '--- a/old.go',
+      '+++ "b/caf\\303\\251.go"',
+      '@@ -1,1 +1,1 @@',
+      '-old()',
+      '+new()',
+    ].join('\n')
+    const renameMatch = findDiffLineRange(renameQuotedDiff, 'café.go', 1)
+    expect(renameMatch).toBeDefined()
+    expect(renameQuotedDiff.slice(renameMatch!.start, renameMatch!.end)).toBe('+new()')
   })
 
   it('preserves literal a/ and b/ directories in repo-relative finding paths', () => {
@@ -586,5 +733,100 @@ describe('countLines', () => {
     expect(countLines('a\r')).toBe(2)
     expect(countLines('a\r\nb\rc\nd\r\r\ne')).toBe(6)
     expect(lineRangeForLine('a\r\nb\rc\nd\r\r\ne', 6)).toEqual({ start: 11, end: 12, line: 6 })
+  })
+})
+
+describe('review snapshot jump guard', () => {
+  it('allows jumps only when mode, filename, and text match the submitted snapshot and re-enables on revert', () => {
+    const codeSnapshot: WorkspaceSnapshot = {
+      mode: 'code',
+      filename: 'src/main.go',
+      text: 'package main\nfunc risky() {}\n',
+    }
+    const finding: WorkspaceFinding = {
+      severity: 'high',
+      file: 'src/main.go',
+      line: 2,
+      title: 'Risky function',
+    }
+
+    expect(isSnapshotCurrent(codeSnapshot, { ...codeSnapshot })).toBe(true)
+    const exactRange = resolveFindingJumpRange(codeSnapshot, { ...codeSnapshot }, finding)
+    expect(exactRange).toBeDefined()
+    expect(codeSnapshot.text.slice(exactRange!.start, exactRange!.end)).toBe('func risky() {}')
+
+    // Editing text disables jumps rather than selecting unrelated lines.
+    const editedText: WorkspaceSnapshot = { ...codeSnapshot, text: '// inserted\npackage main\nfunc risky() {}\n' }
+    expect(isSnapshotCurrent(codeSnapshot, editedText)).toBe(false)
+    expect(resolveFindingJumpRange(codeSnapshot, editedText, finding)).toBeUndefined()
+
+    // Editing filename in code mode disables jumps.
+    const editedFilename: WorkspaceSnapshot = { ...codeSnapshot, filename: 'src/other.go' }
+    expect(isSnapshotCurrent(codeSnapshot, editedFilename)).toBe(false)
+    expect(resolveFindingJumpRange(codeSnapshot, editedFilename, finding)).toBeUndefined()
+
+    // Switching mode disables jumps even if text happens to match.
+    const switchedMode: WorkspaceSnapshot = { mode: 'diff', text: codeSnapshot.text }
+    expect(isSnapshotCurrent(codeSnapshot, switchedMode)).toBe(false)
+    expect(resolveFindingJumpRange(codeSnapshot, switchedMode, finding)).toBeUndefined()
+
+    // Reverting back to the exact submitted state re-enables jumping.
+    expect(isSnapshotCurrent(codeSnapshot, { mode: 'code', filename: 'src/main.go', text: codeSnapshot.text })).toBe(
+      true,
+    )
+    expect(
+      resolveFindingJumpRange(
+        codeSnapshot,
+        { mode: 'code', filename: 'src/main.go', text: codeSnapshot.text },
+        finding,
+      ),
+    ).toEqual(exactRange)
+  })
+
+  it('tracks diff mode snapshots independently of code filename and blocks stale diff jumps', () => {
+    const diffText = [
+      '--- a/app.go',
+      '+++ b/app.go',
+      '@@ -1,1 +1,2 @@',
+      ' package app',
+      '+func run() {}',
+    ].join('\n')
+    const diffSnapshot: WorkspaceSnapshot = { mode: 'diff', text: diffText }
+    const finding: WorkspaceFinding = { severity: 'medium', file: 'app.go', line: 1, title: 'Context issue' }
+
+    const range = resolveFindingJumpRange(diffSnapshot, { mode: 'diff', filename: 'ignored.go', text: diffText }, finding)
+    expect(range).toBeDefined()
+    expect(diffText.slice(range!.start, range!.end)).toBe(' package app')
+
+    expect(
+      resolveFindingJumpRange(diffSnapshot, { mode: 'diff', text: `${diffText}\n+// edited` }, finding),
+    ).toBeUndefined()
+  })
+})
+
+describe('decodeUtf8FileBytes', () => {
+  it('decodes valid ASCII and multibyte UTF-8 without altering bytes', () => {
+    const sample = 'package main\n// café 🚀 日本語\n'
+    const encoded = new TextEncoder().encode(sample)
+    expect(decodeUtf8FileBytes(encoded)).toBe(sample)
+    expect(decodeUtf8FileBytes(encoded.buffer)).toBe(sample)
+  })
+
+  it('rejects invalid UTF-8 sequences honestly instead of silently replacing bytes', () => {
+    expect(() => decodeUtf8FileBytes(new Uint8Array([0xff, 0xfe, 0x61]))).toThrow(
+      'not valid UTF-8; convert the file to UTF-8 and retry',
+    )
+    expect(() => decodeUtf8FileBytes(new Uint8Array([0x80]))).toThrow(
+      'not valid UTF-8; convert the file to UTF-8 and retry',
+    )
+    expect(() => decodeUtf8FileBytes(new Uint8Array([0xc3, 0x28]))).toThrow(
+      'not valid UTF-8; convert the file to UTF-8 and retry',
+    )
+  })
+
+  it('keeps NUL-byte and MAX_WORKSPACE_CHARS guards', () => {
+    expect(() => decodeUtf8FileBytes(new Uint8Array([0x61, 0x00, 0x62]))).toThrow('NUL bytes')
+    const oversized = new Uint8Array(MAX_WORKSPACE_CHARS + 1).fill(0x61)
+    expect(() => decodeUtf8FileBytes(oversized)).toThrow('exceeding')
   })
 })

@@ -19,6 +19,11 @@ export type WorkspaceMode = 'code' | 'diff'
 export type SeverityFilter = 'all' | WorkspaceSeverity
 export type SeverityCounts = Readonly<Record<WorkspaceSeverity, number>>
 export type TextRange = Readonly<{ start: number; end: number; line: number }>
+export type WorkspaceSnapshot = Readonly<{
+  mode: WorkspaceMode
+  filename?: string
+  text: string
+}>
 export type WorkspaceFinding = Omit<OpenReviewFinding, 'severity'> & Readonly<{ severity: string }>
 export type WorkspaceReviewResult = Omit<OpenReviewResult, 'findings'> &
   Readonly<{ findings: readonly WorkspaceFinding[] }>
@@ -28,7 +33,9 @@ const FILENAME_MAX_LENGTH = 512
 const FILENAME_ALLOWED_PATTERN = /^[A-Za-z0-9._/-]+$/
 const CONTROL_CHAR_PATTERN = /[\x00-\x1f\x7f]/
 const UNIFIED_HUNK_HEADER_PATTERN = /^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@/
-const DIFF_GIT_HEADER_PATTERN = /^diff --git a\/(.+?) b\/(.+)$/
+const DIFF_GIT_HEADER_PATTERN = /^diff --git ("a\/(?:\\.|[^\\"])*"|a\/.*) ("b\/(?:\\.|[^\\"])*"|b\/.*)$/
+const UTF8_ENCODER = new TextEncoder()
+const UTF8_DECODER = new TextDecoder('utf-8')
 
 const CODE_PLACEHOLDER = 'Paste source code here, or use "Open file" to load a local text file…'
 const DIFF_PLACEHOLDER = [
@@ -274,14 +281,134 @@ export function lineRangeForLine(text: string, targetLine: number): TextRange {
   return { start: span.start, end: span.end, line: clampedLine }
 }
 
-function normalizeDiffHeaderPath(rawPath: string): string {
-  let trimmed = rawPath.split('\t')[0]?.trim() ?? ''
-  if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) {
-    trimmed = trimmed.slice(1, -1)
+function pushCodePointUtf8(bytes: number[], cp: number): void {
+  for (const b of UTF8_ENCODER.encode(String.fromCodePoint(cp))) {
+    bytes.push(b)
   }
-  if (trimmed.startsWith('b/')) return trimmed.slice(2)
-  if (trimmed.startsWith('a/')) return trimmed.slice(2)
-  return trimmed
+}
+
+function parseHexCodePoint(hex: string): number | undefined {
+  if (!/^[0-9a-fA-F]+$/.test(hex)) return undefined
+  const cp = Number.parseInt(hex, 16)
+  if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return undefined
+  return cp
+}
+
+/** Decode a Git C-style quoted path (including UTF-8 octal byte escapes). */
+export function unquoteGitPath(path: string): string {
+  if (path.length < 2 || !path.startsWith('"') || !path.endsWith('"')) {
+    return path
+  }
+  const simpleEscapes: Record<string, number> = {
+    a: 0x07,
+    b: 0x08,
+    f: 0x0c,
+    n: 0x0a,
+    r: 0x0d,
+    t: 0x09,
+    v: 0x0b,
+    '\\': 0x5c,
+    '"': 0x22,
+  }
+  const bytes: number[] = []
+  for (let i = 1; i < path.length - 1; i += 1) {
+    const ch = path[i]!
+    if (ch === '"' || ch === '\n' || ch === '\r') {
+      return path
+    }
+    if (ch !== '\\') {
+      const cp = path.codePointAt(i)!
+      pushCodePointUtf8(bytes, cp)
+      if (cp > 0xffff) i += 1
+      continue
+    }
+    i += 1
+    if (i >= path.length - 1) return path
+    const esc = path[i]!
+    const mapped = simpleEscapes[esc]
+    if (mapped !== undefined) {
+      bytes.push(mapped)
+      continue
+    }
+    if (esc === 'x') {
+      const hex = path.slice(i + 1, i + 3)
+      if (i + 2 >= path.length - 1 || !/^[0-9a-fA-F]{2}$/.test(hex)) return path
+      bytes.push(Number.parseInt(hex, 16))
+      i += 2
+      continue
+    }
+    if (esc === 'u' || esc === 'U') {
+      const width = esc === 'u' ? 4 : 8
+      if (i + width >= path.length - 1) return path
+      const cp = parseHexCodePoint(path.slice(i + 1, i + 1 + width))
+      if (cp === undefined) return path
+      pushCodePointUtf8(bytes, cp)
+      i += width
+      continue
+    }
+    if (esc >= '0' && esc <= '7') {
+      const oct = path.slice(i, i + 3)
+      if (i + 2 >= path.length - 1 || !/^[0-7]{3}$/.test(oct)) return path
+      const val = Number.parseInt(oct, 8)
+      if (val > 255) return path
+      bytes.push(val)
+      i += 2
+      continue
+    }
+    return path
+  }
+  return UTF8_DECODER.decode(new Uint8Array(bytes))
+}
+
+function stripDiffGitPrefix(token: string, prefix: string): string | undefined {
+  const quotedPrefix = `"${prefix}`
+  if (token.startsWith(quotedPrefix)) {
+    return `"${token.slice(quotedPrefix.length)}`
+  }
+  if (token.startsWith(prefix)) {
+    return token.slice(prefix.length)
+  }
+  return undefined
+}
+
+function splitDiffGitPaths(line: string): Readonly<{ oldPath: string; newPath: string }> | undefined {
+  const match = DIFF_GIT_HEADER_PATTERN.exec(line)
+  if (!match) return undefined
+  const oldToken = stripDiffGitPrefix(match[1]!, 'a/')
+  const newToken = stripDiffGitPrefix(match[2]!, 'b/')
+  if (oldToken === undefined || newToken === undefined) return undefined
+  return {
+    oldPath: unquoteGitPath(oldToken),
+    newPath: unquoteGitPath(newToken),
+  }
+}
+
+function plainDiffPath(rawValue: string): string {
+  let value = rawValue.endsWith('\r') ? rawValue.slice(0, -1) : rawValue
+  if (value.startsWith('"')) {
+    let end = 1
+    let escaped = false
+    while (end < value.length) {
+      if (escaped) {
+        escaped = false
+      } else if (value[end] === '\\') {
+        escaped = true
+      } else if (value[end] === '"') {
+        break
+      }
+      end += 1
+    }
+    if (end < value.length) {
+      value = value.slice(0, end + 1)
+    }
+  } else {
+    const tabIndex = value.indexOf('\t')
+    if (tabIndex >= 0) {
+      value = value.slice(0, tabIndex)
+    }
+  }
+  if (value === '/dev/null') return value
+  return unquoteGitPath(value)
 }
 
 function parseHunkCount(raw: string | undefined): number {
@@ -300,7 +427,8 @@ export function findDiffLineRange(
   }
   const targetFile = optionalTrimmedString(file)
   const lines = normalizeLineEndings(diffText).split('\n')
-  let currentFile = ''
+  let currentFile: { oldPath: string; newPath: string; deleted: boolean; binary: boolean } | undefined
+  let inGitMetadata = false
   let inHunk = false
   let currentNewLine = 0
   let remainingOld = 0
@@ -308,27 +436,86 @@ export function findDiffLineRange(
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!
-    const gitMatch = DIFF_GIT_HEADER_PATTERN.exec(line)
-    if (gitMatch) {
-      currentFile = gitMatch[2]!.trim()
+    if (line.startsWith('diff --git ')) {
+      const gitPaths = splitDiffGitPaths(line)
+      if (!gitPaths) {
+        currentFile = undefined
+        inHunk = false
+        inGitMetadata = false
+        continue
+      }
+      currentFile = { oldPath: gitPaths.oldPath, newPath: gitPaths.newPath, deleted: false, binary: false }
       inHunk = false
+      inGitMetadata = true
+      continue
+    }
+    if (!inHunk && line.startsWith('--- ') && i + 1 < lines.length && lines[i + 1]!.startsWith('+++ ')) {
+      let oldPath = plainDiffPath(line.slice(4))
+      let newPath = plainDiffPath(lines[i + 1]!.slice(4))
+      if (currentFile && inGitMetadata) {
+        if (oldPath.startsWith('a/')) oldPath = oldPath.slice(2)
+        if (newPath.startsWith('b/')) newPath = newPath.slice(2)
+        currentFile.oldPath = oldPath
+        currentFile.newPath = newPath
+        currentFile.deleted = newPath === '/dev/null'
+        inGitMetadata = false
+        i += 1
+        continue
+      }
+      if (inGitMetadata) {
+        continue
+      }
+      const oldUsesGitPrefix = oldPath.startsWith('a/')
+      const newUsesGitPrefix = newPath.startsWith('b/')
+      if ((oldUsesGitPrefix || oldPath === '/dev/null') && newUsesGitPrefix) {
+        newPath = newPath.slice(2)
+      }
+      if ((newUsesGitPrefix || newPath === '/dev/null') && oldUsesGitPrefix) {
+        oldPath = oldPath.slice(2)
+      }
+      if (oldPath === '' || newPath === '') {
+        currentFile = undefined
+        continue
+      }
+      currentFile = { oldPath, newPath, deleted: newPath === '/dev/null', binary: false }
+      inHunk = false
+      inGitMetadata = false
+      i += 1
+      continue
+    }
+    if (!currentFile) {
       continue
     }
     if (!inHunk) {
-      if (line.startsWith('+++ ')) {
-        currentFile = normalizeDiffHeaderPath(line.slice(4))
+      if (line.startsWith('deleted file mode')) {
+        currentFile.deleted = true
         continue
       }
-      const hunkMatch = UNIFIED_HUNK_HEADER_PATTERN.exec(line)
-      if (hunkMatch) {
-        const nextStart = Number.parseInt(hunkMatch[3]!, 10)
-        const oldCount = parseHunkCount(hunkMatch[2])
-        const newCount = parseHunkCount(hunkMatch[4])
-        if (Number.isFinite(nextStart) && oldCount >= 0 && newCount >= 0) {
-          currentNewLine = nextStart
-          remainingOld = oldCount
-          remainingNew = newCount
-          inHunk = remainingOld > 0 || remainingNew > 0
+      if (line.startsWith('Binary files ') || line === 'GIT binary patch') {
+        currentFile.binary = true
+        continue
+      }
+      if (line.startsWith('rename from ')) {
+        currentFile.oldPath = unquoteGitPath(line.slice('rename from '.length))
+        continue
+      }
+      if (line.startsWith('rename to ')) {
+        currentFile.newPath = unquoteGitPath(line.slice('rename to '.length))
+        continue
+      }
+      if (line.startsWith('@@ ')) {
+        const hunkMatch = UNIFIED_HUNK_HEADER_PATTERN.exec(line)
+        if (hunkMatch) {
+          const nextStart = Number.parseInt(hunkMatch[3]!, 10)
+          const oldCount = parseHunkCount(hunkMatch[2])
+          const newCount = parseHunkCount(hunkMatch[4])
+          if (Number.isFinite(nextStart) && oldCount >= 0 && newCount >= 0) {
+            currentNewLine = nextStart
+            remainingOld = oldCount
+            remainingNew = newCount
+            inHunk = remainingOld > 0 || remainingNew > 0
+            inGitMetadata = false
+          }
         }
       }
       continue
@@ -337,9 +524,9 @@ export function findDiffLineRange(
     if (line.startsWith('\\')) {
       continue
     }
+    const fileMatchable = !currentFile.deleted && !currentFile.binary && (!targetFile || currentFile.newPath === targetFile)
     if (line.startsWith('+')) {
-      const fileMatches = !targetFile || currentFile === targetFile
-      if (fileMatches && currentNewLine === targetLine) {
+      if (fileMatchable && currentNewLine === targetLine) {
         return lineRangeForLine(diffText, i + 1)
       }
       currentNewLine += 1
@@ -347,7 +534,12 @@ export function findDiffLineRange(
     } else if (line.startsWith('-')) {
       remainingOld -= 1
     } else {
-      currentNewLine += 1
+      if ((line.startsWith(' ') || line === '') && fileMatchable && currentNewLine === targetLine) {
+        return lineRangeForLine(diffText, i + 1)
+      }
+      if (line.startsWith(' ') || line === '') {
+        currentNewLine += 1
+      }
       remainingOld -= 1
       remainingNew -= 1
     }
@@ -356,6 +548,49 @@ export function findDiffLineRange(
     }
   }
   return undefined
+}
+
+/** Return true when the live editor state still matches the reviewed snapshot. */
+export function isSnapshotCurrent(snapshot: WorkspaceSnapshot, current: WorkspaceSnapshot): boolean {
+  if (snapshot.mode !== current.mode) return false
+  if (snapshot.text !== current.text) return false
+  if (snapshot.mode === 'code' && snapshot.filename !== current.filename) return false
+  return true
+}
+
+/** Resolve a jump target only when the current editor state matches the submitted snapshot. */
+export function resolveFindingJumpRange(
+  snapshot: WorkspaceSnapshot,
+  current: WorkspaceSnapshot,
+  finding: WorkspaceFinding,
+): TextRange | undefined {
+  if (!isSnapshotCurrent(snapshot, current)) return undefined
+  const line = safeLineNumber(finding.line)
+  if (snapshot.mode === 'code') {
+    if (line === undefined) return undefined
+    return lineRangeForLine(snapshot.text, line)
+  }
+  return findDiffLineRange(snapshot.text, optionalTrimmedString(finding.file), line)
+}
+
+/** Strictly decode raw file bytes as UTF-8 and enforce NUL-byte and length guards. */
+export function decodeUtf8FileBytes(bytes: ArrayBuffer | Uint8Array): string {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(view)
+  } catch {
+    throw new Error('Selected file is not valid UTF-8; convert the file to UTF-8 and retry.')
+  }
+  if (hasBinaryContent(text)) {
+    throw new Error('Binary-looking file rejected (contains NUL bytes). Open a plain-text source file.')
+  }
+  if (text.length > MAX_WORKSPACE_CHARS) {
+    throw new Error(
+      `Selected file has ${text.length.toLocaleString('en-US')} characters, exceeding the ${MAX_WORKSPACE_CHARS.toLocaleString('en-US')}-character limit.`,
+    )
+  }
+  return text
 }
 
 function markdownFenceFor(text: string): string {
@@ -756,9 +991,14 @@ export function mountWorkspacePage(root: HTMLElement): void {
   let running = false
   let activeRunToken = 0
   let activeAbortController: AbortController | undefined
-  let lastSourceLabel = DEFAULT_WORKSPACE_FILENAME
-  let lastSubmittedFilename: string | undefined
   let activeFilter: SeverityFilter = 'all'
+  let syncJumpAvailability: (() => void) | undefined
+
+  const currentSnapshot = (): WorkspaceSnapshot => ({
+    mode,
+    filename: mode === 'code' ? filenameInput.value : undefined,
+    text: textarea.value,
+  })
 
   const setInlineError = (message: string): void => {
     inlineError.textContent = message
@@ -796,35 +1036,29 @@ export function mountWorkspacePage(root: HTMLElement): void {
     textarea.value = drafts[mode]
     textarea.scrollTop = 0
     setInlineError('')
+    syncJumpAvailability?.()
     updateEditorChrome()
   }
 
-  const jumpToFinding = (finding: WorkspaceFinding): void => {
-    const line = safeLineNumber(finding.line)
-    if (mode === 'code') {
-      if (line !== undefined) {
-        const range = lineRangeForLine(textarea.value, line)
-        textarea.focus()
-        textarea.setSelectionRange(range.start, range.end)
-        scrollEditorToLine(textarea, gutter, range.line)
-        window.requestAnimationFrame(() => scrollEditorToLine(textarea, gutter, range.line))
-        return
-      }
-      textarea.focus()
+  const jumpToFinding = (finding: WorkspaceFinding, snapshot: WorkspaceSnapshot): void => {
+    const currentState = currentSnapshot()
+    if (!isSnapshotCurrent(snapshot, currentState)) {
+      syncJumpAvailability?.()
       return
     }
-    const diffRange = findDiffLineRange(textarea.value, optionalTrimmedString(finding.file), line)
-    if (diffRange) {
+    const range = resolveFindingJumpRange(snapshot, currentState, finding)
+    if (range) {
       textarea.focus()
-      textarea.setSelectionRange(diffRange.start, diffRange.end)
-      scrollEditorToLine(textarea, gutter, diffRange.line)
-      window.requestAnimationFrame(() => scrollEditorToLine(textarea, gutter, diffRange.line))
+      textarea.setSelectionRange(range.start, range.end)
+      scrollEditorToLine(textarea, gutter, range.line)
+      window.requestAnimationFrame(() => scrollEditorToLine(textarea, gutter, range.line))
       return
     }
     textarea.focus()
   }
 
   const renderEmptyFindings = (): void => {
+    syncJumpAvailability = undefined
     findingsPanel.replaceChildren(
       el('h2', 'Findings', 'workspace-panel-heading'),
       el('p', 'Findings will appear here after you run a review.', 'workspace-empty-lead'),
@@ -839,6 +1073,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
   const mountRunningView = (
     initialStatus: string,
   ): Readonly<{ update: (statusMessage: string, jobId?: string) => void }> => {
+    syncJumpAvailability = undefined
     let latestJobId: string | undefined
     const statusNode = el('p', initialStatus, 'muted')
     const jobNode = el('p', '', 'code-location')
@@ -876,6 +1111,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
   }
 
   const renderStoppedWaitingState = (jobId?: string): void => {
+    syncJumpAvailability = undefined
     findingsPanel.replaceChildren()
     findingsPanel.append(
       el('h2', 'Stopped waiting', 'workspace-panel-heading'),
@@ -893,6 +1129,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
   }
 
   const renderErrorState = (headingText: string, message: string, jobId?: string): void => {
+    syncJumpAvailability = undefined
     findingsPanel.replaceChildren()
     findingsPanel.append(
       el('h2', headingText, 'workspace-panel-heading'),
@@ -903,7 +1140,11 @@ export function mountWorkspacePage(root: HTMLElement): void {
     }
   }
 
-  const renderFindingCard = (finding: WorkspaceFinding): HTMLElement => {
+  const renderFindingCard = (
+    finding: WorkspaceFinding,
+    snapshot: WorkspaceSnapshot,
+    jumpButtons: HTMLButtonElement[],
+  ): HTMLElement => {
     const article = el('article', undefined, 'finding workspace-finding')
     const top = el('div', undefined, 'finding-header')
     top.append(el('h3', safeFindingTitle(finding.title)))
@@ -925,7 +1166,8 @@ export function mountWorkspacePage(root: HTMLElement): void {
       const jumpButton = el('button', locLabel, 'workspace-jump-button') as HTMLButtonElement
       jumpButton.type = 'button'
       jumpButton.title = 'Jump to line in editor'
-      jumpButton.addEventListener('click', () => jumpToFinding(finding))
+      jumpButton.addEventListener('click', () => jumpToFinding(finding, snapshot))
+      jumpButtons.push(jumpButton)
       article.append(jumpButton)
     } else {
       article.append(el('p', 'Location not reported', 'code-location'))
@@ -959,7 +1201,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
 
     let resetTimer: number | undefined
     copyButton.addEventListener('click', () => {
-      const promptText = buildFixPrompt(finding, lastSubmittedFilename)
+      const promptText = buildFixPrompt(finding, snapshot.mode === 'code' ? snapshot.filename : undefined)
       const showFallback = (): void => {
         fallbackBox.value = promptText
         fallbackWrap.hidden = false
@@ -991,7 +1233,12 @@ export function mountWorkspacePage(root: HTMLElement): void {
     return article
   }
 
-  const renderCompletedResult = (result: WorkspaceReviewResult): void => {
+  const renderCompletedResult = (
+    result: WorkspaceReviewResult,
+    snapshot: WorkspaceSnapshot,
+    sourceLabel: string,
+  ): void => {
+    syncJumpAvailability = undefined
     findingsPanel.replaceChildren()
     const findings = sanitizeFindings(result.findings)
     const warnings = sanitizeWarnings(result.warnings)
@@ -1005,7 +1252,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
       const downloadButton = el('button', 'Download report (.md)', 'secondary-button workspace-compact-button') as HTMLButtonElement
       downloadButton.type = 'button'
       downloadButton.addEventListener('click', () => {
-        const markdown = buildMarkdownReport(result, lastSourceLabel)
+        const markdown = buildMarkdownReport(result, sourceLabel)
         downloadMarkdownFile(safeReportFilename(result.job_id), markdown)
       })
       headerRow.append(downloadButton)
@@ -1070,19 +1317,44 @@ export function mountWorkspacePage(root: HTMLElement): void {
     }
     findingsPanel.append(chipRow)
 
+    const staleNotice = el(
+      'p',
+      'Input changed since this review; re-run to refresh line links.',
+      'workspace-stale-notice',
+    )
+    staleNotice.hidden = true
+
     const filterBar = el('div', undefined, 'workspace-filter-bar')
     filterBar.setAttribute('role', 'group')
     filterBar.setAttribute('aria-label', 'Filter findings by severity')
 
     const list = el('div', undefined, 'finding-list')
     const filterButtons: Array<{ button: HTMLButtonElement; value: SeverityFilter }> = []
+    let jumpButtons: HTMLButtonElement[] = []
+
+    const updateJumpAvailability = (): void => {
+      const current = isSnapshotCurrent(snapshot, currentSnapshot())
+      staleNotice.hidden = current
+      for (const button of jumpButtons) {
+        button.disabled = !current
+        button.setAttribute('aria-disabled', String(!current))
+        button.title = current
+          ? 'Jump to line in editor'
+          : 'Input changed since this review; re-run to refresh line links.'
+      }
+    }
+    syncJumpAvailability = updateJumpAvailability
 
     const paintFilteredList = (): void => {
       filterButtons.forEach(({ button, value }) => {
         button.setAttribute('aria-pressed', String(activeFilter === value))
       })
+      jumpButtons = []
       const visibleFindings = filterFindingsBySeverity(findings, activeFilter)
-      list.replaceChildren(...visibleFindings.map((finding) => renderFindingCard(finding)))
+      list.replaceChildren(
+        ...visibleFindings.map((finding) => renderFindingCard(finding, snapshot, jumpButtons)),
+      )
+      updateJumpAvailability()
     }
 
     const makeFilterButton = (label: string, value: SeverityFilter): HTMLButtonElement => {
@@ -1103,7 +1375,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
       const label = `${severity[0]!.toUpperCase()}${severity.slice(1)} (${counts[severity]})`
       filterBar.append(makeFilterButton(label, severity))
     })
-    findingsPanel.append(filterBar, list)
+    findingsPanel.append(staleNotice, filterBar, list)
     paintFilteredList()
   }
 
@@ -1114,6 +1386,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
   textarea.addEventListener('input', () => {
     drafts[mode] = textarea.value
     setInlineError('')
+    syncJumpAvailability?.()
     updateEditorChrome()
   })
 
@@ -1135,12 +1408,14 @@ export function mountWorkspacePage(root: HTMLElement): void {
       textarea.scrollLeft = scrollLeft
       drafts[mode] = textarea.value
       setInlineError('')
+      syncJumpAvailability?.()
       updateEditorChrome()
     }
   })
 
   filenameInput.addEventListener('input', () => {
     setInlineError('')
+    syncJumpAvailability?.()
   })
 
   openFileButton.addEventListener('click', () => {
@@ -1157,35 +1432,32 @@ export function mountWorkspacePage(root: HTMLElement): void {
       )
       return
     }
-    void file
-      .text()
-      .then((text) => {
-        if (hasBinaryContent(text)) {
-          setInlineError('Binary-looking file rejected (contains NUL bytes). Open a plain-text source file.')
-          return
+    void file.arrayBuffer().then(
+      (buffer) => {
+        try {
+          const text = decodeUtf8FileBytes(buffer)
+          setMode('code')
+          filenameInput.value = file.name
+          textarea.value = text
+          drafts.code = text
+          setInlineError('')
+          syncJumpAvailability?.()
+          updateEditorChrome()
+        } catch (error) {
+          setInlineError(error instanceof Error ? error.message : 'Could not decode the selected local file.')
         }
-        if (text.length > MAX_WORKSPACE_CHARS) {
-          setInlineError(
-            `Selected file has ${text.length.toLocaleString('en-US')} characters, exceeding the ${MAX_WORKSPACE_CHARS.toLocaleString('en-US')}-character limit.`,
-          )
-          return
-        }
-        setMode('code')
-        filenameInput.value = file.name
-        textarea.value = text
-        drafts.code = text
-        setInlineError('')
-        updateEditorChrome()
-      })
-      .catch(() => {
+      },
+      () => {
         setInlineError('Could not read the selected local file.')
-      })
+      },
+    )
   })
 
   clearButton.addEventListener('click', () => {
     textarea.value = ''
     drafts[mode] = ''
     setInlineError('')
+    syncJumpAvailability?.()
     updateEditorChrome()
     textarea.focus()
   })
@@ -1237,14 +1509,18 @@ export function mountWorkspacePage(root: HTMLElement): void {
       submittedFilename = undefined
     }
 
+    const snapshot: WorkspaceSnapshot = {
+      mode,
+      filename: submittedFilename,
+      text: editorText,
+    }
+
     running = true
     runButton.disabled = true
     activeRunToken += 1
     const runToken = activeRunToken
     const controller = new AbortController()
     activeAbortController = controller
-    lastSourceLabel = sourceLabel
-    lastSubmittedFilename = submittedFilename
     activeFilter = 'all'
 
     const runningView = mountRunningView('Submitting review input to Veriforge…')
@@ -1270,7 +1546,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
           )
         }
 
-        renderCompletedResult(result)
+        renderCompletedResult(result, snapshot, sourceLabel)
       } catch (error) {
         if (runToken !== activeRunToken || controller.signal.aborted) return
         const message =
@@ -1339,6 +1615,7 @@ function installWorkspaceStyle(): void {
     '.workspace-page .open-no-findings{color:#78e2b4;margin:16px 0 0}',
     '.workspace-page .workspace-empty-nonreviewed{color:#f6cd74;margin:16px 0 0}',
     '.workspace-page .workspace-severity-chips{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 10px}',
+    '.workspace-page .workspace-stale-notice{border:1px solid #5c4d25;background:#262012;border-radius:8px;color:#f6cd74;font-size:.82rem;line-height:1.45;margin:0 0 12px;padding:8px 12px}',
     '.workspace-page .workspace-filter-bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}',
     '.workspace-page .workspace-filter-button{background:#0a0e17;border:1px solid #2a3a50;border-radius:999px;color:#93a4ba;cursor:pointer;font-size:.76rem;font-weight:700;padding:6px 11px}',
     '.workspace-page .workspace-filter-button[aria-pressed="true"]{background:#1c2d42;border-color:#79d7c5;color:#e8edf5}',
@@ -1348,7 +1625,8 @@ function installWorkspaceStyle(): void {
     '.workspace-page .badge.citation-verified{border:1px solid #2c5c4d;color:#78e2b4;background:#12362d}',
     '.workspace-page .badge.severity-unknown{color:#b6c2d1;background:#273346}',
     '.workspace-page .workspace-jump-button{background:none;border:0;color:#79d7c5;cursor:pointer;font:.78rem ui-monospace,monospace;margin:10px 0 0;padding:0;text-align:left;text-decoration:underline;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-jump-button:hover{color:#aef0e4}',
+    '.workspace-page .workspace-jump-button:hover:not(:disabled){color:#aef0e4}',
+    '.workspace-page .workspace-jump-button:disabled{color:#6f8198;cursor:not-allowed;opacity:.7;text-decoration:none}',
     '.workspace-page .panel pre.workspace-evidence{margin:10px 0 0;padding:12px;font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #223044}',
     '.workspace-page .workspace-remediation{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}',
     '.workspace-page .workspace-remediation-note{margin:0}',
