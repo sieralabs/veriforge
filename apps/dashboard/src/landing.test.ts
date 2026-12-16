@@ -25,20 +25,10 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 }
 
 describe('routeForPath', () => {
-  it('routes root, pricing, and docs to landing with optional section', () => {
+  it('routes root and docs to landing and pricing to the dedicated pricing page', () => {
     expect(routeForPath('/')).toEqual({ page: 'landing', notFound: false, pathname: '/' })
-    expect(routeForPath('/pricing')).toEqual({
-      page: 'landing',
-      section: 'pricing',
-      notFound: false,
-      pathname: '/pricing',
-    })
-    expect(routeForPath('/pricing/')).toEqual({
-      page: 'landing',
-      section: 'pricing',
-      notFound: false,
-      pathname: '/pricing/',
-    })
+    expect(routeForPath('/pricing')).toEqual({ page: 'pricing' })
+    expect(routeForPath('/pricing/')).toEqual({ page: 'pricing' })
     expect(routeForPath('/docs')).toEqual({
       page: 'landing',
       section: 'docs',

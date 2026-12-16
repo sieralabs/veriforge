@@ -1,7 +1,8 @@
 import { createBrandMark } from './brand-mark'
-import { GITHUB_REPO_URL, type AppRoute } from './landing'
+import type { AppRoute } from './landing'
+import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL } from './site-config'
 
-export const GITHUB_APP_INSTALL_URL = 'https://github.com/apps/veriforge-code-review'
+export { GITHUB_APP_INSTALL_URL }
 
 export type ShellNavId =
   | 'review'
@@ -127,6 +128,7 @@ export function resolveActiveNavId(route: AppRoute): ShellNavId | undefined {
     case 'settings':
       return 'settings'
     case 'landing':
+    case 'pricing':
       return undefined
   }
 }
@@ -196,6 +198,13 @@ export function pageMetaForRoute(route: AppRoute): PageMeta {
         ctaLabel: 'Install GitHub App',
         ctaHref: GITHUB_APP_INSTALL_URL,
         ctaExternal: true,
+      }
+    case 'pricing':
+      return {
+        eyebrow: 'Pricing',
+        title: 'Pricing & Limits',
+        subtitle: 'Transparent free open access, GitHub App limits, and self-hosting options.',
+        documentTitle: 'Pricing & Limits — Veriforge',
       }
     case 'landing':
       return {

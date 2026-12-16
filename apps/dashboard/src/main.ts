@@ -6,6 +6,8 @@ import './styles/motion.css'
 import './styles/components.css'
 import './styles/shell.css'
 import './styles/landing.css'
+import './styles/public-chrome.css'
+import './styles/pricing.css'
 import './styles/open-review.css'
 import './styles/workspace.css'
 import './styles/missed-findings.css'
@@ -16,6 +18,7 @@ import { installAppShellStyles, mountAppShell } from './app-shell'
 import { mountLandingPage, routeForPath, type LandingRoute } from './landing'
 import { mountMissedFindingsPage } from './missed-findings'
 import { mountOpenReviewPage } from './open-review'
+import { mountPricingPage } from './pricing-page'
 import { mountSettingsPage } from './settings-page'
 import { actionErrorMessage, clearActionError, restoreHorizontalScroll, retainActionError } from './ui-state'
 import { mountWorkspacePage } from './workspace'
@@ -491,10 +494,20 @@ let activeCleanup: (() => void) | undefined
 let activeLandingUpdater: ((nextRoute: LandingRoute) => void) | undefined
 
 function navigateTo(targetPath: string): void {
-  if (window.location.pathname !== targetPath || window.location.hash !== '') {
-    window.history.pushState(null, '', targetPath)
+  const targetUrl = new URL(targetPath, window.location.origin)
+  const nextPathWithHash = `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`
+  const currentPathWithHash = `${window.location.pathname}${window.location.search}${window.location.hash}`
+  if (currentPathWithHash !== nextPathWithHash) {
+    window.history.pushState(null, '', nextPathWithHash)
   }
   mountCurrentRoute()
+  if (targetUrl.hash) {
+    const targetId = targetUrl.hash.slice(1)
+    queueMicrotask(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'auto', block: 'start' })
+    })
+    return
+  }
   if (routeForPath(window.location.pathname).page !== 'landing') {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }
@@ -519,6 +532,13 @@ function mountCurrentRoute(): void {
       onRegisterRouteUpdater: (updater) => {
         activeLandingUpdater = updater
       },
+    })
+    return
+  }
+
+  if (route.page === 'pricing') {
+    activeCleanup = mountPricingPage(root, {
+      onNavigate: navigateTo,
     })
     return
   }
