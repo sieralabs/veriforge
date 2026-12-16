@@ -31,21 +31,52 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// recordingsTempDir is a t.TempDir replacement for the open-review
+// recordings directory. Terminal recordings are written by goroutines
+// (finish listeners, recovery, retries) that can still be in flight when
+// the test ends; t.TempDir's single RemoveAll then fails with "directory
+// not empty" if a write lands mid-removal. Retry removal until the
+// in-flight writers finish instead of failing the test on cleanup.
+func recordingsTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "veriforge-open-review-recordings-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			err := os.RemoveAll(dir)
+			if err == nil {
+				if _, statErr := os.Stat(dir); os.IsNotExist(statErr) {
+					return
+				}
+			}
+			if time.Now().After(deadline) {
+				t.Errorf("remove recordings dir %s: %v", dir, err)
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	})
+	return dir
+}
+
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
-	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingsTempDir(t))
 	return newHandler()
 }
 
 func newTestHandlerWithOrchestrator(t *testing.T, orchestrator *Orchestrator, authorizer *Authorizer) http.Handler {
 	t.Helper()
-	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingsTempDir(t))
 	return newHandlerWithOrchestrator(orchestrator, authorizer)
 }
 
 func newIsolatedOpenReviewService(t *testing.T, orchestrator *Orchestrator) *openReviewService {
 	t.Helper()
-	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", t.TempDir())
+	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingsTempDir(t))
 	return newOpenReviewService(orchestrator)
 }
 
