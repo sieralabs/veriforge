@@ -154,6 +154,84 @@ type openReviewRecorder struct {
 	comparatorFetchMu    sync.Mutex
 	comparatorFetches    map[string]bool
 	orchestrator         *Orchestrator
+	lifecycleMu          sync.Mutex
+	closed               bool
+	ctx                  context.Context
+	cancel               context.CancelFunc
+	wg                   sync.WaitGroup
+}
+
+var (
+	openReviewRecorderCreatedMu sync.RWMutex
+	openReviewRecorderCreated   func(*openReviewRecorder)
+)
+
+func setOpenReviewRecorderCreatedHook(fn func(*openReviewRecorder)) {
+	openReviewRecorderCreatedMu.Lock()
+	openReviewRecorderCreated = fn
+	openReviewRecorderCreatedMu.Unlock()
+}
+
+func (r *openReviewRecorder) beginWork() bool {
+	if r == nil {
+		return false
+	}
+	r.lifecycleMu.Lock()
+	if r.closed {
+		r.lifecycleMu.Unlock()
+		return false
+	}
+	r.wg.Add(1)
+	r.lifecycleMu.Unlock()
+	return true
+}
+
+func (r *openReviewRecorder) endWork() {
+	r.wg.Done()
+}
+
+func (r *openReviewRecorder) isClosed() bool {
+	if r == nil {
+		return true
+	}
+	r.lifecycleMu.Lock()
+	closed := r.closed
+	r.lifecycleMu.Unlock()
+	return closed
+}
+
+func (r *openReviewRecorder) baseContext() context.Context {
+	if r != nil && r.ctx != nil {
+		return r.ctx
+	}
+	return context.Background()
+}
+
+func (r *openReviewRecorder) goWork(fn func()) {
+	if !r.beginWork() {
+		return
+	}
+	go func() {
+		defer r.endWork()
+		fn()
+	}()
+}
+
+// close cancels pending retry timers and comparator fetches, rejects any new
+// async writes, and waits for in-flight recorder goroutines to finish.
+func (r *openReviewRecorder) close() {
+	if r == nil {
+		return
+	}
+	r.lifecycleMu.Lock()
+	if !r.closed {
+		r.closed = true
+		if r.cancel != nil {
+			r.cancel()
+		}
+	}
+	r.lifecycleMu.Unlock()
+	r.wg.Wait()
 }
 
 func openRecordingDirFromEnv() string {
@@ -196,7 +274,15 @@ func newOpenReviewRecorder(dir string, github *githubOpenClient) (*openReviewRec
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("protect open review recording directory: %w", err)
 	}
-	return &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), archiveAcked: make(map[string]uint64), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic}, nil
+	ctx, cancel := context.WithCancel(context.Background())
+	recorder := &openReviewRecorder{dir: dir, github: github, clock: func() time.Time { return time.Now().UTC() }, comparatorRetryDelay: 2 * time.Minute, terminalRetryDelay: 5 * time.Second, terminalRetries: make(map[string]*openTerminalRetryState), archiveAcked: make(map[string]uint64), comparatorRetries: make(map[string]bool), comparatorFetches: make(map[string]bool), maxTotalBytes: defaultOpenRecordingMaxBytes, maxFiles: maxOpenRecordingFiles, writeRecording: writeOpenRecordingAtomic, ctx: ctx, cancel: cancel}
+	openReviewRecorderCreatedMu.RLock()
+	hook := openReviewRecorderCreated
+	openReviewRecorderCreatedMu.RUnlock()
+	if hook != nil {
+		hook(recorder)
+	}
+	return recorder, nil
 }
 
 func (r *openReviewRecorder) path(jobID string) (string, error) {
@@ -1004,9 +1090,10 @@ func (r *openReviewRecorder) probeScope(jobID string) (string, *int, error) {
 }
 
 func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
-	if r == nil || o == nil {
+	if r == nil || o == nil || !r.beginWork() {
 		return
 	}
+	defer r.endWork()
 	snapshots := o.terminalSnapshotsForTenant(openReviewTenant)
 	r.writeMu.Lock()
 	if err := r.pruneEvictedLocked(o); err != nil {
@@ -1017,6 +1104,9 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 	}
 	r.writeMu.Unlock()
 	for _, snapshot := range snapshots {
+		if r.isClosed() {
+			return
+		}
 		record, exists, err := r.snapshot(snapshot.job.JobID)
 		create := true
 		if err == nil && exists {
@@ -1043,7 +1133,9 @@ func (r *openReviewRecorder) recoverTerminalRecordings(o *Orchestrator) {
 			r.markArchiveAcked(snapshot.job.JobID, snapshot.job.admissionID)
 			continue
 		}
-		go r.recordTerminalAttemptWithCreateAndTiming(snapshot.job, snapshot.result, 0, create, &openRecordingTiming{submittedAt: snapshot.createdAt, completedAt: snapshot.updatedAt})
+		r.goWork(func() {
+			r.recordTerminalAttemptWithCreateAndTiming(snapshot.job, snapshot.result, 0, create, &openRecordingTiming{submittedAt: snapshot.createdAt, completedAt: snapshot.updatedAt})
+		})
 	}
 }
 
@@ -1094,15 +1186,19 @@ func (r *openReviewRecorder) reserveRecordedAdmissions(o *Orchestrator) {
 }
 
 func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator) {
-	if r == nil {
+	if r == nil || !r.beginWork() {
 		return
 	}
+	defer r.endWork()
 	entries, err := os.ReadDir(r.dir)
 	if err != nil {
 		log.Printf("veriforge platform: could not scan open review recordings for comparator retries: %s", sanitizeForLog(err.Error()))
 		return
 	}
 	for _, entry := range entries {
+		if r.isClosed() {
+			return
+		}
 		if entry.IsDir() || !openRecordingFilePattern.MatchString(entry.Name()) {
 			continue
 		}
@@ -1132,14 +1228,17 @@ func (r *openReviewRecorder) recoverComparatorRetries(orchestrator *Orchestrator
 		if record.CompletedAt != nil {
 			completedAt = *record.CompletedAt
 		}
-		go r.recordTerminalAttemptWithCreateAndTiming(job, result, 0, false, &openRecordingTiming{submittedAt: record.SubmittedAt, completedAt: completedAt})
+		r.goWork(func() {
+			r.recordTerminalAttemptWithCreateAndTiming(job, result, 0, false, &openRecordingTiming{submittedAt: record.SubmittedAt, completedAt: completedAt})
+		})
 	}
 }
 
 func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJob, result ReviewResult) {
-	if r == nil {
+	if r == nil || !r.beginWork() {
 		return
 	}
+	defer r.endWork()
 	err := r.update(result.JobID, job.admissionID, func(record *openReviewRecording) error {
 		if record.AdmissionID != 0 && job.admissionID != 0 && admissionNewerThan(record.AdmissionID, job.admissionID) {
 			return errStaleOpenRecordingRun
@@ -1251,7 +1350,9 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		return
 	}
 	if recordingTerminal(result.Status) {
-		go r.recordTerminalAttemptWithCreateAndTiming(job, result, 0, true, openRecordingTimingForJob(job))
+		r.goWork(func() {
+			r.recordTerminalAttemptWithCreateAndTiming(job, result, 0, true, openRecordingTimingForJob(job))
+		})
 	}
 }
 
@@ -1410,13 +1511,14 @@ func (r *openReviewRecorder) comparatorRetryWait(fetch openComparatorFetch) (tim
 }
 
 func (r *openReviewRecorder) scheduleComparatorRetry(job ReviewJob, result ReviewResult, delay time.Duration) {
-	if delay <= 0 {
+	if delay <= 0 || !r.beginWork() {
 		return
 	}
 	key := fmt.Sprintf("%s:%d", job.JobID, job.admissionID)
 	r.comparatorRetryMu.Lock()
 	if r.comparatorRetries[key] {
 		r.comparatorRetryMu.Unlock()
+		r.endWork()
 		return
 	}
 	r.comparatorRetries[key] = true
@@ -1425,8 +1527,17 @@ func (r *openReviewRecorder) scheduleComparatorRetry(job ReviewJob, result Revie
 	retryResult := result
 	retryResult.Findings = cloneFindings(result.Findings)
 	go func() {
+		defer r.endWork()
 		timer := time.NewTimer(delay)
-		<-timer.C
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-r.baseContext().Done():
+			r.comparatorRetryMu.Lock()
+			delete(r.comparatorRetries, key)
+			r.comparatorRetryMu.Unlock()
+			return
+		}
 		r.comparatorRetryMu.Lock()
 		delete(r.comparatorRetries, key)
 		r.comparatorRetryMu.Unlock()
@@ -1457,9 +1568,10 @@ func (r *openReviewRecorder) clearTerminalRetries(job ReviewJob) {
 }
 
 func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewResult, attempt int, create bool, timing *openRecordingTiming) {
-	if r.terminalRetryDelay <= 0 {
+	if r == nil || r.terminalRetryDelay <= 0 || !r.beginWork() {
 		return
 	}
+	delay := r.terminalRetryDelay
 	key := terminalRetryOwnerKey(job)
 	r.terminalRetryMu.Lock()
 	state := r.terminalRetries[key]
@@ -1469,11 +1581,13 @@ func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewR
 	}
 	if state.cancelled || state.exhausted || state.pending {
 		r.terminalRetryMu.Unlock()
+		r.endWork()
 		return
 	}
 	if state.attempts >= maxOpenTerminalWriteRetries {
 		state.exhausted = true
 		r.terminalRetryMu.Unlock()
+		r.endWork()
 		return
 	}
 	state.attempts++
@@ -1483,8 +1597,17 @@ func (r *openReviewRecorder) scheduleTerminalRetry(job ReviewJob, result ReviewR
 	retryResult := result
 	retryResult.Findings = cloneFindings(result.Findings)
 	go func() {
-		timer := time.NewTimer(r.terminalRetryDelay)
-		<-timer.C
+		defer r.endWork()
+		timer := time.NewTimer(delay)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-r.baseContext().Done():
+			r.terminalRetryMu.Lock()
+			state.pending = false
+			r.terminalRetryMu.Unlock()
+			return
+		}
 		r.terminalRetryMu.Lock()
 		if state.cancelled {
 			r.terminalRetryMu.Unlock()
@@ -1524,9 +1647,16 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	if r == nil || !strings.HasPrefix(job.JobID, openReviewJobPrefix) || !recordingTerminal(result.Status) {
 		return
 	}
+	if !r.beginWork() {
+		return
+	}
+	defer r.endWork()
 	lock := r.terminalLock(job.JobID)
 	lock.Lock()
 	defer lock.Unlock()
+	if r.isClosed() {
+		return
+	}
 	now := r.clock().UTC()
 	submittedAt := now
 	completedAt := now
@@ -1667,7 +1797,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	}
 	r.comparatorFetches[fetchKey] = true
 	r.comparatorFetchMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	ctx, cancel := context.WithTimeout(r.baseContext(), 45*time.Second)
 	// The striped lock only serializes recorder state. GitHub's network latency
 	// must not block terminal writes for unrelated recordings that share a stripe.
 	lock.Unlock()
@@ -1677,6 +1807,9 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 	r.comparatorFetchMu.Lock()
 	delete(r.comparatorFetches, fetchKey)
 	r.comparatorFetchMu.Unlock()
+	if r.isClosed() {
+		return
+	}
 	fetchedAt := r.clock().UTC()
 	status := comparatorFetchSuccess
 	message := ""

@@ -803,7 +803,7 @@ func TestOpenReviewCitationCountsSurviveLifecycleEvictionViaRecording(t *testing
 	}))
 	defer ai.Close()
 
-	recordings := t.TempDir()
+	recordings := recordingsTempDir(t)
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordings)
 	orchestrator := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	service := newOpenReviewService(orchestrator)

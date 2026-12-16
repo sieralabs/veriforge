@@ -373,7 +373,7 @@ func TestBugBankE2E_OpenReviewMetadataFlagged(t *testing.T) {
 		}
 	}()
 
-	recDir := filepath.Join(t.TempDir(), "open-reviews")
+	recDir := filepath.Join(recordingsTempDir(t), "open-reviews")
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recDir)
 	auth, err := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{
 		Token:     "tok",
@@ -611,7 +611,7 @@ func TestBugBankE2E_EmbeddedPatchFixtureInSourceReceivesHints(t *testing.T) {
 		}
 	}()
 
-	recDir := filepath.Join(t.TempDir(), "open-reviews")
+	recDir := filepath.Join(recordingsTempDir(t), "open-reviews")
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recDir)
 	auth, err := NewAuthorizerWithConfig(AuthModeDogfood, []configuredPrincipal{{
 		Token:     "tok",

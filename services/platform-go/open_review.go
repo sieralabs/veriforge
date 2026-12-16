@@ -1323,8 +1323,8 @@ func newOpenReviewService(o *Orchestrator) *openReviewService {
 		o.addFinishListener(func(job ReviewJob, result ReviewResult, createdAt, finishedAt time.Time) {
 			recorder.recordTerminalAttemptWithCreateAndTiming(job, result, 0, true, &openRecordingTiming{submittedAt: createdAt, completedAt: finishedAt})
 		})
-		go recorder.recoverTerminalRecordings(o)
-		go recorder.recoverComparatorRetries(o)
+		recorder.goWork(func() { recorder.recoverTerminalRecordings(o) })
+		recorder.goWork(func() { recorder.recoverComparatorRetries(o) })
 	}
 	return service
 }

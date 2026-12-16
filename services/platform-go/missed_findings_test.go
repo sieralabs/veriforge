@@ -302,7 +302,7 @@ func TestMissedBuildExcludesLeftSideAndPathlessComments(t *testing.T) {
 }
 
 func TestMissedFindingsAPIAdjudicationAndExport(t *testing.T) {
-	recordingDir := t.TempDir()
+	recordingDir := recordingsTempDir(t)
 	missedDir := t.TempDir()
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
@@ -733,7 +733,7 @@ func TestMissedAdjudicationSurvivesNewRecordingJob(t *testing.T) {
 }
 
 func TestMissedExportConfirmsLegacyCandidateEntry(t *testing.T) {
-	recordingDir := t.TempDir()
+	recordingDir := recordingsTempDir(t)
 	missedDir := t.TempDir()
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
@@ -951,7 +951,7 @@ func TestMissedActionRejectsTrailingJSON(t *testing.T) {
 }
 
 func TestMissedLoadAuthenticatesBeforeRecordingLookup(t *testing.T) {
-	recordingDir := t.TempDir()
+	recordingDir := recordingsTempDir(t)
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
 	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", t.TempDir())
@@ -1042,7 +1042,7 @@ func TestMissedPRSubmittedLookupFindsNewestBeyondModTimeWindow(t *testing.T) {
 }
 
 func TestMissedExportRecoversAcrossRecordingJobs(t *testing.T) {
-	recordingDir := t.TempDir()
+	recordingDir := recordingsTempDir(t)
 	missedDir := t.TempDir()
 	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
@@ -1725,7 +1725,7 @@ func setupMissedExportHandler(t *testing.T, datasetDir string, extraPrincipals [
 
 func setupMissedExportHandlerWithProductionDir(t *testing.T, datasetDir, prodDir string, extraPrincipals []configuredPrincipal) (func(method, path, token, tenantID, body string) *httptest.ResponseRecorder, string, string) {
 	t.Helper()
-	recordingDir := t.TempDir()
+	recordingDir := recordingsTempDir(t)
 	missedDir := t.TempDir()
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
 	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", missedDir)
