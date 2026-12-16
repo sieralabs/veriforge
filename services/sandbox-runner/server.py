@@ -1,65 +1,69 @@
-"""Isolated Unix-socket sandbox runner for Veriforge coding turns.
+"""Unix-socket E2B sandbox broker for Veriforge coding turns.
 
-Executes validated Python 3.12 or Node.js project files inside a fresh
-temporary directory with no TCP listener, fixed argv (no shell), minimal
-environment allowlist, process-group timeout termination, per-stream
-output bounds, and POSIX resource limits.
+Re-validates incoming Python/Node run requests and brokers execution to a
+fresh, per-run E2B cloud sandbox with outbound internet access disabled.
+No user code is ever executed locally or written to the local filesystem.
 """
 
 from __future__ import annotations
 
-import errno
 import json
 import logging
 import os
 import re
-import resource
-import shutil
+import shlex
 import signal
 import socket
 import socketserver
 import stat
-import subprocess
-import sys
-import tempfile
 import threading
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
-from typing import Any
+from typing import Any, Callable
 
 LOGGER = logging.getLogger("veriforge.sandbox")
 
 DEFAULT_SOCKET_PATH = "/run/veriforge-sandbox/runner.sock"
+PROJECT_DIR = "/home/user/project"
+E2B_METADATA = {"app": "veriforge-coding"}
+
 MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB
 MAX_FILES = 50
 MAX_FILE_CHARS = 100_000
 MAX_TOTAL_CHARS = 400_000
 MAX_PATH_CHARS = 512
-DEFAULT_TIMEOUT_SECONDS = 10.0
+
+DEFAULT_TIMEOUT_SECONDS = 10
+DEFAULT_LIFECYCLE_SECONDS = 90
+MIN_LIFECYCLE_SECONDS = 30
+MAX_LIFECYCLE_SECONDS = 300
 MAX_OUTPUT_BYTES = 64 * 1024  # 64 KiB per stream
 MAX_CONCURRENT_RUNS = 2
-REQUEST_SOCKET_TIMEOUT = 15.0
-
-RLIMIT_CPU_SECONDS = 5
-RLIMIT_FSIZE_BYTES = 16 * 1024 * 1024  # 16 MiB
-RLIMIT_NOFILE_COUNT = 256
+REQUEST_SOCKET_TIMEOUT = 60.0
 
 VALID_LANGUAGES = frozenset({"python", "node"})
 PATH_ALLOWED_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 
-MINIMAL_ENV = {
-    "PATH": "/usr/local/bin:/usr/bin:/bin",
-    "HOME": "/tmp",
-    "LANG": "C.UTF-8",
+SANDBOX_CMD_ENVS = {
     "PYTHONDONTWRITEBYTECODE": "1",
     "PYTHONNOUSERSITE": "1",
     "NODE_NO_WARNINGS": "1",
 }
 
+SandboxFactory = Callable[..., Any]
+
 
 class SandboxValidationError(ValueError):
     """Raised when a sandbox run request violates path, size, or schema rules."""
+
+
+class SandboxUnavailableError(RuntimeError):
+    """Raised when E2B execution is not configured."""
+
+
+class SandboxBrokerError(RuntimeError):
+    """Raised when E2B sandbox creation, upload, or command transport fails."""
 
 
 def is_secret_like_path(path: str) -> bool:
@@ -179,200 +183,207 @@ def validate_run_request(value: Any) -> dict[str, Any]:
     return {"language": language, "entrypoint": entrypoint, "files": files}
 
 
-def _apply_child_rlimits() -> None:
-    """Apply POSIX rlimits inside the child process before exec.
-
-    RLIMIT_AS is intentionally omitted because Node/V8 reserves large virtual
-    address space; container mem_limit and pids_limit enforce memory bounds.
-    """
-    limits = (
-        (resource.RLIMIT_CPU, RLIMIT_CPU_SECONDS),
-        (resource.RLIMIT_FSIZE, RLIMIT_FSIZE_BYTES),
-        (resource.RLIMIT_NOFILE, RLIMIT_NOFILE_COUNT),
-    )
-    for limit_kind, desired in limits:
-        try:
-            _soft, hard = resource.getrlimit(limit_kind)
-            if hard == resource.RLIM_INFINITY:
-                target = desired
-            else:
-                target = min(desired, hard)
-            resource.setrlimit(limit_kind, (target, target))
-        except (OSError, ValueError):
-            # Best-effort inside constrained test containers where hard limits
-            # may already be tighter or non-adjustable.
-            pass
-
-
-def _write_project_files(tmpdir: str, files: list[dict[str, str]]) -> None:
-    """Write validated files into tmpdir without following symlinks."""
-    root_real = os.path.realpath(tmpdir)
-    for item in files:
-        rel_path = item["path"]
-        target = os.path.normpath(os.path.join(root_real, rel_path))
-        if target == root_real or not target.startswith(root_real + os.sep):
-            raise SandboxValidationError("resolved file path escapes sandbox directory")
-        parent = os.path.dirname(target)
-        try:
-            os.makedirs(parent, mode=0o700, exist_ok=True)
-        except (FileExistsError, NotADirectoryError) as exc:
-            raise SandboxValidationError("file path collides with an existing file or directory") from exc
-        parent_real = os.path.realpath(parent)
-        if parent_real != root_real and not parent_real.startswith(root_real + os.sep):
-            raise SandboxValidationError("resolved parent directory escapes sandbox directory")
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        if hasattr(os, "O_NOFOLLOW"):
-            flags |= os.O_NOFOLLOW
-        try:
-            fd = os.open(target, flags, 0o600)
-        except (FileExistsError, IsADirectoryError, NotADirectoryError) as exc:
-            raise SandboxValidationError("file path collides with an existing file or directory") from exc
-        try:
-            handle = os.fdopen(fd, "w", encoding="utf-8", newline="")
-        except Exception:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
-            raise
-        with handle:
-            handle.write(item["content"])
-
-
-def _drain_stream(stream: Any, max_bytes: int, sink: bytearray, truncated_flag: list[bool]) -> None:
-    """Read a child pipe up to max_bytes, then drain-and-discard the rest.
-
-    Draining beyond the cap avoids pipe-buffer deadlocks while preventing a
-    flooding child process from consuming unbounded runner memory.
-    """
+def parse_lifecycle_seconds(raw: str | None) -> int:
+    """Parse VERIFORGE_E2B_LIFECYCLE_SECONDS with default 90 and clamp 30..300."""
+    if raw is None:
+        return DEFAULT_LIFECYCLE_SECONDS
+    text = raw.strip()
+    if not text:
+        return DEFAULT_LIFECYCLE_SECONDS
     try:
-        while True:
-            chunk = stream.read(8192)
-            if not chunk:
-                break
-            remaining = max_bytes - len(sink)
-            if remaining > 0:
-                if len(chunk) <= remaining:
-                    sink.extend(chunk)
-                else:
-                    sink.extend(chunk[:remaining])
-                    truncated_flag[0] = True
-            else:
-                truncated_flag[0] = True
-    except (OSError, ValueError):
-        pass
-    finally:
+        parsed = int(text)
+    except ValueError:
+        return DEFAULT_LIFECYCLE_SECONDS
+    return max(MIN_LIFECYCLE_SECONDS, min(MAX_LIFECYCLE_SECONDS, parsed))
+
+
+def _truncate_utf8(value: Any, max_bytes: int) -> tuple[str, bool]:
+    """Truncate text to at most max_bytes UTF-8 bytes without splitting code points."""
+    if value is None:
+        return "", False
+    if isinstance(value, bytes):
+        encoded = value
+    elif isinstance(value, str):
+        encoded = value.encode("utf-8")
+    else:
+        encoded = str(value).encode("utf-8")
+
+    if len(encoded) <= max_bytes:
+        return encoded.decode("utf-8", errors="replace"), False
+
+    cut = max_bytes
+    while cut > 0 and (encoded[cut] & 0xC0) == 0x80:
+        cut -= 1
+
+    truncated_bytes = encoded[:cut]
+    while truncated_bytes:
         try:
-            stream.close()
-        except OSError:
-            pass
+            return truncated_bytes.decode("utf-8"), True
+        except UnicodeDecodeError as exc:
+            if exc.start < len(truncated_bytes):
+                return encoded[:cut].decode("utf-8", errors="replace"), True
+            truncated_bytes = truncated_bytes[: exc.start]
+    return "", True
 
 
-def _kill_process_group(pid: int) -> None:
+def _build_run_command(language: str, entrypoint: str) -> str:
+    """Build the single fixed command string for Python or Node execution."""
+    quoted_target = shlex.quote("./" + entrypoint)
+    if language == "python":
+        return f"python3 {quoted_target}"
+    return f"node {quoted_target}"
+
+
+def _default_sandbox_factory(
+    api_key: str,
+    template: str | None,
+    lifecycle_seconds: int,
+    *,
+    allow_internet_access: bool = False,
+    metadata: dict[str, str] | None = None,
+) -> Any:
+    """Lazy-import E2B SDK and create a fresh per-run cloud sandbox."""
+    from e2b import Sandbox
+
+    kwargs: dict[str, Any] = {
+        "timeout": lifecycle_seconds,
+        "allow_internet_access": allow_internet_access,
+        "metadata": dict(metadata) if metadata is not None else dict(E2B_METADATA),
+        "api_key": api_key,
+    }
+    if template:
+        kwargs["template"] = template
+    return Sandbox.create(**kwargs)
+
+
+def _load_e2b_exception_types() -> tuple[tuple[type[BaseException], ...], tuple[type[BaseException], ...]]:
+    """Return real E2B (CommandExitException, TimeoutException) classes if SDK is installed."""
     try:
-        os.killpg(pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-    except OSError as exc:
-        if exc.errno not in (errno.ESRCH, errno.EPERM):
-            LOGGER.debug("failed to kill sandbox process group %d: %s", pid, exc)
+        from e2b import CommandExitException, TimeoutException
+
+        return (CommandExitException,), (TimeoutException,)
+    except ImportError:
+        return (), ()
+
+
+def _is_command_exit_exception(exc: BaseException, e2b_types: tuple[type[BaseException], ...]) -> bool:
+    if e2b_types and isinstance(exc, e2b_types):
+        return True
+    return type(exc).__name__ == "CommandExitException" and hasattr(exc, "exit_code")
+
+
+def _is_timeout_exception(exc: BaseException, e2b_types: tuple[type[BaseException], ...]) -> bool:
+    if e2b_types and isinstance(exc, e2b_types):
+        return True
+    return type(exc).__name__ == "TimeoutException"
 
 
 def execute_sandbox_run(
     validated: dict[str, Any],
     *,
+    api_key: str,
+    template: str | None = None,
+    lifecycle_seconds: int = DEFAULT_LIFECYCLE_SECONDS,
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     max_output_bytes: int = MAX_OUTPUT_BYTES,
+    sandbox_factory: SandboxFactory | None = None,
 ) -> dict[str, Any]:
-    """Execute a validated Python or Node project in an isolated temp dir."""
+    """Execute a validated Python or Node project inside a fresh E2B sandbox."""
+    clean_key = api_key.strip() if isinstance(api_key, str) else ""
+    if not clean_key:
+        raise SandboxUnavailableError("E2B sandbox execution is not configured")
+
+    clean_template = template.strip() if isinstance(template, str) and template.strip() else None
+    effective_lifecycle = max(MIN_LIFECYCLE_SECONDS, min(MAX_LIFECYCLE_SECONDS, int(lifecycle_seconds)))
     effective_timeout = min(DEFAULT_TIMEOUT_SECONDS, max(0.05, float(timeout_seconds)))
     effective_cap = max(1, int(max_output_bytes))
+    factory = sandbox_factory if sandbox_factory is not None else _default_sandbox_factory
 
-    language = validated["language"]
-    entrypoint = validated["entrypoint"]
-    # Prefix with "./" so filenames starting with "-" cannot be parsed as CLI flags.
-    script_arg = "./" + entrypoint
-    if language == "python":
-        # Use -E -s instead of -I: ignore PYTHON* env vars and user site-packages
-        # while keeping the script directory on sys.path for sibling imports.
-        argv = [sys.executable, "-E", "-s", script_arg]
-    else:
-        argv = ["node", script_arg]
+    cmd = _build_run_command(validated["language"], validated["entrypoint"])
+    write_entries = [
+        {"path": f"{PROJECT_DIR}/{item['path']}", "data": item["content"]}
+        for item in validated["files"]
+    ]
+    cmd_exit_types, timeout_types = _load_e2b_exception_types()
 
-    tmpdir = tempfile.mkdtemp(prefix="vf-sandbox-", dir="/tmp")
     started = time.monotonic()
-    stdout_buf = bytearray()
-    stderr_buf = bytearray()
-    stdout_truncated = [False]
-    stderr_truncated = [False]
-    timed_out = False
+    sbx: Any = None
     exit_code: int | None = None
+    raw_stdout: Any = ""
+    raw_stderr: Any = ""
+    timed_out = False
 
-    proc: subprocess.Popen[bytes] | None = None
     try:
-        _write_project_files(tmpdir, validated["files"])
-        proc = subprocess.Popen(
-            argv,
-            cwd=tmpdir,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=dict(MINIMAL_ENV),
-            shell=False,
-            start_new_session=True,
-            preexec_fn=_apply_child_rlimits,
-            close_fds=True,
-        )
-        t_out = threading.Thread(
-            target=_drain_stream,
-            args=(proc.stdout, effective_cap, stdout_buf, stdout_truncated),
-            daemon=True,
-        )
-        t_err = threading.Thread(
-            target=_drain_stream,
-            args=(proc.stderr, effective_cap, stderr_buf, stderr_truncated),
-            daemon=True,
-        )
-        t_out.start()
-        t_err.start()
+        try:
+            sbx = factory(
+                clean_key,
+                clean_template,
+                effective_lifecycle,
+                allow_internet_access=False,
+                metadata=dict(E2B_METADATA),
+            )
+        except Exception as exc:
+            LOGGER.error("E2B sandbox creation failed (%s)", type(exc).__name__)
+            raise SandboxBrokerError("E2B sandbox execution failed") from exc
 
         try:
-            exit_code = proc.wait(timeout=effective_timeout)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            exit_code = None
-            _kill_process_group(proc.pid)
-            try:
-                proc.wait(timeout=2.0)
-            except subprocess.TimeoutExpired:
-                pass
+            if hasattr(sbx.files, "write_files"):
+                sbx.files.write_files(write_entries)
+            else:
+                for entry in write_entries:
+                    sbx.files.write(entry["path"], entry["data"])
+        except Exception as exc:
+            LOGGER.error("E2B sandbox file upload failed (%s)", type(exc).__name__)
+            raise SandboxBrokerError("E2B sandbox execution failed") from exc
 
-        # Ensure any lingering background child in the session is terminated.
-        _kill_process_group(proc.pid)
-        t_out.join(timeout=2.0)
-        t_err.join(timeout=2.0)
+        try:
+            cmd_result = sbx.commands.run(
+                cmd,
+                cwd=PROJECT_DIR,
+                timeout=effective_timeout,
+                envs=dict(SANDBOX_CMD_ENVS),
+            )
+            raw_exit = getattr(cmd_result, "exit_code", 0)
+            exit_code = int(raw_exit) if raw_exit is not None else 0
+            raw_stdout = getattr(cmd_result, "stdout", "")
+            raw_stderr = getattr(cmd_result, "stderr", "")
+        except Exception as exc:
+            if _is_command_exit_exception(exc, cmd_exit_types):
+                raw_exit = getattr(exc, "exit_code", 1)
+                exit_code = int(raw_exit) if raw_exit is not None else 1
+                raw_stdout = getattr(exc, "stdout", "")
+                raw_stderr = getattr(exc, "stderr", "")
+                timed_out = False
+            elif _is_timeout_exception(exc, timeout_types):
+                exit_code = None
+                timed_out = True
+                raw_stdout = getattr(exc, "stdout", "")
+                raw_stderr = getattr(exc, "stderr", "")
+            else:
+                LOGGER.error("E2B sandbox command error (%s)", type(exc).__name__)
+                raise SandboxBrokerError("E2B sandbox execution failed") from exc
     finally:
-        if proc is not None and proc.poll() is None:
-            _kill_process_group(proc.pid)
+        if sbx is not None:
             try:
-                proc.wait(timeout=1.0)
-            except subprocess.TimeoutExpired:
-                pass
-        shutil.rmtree(tmpdir, ignore_errors=True)
+                sbx.kill()
+            except Exception:
+                LOGGER.debug("ignoring error while killing E2B sandbox")
 
     duration_ms = int((time.monotonic() - started) * 1000)
+    stdout_text, stdout_truncated = _truncate_utf8(raw_stdout, effective_cap)
+    stderr_text, stderr_truncated = _truncate_utf8(raw_stderr, effective_cap)
     return {
         "exit_code": exit_code,
-        "stdout": bytes(stdout_buf).decode("utf-8", errors="replace"),
-        "stderr": bytes(stderr_buf).decode("utf-8", errors="replace"),
+        "stdout": stdout_text,
+        "stderr": stderr_text,
         "duration_ms": duration_ms,
         "timed_out": timed_out,
-        "truncated": bool(stdout_truncated[0] or stderr_truncated[0]),
+        "truncated": bool(stdout_truncated or stderr_truncated),
     }
 
 
 class SandboxHandler(BaseHTTPRequestHandler):
-    server_version = "VeriforgeSandbox/0.1"
+    server_version = "VeriforgeSandboxBroker/0.2"
 
     def address_string(self) -> str:
         # Unix domain sockets do not provide a (host, port) tuple.
@@ -391,11 +402,19 @@ class SandboxHandler(BaseHTTPRequestHandler):
             LOGGER.debug("client disconnected before response was written")
 
     def send_error_json(self, status: int | HTTPStatus, code: str, message: str) -> None:
-        self.send_json(status, {"error": {"code": code, "message": message}})
+        self.send_json(status, {"error": code, "message": message})
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/healthz":
-            self.send_json(HTTPStatus.OK, {"service": "sandbox-runner", "status": "ok"})
+            server: SandboxUnixHTTPServer = self.server  # type: ignore[assignment]
+            self.send_json(
+                HTTPStatus.OK,
+                {
+                    "service": "sandbox-runner",
+                    "status": "ok",
+                    "e2b_configured": bool(server.resolve_api_key()),
+                },
+            )
             return
         self.send_error_json(HTTPStatus.NOT_FOUND, "not_found", "endpoint not found")
 
@@ -427,40 +446,63 @@ class SandboxHandler(BaseHTTPRequestHandler):
             self.send_error_json(HTTPStatus.BAD_REQUEST, "invalid_sandbox_request", str(exc))
             return
         except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError):
-            self.send_error_json(HTTPStatus.BAD_REQUEST, "invalid_sandbox_request", "request body must be valid UTF-8 JSON")
+            self.send_error_json(
+                HTTPStatus.BAD_REQUEST,
+                "invalid_sandbox_request",
+                "request body must be valid UTF-8 JSON",
+            )
             return
 
         server: SandboxUnixHTTPServer = self.server  # type: ignore[assignment]
+        api_key = server.resolve_api_key()
+        if not api_key:
+            self.send_error_json(
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                "sandbox_unavailable",
+                "E2B sandbox execution is not configured",
+            )
+            return
+
         if not server.run_slots.acquire(blocking=False):
             self.send_error_json(
                 HTTPStatus.SERVICE_UNAVAILABLE,
                 "sandbox_busy",
-                "sandbox runner is busy; retry shortly",
+                "E2B sandbox broker is busy; retry shortly",
             )
             return
         try:
             result = execute_sandbox_run(
                 validated,
+                api_key=api_key,
+                template=server.resolve_template(),
+                lifecycle_seconds=server.resolve_lifecycle_seconds(),
                 timeout_seconds=server.run_timeout_seconds,
                 max_output_bytes=server.max_output_bytes,
+                sandbox_factory=server.sandbox_factory,
             )
-        except FileNotFoundError as exc:
-            LOGGER.error("sandbox runtime unavailable: %s", exc.filename)
+        except SandboxUnavailableError:
             self.send_error_json(
                 HTTPStatus.SERVICE_UNAVAILABLE,
-                "sandbox_runtime_unavailable",
-                "requested language runtime is not installed in the sandbox",
+                "sandbox_unavailable",
+                "E2B sandbox execution is not configured",
             )
             return
         except SandboxValidationError as exc:
             self.send_error_json(HTTPStatus.BAD_REQUEST, "invalid_sandbox_request", str(exc))
             return
-        except Exception:
-            LOGGER.exception("unexpected sandbox execution error")
+        except SandboxBrokerError:
             self.send_error_json(
-                HTTPStatus.INTERNAL_SERVER_ERROR,
-                "sandbox_execution_failed",
-                "sandbox execution failed unexpectedly",
+                HTTPStatus.BAD_GATEWAY,
+                "sandbox_error",
+                "E2B sandbox execution failed",
+            )
+            return
+        except Exception:
+            LOGGER.error("unexpected E2B sandbox broker failure")
+            self.send_error_json(
+                HTTPStatus.BAD_GATEWAY,
+                "sandbox_error",
+                "E2B sandbox execution failed",
             )
             return
         finally:
@@ -483,11 +525,19 @@ class SandboxUnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStream
         max_concurrent_runs: int = MAX_CONCURRENT_RUNS,
         run_timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         max_output_bytes: int = MAX_OUTPUT_BYTES,
+        api_key: str | None = None,
+        template: str | None = None,
+        lifecycle_seconds: int | None = None,
+        sandbox_factory: SandboxFactory | None = None,
     ) -> None:
         self.socket_path = socket_path
         self.run_slots = threading.BoundedSemaphore(max_concurrent_runs)
         self.run_timeout_seconds = run_timeout_seconds
         self.max_output_bytes = max_output_bytes
+        self.api_key = api_key
+        self.template = template
+        self.lifecycle_seconds = lifecycle_seconds
+        self.sandbox_factory = sandbox_factory
 
         parent = os.path.dirname(socket_path)
         if parent:
@@ -500,6 +550,23 @@ class SandboxUnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStream
 
         super().__init__(socket_path, SandboxHandler)
         os.chmod(socket_path, 0o666)
+
+    def resolve_api_key(self) -> str:
+        if self.api_key is not None:
+            return self.api_key.strip()
+        return os.getenv("E2B_API_KEY", "").strip()
+
+    def resolve_template(self) -> str | None:
+        if self.template is not None:
+            val = self.template.strip()
+            return val or None
+        val = os.getenv("VERIFORGE_E2B_TEMPLATE", "").strip()
+        return val or None
+
+    def resolve_lifecycle_seconds(self) -> int:
+        if self.lifecycle_seconds is not None:
+            return max(MIN_LIFECYCLE_SECONDS, min(MAX_LIFECYCLE_SECONDS, int(self.lifecycle_seconds)))
+        return parse_lifecycle_seconds(os.getenv("VERIFORGE_E2B_LIFECYCLE_SECONDS"))
 
     def get_request(self) -> tuple[socket.socket, Any]:
         conn, addr = super().get_request()
@@ -521,7 +588,11 @@ def main() -> None:
     logging.basicConfig(level=os.getenv("VERIFORGE_LOG_LEVEL", "INFO"))
     socket_path = os.getenv("VERIFORGE_SANDBOX_SOCKET", DEFAULT_SOCKET_PATH).strip() or DEFAULT_SOCKET_PATH
     server = SandboxUnixHTTPServer(socket_path)
-    LOGGER.info("veriforge sandbox runner listening on unix socket %s", socket_path)
+    LOGGER.info(
+        "veriforge E2B sandbox broker listening on unix socket %s (e2b_configured=%s)",
+        socket_path,
+        bool(server.resolve_api_key()),
+    )
 
     def _handle_sigterm(_signum: int, _frame: Any) -> None:
         threading.Thread(target=server.shutdown, daemon=True).start()
@@ -530,7 +601,7 @@ def main() -> None:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        LOGGER.info("shutting down sandbox runner")
+        LOGGER.info("shutting down E2B sandbox broker")
     finally:
         server.server_close()
 

@@ -168,7 +168,11 @@ services:
     environment:
       VERIFORGE_SANDBOX_SOCKET: "/run/veriforge-sandbox/runner.sock"
       VERIFORGE_LOG_LEVEL: "INFO"
-    network_mode: "none"
+      E2B_API_KEY: "${E2B_API_KEY:-}"
+      VERIFORGE_E2B_TEMPLATE: "${VERIFORGE_E2B_TEMPLATE:-}"
+    # Broker needs outbound HTTPS egress to reach the E2B API; user code runs
+    # inside E2B cloud sandboxes with allow_internet_access=False.
+    networks: [egress_net]
     read_only: true
     tmpfs:
       - "/tmp:size=64m,mode=1777,noexec,nosuid,nodev"
@@ -222,8 +226,8 @@ networks:
   platform_net: {internal: true}
   ai_net: {internal: true}
   security_net: {internal: true}
-  # The AI service needs egress to reach the model API. Only ai joins this
-  # network; backend-only networks stay internal.
+  # Outbound egress for the AI model API, public GitHub review fetches, and
+  # the E2B sandbox broker API. Backend-only networks stay internal.
   egress_net: {}
   # Keep this network non-internal so Docker programs the loopback host-port
   # publication for the dashboard. Backend-only networks remain internal.

@@ -24,7 +24,7 @@ file does.
 | Platform | `GET /v1/open/reviews/{job_id}` | No | Current open `open-review-result`, or structured `404` |
 | Platform | `POST /v1/open/coding/turns` | No | Submit a stateless conversational coding turn; returns `202` with pollable `job_id` |
 | Platform | `GET /v1/open/coding/turns/{job_id}` | No | Poll coding turn status (`queued`/`running`/`completed`/`failed`), or structured `404` |
-| Platform | `POST /v1/open/coding/run` | No | Synchronously execute validated Python/Node files in the isolated sandbox runner |
+| Platform | `POST /v1/open/coding/run` | No | Synchronously execute validated Python/Node files in an isolated E2B sandbox |
 | Platform | `POST /v1/reviews` | Bearer + tenant | Submit a review job; `202` queued, `200` on idempotent replay |
 | Platform | `GET /v1/reviews/{job_id}` | Bearer + tenant | Current `review-result`, or structured `404` |
 | Platform | `POST /v1/reviews/{job_id}/cancel` | Bearer + tenant | Cancel a job |
@@ -406,8 +406,8 @@ or `invalid_model_output` — with no fabricated fields.
 
 ### `POST /v1/open/coding/run`
 
-Synchronously executes validated project files in the isolated sandbox runner
-over a Unix domain socket (`VERIFORGE_CODING_SANDBOX_SOCKET`):
+Synchronously executes validated project files in a fresh per-run E2B cloud
+sandbox via the Unix-socket E2B sandbox broker (`VERIFORGE_CODING_SANDBOX_SOCKET`):
 
 ```json
 {
@@ -420,38 +420,43 @@ over a Unix domain socket (`VERIFORGE_CODING_SANDBOX_SOCKET`):
 Response (`200 OK`):
 
 ```json
-{"exit_code":0,"stdout":"hello\n","stderr":"","duration_ms":18,"timed_out":false,"truncated":false,"rate_limit":{"limit":30,"remaining":28,"reset_at":"2026-12-16T08:00:00Z"}}
+{"exit_code":0,"stdout":"hello\n","stderr":"","duration_ms":650,"timed_out":false,"truncated":false,"rate_limit":{"limit":30,"remaining":28,"reset_at":"2026-12-16T08:00:00Z"}}
 ```
 
 - Charges one rate-limit unit per run. Concurrency is capped at 2 active runs;
-  saturation (`sandbox_busy`) or an unconfigured/unreachable sandbox
-  (`sandbox_unavailable`) returns `503` and refunds the rate-limit charge.
+  saturation (`sandbox_busy`) or an unconfigured/unreachable E2B sandbox broker
+  (including when `E2B_API_KEY` is unset, returning `sandbox_unavailable`)
+  returns `503` and refunds the rate-limit charge. E2B transport or API errors
+  return `502` (`sandbox_error`) with a generic message.
 - No user-supplied command, arguments, or environment variables exist in the
   API. Only validated `language` (`python` | `node`), `entrypoint` (must exist
   in `files` and match `.py` or `.js`/`.mjs`), and `files` are forwarded.
 
 ### Sandbox isolation boundaries
 
-`services/sandbox-runner` runs as a separate hardened container in
-`docker-compose.staging.yml`:
+`services/sandbox-runner` runs as a separate hardened Unix-socket E2B broker
+container in `docker-compose.staging.yml`. No user code executes locally or is
+written to the host/container filesystem:
 
-- **No network:** `network_mode: "none"` and no TCP listener; the platform
-  reaches the runner solely over a shared tmpfs Unix domain socket volume
-  (`/run/veriforge-sandbox/runner.sock`).
-- **Filesystem & privileges:** `read_only: true`, ephemeral `/tmp` tmpfs
-  (`64m`), `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`,
-  non-root UID `10002`, `mem_limit: 512m`, `cpus: 1.0`, `pids_limit: 128`.
-- **Subprocess hardening:** files are written into a fresh `/tmp` directory
-  with `O_NOFOLLOW` containment checks and always removed after execution.
-  Execution uses fixed argv only (`[python, "-E", "-s", "./" + entrypoint]` or
-  `["node", "./" + entrypoint]`), `shell=False`, `stdin=DEVNULL`, and a minimal
-  environment allowlist (`PATH`, `HOME=/tmp`, `LANG`, `PYTHONDONTWRITEBYTECODE`,
-  `PYTHONNOUSERSITE`, `NODE_NO_WARNINGS`); Python runs with `-E -s` (ignoring
-  `PYTHON*` environment variables and user site-packages while keeping the
-  script directory on `sys.path` so sibling module imports work).
-- **Time, output, and resource caps:** 10 s wall-clock timeout kills the entire
-  process group (`SIGKILL`) and reports `timed_out: true, exit_code: null`;
-  `stdout` and `stderr` are capped at 64 KiB each (draining excess output to
-  avoid pipe deadlocks and runner OOM, setting `truncated: true`); child
-  `preexec_fn` applies `RLIMIT_CPU=5s`, `RLIMIT_FSIZE=16 MiB`, and
-  `RLIMIT_NOFILE=256`.
+- **E2B cloud sandbox execution:** Every run creates a fresh E2B sandbox with
+  `allow_internet_access=False`, bounded lifecycle timeout
+  (`VERIFORGE_E2B_LIFECYCLE_SECONDS`, default 90 s, clamped 30–300 s), optional
+  template (`VERIFORGE_E2B_TEMPLATE`, default E2B base template providing
+  Python 3.11 and Node 20 standard libraries), and metadata
+  `{"app": "veriforge-coding"}`. Sandboxes are never reused across runs and are
+  always destroyed (`kill()`) in a `finally` block after the run.
+- **Broker isolation & credentials:** The broker holds `E2B_API_KEY`
+  server-side (never exposed to clients or `/healthz`, which reports only
+  `e2b_configured: true|false`). The platform reaches the broker solely over a
+  shared tmpfs Unix domain socket volume (`/run/veriforge-sandbox/runner.sock`);
+  the broker container has no TCP listener, joins `egress_net` only to reach the
+  E2B API, and keeps `read_only: true`, ephemeral `/tmp` tmpfs (`64m`),
+  `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, non-root UID
+  `10002`, `mem_limit: 512m`, `cpus: 1.0`, and `pids_limit: 128`.
+- **Fixed command & output bounds:** Validated files are uploaded into
+  `/home/user/project/<path>` inside E2B and executed with one fixed command
+  (`python3 ./<entrypoint>` or `node ./<entrypoint>`, shell-quoted) in
+  `cwd=/home/user/project` with minimal envs (`PYTHONDONTWRITEBYTECODE=1`,
+  `PYTHONNOUSERSITE=1`, `NODE_NO_WARNINGS=1`) and a 10 s command timeout.
+  Timeouts report `timed_out: true, exit_code: null`; `stdout` and `stderr` are
+  truncated safely on UTF-8 boundaries at 64 KiB each (`truncated: true`).

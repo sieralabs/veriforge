@@ -460,7 +460,7 @@ export function codingErrorMessage(status: number, payload: unknown, retryAfter:
     return `Rate limit reached for this IP. ${trimmedRetry ? `Try again in about ${trimmedRetry} seconds.` : 'Try again after the rate-limit reset.'}`
   }
   if (status === 503 && code === 'sandbox_unavailable') {
-    return msg ?? 'The isolated sandbox runner is currently unavailable.'
+    return msg ?? 'E2B sandbox execution is currently unavailable.'
   }
   if (status === 503 && code === 'model_unavailable') {
     return msg ?? 'No coding model is configured on this server.'
@@ -594,10 +594,10 @@ export function mountCodingAgent(container: HTMLElement): void {
   const header = el('div', undefined, 'coding-agent-header')
   header.append(
     el('p', 'VERIFORGE / CODING WORKSPACE', 'coding-eyebrow'),
-    el('h2', 'Conversational coding agent & isolated sandbox'),
+    el('h2', 'Conversational coding agent & isolated E2B sandbox'),
     el(
       'p',
-      'Project files stay in your browser memory and are sent to Veriforge and the configured model provider only when you send a message. Sandbox runs execute with no network access, a 10-second limit, and Python 3.12 or Node.js standard library only. Do not paste secrets (secret-looking files are rejected). Nothing is stored server-side beyond a 15-minute in-memory job result.',
+      'Project files stay in your browser memory and are sent to Veriforge, the configured model provider (on chat), and E2B (on run). Runs execute in an isolated E2B sandbox with no network access, a 10-second limit, and Python 3.11 or Node 20 standard library only. Do not paste secrets (secret-looking files are rejected). Nothing is stored server-side beyond a 15-minute in-memory job result.',
       'muted coding-disclosure',
     ),
   )
@@ -647,13 +647,13 @@ export function mountCodingAgent(container: HTMLElement): void {
 
   // Sandbox runner controls
   const sandboxBox = el('div', undefined, 'coding-sandbox-box')
-  sandboxBox.append(el('h4', 'Run in isolated sandbox', 'coding-sub-heading'))
+  sandboxBox.append(el('h4', 'Run in isolated E2B sandbox', 'coding-sub-heading'))
   const sandboxRow = el('div', undefined, 'coding-sandbox-row')
   const langSelect = el('select', undefined, 'coding-select') as HTMLSelectElement
   langSelect.setAttribute('aria-label', 'Sandbox language')
-  const pyOpt = el('option', 'Python 3.12 (stdlib)') as HTMLOptionElement
+  const pyOpt = el('option', 'Python 3.11 (stdlib)') as HTMLOptionElement
   pyOpt.value = 'python'
-  const nodeOpt = el('option', 'Node.js (stdlib)') as HTMLOptionElement
+  const nodeOpt = el('option', 'Node 20 (stdlib)') as HTMLOptionElement
   nodeOpt.value = 'node'
   langSelect.append(pyOpt, nodeOpt)
 

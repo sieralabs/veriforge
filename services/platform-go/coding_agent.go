@@ -49,7 +49,7 @@ const (
 	codingJobRetentionTTL               = 15 * time.Minute
 	codingJobContextTimeout             = 360 * time.Second
 	codingAIHTTPTimeout                 = 340 * time.Second
-	codingSandboxHTTPTimeout            = 20 * time.Second
+	codingSandboxHTTPTimeout            = 60 * time.Second
 	codingTurnConcurrency               = 2
 	codingRunConcurrency                = 2
 	codingJobPrefix                     = "code-"
@@ -1283,7 +1283,7 @@ func (s *codingAgentService) runHandler() http.HandlerFunc {
 		if s.sandboxSocket == "" || s.sandboxClient == nil {
 			s.openReviews.limiter.refund(ip, charge)
 			setRateHeaders(w, s.openReviews.statusRate(ip, loopbackProxy, untrusted))
-			writeError(w, http.StatusServiceUnavailable, "sandbox_unavailable", "isolated sandbox runner is not configured")
+			writeError(w, http.StatusServiceUnavailable, "sandbox_unavailable", "E2B sandbox execution is not configured")
 			return
 		}
 
@@ -1293,7 +1293,7 @@ func (s *codingAgentService) runHandler() http.HandlerFunc {
 		default:
 			s.openReviews.limiter.refund(ip, charge)
 			setRateHeaders(w, s.openReviews.statusRate(ip, loopbackProxy, untrusted))
-			writeError(w, http.StatusServiceUnavailable, "sandbox_busy", "sandbox runner is busy; retry shortly")
+			writeError(w, http.StatusServiceUnavailable, "sandbox_busy", "E2B sandbox broker is busy; retry shortly")
 			return
 		}
 
@@ -1334,39 +1334,43 @@ func (s *codingAgentService) callSandbox(ctx context.Context, req codingRunReque
 
 	resp, err := s.sandboxClient.Do(httpReq)
 	if err != nil {
-		return out, http.StatusServiceUnavailable, "sandbox_unavailable", "isolated sandbox runner is unavailable"
+		return out, http.StatusServiceUnavailable, "sandbox_unavailable", "E2B sandbox broker is unavailable"
 	}
 	defer resp.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxCodingSandboxResponseBytes+1))
 	if err != nil {
-		return out, http.StatusBadGateway, "sandbox_error", "failed to read sandbox response"
+		return out, http.StatusBadGateway, "sandbox_error", "failed to read E2B sandbox response"
 	}
 	if int64(len(raw)) > maxCodingSandboxResponseBytes {
-		return out, http.StatusBadGateway, "sandbox_error", "sandbox response exceeded size limit"
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox response exceeded size limit"
 	}
 
 	if resp.StatusCode == http.StatusServiceUnavailable {
-		if extractAIErrorCode(raw) == "sandbox_runtime_unavailable" {
-			return out, http.StatusServiceUnavailable, "sandbox_runtime_unavailable", "requested language runtime is unavailable in the sandbox"
+		switch extractAIErrorCode(raw) {
+		case "sandbox_unavailable":
+			return out, http.StatusServiceUnavailable, "sandbox_unavailable", "E2B sandbox execution is not configured"
+		case "sandbox_runtime_unavailable":
+			return out, http.StatusServiceUnavailable, "sandbox_runtime_unavailable", "requested language runtime is unavailable in the E2B sandbox"
+		default:
+			return out, http.StatusServiceUnavailable, "sandbox_busy", "E2B sandbox broker is busy; retry shortly"
 		}
-		return out, http.StatusServiceUnavailable, "sandbox_busy", "sandbox runner is busy; retry shortly"
 	}
 	if resp.StatusCode == http.StatusBadRequest {
-		return out, http.StatusBadRequest, "invalid_coding_run", "sandbox runner rejected the request"
+		return out, http.StatusBadRequest, "invalid_coding_run", "E2B sandbox broker rejected the request"
 	}
 	if resp.StatusCode != http.StatusOK {
-		return out, http.StatusBadGateway, "sandbox_error", "sandbox runner returned an unexpected status"
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox execution failed"
 	}
 
 	reader := bytes.NewReader(raw)
 	dec := json.NewDecoder(reader)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&out); err != nil {
-		return out, http.StatusBadGateway, "sandbox_error", "sandbox runner returned invalid JSON"
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox broker returned invalid JSON"
 	}
 	if err := rejectTrailingJSON(dec.Buffered(), reader); err != nil {
-		return out, http.StatusBadGateway, "sandbox_error", "sandbox runner returned malformed JSON"
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox broker returned malformed JSON"
 	}
 	return out, http.StatusOK, "", ""
 }
