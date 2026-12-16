@@ -301,6 +301,12 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 		if dto == nil || (dto.Job.JobID != id && !strings.HasSuffix(id, "\x00"+dto.Job.JobID)) {
 			return fmt.Errorf("invalid lifecycle record %q", id)
 		}
+		if dto.OpenInput != nil {
+			// Sanitize persisted bug_bank tracing entries before strict
+			// validation so unknown languages written by a newer binary cannot
+			// fail snapshot load after a rollback.
+			dto.OpenInput.BugBank = sanitizeStoredBugBankMetadata(dto.OpenInput.BugBank)
+		}
 		if err := validateOpenReviewJobMetadata(dto.OpenInput); err != nil {
 			return fmt.Errorf("invalid lifecycle record %q open input metadata: %w", id, err)
 		}

@@ -225,10 +225,10 @@ func TestAdjudicationPipelineCompressionDeterministicAndTokenCapped(t *testing.T
 			}
 		}
 
-		rawMD := openComparatorComment{ID: 905, Author: codeRabbitAuthor, Path: "README.md", Line: 5, Body: "Typo in installation notes", CommitSHA: headSHA}
-		itemMD := missedItem{ID: missedCodeRabbitItemID(rawMD), Classification: missedCodeRabbitOnly, Status: missedStatusConfirmed, PullRequest: &prNum, File: "README.md", Line: 5, Summary: "Typo in installation notes"}
-		if _, err := buildProductionBankEntry(record, itemMD, rawMD, "reviewer-1", adjudicatedAt); err == nil {
-			t.Fatalf("unsupported language README.md should have been refused")
+		rawUnsupported := openComparatorComment{ID: 905, Author: codeRabbitAuthor, Path: "NOTES.txt", Line: 5, Body: "Typo in installation notes", CommitSHA: headSHA}
+		itemUnsupported := missedItem{ID: missedCodeRabbitItemID(rawUnsupported), Classification: missedCodeRabbitOnly, Status: missedStatusConfirmed, PullRequest: &prNum, File: "NOTES.txt", Line: 5, Summary: "Typo in installation notes"}
+		if _, err := buildProductionBankEntry(record, itemUnsupported, rawUnsupported, "reviewer-1", adjudicatedAt); err == nil {
+			t.Fatalf("unsupported language NOTES.txt should have been refused")
 		}
 	})
 }
@@ -369,9 +369,9 @@ func TestAdjudicationPipelineConfirmedIneligibleDoesNotFailAdjudication(t *testi
 
 		jobID := "open-222233334444555566667777"
 		record := missedExportTestRecord(jobID, headSHA, 601)
-		record.Contents = []ReviewContentItem{{Path: "README.md", Content: "line 1\nline 2\nline 3\n"}}
+		record.Contents = []ReviewContentItem{{Path: "NOTES.txt", Content: "line 1\nline 2\nline 3\n"}}
 		record.ComparatorComments = []openComparatorComment{{
-			ID: 601, Author: codeRabbitAuthor, Path: "README.md", Line: 2, Side: "RIGHT",
+			ID: 601, Author: codeRabbitAuthor, Path: "NOTES.txt", Line: 2, Side: "RIGHT",
 			Body: "Missing link target in documentation", CommitSHA: headSHA, CreatedAt: time.Now().UTC(),
 		}}
 		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {

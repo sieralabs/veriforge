@@ -39,6 +39,7 @@ var (
 		"TypeScript": true,
 		"Python":     true,
 		"Gno":        true,
+		"Markdown":   true,
 	}
 	// heldOutPRNumbers lists held-out measurement PR numbers that must NEVER
 	// be loaded into or retrieved from the production bug bank.
@@ -53,8 +54,8 @@ var (
 )
 
 // Provenance stores offline auditing lineage for a production bug-bank entry.
-// It is stored on disk only and MUST NEVER be serialized into model prompts or
-// public review hints.
+// It is kept in seed/on-disk metadata only and MUST NEVER be serialized into
+// model prompts or public review hints.
 type Provenance struct {
 	Source        string     `json:"source,omitempty"`
 	Repository    string     `json:"repository,omitempty"`

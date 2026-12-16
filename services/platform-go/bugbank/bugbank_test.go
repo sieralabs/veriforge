@@ -1,6 +1,7 @@
 package bugbank
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // All fixtures in this file are strictly TEST-ONLY synthetic entries used to
@@ -260,6 +262,33 @@ func TestLoadProductionDirEmptyMissingAndIsolation(t *testing.T) {
 	}
 	if len(loadSkips) != 7 {
 		t.Fatalf("expected 7 skipped non-production/invalid files, got %d: %+v", len(loadSkips), loadSkips)
+	}
+}
+
+func TestLoadProductionDirAcceptsUTF8BOM(t *testing.T) {
+	prodDir := filepath.Join(t.TempDir(), "production")
+	if err := os.MkdirAll(prodDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	valid := testOnlyGoPathTraversalEntry()
+	raw, err := json.MarshalIndent(valid, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bomPrefixed := append([]byte{0xEF, 0xBB, 0xBF}, raw...)
+	if err := os.WriteFile(filepath.Join(prodDir, "pb-test-go-path-traversal-bom.json"), bomPrefixed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, skips, err := LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	if len(skips) != 0 {
+		t.Fatalf("expected 0 skips for BOM-prefixed valid entry, got %+v", skips)
+	}
+	if len(loaded) != 1 || loaded[0].ID != valid.ID {
+		t.Fatalf("loaded = %+v, want [%s]", loaded, valid.ID)
 	}
 }
 
@@ -1154,5 +1183,369 @@ func TestSplitUnifiedDiffLargeHunkWindowingAndCaps(t *testing.T) {
 		if lineCount := len(strings.Split(ch, "\n")); lineCount > chunkWindowLines {
 			t.Fatalf("huge hunk window %d has %d lines, exceeds chunkWindowLines (%d)", i, lineCount, chunkWindowLines)
 		}
+	}
+}
+
+func TestLanguageFromPathMarkdownAndUnknown(t *testing.T) {
+	cases := []struct {
+		path     string
+		wantLang string
+		wantOK   bool
+	}{
+		{path: "docs/configuration.md", wantLang: "Markdown", wantOK: true},
+		{path: "README.MD", wantLang: "Markdown", wantOK: true},
+		{path: "docs/guide.markdown", wantLang: "Markdown", wantOK: true},
+		{path: "docs/Guide.MARKDOWN", wantLang: "Markdown", wantOK: true},
+		{path: "docs/configuration.md#chunk0-seg0-L1-50", wantLang: "Markdown", wantOK: true},
+		{path: "docs/configuration.markdown-dup2#chunk1-seg0-L10-80", wantLang: "Markdown", wantOK: true},
+		{path: "docs/#chunk-notes/setup.md", wantLang: "Markdown", wantOK: true},
+		{path: "docs/notes.txt", wantLang: "", wantOK: false},
+		{path: "docker-compose.staging.yml", wantLang: "", wantOK: false},
+		{path: "contracts/bug-bank-entry.schema.json", wantLang: "", wantOK: false},
+		{path: "docs/noext", wantLang: "", wantOK: false},
+	}
+	for _, tc := range cases {
+		lang, ok := LanguageFromPath(tc.path)
+		if lang != tc.wantLang || ok != tc.wantOK {
+			t.Errorf("LanguageFromPath(%q) = (%q, %v), want (%q, %v)", tc.path, lang, ok, tc.wantLang, tc.wantOK)
+		}
+	}
+}
+
+func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
+	seeds, err := SeedEntries()
+	if err != nil {
+		t.Fatalf("SeedEntries() failed: %v", err)
+	}
+	if len(seeds) != 2 {
+		t.Fatalf("len(SeedEntries()) = %d, want 2", len(seeds))
+	}
+
+	wantCommentIDs := map[string]string{
+		"pb-md-webhook-tenant-identity":    "4905682096",
+		"pb-md-tls-proxy-external-network": "4905682101",
+	}
+	wantLines := map[string]string{
+		"pb-md-webhook-tenant-identity":    "docs/configuration.md:32",
+		"pb-md-tls-proxy-external-network": "docs/configuration.md:36",
+	}
+	seenIDs := make(map[string]bool, len(seeds))
+
+	for _, entry := range seeds {
+		if seenIDs[entry.ID] {
+			t.Fatalf("duplicate seed ID %q", entry.ID)
+		}
+		seenIDs[entry.ID] = true
+
+		if entry.Version != EntryVersion {
+			t.Errorf("%s: Version = %d, want %d", entry.ID, entry.Version, EntryVersion)
+		}
+		if entry.Bank != BankProduction {
+			t.Errorf("%s: Bank = %q, want %q", entry.ID, entry.Bank, BankProduction)
+		}
+		if entry.Language != "Markdown" {
+			t.Errorf("%s: Language = %q, want Markdown", entry.ID, entry.Language)
+		}
+		if err := entry.Validate(); err != nil {
+			t.Errorf("%s: Validate() failed: %v", entry.ID, err)
+		}
+
+		// Verify offline provenance carries PR #58 + comparator comment IDs.
+		if entry.Provenance == nil {
+			t.Fatalf("%s: Provenance is nil", entry.ID)
+		}
+		if entry.Provenance.Repository != "sieralabs/veriforge" {
+			t.Errorf("%s: Provenance.Repository = %q, want sieralabs/veriforge", entry.ID, entry.Provenance.Repository)
+		}
+		if entry.Provenance.CommitSHA != "5fc5722344e3d8c58014dacfcc9c71b9d1aef7ee" {
+			t.Errorf("%s: Provenance.CommitSHA = %q", entry.ID, entry.Provenance.CommitSHA)
+		}
+		if entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber != 58 {
+			t.Errorf("%s: Provenance.PRNumber = %v, want 58", entry.ID, entry.Provenance.PRNumber)
+		}
+		if entry.Provenance.HeldOut {
+			t.Errorf("%s: Provenance.HeldOut = true, want false", entry.ID)
+		}
+		wantComment, ok := wantCommentIDs[entry.ID]
+		if !ok {
+			t.Fatalf("unexpected seed ID %q", entry.ID)
+		}
+		if !strings.Contains(entry.Provenance.Note, wantComment) {
+			t.Errorf("%s: Provenance.Note %q missing comment ID %s", entry.ID, entry.Provenance.Note, wantComment)
+		}
+		if !strings.Contains(entry.Provenance.Note, wantLines[entry.ID]) {
+			t.Errorf("%s: Provenance.Note %q missing %s", entry.ID, entry.Provenance.Note, wantLines[entry.ID])
+		}
+
+		// Prompt hint and embedding text MUST NOT contain provenance, comment ID, PR marker, or entry ID.
+		hint := entry.ToPromptHint()
+		formatted := hint.FormatCompressed()
+		tokens := EstimateTokens(formatted)
+		t.Logf("seed %s: estimated_tokens=%d\n%s", entry.ID, tokens, formatted)
+		if tokens > MaxEntryPromptTokens {
+			t.Errorf("%s: estimated tokens = %d > max %d", entry.ID, tokens, MaxEntryPromptTokens)
+		}
+		for _, secret := range []string{
+			entry.ID,
+			entry.Provenance.Source,
+			entry.Provenance.Repository,
+			entry.Provenance.CommitSHA,
+			wantComment,
+			"docs/configuration.md",
+			"PR #58",
+			"pr_number",
+		} {
+			if strings.Contains(formatted, secret) {
+				t.Errorf("%s: provenance marker %q leaked into FormatCompressed():\n%s", entry.ID, secret, formatted)
+			}
+			if strings.Contains(entry.EmbeddingText(), secret) {
+				t.Errorf("%s: provenance marker %q leaked into EmbeddingText()", entry.ID, secret)
+			}
+		}
+	}
+	if len(seenIDs) != len(wantCommentIDs) {
+		t.Fatalf("seen seed IDs = %v, want %v", seenIDs, wantCommentIDs)
+	}
+}
+
+func TestLoadSeedEntriesFromFSFailsLoudlyOnBrokenSeed(t *testing.T) {
+	validJSON, err := embeddedSeedFS.ReadFile("seed/pb-md-webhook-tenant-identity.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name  string
+		files fstest.MapFS
+	}{
+		{
+			name: "malformed json",
+			files: fstest.MapFS{
+				"seed/broken.json": {Data: []byte(`{"version": 1,`)},
+			},
+		},
+		{
+			name: "unknown field",
+			files: fstest.MapFS{
+				"seed/unknown.json": {Data: []byte(`{"version":1,"id":"pb-md-x","bank":"production","language":"Markdown","class":"c","trigger":"t","guard_missing":"g","example":"e","trap":"x","extra":1}`)},
+			},
+		},
+		{
+			name: "held-out seed rejected",
+			files: fstest.MapFS{
+				"seed/heldout.json": {Data: []byte(`{"version":1,"id":"pb-md-held","bank":"production","language":"Markdown","class":"c","trigger":"t","guard_missing":"g","example":"e","trap":"x","provenance":{"held_out":true}}`)},
+			},
+		},
+		{
+			name: "duplicate id across seed files",
+			files: fstest.MapFS{
+				"seed/a.json": {Data: validJSON},
+				"seed/b.json": {Data: validJSON},
+			},
+		},
+		{
+			name: "oversized seed",
+			files: fstest.MapFS{
+				"seed/oversized.json": {Data: bytes.Repeat([]byte(" "), maxEntryFileBytes+1)},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := loadSeedEntriesFromFS(tc.files, "seed"); err == nil {
+				t.Fatalf("loadSeedEntriesFromFS(%s) succeeded, want error", tc.name)
+			}
+		})
+	}
+}
+
+func TestEmbeddedSeedMarkdownRetrievalMatchesAndRejectsWeakDiffs(t *testing.T) {
+	seeds, err := SeedEntries()
+	if err != nil {
+		t.Fatalf("SeedEntries() failed: %v", err)
+	}
+	emb := NewHashedNGramEmbedder()
+	retriever := NewRetriever(emb, seeds, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+	if retriever.EntryCount() != 2 {
+		t.Fatalf("EntryCount() = %d, want 2", retriever.EntryCount())
+	}
+
+	// 1. Realistic Markdown diff about webhook secret/allowlist/tenant docs missing identity requirement.
+	webhookDocsDiff := `diff --git a/docs/configuration.md b/docs/configuration.md
+--- a/docs/configuration.md
++++ b/docs/configuration.md
+@@ -28,6 +28,11 @@
++Webhooks need both settings and ingress:
++add ` + "`VERIFORGE_GITHUB_WEBHOOK_SECRET`" + `,
++` + "`VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`" + `, and
++` + "`VERIFORGE_GITHUB_WEBHOOK_TENANT`" + ` to the platform environment in the
++Compose override (setting them in ` + "`staging.env`" + ` alone does not pass them
++into the container) and route ` + "`POST /v1/webhooks/github`" + ` to the webhook handler.
+`
+	resWebhook := retriever.Retrieve([]QueryItem{{
+		Path:    "docs/configuration.md",
+		Content: webhookDocsDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resWebhook.Entries) == 0 || resWebhook.Entries[0].ID != "pb-md-webhook-tenant-identity" {
+		t.Fatalf("webhook Markdown diff got %+v, want top entry pb-md-webhook-tenant-identity", resWebhook.Entries)
+	}
+	if resWebhook.Entries[0].Similarity < DefaultMinSimilarity {
+		t.Fatalf("webhook diff similarity = %.4f < %.2f", resWebhook.Entries[0].Similarity, DefaultMinSimilarity)
+	}
+	t.Logf("webhook Markdown diff top match: id=%s similarity=%.4f", resWebhook.Entries[0].ID, resWebhook.Entries[0].Similarity)
+
+	// 2. Realistic Markdown diff about TLS reverse proxy on internal network publishing webhook port.
+	proxyDocsDiff := `diff --git a/docs/deployment.md b/docs/deployment.md
+--- a/docs/deployment.md
++++ b/docs/deployment.md
+@@ -12,4 +12,9 @@
++Place a TLS reverse proxy on ` + "`platform_net`" + ` (an internal Docker network)
++so it reaches the platform container on port 8080, route webhook requests
++to it, and publish only the reverse proxy port on the host while the
++platform publishes no port and stays on internal networks.
+`
+	resProxy := retriever.Retrieve([]QueryItem{{
+		Path:    "docs/deployment.md",
+		Content: proxyDocsDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resProxy.Entries) == 0 || resProxy.Entries[0].ID != "pb-md-tls-proxy-external-network" {
+		t.Fatalf("proxy Markdown diff got %+v, want top entry pb-md-tls-proxy-external-network", resProxy.Entries)
+	}
+	if resProxy.Entries[0].Similarity < DefaultMinSimilarity {
+		t.Fatalf("proxy diff similarity = %.4f < %.2f", resProxy.Entries[0].Similarity, DefaultMinSimilarity)
+	}
+	t.Logf("proxy Markdown diff top match: id=%s similarity=%.4f", resProxy.Entries[0].ID, resProxy.Entries[0].Similarity)
+
+	// 3. Weak/unrelated Markdown diffs (changelog/release notes) inject NOTHING.
+	changelogDiff := `diff --git a/CHANGELOG.md b/CHANGELOG.md
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,3 +1,11 @@
++## v0.4.2 - 2026-12-16
++
++- Added dark mode contrast tweaks for navigation tabs and keyboard focus rings.
++- Updated dependency lockfiles and refreshed contributor guidelines.
++- Fixed pagination alignment on narrow mobile screens in the activity list.
+`
+	resChangelog := retriever.Retrieve([]QueryItem{{
+		Path:    "CHANGELOG.md",
+		Content: changelogDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resChangelog.Entries) != 0 {
+		t.Fatalf("unrelated changelog Markdown diff unexpectedly injected entries: %+v", resChangelog.Entries)
+	}
+	// Log raw cosine similarities against both seeds for reporting honesty.
+	changelogChunks := SplitContentChunksWithKind(changelogDiff, ContentKindDiff)
+	if len(changelogChunks) == 0 {
+		t.Fatalf("SplitContentChunksWithKind returned 0 chunks for changelog diff")
+	}
+	changelogVec := emb.Embed(changelogChunks[0])
+	for _, s := range seeds {
+		sim := CosineSimilarity(changelogVec, emb.Embed(s.EmbeddingText()))
+		t.Logf("weak changelog diff vs %s: similarity=%.4f", s.ID, sim)
+		if sim >= DefaultMinSimilarity {
+			t.Fatalf("weak changelog diff similarity %.4f >= %.2f for %s", sim, DefaultMinSimilarity, s.ID)
+		}
+	}
+}
+
+func TestMergeEntriesRejectsMeasurementHeldOutAndMarkdownHeldOut(t *testing.T) {
+	seeds, err := SeedEntries()
+	if err != nil {
+		t.Fatalf("SeedEntries() failed: %v", err)
+	}
+
+	pr51, pr52, pr53 := 51, 52, 53
+	makeBad := func(id, lang, bank, purpose string, prov *Provenance) Entry {
+		return Entry{
+			Version:      EntryVersion,
+			ID:           id,
+			Bank:         bank,
+			Purpose:      purpose,
+			Language:     lang,
+			Class:        "forbidden-sentinel",
+			Trigger:      "forbiddenSentinelTrigger pattern in docs or code",
+			GuardMissing: "forbiddenSentinelGuard missing check",
+			Example:      "forbiddenSentinelExample()",
+			Trap:         "Skip safe paths",
+			Provenance:   prov,
+		}
+	}
+
+	cases := []struct {
+		name  string
+		entry Entry
+	}{
+		{name: "measurement bank", entry: makeBad("pb-bad-meas-bank", "Go", "measurement", "", nil)},
+		{name: "held-out bank", entry: makeBad("pb-bad-heldout-bank", "Go", "held-out", "", nil)},
+		{name: "eval purpose", entry: makeBad("pb-bad-eval-purpose", "Go", BankProduction, "eval-fixture-intentionally-buggy", nil)},
+		{name: "vb prefix", entry: makeBad("vb-bad-prefix", "Go", BankProduction, "", nil)},
+		{name: "provenance held_out true", entry: makeBad("pb-bad-heldout-flag", "Go", BankProduction, "", &Provenance{HeldOut: true})},
+		{name: "provenance pr 51", entry: makeBad("pb-bad-pr51", "Go", BankProduction, "", &Provenance{PRNumber: &pr51})},
+		{name: "provenance pr 52", entry: makeBad("pb-bad-pr52", "Go", BankProduction, "", &Provenance{PRNumber: &pr52})},
+		{name: "provenance pr 53", entry: makeBad("pb-bad-pr53", "Go", BankProduction, "", &Provenance{PRNumber: &pr53})},
+		{name: "markdown held-out flag", entry: makeBad("pb-md-bad-heldout", "Markdown", BankProduction, "", &Provenance{HeldOut: true})},
+		{name: "markdown pr 52 note", entry: makeBad("pb-md-bad-pr52", "Markdown", BankProduction, "", &Provenance{Note: "held-out from PR #52"})},
+		{name: "markdown measurement tag", entry: makeBad("pb-md-bad-meas", "Markdown", BankProduction, "", &Provenance{Tags: []string{"measurement"}})},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.entry.Validate(); err == nil {
+				t.Fatalf("Validate() succeeded for %s, want error", tc.name)
+			}
+			merged := MergeEntries([]Entry{tc.entry}, seeds)
+			if len(merged) != len(seeds) {
+				t.Fatalf("MergeEntries kept forbidden entry %q: len=%d, want %d", tc.entry.ID, len(merged), len(seeds))
+			}
+			r := NewRetriever(NewHashedNGramEmbedder(), append([]Entry{tc.entry}, seeds...), 0.01, MaxInjectedEntries, MaxInjectedTokens)
+			if r.EntryCount() != len(seeds) {
+				t.Fatalf("NewRetriever indexed forbidden entry %q: count=%d, want %d", tc.entry.ID, r.EntryCount(), len(seeds))
+			}
+		})
+	}
+}
+
+func TestMergeEntriesOnDiskWinsOnIDCollision(t *testing.T) {
+	seeds, err := SeedEntries()
+	if err != nil {
+		t.Fatalf("SeedEntries() failed: %v", err)
+	}
+
+	override := Entry{
+		Version:      EntryVersion,
+		ID:           "pb-md-webhook-tenant-identity",
+		Bank:         BankProduction,
+		Language:     "Markdown",
+		Class:        "custom-on-disk-webhook-override",
+		Trigger:      "Custom override webhook setup docs mentioning secret allowlist tenant",
+		GuardMissing: "Custom operator override guard for webhook tenant identity",
+		Example:      "Custom override VERIFORGE_GITHUB_WEBHOOK_SECRET ALLOWED_REPOSITORIES WEBHOOK_TENANT",
+		Trap:         "Skip when custom override requirement is already documented",
+	}
+
+	merged := MergeEntries([]Entry{override}, seeds)
+	if len(merged) != 2 {
+		t.Fatalf("len(merged) = %d, want 2 (deduplicated)", len(merged))
+	}
+
+	r := NewRetriever(NewHashedNGramEmbedder(), merged, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+	if r.EntryCount() != 2 {
+		t.Fatalf("EntryCount() = %d, want 2", r.EntryCount())
+	}
+
+	res := r.Retrieve([]QueryItem{{
+		Path:    "docs/configuration.md",
+		Content: "Custom override webhook setup docs: VERIFORGE_GITHUB_WEBHOOK_SECRET ALLOWED_REPOSITORIES WEBHOOK_TENANT",
+	}})
+	if len(res.Entries) != 1 {
+		t.Fatalf("expected 1 match for overridden ID, got %+v", res.Entries)
+	}
+	if res.Entries[0].ID != override.ID || res.Entries[0].Class != override.Class {
+		t.Fatalf("expected on-disk override class %q, got %+v", override.Class, res.Entries[0])
 	}
 }

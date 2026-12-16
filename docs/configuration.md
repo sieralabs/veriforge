@@ -14,7 +14,8 @@ read and the defaults applied when they are unset.
 The staging bundle in `docker-compose.staging.yml` passes through only a
 subset: platform auth identities, the AI analyze URL, the model base
 URL/name/API key/timeout, the security tokens, the eval dataset
-directory, and the open-review rate/wait settings. Other values are fixed literals in the Compose file — platform
+directory, the production bug-bank enable flag (`VERIFORGE_BUGBANK_ENABLED`,
+defaulting to `true`), and the open-review rate/wait settings. Other values are fixed literals in the Compose file — platform
 auth mode `enforced`, platform port `8080`, the service ports, and
 `VERIFORGE_LOG_LEVEL` `INFO` — so setting those in the staging env file
 does not change the containers; use a Compose override to change them. It
@@ -57,8 +58,8 @@ internal networks.
 | `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp; only `1`, `true`, or `yes` (case-insensitive) enable it |
 | `VERIFORGE_EVAL_DATASET_MAX_ENTRIES` | No | `10000` | Cap on recorded eval dataset entries (`0` disables; invalid values fall back to the default; at the cap, further recordings receive 503) |
 | `VERIFORGE_EVAL_COMPARATOR_AUTHORS` | No | `coderabbitai[bot],devin-ai-integration[bot]` | Comma-separated external reviewer bots whose PR comments feed the bug bank |
-| `VERIFORGE_BUGBANK_ENABLED` | No | `false` | Opt-in flag enabling pre-model retrieval from the production bug bank (`1`, `true`, or `yes`, case-insensitive); default `false` injects nothing |
-| `VERIFORGE_BUGBANK_PRODUCTION_DIR` | No | `<VERIFORGE_EVAL_DATASET_DIR>/production` | Directory containing production bug-bank JSON files (`contracts/bug-bank-entry.schema.json`); missing or empty directories safely inject nothing, and measurement/held-out paths or entries are rejected |
+| `VERIFORGE_BUGBANK_ENABLED` | No | `false` locally, `true` in staging Compose | Flag enabling pre-model retrieval from the production bug bank (`1`, `true`, or `yes`, case-insensitive); binary/local default `false` injects nothing, while `docker-compose.staging.yml` defaults to `true` (overridable to `false` in the staging env) |
+| `VERIFORGE_BUGBANK_PRODUCTION_DIR` | No | `<VERIFORGE_EVAL_DATASET_DIR>/production` | Optional directory of on-disk production bug-bank JSON files (`contracts/bug-bank-entry.schema.json`); when retrieval is enabled, valid on-disk entries are merged with the embedded reviewed seed (on-disk entries win on ID collision), missing or empty directories still serve the embedded seed, and measurement/held-out paths or entries are rejected |
 | `VERIFORGE_BUGBANK_MIN_SIMILARITY` | No | `0.25` | Minimum cosine similarity in `(0, 1]` required before a production bug-bank entry is injected; diffs below the floor receive zero injections |
 | `VERIFORGE_BUGBANK_MAX_ENTRIES` | No | `5` | Maximum compressed bug-bank entries injected per review call (deduplicated by bug class); accepted values are `1..5`, and invalid or out-of-range values fall back to `5` |
 | `VERIFORGE_BUGBANK_MAX_TOKENS` | No | `450` | Maximum estimated prompt tokens across injected bug-bank entries per review call; accepted values are `1..450`, and invalid or out-of-range values fall back to `450` |
@@ -86,7 +87,18 @@ Missed-finding adjudication and export additionally require a separate identity 
 
 Each submitted open review is atomically rewritten as one `open-<job>.json` record containing the PR URL, repository, findings, timestamps, model status and model identifier, and public CodeRabbit review comments when present (with one two-minute retry after an empty fetch). Comparator comments are retained for comparison only: they enter the bug bank only after an owner or operator confirms the candidate and explicitly exports it. In staging the default directory is inside the existing eval-dataset bind mount and must be writable by UID 10001.
 
-Production bug-bank retrieval (`VERIFORGE_BUGBANK_ENABLED=true`) reads ONLY validated `bank: "production"` entries from `VERIFORGE_BUGBANK_PRODUCTION_DIR` (never the eval-dataset root `vb-*.json` fixtures, `open-reviews/`, `missed-findings/`, or any measurement/held-out bank). Entries use a brutally compressed five-field format (`class`, `trigger`, `guard_missing`, `example`, `trap`, ~60–90 tokens each); offline `provenance` is stored on disk and never included in model prompts. In v1, embeddings are computed locally with a zero-dependency deterministic 384-dim signed hashed n-gram TF vector (`HashedNGramEmbedder`, L2-normalized) behind the `bugbank.Embedder` interface — this is not a neural embedding model, and no paid embedding API is called.
+Production bug-bank retrieval (`VERIFORGE_BUGBANK_ENABLED=true`, binary default `false`, staging Compose default `true` and overridable to `false`) merges the embedded reviewed seed shipped in the platform binary (2 adjudicated Markdown entries) with any validated `bank: "production"` entries in `VERIFORGE_BUGBANK_PRODUCTION_DIR` (optional; on-disk entries win on ID collision so operators can override a seed, and no host directory is required). It never reads the eval-dataset root `vb-*.json` fixtures, `open-reviews/`, `missed-findings/`, or any measurement/held-out bank. Entries use a brutally compressed five-field format (`class`, `trigger`, `guard_missing`, `example`, `trap`, ~60–90 tokens each); offline `provenance` is stored in seed/on-disk metadata only and never included in model prompts. In v1, embeddings are computed locally with a zero-dependency deterministic 384-dim signed hashed n-gram TF vector (`HashedNGramEmbedder`, L2-normalized) behind the `bugbank.Embedder` interface — this is not a neural embedding model, and no paid embedding API is called.
+
+**Rollback note for durable snapshots:** if `VERIFORGE_PLATFORM_STATE_PATH` is set and a Markdown-assisted review has been persisted, rolling back to a platform binary predating Markdown bug-bank support will fail snapshot load at startup because older binaries reject `language: "Markdown"` in `jobs.<id>.open_input.bug_bank.entries` (setting `VERIFORGE_BUGBANK_ENABLED=false` does not rewrite metadata already on disk; current and newer binaries sanitize unknown `bug_bank` languages on snapshot load so future language additions do not block rollback). Before starting a pre-Markdown binary against an existing snapshot, stop the platform and either remove the snapshot file or strip `Markdown` entries (removing `open_input.bug_bank` when no entries remain):
+
+```bash
+install -m 0600 /dev/null "$VERIFORGE_PLATFORM_STATE_PATH.tmp" && \
+jq 'if .jobs then .jobs |= map_values(if .open_input.bug_bank? then .open_input.bug_bank.entries |= ((. // []) | map(select(.language != "Markdown"))) | if (.open_input.bug_bank.entries | length) == 0 then del(.open_input.bug_bank) else . end else . end) else . end' \
+  "$VERIFORGE_PLATFORM_STATE_PATH" > "$VERIFORGE_PLATFORM_STATE_PATH.tmp" && \
+mv "$VERIFORGE_PLATFORM_STATE_PATH.tmp" "$VERIFORGE_PLATFORM_STATE_PATH"
+```
+
+The staging Compose bundle (`docker-compose.staging.yml`) does not set `VERIFORGE_PLATFORM_STATE_PATH`, so it keeps no lifecycle snapshot and needs no migration on rollback.
 
 Without `VERIFORGE_PLATFORM_STATE_PATH`, lifecycle state is process-local:
 jobs are retained for 30 minutes after their last update, capped at 10,000

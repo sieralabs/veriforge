@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
 
 func newTestPersistent(t *testing.T, now *time.Time, maxJobs int, retention time.Duration) *Orchestrator {
@@ -1770,4 +1774,323 @@ func TestLifecycleSnapshotKeepsUnmappableFindingIndexesAcrossRestart(t *testing.
 	if len(findings) != 1 || !findings[0].lineUnmappable {
 		t.Fatalf("restored findings = %#v; want the unmappable line kept through recovery", findings)
 	}
+}
+
+func writeTestLifecycleSnapshot(t *testing.T, path string, snapshot persistedLifecycle) {
+	t.Helper()
+	data, err := json.MarshalIndent(snapshot, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal lifecycle snapshot: %v", err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatalf("write lifecycle snapshot: %v", err)
+	}
+}
+
+func TestLifecycleSnapshotSanitizesUnknownBugBankEntries(t *testing.T) {
+	now := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	baseFinding := ReviewFinding{
+		Severity: "high",
+		File:     "handler.go",
+		Line:     42,
+		Title:    "unchecked error return",
+		Evidence: "_, _ = store.Save(ctx, item)",
+	}
+	goEntry := BugBankInjectedEntry{
+		ID:         "pb-go-unchecked-err",
+		Class:      "unchecked-error",
+		Language:   "Go",
+		Similarity: 0.72,
+	}
+	mdEntry := BugBankInjectedEntry{
+		ID:         "pb-md-webhook-tenant-identity",
+		Class:      "docs-missing-webhook-tenant-identity",
+		Language:   "Markdown",
+		Similarity: 0.68,
+	}
+	unknownEntry := BugBankInjectedEntry{
+		ID:         "pb-cobol-future-entry",
+		Class:      "cobol-fixed-width-overflow",
+		Language:   "Cobol",
+		Similarity: 0.81,
+	}
+
+	t.Run("drops unknown language and keeps supported Go entry", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "lifecycle.json")
+		job := testJob()
+		writeTestLifecycleSnapshot(t, path, persistedLifecycle{
+			SchemaVersion: lifecycleSchemaVersion,
+			Jobs: map[string]*reviewRecordDTO{
+				job.JobID: {
+					Job: job,
+					OpenInput: &openReviewJobMetadata{
+						Warnings:          []string{"preserved warning"},
+						CitationsRun:      true,
+						CitationsVerified: 1,
+						CitationsDropped:  0,
+						BugBank: &BugBankMetadata{
+							Assisted: true,
+							Entries:  []BugBankInjectedEntry{unknownEntry, goEntry},
+						},
+					},
+					Findings:    []ReviewFinding{baseFinding},
+					State:       StateCompleted,
+					Fingerprint: jobFingerprint(job),
+					Generation:  1,
+					AdmissionID: 1,
+					CreatedAt:   now,
+					UpdatedAt:   now,
+				},
+			},
+			Idempotency:    map[string]string{},
+			NextGeneration: 2,
+			NextAdmission:  2,
+		})
+
+		recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+		if err != nil {
+			t.Fatalf("load snapshot with unknown+Go bug_bank entries failed: %v", err)
+		}
+		res, ok := recovered.Get(job.JobID)
+		if !ok || res.Status != StateCompleted {
+			t.Fatalf("recovered result = %#v, ok=%v; want completed", res, ok)
+		}
+		if len(res.Findings) != 1 || res.Findings[0] != baseFinding {
+			t.Fatalf("recovered findings = %#v, want [%#v]", res.Findings, baseFinding)
+		}
+		if res.BugBank == nil || !res.BugBank.Assisted || len(res.BugBank.Entries) != 1 || res.BugBank.Entries[0] != goEntry {
+			t.Fatalf("recovered bug_bank = %#v, want Assisted=true with only [%#v]", res.BugBank, goEntry)
+		}
+		meta, ok := recovered.openInputMetadata(job.JobID)
+		if !ok || len(meta.Warnings) != 1 || meta.Warnings[0] != "preserved warning" || !meta.CitationsRun || meta.CitationsVerified != 1 {
+			t.Fatalf("recovered openInput metadata = %#v, ok=%v; want warnings and citations intact", meta, ok)
+		}
+	})
+
+	t.Run("keeps supported Markdown and Go entries intact", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "lifecycle.json")
+		job := testJob()
+		writeTestLifecycleSnapshot(t, path, persistedLifecycle{
+			SchemaVersion: lifecycleSchemaVersion,
+			Jobs: map[string]*reviewRecordDTO{
+				job.JobID: {
+					Job: job,
+					OpenInput: &openReviewJobMetadata{
+						BugBank: &BugBankMetadata{
+							Assisted: true,
+							Entries:  []BugBankInjectedEntry{mdEntry, goEntry},
+						},
+					},
+					Findings:    []ReviewFinding{baseFinding},
+					State:       StateCompleted,
+					Fingerprint: jobFingerprint(job),
+					Generation:  1,
+					AdmissionID: 1,
+					CreatedAt:   now,
+					UpdatedAt:   now,
+				},
+			},
+			Idempotency:    map[string]string{},
+			NextGeneration: 2,
+			NextAdmission:  2,
+		})
+
+		recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+		if err != nil {
+			t.Fatalf("load snapshot with Markdown+Go bug_bank entries failed: %v", err)
+		}
+		res, ok := recovered.Get(job.JobID)
+		if !ok || res.BugBank == nil || !res.BugBank.Assisted || len(res.BugBank.Entries) != 2 {
+			t.Fatalf("recovered bug_bank = %#v, ok=%v; want both Markdown and Go kept", res.BugBank, ok)
+		}
+		if res.BugBank.Entries[0] != mdEntry || res.BugBank.Entries[1] != goEntry {
+			t.Fatalf("recovered bug_bank entries = %#v, want [%#v %#v]", res.BugBank.Entries, mdEntry, goEntry)
+		}
+	})
+
+	t.Run("clears bug_bank when only unknown-language or invalid entries remain", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "lifecycle.json")
+		job := testJob()
+		verified := 1
+		dropped := 0
+		coverage := &openReviewCoverage{
+			ChunksTotal:       2,
+			ChunksReviewed:    2,
+			FilesTotal:        1,
+			FilesReviewed:     1,
+			Complete:          true,
+			CitationsVerified: &verified,
+			CitationsDropped:  &dropped,
+		}
+		badSimEntry := BugBankInjectedEntry{
+			ID:         "pb-go-bad-sim",
+			Class:      "bad-sim",
+			Language:   "Go",
+			Similarity: 1.5,
+		}
+		writeTestLifecycleSnapshot(t, path, persistedLifecycle{
+			SchemaVersion: lifecycleSchemaVersion,
+			Jobs: map[string]*reviewRecordDTO{
+				job.JobID: {
+					Job: job,
+					OpenInput: &openReviewJobMetadata{
+						Truncated:         true,
+						Warnings:          []string{"keep this warning"},
+						Coverage:          coverage,
+						CitationsRun:      true,
+						CitationsVerified: 1,
+						CitationsDropped:  0,
+						BugBank: &BugBankMetadata{
+							Assisted: true,
+							Entries:  []BugBankInjectedEntry{unknownEntry, badSimEntry},
+						},
+					},
+					Findings:    []ReviewFinding{baseFinding},
+					State:       StateCompleted,
+					Fingerprint: jobFingerprint(job),
+					Generation:  1,
+					AdmissionID: 1,
+					CreatedAt:   now,
+					UpdatedAt:   now,
+				},
+			},
+			Idempotency:    map[string]string{},
+			NextGeneration: 2,
+			NextAdmission:  2,
+		})
+
+		recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+		if err != nil {
+			t.Fatalf("load snapshot with only unknown-language bug_bank entries failed: %v", err)
+		}
+		res, ok := recovered.Get(job.JobID)
+		if !ok || res.Status != StateCompleted {
+			t.Fatalf("recovered result = %#v, ok=%v; want completed", res, ok)
+		}
+		if len(res.Findings) != 1 || res.Findings[0] != baseFinding {
+			t.Fatalf("recovered findings = %#v, want [%#v]", res.Findings, baseFinding)
+		}
+		if res.BugBank != nil {
+			t.Fatalf("recovered result bug_bank = %#v, want nil", res.BugBank)
+		}
+		meta, ok := recovered.openInputMetadata(job.JobID)
+		if !ok {
+			t.Fatal("recovered openInput metadata missing")
+		}
+		if meta.BugBank != nil {
+			t.Fatalf("recovered openInput bug_bank = %#v, want nil", meta.BugBank)
+		}
+		if !meta.Truncated || len(meta.Warnings) != 1 || meta.Warnings[0] != "keep this warning" || meta.Coverage == nil || meta.Coverage.ChunksTotal != 2 || !meta.CitationsRun || meta.CitationsVerified != 1 {
+			t.Fatalf("recovered openInput non-bug_bank metadata damaged: %#v", meta)
+		}
+	})
+
+	t.Run("caps excess valid entries on load while keeping validateBugBankMetadata strict", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "lifecycle.json")
+		job := testJob()
+		many := make([]BugBankInjectedEntry, bugbank.MaxInjectedEntries+2)
+		for i := range many {
+			many[i] = BugBankInjectedEntry{
+				ID:         fmt.Sprintf("pb-go-entry-%d", i),
+				Class:      fmt.Sprintf("class-%d", i),
+				Language:   "Go",
+				Similarity: 0.9 - float64(i)*0.05,
+			}
+		}
+		// validateBugBankMetadata itself must remain strict for freshly produced metadata.
+		if err := validateBugBankMetadata(&BugBankMetadata{Assisted: true, Entries: many}); err == nil {
+			t.Fatal("validateBugBankMetadata accepted entries exceeding MaxInjectedEntries")
+		}
+		if err := validateBugBankMetadata(&BugBankMetadata{Assisted: true, Entries: []BugBankInjectedEntry{unknownEntry}}); err == nil {
+			t.Fatal("validateBugBankMetadata accepted unknown language Cobol")
+		}
+
+		writeTestLifecycleSnapshot(t, path, persistedLifecycle{
+			SchemaVersion: lifecycleSchemaVersion,
+			Jobs: map[string]*reviewRecordDTO{
+				job.JobID: {
+					Job: job,
+					OpenInput: &openReviewJobMetadata{
+						BugBank: &BugBankMetadata{
+							Assisted: true,
+							Entries:  many,
+						},
+					},
+					State:       StateCompleted,
+					Fingerprint: jobFingerprint(job),
+					Generation:  1,
+					AdmissionID: 1,
+					CreatedAt:   now,
+					UpdatedAt:   now,
+				},
+			},
+			Idempotency:    map[string]string{},
+			NextGeneration: 2,
+			NextAdmission:  2,
+		})
+
+		recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+		if err != nil {
+			t.Fatalf("load snapshot with excess valid bug_bank entries failed: %v", err)
+		}
+		res, ok := recovered.Get(job.JobID)
+		if !ok || res.BugBank == nil || !res.BugBank.Assisted || len(res.BugBank.Entries) != bugbank.MaxInjectedEntries {
+			t.Fatalf("recovered bug_bank = %#v, ok=%v; want Assisted with %d entries", res.BugBank, ok, bugbank.MaxInjectedEntries)
+		}
+	})
+
+	t.Run("keeps strict validation for non-bug_bank metadata", func(t *testing.T) {
+		for _, tc := range []struct {
+			name      string
+			openInput *openReviewJobMetadata
+		}{
+			{
+				name: "negative citations",
+				openInput: &openReviewJobMetadata{
+					CitationsDropped: -1,
+					BugBank:          &BugBankMetadata{Assisted: true, Entries: []BugBankInjectedEntry{unknownEntry}},
+				},
+			},
+			{
+				name: "invalid coverage",
+				openInput: &openReviewJobMetadata{
+					Coverage: &openReviewCoverage{ChunksTotal: 1, ChunksReviewed: 2},
+					BugBank:  &BugBankMetadata{Assisted: true, Entries: []BugBankInjectedEntry{unknownEntry}},
+				},
+			},
+			{
+				name: "too many warnings",
+				openInput: &openReviewJobMetadata{
+					Warnings: make([]string, maxOpenInputWarnings+1),
+					BugBank:  &BugBankMetadata{Assisted: true, Entries: []BugBankInjectedEntry{unknownEntry}},
+				},
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				path := filepath.Join(t.TempDir(), "lifecycle.json")
+				job := testJob()
+				writeTestLifecycleSnapshot(t, path, persistedLifecycle{
+					SchemaVersion: lifecycleSchemaVersion,
+					Jobs: map[string]*reviewRecordDTO{
+						job.JobID: {
+							Job:         job,
+							OpenInput:   tc.openInput,
+							State:       StateCompleted,
+							Fingerprint: jobFingerprint(job),
+							Generation:  1,
+							AdmissionID: 1,
+							CreatedAt:   now,
+							UpdatedAt:   now,
+						},
+					},
+					Idempotency:    map[string]string{},
+					NextGeneration: 2,
+					NextAdmission:  2,
+				})
+				if _, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }}); err == nil {
+					t.Fatalf("expected snapshot load to fail for %s", tc.name)
+				}
+			})
+		}
+	})
 }
