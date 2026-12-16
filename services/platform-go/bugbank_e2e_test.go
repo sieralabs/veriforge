@@ -1282,3 +1282,124 @@ func TestBugBankRetrieverEnvDedupeOverrideForbiddenDirAndSeedErrorFallback(t *te
 		t.Fatalf("expected dir-only fallback with 1 entry when seed fails, got %v", rSeedErrWithDir)
 	}
 }
+
+func TestBugBankRetrieverSeedSurvivesHotReloadRefresh(t *testing.T) {
+	prodDir := filepath.Join(t.TempDir(), "production")
+	if err := os.MkdirAll(prodDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VERIFORGE_BUGBANK_ENABLED", "true")
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", prodDir)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newReviewWorkerFromEnv(o)
+	if w.bugBank == nil || w.bugBank.EntryCount() != 2 {
+		t.Fatalf("initial retriever = %v, want non-nil with 2 embedded seed entries", w.bugBank)
+	}
+
+	mdJob := ReviewJob{
+		JobID:      "job-seed-survives-reload-md",
+		Repository: "sieralabs/veriforge",
+		CommitSHA:  "aaaaaaa654321",
+		Mode:       "review",
+		Files:      []string{"docs/configuration.md"},
+		Contents: ReviewContents{{
+			Path: "docs/configuration.md",
+			Content: `Webhooks need both settings and ingress:
+add ` + "`VERIFORGE_GITHUB_WEBHOOK_SECRET`" + `,
+` + "`VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`" + `, and
+` + "`VERIFORGE_GITHUB_WEBHOOK_TENANT`" + ` to the platform environment in the
+Compose override (setting them in ` + "`staging.env`" + ` alone does not pass them
+into the container), and place a TLS reverse proxy on a network that also
+reaches the platform on port 8080, route ` + "`POST /v1/webhooks/github`" + ` to it,
+and publish only the proxy — the platform publishes no port and sits on
+internal networks.`,
+		}},
+	}
+
+	// 1. Before any disk promotion, embedded Markdown seed entries match without reloading.
+	_, metaBefore := w.attachBugBankHints(mdJob)
+	if metaBefore == nil || !metaBefore.Assisted || len(metaBefore.Entries) != 2 {
+		t.Fatalf("before-reload Markdown meta = %+v, want Assisted with 2 seed entries", metaBefore)
+	}
+	if w.bugBankReloadCount != 0 {
+		t.Fatalf("bugBankReloadCount before promotion = %d, want 0", w.bugBankReloadCount)
+	}
+
+	// 2. Promote an unrelated Go entry to trigger a hot-reload refresh.
+	goEntry, goJob := makeTestOnlyRefreshEntry()
+	created, err := bugbank.WriteProductionEntry(prodDir, goEntry)
+	if err != nil || !created {
+		t.Fatalf("WriteProductionEntry(goEntry) = (%v, %v), want (true, nil)", created, err)
+	}
+	_, metaGo := w.attachBugBankHints(goJob)
+	if metaGo == nil || !metaGo.Assisted || len(metaGo.Entries) != 1 || metaGo.Entries[0].ID != goEntry.ID {
+		t.Fatalf("post-reload Go meta = %+v, want Assisted with [%s]", metaGo, goEntry.ID)
+	}
+	if w.bugBankReloadCount != 1 {
+		t.Fatalf("bugBankReloadCount after Go promotion = %d, want 1", w.bugBankReloadCount)
+	}
+	if got := w.bugBank.EntryCount(); got != 3 {
+		t.Fatalf("post-reload EntryCount() = %d, want 3 (1 promoted Go + 2 embedded Markdown seeds)", got)
+	}
+
+	// 3. After hot-reload, matching Markdown job still retrieves both embedded seed hints without another reload.
+	jobMD, metaAfter := w.attachBugBankHints(mdJob)
+	if metaAfter == nil || !metaAfter.Assisted || len(metaAfter.Entries) != 2 {
+		t.Fatalf("post-reload Markdown meta = %+v, want Assisted with 2 seed entries", metaAfter)
+	}
+	if len(jobMD.BugBankHints) != 2 {
+		t.Fatalf("post-reload Markdown hints = %d, want 2", len(jobMD.BugBankHints))
+	}
+	gotIDs := make(map[string]bool, len(metaAfter.Entries))
+	for _, e := range metaAfter.Entries {
+		gotIDs[e.ID] = true
+	}
+	for _, wantID := range []string{"pb-md-webhook-tenant-identity", "pb-md-tls-proxy-external-network"} {
+		if !gotIDs[wantID] {
+			t.Fatalf("post-reload Markdown entries missing embedded seed %q: %+v", wantID, metaAfter.Entries)
+		}
+	}
+	if w.bugBankReloadCount != 1 {
+		t.Fatalf("bugBankReloadCount after unchanged Markdown check = %d, want 1", w.bugBankReloadCount)
+	}
+
+	// 4. Promoting an on-disk override for one seed ID reloads cleanly and overrides that seed while keeping the other seed.
+	override := bugbank.Entry{
+		Version:      bugbank.EntryVersion,
+		ID:           "pb-md-webhook-tenant-identity",
+		Bank:         bugbank.BankProduction,
+		Language:     "Markdown",
+		Class:        "hot-reload-override-webhook-identity",
+		Trigger:      "Operator custom webhook docs listing secret allowlist tenant",
+		GuardMissing: "Operator custom identity guard for webhook tenant",
+		Example:      "Operator custom VERIFORGE_GITHUB_WEBHOOK_SECRET ALLOWED_REPOSITORIES WEBHOOK_TENANT",
+		Trap:         "Skip when operator override guard is documented",
+	}
+	created, err = bugbank.WriteProductionEntry(prodDir, override)
+	if err != nil || !created {
+		t.Fatalf("WriteProductionEntry(override) = (%v, %v), want (true, nil)", created, err)
+	}
+	overrideJob := ReviewJob{
+		JobID:      "job-seed-override-reload-md",
+		Repository: "sieralabs/veriforge",
+		CommitSHA:  "bbbbbbb654321",
+		Mode:       "review",
+		Files:      []string{"docs/configuration.md"},
+		Contents: ReviewContents{{
+			Path:    "docs/configuration.md",
+			Content: "Operator custom webhook docs: VERIFORGE_GITHUB_WEBHOOK_SECRET ALLOWED_REPOSITORIES WEBHOOK_TENANT",
+		}},
+	}
+	_, metaOverride := w.attachBugBankHints(overrideJob)
+	if w.bugBankReloadCount != 2 {
+		t.Fatalf("bugBankReloadCount after override promotion = %d, want 2", w.bugBankReloadCount)
+	}
+	if got := w.bugBank.EntryCount(); got != 3 {
+		t.Fatalf("post-override EntryCount() = %d, want 3 (1 Go + 1 Markdown override + 1 remaining Markdown seed)", got)
+	}
+	if metaOverride == nil || !metaOverride.Assisted || len(metaOverride.Entries) == 0 ||
+		metaOverride.Entries[0].ID != override.ID || metaOverride.Entries[0].Class != override.Class {
+		t.Fatalf("post-override meta = %+v, want top entry %q (%q)", metaOverride, override.ID, override.Class)
+	}
+}
