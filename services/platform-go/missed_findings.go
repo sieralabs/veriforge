@@ -25,6 +25,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 	"github.com/sieralabs/veriforge/services/platform-go/eval"
 )
 
@@ -97,6 +98,8 @@ type missedItem struct {
 	ExportedEntryID   string               `json:"exported_entry_id,omitempty"`
 	ExportEligible    bool                 `json:"export_eligible"`
 	ExportReason      string               `json:"export_reason,omitempty"`
+	ProductionEntryID string               `json:"production_entry_id,omitempty"`
+	ProductionReason  string               `json:"production_reason,omitempty"`
 	AdjudicatedBy     string               `json:"adjudicated_by,omitempty"`
 	AdjudicatedAt     *time.Time           `json:"adjudicated_at,omitempty"`
 	AdjudicatedSeq    uint64               `json:"adjudicated_seq,omitempty"`
@@ -2439,12 +2442,13 @@ func missedAdjudicationKey(itemID, revision string) string {
 }
 
 type missedService struct {
-	recorder   *openReviewRecorder
-	store      *missedStore
-	evalStore  *eval.Store
-	authorizer *Authorizer
-	maxEntries int
-	clock      func() time.Time
+	recorder          *openReviewRecorder
+	store             *missedStore
+	evalStore         *eval.Store
+	authorizer        *Authorizer
+	maxEntries        int
+	clock             func() time.Time
+	productionBankDir string
 	// writeMu, when set, is the eval recorder's write lock. Holding it during
 	// export capacity checks and entry creation keeps the dataset cap
 	// enforceable across the webhook and export writers.
@@ -2453,13 +2457,14 @@ type missedService struct {
 
 func newMissedService(recorder *openReviewRecorder, authorizer *Authorizer, evalStore *eval.Store, writeMu *sync.Mutex) *missedService {
 	return &missedService{
-		recorder:   recorder,
-		store:      newMissedStoreFromEnv(),
-		evalStore:  evalStore,
-		authorizer: authorizer,
-		maxEntries: datasetMaxEntriesFromEnv(os.Getenv),
-		clock:      func() time.Time { return time.Now().UTC() },
-		writeMu:    writeMu,
+		recorder:          recorder,
+		store:             newMissedStoreFromEnv(),
+		evalStore:         evalStore,
+		authorizer:        authorizer,
+		maxEntries:        datasetMaxEntriesFromEnv(os.Getenv),
+		clock:             func() time.Time { return time.Now().UTC() },
+		productionBankDir: bugbank.ProductionDirFromEnv(os.Getenv),
+		writeMu:           writeMu,
 	}
 }
 
@@ -2799,50 +2804,58 @@ func setMissedNoStore(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 }
 
+func (s *missedService) resolveAuthorizedComparison(w http.ResponseWriter, r *http.Request) (missedComparison, bool) {
+	setMissedNoStore(w)
+	if s == nil || s.recorder == nil || s.store == nil || s.authorizer == nil {
+		writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+		return missedComparison{}, false
+	}
+	jobID := strings.TrimSpace(r.URL.Query().Get("job_id"))
+	if jobID == "" {
+		repository := strings.TrimSpace(r.URL.Query().Get("repository"))
+		prText := strings.TrimSpace(r.URL.Query().Get("pull_request"))
+		prNumber, err := strconv.Atoi(prText)
+		if repository == "" || err != nil || prNumber < 1 {
+			writeError(w, http.StatusBadRequest, "invalid_missed_request", "job_id or repository and pull_request are required")
+			return missedComparison{}, false
+		}
+		// Authenticate before scanning recordings so unauthenticated
+		// lookups cannot force repeated recording reads.
+		principal, _, authed := s.authenticateTenant(r)
+		if !authed || !s.authorizer.Authorize(principal, "review_read", openReviewTenant, repository) {
+			writeDenied(w)
+			return missedComparison{}, false
+		}
+		resolved, ok, limited, lookupErr := s.jobForPullRequest(repository, prNumber)
+		if lookupErr != nil {
+			log.Printf("veriforge platform: could not scan missed recordings for %s: %s", sanitizeForLog(repository), sanitizeForLog(lookupErr.Error()))
+			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
+			return missedComparison{}, false
+		}
+		if !ok {
+			if limited {
+				writeError(w, http.StatusConflict, "missed_search_limited", "pull request recording search exceeded its read bound; retry with job_id")
+				return missedComparison{}, false
+			}
+			writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
+			return missedComparison{}, false
+		}
+		jobID = resolved
+	}
+	if !openRecordingJobPattern.MatchString(jobID) {
+		writeError(w, http.StatusBadRequest, "invalid_missed_request", "job_id is invalid")
+		return missedComparison{}, false
+	}
+	comparison, _, _, ok := s.loadAuthorized(w, r, "review_read", jobID)
+	if !ok {
+		return missedComparison{}, false
+	}
+	return comparison, true
+}
+
 func (s *missedService) listHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		setMissedNoStore(w)
-		if s == nil || s.recorder == nil || s.store == nil || s.authorizer == nil {
-			writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-			return
-		}
-		jobID := strings.TrimSpace(r.URL.Query().Get("job_id"))
-		if jobID == "" {
-			repository := strings.TrimSpace(r.URL.Query().Get("repository"))
-			prText := strings.TrimSpace(r.URL.Query().Get("pull_request"))
-			prNumber, err := strconv.Atoi(prText)
-			if repository == "" || err != nil || prNumber < 1 {
-				writeError(w, http.StatusBadRequest, "invalid_missed_request", "job_id or repository and pull_request are required")
-				return
-			}
-			// Authenticate before scanning recordings so unauthenticated
-			// lookups cannot force repeated recording reads.
-			principal, _, authed := s.authenticateTenant(r)
-			if !authed || !s.authorizer.Authorize(principal, "review_read", openReviewTenant, repository) {
-				writeDenied(w)
-				return
-			}
-			resolved, ok, limited, lookupErr := s.jobForPullRequest(repository, prNumber)
-			if lookupErr != nil {
-				log.Printf("veriforge platform: could not scan missed recordings for %s: %s", sanitizeForLog(repository), sanitizeForLog(lookupErr.Error()))
-				writeError(w, http.StatusServiceUnavailable, "missed_unavailable", "missed findings are unavailable")
-				return
-			}
-			if !ok {
-				if limited {
-					writeError(w, http.StatusConflict, "missed_search_limited", "pull request recording search exceeded its read bound; retry with job_id")
-					return
-				}
-				writeError(w, http.StatusNotFound, "recording_not_found", "recording not found")
-				return
-			}
-			jobID = resolved
-		}
-		if !openRecordingJobPattern.MatchString(jobID) {
-			writeError(w, http.StatusBadRequest, "invalid_missed_request", "job_id is invalid")
-			return
-		}
-		comparison, _, _, ok := s.loadAuthorized(w, r, "review_read", jobID)
+		comparison, ok := s.resolveAuthorizedComparison(w, r)
 		if !ok {
 			return
 		}
@@ -2986,6 +2999,12 @@ func (s *missedService) adjudicateHandler() http.HandlerFunc {
 			durable = s.exportDurable()
 		}
 		item.ExportedEntryID = s.visibleExportedEntryID(updated.ExportedEntryID, durable, exists, updated.ExportCompleted, confirmed)
+		if req.Status == missedStatusConfirmed {
+			item.ProductionEntryID, item.ProductionReason = s.promoteConfirmedItem(record, item, principal.ID, updated.UpdatedAt)
+		}
+		// Withdrawing confirmation (candidate/false_positive) intentionally
+		// does not delete any previously promoted production bug-bank entry:
+		// production bank entries represent adjudicated defect-pattern knowledge.
 		setMissedNoStore(w)
 		writeJSON(w, http.StatusOK, item)
 	}

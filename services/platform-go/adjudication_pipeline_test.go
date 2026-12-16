@@ -1,0 +1,689 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
+)
+
+var testProductionIDPattern = regexp.MustCompile(`^pb-[a-z0-9-]+$`)
+
+func TestAdjudicationPipelineCompressionDeterministicAndTokenCapped(t *testing.T) {
+	headSHA := strings.Repeat("a", 40)
+	prNum := 84
+	adjudicatedAt := time.Date(2026, 12, 16, 5, 10, 0, 0, time.UTC)
+
+	record := openReviewRecording{
+		Version:     openRecordingVersion,
+		JobID:       "open-0123456789abcdef01234567",
+		Status:      StateCompleted,
+		Repository:  "org/repo",
+		PullRequest: &prNum,
+		CommitSHA:   headSHA,
+		Mode:        "review",
+		ModelStatus: "reviewed",
+	}
+
+	t.Run("known pattern and deterministic ID", func(t *testing.T) {
+		raw := openComparatorComment{
+			ID:        901,
+			Author:    codeRabbitAuthor,
+			Path:      "services/api/files.go",
+			Line:      42,
+			Side:      "RIGHT",
+			Body:      "Path traversal vulnerability when joining user input directly into filepath.Join.\nValidate containment with filepath.Rel before opening the target file.",
+			CommitSHA: headSHA,
+		}
+		item := missedItem{
+			ID:             missedCodeRabbitItemID(raw),
+			Classification: missedCodeRabbitOnly,
+			Status:         missedStatusConfirmed,
+			Repository:     record.Repository,
+			PullRequest:    record.PullRequest,
+			File:           raw.Path,
+			Line:           raw.Line,
+			Summary:        missedSummary(raw.Body),
+		}
+
+		e1, err := buildProductionBankEntry(record, item, raw, "reviewer-1", adjudicatedAt)
+		if err != nil {
+			t.Fatalf("buildProductionBankEntry failed: %v", err)
+		}
+		e2, err := buildProductionBankEntry(record, item, raw, "reviewer-1", adjudicatedAt)
+		if err != nil {
+			t.Fatalf("second buildProductionBankEntry failed: %v", err)
+		}
+		if e1.ID != e2.ID {
+			t.Fatalf("ID not deterministic: %q vs %q", e1.ID, e2.ID)
+		}
+		if !testProductionIDPattern.MatchString(e1.ID) {
+			t.Fatalf("ID %q does not match ^pb-[a-z0-9-]+$", e1.ID)
+		}
+		if e1.Bank != bugbank.BankProduction {
+			t.Fatalf("Bank = %q, want %q", e1.Bank, bugbank.BankProduction)
+		}
+		if e1.Language != "Go" {
+			t.Fatalf("Language = %q, want Go", e1.Language)
+		}
+		if e1.Class != "path-traversal" {
+			t.Fatalf("Class = %q, want path-traversal", e1.Class)
+		}
+		if err := e1.Validate(); err != nil {
+			t.Fatalf("Validate failed: %v", err)
+		}
+		tokens := bugbank.EstimateTokens(e1.ToPromptHint().FormatCompressed())
+		if tokens > bugbank.MaxEntryPromptTokens {
+			t.Fatalf("tokens = %d > %d", tokens, bugbank.MaxEntryPromptTokens)
+		}
+		if e1.Provenance == nil || e1.Provenance.Source != productionAdjudicationSource ||
+			e1.Provenance.Repository != "org/repo" || e1.Provenance.CommitSHA != headSHA ||
+			e1.Provenance.PRNumber == nil || *e1.Provenance.PRNumber != prNum ||
+			e1.Provenance.AdjudicatedBy != "reviewer-1" || e1.Provenance.AdjudicatedAt == nil ||
+			!e1.Provenance.AdjudicatedAt.Equal(adjudicatedAt) || e1.Provenance.HeldOut {
+			t.Fatalf("unexpected provenance: %#v", e1.Provenance)
+		}
+		promptText := e1.ToPromptHint().FormatCompressed()
+		for _, offline := range []string{"org/repo", headSHA, "reviewer-1", productionAdjudicationSource, e1.ID} {
+			if strings.Contains(promptText, offline) {
+				t.Fatalf("offline provenance %q leaked into prompt hint:\n%s", offline, promptText)
+			}
+		}
+	})
+
+	t.Run("long verbose comment with markup and control separators fits 110-token cap", func(t *testing.T) {
+		longBody := "<!-- coderabbit-ai-generated:v1 -->\n" +
+			"<picture><img src=\"https://example.com/badge.svg\"></picture>\n" +
+			"[View details](https://example.com/run/99)\n\n" +
+			strings.Repeat("Concurrent map read and write without synchronization across worker goroutines causes fatal runtime panic ", 12) +
+			"\x1c\x1d\x1e\x1f\n" +
+			strings.Repeat("Additional detailed explanation describing lock ordering and shared state mutation across requests ", 10)
+		longPath := "services/platform/internal/very/deeply/nested/module/subpackage/extra/directory/handler_state_machine.ts"
+		raw := openComparatorComment{
+			ID:        902,
+			Author:    codeRabbitAuthor,
+			Path:      longPath,
+			Line:      215,
+			Side:      "RIGHT",
+			Body:      longBody,
+			CommitSHA: headSHA,
+		}
+		item := missedItem{
+			ID:             missedCodeRabbitItemID(raw),
+			Classification: missedCodeRabbitOnly,
+			Status:         missedStatusConfirmed,
+			Repository:     record.Repository,
+			PullRequest:    record.PullRequest,
+			File:           raw.Path,
+			Line:           raw.Line,
+			Summary:        missedSummary(raw.Body),
+		}
+
+		entry, err := buildProductionBankEntry(record, item, raw, "reviewer-2", adjudicatedAt)
+		if err != nil {
+			t.Fatalf("buildProductionBankEntry verbose failed: %v", err)
+		}
+		if entry.Language != "TypeScript" {
+			t.Fatalf("Language = %q, want TypeScript", entry.Language)
+		}
+		if err := entry.Validate(); err != nil {
+			t.Fatalf("Validate failed on verbose entry: %v", err)
+		}
+		tokens := bugbank.EstimateTokens(entry.ToPromptHint().FormatCompressed())
+		if tokens > bugbank.MaxEntryPromptTokens {
+			t.Fatalf("verbose entry tokens = %d > %d:\n%s", tokens, bugbank.MaxEntryPromptTokens, entry.ToPromptHint().FormatCompressed())
+		}
+	})
+
+	t.Run("adversarial single huge token fits 110-token cap", func(t *testing.T) {
+		hugeToken := strings.Repeat("x", 400)
+		raw := openComparatorComment{
+			ID:        903,
+			Author:    codeRabbitAuthor,
+			Path:      "main.py",
+			Line:      7,
+			Side:      "RIGHT",
+			Body:      hugeToken,
+			CommitSHA: headSHA,
+		}
+		item := missedItem{
+			ID:             missedCodeRabbitItemID(raw),
+			Classification: missedCodeRabbitOnly,
+			Status:         missedStatusConfirmed,
+			Repository:     record.Repository,
+			PullRequest:    record.PullRequest,
+			File:           raw.Path,
+			Line:           raw.Line,
+			Summary:        hugeToken,
+		}
+		entry, err := buildProductionBankEntry(record, item, raw, "reviewer-2", adjudicatedAt)
+		if err != nil {
+			t.Fatalf("buildProductionBankEntry huge token failed: %v", err)
+		}
+		if err := entry.Validate(); err != nil {
+			t.Fatalf("Validate failed on huge token entry: %v", err)
+		}
+		if strings.HasSuffix(entry.GuardMissing, ":") || strings.HasSuffix(entry.Example, ":") {
+			t.Fatalf("huge token collapsed field to trailing colon: guard=%q example=%q", entry.GuardMissing, entry.Example)
+		}
+	})
+
+	t.Run("enforceProductionTokenBudget rune-trimming fallback and location cap", func(t *testing.T) {
+		entry := bugbank.Entry{
+			Version:      bugbank.EntryVersion,
+			ID:           "pb-0123456789abcdef",
+			Bank:         bugbank.BankProduction,
+			Language:     "Go",
+			Class:        strings.Repeat("a", 120),
+			Trigger:      strings.Repeat("b", 200),
+			GuardMissing: strings.Repeat("c", 200),
+			Example:      strings.Repeat("d", 200),
+			Trap:         productionGenericTrap,
+		}
+		enforceProductionTokenBudget(&entry)
+		if err := entry.Validate(); err != nil {
+			t.Fatalf("Validate failed after rune-trimming fallback: %v", err)
+		}
+		if tokens := bugbank.EstimateTokens(entry.ToPromptHint().FormatCompressed()); tokens > bugbank.MaxEntryPromptTokens {
+			t.Fatalf("tokens = %d > %d", tokens, bugbank.MaxEntryPromptTokens)
+		}
+		longBareName := strings.Repeat("z", 100) + ".go"
+		if loc := formatProductionLocation(longBareName, 42); len([]rune(loc)) > maxProductionLocationRunes {
+			t.Fatalf("formatProductionLocation length = %d > %d: %q", len([]rune(loc)), maxProductionLocationRunes, loc)
+		}
+	})
+
+	t.Run("refuses held-out PRs 51-53 and unsupported languages", func(t *testing.T) {
+		for _, heldOutPR := range []int{51, 52, 53} {
+			prVal := heldOutPR
+			rec := record
+			rec.PullRequest = &prVal
+			raw := openComparatorComment{ID: 904, Author: codeRabbitAuthor, Path: "main.go", Line: 10, Body: "Unchecked error returned by Close", CommitSHA: headSHA}
+			item := missedItem{ID: missedCodeRabbitItemID(raw), Classification: missedCodeRabbitOnly, Status: missedStatusConfirmed, PullRequest: &prVal, File: "main.go", Line: 10, Summary: "Unchecked error returned by Close"}
+			if _, err := buildProductionBankEntry(rec, item, raw, "reviewer-1", adjudicatedAt); err == nil {
+				t.Fatalf("PR #%d should have been refused", heldOutPR)
+			}
+		}
+
+		rawMD := openComparatorComment{ID: 905, Author: codeRabbitAuthor, Path: "README.md", Line: 5, Body: "Typo in installation notes", CommitSHA: headSHA}
+		itemMD := missedItem{ID: missedCodeRabbitItemID(rawMD), Classification: missedCodeRabbitOnly, Status: missedStatusConfirmed, PullRequest: &prNum, File: "README.md", Line: 5, Summary: "Typo in installation notes"}
+		if _, err := buildProductionBankEntry(record, itemMD, rawMD, "reviewer-1", adjudicatedAt); err == nil {
+			t.Fatalf("unsupported language README.md should have been refused")
+		}
+	})
+}
+
+func TestAdjudicationPipelineAutoPromoteIdempotentAndNonConfirmed(t *testing.T) {
+	datasetDir := t.TempDir()
+	prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", "")
+	do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+	jobID := "open-111122223333444455556666"
+	headSHA := strings.Repeat("b", 40)
+	record := missedExportTestRecord(jobID, headSHA, 501)
+	record.ComparatorComments = append(record.ComparatorComments, openComparatorComment{
+		ID:        502,
+		Author:    codeRabbitAuthor,
+		Path:      "main.go",
+		Line:      20,
+		Side:      "RIGHT",
+		Body:      "Unchecked error from Close call on writable file handle",
+		CommitSHA: headSHA,
+		CreatedAt: time.Now().UTC(),
+	})
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	revision := missedRecordingRevision(record)
+
+	// 1. Confirm item 501 -> auto-promotes to production bank.
+	bodyConfirm := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, revision)
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-501/adjudicate", "owner-token", openReviewTenant, bodyConfirm)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("confirm 501 = %d: %s", rec.Code, rec.Body.String())
+	}
+	var item1 missedItem
+	if err := json.Unmarshal(rec.Body.Bytes(), &item1); err != nil {
+		t.Fatal(err)
+	}
+	if item1.Status != missedStatusConfirmed {
+		t.Fatalf("status = %q, want confirmed", item1.Status)
+	}
+	if !testProductionIDPattern.MatchString(item1.ProductionEntryID) {
+		t.Fatalf("production_entry_id = %q, want ^pb-[a-z0-9-]+$", item1.ProductionEntryID)
+	}
+	if item1.ProductionReason != "" {
+		t.Fatalf("production_reason = %q, want empty", item1.ProductionReason)
+	}
+
+	entryFile := filepath.Join(prodDir, item1.ProductionEntryID+".json")
+	info, err := os.Lstat(entryFile)
+	if err != nil {
+		t.Fatalf("production entry file missing at %s: %v", entryFile, err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("entry file mode = %o, want 0600", info.Mode().Perm())
+	}
+	loaded, skips, err := bugbank.LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	if len(skips) != 0 || len(loaded) != 1 || loaded[0].ID != item1.ProductionEntryID {
+		t.Fatalf("LoadProductionDir got %d entries, %d skips; want 1 (%q)", len(loaded), len(skips), item1.ProductionEntryID)
+	}
+	if loaded[0].Provenance == nil || loaded[0].Provenance.Source != productionAdjudicationSource || loaded[0].Provenance.AdjudicatedBy != "owner-1" {
+		t.Fatalf("unexpected loaded provenance: %#v", loaded[0].Provenance)
+	}
+	firstBytes, err := os.ReadFile(entryFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Re-confirm item 501 after a clock tick -> idempotent, same ID, no duplicate.
+	time.Sleep(5 * time.Millisecond)
+	rec2 := do(http.MethodPost, "/v1/missed-findings/coderabbit-501/adjudicate", "owner-token", openReviewTenant, bodyConfirm)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("re-confirm 501 = %d: %s", rec2.Code, rec2.Body.String())
+	}
+	var item1Again missedItem
+	if err := json.Unmarshal(rec2.Body.Bytes(), &item1Again); err != nil {
+		t.Fatal(err)
+	}
+	if item1Again.ProductionEntryID != item1.ProductionEntryID || item1Again.ProductionReason != "" {
+		t.Fatalf("re-confirm got id=%q reason=%q, want id=%q empty reason", item1Again.ProductionEntryID, item1Again.ProductionReason, item1.ProductionEntryID)
+	}
+	loaded, _, err = bugbank.LoadProductionDir(prodDir)
+	if err != nil || len(loaded) != 1 {
+		t.Fatalf("re-confirm expected 1 entry in prodDir, got %d (err=%v)", len(loaded), err)
+	}
+	afterReconfirmBytes, err := os.ReadFile(entryFile)
+	if err != nil || string(afterReconfirmBytes) != string(firstBytes) {
+		t.Fatalf("re-confirm modified existing entry on disk")
+	}
+
+	// 3. Adjudicate item 502 as false_positive -> does NOT promote.
+	bodyFP := fmt.Sprintf(`{"job_id":%q,"status":"false_positive","recording_revision":%q}`, jobID, revision)
+	recFP := do(http.MethodPost, "/v1/missed-findings/coderabbit-502/adjudicate", "owner-token", openReviewTenant, bodyFP)
+	if recFP.Code != http.StatusOK {
+		t.Fatalf("false_positive 502 = %d: %s", recFP.Code, recFP.Body.String())
+	}
+	var item2 missedItem
+	if err := json.Unmarshal(recFP.Body.Bytes(), &item2); err != nil {
+		t.Fatal(err)
+	}
+	if item2.ProductionEntryID != "" || item2.ProductionReason != "" {
+		t.Fatalf("false_positive should not promote: id=%q reason=%q", item2.ProductionEntryID, item2.ProductionReason)
+	}
+	loaded, _, err = bugbank.LoadProductionDir(prodDir)
+	if err != nil || len(loaded) != 1 {
+		t.Fatalf("false_positive should leave 1 entry, got %d (err=%v)", len(loaded), err)
+	}
+
+	// 4. Withdrawing confirmation on item 501 does NOT delete production entry.
+	bodyWithdraw := fmt.Sprintf(`{"job_id":%q,"status":"candidate","recording_revision":%q}`, jobID, revision)
+	recW := do(http.MethodPost, "/v1/missed-findings/coderabbit-501/adjudicate", "owner-token", openReviewTenant, bodyWithdraw)
+	if recW.Code != http.StatusOK {
+		t.Fatalf("withdraw 501 = %d: %s", recW.Code, recW.Body.String())
+	}
+	var withdrawn missedItem
+	if err := json.Unmarshal(recW.Body.Bytes(), &withdrawn); err != nil {
+		t.Fatal(err)
+	}
+	if withdrawn.ProductionEntryID != "" || withdrawn.ProductionReason != "" {
+		t.Fatalf("withdraw should not report promotion: id=%q reason=%q", withdrawn.ProductionEntryID, withdrawn.ProductionReason)
+	}
+	if _, statErr := os.Stat(entryFile); statErr != nil {
+		t.Fatalf("withdrawing confirmation deleted production entry: %v", statErr)
+	}
+}
+
+func TestAdjudicationPipelineConfirmedIneligibleDoesNotFailAdjudication(t *testing.T) {
+	headSHA := strings.Repeat("c", 40)
+
+	t.Run("unsupported language adjudicates OK with production_reason", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+		t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", "")
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-222233334444555566667777"
+		record := missedExportTestRecord(jobID, headSHA, 601)
+		record.Contents = []ReviewContentItem{{Path: "README.md", Content: "line 1\nline 2\nline 3\n"}}
+		record.ComparatorComments = []openComparatorComment{{
+			ID: 601, Author: codeRabbitAuthor, Path: "README.md", Line: 2, Side: "RIGHT",
+			Body: "Missing link target in documentation", CommitSHA: headSHA, CreatedAt: time.Now().UTC(),
+		}}
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-601/adjudicate", "owner-token", openReviewTenant, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("adjudicate unsupported lang = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.Status != missedStatusConfirmed {
+			t.Fatalf("status = %q, want confirmed", item.Status)
+		}
+		if item.ProductionEntryID != "" {
+			t.Fatalf("expected no production_entry_id, got %q", item.ProductionEntryID)
+		}
+		if item.ProductionReason == "" {
+			t.Fatalf("expected non-empty production_reason for unsupported language")
+		}
+		entries, _, err := bugbank.LoadProductionDir(prodDir)
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("expected 0 entries, got %d (err=%v)", len(entries), err)
+		}
+	})
+
+	t.Run("held-out PR 51 adjudicates OK with production_reason and no entry", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+		t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", "")
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-333344445555666677778888"
+		record := missedExportTestRecord(jobID, headSHA, 602)
+		pr51 := 51
+		record.PullRequest = &pr51
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-602/adjudicate", "owner-token", openReviewTenant, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("adjudicate PR 51 = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.Status != missedStatusConfirmed {
+			t.Fatalf("status = %q, want confirmed", item.Status)
+		}
+		if item.ProductionEntryID != "" {
+			t.Fatalf("PR 51 promoted unexpectedly: %q", item.ProductionEntryID)
+		}
+		if !strings.Contains(strings.ToLower(item.ProductionReason), "held-out") {
+			t.Fatalf("production_reason = %q, want mention of held-out", item.ProductionReason)
+		}
+		entries, _, err := bugbank.LoadProductionDir(prodDir)
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("expected 0 entries for PR 51, got %d (err=%v)", len(entries), err)
+		}
+	})
+
+	t.Run("stale head export block reason does not fail adjudication", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+		t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", "")
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-444455556666777788889990"
+		record := missedExportTestRecord(jobID, headSHA, 604)
+		record.ComparatorComments[0].CommitSHA = strings.Repeat("9", 40)
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-604/adjudicate", "owner-token", openReviewTenant, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("adjudicate stale head = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.Status != missedStatusConfirmed || item.ProductionEntryID != "" || item.ProductionReason == "" {
+			t.Fatalf("unexpected stale head result: status=%q id=%q reason=%q", item.Status, item.ProductionEntryID, item.ProductionReason)
+		}
+		entries, _, err := bugbank.LoadProductionDir(prodDir)
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("expected 0 entries for stale head, got %d (err=%v)", len(entries), err)
+		}
+	})
+
+	t.Run("existing conflicting entry on disk is untouched and does not fail adjudication", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+		t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", "")
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-444455556666777788889991"
+		record := missedExportTestRecord(jobID, headSHA, 605)
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		entryID := productionEntryID(record, record.ComparatorComments[0])
+		conflicting := bugbank.Entry{
+			Version:      bugbank.EntryVersion,
+			ID:           entryID,
+			Bank:         bugbank.BankProduction,
+			Language:     "Go",
+			Class:        "unchecked-error",
+			Trigger:      "Pre-existing different trigger content",
+			GuardMissing: "Pre-existing different guard description",
+			Example:      "Pre-existing example at other.go:1",
+			Trap:         productionGenericTrap,
+			Provenance:   &bugbank.Provenance{Source: productionAdjudicationSource},
+		}
+		if _, err := bugbank.WriteProductionEntry(prodDir, conflicting); err != nil {
+			t.Fatal(err)
+		}
+		beforeBytes, err := os.ReadFile(filepath.Join(prodDir, entryID+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		body := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-605/adjudicate", "owner-token", openReviewTenant, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("adjudicate with conflict = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.Status != missedStatusConfirmed || item.ProductionEntryID != "" || item.ProductionReason == "" {
+			t.Fatalf("unexpected conflict result: status=%q id=%q reason=%q", item.Status, item.ProductionEntryID, item.ProductionReason)
+		}
+		afterBytes, err := os.ReadFile(filepath.Join(prodDir, entryID+".json"))
+		if err != nil || string(afterBytes) != string(beforeBytes) {
+			t.Fatalf("conflicting entry on disk was modified")
+		}
+	})
+
+	t.Run("forbidden production bank dir write error does not fail adjudication", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		forbiddenDir := filepath.Join(t.TempDir(), "measurement")
+		t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", forbiddenDir)
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-444455556666777788889999"
+		record := missedExportTestRecord(jobID, headSHA, 603)
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-603/adjudicate", "owner-token", openReviewTenant, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("adjudicate with forbidden prod dir = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.Status != missedStatusConfirmed {
+			t.Fatalf("status = %q, want confirmed", item.Status)
+		}
+		if item.ProductionEntryID != "" || item.ProductionReason == "" {
+			t.Fatalf("expected empty id and non-empty reason, got id=%q reason=%q", item.ProductionEntryID, item.ProductionReason)
+		}
+		if strings.Contains(item.ProductionReason, forbiddenDir) || strings.Contains(item.ProductionReason, "/") {
+			t.Fatalf("production_reason leaked host path: %q", item.ProductionReason)
+		}
+	})
+}
+
+func TestAdjudicationPipelineQueueCountsAndAuth(t *testing.T) {
+	datasetDir := t.TempDir()
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", "")
+	extra := []configuredPrincipal{
+		{Token: "other-repo-token", Principal: Principal{ID: "other-1", TenantID: openReviewTenant, Repository: "other/repo", Role: RoleOwner}},
+	}
+	do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, extra)
+
+	jobID := "open-55556666777788889999aaaa"
+	headSHA := strings.Repeat("d", 40)
+	record := missedExportTestRecord(jobID, headSHA, 701)
+	// Add:
+	// - 1 matched finding+comment pair (line 10)
+	// - 1 veriforge_only finding (line 30)
+	// - 3 coderabbit_only comments (701 at line 40, 702 at line 20, 703 at line 45)
+	record.Findings = []ReviewFinding{
+		{Severity: "high", File: "main.go", Line: 10, Title: "unchecked error return value ignored", Validated: true},
+		{Severity: "medium", File: "main.go", Line: 30, Title: "missing timeout on outbound request", Validated: true},
+	}
+	record.ComparatorComments = []openComparatorComment{
+		{ID: 700, Author: codeRabbitAuthor, Path: "main.go", Line: 10, Side: "RIGHT", Body: "The error return value is unchecked and ignored here", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+		{ID: 701, Author: codeRabbitAuthor, Path: "main.go", Line: 40, Side: "RIGHT", Body: "Race condition between check and use on shared map", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+		{ID: 702, Author: codeRabbitAuthor, Path: "main.go", Line: 20, Side: "RIGHT", Body: "Path traversal when joining untrusted query parameter", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+		{ID: 703, Author: codeRabbitAuthor, Path: "main.go", Line: 45, Side: "RIGHT", Body: "Off-by-one boundary check skips the final element", CommitSHA: headSHA, CreatedAt: time.Now().UTC()},
+	}
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	revision := missedRecordingRevision(record)
+
+	// Auth denial: unauthenticated.
+	recNoAuth := do(http.MethodGet, "/v1/missed-findings/queue?job_id="+jobID, "", "", "")
+	if recNoAuth.Code != http.StatusForbidden {
+		t.Fatalf("unauthenticated queue = %d, want 403", recNoAuth.Code)
+	}
+	// Auth denial: cross-repo caller hides job as 404 (matches listHandler).
+	recOtherRepo := do(http.MethodGet, "/v1/missed-findings/queue?job_id="+jobID, "other-repo-token", openReviewTenant, "")
+	if recOtherRepo.Code != http.StatusNotFound {
+		t.Fatalf("cross-repo queue by job_id = %d, want 404", recOtherRepo.Code)
+	}
+	// Auth denial: cross-repo caller via repository+pull_request gets 403.
+	recOtherPR := do(http.MethodGet, "/v1/missed-findings/queue?repository=org/repo&pull_request=58", "other-repo-token", openReviewTenant, "")
+	if recOtherPR.Code != http.StatusForbidden {
+		t.Fatalf("cross-repo queue by repo+pr = %d, want 403", recOtherPR.Code)
+	}
+
+	// Before adjudication: 3 queued candidates, 0 production bank entries.
+	recInitial := do(http.MethodGet, "/v1/missed-findings/queue?job_id="+jobID, "owner-token", openReviewTenant, "")
+	if recInitial.Code != http.StatusOK {
+		t.Fatalf("initial queue = %d: %s", recInitial.Code, recInitial.Body.String())
+	}
+	var q0 missedQueueResponse
+	if err := json.Unmarshal(recInitial.Body.Bytes(), &q0); err != nil {
+		t.Fatal(err)
+	}
+	if q0.Counts.Matched != 1 || q0.Counts.VeriforgeOnly != 1 || q0.Counts.CodeRabbitOnly != 3 ||
+		q0.Counts.Candidate != 3 || q0.Counts.Confirmed != 0 || q0.Counts.FalsePositive != 0 ||
+		q0.Counts.Queued != 3 || q0.Counts.ProductionBankEntries != 0 || q0.Counts.ProductionBankError != "" {
+		t.Fatalf("initial counts = %+v", q0.Counts)
+	}
+	if len(q0.Items) != 3 {
+		t.Fatalf("initial queued items = %d, want 3", len(q0.Items))
+	}
+
+	// Confirm 701 (auto-promotes to production bank), mark 702 false_positive, leave 703 candidate.
+	confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, revision)
+	if r := do(http.MethodPost, "/v1/missed-findings/coderabbit-701/adjudicate", "owner-token", openReviewTenant, confirmBody); r.Code != http.StatusOK {
+		t.Fatalf("confirm 701 = %d: %s", r.Code, r.Body.String())
+	}
+	fpBody := fmt.Sprintf(`{"job_id":%q,"status":"false_positive","recording_revision":%q}`, jobID, revision)
+	if r := do(http.MethodPost, "/v1/missed-findings/coderabbit-702/adjudicate", "owner-token", openReviewTenant, fpBody); r.Code != http.StatusOK {
+		t.Fatalf("fp 702 = %d: %s", r.Code, r.Body.String())
+	}
+
+	// Query queue via repository+pull_request (reused resolution).
+	recAfter := do(http.MethodGet, "/v1/missed-findings/queue?repository=org/repo&pull_request=58", "owner-token", openReviewTenant, "")
+	if recAfter.Code != http.StatusOK {
+		t.Fatalf("after-adjudicate queue = %d: %s", recAfter.Code, recAfter.Body.String())
+	}
+	var q1 missedQueueResponse
+	if err := json.Unmarshal(recAfter.Body.Bytes(), &q1); err != nil {
+		t.Fatal(err)
+	}
+	if q1.JobID != jobID || q1.Repository != "org/repo" || q1.PullRequest == nil || *q1.PullRequest != 58 || q1.RecordingRevision != revision || !q1.Complete {
+		t.Fatalf("unexpected queue header: %+v", q1)
+	}
+	if q1.Counts.Matched != 1 || q1.Counts.VeriforgeOnly != 1 || q1.Counts.CodeRabbitOnly != 3 ||
+		q1.Counts.Candidate != 1 || q1.Counts.Confirmed != 1 || q1.Counts.FalsePositive != 1 ||
+		q1.Counts.Queued != 1 || q1.Counts.ProductionBankEntries != 1 || q1.Counts.ProductionBankError != "" {
+		t.Fatalf("after counts = %+v", q1.Counts)
+	}
+	if len(q1.Items) != 1 || q1.Items[0].ID != "coderabbit-703" || q1.Items[0].Status != missedStatusCandidate || q1.Items[0].Classification != missedCodeRabbitOnly {
+		t.Fatalf("queued items = %#v, want only coderabbit-703 candidate", q1.Items)
+	}
+}
+
+func TestAdjudicationPipelineQueueReportsProductionBankLoadErrorHonestly(t *testing.T) {
+	recordingDir := t.TempDir()
+	missedDir := t.TempDir()
+	recorder, err := newOpenReviewRecorder(recordingDir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := newMissedStore(missedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorizer, err := NewAuthorizerWithConfig(AuthModeEnforced, []configuredPrincipal{
+		{Token: "owner-token", Principal: Principal{ID: "owner-1", TenantID: openReviewTenant, Repository: "org/repo", Role: RoleOwner}},
+	}, defaultTenantQuota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &missedService{
+		recorder:          recorder,
+		store:             store,
+		authorizer:        authorizer,
+		clock:             func() time.Time { return time.Now().UTC() },
+		productionBankDir: filepath.Join(t.TempDir(), "held-out"),
+	}
+
+	jobID := "open-6666777788889999aaaabbbb"
+	record := missedExportTestRecord(jobID, strings.Repeat("e", 40), 801)
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/missed-findings/queue?job_id="+jobID, nil)
+	req.Header.Set("Authorization", "Bearer owner-token")
+	req.Header.Set("X-Veriforge-Tenant", openReviewTenant)
+	rec := httptest.NewRecorder()
+	svc.queueHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("queue with forbidden bank dir = %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp missedQueueResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Counts.ProductionBankEntries != 0 {
+		t.Fatalf("production_bank_entries = %d, want 0 on load error", resp.Counts.ProductionBankEntries)
+	}
+	if resp.Counts.ProductionBankError == "" {
+		t.Fatalf("expected non-empty production_bank_error for forbidden bank dir")
+	}
+	if strings.Contains(resp.Counts.ProductionBankError, svc.productionBankDir) || strings.Contains(resp.Counts.ProductionBankError, "/") {
+		t.Fatalf("production_bank_error leaked host path: %q", resp.Counts.ProductionBankError)
+	}
+}

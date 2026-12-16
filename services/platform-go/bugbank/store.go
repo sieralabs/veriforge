@@ -65,7 +65,7 @@ func LoadProductionDir(dir string) ([]Entry, []LoadSkip, error) {
 	if cleaned == "" || cleaned == "." {
 		return nil, nil, errors.New("production bug-bank directory is empty")
 	}
-	if isForbiddenBankDir(cleaned) {
+	if isForbiddenBankDir(cleaned) || isForbiddenBankDir(resolveExistingPrefix(cleaned)) {
 		return nil, nil, fmt.Errorf("refusing to load forbidden measurement/held-out directory %q", cleaned)
 	}
 	dirEntries, err := os.ReadDir(cleaned)
