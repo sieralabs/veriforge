@@ -1,4 +1,3 @@
-import { createBrandMark } from './brand-mark'
 import { mountHeroBackdrop } from './hero-scene-loader'
 import { observeReveals, prefersReducedMotion } from './motion'
 import {
@@ -10,9 +9,11 @@ import {
   type OpenReviewFinding,
   type OpenReviewStatus,
 } from './open-review'
+import { createPublicFooter, createPublicHeader } from './public-chrome'
+import { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './site-config'
 import { showToast } from './toast'
 
-export const GITHUB_REPO_URL = 'https://github.com/veriforgeai/veriforge'
+export { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS }
 export const DEMO_MAX_DIFF_CHARS = 500_000
 export const DEMO_POLL_INTERVAL_MS = 3_000
 export const DEMO_TIMEOUT_MS = 300_000
@@ -34,33 +35,6 @@ const SEVERITY_ORDER: readonly OpenReviewFinding['severity'][] = [
   'low',
   'info',
 ]
-
-export const INSTALL_COMMANDS = {
-  cliNpx: 'npx -y @sieralabsveriforge/cli review',
-  cliGlobal: 'npm install -g @sieralabsveriforge/cli',
-  cliBinary: 'veriforge',
-  sdk: 'npm install @sieralabsveriforge/sdk',
-  mcpNpx: 'npx -y @sieralabsveriforge/mcp',
-  mcpBinary: 'veriforge-mcp',
-  apiEndpoint: 'https://veriforge.sieralabs.com/v1/open/reviews',
-  apiSubmitCurl: [
-    'curl -sS -X POST https://veriforge.sieralabs.com/v1/open/reviews \\',
-    '  -H "Content-Type: application/json" \\',
-    '  -d \'{"diff":"diff --git a/app.go b/app.go\\n--- a/app.go\\n+++ b/app.go\\n@@ -1,1 +1,1 @@\\n-old\\n+new\\n","wait":false}\'',
-  ].join('\n'),
-  apiPollCurl: 'curl -sS https://veriforge.sieralabs.com/v1/open/reviews/{job_id}',
-} as const
-
-export const PRICING_FACTS = {
-  priceLabel: '$0',
-  accessModel: 'Free open access — no account, no API key',
-  reviewsPerHourPerIp: 30,
-  maxFiles: 50,
-  maxCharacters: 2_000_000,
-  maxChunkCharacters: 400_000,
-  maxChunks: 20,
-  paidPlanStatus: 'There is no paid plan today, and open-access limits may change.',
-} as const
 
 export const DEMO_SAMPLE_DIFF = [
   'diff --git a/internal/users/store.go b/internal/users/store.go',
@@ -96,6 +70,7 @@ export type LandingRoute = Readonly<{
 
 export type AppRoute =
   | LandingRoute
+  | Readonly<{ page: 'pricing' }>
   | Readonly<{ page: 'dashboard' }>
   | Readonly<{ page: 'review' }>
   | Readonly<{ page: 'verify' }>
@@ -107,7 +82,7 @@ export type AppRoute =
 export function routeForPath(pathname: string): AppRoute {
   if (pathname === '/') return { page: 'landing', notFound: false, pathname }
   if (pathname === '/pricing' || pathname === '/pricing/') {
-    return { page: 'landing', section: 'pricing', notFound: false, pathname }
+    return { page: 'pricing' }
   }
   if (pathname === '/docs' || pathname === '/docs/') {
     return { page: 'landing', section: 'docs', notFound: false, pathname }
@@ -827,153 +802,6 @@ function installLandingStyle(): void {
   // Landing styles are loaded statically via src/styles/landing.css in src/main.ts.
 }
 
-function createMenuIcon(open: boolean): SVGSVGElement {
-  const SVG_NS = 'http://www.w3.org/2000/svg'
-  const svg = document.createElementNS(SVG_NS, 'svg')
-  svg.setAttribute('viewBox', '0 0 20 20')
-  svg.setAttribute('width', '18')
-  svg.setAttribute('height', '18')
-  svg.setAttribute('fill', 'none')
-  svg.setAttribute('stroke', 'currentColor')
-  svg.setAttribute('stroke-width', '1.75')
-  svg.setAttribute('stroke-linecap', 'round')
-  svg.setAttribute('aria-hidden', 'true')
-  const path = document.createElementNS(SVG_NS, 'path')
-  path.setAttribute('d', open ? 'M5 5l10 10M15 5L5 15' : 'M3.5 5.5h13M3.5 10h13M3.5 14.5h13')
-  svg.append(path)
-  return svg
-}
-
-function buildNav(
-  onInPageSection: (section: LandingSection | undefined, targetPath: string) => void,
-  mountSignal: AbortSignal,
-  onNavigate?: (path: string) => void,
-): HTMLElement {
-  const header = el('header', undefined, 'vf-landing-header')
-  const container = el('div', undefined, 'vf-landing-container vf-landing-nav-bar')
-
-  const brand = el('a', undefined, 'vf-landing-brand')
-  brand.href = '/'
-  brand.append(createBrandMark(24), document.createTextNode('Veriforge'))
-  brand.addEventListener('click', (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-    event.preventDefault()
-    closeMobileMenu()
-    onInPageSection(undefined, '/')
-  })
-
-  const nav = el('nav', undefined, 'vf-landing-nav')
-  nav.setAttribute('aria-label', 'Primary')
-
-  const navItems: ReadonlyArray<{ label: string; href: string; section?: LandingSection; external?: boolean }> = [
-    { label: 'Reviews', href: '/review' },
-    { label: 'Workspace', href: '/workspace' },
-    { label: 'Security', href: '/secure' },
-    { label: 'Pricing', href: '/pricing', section: 'pricing' },
-    { label: 'Docs', href: '/docs', section: 'docs' },
-    { label: 'GitHub', href: GITHUB_REPO_URL, external: true },
-  ]
-
-  const mobileMenu = el('nav', undefined, 'vf-landing-mobile-menu')
-  mobileMenu.id = 'vf-landing-mobile-nav'
-  mobileMenu.setAttribute('aria-label', 'Mobile navigation')
-
-  const menuBtn = el('button', undefined, 'vf-icon-button vf-landing-menu-btn') as HTMLButtonElement
-  menuBtn.type = 'button'
-  menuBtn.setAttribute('aria-label', 'Toggle navigation menu')
-  menuBtn.setAttribute('aria-controls', 'vf-landing-mobile-nav')
-  menuBtn.setAttribute('aria-expanded', 'false')
-  menuBtn.append(createMenuIcon(false))
-
-  let mobileMenuOpen = false
-  function setMobileMenu(open: boolean): void {
-    mobileMenuOpen = open
-    mobileMenu.classList.toggle('is-open', open)
-    menuBtn.setAttribute('aria-expanded', String(open))
-    menuBtn.replaceChildren(createMenuIcon(open))
-  }
-  function closeMobileMenu(): void {
-    if (mobileMenuOpen) setMobileMenu(false)
-  }
-
-  menuBtn.addEventListener('click', () => setMobileMenu(!mobileMenuOpen), { signal: mountSignal })
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    const mobileQuery = window.matchMedia('(max-width: 767px)')
-    mobileQuery.addEventListener(
-      'change',
-      (event) => {
-        if (!event.matches && mobileMenuOpen) {
-          setMobileMenu(false)
-        }
-      },
-      { signal: mountSignal },
-    )
-  }
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key === 'Escape' && mobileMenuOpen) {
-        setMobileMenu(false)
-        menuBtn.focus()
-      }
-    },
-    { signal: mountSignal },
-  )
-
-  const attachNavHandler = (
-    link: HTMLAnchorElement,
-    item: { href: string; section?: LandingSection; external?: boolean },
-  ): void => {
-    if (item.external) {
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-    } else if (item.section) {
-      const targetSection = item.section
-      link.addEventListener('click', (event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-        event.preventDefault()
-        closeMobileMenu()
-        onInPageSection(targetSection, item.href)
-      })
-    } else if (onNavigate) {
-      const targetHref = item.href
-      link.addEventListener('click', (event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-        event.preventDefault()
-        closeMobileMenu()
-        onNavigate(targetHref)
-      })
-    }
-  }
-
-  for (const item of navItems) {
-    const link = el('a', item.label)
-    link.href = item.href
-    attachNavHandler(link, item)
-    nav.append(link)
-
-    const mobileLink = el('a', item.label)
-    mobileLink.href = item.href
-    attachNavHandler(mobileLink, item)
-    mobileMenu.append(mobileLink)
-  }
-
-  const actions = el('div', undefined, 'vf-landing-nav-actions')
-  const openAppCta = el('a', 'Open App', 'vf-landing-nav-cta')
-  openAppCta.href = '/review'
-  attachNavHandler(openAppCta, { href: '/review' })
-
-  const mobileCta = el('a', 'Open App', 'is-primary')
-  mobileCta.href = '/review'
-  attachNavHandler(mobileCta, { href: '/review' })
-  mobileMenu.append(mobileCta)
-
-  actions.append(openAppCta, menuBtn)
-  container.append(brand, nav, actions)
-  header.append(container, mobileMenu)
-  return header
-}
-
 function buildHero(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
   const section = el('section', undefined, 'vf-landing-hero')
   mountHeroBackdrop(section, { signal: mountSignal })
@@ -1327,7 +1155,7 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
   return section
 }
 
-function buildPricing(): HTMLElement {
+function buildPricing(onNavigate?: (path: string) => void): HTMLElement {
   const section = el('section', undefined, 'vf-landing-section')
   section.id = 'pricing'
   const container = el('div', undefined, 'vf-landing-container')
@@ -1357,7 +1185,17 @@ function buildPricing(): HTMLElement {
   selfHostLink.href = GITHUB_REPO_URL
   selfHostLink.target = '_blank'
   selfHostLink.rel = 'noopener noreferrer'
-  selfHostNote.append(selfHostLink, document.createTextNode('.'))
+  selfHostNote.append(selfHostLink, document.createTextNode('. '))
+  const fullPricingLink = el('a', 'View full pricing & comparison →', 'vf-landing-inline-link')
+  fullPricingLink.href = '/pricing'
+  if (onNavigate) {
+    fullPricingLink.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate('/pricing')
+    })
+  }
+  selfHostNote.append(fullPricingLink)
   planCard.append(selfHostNote)
 
   const limitsCard = el('article', undefined, 'vf-landing-card')
@@ -1498,35 +1336,6 @@ function buildDocs(onNavigate?: (path: string) => void): HTMLElement {
   return section
 }
 
-function buildFooter(onNavigate?: (path: string) => void): HTMLElement {
-  const footer = el('footer', undefined, 'vf-landing-footer')
-  const container = el('div', undefined, 'vf-landing-container vf-landing-footer-inner')
-  container.append(
-    el(
-      'p',
-      `Veriforge open access: ${PRICING_FACTS.priceLabel}, no account or API key, ${PRICING_FACTS.reviewsPerHourPerIp} reviews/hour/IP default, up to ${PRICING_FACTS.maxFiles} files / ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} chars / ${PRICING_FACTS.maxChunks} chunks, with coverage and truncation reported.`,
-    ),
-  )
-  const links = el('div', undefined, 'vf-landing-footer-links')
-  const settings = el('a', 'Settings & Status', 'vf-landing-inline-link')
-  settings.href = '/settings'
-  if (onNavigate) {
-    settings.addEventListener('click', (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-      event.preventDefault()
-      onNavigate('/settings')
-    })
-  }
-  const gh = el('a', 'GitHub (veriforgeai/veriforge)', 'vf-landing-inline-link')
-  gh.href = GITHUB_REPO_URL
-  gh.target = '_blank'
-  gh.rel = 'noopener noreferrer'
-  links.append(settings, gh)
-  container.append(links)
-  footer.append(container)
-  return footer
-}
-
 let activePopstateHandler: (() => void) | undefined
 let activeMountController: AbortController | undefined
 
@@ -1596,17 +1405,32 @@ export function mountLandingPage(
     }
   }
 
-  const header = buildNav(handleInPageSection, mountSignal, options.onNavigate)
+  const header = createPublicHeader({
+    activePath: route.section === 'docs' ? '/docs' : '/',
+    signal: mountSignal,
+    onNavigate: options.onNavigate,
+    onBrandClick: () => {
+      handleInPageSection(undefined, '/')
+      return true
+    },
+    onOverrideHref: (href) => {
+      if (href === '/docs') {
+        handleInPageSection('docs', '/docs')
+        return true
+      }
+      return false
+    },
+  })
   main.append(
     notFoundContainer,
     buildHero(mountSignal, options.onNavigate),
     buildLiveDemo(mountSignal),
     buildHowItWorks(),
     buildDifferentiators(),
-    buildPricing(),
+    buildPricing(options.onNavigate),
     buildDocs(options.onNavigate),
   )
-  wrapper.append(header, main, buildFooter(options.onNavigate))
+  wrapper.append(header, main, createPublicFooter({ signal: mountSignal, onNavigate: options.onNavigate }))
   root.replaceChildren(wrapper)
   observeReveals(wrapper, mountSignal)
 
