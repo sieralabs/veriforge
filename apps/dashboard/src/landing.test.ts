@@ -53,15 +53,21 @@ describe('routeForPath', () => {
     })
   })
 
-  it('preserves dashboard, review, workspace, and missed-findings routes', () => {
+  it('preserves dashboard, review, verify, secure, workspace, missed-findings, and settings routes', () => {
     expect(routeForPath('/dashboard')).toEqual({ page: 'dashboard' })
     expect(routeForPath('/dashboard/')).toEqual({ page: 'dashboard' })
     expect(routeForPath('/review')).toEqual({ page: 'review' })
     expect(routeForPath('/review/')).toEqual({ page: 'review' })
+    expect(routeForPath('/verify')).toEqual({ page: 'verify' })
+    expect(routeForPath('/verify/')).toEqual({ page: 'verify' })
+    expect(routeForPath('/secure')).toEqual({ page: 'secure' })
+    expect(routeForPath('/secure/')).toEqual({ page: 'secure' })
     expect(routeForPath('/workspace')).toEqual({ page: 'workspace' })
     expect(routeForPath('/workspace/')).toEqual({ page: 'workspace' })
     expect(routeForPath('/missed-findings')).toEqual({ page: 'missed-findings' })
     expect(routeForPath('/missed-findings/')).toEqual({ page: 'missed-findings' })
+    expect(routeForPath('/settings')).toEqual({ page: 'settings' })
+    expect(routeForPath('/settings/')).toEqual({ page: 'settings' })
   })
 
   it('routes unknown paths to landing with notFound set rather than dashboard', () => {

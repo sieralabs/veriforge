@@ -8,8 +8,10 @@ import {
   openReviewCoverageSummary,
   openReviewErrorMessage,
   type OpenReviewFinding,
+  type OpenReviewMode,
   type OpenReviewResult,
 } from './open-review'
+import { sessionReviewFromOpenResult, upsertSessionReview } from './session-reviews'
 import {
   buildOsvAdvisoryUrl,
   isSecurityFinding,
@@ -896,13 +898,17 @@ export function assertOpenReviewResult(payload: unknown): WorkspaceReviewResult 
   }
 }
 
-async function postOpenDiffReview(diff: string, signal: AbortSignal): Promise<WorkspaceReviewResult> {
+async function postOpenDiffReview(
+  diff: string,
+  signal: AbortSignal,
+  mode: OpenReviewMode = 'review',
+): Promise<WorkspaceReviewResult> {
   let response: Response
   try {
     response = await fetch('/v1/open/reviews', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ diff, wait: true, wait_seconds: 120 }),
+      body: JSON.stringify({ diff, mode, wait: false }),
       signal,
     })
   } catch (error) {
@@ -994,20 +1000,47 @@ function safeReportFilename(jobId: string): string {
   return `veriforge-${cleaned}.md`
 }
 
-export function mountWorkspacePage(root: HTMLElement): void {
+export type WorkspaceFocus = 'all' | 'verify' | 'secure'
+
+export type MountWorkspaceOptions = Readonly<{
+  focus?: WorkspaceFocus
+}>
+
+export function mountWorkspacePage(
+  root: HTMLElement,
+  options: MountWorkspaceOptions = {},
+): () => void {
   installWorkspaceStyle()
 
-  const main = el('main', undefined, 'shell workspace-page')
+  const focus: WorkspaceFocus = options.focus ?? 'all'
+  const reviewMode: OpenReviewMode = focus === 'secure' ? 'security' : 'review'
+
+  const main = el('div', undefined, 'shell workspace-page')
+
+  const headerCopyByFocus: Record<WorkspaceFocus, { eyebrow: string; title: string; copy: string }> = {
+    all: {
+      eyebrow: 'VERIFORGE / WORKSPACE',
+      title: 'Code review, security checks & coding sandbox',
+      copy: 'No account or API key required. Review runs submit code to Veriforge review core (chunking and citation verification; per-IP rate limited). Security checks run deterministic runtime rules plus OSV.dev dependency lookups directly in your browser. Use the Coding Agent below to plan, preview edits, and run code in an isolated E2B sandbox.',
+    },
+    verify: {
+      eyebrow: 'VERIFORGE / VERIFY CODE',
+      title: 'Verify code & unified diffs',
+      copy: 'Paste source code or a unified diff to get citation-verified findings, explicit chunk and file coverage, a local fix prompt, and a downloadable Markdown report. Do not paste secrets or unauthorized code.',
+    },
+    secure: {
+      eyebrow: 'VERIFORGE / SECURITY AUDIT',
+      title: 'Dependency audit, runtime scan & security review',
+      copy: 'Run client-side OSV.dev vulnerability checks on package.json, go.mod, Cargo.toml, or requirements.txt alongside 9 deterministic runtime security rules, or submit code for AI security-mode review (mode: security).',
+    },
+  }
+  const activeHeaderCopy = headerCopyByFocus[focus]
 
   const header = el('header', undefined, 'page-header workspace-header')
   header.append(
-    el('p', 'VERIFORGE / WORKSPACE'),
-    el('h1', 'Paste code. Get verified findings.'),
-    el(
-      'p',
-      'No account or API key required. Review runs submit code to the Veriforge review core (chunking and citation verification; per-IP rate limited). Security checks run client-side deterministic runtime checks plus OSV.dev dependency lookups without using review quota — only manifest package names and versions are sent to OSV.dev from your browser; source code is never sent to OSV.dev. Code is never executed. Do not paste secrets or code you are not authorized to submit.',
-      'workspace-header-copy',
-    ),
+    el('p', activeHeaderCopy.eyebrow),
+    el('h1', activeHeaderCopy.title),
+    el('p', activeHeaderCopy.copy, 'workspace-header-copy'),
   )
   const navRow = el('div', undefined, 'workspace-nav')
   const prLink = el('a', 'Review a public GitHub PR (/review)', 'open-entry-link workspace-nav-link')
@@ -1102,9 +1135,14 @@ export function mountWorkspacePage(root: HTMLElement): void {
   findingsPanel.setAttribute('aria-live', 'polite')
 
   grid.append(editorPanel, findingsPanel)
-  const codingContainer = el('div', undefined, 'workspace-coding-host')
-  mountCodingAgent(codingContainer)
-  main.append(header, grid, codingContainer)
+  let disposeCodingAgent: (() => void) | undefined
+  if (focus === 'all') {
+    const codingContainer = el('div', undefined, 'workspace-coding-host')
+    disposeCodingAgent = mountCodingAgent(codingContainer)
+    main.append(header, grid, codingContainer)
+  } else {
+    main.append(header, grid)
+  }
   root.replaceChildren(main)
 
   type ReviewRunState =
@@ -1897,7 +1935,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
     void (async () => {
       let currentJobId: string | undefined
       try {
-        let result = await postOpenDiffReview(prepared.diffPayload, reviewController.signal)
+        let result = await postOpenDiffReview(prepared.diffPayload, reviewController.signal, reviewMode)
         if (runToken !== activeRunToken || reviewController.signal.aborted) return
         currentJobId = result.job_id
 
@@ -1916,6 +1954,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
         }
 
         if (currentView && runToken === activeRunToken) {
+          upsertSessionReview(sessionReviewFromOpenResult(result as OpenReviewResult, 'diff'))
           currentView.reviewState = { kind: 'completed', result }
           renderWorkspaceView(currentView)
         }
@@ -1944,6 +1983,13 @@ export function mountWorkspacePage(root: HTMLElement): void {
 
   updateEditorChrome()
   renderEmptyFindings()
+
+  return () => {
+    activeRunToken += 1
+    activeReviewController?.abort()
+    activeSecurityController?.abort()
+    disposeCodingAgent?.()
+  }
 }
 
 function installWorkspaceStyle(): void {

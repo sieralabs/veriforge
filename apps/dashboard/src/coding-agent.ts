@@ -1021,7 +1021,7 @@ async function postSandboxRun(
   return parseRunResult(payload)
 }
 
-export function mountCodingAgent(container: HTMLElement): void {
+export function mountCodingAgent(container: HTMLElement): () => void {
   installCodingAgentStyle()
 
   const section = el('section', undefined, 'coding-agent-section')
@@ -1786,6 +1786,12 @@ export function mountCodingAgent(container: HTMLElement): void {
 
   renderProjectUI()
   renderHistory()
+
+  return () => {
+    activeTurnToken += 1
+    activeTurnAbort?.abort()
+    activeTurnAbort = undefined
+  }
 }
 
 function installCodingAgentStyle(): void {

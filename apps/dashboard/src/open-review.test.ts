@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFindingsMessage, findingBadges, isTerminalOpenStatus, mergePolledOpenReview, modelSummary, normalizeGitHubPullRequestUrl, openReviewCoverageSummary, openReviewErrorMessage, type OpenReviewCoverage, type OpenReviewResult } from './open-review'
+import { assertOpenReviewPayload, emptyFindingsMessage, findingBadges, isSafeHttpUrl, isTerminalOpenStatus, mergePolledOpenReview, modelSummary, normalizeGitHubPullRequestUrl, normalizeOpenReviewMode, openReviewCoverageSummary, openReviewErrorMessage, type OpenReviewCoverage, type OpenReviewResult } from './open-review'
 
 describe('normalizeGitHubPullRequestUrl', () => {
   it('canonicalizes a direct public pull request URL', () => {
@@ -111,5 +111,34 @@ describe('findingBadges', () => {
   it('keeps unverified findings unmarked', () => {
     expect(findingBadges({ severity: 'low', title: 't' })).toEqual(['low'])
     expect(findingBadges({ severity: 'low', title: 't', citation_verified: false })).toEqual(['low'])
+  })
+})
+
+describe('normalizeOpenReviewMode', () => {
+  it('accepts review, security, and qa modes and defaults unknown inputs to review', () => {
+    expect(normalizeOpenReviewMode('review')).toBe('review')
+    expect(normalizeOpenReviewMode('security')).toBe('security')
+    expect(normalizeOpenReviewMode('qa')).toBe('qa')
+    expect(normalizeOpenReviewMode('other')).toBe('review')
+    expect(normalizeOpenReviewMode(undefined)).toBe('review')
+  })
+})
+
+describe('assertOpenReviewPayload and isSafeHttpUrl', () => {
+  it('validates https pull request URLs and rejects javascript/http schemes', () => {
+    expect(isSafeHttpUrl('https://github.com/veriforgeai/veriforge/pull/89')).toBe(true)
+    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false)
+    expect(isSafeHttpUrl('http://github.com/veriforgeai/veriforge/pull/89')).toBe(false)
+    expect(isSafeHttpUrl(undefined)).toBe(false)
+  })
+
+  it('validates open review payload shape and rejects malformed payloads', () => {
+    expect(() => assertOpenReviewPayload(null)).toThrow()
+    expect(() => assertOpenReviewPayload({ status: 'completed' })).toThrow(/job_id/)
+    expect(() => assertOpenReviewPayload({ job_id: 'open-1', status: 'bogus' })).toThrow(/status/)
+    const parsed = assertOpenReviewPayload({ job_id: 'open-1', status: 'queued' })
+    expect(parsed.job_id).toBe('open-1')
+    expect(parsed.findings).toEqual([])
+    expect(parsed.mode).toBe('review')
   })
 })
