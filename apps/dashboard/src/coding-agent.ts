@@ -81,6 +81,88 @@ export type LineDiffCounts = Readonly<{
   removed: number
 }>
 
+export type WriteBaseline = Readonly<{
+  path: string
+  existed: boolean
+  content: string | null
+}>
+
+export type WriteConflictReason =
+  | 'target_already_exists'
+  | 'target_deleted'
+  | 'target_modified'
+  | 'target_missing'
+
+export type WriteConflict = Readonly<{
+  path: string
+  action: CodingFileWrite['action']
+  reason: WriteConflictReason
+}>
+
+export type WriteApplicationPlan =
+  | Readonly<{
+      ok: true
+      nextFiles: CodingFile[]
+      appliedPaths: readonly string[]
+      conflicts: readonly []
+    }>
+  | Readonly<{
+      ok: false
+      nextFiles: readonly CodingFile[]
+      appliedPaths: readonly []
+      conflicts: readonly WriteConflict[]
+      message: string
+    }>
+
+export type ImportedFileEntry = Readonly<{
+  path: string
+  content: string
+}>
+
+export type MergeImportedFilesResult = Readonly<{
+  files: CodingFile[]
+  addedPaths: string[]
+  skippedDuplicates: string[]
+  errors: string[]
+}>
+
+export type CodingActionStateInput = Readonly<{
+  turnRunning: boolean
+  sandboxRunning: boolean
+  hasRunnableEntrypoint: boolean
+  invalidDraftPath: string | null
+  invalidDraftReason: string | null
+}>
+
+export type CodingActionState = Readonly<{
+  canSendTurn: boolean
+  canRunSandbox: boolean
+  canApplyWrites: boolean
+  blockedReason: string | null
+}>
+
+export type SandboxSelectorInput = Readonly<{
+  files: readonly CodingFile[]
+  currentLanguage: CodingLanguage
+  currentEntrypoint: string
+  incomingProposal?: CodingRunProposal | null
+  fallbackProposal?: CodingRunProposal | null
+  preserveLanguage?: boolean
+}>
+
+export type SandboxSelectorResult = Readonly<{
+  language: CodingLanguage
+  entrypoint: string
+  candidates: readonly string[]
+}>
+
+export type ComposerSubmitCapture = Readonly<{
+  submittedMessage: string
+  nextDraft: string
+}>
+
+export type ComposerTurnOutcome = 'completed' | 'failed' | 'stopped'
+
 export function isSecretLikePath(path: string): boolean {
   const base = (path.split('/').pop() ?? '').toLowerCase()
   if (base === '.env') return true
@@ -204,6 +286,232 @@ export function applyWrites(
   const next: CodingFile[] = order.map((path) => ({ path, content: byPath.get(path) ?? '' }))
   validateCodingProject(next)
   return next
+}
+
+/**
+ * Capture per-target existence and exact content baselines for a set of proposed writes
+ * so Apply can detect concurrent edits, deletions, or newly created colliding files.
+ */
+export function captureWriteBaselines(
+  files: readonly CodingFile[],
+  writes: readonly CodingFileWrite[],
+): WriteBaseline[] {
+  const byPath = new Map(files.map((file) => [file.path, file.content]))
+  const seen = new Set<string>()
+  const baselines: WriteBaseline[] = []
+  for (const write of writes) {
+    const validPath = validateCodingPath(write.path)
+    if (seen.has(validPath)) continue
+    seen.add(validPath)
+    if (byPath.has(validPath)) {
+      baselines.push({ path: validPath, existed: true, content: byPath.get(validPath) ?? '' })
+    } else {
+      baselines.push({ path: validPath, existed: false, content: null })
+    }
+  }
+  return baselines
+}
+
+function describeWriteConflict(conflict: WriteConflict): string {
+  switch (conflict.reason) {
+    case 'target_already_exists':
+      return `${conflict.path} (file already exists)`
+    case 'target_deleted':
+      return `${conflict.path} (deleted since proposal)`
+    case 'target_modified':
+      return `${conflict.path} (modified since proposal)`
+    case 'target_missing':
+      return `${conflict.path} (target file does not exist)`
+  }
+}
+
+/**
+ * Atomic all-or-nothing write planner: compares each proposed write against its captured baseline.
+ * If ANY target conflicts (a create target now exists, or an update target was edited/deleted/missing),
+ * no files are mutated so interdependent multi-file proposals are never half-applied.
+ */
+export function planWriteApplication(
+  currentFiles: readonly CodingFile[],
+  writes: readonly CodingFileWrite[],
+  baselines: readonly WriteBaseline[],
+): WriteApplicationPlan {
+  if (writes.length === 0) {
+    return {
+      ok: true,
+      nextFiles: currentFiles.map((file) => ({ path: file.path, content: file.content })),
+      appliedPaths: [],
+      conflicts: [],
+    }
+  }
+
+  const currentByPath = new Map(currentFiles.map((file) => [file.path, file.content]))
+  const baselineByPath = new Map(baselines.map((entry) => [entry.path, entry]))
+  const conflicts: WriteConflict[] = []
+  const conflictedPaths = new Set<string>()
+
+  const recordConflict = (path: string, action: CodingFileWrite['action'], reason: WriteConflictReason): void => {
+    if (conflictedPaths.has(path)) return
+    conflictedPaths.add(path)
+    conflicts.push({ path, action, reason })
+  }
+
+  for (const write of writes) {
+    const validPath = validateCodingPath(write.path)
+    const currentHas = currentByPath.has(validPath)
+    const currentContent = currentByPath.get(validPath)
+    const baseline = baselineByPath.get(validPath)
+
+    if (write.action === 'create') {
+      if (currentHas) {
+        recordConflict(validPath, write.action, 'target_already_exists')
+      }
+      continue
+    }
+
+    if (!baseline) {
+      recordConflict(validPath, write.action, currentHas ? 'target_modified' : 'target_missing')
+      continue
+    }
+
+    if (baseline.existed) {
+      if (!currentHas) {
+        recordConflict(validPath, write.action, 'target_deleted')
+      } else if (currentContent !== baseline.content) {
+        recordConflict(validPath, write.action, 'target_modified')
+      }
+    } else if (currentHas) {
+      recordConflict(validPath, write.action, 'target_already_exists')
+    } else {
+      recordConflict(validPath, write.action, 'target_missing')
+    }
+  }
+
+  if (conflicts.length > 0) {
+    const summary = conflicts.map(describeWriteConflict).join(', ')
+    const noun = conflicts.length === 1 ? 'file' : 'files'
+    return {
+      ok: false,
+      nextFiles: currentFiles,
+      appliedPaths: [],
+      conflicts,
+      message: `Blocked applying proposed writes because ${conflicts.length} ${noun} conflicted with current project state: ${summary}. Revert conflicting files or run a new coding turn before applying.`,
+    }
+  }
+
+  const nextFiles = applyWrites(currentFiles, writes)
+  const appliedPaths: string[] = []
+  const seenApplied = new Set<string>()
+  for (const write of writes) {
+    const validPath = validateCodingPath(write.path)
+    if (!seenApplied.has(validPath)) {
+      seenApplied.add(validPath)
+      appliedPaths.push(validPath)
+    }
+  }
+  return {
+    ok: true,
+    nextFiles,
+    appliedPaths,
+    conflicts: [],
+  }
+}
+
+/**
+ * Merge newly imported files into an existing project without overwriting existing files
+ * or earlier files with the same path in the same batch. Invalid or limit-exceeding files
+ * are rolled back individually while valid non-colliding files are preserved.
+ */
+export function mergeImportedFiles(
+  existingFiles: readonly CodingFile[],
+  incomingFiles: readonly ImportedFileEntry[],
+): MergeImportedFilesResult {
+  let next: CodingFile[] = existingFiles.map((file) => ({ path: file.path, content: file.content }))
+  const existingPaths = new Set(next.map((file) => file.path))
+  const batchAddedPaths = new Set<string>()
+  const addedPaths: string[] = []
+  const skippedDuplicates: string[] = []
+  const errors: string[] = []
+
+  for (const incoming of incomingFiles) {
+    let validPath: string
+    try {
+      validPath = validateCodingPath(incoming.path)
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : `Invalid path "${incoming.path}".`)
+      continue
+    }
+
+    if (existingPaths.has(validPath)) {
+      skippedDuplicates.push(validPath)
+      errors.push(`Skipped "${validPath}": a file with that path already exists in the project.`)
+      continue
+    }
+
+    if (batchAddedPaths.has(validPath)) {
+      skippedDuplicates.push(validPath)
+      errors.push(`Skipped duplicate "${validPath}": another file in this import already used that path.`)
+      continue
+    }
+
+    const candidate: CodingFile[] = [...next, { path: validPath, content: incoming.content }]
+    try {
+      validateCodingProject(candidate)
+      next = candidate
+      batchAddedPaths.add(validPath)
+      addedPaths.push(validPath)
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : `Could not import "${validPath}".`)
+    }
+  }
+
+  return {
+    files: next,
+    addedPaths,
+    skippedDuplicates,
+    errors,
+  }
+}
+
+/** Evaluate whether coding turn send, sandbox run, and write apply actions are currently allowed. */
+export function evaluateCodingActionState(input: CodingActionStateInput): CodingActionState {
+  const trimmedReason = input.invalidDraftReason?.trim() ?? ''
+  const hasInvalidDraft = trimmedReason.length > 0
+  const blockedReason = hasInvalidDraft
+    ? input.invalidDraftPath
+      ? `Unsaved draft in "${input.invalidDraftPath}" is invalid (${trimmedReason}). Fix or revert it before sending or running.`
+      : `Current editor draft is invalid (${trimmedReason}). Fix or revert it before sending or running.`
+    : null
+
+  return {
+    canSendTurn: !input.turnRunning && !hasInvalidDraft,
+    canRunSandbox: !input.sandboxRunning && input.hasRunnableEntrypoint && !hasInvalidDraft,
+    canApplyWrites: !hasInvalidDraft,
+    blockedReason,
+  }
+}
+
+/** Capture the submitted message and clear the composer draft immediately at turn submit start. */
+export function captureComposerDraftOnSubmit(currentDraft: string): ComposerSubmitCapture {
+  return {
+    submittedMessage: currentDraft,
+    nextDraft: '',
+  }
+}
+
+/**
+ * Resolve the composer draft after a coding turn settles.
+ * - Completed turns never overwrite a follow-up draft typed while waiting.
+ * - Failed or stopped turns restore the submitted message only if the composer is still empty/whitespace.
+ */
+export function resolveComposerDraftAfterTurn(
+  currentDraft: string,
+  submittedMessage: string,
+  outcome: ComposerTurnOutcome,
+): string {
+  if (outcome === 'completed') {
+    return currentDraft
+  }
+  return currentDraft.trim().length === 0 ? submittedMessage : currentDraft
 }
 
 function splitLinesForDiff(text: string): string[] {
@@ -489,6 +797,101 @@ export function defaultRunSelection(
   return null
 }
 
+/**
+ * Compute the next sandbox language, entrypoint, and candidate list without clobbering
+ * a user's valid selection on ordinary UI refreshes (such as file navigation or unrelated edits).
+ * An incoming proposal takes precedence only when explicitly supplied for a new turn/apply.
+ */
+export function selectSandboxEntrypoint(input: SandboxSelectorInput): SandboxSelectorResult {
+  const candidatesFor = (language: CodingLanguage): string[] =>
+    input.files.filter((file) => validRunExtension(language, file.path)).map((file) => file.path)
+
+  const isProposalValid = (proposal: CodingRunProposal | null | undefined): proposal is CodingRunProposal => {
+    if (!proposal) return false
+    if (!validRunExtension(proposal.language, proposal.entrypoint)) return false
+    return input.files.some((file) => file.path === proposal.entrypoint)
+  }
+
+  // 1. Explicitly incoming proposal from a newly completed turn or applied write batch.
+  if (isProposalValid(input.incomingProposal)) {
+    return {
+      language: input.incomingProposal.language,
+      entrypoint: input.incomingProposal.entrypoint,
+      candidates: candidatesFor(input.incomingProposal.language),
+    }
+  }
+
+  const currentCandidates = candidatesFor(input.currentLanguage)
+
+  // 2. Preserve the user's current valid entrypoint on ordinary refreshes.
+  if (input.currentEntrypoint && currentCandidates.includes(input.currentEntrypoint)) {
+    return {
+      language: input.currentLanguage,
+      entrypoint: input.currentEntrypoint,
+      candidates: currentCandidates,
+    }
+  }
+
+  // 3. When the user explicitly switched the language dropdown, stay on that language.
+  if (input.preserveLanguage) {
+    if (currentCandidates.length === 0) {
+      return {
+        language: input.currentLanguage,
+        entrypoint: '',
+        candidates: [],
+      }
+    }
+    if (
+      isProposalValid(input.fallbackProposal) &&
+      input.fallbackProposal.language === input.currentLanguage &&
+      currentCandidates.includes(input.fallbackProposal.entrypoint)
+    ) {
+      return {
+        language: input.currentLanguage,
+        entrypoint: input.fallbackProposal.entrypoint,
+        candidates: currentCandidates,
+      }
+    }
+    return {
+      language: input.currentLanguage,
+      entrypoint: currentCandidates[0]!,
+      candidates: currentCandidates,
+    }
+  }
+
+  // 4. Current selection is empty or no longer valid: try fallback proposal, then current language, then default.
+  if (isProposalValid(input.fallbackProposal)) {
+    return {
+      language: input.fallbackProposal.language,
+      entrypoint: input.fallbackProposal.entrypoint,
+      candidates: candidatesFor(input.fallbackProposal.language),
+    }
+  }
+
+  if (currentCandidates.length > 0) {
+    return {
+      language: input.currentLanguage,
+      entrypoint: currentCandidates[0]!,
+      candidates: currentCandidates,
+    }
+  }
+
+  const fallbackDefault = defaultRunSelection(input.files, null)
+  if (fallbackDefault) {
+    return {
+      language: fallbackDefault.language,
+      entrypoint: fallbackDefault.entrypoint,
+      candidates: candidatesFor(fallbackDefault.language),
+    }
+  }
+
+  return {
+    language: input.currentLanguage,
+    entrypoint: '',
+    candidates: [],
+  }
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   text?: string,
@@ -668,10 +1071,14 @@ export function mountCodingAgent(container: HTMLElement): void {
   sandboxError.setAttribute('role', 'alert')
   sandboxError.hidden = true
 
+  const sandboxDraftNotice = el('p', '', 'coding-draft-notice')
+  sandboxDraftNotice.setAttribute('role', 'status')
+  sandboxDraftNotice.hidden = true
+
   const sandboxOutput = el('div', undefined, 'coding-sandbox-output')
   sandboxOutput.hidden = true
 
-  sandboxBox.append(sandboxRow, sandboxError, sandboxOutput)
+  sandboxBox.append(sandboxRow, sandboxDraftNotice, sandboxError, sandboxOutput)
   projectPanel.append(fileControls, projectMeta, projectError, fileList, editorHeader, fileEditor, sandboxBox)
 
   // Right column: chat + plan/discovery + proposed writes
@@ -703,11 +1110,15 @@ export function mountCodingAgent(container: HTMLElement): void {
   clearChatBtn.type = 'button'
   composerActions.append(sendBtn, stopWaitingBtn, clearChatBtn)
 
+  const chatDraftNotice = el('p', '', 'coding-draft-notice')
+  chatDraftNotice.setAttribute('role', 'status')
+  chatDraftNotice.hidden = true
+
   const chatError = el('p', '', 'workspace-inline-error')
   chatError.setAttribute('role', 'alert')
   chatError.hidden = true
 
-  composer.append(messageInput, composerActions, chatError)
+  composer.append(messageInput, composerActions, chatDraftNotice, chatError)
   chatPanel.append(historyList, turnStatusArea, resultArea, composer)
 
   grid.append(projectPanel, chatPanel)
@@ -717,9 +1128,11 @@ export function mountCodingAgent(container: HTMLElement): void {
   // Mutable browser-only state
   let projectFiles: CodingFile[] = []
   let selectedPath: string | null = null
+  let invalidDraft: Readonly<{ path: string; reason: string }> | null = null
   let chatHistory: CodingHistoryItem[] = []
   let activeTurnAbort: AbortController | undefined
   let activeTurnToken = 0
+  let activeSubmittedMessage: string | null = null
   let turnRunning = false
   let sandboxRunning = false
   let lastRunProposal: CodingRunProposal | null = null
@@ -737,49 +1150,105 @@ export function mountCodingAgent(container: HTMLElement): void {
     sandboxError.hidden = !msg
   }
 
-  const refreshSandboxSelectors = (preferProposal?: CodingRunProposal | null): void => {
-    const proposal = preferProposal !== undefined ? preferProposal : lastRunProposal
-    const defaultSel = defaultRunSelection(projectFiles, proposal)
-    if (preferProposal && defaultSel && preferProposal.entrypoint === defaultSel.entrypoint) {
-      langSelect.value = defaultSel.language
-    } else if (!entrySelect.value && defaultSel) {
-      langSelect.value = defaultSel.language
-    }
+  const currentActionState = (): CodingActionState =>
+    evaluateCodingActionState({
+      turnRunning,
+      sandboxRunning,
+      hasRunnableEntrypoint: Boolean(entrySelect.value) && !entrySelect.disabled,
+      invalidDraftPath: invalidDraft?.path ?? null,
+      invalidDraftReason: invalidDraft?.reason ?? null,
+    })
 
-    const currentLang = (langSelect.value === 'node' ? 'node' : 'python') as CodingLanguage
-    const candidates = projectFiles.filter((f) => validRunExtension(currentLang, f.path))
-    const previousChoice = entrySelect.value
-    entrySelect.replaceChildren()
-    if (candidates.length === 0) {
-      const emptyOpt = el('option', currentLang === 'python' ? 'No .py files' : 'No .js/.mjs files') as HTMLOptionElement
-      emptyOpt.value = ''
-      entrySelect.append(emptyOpt)
-      entrySelect.disabled = true
-      runSandboxBtn.disabled = true || sandboxRunning
-    } else {
-      for (const f of candidates) {
-        const opt = el('option', f.path) as HTMLOptionElement
-        opt.value = f.path
-        entrySelect.append(opt)
-      }
-      entrySelect.disabled = false
-      if (proposal && proposal.language === currentLang && candidates.some((f) => f.path === proposal.entrypoint)) {
-        entrySelect.value = proposal.entrypoint
-      } else if (candidates.some((f) => f.path === previousChoice)) {
-        entrySelect.value = previousChoice
-      } else {
-        entrySelect.value = candidates[0]!.path
-      }
-      runSandboxBtn.disabled = sandboxRunning
+  const syncActionAvailability = (): CodingActionState => {
+    const state = currentActionState()
+    sendBtn.disabled = !state.canSendTurn
+    runSandboxBtn.disabled = !state.canRunSandbox
+    const notice = state.blockedReason ?? ''
+    sandboxDraftNotice.textContent = notice
+    sandboxDraftNotice.hidden = !notice
+    chatDraftNotice.textContent = notice
+    chatDraftNotice.hidden = !notice
+    return state
+  }
+
+  const validateEditorDraftForSelected = (): void => {
+    if (!selectedPath) {
+      invalidDraft = null
+      syncActionAvailability()
+      return
+    }
+    const val = fileEditor.value
+    if (val.includes('\0')) {
+      const reason = 'File content must not contain NUL bytes.'
+      invalidDraft = { path: selectedPath, reason }
+      setProjectError(reason)
+      syncActionAvailability()
+      return
+    }
+    const candidate = projectFiles.map((f) => (f.path === selectedPath ? { path: f.path, content: val } : f))
+    try {
+      validateCodingProject(candidate)
+      projectFiles = candidate
+      invalidDraft = null
+      setProjectError('')
+      const totalChars = projectFiles.reduce((sum, f) => sum + f.content.length, 0)
+      projectMeta.textContent = `${projectFiles.length} / ${MAX_CODING_FILES} files · ${totalChars.toLocaleString('en-US')} / ${MAX_CODING_TOTAL_CHARS.toLocaleString('en-US')} chars`
+      syncActionAvailability()
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'File exceeds project limits.'
+      invalidDraft = { path: selectedPath, reason }
+      setProjectError(reason)
+      syncActionAvailability()
     }
   }
 
-  const renderProjectUI = (preferProposal?: CodingRunProposal | null): void => {
+  const refreshSandboxSelectors = (
+    options?: Readonly<{
+      incomingProposal?: CodingRunProposal | null
+      preserveLanguage?: boolean
+    }>,
+  ): void => {
+    const currentLang = (langSelect.value === 'node' ? 'node' : 'python') as CodingLanguage
+    const selection = selectSandboxEntrypoint({
+      files: projectFiles,
+      currentLanguage: currentLang,
+      currentEntrypoint: entrySelect.value,
+      incomingProposal: options?.incomingProposal,
+      fallbackProposal: lastRunProposal,
+      preserveLanguage: options?.preserveLanguage,
+    })
+
+    langSelect.value = selection.language
+    entrySelect.replaceChildren()
+    if (selection.candidates.length === 0) {
+      const emptyOpt = el(
+        'option',
+        selection.language === 'python' ? 'No .py files' : 'No .js/.mjs files',
+      ) as HTMLOptionElement
+      emptyOpt.value = ''
+      entrySelect.append(emptyOpt)
+      entrySelect.disabled = true
+    } else {
+      for (const candidatePath of selection.candidates) {
+        const opt = el('option', candidatePath) as HTMLOptionElement
+        opt.value = candidatePath
+        entrySelect.append(opt)
+      }
+      entrySelect.disabled = false
+      entrySelect.value = selection.entrypoint
+    }
+    syncActionAvailability()
+  }
+
+  const renderProjectUI = (incomingProposal?: CodingRunProposal | null): void => {
     const totalChars = projectFiles.reduce((sum, f) => sum + f.content.length, 0)
     projectMeta.textContent = `${projectFiles.length} / ${MAX_CODING_FILES} files · ${totalChars.toLocaleString('en-US')} / ${MAX_CODING_TOTAL_CHARS.toLocaleString('en-US')} chars`
 
     if (selectedPath && !projectFiles.some((f) => f.path === selectedPath)) {
       selectedPath = projectFiles[0]?.path ?? null
+    }
+    if (invalidDraft && invalidDraft.path !== selectedPath) {
+      invalidDraft = null
     }
 
     fileList.replaceChildren()
@@ -791,15 +1260,31 @@ export function mountCodingAgent(container: HTMLElement): void {
         const selectBtn = el('button', `${file.path} (${file.content.length.toLocaleString('en-US')} chars)`, 'coding-file-select') as HTMLButtonElement
         selectBtn.type = 'button'
         selectBtn.addEventListener('click', () => {
+          const discardedDraftPath = invalidDraft?.path ?? null
+          invalidDraft = null
           selectedPath = file.path
           renderProjectUI()
+          if (discardedDraftPath) {
+            setProjectError(
+              `Discarded unsaved invalid draft in "${discardedDraftPath}"; restored last valid content.`,
+            )
+          }
         })
         const removeBtn = el('button', 'Remove', 'coding-file-remove') as HTMLButtonElement
         removeBtn.type = 'button'
         removeBtn.addEventListener('click', () => {
           projectFiles = projectFiles.filter((f) => f.path !== file.path)
           if (selectedPath === file.path) {
+            invalidDraft = null
             selectedPath = projectFiles[0]?.path ?? null
+            setProjectError('')
+            renderProjectUI()
+            return
+          }
+          if (invalidDraft && invalidDraft.path === selectedPath) {
+            validateEditorDraftForSelected()
+            renderProjectUI()
+            return
           }
           setProjectError('')
           renderProjectUI()
@@ -813,16 +1298,18 @@ export function mountCodingAgent(container: HTMLElement): void {
     if (activeFile) {
       activeFileLabel.textContent = activeFile.path
       fileEditor.disabled = false
-      if (fileEditor.value !== activeFile.content) {
+      const keepingInvalidDraft = invalidDraft !== null && invalidDraft.path === activeFile.path
+      if (!keepingInvalidDraft && fileEditor.value !== activeFile.content) {
         fileEditor.value = activeFile.content
       }
     } else {
+      invalidDraft = null
       activeFileLabel.textContent = 'No file selected'
       fileEditor.disabled = true
       fileEditor.value = ''
     }
 
-    refreshSandboxSelectors(preferProposal)
+    refreshSandboxSelectors({ incomingProposal })
   }
 
   const renderHistory = (): void => {
@@ -843,7 +1330,7 @@ export function mountCodingAgent(container: HTMLElement): void {
     }
   }
 
-  const renderCompletedTurn = (job: CodingTurnJob): void => {
+  const renderCompletedTurn = (job: CodingTurnJob, baselineFiles: readonly CodingFile[]): void => {
     resultArea.hidden = false
     resultArea.replaceChildren()
 
@@ -879,6 +1366,7 @@ export function mountCodingAgent(container: HTMLElement): void {
           'coding-run-proposal',
         ),
       )
+      refreshSandboxSelectors({ incomingProposal: job.run })
     }
 
     const writes = job.files ?? []
@@ -886,9 +1374,12 @@ export function mountCodingAgent(container: HTMLElement): void {
       const writesBox = el('div', undefined, 'coding-writes-box')
       writesBox.append(el('h4', `Proposed writes (${writes.length})`, 'coding-sub-heading'))
 
-      const beforeMap = new Map(projectFiles.map((f) => [f.path, f.content]))
+      const baselines = captureWriteBaselines(baselineFiles, writes)
+      const baselineMap = new Map(baselines.map((entry) => [entry.path, entry]))
+
       for (const write of writes) {
-        const beforeText = beforeMap.get(write.path) ?? ''
+        const baseline = baselineMap.get(write.path)
+        const beforeText = baseline?.existed ? (baseline.content ?? '') : ''
         const counts = diffLineCounts(beforeText, write.content)
         const card = el('article', undefined, 'coding-write-card')
         const top = el('div', undefined, 'coding-write-header')
@@ -930,32 +1421,69 @@ export function mountCodingAgent(container: HTMLElement): void {
       const discardBtn = el('button', 'Discard', 'secondary-button workspace-compact-button') as HTMLButtonElement
       discardBtn.type = 'button'
       const applyStatus = el('span', '', 'muted')
+      const applyConflictNotice = el('p', '', 'workspace-inline-error')
+      applyConflictNotice.setAttribute('role', 'alert')
+      applyConflictNotice.hidden = true
+
+      // Surface an immediate warning if project files already diverged while this turn was in flight.
+      try {
+        const previewPlan = planWriteApplication(projectFiles, writes, baselines)
+        if (!previewPlan.ok) {
+          applyConflictNotice.textContent = previewPlan.message
+          applyConflictNotice.hidden = false
+        }
+      } catch {
+        // Validation errors are surfaced when the user clicks Apply.
+      }
 
       applyBtn.addEventListener('click', () => {
+        const actionState = currentActionState()
+        if (!actionState.canApplyWrites && actionState.blockedReason) {
+          applyConflictNotice.textContent = actionState.blockedReason
+          applyConflictNotice.hidden = false
+          applyStatus.textContent = 'Not applied (invalid editor draft).'
+          setProjectError(actionState.blockedReason)
+          return
+        }
         try {
-          projectFiles = applyWrites(projectFiles, writes)
-          if (!selectedPath && writes[0]) {
-            selectedPath = writes[0].path
+          const plan = planWriteApplication(projectFiles, writes, baselines)
+          if (!plan.ok) {
+            applyConflictNotice.textContent = plan.message
+            applyConflictNotice.hidden = false
+            applyStatus.textContent = 'Not applied (conflicts detected).'
+            setProjectError(plan.message)
+            return
+          }
+          projectFiles = plan.nextFiles
+          if (!selectedPath && plan.appliedPaths[0]) {
+            selectedPath = plan.appliedPaths[0]
           }
           applyBtn.disabled = true
           applyBtn.textContent = 'Applied'
           discardBtn.disabled = true
+          applyConflictNotice.hidden = true
+          applyConflictNotice.textContent = ''
           applyStatus.textContent = 'Applied to in-memory project.'
           setProjectError('')
           renderProjectUI(job.run ?? undefined)
         } catch (error) {
-          setProjectError(error instanceof Error ? error.message : 'Could not apply proposed writes.')
+          const msg = error instanceof Error ? error.message : 'Could not apply proposed writes.'
+          applyConflictNotice.textContent = msg
+          applyConflictNotice.hidden = false
+          setProjectError(msg)
         }
       })
 
       discardBtn.addEventListener('click', () => {
         applyBtn.disabled = true
         discardBtn.disabled = true
+        applyConflictNotice.hidden = true
+        applyConflictNotice.textContent = ''
         applyStatus.textContent = 'Proposed writes discarded.'
       })
 
       writeActions.append(applyBtn, discardBtn, applyStatus)
-      writesBox.append(writeActions)
+      writesBox.append(writeActions, applyConflictNotice)
       resultArea.append(writesBox)
     }
   }
@@ -967,11 +1495,13 @@ export function mountCodingAgent(container: HTMLElement): void {
     const picked = Array.from(multiFileInput.files ?? [])
     multiFileInput.value = ''
     if (picked.length === 0) return
-    setProjectError('')
+    if (!invalidDraft) {
+      setProjectError('')
+    }
 
     void (async () => {
-      let next = [...projectFiles]
-      const errors: string[] = []
+      const decoded: ImportedFileEntry[] = []
+      const preErrors: string[] = []
       for (const file of picked) {
         try {
           const validPath = validateCodingPath(file.name)
@@ -980,32 +1510,25 @@ export function mountCodingAgent(container: HTMLElement): void {
           }
           const buffer = await file.arrayBuffer()
           const content = decodeCodingFileBytes(buffer)
-          const existingIdx = next.findIndex((f) => f.path === validPath)
-          const candidate = [...next]
-          if (existingIdx !== -1) {
-            candidate[existingIdx] = { path: validPath, content }
-          } else {
-            candidate.push({ path: validPath, content })
-          }
-          validateCodingProject(candidate)
-          next = candidate
+          decoded.push({ path: validPath, content })
         } catch (error) {
-          errors.push(error instanceof Error ? error.message : `Could not read ${file.name}.`)
+          preErrors.push(error instanceof Error ? error.message : `Could not read ${file.name}.`)
         }
       }
-      projectFiles = next
+      const merged = mergeImportedFiles(projectFiles, decoded)
+      projectFiles = merged.files
       if (!selectedPath && projectFiles[0]) {
         selectedPath = projectFiles[0].path
       }
       renderProjectUI()
-      if (errors.length > 0) {
-        setProjectError(errors.join(' '))
+      const allErrors = [...preErrors, ...merged.errors]
+      if (allErrors.length > 0) {
+        setProjectError(allErrors.join(' '))
       }
     })()
   })
 
   addBlankBtn.addEventListener('click', () => {
-    setProjectError('')
     try {
       const validPath = validateCodingPath(newPathInput.value)
       if (projectFiles.some((f) => f.path === validPath)) {
@@ -1014,10 +1537,17 @@ export function mountCodingAgent(container: HTMLElement): void {
       }
       const next = [...projectFiles, { path: validPath, content: '' }]
       validateCodingProject(next)
+      const discardedDraftPath = invalidDraft?.path ?? null
+      invalidDraft = null
       projectFiles = next
       selectedPath = validPath
       newPathInput.value = ''
       renderProjectUI()
+      setProjectError(
+        discardedDraftPath
+          ? `Discarded unsaved invalid draft in "${discardedDraftPath}"; restored last valid content.`
+          : '',
+      )
       fileEditor.focus()
     } catch (error) {
       setProjectError(error instanceof Error ? error.message : 'Invalid file path.')
@@ -1025,30 +1555,20 @@ export function mountCodingAgent(container: HTMLElement): void {
   })
 
   fileEditor.addEventListener('input', () => {
-    if (!selectedPath) return
-    const val = fileEditor.value
-    if (val.includes('\0')) {
-      setProjectError('File content must not contain NUL bytes.')
-      return
-    }
-    const candidate = projectFiles.map((f) => (f.path === selectedPath ? { path: f.path, content: val } : f))
-    try {
-      validateCodingProject(candidate)
-      projectFiles = candidate
-      setProjectError('')
-      const totalChars = projectFiles.reduce((sum, f) => sum + f.content.length, 0)
-      projectMeta.textContent = `${projectFiles.length} / ${MAX_CODING_FILES} files · ${totalChars.toLocaleString('en-US')} / ${MAX_CODING_TOTAL_CHARS.toLocaleString('en-US')} chars`
-    } catch (error) {
-      setProjectError(error instanceof Error ? error.message : 'File exceeds project limits.')
-    }
+    validateEditorDraftForSelected()
   })
 
   langSelect.addEventListener('change', () => {
     setSandboxError('')
-    refreshSandboxSelectors(null)
+    refreshSandboxSelectors({ preserveLanguage: true })
   })
 
   runSandboxBtn.addEventListener('click', () => {
+    const actionState = currentActionState()
+    if (actionState.blockedReason) {
+      setSandboxError(actionState.blockedReason)
+      return
+    }
     if (sandboxRunning) return
     setSandboxError('')
     const language = (langSelect.value === 'node' ? 'node' : 'python') as CodingLanguage
@@ -1065,7 +1585,7 @@ export function mountCodingAgent(container: HTMLElement): void {
     }
 
     sandboxRunning = true
-    runSandboxBtn.disabled = true
+    syncActionAvailability()
     runSandboxBtn.textContent = 'Running…'
 
     void (async () => {
@@ -1093,7 +1613,7 @@ export function mountCodingAgent(container: HTMLElement): void {
       } finally {
         sandboxRunning = false
         runSandboxBtn.textContent = 'Run in sandbox'
-        refreshSandboxSelectors(null)
+        refreshSandboxSelectors()
       }
     })()
   })
@@ -1104,7 +1624,15 @@ export function mountCodingAgent(container: HTMLElement): void {
     activeTurnAbort?.abort()
     activeTurnAbort = undefined
     turnRunning = false
-    sendBtn.disabled = false
+    if (activeSubmittedMessage !== null) {
+      messageInput.value = resolveComposerDraftAfterTurn(
+        messageInput.value,
+        activeSubmittedMessage,
+        'stopped',
+      )
+      activeSubmittedMessage = null
+    }
+    syncActionAvailability()
     stopWaitingBtn.hidden = true
     turnStatusArea.hidden = false
     turnStatusArea.replaceChildren(
@@ -1119,6 +1647,7 @@ export function mountCodingAgent(container: HTMLElement): void {
   clearChatBtn.addEventListener('click', () => {
     if (turnRunning) return
     chatHistory = []
+    lastRunProposal = null
     resultArea.hidden = true
     resultArea.replaceChildren()
     turnStatusArea.hidden = true
@@ -1128,18 +1657,27 @@ export function mountCodingAgent(container: HTMLElement): void {
   })
 
   sendBtn.addEventListener('click', () => {
-    if (turnRunning) return
+    const actionState = currentActionState()
+    if (actionState.blockedReason) {
+      setChatError(actionState.blockedReason)
+      return
+    }
+    if (!actionState.canSendTurn) return
     setChatError('')
+    const submittedCapture = captureComposerDraftOnSubmit(messageInput.value)
     let req: CodingTurnRequest
     try {
-      req = buildTurnRequest(messageInput.value, projectFiles, chatHistory)
+      req = buildTurnRequest(submittedCapture.submittedMessage, projectFiles, chatHistory)
     } catch (error) {
       setChatError(error instanceof Error ? error.message : 'Check your message and project files.')
       return
     }
 
+    // Clear the composer immediately at submit start so follow-up drafts typed while waiting survive completion.
+    messageInput.value = submittedCapture.nextDraft
+    activeSubmittedMessage = submittedCapture.submittedMessage
     turnRunning = true
-    sendBtn.disabled = true
+    syncActionAvailability()
     stopWaitingBtn.hidden = false
     activeTurnToken += 1
     const token = activeTurnToken
@@ -1173,6 +1711,11 @@ export function mountCodingAgent(container: HTMLElement): void {
         turnStatusArea.replaceChildren()
 
         if (job.status === 'failed') {
+          messageInput.value = resolveComposerDraftAfterTurn(
+            messageInput.value,
+            submittedCapture.submittedMessage,
+            'failed',
+          )
           const detail = job.error ? `${job.error.message} (${job.error.code})` : 'Coding turn failed.'
           setChatError(detail)
           return
@@ -1183,18 +1726,28 @@ export function mountCodingAgent(container: HTMLElement): void {
           { role: 'user' as const, content: req.message },
           { role: 'assistant' as const, content: job.reply ?? '' },
         ].slice(-MAX_CODING_HISTORY_ITEMS)
-        messageInput.value = ''
+        messageInput.value = resolveComposerDraftAfterTurn(
+          messageInput.value,
+          submittedCapture.submittedMessage,
+          'completed',
+        )
         renderHistory()
-        renderCompletedTurn(job)
+        renderCompletedTurn(job, req.files)
       } catch (error) {
         if (token !== activeTurnToken || controller.signal.aborted) return
         turnStatusArea.hidden = true
         turnStatusArea.replaceChildren()
+        messageInput.value = resolveComposerDraftAfterTurn(
+          messageInput.value,
+          submittedCapture.submittedMessage,
+          'failed',
+        )
         setChatError(error instanceof Error ? error.message : 'Coding turn failed.')
       } finally {
         if (token === activeTurnToken) {
           turnRunning = false
-          sendBtn.disabled = false
+          activeSubmittedMessage = null
+          syncActionAvailability()
           stopWaitingBtn.hidden = true
           activeTurnAbort = undefined
         }
@@ -1265,6 +1818,7 @@ function installCodingAgentStyle(): void {
     '.coding-composer{margin-top:12px}',
     '.coding-message-input{width:100%;min-width:0;box-sizing:border-box;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:inherit;padding:10px 12px;resize:vertical}',
     '.coding-composer-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}',
+    '.coding-draft-notice{border:1px solid #5c4d25;background:#262012;border-radius:8px;color:#f6cd74;font-size:.82rem;line-height:1.45;margin:10px 0 0;padding:8px 12px;overflow-wrap:anywhere}',
     '@media(max-width:960px){.coding-agent-grid,.coding-compare-wrap{grid-template-columns:minmax(0,1fr)}}',
   ].join('')
   document.head.appendChild(style)

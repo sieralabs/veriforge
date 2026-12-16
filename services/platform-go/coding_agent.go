@@ -14,6 +14,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"os"
 	"path"
 	"regexp"
@@ -21,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -47,8 +49,9 @@ const (
 	maxCodingSandboxResponseBytes int64 = 256 << 10 // 256 KiB
 	maxCodingRetainedJobs               = 64
 	codingJobRetentionTTL               = 15 * time.Minute
-	codingJobContextTimeout             = 360 * time.Second
-	codingAIHTTPTimeout                 = 340 * time.Second
+	codingAIHeadroom                    = 30 * time.Second
+	codingJobQueueHeadroom              = 30 * time.Second
+	maxCodingJobTimeout                 = 20 * time.Minute
 	codingSandboxHTTPTimeout            = 60 * time.Second
 	codingTurnConcurrency               = 2
 	codingRunConcurrency                = 2
@@ -287,21 +290,72 @@ func newCodingSandboxClient(socketPath string, timeout time.Duration) *http.Clie
 	}
 }
 
+// codingProviderTimeoutFromEnv parses a provider-timeout env value using the
+// same ASCII-float grammar and clamp as worker.go's providerTimeoutFromEnv,
+// explicitly rejecting NaN before converting to time.Duration.
+func codingProviderTimeoutFromEnv(name string) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" || strings.ContainsAny(raw, "xX") {
+		return 0
+	}
+	seconds, err := strconv.ParseFloat(raw, 64)
+	if err != nil || !(seconds > 0) || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
+		return 0
+	}
+	return providerTimeoutFromEnv(name)
+}
+
+// derivedCodingTimeouts derives the HTTP client timeout and outer coding job
+// context timeout from VERIFORGE_AI_MODEL_TIMEOUT_SECONDS,
+// VERIFORGE_AI_FALLBACK_MODEL_NAME, and
+// VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS so a primary timeout followed by
+// a fallback attempt is not cut off mid-flight.
+//
+// Even when fallback env vars are unset, the default budgets primary + fallback
+// (300s + 300s + headroom) so an AI container with a configured fallback is not
+// prematurely aborted. When VERIFORGE_AI_FALLBACK_MODEL_NAME is set and
+// VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS is valid, that explicit fallback
+// timeout is used (otherwise the fallback inherits primary, mirroring
+// build_fallback_adapter_from_env in model_adapter.py). Both timeouts are
+// capped at maxCodingJobTimeout (20m).
+func derivedCodingTimeouts() (aiHTTPTimeout, jobTimeout time.Duration) {
+	primary := defaultAIProviderTimeout
+	if d := codingProviderTimeoutFromEnv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS"); d > 0 {
+		primary = d
+	}
+	fallback := primary
+	if strings.TrimSpace(os.Getenv("VERIFORGE_AI_FALLBACK_MODEL_NAME")) != "" {
+		if d := codingProviderTimeoutFromEnv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS"); d > 0 {
+			fallback = d
+		}
+	}
+	aiHTTPTimeout = primary + fallback + codingAIHeadroom
+	if aiHTTPTimeout > maxCodingJobTimeout {
+		aiHTTPTimeout = maxCodingJobTimeout
+	}
+	jobTimeout = aiHTTPTimeout + codingJobQueueHeadroom
+	if jobTimeout > maxCodingJobTimeout {
+		jobTimeout = maxCodingJobTimeout
+	}
+	return aiHTTPTimeout, jobTimeout
+}
+
 func newCodingAgentService(openReviews *openReviewService) *codingAgentService {
 	socketPath := strings.TrimSpace(os.Getenv("VERIFORGE_CODING_SANDBOX_SOCKET"))
 	var sandboxClient *http.Client
 	if socketPath != "" {
 		sandboxClient = newCodingSandboxClient(socketPath, codingSandboxHTTPTimeout)
 	}
+	aiHTTPTimeout, jobTimeout := derivedCodingTimeouts()
 	return &codingAgentService{
 		openReviews:   openReviews,
 		aiCodeURL:     aiCodeURLFromEnv(),
-		aiClient:      newCodingHTTPClient(codingAIHTTPTimeout),
+		aiClient:      newCodingHTTPClient(aiHTTPTimeout),
 		sandboxSocket: socketPath,
 		sandboxClient: sandboxClient,
 		turnSlots:     make(chan struct{}, codingTurnConcurrency),
 		runSlots:      make(chan struct{}, codingRunConcurrency),
-		jobTimeout:    codingJobContextTimeout,
+		jobTimeout:    jobTimeout,
 		now:           func() time.Time { return time.Now().UTC() },
 		jobs:          make(map[string]*codingTurnJob),
 	}
@@ -1297,9 +1351,9 @@ func (s *codingAgentService) runHandler() http.HandlerFunc {
 			return
 		}
 
-		result, statusCode, errCode, errMsg := s.callSandbox(r.Context(), req)
+		result, statusCode, errCode, errMsg, refundable := s.callSandbox(r.Context(), req)
 		if errCode != "" {
-			if statusCode == http.StatusServiceUnavailable {
+			if refundable {
 				s.openReviews.limiter.refund(ip, charge)
 				setRateHeaders(w, s.openReviews.statusRate(ip, loopbackProxy, untrusted))
 			}
@@ -1319,58 +1373,86 @@ func (s *codingAgentService) runHandler() http.HandlerFunc {
 	}
 }
 
-func (s *codingAgentService) callSandbox(ctx context.Context, req codingRunRequest) (sandboxRunnerResponse, int, string, string) {
+func isSandboxDialError(err error) bool {
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "dial"
+}
+
+func (s *codingAgentService) callSandbox(ctx context.Context, req codingRunRequest) (sandboxRunnerResponse, int, string, string, bool) {
 	var out sandboxRunnerResponse
 	encoded, err := json.Marshal(req)
 	if err != nil {
-		return out, http.StatusInternalServerError, "sandbox_error", "could not encode sandbox request"
+		return out, http.StatusInternalServerError, "sandbox_error", "could not encode sandbox request", false
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://sandbox/v1/run", bytes.NewReader(encoded))
+	var dispatched atomic.Bool
+	trace := &httptrace.ClientTrace{
+		WroteHeaders: func() {
+			dispatched.Store(true)
+		},
+		WroteRequest: func(httptrace.WroteRequestInfo) {
+			dispatched.Store(true)
+		},
+	}
+	httpReq, err := http.NewRequestWithContext(
+		httptrace.WithClientTrace(ctx, trace),
+		http.MethodPost,
+		"http://sandbox/v1/run",
+		bytes.NewReader(encoded),
+	)
 	if err != nil {
-		return out, http.StatusServiceUnavailable, "sandbox_unavailable", "could not construct sandbox request"
+		return out, http.StatusServiceUnavailable, "sandbox_unavailable", "could not construct sandbox request", true
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")
 
 	resp, err := s.sandboxClient.Do(httpReq)
 	if err != nil {
-		return out, http.StatusServiceUnavailable, "sandbox_unavailable", "E2B sandbox broker is unavailable"
+		if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+			return out, http.StatusRequestTimeout, "sandbox_cancelled", "sandbox run was cancelled", false
+		}
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return out, http.StatusGatewayTimeout, "sandbox_timeout", "E2B sandbox request timed out", false
+		}
+		if !dispatched.Load() && isSandboxDialError(err) {
+			return out, http.StatusServiceUnavailable, "sandbox_unavailable", "E2B sandbox broker is unavailable", true
+		}
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox broker request failed", false
 	}
 	defer resp.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxCodingSandboxResponseBytes+1))
 	if err != nil {
-		return out, http.StatusBadGateway, "sandbox_error", "failed to read E2B sandbox response"
+		return out, http.StatusBadGateway, "sandbox_error", "failed to read E2B sandbox response", false
 	}
 	if int64(len(raw)) > maxCodingSandboxResponseBytes {
-		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox response exceeded size limit"
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox response exceeded size limit", false
 	}
 
 	if resp.StatusCode == http.StatusServiceUnavailable {
 		switch extractAIErrorCode(raw) {
 		case "sandbox_unavailable":
-			return out, http.StatusServiceUnavailable, "sandbox_unavailable", "E2B sandbox execution is not configured"
+			return out, http.StatusServiceUnavailable, "sandbox_unavailable", "E2B sandbox execution is not configured", true
 		case "sandbox_runtime_unavailable":
-			return out, http.StatusServiceUnavailable, "sandbox_runtime_unavailable", "requested language runtime is unavailable in the E2B sandbox"
+			return out, http.StatusServiceUnavailable, "sandbox_runtime_unavailable", "requested language runtime is unavailable in the E2B sandbox", true
 		default:
-			return out, http.StatusServiceUnavailable, "sandbox_busy", "E2B sandbox broker is busy; retry shortly"
+			return out, http.StatusServiceUnavailable, "sandbox_busy", "E2B sandbox broker is busy; retry shortly", true
 		}
 	}
 	if resp.StatusCode == http.StatusBadRequest {
-		return out, http.StatusBadRequest, "invalid_coding_run", "E2B sandbox broker rejected the request"
+		return out, http.StatusBadRequest, "invalid_coding_run", "E2B sandbox broker rejected the request", false
 	}
 	if resp.StatusCode != http.StatusOK {
-		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox execution failed"
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox execution failed", false
 	}
 
 	reader := bytes.NewReader(raw)
 	dec := json.NewDecoder(reader)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&out); err != nil {
-		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox broker returned invalid JSON"
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox broker returned invalid JSON", false
 	}
 	if err := rejectTrailingJSON(dec.Buffered(), reader); err != nil {
-		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox broker returned malformed JSON"
+		return out, http.StatusBadGateway, "sandbox_error", "E2B sandbox broker returned malformed JSON", false
 	}
-	return out, http.StatusOK, "", ""
+	return out, http.StatusOK, "", "", false
 }

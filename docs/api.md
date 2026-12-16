@@ -384,8 +384,11 @@ trailing JSON are rejected):
   file penalty unless the message mentions tests/specs, selecting up to 12
   files and 120,000 characters of context for the AI service (`POST /v1/code`).
 - Concurrency and timeouts: 2 concurrent model turns (additional accepted turns
-  queue in memory), 360 s job timeout, 340 s AI HTTP timeout, 1 MiB AI response
-  cap, redirects disallowed.
+  queue in memory); AI HTTP and outer job timeouts are derived from
+  `VERIFORGE_AI_MODEL_TIMEOUT_SECONDS`, `VERIFORGE_AI_FALLBACK_MODEL_NAME`, and
+  `VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS` (default 630 s AI HTTP / 660 s
+  job timeout covering primary 300 s + fallback 300 s + headroom, capped at
+  20 minutes), 1 MiB AI response cap, redirects disallowed.
 - Defense-in-depth output validation: `reply` ≤ 8,000 chars, `plan` 1–8 steps
   ≤ 500 chars each, `files` ≤ 8 valid non-secret unique paths (each ≤ 60,000
   chars, total ≤ 200,000 chars, no `[REDACTED]` markers), `action` (`create` or
@@ -424,10 +427,14 @@ Response (`200 OK`):
 ```
 
 - Charges one rate-limit unit per run. Concurrency is capped at 2 active runs;
-  saturation (`sandbox_busy`) or an unconfigured/unreachable E2B sandbox broker
-  (including when `E2B_API_KEY` is unset, returning `sandbox_unavailable`)
-  returns `503` and refunds the rate-limit charge. E2B transport or API errors
-  return `502` (`sandbox_error`) with a generic message.
+  saturation (`sandbox_busy`), pre-dispatch broker dial failure, or an
+  unconfigured/unavailable E2B broker (including when `E2B_API_KEY` is unset,
+  returning `sandbox_unavailable` or `sandbox_runtime_unavailable`) returns
+  `503` and refunds the rate-limit charge. Client cancellation (`408
+  sandbox_cancelled`), request timeout (`504 sandbox_timeout`), and
+  post-dispatch E2B transport or API errors (`502 sandbox_error`) do **not**
+  refund the rate-limit charge because the broker may already have started
+  execution.
 - No user-supplied command, arguments, or environment variables exist in the
   API. Only validated `language` (`python` | `node`), `entrypoint` (must exist
   in `files` and match `.py` or `.js`/`.mjs`), and `files` are forwarded.
@@ -458,5 +465,16 @@ written to the host/container filesystem:
   (`python3 ./<entrypoint>` or `node ./<entrypoint>`, shell-quoted) in
   `cwd=/home/user/project` with minimal envs (`PYTHONDONTWRITEBYTECODE=1`,
   `PYTHONNOUSERSITE=1`, `NODE_NO_WARNINGS=1`) and a 10 s command timeout.
-  Timeouts report `timed_out: true, exit_code: null`; `stdout` and `stderr` are
-  truncated safely on UTF-8 boundaries at 64 KiB each (`truncated: true`).
+  The broker calls `e2b==2.64.0` `commands.run(..., on_stdout=..., on_stderr=..., retain_output=False)`
+  so the SDK does not accumulate full `stdout`/`stderr` buffers in memory; the
+  broker's streaming callbacks retain at most 64 KiB of UTF-8 bytes per stream
+  (never splitting multi-byte code points) and discard all further chunks on a
+  truncated stream (`truncated: true`). Because the SDK has no client-side total
+  stream or per-frame byte cap (an individual decoded RPC chunk is still
+  transiently materialized before the callback runs, and a process could
+  otherwise flood bytes until timeout), the broker also enforces a hard 1 MiB
+  combined streamed-output ceiling across `stdout` and `stderr`: exceeding it
+  aborts the stream immediately, destroys the sandbox (`kill()`), and returns
+  `exit_code: null`, `timed_out: false`, `truncated: true` with the up-to-64 KiB
+  prefixes captured before abort. Timeouts report `timed_out: true, exit_code: null`
+  along with any streamed output captured up to the 64 KiB cap before deadline.

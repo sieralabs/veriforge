@@ -7,6 +7,7 @@ No user code is ever executed locally or written to the local filesystem.
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import os
@@ -39,6 +40,7 @@ DEFAULT_LIFECYCLE_SECONDS = 90
 MIN_LIFECYCLE_SECONDS = 30
 MAX_LIFECYCLE_SECONDS = 300
 MAX_OUTPUT_BYTES = 64 * 1024  # 64 KiB per stream
+MAX_STREAMED_BYTES = 1024 * 1024  # 1 MiB combined streamed output ceiling before abort+kill
 MAX_CONCURRENT_RUNS = 2
 REQUEST_SOCKET_TIMEOUT = 60.0
 
@@ -64,6 +66,58 @@ class SandboxUnavailableError(RuntimeError):
 
 class SandboxBrokerError(RuntimeError):
     """Raised when E2B sandbox creation, upload, or command transport fails."""
+
+
+class _OutputStreamLimitExceeded(Exception):
+    """Internal sentinel raised when streamed output exceeds the hard broker ceiling."""
+
+
+class _CappedStreamBuffer:
+    """UTF-8-safe bounded accumulator for one streamed command output channel."""
+
+    def __init__(self, max_bytes: int) -> None:
+        self._max_bytes = max(1, int(max_bytes))
+        self._buf = bytearray()
+        self.truncated = False
+        self.received_any = False
+
+    def append(self, chunk: Any) -> int:
+        """Append chunk up to max_bytes without splitting UTF-8 code points.
+
+        Once truncated, all further chunks on this stream are discarded while
+        still returning their UTF-8 byte length for hard-ceiling accounting.
+        """
+        if chunk is None:
+            return 0
+        if isinstance(chunk, bytes):
+            encoded = chunk.decode("utf-8", errors="replace").encode("utf-8")
+        elif isinstance(chunk, str):
+            encoded = chunk.encode("utf-8", errors="replace")
+        else:
+            encoded = str(chunk).encode("utf-8", errors="replace")
+
+        chunk_len = len(encoded)
+        if chunk_len == 0:
+            return 0
+
+        self.received_any = True
+        if self.truncated:
+            return chunk_len
+
+        remaining = self._max_bytes - len(self._buf)
+        if chunk_len <= remaining:
+            self._buf.extend(encoded)
+            return chunk_len
+
+        self.truncated = True
+        if remaining > 0:
+            prefix_text, _ = _truncate_utf8(encoded, remaining)
+            if prefix_text:
+                self._buf.extend(prefix_text.encode("utf-8"))
+        return chunk_len
+
+    def text(self) -> str:
+        return bytes(self._buf).decode("utf-8", errors="replace")
 
 
 def is_secret_like_path(path: str) -> bool:
@@ -278,6 +332,36 @@ def _is_timeout_exception(exc: BaseException, e2b_types: tuple[type[BaseExceptio
     return type(exc).__name__ == "TimeoutException"
 
 
+def _build_run_kwargs(
+    run_fn: Any,
+    *,
+    cwd: str,
+    timeout: float,
+    envs: dict[str, str],
+    on_stdout: Callable[[Any], None],
+    on_stderr: Callable[[Any], None],
+) -> dict[str, Any]:
+    """Build kwargs for sbx.commands.run, enabling streaming callbacks and retain_output=False when supported."""
+    kwargs: dict[str, Any] = {
+        "cwd": cwd,
+        "timeout": timeout,
+        "envs": envs,
+    }
+    try:
+        params = inspect.signature(run_fn).parameters
+        has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    except (TypeError, ValueError):
+        params = {}
+        has_var_kw = True
+
+    if has_var_kw or ("on_stdout" in params and "on_stderr" in params):
+        kwargs["on_stdout"] = on_stdout
+        kwargs["on_stderr"] = on_stderr
+        if has_var_kw or "retain_output" in params:
+            kwargs["retain_output"] = False
+    return kwargs
+
+
 def execute_sandbox_run(
     validated: dict[str, Any],
     *,
@@ -286,6 +370,7 @@ def execute_sandbox_run(
     lifecycle_seconds: int = DEFAULT_LIFECYCLE_SECONDS,
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     max_output_bytes: int = MAX_OUTPUT_BYTES,
+    max_streamed_bytes: int = MAX_STREAMED_BYTES,
     sandbox_factory: SandboxFactory | None = None,
 ) -> dict[str, Any]:
     """Execute a validated Python or Node project inside a fresh E2B sandbox."""
@@ -297,6 +382,7 @@ def execute_sandbox_run(
     effective_lifecycle = max(MIN_LIFECYCLE_SECONDS, min(MAX_LIFECYCLE_SECONDS, int(lifecycle_seconds)))
     effective_timeout = min(DEFAULT_TIMEOUT_SECONDS, max(0.05, float(timeout_seconds)))
     effective_cap = max(1, int(max_output_bytes))
+    effective_stream_ceiling = max(effective_cap, int(max_streamed_bytes))
     factory = sandbox_factory if sandbox_factory is not None else _default_sandbox_factory
 
     cmd = _build_run_command(validated["language"], validated["entrypoint"])
@@ -309,9 +395,41 @@ def execute_sandbox_run(
     started = time.monotonic()
     sbx: Any = None
     exit_code: int | None = None
-    raw_stdout: Any = ""
-    raw_stderr: Any = ""
+    raw_stdout: Any = None
+    raw_stderr: Any = None
     timed_out = False
+    stdout_buf = _CappedStreamBuffer(effective_cap)
+    stderr_buf = _CappedStreamBuffer(effective_cap)
+    total_streamed_bytes = 0
+    output_limit_exceeded = False
+    sandbox_killed = False
+
+    def _kill_sandbox_once() -> None:
+        nonlocal sandbox_killed
+        if sbx is None or sandbox_killed:
+            return
+        try:
+            sbx.kill()
+            sandbox_killed = True
+        except Exception:
+            LOGGER.debug("ignoring error while killing E2B sandbox")
+
+    def _handle_stream_chunk(buf: _CappedStreamBuffer, chunk: Any) -> None:
+        nonlocal total_streamed_bytes, output_limit_exceeded
+        chunk_bytes = buf.append(chunk)
+        total_streamed_bytes += chunk_bytes
+        if total_streamed_bytes > effective_stream_ceiling:
+            already_exceeded = output_limit_exceeded
+            output_limit_exceeded = True
+            if already_exceeded:
+                _kill_sandbox_once()
+            raise _OutputStreamLimitExceeded()
+
+    def _on_stdout(chunk: Any) -> None:
+        _handle_stream_chunk(stdout_buf, chunk)
+
+    def _on_stderr(chunk: Any) -> None:
+        _handle_stream_chunk(stderr_buf, chunk)
 
     try:
         try:
@@ -336,49 +454,72 @@ def execute_sandbox_run(
             LOGGER.error("E2B sandbox file upload failed (%s)", type(exc).__name__)
             raise SandboxBrokerError("E2B sandbox execution failed") from exc
 
+        run_kwargs = _build_run_kwargs(
+            sbx.commands.run,
+            cwd=PROJECT_DIR,
+            timeout=effective_timeout,
+            envs=dict(SANDBOX_CMD_ENVS),
+            on_stdout=_on_stdout,
+            on_stderr=_on_stderr,
+        )
         try:
-            cmd_result = sbx.commands.run(
-                cmd,
-                cwd=PROJECT_DIR,
-                timeout=effective_timeout,
-                envs=dict(SANDBOX_CMD_ENVS),
+            cmd_result = sbx.commands.run(cmd, **run_kwargs)
+            if output_limit_exceeded:
+                exit_code = None
+                timed_out = False
+            else:
+                raw_exit = getattr(cmd_result, "exit_code", 0)
+                exit_code = int(raw_exit) if raw_exit is not None else 0
+                raw_stdout = getattr(cmd_result, "stdout", None)
+                raw_stderr = getattr(cmd_result, "stderr", None)
+        except _OutputStreamLimitExceeded:
+            LOGGER.warning(
+                "E2B sandbox command exceeded %d-byte streaming ceiling; aborting and killing sandbox",
+                effective_stream_ceiling,
             )
-            raw_exit = getattr(cmd_result, "exit_code", 0)
-            exit_code = int(raw_exit) if raw_exit is not None else 0
-            raw_stdout = getattr(cmd_result, "stdout", "")
-            raw_stderr = getattr(cmd_result, "stderr", "")
+            exit_code = None
+            timed_out = False
         except Exception as exc:
-            if _is_command_exit_exception(exc, cmd_exit_types):
+            if output_limit_exceeded:
+                exit_code = None
+                timed_out = False
+            elif _is_command_exit_exception(exc, cmd_exit_types):
                 raw_exit = getattr(exc, "exit_code", 1)
                 exit_code = int(raw_exit) if raw_exit is not None else 1
-                raw_stdout = getattr(exc, "stdout", "")
-                raw_stderr = getattr(exc, "stderr", "")
+                raw_stdout = getattr(exc, "stdout", None)
+                raw_stderr = getattr(exc, "stderr", None)
                 timed_out = False
             elif _is_timeout_exception(exc, timeout_types):
                 exit_code = None
                 timed_out = True
-                raw_stdout = getattr(exc, "stdout", "")
-                raw_stderr = getattr(exc, "stderr", "")
+                raw_stdout = getattr(exc, "stdout", None)
+                raw_stderr = getattr(exc, "stderr", None)
             else:
                 LOGGER.error("E2B sandbox command error (%s)", type(exc).__name__)
                 raise SandboxBrokerError("E2B sandbox execution failed") from exc
     finally:
-        if sbx is not None:
-            try:
-                sbx.kill()
-            except Exception:
-                LOGGER.debug("ignoring error while killing E2B sandbox")
+        _kill_sandbox_once()
 
     duration_ms = int((time.monotonic() - started) * 1000)
-    stdout_text, stdout_truncated = _truncate_utf8(raw_stdout, effective_cap)
-    stderr_text, stderr_truncated = _truncate_utf8(raw_stderr, effective_cap)
+    if stdout_buf.received_any:
+        stdout_text = stdout_buf.text()
+        stdout_truncated = stdout_buf.truncated
+    else:
+        stdout_text, stdout_truncated = _truncate_utf8(raw_stdout, effective_cap)
+
+    if stderr_buf.received_any:
+        stderr_text = stderr_buf.text()
+        stderr_truncated = stderr_buf.truncated
+    else:
+        stderr_text, stderr_truncated = _truncate_utf8(raw_stderr, effective_cap)
+
     return {
         "exit_code": exit_code,
         "stdout": stdout_text,
         "stderr": stderr_text,
         "duration_ms": duration_ms,
         "timed_out": timed_out,
-        "truncated": bool(stdout_truncated or stderr_truncated),
+        "truncated": bool(stdout_truncated or stderr_truncated or output_limit_exceeded),
     }
 
 
@@ -478,6 +619,7 @@ class SandboxHandler(BaseHTTPRequestHandler):
                 lifecycle_seconds=server.resolve_lifecycle_seconds(),
                 timeout_seconds=server.run_timeout_seconds,
                 max_output_bytes=server.max_output_bytes,
+                max_streamed_bytes=server.max_streamed_bytes,
                 sandbox_factory=server.sandbox_factory,
             )
         except SandboxUnavailableError:
@@ -525,6 +667,7 @@ class SandboxUnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStream
         max_concurrent_runs: int = MAX_CONCURRENT_RUNS,
         run_timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         max_output_bytes: int = MAX_OUTPUT_BYTES,
+        max_streamed_bytes: int = MAX_STREAMED_BYTES,
         api_key: str | None = None,
         template: str | None = None,
         lifecycle_seconds: int | None = None,
@@ -534,6 +677,7 @@ class SandboxUnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStream
         self.run_slots = threading.BoundedSemaphore(max_concurrent_runs)
         self.run_timeout_seconds = run_timeout_seconds
         self.max_output_bytes = max_output_bytes
+        self.max_streamed_bytes = max_streamed_bytes
         self.api_key = api_key
         self.template = template
         self.lifecycle_seconds = lifecycle_seconds

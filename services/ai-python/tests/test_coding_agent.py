@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import io
 import json
+import socket
 import threading
 import unittest
 import urllib.error
@@ -298,6 +299,64 @@ class CodingAgentExecutionTests(unittest.TestCase):
                 self.assertEqual(body["model"], "fake-ember")
                 self.assertEqual(body["model_status"], "completed")
                 self.assertEqual(body["files"][0]["path"], "main.py")
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=3.0)
+
+    def test_http_json_null_returns_400_and_oversized_returns_413(self) -> None:
+        httpd = server.RequestTimeoutHTTPServer(("127.0.0.1", 0), server.Handler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            # JSON null body must return HTTP 400 (never drop the connection) on both endpoints.
+            for path, expected_error in (
+                ("/v1/analyze", "invalid review job"),
+                ("/v1/code", "invalid_coding_request"),
+            ):
+                with self.subTest(endpoint=path, case="json_null"):
+                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    payload = b"null"
+                    conn.request(
+                        "POST",
+                        path,
+                        body=payload,
+                        headers={"Content-Type": "application/json", "Content-Length": str(len(payload))},
+                    )
+                    resp = conn.getresponse()
+                    body = json.loads(resp.read().decode("utf-8"))
+                    conn.close()
+                    self.assertEqual(resp.status, 400)
+                    self.assertEqual(body["error"], expected_error)
+
+            # Oversized Content-Length still returns HTTP 413 on both endpoints.
+            for path, limit in (
+                ("/v1/analyze", server.MAX_BODY_BYTES),
+                ("/v1/code", coding_agent.MAX_CODING_BODY_BYTES),
+            ):
+                with self.subTest(endpoint=path, case="payload_too_large"):
+                    with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+                        sock.sendall(
+                            (
+                                f"POST {path} HTTP/1.1\r\n"
+                                "Host: 127.0.0.1\r\n"
+                                "Content-Type: application/json\r\n"
+                                f"Content-Length: {limit + 1}\r\n"
+                                "\r\n"
+                            ).encode("ascii")
+                        )
+                        sock.shutdown(socket.SHUT_WR)
+                        raw_resp = b""
+                        while True:
+                            chunk = sock.recv(4096)
+                            if not chunk:
+                                break
+                            raw_resp += chunk
+                    head, _, resp_body = raw_resp.partition(b"\r\n\r\n")
+                    status_code = int(head.split(b"\r\n", 1)[0].split()[1])
+                    self.assertEqual(status_code, 413)
+                    self.assertEqual(json.loads(resp_body.decode("utf-8")), {"error": "request too large"})
         finally:
             httpd.shutdown()
             httpd.server_close()

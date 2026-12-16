@@ -22,7 +22,12 @@ import server as runner
 class CommandExitException(Exception):
     """Fake stand-in matching e2b.CommandExitException attributes."""
 
-    def __init__(self, exit_code: int, stdout: str = "", stderr: str = "") -> None:
+    def __init__(
+        self,
+        exit_code: int,
+        stdout: str | None = "",
+        stderr: str | None = "",
+    ) -> None:
         super().__init__(f"Command exited with code {exit_code}")
         self.exit_code = exit_code
         self.stdout = stdout
@@ -32,17 +37,24 @@ class CommandExitException(Exception):
 class TimeoutException(Exception):
     """Fake stand-in matching e2b.exceptions.TimeoutException."""
 
-    def __init__(self, message: str = "command timed out", stdout: str = "", stderr: str = "") -> None:
+    def __init__(
+        self,
+        message: str = "command timed out",
+        stdout: str | None = None,
+        stderr: str | None = None,
+    ) -> None:
         super().__init__(message)
-        self.stdout = stdout
-        self.stderr = stderr
+        if stdout is not None:
+            self.stdout = stdout
+        if stderr is not None:
+            self.stderr = stderr
 
 
 @dataclass
 class FakeCommandResult:
     exit_code: int
-    stdout: str = ""
-    stderr: str = ""
+    stdout: str | None = ""
+    stderr: str | None = ""
 
 
 class FakeFiles:
@@ -71,11 +83,16 @@ class FakeCommands:
         result: FakeCommandResult | None = None,
         error: Exception | None = None,
         on_run: Any = None,
+        stream_events: Any = None,
+        swallow_callback_errors: bool = False,
     ) -> None:
         self.calls: list[dict[str, Any]] = []
         self._result = result or FakeCommandResult(exit_code=0, stdout="", stderr="")
         self._error = error
         self._on_run = on_run
+        self._stream_events = stream_events
+        self._swallow_callback_errors = swallow_callback_errors
+        self.chunks_emitted = 0
 
     def run(
         self,
@@ -84,12 +101,40 @@ class FakeCommands:
         cwd: str | None = None,
         timeout: float | None = None,
         envs: dict[str, str] | None = None,
+        on_stdout: Any = None,
+        on_stderr: Any = None,
+        retain_output: bool = True,
     ) -> FakeCommandResult:
-        self.calls.append({"cmd": cmd, "cwd": cwd, "timeout": timeout, "envs": envs})
+        self.calls.append(
+            {
+                "cmd": cmd,
+                "cwd": cwd,
+                "timeout": timeout,
+                "envs": envs,
+                "has_on_stdout": callable(on_stdout),
+                "has_on_stderr": callable(on_stderr),
+                "retain_output": retain_output,
+            }
+        )
         if self._on_run is not None:
             self._on_run()
+        if self._stream_events is not None:
+            events = self._stream_events() if callable(self._stream_events) else self._stream_events
+            for stream_name, chunk in events:
+                self.chunks_emitted += 1
+                cb = on_stdout if stream_name == "stdout" else on_stderr
+                if cb is not None:
+                    if self._swallow_callback_errors:
+                        try:
+                            cb(chunk)
+                        except Exception:
+                            pass
+                    else:
+                        cb(chunk)
         if self._error is not None:
             raise self._error
+        if not retain_output and self._stream_events is not None:
+            return FakeCommandResult(exit_code=self._result.exit_code, stdout=None, stderr=None)
         return self._result
 
 
@@ -102,9 +147,17 @@ class FakeSandbox:
         write_error: Exception | None = None,
         kill_error: Exception | None = None,
         on_run: Any = None,
+        stream_events: Any = None,
+        swallow_callback_errors: bool = False,
     ) -> None:
         self.files = FakeFiles(write_error=write_error)
-        self.commands = FakeCommands(result=result, error=run_error, on_run=on_run)
+        self.commands = FakeCommands(
+            result=result,
+            error=run_error,
+            on_run=on_run,
+            stream_events=stream_events,
+            swallow_callback_errors=swallow_callback_errors,
+        )
         self.kill_calls = 0
         self._kill_error = kill_error
 
@@ -276,6 +329,9 @@ class E2BSandboxBrokerTests(unittest.TestCase):
                         "PYTHONNOUSERSITE": "1",
                         "NODE_NO_WARNINGS": "1",
                     },
+                    "has_on_stdout": True,
+                    "has_on_stderr": True,
+                    "retain_output": False,
                 }
             ],
         )
@@ -575,6 +631,210 @@ class E2BSandboxBrokerTests(unittest.TestCase):
             "my_secret_file.py",
         ):
             self.assertTrue(runner.is_secret_like_path(bad), f"expected {bad} to be rejected")
+
+    def test_streaming_callbacks_cap_at_64kib_utf8_safe_and_discard_beyond(self) -> None:
+        # Use production 64 KiB cap and 1 MiB streaming ceiling.
+        self.srv.max_output_bytes = runner.MAX_OUTPUT_BYTES
+        self.srv.max_streamed_bytes = runner.MAX_STREAMED_BYTES
+
+        def emit_above_64kib_under_1mib():
+            # 40 chunks * 1000 euro signs = 120,000 UTF-8 bytes (> 64 KiB, < 1 MiB)
+            for _ in range(40):
+                yield ("stdout", "€" * 1000)
+            # Trailing ASCII must NOT be spliced into any leftover 1-2 bytes after truncation.
+            yield ("stdout", "TAIL")
+            # stderr also exceeds 64 KiB
+            for _ in range(10):
+                yield ("stderr", "E" * 8192)
+
+        self.factory._builder = lambda: FakeSandbox(
+            result=FakeCommandResult(exit_code=0, stdout=None, stderr=None),
+            stream_events=emit_above_64kib_under_1mib,
+        )
+        status, data = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "stream_big.py",
+                "files": [{"path": "stream_big.py", "content": "print('x')\n"}],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["exit_code"], 0)
+        self.assertFalse(data["timed_out"])
+        self.assertTrue(data["truncated"])
+        stdout_bytes = data["stdout"].encode("utf-8")
+        stderr_bytes = data["stderr"].encode("utf-8")
+        self.assertLessEqual(len(stdout_bytes), runner.MAX_OUTPUT_BYTES)
+        self.assertLessEqual(len(stderr_bytes), runner.MAX_OUTPUT_BYTES)
+        self.assertNotIn("\ufffd", data["stdout"])
+        self.assertEqual(data["stdout"], "€" * (runner.MAX_OUTPUT_BYTES // 3))
+        self.assertNotIn("TAIL", data["stdout"])
+        self.assertEqual(data["stderr"], "E" * runner.MAX_OUTPUT_BYTES)
+
+        sbx = self.factory.sandboxes[0]
+        self.assertEqual(sbx.commands.calls[0]["retain_output"], False)
+        self.assertEqual(sbx.commands.chunks_emitted, 51)
+        self.assertEqual(sbx.kill_calls, 1)
+
+    def test_streaming_hard_ceiling_aborts_early_and_kills_sandbox(self) -> None:
+        self.srv.max_output_bytes = runner.MAX_OUTPUT_BYTES
+        self.srv.max_streamed_bytes = runner.MAX_STREAMED_BYTES
+
+        def flood_16mib():
+            # 512 chunks * 32 KiB = 16 MiB; broker must abort as soon as > 1 MiB (33rd chunk).
+            chunk = "A" * (32 * 1024)
+            for _ in range(512):
+                yield ("stdout", chunk)
+
+        self.factory._builder = lambda: FakeSandbox(
+            result=FakeCommandResult(exit_code=0, stdout=None, stderr=None),
+            stream_events=flood_16mib,
+        )
+        status, data = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "flood.py",
+                "files": [{"path": "flood.py", "content": "while True: print('A'*32768)\n"}],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["exit_code"])
+        self.assertFalse(data["timed_out"])
+        self.assertTrue(data["truncated"])
+        self.assertEqual(len(data["stdout"].encode("utf-8")), runner.MAX_OUTPUT_BYTES)
+        self.assertEqual(data["stdout"], "A" * runner.MAX_OUTPUT_BYTES)
+        self.assertEqual(data["stderr"], "")
+
+        sbx = self.factory.sandboxes[0]
+        # 32 * 32 KiB == 1 MiB (allowed), 33rd chunk pushes to 1056 KiB > 1 MiB -> abort immediately
+        self.assertEqual(sbx.commands.chunks_emitted, 33)
+        self.assertEqual(sbx.kill_calls, 1)
+
+    def test_streaming_captures_output_before_timeout_and_nonzero_exit_without_retained_result(self) -> None:
+        # 1. TimeoutException without stdout/stderr attributes (real e2b==2.64.0 behavior)
+        self.factory._builder = lambda: FakeSandbox(
+            stream_events=[("stdout", "before "), ("stdout", "timeout\n"), ("stderr", "warn\n")],
+            run_error=TimeoutException("deadline exceeded"),
+        )
+        status, data = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "slow.py",
+                "files": [{"path": "slow.py", "content": "import time; time.sleep(99)\n"}],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["exit_code"])
+        self.assertTrue(data["timed_out"])
+        self.assertFalse(data["truncated"])
+        self.assertEqual(data["stdout"], "before timeout\n")
+        self.assertEqual(data["stderr"], "warn\n")
+        self.assertEqual(self.factory.sandboxes[0].kill_calls, 1)
+
+        # 2. CommandExitException with stdout=None, stderr=None (real e2b==2.64.0 retain_output=False)
+        self.factory._builder = lambda: FakeSandbox(
+            stream_events=[("stdout", "step 1\n"), ("stderr", "boom\n")],
+            run_error=CommandExitException(exit_code=3, stdout=None, stderr=None),
+        )
+        status2, data2 = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "fail.py",
+                "files": [{"path": "fail.py", "content": "raise SystemExit(3)\n"}],
+            },
+        )
+        self.assertEqual(status2, 200)
+        self.assertEqual(data2["exit_code"], 3)
+        self.assertFalse(data2["timed_out"])
+        self.assertFalse(data2["truncated"])
+        self.assertEqual(data2["stdout"], "step 1\n")
+        self.assertEqual(data2["stderr"], "boom\n")
+        self.assertEqual(self.factory.sandboxes[1].kill_calls, 1)
+
+    def test_legacy_commands_run_without_callbacks_still_truncates_safely(self) -> None:
+        class LegacyCommands:
+            def __init__(self) -> None:
+                self.calls: list[dict[str, Any]] = []
+
+            def run(
+                self,
+                cmd: str,
+                *,
+                cwd: str | None = None,
+                timeout: float | None = None,
+                envs: dict[str, str] | None = None,
+            ) -> FakeCommandResult:
+                self.calls.append({"cmd": cmd, "cwd": cwd, "timeout": timeout, "envs": envs})
+                return FakeCommandResult(exit_code=0, stdout="Z" * 5000, stderr="")
+
+        class LegacySandbox:
+            def __init__(self) -> None:
+                self.files = FakeFiles()
+                self.commands = LegacyCommands()
+                self.kill_calls = 0
+
+            def kill(self) -> bool:
+                self.kill_calls += 1
+                return True
+
+        self.factory._builder = lambda: LegacySandbox()
+        status, data = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "legacy.py",
+                "files": [{"path": "legacy.py", "content": "print('Z'*5000)\n"}],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["exit_code"], 0)
+        self.assertTrue(data["truncated"])
+        self.assertEqual(data["stdout"], "Z" * 2048)
+        self.assertEqual(self.factory.sandboxes[0].kill_calls, 1)
+
+    def test_sdk_swallowing_callback_exception_still_kills_and_reports_truncated(self) -> None:
+        self.srv.max_output_bytes = 2048
+        self.srv.max_streamed_bytes = 4096
+
+        def emit_chunks():
+            for _ in range(4):
+                yield ("stdout", "B" * 2048)
+
+        self.factory._builder = lambda: FakeSandbox(
+            result=FakeCommandResult(exit_code=0, stdout=None, stderr=None),
+            stream_events=emit_chunks,
+            swallow_callback_errors=True,
+        )
+        status, data = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "swallow.py",
+                "files": [{"path": "swallow.py", "content": "print('B'*8192)\n"}],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["exit_code"])
+        self.assertFalse(data["timed_out"])
+        self.assertTrue(data["truncated"])
+        self.assertEqual(data["stdout"], "B" * 2048)
+        self.assertEqual(self.factory.sandboxes[0].kill_calls, 1)
 
 
 if __name__ == "__main__":

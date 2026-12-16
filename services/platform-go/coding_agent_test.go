@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -581,4 +582,305 @@ func TestCodingRunEndpointUnixSocketUnsetAndBusyRefund(t *testing.T) {
 	if got := svcLive.openReviews.limiter.status("203.0.113.23").Remaining; got != 5 {
 		t.Fatalf("expected busy request rate charge to be refunded (remaining=5), got %d", got)
 	}
+}
+
+func TestCodingTimeoutDerivation(t *testing.T) {
+	t.Run("unset defaults budget primary plus fallback plus headroom", func(t *testing.T) {
+		t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", "")
+		t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_NAME", "")
+		t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", "")
+		t.Setenv("VERIFORGE_CODING_SANDBOX_SOCKET", "")
+
+		aiTimeout, jobTimeout := derivedCodingTimeouts()
+		wantAI := 2*defaultAIProviderTimeout + codingAIHeadroom
+		wantJob := wantAI + codingJobQueueHeadroom
+		if aiTimeout != wantAI || jobTimeout != wantJob {
+			t.Fatalf("unset defaults: got (ai=%v, job=%v), want (ai=%v, job=%v)", aiTimeout, jobTimeout, wantAI, wantJob)
+		}
+		if jobTimeout > maxCodingJobTimeout || aiTimeout > maxCodingJobTimeout {
+			t.Fatalf("timeouts exceed cap %v: ai=%v job=%v", maxCodingJobTimeout, aiTimeout, jobTimeout)
+		}
+
+		svc := newCodingAgentService(nil)
+		if svc.aiClient.Timeout != aiTimeout {
+			t.Fatalf("service aiClient.Timeout = %v; want %v", svc.aiClient.Timeout, aiTimeout)
+		}
+		if svc.jobTimeout != jobTimeout {
+			t.Fatalf("service jobTimeout = %v; want %v", svc.jobTimeout, jobTimeout)
+		}
+	})
+
+	t.Run("env overrides and fallback name presence", func(t *testing.T) {
+		cases := []struct {
+			name            string
+			primary         string
+			fallbackName    string
+			fallbackTimeout string
+			fallbackAPIKey  string
+			wantAI          time.Duration
+			wantJob         time.Duration
+		}{
+			{
+				name:    "primary override without fallback name doubles primary",
+				primary: "120",
+				wantAI:  270 * time.Second,
+				wantJob: 300 * time.Second,
+			},
+			{
+				name:            "fallback timeout and api key ignored without fallback name",
+				primary:         "120",
+				fallbackName:    "",
+				fallbackTimeout: "450",
+				fallbackAPIKey:  "irrelevant-key",
+				wantAI:          270 * time.Second,
+				wantJob:         300 * time.Second,
+			},
+			{
+				name:            "fallback name with unset fallback timeout inherits primary",
+				primary:         "180",
+				fallbackName:    "muse-spark-contributor",
+				fallbackTimeout: "",
+				wantAI:          390 * time.Second,
+				wantJob:         420 * time.Second,
+			},
+			{
+				name:            "fallback name with larger explicit fallback timeout",
+				primary:         "180",
+				fallbackName:    "muse-spark-contributor",
+				fallbackTimeout: "420",
+				wantAI:          630 * time.Second,
+				wantJob:         660 * time.Second,
+			},
+			{
+				name:            "fallback name with smaller explicit fallback timeout",
+				primary:         "300",
+				fallbackName:    "muse-spark-contributor",
+				fallbackTimeout: "90",
+				wantAI:          420 * time.Second,
+				wantJob:         450 * time.Second,
+			},
+			{
+				name:            "caps at 20m when combined timeouts exceed cap",
+				primary:         "900",
+				fallbackName:    "muse-spark-contributor",
+				fallbackTimeout: "900",
+				wantAI:          maxCodingJobTimeout,
+				wantJob:         maxCodingJobTimeout,
+			},
+			{
+				name:    "huge primary clamped to 20m cap",
+				primary: "99999",
+				wantAI:  maxCodingJobTimeout,
+				wantJob: maxCodingJobTimeout,
+			},
+			{
+				name:            "just below cap keeps ai timeout and caps job timeout at 20m",
+				primary:         "570",
+				fallbackName:    "muse-spark-contributor",
+				fallbackTimeout: "580",
+				wantAI:          1180 * time.Second,
+				wantJob:         maxCodingJobTimeout,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", tc.primary)
+				t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_NAME", tc.fallbackName)
+				t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", tc.fallbackTimeout)
+				t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_API_KEY", tc.fallbackAPIKey)
+
+				gotAI, gotJob := derivedCodingTimeouts()
+				if gotAI != tc.wantAI || gotJob != tc.wantJob {
+					t.Fatalf("got (ai=%v, job=%v); want (ai=%v, job=%v)", gotAI, gotJob, tc.wantAI, tc.wantJob)
+				}
+			})
+		}
+	})
+
+	t.Run("invalid non-positive NaN Inf and hex env values fall back to defaults", func(t *testing.T) {
+		invalidValues := []string{"0", "-10", "abc", "NaN", "nan", "Inf", "+Inf", "-Inf", "0x1p8"}
+		wantDefaultAI := 2*defaultAIProviderTimeout + codingAIHeadroom
+		wantDefaultJob := wantDefaultAI + codingJobQueueHeadroom
+
+		for _, raw := range invalidValues {
+			t.Setenv("VERIFORGE_AI_MODEL_TIMEOUT_SECONDS", raw)
+			t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_NAME", "muse-spark-contributor")
+			t.Setenv("VERIFORGE_AI_FALLBACK_MODEL_TIMEOUT_SECONDS", raw)
+
+			gotAI, gotJob := derivedCodingTimeouts()
+			if gotAI != wantDefaultAI || gotJob != wantDefaultJob {
+				t.Fatalf("invalid env %q: got (ai=%v, job=%v); want (ai=%v, job=%v)", raw, gotAI, gotJob, wantDefaultAI, wantDefaultJob)
+			}
+		}
+	})
+}
+
+func TestCodingRunCancelledAndTimeoutDoNotRefundQuota(t *testing.T) {
+	runBody, _ := json.Marshal(map[string]any{
+		"language":   "python",
+		"entrypoint": "main.py",
+		"files":      []map[string]any{{"path": "main.py", "content": "print('hi')\n"}},
+	})
+
+	t.Run("client cancel mid-flight does not refund rate limit quota", func(t *testing.T) {
+		sockPath := filepath.Join(t.TempDir(), "cancel.sock")
+		listener, err := net.Listen("unix", sockPath)
+		if err != nil {
+			t.Fatalf("listen unix: %v", err)
+		}
+		defer listener.Close()
+
+		startedCh := make(chan struct{}, 1)
+		releaseCh := make(chan struct{})
+		fakeSandbox := &http.Server{
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				select {
+				case startedCh <- struct{}{}:
+				default:
+				}
+				<-releaseCh
+				zero := 0
+				writeJSON(w, http.StatusOK, sandboxRunnerResponse{ExitCode: &zero})
+			}),
+		}
+		go func() { _ = fakeSandbox.Serve(listener) }()
+		defer func() {
+			close(releaseCh)
+			_ = fakeSandbox.Close()
+		}()
+
+		mux, svc := newTestCodingMux(t, "http://127.0.0.1:1/v1/code", sockPath, 1, "")
+		ctx, cancel := context.WithCancel(context.Background())
+		req := httptest.NewRequest(http.MethodPost, "/v1/open/coding/run", bytes.NewReader(runBody)).WithContext(ctx)
+		req.RemoteAddr = "203.0.113.40:5000"
+		rec := httptest.NewRecorder()
+
+		doneCh := make(chan struct{})
+		go func() {
+			defer close(doneCh)
+			mux.ServeHTTP(rec, req)
+		}()
+
+		select {
+		case <-startedCh:
+		case <-time.After(2 * time.Second):
+			cancel()
+			t.Fatal("timed out waiting for fake sandbox to receive request")
+		}
+
+		// Cancel while broker is already executing.
+		cancel()
+
+		select {
+		case <-doneCh:
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for cancelled coding run handler to return")
+		}
+
+		if got := svc.openReviews.limiter.status("203.0.113.40").Remaining; got != 0 {
+			t.Fatalf("cancelled in-flight run must NOT refund quota: remaining=%d, want 0", got)
+		}
+
+		// Second request from the same IP must be rate-limited (429).
+		req2 := httptest.NewRequest(http.MethodPost, "/v1/open/coding/run", bytes.NewReader(runBody))
+		req2.RemoteAddr = "203.0.113.40:5001"
+		rec2 := httptest.NewRecorder()
+		mux.ServeHTTP(rec2, req2)
+		if rec2.Code != http.StatusTooManyRequests {
+			t.Fatalf("expected 429 on second request after cancelled run, got %d: %s", rec2.Code, rec2.Body.String())
+		}
+	})
+
+	t.Run("sandbox client timeout after dispatch does not refund quota", func(t *testing.T) {
+		sockPath := filepath.Join(t.TempDir(), "timeout.sock")
+		listener, err := net.Listen("unix", sockPath)
+		if err != nil {
+			t.Fatalf("listen unix: %v", err)
+		}
+		defer listener.Close()
+
+		releaseCh := make(chan struct{})
+		fakeSandbox := &http.Server{
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				<-releaseCh
+				zero := 0
+				writeJSON(w, http.StatusOK, sandboxRunnerResponse{ExitCode: &zero})
+			}),
+		}
+		go func() { _ = fakeSandbox.Serve(listener) }()
+		defer func() {
+			close(releaseCh)
+			_ = fakeSandbox.Close()
+		}()
+
+		mux, svc := newTestCodingMux(t, "http://127.0.0.1:1/v1/code", sockPath, 1, "")
+		svc.sandboxClient = newCodingSandboxClient(sockPath, 80*time.Millisecond)
+
+		req := httptest.NewRequest(http.MethodPost, "/v1/open/coding/run", bytes.NewReader(runBody))
+		req.RemoteAddr = "203.0.113.41:5000"
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusGatewayTimeout {
+			t.Fatalf("expected 504 on sandbox timeout, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if got := svc.openReviews.limiter.status("203.0.113.41").Remaining; got != 0 {
+			t.Fatalf("timed-out in-flight run must NOT refund quota: remaining=%d, want 0", got)
+		}
+
+		req2 := httptest.NewRequest(http.MethodPost, "/v1/open/coding/run", bytes.NewReader(runBody))
+		req2.RemoteAddr = "203.0.113.41:5001"
+		rec2 := httptest.NewRecorder()
+		mux.ServeHTTP(rec2, req2)
+		if rec2.Code != http.StatusTooManyRequests {
+			t.Fatalf("expected 429 on second request after timeout, got %d: %s", rec2.Code, rec2.Body.String())
+		}
+	})
+
+	t.Run("broker 503 sandbox_unavailable and pre-dispatch dial failure still refund quota", func(t *testing.T) {
+		sockPath := filepath.Join(t.TempDir(), "unavail.sock")
+		listener, err := net.Listen("unix", sockPath)
+		if err != nil {
+			t.Fatalf("listen unix: %v", err)
+		}
+		defer listener.Close()
+
+		fakeSandbox := &http.Server{
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+					"error":   "sandbox_unavailable",
+					"message": "E2B sandbox execution is not configured",
+				})
+			}),
+		}
+		go func() { _ = fakeSandbox.Serve(listener) }()
+		defer fakeSandbox.Close()
+
+		mux, svc := newTestCodingMux(t, "http://127.0.0.1:1/v1/code", sockPath, 1, "")
+		req := httptest.NewRequest(http.MethodPost, "/v1/open/coding/run", bytes.NewReader(runBody))
+		req.RemoteAddr = "203.0.113.42:5000"
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 from broker, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if got := svc.openReviews.limiter.status("203.0.113.42").Remaining; got != 1 {
+			t.Fatalf("broker 503 sandbox_unavailable should refund quota: remaining=%d, want 1", got)
+		}
+
+		// Pre-dispatch dial failure (missing unix socket) also refunds quota.
+		missingSock := filepath.Join(t.TempDir(), "missing.sock")
+		muxDead, svcDead := newTestCodingMux(t, "http://127.0.0.1:1/v1/code", missingSock, 1, "")
+		reqDead := httptest.NewRequest(http.MethodPost, "/v1/open/coding/run", bytes.NewReader(runBody))
+		reqDead.RemoteAddr = "203.0.113.43:5000"
+		recDead := httptest.NewRecorder()
+		muxDead.ServeHTTP(recDead, reqDead)
+		if recDead.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 on pre-dispatch dial failure, got %d: %s", recDead.Code, recDead.Body.String())
+		}
+		if got := svcDead.openReviews.limiter.status("203.0.113.43").Remaining; got != 1 {
+			t.Fatalf("pre-dispatch dial failure should refund quota: remaining=%d, want 1", got)
+		}
+	})
 }

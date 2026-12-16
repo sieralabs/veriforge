@@ -60,6 +60,7 @@ BUG_BANK_HINT_FIELDS = frozenset(BUG_BANK_HINT_FIELD_LIMITS)
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
+_REQUEST_TOO_LARGE = object()
 def _build_pipeline() -> ReviewPipeline:
     """Use the Ember model adapter when configured; otherwise keep the
     previous deterministic behaviour (no findings)."""
@@ -204,11 +205,13 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             LOGGER.debug("client disconnected before response was written")
 
-    def _read_json_body(self, max_bytes: int) -> Any | None:
+    def _read_json_body(self, max_bytes: int) -> Any:
         """Read and decode a Content-Length bounded UTF-8 JSON body.
 
-        Returns None after writing a 413 response when the body exceeds max_bytes.
-        Raises ValueError/UnicodeDecodeError/JSONDecodeError on malformed input.
+        Returns _REQUEST_TOO_LARGE after writing a 413 response when the body
+        exceeds max_bytes, keeping it distinct from a valid JSON null (None)
+        payload. Raises ValueError/UnicodeDecodeError/JSONDecodeError on
+        malformed input.
         """
         length_headers = self.headers.get_all("Content-Length", [])
         if len(length_headers) != 1:
@@ -219,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
         length = int(length_header)
         if length > max_bytes:
             self.send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "request too large"})
-            return None
+            return _REQUEST_TOO_LARGE
         raw_body = self.rfile.read(length)
         if len(raw_body) != length:
             raise ValueError("incomplete request body")
@@ -240,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             decoded = self._read_json_body(MAX_BODY_BYTES)
-            if decoded is None:
+            if decoded is _REQUEST_TOO_LARGE:
                 return
             job = validate_review_job(decoded)
         except (UnicodeDecodeError, json.JSONDecodeError, InvalidReviewJob, ValueError):
@@ -251,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_code(self) -> None:
         try:
             decoded = self._read_json_body(MAX_CODING_BODY_BYTES)
-            if decoded is None:
+            if decoded is _REQUEST_TOO_LARGE:
                 return
             adapter, fallback = _coding_adapters()
             result = run_coding_turn(decoded, adapter, fallback_adapter=fallback)
