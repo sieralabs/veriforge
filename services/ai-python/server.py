@@ -15,6 +15,12 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from coding_agent import (
+    MAX_CODING_BODY_BYTES,
+    CodingModelError,
+    InvalidCodingRequest,
+    run_coding_turn,
+)
 from model_adapter import (
     DEFAULT_TIMEOUT_SECONDS,
     build_adapter_from_env,
@@ -54,6 +60,7 @@ BUG_BANK_HINT_FIELDS = frozenset(BUG_BANK_HINT_FIELD_LIMITS)
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
+_REQUEST_TOO_LARGE = object()
 def _build_pipeline() -> ReviewPipeline:
     """Use the Ember model adapter when configured; otherwise keep the
     previous deterministic behaviour (no findings)."""
@@ -177,6 +184,12 @@ def result_for(job: dict[str, Any]) -> dict[str, Any]:
     return PIPELINE.run(job)
 
 
+def _coding_adapters() -> tuple[Any | None, Any | None]:
+    if not PIPELINE._model_configured:
+        return None, None
+    return PIPELINE.adapter, PIPELINE.model_fallback
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "VeriforgeAI/0.1"
 
@@ -192,6 +205,29 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             LOGGER.debug("client disconnected before response was written")
 
+    def _read_json_body(self, max_bytes: int) -> Any:
+        """Read and decode a Content-Length bounded UTF-8 JSON body.
+
+        Returns _REQUEST_TOO_LARGE after writing a 413 response when the body
+        exceeds max_bytes, keeping it distinct from a valid JSON null (None)
+        payload. Raises ValueError/UnicodeDecodeError/JSONDecodeError on
+        malformed input.
+        """
+        length_headers = self.headers.get_all("Content-Length", [])
+        if len(length_headers) != 1:
+            raise ValueError("missing content length")
+        length_header = length_headers[0]
+        if not length_header or any(char < "0" or char > "9" for char in length_header):
+            raise ValueError("invalid content length")
+        length = int(length_header)
+        if length > max_bytes:
+            self.send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "request too large"})
+            return _REQUEST_TOO_LARGE
+        raw_body = self.rfile.read(length)
+        if len(raw_body) != length:
+            raise ValueError("incomplete request body")
+        return json.loads(raw_body.decode("utf-8"))
+
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/healthz":
             self.send_json(HTTPStatus.OK, {"service": "ai-python", "status": "ok"})
@@ -199,28 +235,39 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        if self.path == "/v1/code":
+            self._handle_code()
+            return
         if self.path != "/v1/analyze":
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
         try:
-            length_headers = self.headers.get_all("Content-Length", [])
-            if len(length_headers) != 1:
-                raise InvalidReviewJob("missing content length")
-            length_header = length_headers[0]
-            if not length_header or any(char < "0" or char > "9" for char in length_header):
-                raise InvalidReviewJob("invalid content length")
-            length = int(length_header)
-            if length > MAX_BODY_BYTES:
-                self.send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "request too large"})
+            decoded = self._read_json_body(MAX_BODY_BYTES)
+            if decoded is _REQUEST_TOO_LARGE:
                 return
-            raw_body = self.rfile.read(length)
-            if len(raw_body) != length:
-                raise InvalidReviewJob("incomplete request body")
-            job = validate_review_job(json.loads(raw_body.decode("utf-8")))
+            job = validate_review_job(decoded)
         except (UnicodeDecodeError, json.JSONDecodeError, InvalidReviewJob, ValueError):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid review job"})
             return
         self.send_json(HTTPStatus.OK, result_for(job))
+
+    def _handle_code(self) -> None:
+        try:
+            decoded = self._read_json_body(MAX_CODING_BODY_BYTES)
+            if decoded is _REQUEST_TOO_LARGE:
+                return
+            adapter, fallback = _coding_adapters()
+            result = run_coding_turn(decoded, adapter, fallback_adapter=fallback)
+        except InvalidCodingRequest as exc:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid_coding_request", "message": str(exc)})
+            return
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid_coding_request", "message": "invalid coding request"})
+            return
+        except CodingModelError as exc:
+            self.send_json(exc.status, {"error": exc.code, "message": exc.message})
+            return
+        self.send_json(HTTPStatus.OK, result)
 
     def log_message(self, format: str, *args: object) -> None:
         LOGGER.info("%s - %s", self.address_string(), format % args)

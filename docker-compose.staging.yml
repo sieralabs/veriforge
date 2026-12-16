@@ -68,8 +68,10 @@ services:
       # proxy for public access. Set this to the exact trusted hop count;
       # a higher value can trust client-supplied forwarding entries.
       VERIFORGE_OPEN_TRUSTED_PROXY_COUNT: "${VERIFORGE_OPEN_TRUSTED_PROXY_COUNT:-1}"
+      VERIFORGE_CODING_SANDBOX_SOCKET: "/run/veriforge-sandbox/runner.sock"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
+      - sandbox_sock:/run/veriforge-sandbox
     expose: ["8080"]
     # platform_net stays internal; ai_net lets platform reach the ai service.
     # egress_net is required for the open reviewer to fetch public GitHub pull
@@ -158,6 +160,41 @@ services:
       driver: local
       options: {max-size: "10m", max-file: "3"}
 
+  sandbox:
+    build:
+      args:
+        VCS_REF: ${VCS_REF:-unknown}
+      context: ./services/sandbox-runner
+    environment:
+      VERIFORGE_SANDBOX_SOCKET: "/run/veriforge-sandbox/runner.sock"
+      VERIFORGE_LOG_LEVEL: "INFO"
+      E2B_API_KEY: "${E2B_API_KEY:-}"
+      VERIFORGE_E2B_TEMPLATE: "${VERIFORGE_E2B_TEMPLATE:-}"
+    # Broker needs outbound HTTPS egress to reach the E2B API; user code runs
+    # inside E2B cloud sandboxes with allow_internet_access=False.
+    networks: [egress_net]
+    read_only: true
+    tmpfs:
+      - "/tmp:size=64m,mode=1777,noexec,nosuid,nodev"
+    volumes:
+      - sandbox_sock:/run/veriforge-sandbox
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    user: "10002:10002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket, sys; s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.settimeout(2); s.connect('/run/veriforge-sandbox/runner.sock'); s.sendall(b'GET /healthz HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n'); d = s.recv(256); s.close(); sys.exit(0 if b'200 OK' in d else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+
   dashboard:
     build:
       args:
@@ -189,9 +226,17 @@ networks:
   platform_net: {internal: true}
   ai_net: {internal: true}
   security_net: {internal: true}
-  # The AI service needs egress to reach the model API. Only ai joins this
-  # network; backend-only networks stay internal.
+  # Outbound egress for the AI model API, public GitHub review fetches, and
+  # the E2B sandbox broker API. Backend-only networks stay internal.
   egress_net: {}
   # Keep this network non-internal so Docker programs the loopback host-port
   # publication for the dashboard. Backend-only networks remain internal.
   dashboard_net: {}
+
+volumes:
+  sandbox_sock:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=4m,uid=10002,gid=10002,mode=0755"

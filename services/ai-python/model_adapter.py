@@ -707,6 +707,80 @@ class EmberModelAdapter:
         )
         return findings
 
+    def complete_chat(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        max_tokens: int = MAX_TOKENS,
+        temperature: float = 0,
+    ) -> str:
+        """Send chat-completion messages using the same origin, redirect, and timeout guards as review()."""
+        if not isinstance(messages, list) or not messages:
+            raise ModelAdapterError("invalid_input", "messages must be a non-empty list", retryable=False)
+        for msg in messages:
+            if (
+                not isinstance(msg, dict)
+                or set(msg) != {"role", "content"}
+                or not isinstance(msg["role"], str)
+                or not msg["role"]
+                or not isinstance(msg["content"], str)
+            ):
+                raise ModelAdapterError("invalid_input", "invalid chat message", retryable=False)
+        if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1 or max_tokens > MAX_TOKENS:
+            raise ModelAdapterError("invalid_input", "invalid max_tokens", retryable=False)
+
+        started = time.monotonic()
+        body = json.dumps(
+            {
+                "model": self.config.model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            },
+            ensure_ascii=True,
+        ).encode("utf-8")
+        request_url = self.config.base_url.rstrip("/") + "/chat/completions"
+        self._base_origin = _validate_base_url(self.config.base_url)
+        _validate_request_url(request_url, self._base_origin)
+        request = urllib.request.Request(
+            request_url,
+            data=body,
+            headers={
+                "Authorization": "Bearer " + self.config.api_key,
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with self._open(request) as response:
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            LOGGER.info("chat completion failed: http %s", exc.code)
+            if exc.code in (408, 504):
+                raise ModelAdapterError(
+                    "model_timeout", f"model request timed out with HTTP {exc.code}"
+                ) from exc
+            raise ModelAdapterError("model_error", f"model request failed with HTTP {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            LOGGER.info("chat completion failed: %s", type(exc).__name__)
+            if _is_timeout_failure(exc):
+                raise ModelAdapterError("model_timeout", "model request timed out") from exc
+            raise ModelAdapterError("model_error", "model request failed") from exc
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise ModelAdapterError("adapter_invalid_output", "model response exceeded limit", retryable=False)
+        try:
+            envelope = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ModelAdapterError("adapter_invalid_output", "model response is not JSON", retryable=False) from exc
+        content = _message_content(envelope)
+        LOGGER.info(
+            "chat completion finished: model=%s latency_ms=%d",
+            self.config.model,
+            int((time.monotonic() - started) * 1000),
+        )
+        return content
+
 
 def build_adapter_from_env(environ: Mapping[str, str] | None = None) -> EmberModelAdapter | None:
     config = ModelConfig.from_env(environ)

@@ -1235,6 +1235,7 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 		comparatorRecorder = recorder
 	}
 	openReviews := newOpenReviewService(o)
+	codingAgent := newCodingAgentService(openReviews)
 	// Missed-finding reads use the review_read authorization and mutations
 	// use the owner/operator missed_adjudicate authorization, gated like the
 	// other privileged review endpoints. There is no public mutation path.
@@ -1245,6 +1246,9 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	mux.HandleFunc("POST /v1/missed-findings/{item_id}/export", missed.exportHandler())
 	mux.HandleFunc("POST /v1/open/reviews", openReviews.submitHandler())
 	mux.HandleFunc("GET /v1/open/reviews/{job_id}", openReviews.statusHandler())
+	mux.HandleFunc("POST /v1/open/coding/turns", codingAgent.submitTurnHandler())
+	mux.HandleFunc("GET /v1/open/coding/turns/{job_id}", codingAgent.getTurnHandler())
+	mux.HandleFunc("POST /v1/open/coding/run", codingAgent.runHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
