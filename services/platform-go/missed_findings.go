@@ -1096,6 +1096,25 @@ func missedExportBlockReason(record openReviewRecording, comment openComparatorC
 }
 
 func missedExportBlockReasonIndexed(record openReviewRecording, comment openComparatorComment, itemID string, index *missedCoverageIndex) string {
+	return missedPromotionBlockReasonIndexed(record, comment, itemID, index, eval.LanguageFromPath, "Unsupported file type for export")
+}
+
+// missedProductionBlockReason reports why a confirmed candidate cannot be
+// promoted into the production bug bank from this recording. It shares all
+// recording evidence checks with eval export while using
+// bugbank.LanguageFromPath (which also supports .mts/.cts TypeScript modules).
+func missedProductionBlockReason(record openReviewRecording, comment openComparatorComment, itemID string) string {
+	return missedPromotionBlockReasonIndexed(record, comment, itemID, nil, bugbank.LanguageFromPath, "Unsupported file type for production bug bank")
+}
+
+func missedPromotionBlockReasonIndexed(
+	record openReviewRecording,
+	comment openComparatorComment,
+	itemID string,
+	index *missedCoverageIndex,
+	langFromPath func(string) (string, bool),
+	unsupportedLangReason string,
+) string {
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return "Model review did not complete"
 	}
@@ -1129,8 +1148,8 @@ func missedExportBlockReasonIndexed(record openReviewRecording, comment openComp
 	if comment.CommitSHA == "" || record.CommitSHA == "" || comment.CommitSHA != record.CommitSHA {
 		return "Posted on a different head"
 	}
-	if _, ok := eval.LanguageFromPath(comment.Path); !ok {
-		return "Unsupported file type for export"
+	if _, ok := langFromPath(comment.Path); !ok {
+		return unsupportedLangReason
 	}
 	if _, _, err := missedExportExcerpt(record, comment); err != nil {
 		return "Line was not in the reviewed excerpt"

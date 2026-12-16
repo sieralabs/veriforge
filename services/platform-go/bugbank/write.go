@@ -17,6 +17,11 @@ import (
 // is left untouched.
 var ErrEntryConflict = errors.New("production bug-bank entry already exists with different content")
 
+// syncProductionDirFunc is the directory fsync implementation used by
+// WriteProductionEntry. Tests may override it to observe or fault-inject
+// directory syncs.
+var syncProductionDirFunc = syncProductionDir
+
 // WriteProductionEntry validates and atomically writes one production bug-bank
 // entry to <dir>/<entry.ID>.json with mode 0600 (creating dir with mode 0700
 // if missing).
@@ -39,6 +44,9 @@ func WriteProductionEntry(dir string, entry Entry) (bool, error) {
 	if isForbiddenBankDir(cleaned) || isForbiddenBankDir(resolveExistingPrefix(cleaned)) {
 		return false, fmt.Errorf("refusing to write to forbidden measurement/held-out directory %q", cleaned)
 	}
+	if IsEvalDatasetRoot(cleaned, os.Getenv) {
+		return false, fmt.Errorf("%w: %q", ErrEvalDatasetRoot, cleaned)
+	}
 	if err := validateProductionEntryForWrite(entry); err != nil {
 		return false, fmt.Errorf("validate production bug-bank entry: %w", err)
 	}
@@ -51,11 +59,45 @@ func WriteProductionEntry(dir string, entry Entry) (bool, error) {
 		return false, fmt.Errorf("production entry %q exceeds %d bytes", entry.ID, maxEntryFileBytes)
 	}
 
+	absDir, err := filepath.Abs(cleaned)
+	if err != nil {
+		return false, fmt.Errorf("resolve production bug-bank dir %q: %w", cleaned, err)
+	}
+	var missingDirs []string
+	for cur := absDir; ; {
+		if _, statErr := os.Stat(cur); statErr == nil {
+			break
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return false, fmt.Errorf("stat production bug-bank dir %q: %w", cur, statErr)
+		}
+		missingDirs = append(missingDirs, cur)
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+
 	if err := os.MkdirAll(cleaned, 0o700); err != nil {
 		return false, fmt.Errorf("create production bug-bank dir %q: %w", cleaned, err)
 	}
 	if isForbiddenBankDir(resolveExistingPrefix(cleaned)) {
 		return false, fmt.Errorf("refusing to write to forbidden measurement/held-out directory %q", cleaned)
+	}
+	if IsEvalDatasetRoot(cleaned, os.Getenv) {
+		return false, fmt.Errorf("%w: %q", ErrEvalDatasetRoot, cleaned)
+	}
+
+	// Sync each newly created directory's parent top-down (shallowest to deepest)
+	// so every created directory link is durable before acknowledging any write.
+	for i := len(missingDirs) - 1; i >= 0; i-- {
+		parent := filepath.Dir(missingDirs[i])
+		if parent == missingDirs[i] {
+			continue
+		}
+		if err := syncProductionDirFunc(parent); err != nil {
+			return false, fmt.Errorf("sync production bug-bank parent dir %q: %w", parent, err)
+		}
 	}
 
 	target := filepath.Join(cleaned, entry.ID+".json")
@@ -71,7 +113,13 @@ func WriteProductionEntry(dir string, entry Entry) (bool, error) {
 		if !info.Mode().IsRegular() {
 			return false, fmt.Errorf("target %q is not a regular file", target)
 		}
-		return checkExistingProductionEntry(target, data, entry)
+		created, checkErr := checkExistingProductionEntry(target, data, entry)
+		if checkErr == nil {
+			if syncErr := syncProductionDirFunc(absDir); syncErr != nil {
+				return false, fmt.Errorf("sync production bug-bank dir %q: %w", cleaned, syncErr)
+			}
+		}
+		return created, checkErr
 	} else if !errors.Is(statErr, os.ErrNotExist) {
 		return false, fmt.Errorf("stat production entry %q: %w", target, statErr)
 	}
@@ -108,7 +156,7 @@ func WriteProductionEntry(dir string, entry Entry) (bool, error) {
 			created, checkErr := checkExistingProductionEntry(target, data, entry)
 			if checkErr == nil {
 				_ = os.Remove(tmpName)
-				if syncErr := syncProductionDir(cleaned); syncErr != nil {
+				if syncErr := syncProductionDirFunc(absDir); syncErr != nil {
 					return false, fmt.Errorf("sync production bug-bank dir %q: %w", cleaned, syncErr)
 				}
 			}
@@ -120,8 +168,8 @@ func WriteProductionEntry(dir string, entry Entry) (bool, error) {
 	// Unlink the temporary name before syncing the directory so a crash after
 	// return does not leave an orphaned .pb-*.tmp entry behind.
 	_ = os.Remove(tmpName)
-	if err := syncProductionDir(cleaned); err != nil {
-		return true, fmt.Errorf("sync production bug-bank dir %q: %w", cleaned, err)
+	if err := syncProductionDirFunc(absDir); err != nil {
+		return false, fmt.Errorf("sync production bug-bank dir %q: %w", cleaned, err)
 	}
 	return true, nil
 }
@@ -136,6 +184,9 @@ func ReadProductionEntry(dir, id string) (Entry, error) {
 	}
 	if isForbiddenBankDir(cleaned) || isForbiddenBankDir(resolveExistingPrefix(cleaned)) {
 		return Entry{}, fmt.Errorf("refusing to read forbidden measurement/held-out directory %q", cleaned)
+	}
+	if IsEvalDatasetRoot(cleaned, os.Getenv) {
+		return Entry{}, fmt.Errorf("%w: %q", ErrEvalDatasetRoot, cleaned)
 	}
 	if !productionEntryIDPattern.MatchString(id) || len(id) > 128 {
 		return Entry{}, fmt.Errorf("invalid production entry id %q", id)

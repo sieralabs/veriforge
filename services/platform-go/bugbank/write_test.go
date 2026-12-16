@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -295,5 +296,229 @@ func TestWriteProductionEntryConcurrentIdenticalWrites(t *testing.T) {
 	}
 	if len(dirEntries) != 1 {
 		t.Fatalf("expected 1 file in prodDir, found %d: %v", len(dirEntries), dirEntries)
+	}
+}
+
+func TestWriteProductionEntryNestedDirSyncsAllCreatedParents(t *testing.T) {
+	base := t.TempDir()
+	prodDir := filepath.Join(base, "a", "b", "production")
+
+	origSync := syncProductionDirFunc
+	t.Cleanup(func() { syncProductionDirFunc = origSync })
+
+	var synced []string
+	syncProductionDirFunc = func(dir string) error {
+		synced = append(synced, dir)
+		return origSync(dir)
+	}
+
+	entry := testOnlyGoPathTraversalEntry()
+	created, err := WriteProductionEntry(prodDir, entry)
+	if err != nil {
+		t.Fatalf("WriteProductionEntry failed: %v", err)
+	}
+	if !created {
+		t.Fatalf("created = false, want true")
+	}
+
+	want := []string{
+		base,
+		filepath.Join(base, "a"),
+		filepath.Join(base, "a", "b"),
+		prodDir,
+	}
+	if !reflect.DeepEqual(synced, want) {
+		t.Fatalf("synced dirs = %v, want %v", synced, want)
+	}
+
+	// Writing another entry into the now-existing directory should only sync
+	// the production directory itself, not pre-existing ancestors.
+	synced = nil
+	entry2 := testOnlyGoUncheckedErrEntry()
+	created, err = WriteProductionEntry(prodDir, entry2)
+	if err != nil {
+		t.Fatalf("second WriteProductionEntry failed: %v", err)
+	}
+	if !created {
+		t.Fatalf("second write created = false, want true")
+	}
+	wantSecond := []string{prodDir}
+	if !reflect.DeepEqual(synced, wantSecond) {
+		t.Fatalf("second write synced dirs = %v, want %v", synced, wantSecond)
+	}
+}
+
+func TestWriteProductionEntryParentSyncFailureReturnsError(t *testing.T) {
+	base := t.TempDir()
+	prodDir := filepath.Join(base, "a", "b", "production")
+	failParent := filepath.Join(base, "a")
+	injectedErr := errors.New("injected parent fsync failure")
+
+	origSync := syncProductionDirFunc
+	t.Cleanup(func() { syncProductionDirFunc = origSync })
+
+	syncProductionDirFunc = func(dir string) error {
+		if dir == failParent {
+			return injectedErr
+		}
+		return origSync(dir)
+	}
+
+	entry := testOnlyGoPathTraversalEntry()
+	created, err := WriteProductionEntry(prodDir, entry)
+	if !errors.Is(err, injectedErr) {
+		t.Fatalf("WriteProductionEntry err = %v, want wrapped %v", err, injectedErr)
+	}
+	if created {
+		t.Fatalf("WriteProductionEntry returned created=true on parent sync failure, want false")
+	}
+	if _, statErr := os.Stat(filepath.Join(prodDir, entry.ID+".json")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("entry file should not exist after parent sync failure, stat err = %v", statErr)
+	}
+}
+
+func TestWriteProductionEntryExistingEntryFastPathSyncsDir(t *testing.T) {
+	prodDir := filepath.Join(t.TempDir(), "production")
+	if err := os.MkdirAll(prodDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	injectedErr := errors.New("injected dir fsync failure")
+	origSync := syncProductionDirFunc
+	t.Cleanup(func() { syncProductionDirFunc = origSync })
+
+	failSync := true
+	var synced []string
+	syncProductionDirFunc = func(dir string) error {
+		synced = append(synced, dir)
+		if failSync {
+			return injectedErr
+		}
+		return origSync(dir)
+	}
+
+	entry := testOnlyGoPathTraversalEntry()
+
+	// First write links the entry, then fails on directory sync: must return
+	// (false, err), never success.
+	created, err := WriteProductionEntry(prodDir, entry)
+	if !errors.Is(err, injectedErr) {
+		t.Fatalf("first WriteProductionEntry err = %v, want wrapped %v", err, injectedErr)
+	}
+	if created {
+		t.Fatalf("first WriteProductionEntry returned created=true on sync failure, want false")
+	}
+	if _, statErr := os.Lstat(filepath.Join(prodDir, entry.ID+".json")); statErr != nil {
+		t.Fatalf("expected linked entry on disk before retry: %v", statErr)
+	}
+
+	// Retry hits the existing identical entry fast path, syncs prodDir, and
+	// succeeds with created=false, err=nil.
+	failSync = false
+	synced = nil
+	created, err = WriteProductionEntry(prodDir, entry)
+	if err != nil {
+		t.Fatalf("retry WriteProductionEntry failed: %v", err)
+	}
+	if created {
+		t.Fatalf("retry WriteProductionEntry created = true, want false")
+	}
+	if !reflect.DeepEqual(synced, []string{prodDir}) {
+		t.Fatalf("retry synced dirs = %v, want [%s]", synced, prodDir)
+	}
+
+	// When sync fails on the existing-entry fast path, WriteProductionEntry
+	// must return an error rather than acknowledging.
+	failSync = true
+	synced = nil
+	created, err = WriteProductionEntry(prodDir, entry)
+	if !errors.Is(err, injectedErr) {
+		t.Fatalf("existing-entry fast-path sync failure err = %v, want wrapped %v", err, injectedErr)
+	}
+	if created {
+		t.Fatalf("existing-entry fast-path sync failure created = true, want false")
+	}
+	if !reflect.DeepEqual(synced, []string{prodDir}) {
+		t.Fatalf("fast-path failure synced dirs = %v, want [%s]", synced, prodDir)
+	}
+}
+
+func TestProductionBugBankRejectsEvalDatasetRoot(t *testing.T) {
+	base := t.TempDir()
+	evalDir := filepath.Join(base, "eval-dataset")
+	if err := os.MkdirAll(evalDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	evalLink := filepath.Join(base, "eval-link")
+	if err := os.Symlink(evalDir, evalLink); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", evalDir)
+
+	// Verify exported helper semantics directly.
+	if SameCanonicalDir("", evalDir) || SameCanonicalDir(evalDir, "   ") {
+		t.Fatalf("SameCanonicalDir should return false for empty paths")
+	}
+	if !SameCanonicalDir(evalDir, evalLink) {
+		t.Fatalf("SameCanonicalDir(%q, %q) = false, want true", evalDir, evalLink)
+	}
+	if !IsEvalDatasetRoot(evalDir, os.Getenv) || !IsEvalDatasetRoot(evalLink, os.Getenv) {
+		t.Fatalf("IsEvalDatasetRoot should match both direct eval root and symlink")
+	}
+
+	entry := testOnlyGoPathTraversalEntry()
+
+	for _, targetDir := range []string{evalDir, evalLink} {
+		created, err := WriteProductionEntry(targetDir, entry)
+		if !errors.Is(err, ErrEvalDatasetRoot) || created {
+			t.Fatalf("WriteProductionEntry(%q) = (%v, %v), want (false, ErrEvalDatasetRoot)", targetDir, created, err)
+		}
+		if _, err := ReadProductionEntry(targetDir, entry.ID); !errors.Is(err, ErrEvalDatasetRoot) {
+			t.Fatalf("ReadProductionEntry(%q) err = %v, want ErrEvalDatasetRoot", targetDir, err)
+		}
+		if _, _, err := LoadProductionDir(targetDir); !errors.Is(err, ErrEvalDatasetRoot) {
+			t.Fatalf("LoadProductionDir(%q) err = %v, want ErrEvalDatasetRoot", targetDir, err)
+		}
+	}
+
+	// Ensure no pb-*.json file was written into evalDir.
+	evalEntries, err := os.ReadDir(evalDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evalEntries) != 0 {
+		t.Fatalf("eval root should remain empty, found %d entries", len(evalEntries))
+	}
+
+	// Non-existent eval root must also be rejected without creating it.
+	t.Run("nonexistent-eval-root-not-created", func(t *testing.T) {
+		missingEvalDir := filepath.Join(t.TempDir(), "missing-eval-root")
+		t.Setenv("VERIFORGE_EVAL_DATASET_DIR", missingEvalDir)
+		created, err := WriteProductionEntry(missingEvalDir, entry)
+		if !errors.Is(err, ErrEvalDatasetRoot) || created {
+			t.Fatalf("WriteProductionEntry(%q) = (%v, %v), want (false, ErrEvalDatasetRoot)", missingEvalDir, created, err)
+		}
+		if _, statErr := os.Stat(missingEvalDir); !errors.Is(statErr, os.ErrNotExist) {
+			t.Fatalf("missing eval root should not have been created, stat err = %v", statErr)
+		}
+	})
+
+	// <evalDir>/production must still work for write, read, and load.
+	prodDir := filepath.Join(evalDir, DefaultProductionSubdir)
+	if IsEvalDatasetRoot(prodDir, os.Getenv) {
+		t.Fatalf("IsEvalDatasetRoot(%q) = true, want false", prodDir)
+	}
+	created, err := WriteProductionEntry(prodDir, entry)
+	if err != nil || !created {
+		t.Fatalf("WriteProductionEntry(%q) = (%v, %v), want (true, nil)", prodDir, created, err)
+	}
+	got, err := ReadProductionEntry(prodDir, entry.ID)
+	if err != nil || got.ID != entry.ID {
+		t.Fatalf("ReadProductionEntry(%q, %q) = (%q, %v), want id %q", prodDir, entry.ID, got.ID, err, entry.ID)
+	}
+	loaded, skips, err := LoadProductionDir(prodDir)
+	if err != nil || len(skips) != 0 || len(loaded) != 1 || loaded[0].ID != entry.ID {
+		t.Fatalf("LoadProductionDir(%q) = (%d entries, %d skips, %v), want 1 entry (%q)", prodDir, len(loaded), len(skips), err, entry.ID)
 	}
 }

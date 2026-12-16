@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 	"github.com/sieralabs/veriforge/services/platform-go/eval"
 )
 
@@ -307,6 +308,7 @@ func TestMissedFindingsAPIAdjudicationAndExport(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
 	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", missedDir)
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", filepath.Join(datasetDir, bugbank.DefaultProductionSubdir))
 
 	jobID := "open-0123456789abcdef01234567"
 	headSHA := strings.Repeat("b", 40)
@@ -737,6 +739,7 @@ func TestMissedExportConfirmsLegacyCandidateEntry(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
 	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", missedDir)
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", filepath.Join(datasetDir, bugbank.DefaultProductionSubdir))
 
 	jobID := "open-0123456789abcdef01234567"
 	headSHA := strings.Repeat("1", 40)
@@ -949,9 +952,11 @@ func TestMissedActionRejectsTrailingJSON(t *testing.T) {
 
 func TestMissedLoadAuthenticatesBeforeRecordingLookup(t *testing.T) {
 	recordingDir := t.TempDir()
+	datasetDir := t.TempDir()
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
 	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", t.TempDir())
-	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", t.TempDir())
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", filepath.Join(datasetDir, bugbank.DefaultProductionSubdir))
 	jobID := "open-0123456789abcdef01234567"
 	prNumber := 58
 	record := openReviewRecording{
@@ -1043,6 +1048,7 @@ func TestMissedExportRecoversAcrossRecordingJobs(t *testing.T) {
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
 	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", missedDir)
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", filepath.Join(datasetDir, bugbank.DefaultProductionSubdir))
 
 	jobA := "open-" + strings.Repeat("1", 24)
 	jobB := "open-" + strings.Repeat("2", 24)
@@ -1714,11 +1720,17 @@ func missedExportTestRecord(jobID, headSHA string, commentID int64) openReviewRe
 
 func setupMissedExportHandler(t *testing.T, datasetDir string, extraPrincipals []configuredPrincipal) (func(method, path, token, tenantID, body string) *httptest.ResponseRecorder, string, string) {
 	t.Helper()
+	return setupMissedExportHandlerWithProductionDir(t, datasetDir, filepath.Join(datasetDir, bugbank.DefaultProductionSubdir), extraPrincipals)
+}
+
+func setupMissedExportHandlerWithProductionDir(t *testing.T, datasetDir, prodDir string, extraPrincipals []configuredPrincipal) (func(method, path, token, tenantID, body string) *httptest.ResponseRecorder, string, string) {
+	t.Helper()
 	recordingDir := t.TempDir()
 	missedDir := t.TempDir()
 	t.Setenv("VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR", recordingDir)
 	t.Setenv("VERIFORGE_MISSED_FINDINGS_DIR", missedDir)
 	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", datasetDir)
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", prodDir)
 	principals := []configuredPrincipal{
 		{Token: "owner-token", Principal: Principal{ID: "owner-1", TenantID: openReviewTenant, Repository: "org/repo", Role: RoleOwner}},
 	}

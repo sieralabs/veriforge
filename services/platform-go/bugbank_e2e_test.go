@@ -796,3 +796,236 @@ func TestBugBankE2E_ChunkedLongPathPreservesLanguageAndRemapsFinding(t *testing.
 		t.Fatalf("unexpected remapped finding details: %+v", res.Findings[0])
 	}
 }
+
+func makeTestOnlyRefreshEntry() (bugbank.Entry, ReviewJob) {
+	pr := 204
+	entry := bugbank.Entry{
+		Version:      bugbank.EntryVersion,
+		ID:           "pb-test-refresh-go-traversal",
+		Bank:         bugbank.BankProduction,
+		Language:     "Go",
+		Class:        "path-traversal",
+		Trigger:      "Joining request file path with filepath.Join(baseDir, reqPath) before os.ReadFile",
+		GuardMissing: "filepath.Clean and filepath.Rel prefix check preventing .. traversal escapes",
+		Example:      "target := filepath.Join(baseDir, r.URL.Query().Get(\"file\")); os.ReadFile(target)",
+		Trap:         "Do not flag when filepath.Rel verifies confinement inside baseDir",
+		Provenance: &bugbank.Provenance{
+			Source:        "test-only-refresh",
+			Repository:    "org/repo",
+			CommitSHA:     "abcdef0123456789",
+			PRNumber:      &pr,
+			AdjudicatedBy: "test-adjudicator",
+		},
+	}
+	matchingJob := ReviewJob{
+		JobID:      "job-bugbank-refresh-match",
+		Repository: "org/repo",
+		CommitSHA:  "9999999abcdef",
+		Mode:       "review",
+		Files:      []string{"pkg/files.go"},
+		Contents: ReviewContents{{
+			Path: "pkg/files.go",
+			Content: `target := filepath.Join(baseDir, r.URL.Query().Get("file"))
+data, err := os.ReadFile(target)
+if err != nil { return err }`,
+		}},
+	}
+	return entry, matchingJob
+}
+
+func TestBugBankRetrieverRefreshesOnPromotedEntryAndSkipsUnchanged(t *testing.T) {
+	prodDir := filepath.Join(t.TempDir(), "production")
+	if err := os.MkdirAll(prodDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VERIFORGE_BUGBANK_ENABLED", "true")
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", prodDir)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newReviewWorkerFromEnv(o)
+
+	entry, matchingJob := makeTestOnlyRefreshEntry()
+
+	// 1. Empty bank dir: no hints attached, no reload triggered.
+	job1, meta1 := w.attachBugBankHints(matchingJob)
+	if meta1 != nil || len(job1.BugBankHints) != 0 {
+		t.Fatalf("empty bank attach = hints:%+v meta:%+v, want none", job1.BugBankHints, meta1)
+	}
+	if w.bugBankReloadCount != 0 {
+		t.Fatalf("bugBankReloadCount after empty check = %d, want 0", w.bugBankReloadCount)
+	}
+
+	// 2. Promote a new entry into the live production directory without restart.
+	created, err := bugbank.WriteProductionEntry(prodDir, entry)
+	if err != nil || !created {
+		t.Fatalf("WriteProductionEntry = (%v, %v), want (true, nil)", created, err)
+	}
+
+	job2, meta2 := w.attachBugBankHints(matchingJob)
+	if meta2 == nil || !meta2.Assisted || len(meta2.Entries) != 1 || meta2.Entries[0].ID != entry.ID {
+		t.Fatalf("refreshed attach meta = %+v, want Assisted with [%s]", meta2, entry.ID)
+	}
+	if len(job2.BugBankHints) != 1 || job2.BugBankHints[0].Class != entry.Class {
+		t.Fatalf("refreshed attach hints = %+v, want [%s]", job2.BugBankHints, entry.Class)
+	}
+	if w.bugBankReloadCount != 1 {
+		t.Fatalf("bugBankReloadCount after promotion = %d, want 1", w.bugBankReloadCount)
+	}
+
+	// 3. Unchanged directory signature must NOT reload again.
+	job3, meta3 := w.attachBugBankHints(matchingJob)
+	if meta3 == nil || !meta3.Assisted || len(meta3.Entries) != 1 || meta3.Entries[0].ID != entry.ID {
+		t.Fatalf("unchanged attach meta = %+v, want Assisted with [%s]", meta3, entry.ID)
+	}
+	if len(job3.BugBankHints) != 1 || job3.BugBankHints[0].Class != entry.Class {
+		t.Fatalf("unchanged attach hints = %+v, want [%s]", job3.BugBankHints, entry.Class)
+	}
+	if w.bugBankReloadCount != 1 {
+		t.Fatalf("bugBankReloadCount after unchanged dir = %d, want 1 (no reload)", w.bugBankReloadCount)
+	}
+}
+
+func TestBugBankRetrieverKeepsOldRetrieverOnReloadError(t *testing.T) {
+	baseDir := t.TempDir()
+	prodDir := filepath.Join(baseDir, "production")
+	entry, matchingJob := makeTestOnlyRefreshEntry()
+
+	if created, err := bugbank.WriteProductionEntry(prodDir, entry); err != nil || !created {
+		t.Fatalf("WriteProductionEntry = (%v, %v), want (true, nil)", created, err)
+	}
+
+	t.Setenv("VERIFORGE_BUGBANK_ENABLED", "true")
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", prodDir)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	w := newReviewWorkerFromEnv(o)
+
+	// Confirm initial load works before inducing errors.
+	_, initialMeta := w.attachBugBankHints(matchingJob)
+	if initialMeta == nil || !initialMeta.Assisted || len(initialMeta.Entries) != 1 || initialMeta.Entries[0].ID != entry.ID {
+		t.Fatalf("initial attach meta = %+v, want Assisted with [%s]", initialMeta, entry.ID)
+	}
+	if w.bugBankReloadCount != 0 {
+		t.Fatalf("initial bugBankReloadCount = %d, want 0", w.bugBankReloadCount)
+	}
+
+	// Error case 1: directory signature error (replace directory with a regular file; works as root).
+	backupDir := prodDir + ".bak"
+	if err := os.Rename(prodDir, backupDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(prodDir, []byte("not-a-directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	jobSigErr, metaSigErr := w.attachBugBankHints(matchingJob)
+	if metaSigErr == nil || !metaSigErr.Assisted || len(metaSigErr.Entries) != 1 || metaSigErr.Entries[0].ID != entry.ID {
+		t.Fatalf("signature-error attach meta = %+v, want preserved [%s]", metaSigErr, entry.ID)
+	}
+	if len(jobSigErr.BugBankHints) != 1 || jobSigErr.BugBankHints[0].Class != entry.Class {
+		t.Fatalf("signature-error attach hints = %+v, want preserved [%s]", jobSigErr.BugBankHints, entry.Class)
+	}
+	if w.bugBankReloadCount != 0 {
+		t.Fatalf("bugBankReloadCount after signature error = %d, want 0", w.bugBankReloadCount)
+	}
+
+	// Restore directory cleanly before testing LoadProductionDir error.
+	if err := os.Remove(prodDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(backupDir, prodDir); err != nil {
+		t.Fatal(err)
+	}
+
+	// Error case 2: signature succeeds with changed contents, but LoadProductionDir rejects forbidden dir.
+	heldOutDir := filepath.Join(baseDir, "held-out")
+	if err := os.MkdirAll(heldOutDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(heldOutDir, "pb-different.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.bugBankMu.Lock()
+	origSig := w.bugBankDirSig
+	w.bugBankCfg.ProductionDir = heldOutDir
+	w.bugBankMu.Unlock()
+
+	jobLoadErr, metaLoadErr := w.attachBugBankHints(matchingJob)
+	if metaLoadErr == nil || !metaLoadErr.Assisted || len(metaLoadErr.Entries) != 1 || metaLoadErr.Entries[0].ID != entry.ID {
+		t.Fatalf("load-error attach meta = %+v, want preserved [%s]", metaLoadErr, entry.ID)
+	}
+	if len(jobLoadErr.BugBankHints) != 1 || jobLoadErr.BugBankHints[0].Class != entry.Class {
+		t.Fatalf("load-error attach hints = %+v, want preserved [%s]", jobLoadErr.BugBankHints, entry.Class)
+	}
+	if w.bugBankReloadCount != 0 {
+		t.Fatalf("bugBankReloadCount after load error = %d, want 0", w.bugBankReloadCount)
+	}
+	w.bugBankMu.Lock()
+	gotSig := w.bugBankDirSig
+	w.bugBankMu.Unlock()
+	if gotSig != origSig {
+		t.Fatalf("bugBankDirSig changed on failed reload: got %q, want %q", gotSig, origSig)
+	}
+}
+
+func TestBugBankRetrieverDisabledDoesNotRefreshAndDirectWorkerUnchanged(t *testing.T) {
+	entry, matchingJob := makeTestOnlyRefreshEntry()
+
+	// Part 1: Disabled opt-in flag stays disabled even after an entry is written to the directory.
+	disabledDir := filepath.Join(t.TempDir(), "production")
+	if err := os.MkdirAll(disabledDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VERIFORGE_BUGBANK_ENABLED", "false")
+	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", disabledDir)
+
+	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+	wDisabled := newReviewWorkerFromEnv(o)
+	if wDisabled.bugBank != nil {
+		t.Fatalf("disabled worker initialized non-nil retriever")
+	}
+
+	if created, err := bugbank.WriteProductionEntry(disabledDir, entry); err != nil || !created {
+		t.Fatalf("WriteProductionEntry = (%v, %v), want (true, nil)", created, err)
+	}
+
+	jobDisabled, metaDisabled := wDisabled.attachBugBankHints(matchingJob)
+	if metaDisabled != nil || len(jobDisabled.BugBankHints) != 0 {
+		t.Fatalf("disabled worker attached hints/meta after write: hints=%+v meta=%+v", jobDisabled.BugBankHints, metaDisabled)
+	}
+	if wDisabled.bugBank != nil || wDisabled.bugBankReloadCount != 0 {
+		t.Fatalf("disabled worker mutated retriever or reload count: retriever=%v reloads=%d", wDisabled.bugBank, wDisabled.bugBankReloadCount)
+	}
+
+	// Part 2: Direct test-constructed worker (bugBank set, no env config) retrieves
+	// without touching the filesystem or incrementing reload count.
+	entries, _, err := bugbank.LoadProductionDir(disabledDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	retriever := bugbank.NewRetriever(
+		bugbank.NewHashedNGramEmbedder(),
+		entries,
+		bugbank.DefaultMinSimilarity,
+		bugbank.MaxInjectedEntries,
+		bugbank.MaxInjectedTokens,
+	)
+	wDirect := newWorkerTestWorker(o, "http://127.0.0.1:0/unused")
+	wDirect.bugBank = retriever
+
+	// Remove the directory to prove direct workers do not touch the filesystem.
+	if err := os.RemoveAll(disabledDir); err != nil {
+		t.Fatal(err)
+	}
+
+	jobDirect, metaDirect := wDirect.attachBugBankHints(matchingJob)
+	if metaDirect == nil || !metaDirect.Assisted || len(metaDirect.Entries) != 1 || metaDirect.Entries[0].ID != entry.ID {
+		t.Fatalf("direct worker attach meta = %+v, want Assisted with [%s]", metaDirect, entry.ID)
+	}
+	if len(jobDirect.BugBankHints) != 1 || jobDirect.BugBankHints[0].Class != entry.Class {
+		t.Fatalf("direct worker attach hints = %+v, want [%s]", jobDirect.BugBankHints, entry.Class)
+	}
+	if wDirect.bugBankReloadCount != 0 {
+		t.Fatalf("direct worker bugBankReloadCount = %d, want 0", wDirect.bugBankReloadCount)
+	}
+}

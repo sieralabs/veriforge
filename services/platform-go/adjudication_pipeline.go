@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,9 +21,31 @@ import (
 
 const (
 	productionAdjudicationSource = "missed-finding-adjudication"
+	productionGuardPrefix        = "Check or guard flagged as absent: "
+	productionGenericGuard       = "Enforce the missing validation or guard check before proceeding."
 	productionGenericTrap        = "Do not flag when the relevant guard or check is already enforced on all paths."
 	maxProductionLocationRunes   = 64
+	minGuardSubstantiveWords     = 3
 )
+
+// storedInstructionInjectionPattern matches a small, precise set of
+// instruction-injection phrases aimed at manipulating a future reviewer model.
+var storedInstructionInjectionPattern = regexp.MustCompile(
+	`\b(?:ignore\s+(?:previous|all|prior)\s+instructions|disregard\s+(?:previous|all\s+instructions)|forget\s+previous\s+instructions|system\s+prompt|you\s+are\s+now)\b`,
+)
+
+func containsStoredInstructionInjection(texts ...string) bool {
+	for _, text := range texts {
+		normalized := strings.ToLower(collapseProductionWhitespace(text))
+		if normalized == "" {
+			continue
+		}
+		if storedInstructionInjectionPattern.MatchString(normalized) {
+			return true
+		}
+	}
+	return false
+}
 
 type missedQueueCounts struct {
 	Matched               int    `json:"matched"`
@@ -33,6 +56,7 @@ type missedQueueCounts struct {
 	FalsePositive         int    `json:"false_positive"`
 	Queued                int    `json:"queued"`
 	ProductionBankEntries int    `json:"production_bank_entries"`
+	ProductionBankSkipped int    `json:"production_bank_skipped"`
 	ProductionBankError   string `json:"production_bank_error,omitempty"`
 }
 
@@ -191,7 +215,7 @@ func buildProductionBankEntry(
 	if strings.TrimSpace(commentPath) == "" {
 		commentPath = item.File
 	}
-	lang, ok := eval.LanguageFromPath(commentPath)
+	lang, ok := bugbank.LanguageFromPath(commentPath)
 	if !ok {
 		return bugbank.Entry{}, fmt.Errorf("unsupported file language for %q", commentPath)
 	}
@@ -208,6 +232,9 @@ func buildProductionBankEntry(
 	}
 
 	detail := extractProductionCommentDetail(raw.Body, summary)
+	if containsStoredInstructionInjection(item.Summary, summary, detail) {
+		return bugbank.Entry{}, errors.New("comparator comment contains disallowed instruction-like text")
+	}
 
 	classVal := eval.InferDefectPattern(raw.Body + " " + summary)
 	if classVal == "" || classVal == "other" {
@@ -223,9 +250,11 @@ func buildProductionBankEntry(
 	}
 	triggerVal := truncateProductionWords(triggerSource, 110)
 
-	guardPrefix := "Check or guard flagged as absent: "
-	guardSnippet := truncateProductionWords(summary, 110-len([]rune(guardPrefix)))
-	guardVal := truncateProductionWords(guardPrefix+guardSnippet, 110)
+	guardSnippet := truncateProductionWords(summary, 110-len([]rune(productionGuardPrefix)))
+	guardVal := truncateProductionWords(productionGuardPrefix+guardSnippet, 110)
+	if isGuardPrefixFragment(guardVal) {
+		guardVal = productionGenericGuard
+	}
 
 	lineNum := raw.Line
 	if lineNum <= 0 {
@@ -284,34 +313,122 @@ func buildProductionBankEntry(
 	return entry, nil
 }
 
+func isGuardPrefixFragment(s string) bool {
+	trimmed := strings.TrimSpace(collapseProductionWhitespace(s))
+	if trimmed == "" {
+		return true
+	}
+	prefix := strings.TrimSpace(productionGuardPrefix)
+	if strings.HasPrefix(prefix, trimmed) {
+		return true
+	}
+	if strings.HasPrefix(trimmed, prefix) {
+		rest := strings.TrimSpace(strings.TrimPrefix(trimmed, prefix))
+		return rest == ""
+	}
+	return false
+}
+
+func trimOneProductionWord(fieldIdx int, val string) (string, bool) {
+	words := strings.Fields(val)
+	if len(words) <= 1 {
+		return "", false
+	}
+	candidate := strings.Join(words[:len(words)-1], " ")
+	// fieldIdx 1 is GuardMissing; preserve substantive guard text and never
+	// chip away at the fallback generic guard sentence.
+	if fieldIdx == 1 {
+		if val == productionGenericGuard {
+			return "", false
+		}
+		if strings.HasPrefix(val, productionGuardPrefix) {
+			if !strings.HasPrefix(candidate, productionGuardPrefix) {
+				return "", false
+			}
+			rest := strings.TrimSpace(strings.TrimPrefix(candidate, productionGuardPrefix))
+			if len(strings.Fields(rest)) < minGuardSubstantiveWords {
+				return "", false
+			}
+		}
+		return candidate, true
+	}
+	// fieldIdx 0 is Example; never strip all prose after "Flagged at <loc>: ".
+	if fieldIdx == 0 && strings.HasPrefix(val, "Flagged at ") {
+		if colon := strings.Index(val, ": "); colon >= 0 {
+			prefix := val[:colon+2]
+			if !strings.HasPrefix(candidate, prefix) || strings.TrimSpace(strings.TrimPrefix(candidate, prefix)) == "" {
+				return "", false
+			}
+		}
+	}
+	return candidate, true
+}
+
+func shouldFallbackGuardToGeneric(guard string) bool {
+	if guard == productionGenericGuard {
+		return false
+	}
+	if isGuardPrefixFragment(guard) {
+		return true
+	}
+	if !strings.HasPrefix(guard, productionGuardPrefix) {
+		return false
+	}
+	rest := strings.TrimSpace(strings.TrimPrefix(guard, productionGuardPrefix))
+	if len(strings.Fields(rest)) < minGuardSubstantiveWords {
+		return true
+	}
+	return bugbank.EstimateTokens(guard) > bugbank.EstimateTokens(productionGenericGuard)
+}
+
 // enforceProductionTokenBudget trims the longest variable hint fields at word
 // boundaries (and by runes only when a single unbreakable token exceeds the
-// cap) until entry fits inside bugbank.MaxEntryPromptTokens.
+// cap) until entry fits inside bugbank.MaxEntryPromptTokens, while preserving
+// substantive guard content (or falling back to a complete generic guard
+// sentence).
 func enforceProductionTokenBudget(entry *bugbank.Entry) {
 	fields := []*string{&entry.Example, &entry.GuardMissing, &entry.Trigger, &entry.Class}
 	for bugbank.EstimateTokens(entry.ToPromptHint().FormatCompressed()) > bugbank.MaxEntryPromptTokens {
 		bestIdx := -1
+		bestNext := ""
 		bestWords := 1
 		bestRunes := 0
 		for i, f := range fields {
-			words := strings.Fields(*f)
+			next, ok := trimOneProductionWord(i, *f)
+			if !ok {
+				continue
+			}
+			words := len(strings.Fields(*f))
 			rc := utf8.RuneCountInString(*f)
-			if len(words) > bestWords || (len(words) == bestWords && len(words) > 1 && rc > bestRunes) {
+			if words > bestWords || (words == bestWords && rc > bestRunes) {
 				bestIdx = i
-				bestWords = len(words)
+				bestNext = next
+				bestWords = words
 				bestRunes = rc
 			}
 		}
 		if bestIdx >= 0 {
-			words := strings.Fields(*fields[bestIdx])
-			*fields[bestIdx] = strings.Join(words[:len(words)-1], " ")
+			*fields[bestIdx] = bestNext
+			continue
+		}
+		if shouldFallbackGuardToGeneric(entry.GuardMissing) {
+			entry.GuardMissing = productionGenericGuard
 			continue
 		}
 		// Fallback for adversarial single-token fields with no spaces.
 		longIdx := -1
 		longRunes := 8
 		for i, f := range fields {
-			if rc := utf8.RuneCountInString(*f); rc > longRunes {
+			if i == 1 && (*f == productionGenericGuard || strings.HasPrefix(*f, productionGuardPrefix)) {
+				continue
+			}
+			floor := 8
+			if i == 0 && strings.HasPrefix(*f, "Flagged at ") {
+				if colon := strings.Index(*f, ": "); colon >= 0 {
+					floor = utf8.RuneCountInString((*f)[:colon+2]) + 8
+				}
+			}
+			if rc := utf8.RuneCountInString(*f); rc > floor && rc > longRunes {
 				longIdx = i
 				longRunes = rc
 			}
@@ -319,12 +436,21 @@ func enforceProductionTokenBudget(entry *bugbank.Entry) {
 		if longIdx < 0 {
 			break
 		}
+		floor := 8
+		if longIdx == 0 && strings.HasPrefix(*fields[longIdx], "Flagged at ") {
+			if colon := strings.Index(*fields[longIdx], ": "); colon >= 0 {
+				floor = utf8.RuneCountInString((*fields[longIdx])[:colon+2]) + 8
+			}
+		}
 		runes := []rune(*fields[longIdx])
 		nextLen := len(runes) - 8
-		if nextLen < 8 {
-			nextLen = 8
+		if nextLen < floor {
+			nextLen = floor
 		}
 		*fields[longIdx] = string(runes[:nextLen])
+	}
+	if isGuardPrefixFragment(entry.GuardMissing) {
+		entry.GuardMissing = productionGenericGuard
 	}
 }
 
@@ -372,6 +498,16 @@ func sameProductionEntryKnowledge(a, b bugbank.Entry) bool {
 	return true
 }
 
+func isProductionEvalRootConflict(prodDir string, evalStore *eval.Store) bool {
+	if bugbank.IsEvalDatasetRoot(prodDir, os.Getenv) {
+		return true
+	}
+	if evalStore != nil && strings.TrimSpace(evalStore.Dir()) != "" {
+		return bugbank.SameCanonicalDir(prodDir, evalStore.Dir())
+	}
+	return false
+}
+
 // promoteConfirmedItem attempts to write a confirmed coderabbit_only item into
 // the production bug bank. Any ineligibility or write failure is returned as a
 // human-readable reason and never fails or rolls back adjudication.
@@ -388,7 +524,7 @@ func (s *missedService) promoteConfirmedItem(
 	if !ok {
 		return "", "comparator comment not found in recording"
 	}
-	if blockReason := missedExportBlockReason(record, raw, item.ID); blockReason != "" {
+	if blockReason := missedProductionBlockReason(record, raw, item.ID); blockReason != "" {
 		return "", blockReason
 	}
 	entry, err := buildProductionBankEntry(record, item, raw, adjudicatedBy, adjudicatedAt)
@@ -397,6 +533,10 @@ func (s *missedService) promoteConfirmedItem(
 	}
 
 	prodDir := s.resolvedProductionBankDir()
+	if isProductionEvalRootConflict(prodDir, s.evalStore) {
+		log.Printf("veriforge platform: refusing production bug-bank promotion for %s: production directory resolves to eval dataset root", sanitizeForLog(item.ID))
+		return "", bugbank.ErrEvalDatasetRoot.Error()
+	}
 	_, err = bugbank.WriteProductionEntry(prodDir, entry)
 	if err == nil {
 		return entry.ID, ""
@@ -422,6 +562,8 @@ func sanitizeProductionBankError(err error, fallback string) string {
 	}
 	msg := strings.ToLower(err.Error())
 	switch {
+	case errors.Is(err, bugbank.ErrEvalDatasetRoot):
+		return bugbank.ErrEvalDatasetRoot.Error()
 	case strings.Contains(msg, "forbidden measurement/held-out directory"):
 		return "production bug-bank directory is forbidden"
 	case strings.Contains(msg, "directory is empty"):
@@ -433,7 +575,7 @@ func sanitizeProductionBankError(err error, fallback string) string {
 	}
 }
 
-func buildMissedQueueResponse(comparison missedComparison, prodDir string) missedQueueResponse {
+func buildMissedQueueResponse(comparison missedComparison, prodDir string, evalStore *eval.Store) missedQueueResponse {
 	counts := missedQueueCounts{}
 	queued := make([]missedItem, 0)
 	for _, item := range comparison.Items {
@@ -457,13 +599,22 @@ func buildMissedQueueResponse(comparison missedComparison, prodDir string) misse
 		}
 	}
 
-	entries, _, loadErr := bugbank.LoadProductionDir(prodDir)
-	if loadErr != nil {
-		log.Printf("veriforge platform: could not load production bug bank for queue counts: %s", sanitizeForLog(loadErr.Error()))
+	if isProductionEvalRootConflict(prodDir, evalStore) {
+		log.Printf("veriforge platform: refusing to load production bug bank for queue counts: production directory resolves to eval dataset root")
 		counts.ProductionBankEntries = 0
-		counts.ProductionBankError = sanitizeProductionBankError(loadErr, "failed to load production bug bank")
+		counts.ProductionBankSkipped = 0
+		counts.ProductionBankError = bugbank.ErrEvalDatasetRoot.Error()
 	} else {
-		counts.ProductionBankEntries = len(entries)
+		entries, skips, loadErr := bugbank.LoadProductionDir(prodDir)
+		if loadErr != nil {
+			log.Printf("veriforge platform: could not load production bug bank for queue counts: %s", sanitizeForLog(loadErr.Error()))
+			counts.ProductionBankEntries = 0
+			counts.ProductionBankSkipped = 0
+			counts.ProductionBankError = sanitizeProductionBankError(loadErr, "failed to load production bug bank")
+		} else {
+			counts.ProductionBankEntries = len(entries)
+			counts.ProductionBankSkipped = len(skips)
+		}
 	}
 
 	return missedQueueResponse{
@@ -483,7 +634,7 @@ func (s *missedService) queueHandler() http.HandlerFunc {
 		if !ok {
 			return
 		}
-		resp := buildMissedQueueResponse(comparison, s.resolvedProductionBankDir())
+		resp := buildMissedQueueResponse(comparison, s.resolvedProductionBankDir(), s.evalStore)
 		setMissedNoStore(w)
 		writeJSON(w, http.StatusOK, resp)
 	}

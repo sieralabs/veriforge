@@ -13,6 +13,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -91,8 +92,15 @@ type reviewWorker struct {
 	pendingFinish *pendingFinish
 	// bugBank optionally retrieves compressed production bug-bank hints
 	// before each AI analyze call. Nil when VERIFORGE_BUGBANK_ENABLED is
-	// false (the safe default).
-	bugBank *bugbank.Retriever
+	// false (the safe default). Workers constructed from env also retain
+	// bugBankCfg and the last loaded directory signature under bugBankMu
+	// so newly promoted production entries are picked up without restart.
+	bugBankMu          sync.Mutex
+	bugBank            *bugbank.Retriever
+	bugBankCfg         bugbank.Config
+	bugBankDirSig      string
+	bugBankDirSigKnown bool
+	bugBankReloadCount int
 }
 
 // pendingFinish is a finished outcome (completed findings or a failure
@@ -249,7 +257,7 @@ const aiMaxProviderSeconds = 3570.0
 // bug-bank retriever from the environment.
 func newReviewWorkerFromEnvWithTimeout(o *Orchestrator, analyzeURL string, pollInterval, timeout time.Duration) *reviewWorker {
 	w := newReviewWorkerWithTimeout(o, analyzeURL, pollInterval, timeout)
-	w.bugBank = newBugBankRetrieverFromEnv()
+	w.initBugBankFromEnv()
 	return w
 }
 
