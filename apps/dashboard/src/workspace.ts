@@ -1,4 +1,4 @@
-import { mountCodingAgent } from './coding-agent'
+import { mountCodingAgent, type CodingAgentBridge } from './coding-agent'
 import {
   emptyFindingsMessage,
   findingBadges,
@@ -19,6 +19,19 @@ import {
   type SecurityCheckInput,
   type SecurityCheckResult,
 } from './workspace-security'
+import {
+  buildAuditFixPrompt,
+  defaultTabForFocus,
+  filterFindingsBySource,
+  FINDING_SOURCE_FILTERS,
+  installWorkbenchStyle,
+  QUICK_START_CARDS,
+  STARTER_SNIPPETS,
+  WORKBENCH_TABS,
+  type FindingSourceFilter,
+  type QuickStartId,
+  type WorkbenchTab,
+} from './workspace-workbench'
 
 export const MAX_WORKSPACE_CHARS = 2_000_000
 export const DEFAULT_WORKSPACE_FILENAME = 'snippet.go'
@@ -1004,6 +1017,7 @@ export type WorkspaceFocus = 'all' | 'verify' | 'secure'
 
 export type MountWorkspaceOptions = Readonly<{
   focus?: WorkspaceFocus
+  onNavigate?: (path: string) => void
 }>
 
 export function mountWorkspacePage(
@@ -1011,17 +1025,20 @@ export function mountWorkspacePage(
   options: MountWorkspaceOptions = {},
 ): () => void {
   installWorkspaceStyle()
+  installWorkbenchStyle()
 
   const focus: WorkspaceFocus = options.focus ?? 'all'
-  const reviewMode: OpenReviewMode = focus === 'secure' ? 'security' : 'review'
+  let activeTab: WorkbenchTab = defaultTabForFocus(focus)
+  const effectiveReviewMode = (): OpenReviewMode =>
+    activeTab === 'secure' || focus === 'secure' ? 'security' : 'review'
 
   const main = el('div', undefined, 'shell workspace-page')
 
   const headerCopyByFocus: Record<WorkspaceFocus, { eyebrow: string; title: string; copy: string }> = {
     all: {
       eyebrow: 'VERIFORGE / WORKSPACE',
-      title: 'Code review, security checks & coding sandbox',
-      copy: 'No account or API key required. Review runs submit code to Veriforge review core (chunking and citation verification; per-IP rate limited). Security checks run deterministic runtime rules plus OSV.dev dependency lookups directly in your browser. Use the Coding Agent below to plan, preview edits, and run code in an isolated E2B sandbox.',
+      title: 'Coding Agent, Security Audit & E2B Sandbox',
+      copy: 'Switch seamlessly between the multi-file Coding Agent with isolated E2B execution, citation-verified Code & Diff Review, and OSV + runtime Security Audit. Every control runs against live Veriforge endpoints or browser engines.',
     },
     verify: {
       eyebrow: 'VERIFORGE / VERIFY CODE',
@@ -1042,6 +1059,60 @@ export function mountWorkspacePage(
     el('h1', activeHeaderCopy.title),
     el('p', activeHeaderCopy.copy, 'workspace-header-copy'),
   )
+
+  const workbenchNotice = el('p', '', 'vf-workbench-notice')
+  workbenchNotice.setAttribute('role', 'status')
+  workbenchNotice.hidden = true
+
+  const setWorkbenchNotice = (message: string): void => {
+    workbenchNotice.textContent = message
+    workbenchNotice.hidden = !message
+  }
+
+  // CodeRabbit-style horizontal sub-tabs (shown on unified /workspace)
+  const tabBar = el('div', undefined, 'vf-workbench-tabs')
+  tabBar.setAttribute('role', 'tablist')
+  tabBar.setAttribute('aria-label', 'Workspace mode')
+  const tabButtons = new Map<WorkbenchTab, HTMLButtonElement>()
+  if (focus === 'all') {
+    for (const tab of WORKBENCH_TABS) {
+      const btn = el('button', tab.label, 'vf-workbench-tab') as HTMLButtonElement
+      btn.type = 'button'
+      btn.setAttribute('role', 'tab')
+      btn.setAttribute('aria-selected', String(tab.id === activeTab))
+      btn.title = tab.description
+      btn.addEventListener('click', () => {
+        setActiveTab(tab.id)
+      })
+      tabButtons.set(tab.id, btn)
+      tabBar.append(btn)
+    }
+  } else {
+    tabBar.hidden = true
+  }
+
+  // SecVibe-style Quick-Start Action Cards (100% wired to real Veriforge engines)
+  const quickStartGrid = el('div', undefined, 'vf-quickstart-grid')
+  quickStartGrid.setAttribute('aria-label', 'Quick start actions')
+  for (const card of QUICK_START_CARDS) {
+    const btn = el('button', undefined, 'vf-quickstart-card') as HTMLButtonElement
+    btn.type = 'button'
+    btn.dataset.quickStart = card.id
+    const top = el('div', undefined, 'vf-quickstart-top')
+    top.append(
+      el('span', card.title, 'vf-quickstart-title'),
+      el('span', card.badge, 'vf-quickstart-badge'),
+    )
+    btn.append(
+      top,
+      el('p', card.description, 'vf-quickstart-desc'),
+      el('span', `${card.actionLabel} →`, 'vf-quickstart-cta'),
+    )
+    btn.addEventListener('click', () => {
+      handleQuickStart(card.id)
+    })
+    quickStartGrid.append(btn)
+  }
   const navRow = el('div', undefined, 'workspace-nav')
   const prLink = el('a', 'Review a public GitHub PR (/review)', 'open-entry-link workspace-nav-link')
   prLink.href = '/review'
@@ -1136,12 +1207,28 @@ export function mountWorkspacePage(
 
   grid.append(editorPanel, findingsPanel)
   let disposeCodingAgent: (() => void) | undefined
+  let codingAgentBridge: CodingAgentBridge | undefined
+  const codingContainer = el('div', undefined, 'workspace-coding-host')
   if (focus === 'all') {
-    const codingContainer = el('div', undefined, 'workspace-coding-host')
-    disposeCodingAgent = mountCodingAgent(codingContainer)
-    main.append(header, grid, codingContainer)
+    disposeCodingAgent = mountCodingAgent(codingContainer, {
+      primary: true,
+      onReady: (bridge) => {
+        codingAgentBridge = bridge
+      },
+      onAuditActiveFile: (file) => {
+        setActiveTab('secure')
+        setMode('code')
+        filenameInput.value = file.path
+        textarea.value = file.content
+        drafts.code = file.content
+        updateEditorChrome()
+        setWorkbenchNotice(`Loaded ${file.path} from Coding Agent and running live OSV + runtime security checks…`)
+        securityButton.click()
+      },
+    })
+    main.append(header, tabBar, quickStartGrid, workbenchNotice, codingContainer, grid)
   } else {
-    main.append(header, grid)
+    main.append(header, quickStartGrid, workbenchNotice, grid)
   }
   root.replaceChildren(main)
 
@@ -1174,7 +1261,122 @@ export function mountWorkspacePage(
   let activeReviewController: AbortController | undefined
   let activeSecurityController: AbortController | undefined
   let activeFilter: SeverityFilter = 'all'
+  let activeSourceFilter: FindingSourceFilter = 'all'
   let syncJumpAvailability: (() => void) | undefined
+
+  function syncWorkbenchVisibility(): void {
+    if (focus === 'all') {
+      const showAgent = activeTab === 'agent'
+      codingContainer.hidden = !showAgent
+      grid.hidden = showAgent
+      tabButtons.forEach((btn, id) => {
+        btn.setAttribute('aria-selected', String(id === activeTab))
+      })
+    }
+    runButton.textContent = effectiveReviewMode() === 'security' ? 'Run security review' : 'Run review'
+  }
+
+  function setActiveTab(nextTab: WorkbenchTab): void {
+    if (focus !== 'all') {
+      if (nextTab === 'agent') {
+        options.onNavigate?.('/workspace')
+        return
+      }
+      if (nextTab === 'verify' && focus !== 'verify') {
+        options.onNavigate?.('/verify')
+        return
+      }
+      if (nextTab === 'secure' && focus !== 'secure') {
+        options.onNavigate?.('/secure')
+        return
+      }
+      return
+    }
+    activeTab = nextTab
+    syncWorkbenchVisibility()
+  }
+
+  function handleQuickStart(id: QuickStartId): void {
+    if (id === 'sandbox-fix') {
+      if (focus !== 'all' && options.onNavigate) {
+        options.onNavigate('/workspace')
+        return
+      }
+      if (focus !== 'all') return
+      setActiveTab('agent')
+      const seeded = codingAgentBridge?.seedFileIfEmpty(
+        STARTER_SNIPPETS.pythonSandbox.path,
+        STARTER_SNIPPETS.pythonSandbox.content,
+      )
+      const active = codingAgentBridge?.getActiveFile()
+      const prompt = seeded
+        ? STARTER_SNIPPETS.pythonSandbox.prompt
+        : `Review ${active?.path ?? 'the active file'} for bugs or edge cases, propose minimal edits, and suggest an E2B sandbox run.`
+      codingAgentBridge?.prefillPrompt(prompt, true)
+      setWorkbenchNotice(
+        seeded
+          ? 'Loaded starter snippet main.py into browser memory. Send the turn to the Coding Agent or click Run in sandbox.'
+          : `Prefilled Coding Agent prompt for ${active?.path ?? 'your project'}. Review and click Send turn or Run in sandbox.`,
+      )
+      return
+    }
+
+    if (id === 'dependency-scan') {
+      if (focus === 'all') setActiveTab('secure')
+      setMode('code')
+      const loadedSample = !textarea.value.trim()
+      if (loadedSample) {
+        filenameInput.value = STARTER_SNIPPETS.dependencyManifest.filename
+        textarea.value = STARTER_SNIPPETS.dependencyManifest.content
+        drafts.code = textarea.value
+        updateEditorChrome()
+      }
+      if (securityButton.disabled) {
+        setWorkbenchNotice('A review or security check is already running. Wait for it to finish before starting a dependency scan.')
+        return
+      }
+      setWorkbenchNotice(
+        loadedSample
+          ? 'Loaded sample package.json manifest and querying live api.osv.dev…'
+          : 'Running live OSV.dev dependency lookup and runtime security checks on current editor input…',
+      )
+      securityButton.click()
+      return
+    }
+
+    if (id === 'security-audit') {
+      if (focus === 'all') setActiveTab('secure')
+      setMode('code')
+      const loadedSample = !textarea.value.trim()
+      if (loadedSample) {
+        filenameInput.value = STARTER_SNIPPETS.securityAuditCode.filename
+        textarea.value = STARTER_SNIPPETS.securityAuditCode.content
+        drafts.code = textarea.value
+        updateEditorChrome()
+      }
+      if (securityButton.disabled) {
+        setWorkbenchNotice('A review or security check is already running. Wait for it to finish before starting a security audit.')
+        return
+      }
+      setWorkbenchNotice(
+        loadedSample
+          ? 'Loaded sample handler.js and running deterministic runtime security checks (no quota used)…'
+          : 'Running deterministic runtime security checks and OSV lookup on current editor input…',
+      )
+      securityButton.click()
+      return
+    }
+
+    if (id === 'verify-diff') {
+      if (focus === 'secure' && options.onNavigate) {
+        options.onNavigate('/verify')
+        return
+      }
+      if (focus === 'all') setActiveTab('verify')
+      setWorkbenchNotice('Paste source code or a unified diff below and click Run review for citation-verified findings.')
+      textarea.focus()
+    }
+  }
   let currentView: WorkspaceRunViewState | undefined
   let liveReviewStatusNode: HTMLParagraphElement | undefined
   let liveReviewJobNode: HTMLParagraphElement | undefined
@@ -1468,6 +1670,34 @@ export function mountWorkspacePage(
     }
     headerRow.append(el('h2', headingText, 'workspace-panel-heading'))
 
+    const canSendToAgent = focus === 'all' && codingAgentBridge !== undefined && findings.length > 0
+    if (canSendToAgent) {
+      const sendToAgentBtn = el('button', 'Fix in Coding Agent', 'secondary-button workspace-compact-button') as HTMLButtonElement
+      sendToAgentBtn.type = 'button'
+      sendToAgentBtn.addEventListener('click', () => {
+        if (!codingAgentBridge) return
+        const targetPath = snapshot.mode === 'code' ? (snapshot.filename?.trim() || DEFAULT_WORKSPACE_FILENAME) : 'changes.diff'
+        try {
+          codingAgentBridge.upsertFile(targetPath, snapshot.text)
+        } catch {
+          // If filename violates coding-agent path policy (e.g. secret-like name), keep prompt-only handoff.
+        }
+        const prompt = buildAuditFixPrompt(
+          targetPath,
+          findings.map((item) => ({
+            severity: item.severity,
+            title: item.title,
+            line: item.line,
+            remediation: isSecurityFinding(item) ? item.remediation : undefined,
+          })),
+        )
+        setActiveTab('agent')
+        codingAgentBridge.prefillPrompt(prompt, true)
+        setWorkbenchNotice(`Prepared Coding Agent fix prompt with ${findings.length} verified findings for ${targetPath}.`)
+      })
+      headerRow.append(sendToAgentBtn)
+    }
+
     const canDownload =
       (completedReview !== undefined && completedReview.status === 'completed') ||
       completedSecurity !== undefined
@@ -1620,6 +1850,12 @@ export function mountWorkspacePage(
     if (activeFilter !== 'all' && !presentSeverities.includes(activeFilter)) {
       activeFilter = 'all'
     }
+    if (
+      activeSourceFilter !== 'all' &&
+      filterFindingsBySource(findings, activeSourceFilter).length === 0
+    ) {
+      activeSourceFilter = 'all'
+    }
 
     const chipRow = el('div', undefined, 'workspace-severity-chips')
     presentSeverities.forEach((severity) => {
@@ -1636,6 +1872,11 @@ export function mountWorkspacePage(
       'workspace-stale-notice',
     )
     staleNotice.hidden = true
+
+    const sourceBar = el('div', undefined, 'vf-source-filter-bar')
+    sourceBar.setAttribute('role', 'group')
+    sourceBar.setAttribute('aria-label', 'Filter findings by source')
+    const sourceButtons: Array<{ button: HTMLButtonElement; value: FindingSourceFilter }> = []
 
     const filterBar = el('div', undefined, 'workspace-filter-bar')
     filterBar.setAttribute('role', 'group')
@@ -1659,15 +1900,38 @@ export function mountWorkspacePage(
     syncJumpAvailability = updateJumpAvailability
 
     const paintFilteredList = (): void => {
+      sourceButtons.forEach(({ button, value }) => {
+        button.setAttribute('aria-pressed', String(activeSourceFilter === value))
+      })
       filterButtons.forEach(({ button, value }) => {
         button.setAttribute('aria-pressed', String(activeFilter === value))
       })
       jumpButtons = []
-      const visibleFindings = filterFindingsBySeverity(findings, activeFilter)
-      list.replaceChildren(
-        ...visibleFindings.map((finding) => renderFindingCard(finding, snapshot, jumpButtons)),
-      )
+      const bySource = filterFindingsBySource(findings, activeSourceFilter)
+      const visibleFindings = filterFindingsBySeverity(bySource, activeFilter)
+      if (!visibleFindings.length) {
+        list.replaceChildren(el('p', 'No findings match the current source and severity filters.', 'muted'))
+      } else {
+        list.replaceChildren(
+          ...visibleFindings.map((finding) => renderFindingCard(finding, snapshot, jumpButtons)),
+        )
+      }
       updateJumpAvailability()
+    }
+
+    for (const sourceOpt of FINDING_SOURCE_FILTERS) {
+      const count = filterFindingsBySource(findings, sourceOpt.id).length
+      if (sourceOpt.id !== 'all' && count === 0) continue
+      const btn = el('button', `${sourceOpt.label} (${count})`, 'vf-source-filter-pill') as HTMLButtonElement
+      btn.type = 'button'
+      btn.setAttribute('aria-pressed', String(activeSourceFilter === sourceOpt.id))
+      btn.addEventListener('click', () => {
+        if (activeSourceFilter === sourceOpt.id) return
+        activeSourceFilter = sourceOpt.id
+        paintFilteredList()
+      })
+      sourceButtons.push({ button: btn, value: sourceOpt.id })
+      sourceBar.append(btn)
     }
 
     const makeFilterButton = (label: string, value: SeverityFilter): HTMLButtonElement => {
@@ -1688,7 +1952,11 @@ export function mountWorkspacePage(
       const label = `${severity[0]!.toUpperCase()}${severity.slice(1)} (${counts[severity]})`
       filterBar.append(makeFilterButton(label, severity))
     })
-    findingsPanel.append(staleNotice, filterBar, list)
+    if (sourceButtons.length > 1) {
+      findingsPanel.append(staleNotice, sourceBar, filterBar, list)
+    } else {
+      findingsPanel.append(staleNotice, filterBar, list)
+    }
     paintFilteredList()
   }
 
@@ -1891,6 +2159,7 @@ export function mountWorkspacePage(
     activeSecurityController = securityController
     securityRunning = true
     activeFilter = 'all'
+    activeSourceFilter = 'all'
     syncActionButtons()
 
     currentView = {
@@ -1919,6 +2188,7 @@ export function mountWorkspacePage(
     reviewRunning = true
     securityRunning = true
     activeFilter = 'all'
+    activeSourceFilter = 'all'
     syncActionButtons()
 
     currentView = {
@@ -1935,7 +2205,7 @@ export function mountWorkspacePage(
     void (async () => {
       let currentJobId: string | undefined
       try {
-        let result = await postOpenDiffReview(prepared.diffPayload, reviewController.signal, reviewMode)
+        let result = await postOpenDiffReview(prepared.diffPayload, reviewController.signal, effectiveReviewMode())
         if (runToken !== activeRunToken || reviewController.signal.aborted) return
         currentJobId = result.job_id
 
@@ -1983,6 +2253,7 @@ export function mountWorkspacePage(
 
   updateEditorChrome()
   renderEmptyFindings()
+  syncWorkbenchVisibility()
 
   return () => {
     activeRunToken += 1

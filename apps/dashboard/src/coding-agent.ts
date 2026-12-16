@@ -999,32 +999,76 @@ async function getCodingTurn(jobId: string, signal: AbortSignal): Promise<Coding
   return parseTurnJob(payload)
 }
 
+const SANDBOX_RUN_TIMEOUT_MS = 65_000
+
 async function postSandboxRun(
   language: CodingLanguage,
   entrypoint: string,
   files: readonly CodingFile[],
+  signal?: AbortSignal,
 ): Promise<CodingRunResult> {
+  const timeoutController = new AbortController()
+  let timedOut = false
+  const onParentAbort = (): void => timeoutController.abort()
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError')
+  }
+  signal?.addEventListener('abort', onParentAbort, { once: true })
+  const timer = window.setTimeout(() => {
+    timedOut = true
+    timeoutController.abort()
+  }, SANDBOX_RUN_TIMEOUT_MS)
+
   let response: Response
+  let payload: unknown
   try {
     response = await fetch('/v1/open/coding/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ language, entrypoint, files }),
+      signal: timeoutController.signal,
     })
-  } catch {
+    payload = await readJsonSafe(response)
+    if (timeoutController.signal.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+  } catch (error) {
+    if (signal?.aborted) throw error
+    if (timedOut) {
+      throw new Error('Sandbox request timed out while waiting for the E2B runner.')
+    }
     throw new Error('Could not reach the sandbox service. Check your connection and try again.')
+  } finally {
+    window.clearTimeout(timer)
+    signal?.removeEventListener('abort', onParentAbort)
   }
-  const payload = await readJsonSafe(response)
   if (!response.ok) {
     throw new Error(codingErrorMessage(response.status, payload, response.headers.get('Retry-After')))
   }
   return parseRunResult(payload)
 }
 
-export function mountCodingAgent(container: HTMLElement): () => void {
+export type CodingAgentBridge = Readonly<{
+  seedFileIfEmpty: (path: string, content: string) => boolean
+  upsertFile: (path: string, content: string) => void
+  prefillPrompt: (message: string, focusComposer?: boolean) => void
+  focusSandbox: () => void
+  getActiveFile: () => CodingFile | undefined
+}>
+
+export type MountCodingAgentOptions = Readonly<{
+  primary?: boolean
+  onReady?: (bridge: CodingAgentBridge) => void
+  onAuditActiveFile?: (file: CodingFile) => void
+}>
+
+export function mountCodingAgent(
+  container: HTMLElement,
+  options: MountCodingAgentOptions = {},
+): () => void {
   installCodingAgentStyle()
 
-  const section = el('section', undefined, 'coding-agent-section')
+  const section = el('section', undefined, options.primary ? 'coding-agent-section vf-agent-primary' : 'coding-agent-section')
 
   const header = el('div', undefined, 'coding-agent-header')
   header.append(
@@ -1036,6 +1080,34 @@ export function mountCodingAgent(container: HTMLElement): () => void {
       'muted coding-disclosure',
     ),
   )
+
+  const executeBar = el('div', undefined, 'vf-execute-mode-bar')
+  const executeGroup = el('div', undefined, 'vf-execute-mode-group')
+  executeGroup.setAttribute('role', 'group')
+  executeGroup.setAttribute('aria-label', 'Workspace execute mode')
+
+  const planModeBtn = el('button', 'Plan & Edit', 'vf-execute-mode-btn') as HTMLButtonElement
+  planModeBtn.type = 'button'
+  planModeBtn.setAttribute('aria-pressed', 'true')
+
+  const sandboxModeBtn = el('button', 'Sandbox Execute', 'vf-execute-mode-btn') as HTMLButtonElement
+  sandboxModeBtn.type = 'button'
+  sandboxModeBtn.setAttribute('aria-pressed', 'false')
+
+  const auditFileBtn = el('button', 'Audit Active File', 'vf-execute-mode-btn') as HTMLButtonElement
+  auditFileBtn.type = 'button'
+  auditFileBtn.setAttribute('aria-pressed', 'false')
+  if (!options.onAuditActiveFile) {
+    auditFileBtn.hidden = true
+  }
+
+  executeGroup.append(planModeBtn, sandboxModeBtn, auditFileBtn)
+  const executeHint = el(
+    'p',
+    'Plan & Edit sends project files to /v1/open/coding/turns with diff preview before apply.',
+    'vf-execute-mode-hint',
+  )
+  executeBar.append(executeGroup, executeHint)
 
   const grid = el('div', undefined, 'coding-agent-grid')
 
@@ -1154,7 +1226,7 @@ export function mountCodingAgent(container: HTMLElement): () => void {
   chatPanel.append(historyList, turnStatusArea, resultArea, composer)
 
   grid.append(projectPanel, chatPanel)
-  section.append(header, grid)
+  section.append(header, executeBar, grid)
   container.replaceChildren(section)
 
   // Mutable browser-only state
@@ -1163,7 +1235,9 @@ export function mountCodingAgent(container: HTMLElement): () => void {
   let invalidDraft: Readonly<{ path: string; reason: string }> | null = null
   let chatHistory: CodingHistoryItem[] = []
   let activeTurnAbort: AbortController | undefined
+  let activeSandboxAbort: AbortController | undefined
   let activeTurnToken = 0
+  let activeSandboxToken = 0
   let activeSubmittedMessage: string | null = null
   let turnRunning = false
   let sandboxRunning = false
@@ -1614,12 +1688,16 @@ export function mountCodingAgent(container: HTMLElement): () => void {
     }
 
     sandboxRunning = true
+    const runToken = ++activeSandboxToken
+    const sandboxController = new AbortController()
+    activeSandboxAbort = sandboxController
     syncActionAvailability()
     runSandboxBtn.textContent = 'Running…'
 
     void (async () => {
       try {
-        const result = await postSandboxRun(language, entrypoint, projectFiles)
+        const result = await postSandboxRun(language, entrypoint, projectFiles, sandboxController.signal)
+        if (runToken !== activeSandboxToken || sandboxController.signal.aborted) return
         sandboxOutput.hidden = false
         sandboxOutput.replaceChildren()
         const statusText = result.timed_out
@@ -1638,11 +1716,15 @@ export function mountCodingAgent(container: HTMLElement): () => void {
           el('pre', result.stderr || '(empty)', 'coding-pre'),
         )
       } catch (error) {
+        if (runToken !== activeSandboxToken || sandboxController.signal.aborted) return
         setSandboxError(error instanceof Error ? error.message : 'Sandbox run failed.')
       } finally {
-        sandboxRunning = false
-        runSandboxBtn.textContent = 'Run in sandbox'
-        refreshSandboxSelectors()
+        if (runToken === activeSandboxToken) {
+          sandboxRunning = false
+          activeSandboxAbort = undefined
+          runSandboxBtn.textContent = 'Run in sandbox'
+          refreshSandboxSelectors()
+        }
       }
     })()
   })
@@ -1784,13 +1866,90 @@ export function mountCodingAgent(container: HTMLElement): () => void {
     })()
   })
 
+  const setExecuteMode = (mode: 'plan' | 'sandbox'): void => {
+    planModeBtn.setAttribute('aria-pressed', mode === 'plan' ? 'true' : 'false')
+    sandboxModeBtn.setAttribute('aria-pressed', mode === 'sandbox' ? 'true' : 'false')
+    executeHint.textContent =
+      mode === 'plan'
+        ? 'Plan & Edit sends project files to /v1/open/coding/turns with diff preview before apply.'
+        : 'Sandbox Execute runs your selected .py or .js/.mjs entrypoint inside an isolated E2B cloud sandbox (10s limit, no network).'
+  }
+
+  planModeBtn.addEventListener('click', () => {
+    setExecuteMode('plan')
+    messageInput.focus()
+  })
+
+  sandboxModeBtn.addEventListener('click', () => {
+    setExecuteMode('sandbox')
+    if (!runSandboxBtn.disabled) {
+      runSandboxBtn.focus()
+    } else {
+      langSelect.focus()
+    }
+  })
+
+  auditFileBtn.addEventListener('click', () => {
+    const active = selectedPath ? projectFiles.find((file) => file.path === selectedPath) : projectFiles[0]
+    if (!active) {
+      setProjectError('Add or select a file first to run a security audit on it.')
+      newPathInput.focus()
+      return
+    }
+    setProjectError('')
+    options.onAuditActiveFile?.(active)
+  })
+
+  const bridge: CodingAgentBridge = {
+    seedFileIfEmpty: (path, content) => {
+      if (projectFiles.length > 0) return false
+      const normalized = validateCodingPath(path)
+      projectFiles = [{ path: normalized, content }]
+      selectedPath = normalized
+      invalidDraft = null
+      renderProjectUI()
+      return true
+    },
+    upsertFile: (path, content) => {
+      const normalized = validateCodingPath(path)
+      const existingIdx = projectFiles.findIndex((file) => file.path === normalized)
+      const nextFiles =
+        existingIdx >= 0
+          ? projectFiles.map((file, idx) => (idx === existingIdx ? { path: normalized, content } : file))
+          : [...projectFiles, { path: normalized, content }]
+      validateCodingProject(nextFiles)
+      projectFiles = nextFiles
+      selectedPath = normalized
+      invalidDraft = null
+      renderProjectUI()
+    },
+    prefillPrompt: (message, focusComposer = true) => {
+      messageInput.value = message
+      setExecuteMode('plan')
+      if (focusComposer) messageInput.focus()
+    },
+    focusSandbox: () => {
+      setExecuteMode('sandbox')
+      if (!runSandboxBtn.disabled) runSandboxBtn.focus()
+      else langSelect.focus()
+    },
+    getActiveFile: () => {
+      if (selectedPath) return projectFiles.find((file) => file.path === selectedPath)
+      return projectFiles[0]
+    },
+  }
+
   renderProjectUI()
   renderHistory()
+  options.onReady?.(bridge)
 
   return () => {
     activeTurnToken += 1
+    activeSandboxToken += 1
     activeTurnAbort?.abort()
     activeTurnAbort = undefined
+    activeSandboxAbort?.abort()
+    activeSandboxAbort = undefined
   }
 }
 

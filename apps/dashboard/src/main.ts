@@ -515,13 +515,13 @@ function mountCurrentRoute(): void {
         return mountOpenReviewPage(container, { onNavigate: navigateTo })
       }
       if (route.page === 'verify') {
-        return mountWorkspacePage(container, { focus: 'verify' })
+        return mountWorkspacePage(container, { focus: 'verify', onNavigate: navigateTo })
       }
       if (route.page === 'secure') {
-        return mountWorkspacePage(container, { focus: 'secure' })
+        return mountWorkspacePage(container, { focus: 'secure', onNavigate: navigateTo })
       }
       if (route.page === 'workspace') {
-        return mountWorkspacePage(container, { focus: 'all' })
+        return mountWorkspacePage(container, { focus: 'all', onNavigate: navigateTo })
       }
       if (route.page === 'missed-findings') {
         mountMissedFindingsPage(container)
