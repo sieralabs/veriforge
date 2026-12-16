@@ -49,20 +49,39 @@ Every accepted `pull_request` event (`opened`, `reopened`, `synchronize`, `ready
 | `VERIFORGE_PUBLIC_BASE_URL` | No | `https://veriforge.sieralabs.com` | Base URL for full-review status links in PR comments |
 | `VERIFORGE_GITHUB_APP_API_BASE` | No | `https://api.github.com` | GitHub API base URL (`https` only, or loopback `http` for local tests; no userinfo/query/fragment) |
 
-## Owner setup steps (`sieralabs` org)
+## Owner setup steps (`veriforgeai` org)
 
-### 1. Create the GitHub App
+You can create the GitHub App under the `veriforgeai` organization either through the fast 1-click App Manifest flow (recommended) or manually in the GitHub organization settings UI.
 
-1. Open the `sieralabs` organization settings:
+### 1a. Fast 1-click App Manifest flow (recommended)
+
+The canonical manifest is committed at [docs/github-app-manifest.json](github-app-manifest.json) and paired with the local auto-form helper at `scripts/github-app-manifest-form.html` (which submits `POST https://github.com/organizations/veriforgeai/settings/apps/new` with the `manifest` form field).
+
+1. Open `scripts/github-app-manifest-form.html` in a browser while signed in as an owner of the `veriforgeai` organization (or POST the JSON from [docs/github-app-manifest.json](github-app-manifest.json) as the `manifest` form field to `https://github.com/organizations/veriforgeai/settings/apps/new`).
+2. Confirm the app name (`Veriforge`, or adjust if already taken globally) and click **Create GitHub App for veriforgeai**.
+3. Because `redirect_url` is set to `https://veriforge.sieralabs.com/`, GitHub redirects your browser directly to `https://veriforge.sieralabs.com/?code=<code>&state=<state>` (with no SSH tunnel or local callback server required). Copy the temporary `code` query parameter from the browser address bar (it is single-use and expires after **1 hour**).
+4. On the staging droplet in `/root/veriforge`, run the installer with the copied code:
+
+```bash
+scripts/install-github-app.sh --manifest-code <code>
+```
+
+`scripts/install-github-app.sh` exchanges `code` via `POST https://api.github.com/app-manifests/{code}/conversions` for the newly generated App ID, webhook secret, and RSA private key PEM, writes them to `/root/veriforge/.env` (mode `0600`), redeploys `platform` and `dashboard`, and verifies a signed `ping` delivery (see [Step 2](#2-install-credentials-and-redeploy-scriptsinstall-github-appsh)).
+
+### 1b. Manual org settings UI fallback
+
+If you prefer not to use the manifest flow, create the app manually in GitHub:
+
+1. Open the `veriforgeai` organization settings:
    - Go to **Organization Settings -> Developer settings -> GitHub Apps -> New GitHub App**
-   - Direct URL: `https://github.com/organizations/sieralabs/settings/apps/new`
+   - Direct URL: `https://github.com/organizations/veriforgeai/settings/apps/new`
 2. Fill in **Basic information**:
    - **GitHub App name:** `Veriforge` (or `Veriforge Code Review` if taken)
    - **Homepage URL:** `https://veriforge.sieralabs.com`
 3. Configure **Webhook**:
    - Check **Active**
    - **Webhook URL:** `https://veriforge.sieralabs.com/v1/webhooks/github-app`
-   - **Webhook secret:** generate a strong random secret (for example, `openssl rand -hex 32`) and save it for step 2
+   - **Webhook secret:** generate a strong random secret (for example, `openssl rand -hex 32`) and save it to a local file (`chmod 0600`) for step 2
 4. Configure **Repository permissions**:
    - **Pull requests:** `Read and write`
    - **Issues:** `Read and write` *(required for posting PR issue comments)*
@@ -76,15 +95,24 @@ Every accepted `pull_request` event (`opened`, `reopened`, `synchronize`, `ready
 8. On the app's General page:
    - Copy the numeric **App ID**.
    - Scroll to **Private keys** and click **Generate a private key** to download the `.pem` file.
+9. On the staging droplet in `/root/veriforge`, install the credentials with:
+
+```bash
+scripts/install-github-app.sh \
+  --app-id <numeric-app-id> \
+  --pem-file /path/to/veriforge.private-key.pem \
+  --webhook-secret-file /path/to/webhook-secret.txt
+```
 
 ### App manifest reference
 
-If creating the app via GitHub's App Manifest flow, use settings equivalent to:
+[docs/github-app-manifest.json](github-app-manifest.json) contains the exact manifest payload for `veriforgeai`:
 
 ```json
 {
   "name": "Veriforge",
   "url": "https://veriforge.sieralabs.com",
+  "redirect_url": "https://veriforge.sieralabs.com/",
   "hook_attributes": {
     "url": "https://veriforge.sieralabs.com/v1/webhooks/github-app",
     "active": true
@@ -102,9 +130,24 @@ If creating the app via GitHub's App Manifest flow, use settings equivalent to:
 }
 ```
 
-### 2. Configure the staging droplet `.env`
+### 2. Install credentials and redeploy (`scripts/install-github-app.sh`)
 
-Base64-encode the downloaded `.pem` private key onto one line:
+`scripts/install-github-app.sh` automates credential installation, container redeploy, and webhook verification for both the manifest flow (`--manifest-code <code>`) and the manual UI fallback (`--app-id`, `--pem-file`, `--webhook-secret-file`):
+
+1. Writes `VERIFORGE_GITHUB_APP_ID`, `VERIFORGE_GITHUB_APP_WEBHOOK_SECRET`, and single-line base64-encoded `VERIFORGE_GITHUB_APP_PRIVATE_KEY_B64` into `/root/veriforge/.env` with file permissions `0600` (never committed to git and never echoed to logs).
+2. Redeploys `platform` and `dashboard` via:
+
+```bash
+docker compose -f docker-compose.staging.yml -f docker-compose.public.yml up -d --build platform dashboard
+```
+
+(If running loopback-only without the public Traefik overlay, omit `-f docker-compose.public.yml`.)
+
+3. Sends a signed `ping` webhook (`X-GitHub-Event: ping`, `X-Hub-Signature-256`) to `/v1/webhooks/github-app` and confirms a `200 {"status":"pong"}` response.
+
+#### Manual `.env` reference
+
+If configuring `/root/veriforge/.env` (mode `0600`) by hand instead of via `scripts/install-github-app.sh`, base64-encode the downloaded `.pem` private key onto one line:
 
 ```bash
 # Linux
@@ -114,7 +157,7 @@ base64 -w 0 /path/to/veriforge.private-key.pem
 base64 -i /path/to/veriforge.private-key.pem | tr -d '\n'
 ```
 
-Add the three required values to the droplet's `.env` file (mode `0600`, never committed to git):
+Set the three required values:
 
 ```dotenv
 VERIFORGE_GITHUB_APP_ID=<numeric-app-id>
@@ -129,22 +172,20 @@ VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR=20
 VERIFORGE_PUBLIC_BASE_URL=https://veriforge.sieralabs.com
 ```
 
-### 3. Redeploy `platform` and `dashboard`
+Then run the `docker compose` command above, open **App Settings -> Advanced -> Recent Deliveries**, redeliver the initial `ping` webhook if needed, and confirm it returns `200 {"status":"pong"}`.
 
-On the staging droplet in the repository checkout, rebuild and restart the `platform` and `dashboard` containers so nginx picks up `location = /v1/webhooks/github-app` and `platform` picks up the new environment variables:
+### 3. Smoke test on a repository (`scripts/verify-github-app-pr.sh`)
+
+1. Install the app on a test repository (from the app's **Install App** tab under `veriforgeai`; a smoke repository is prepared at `veriforgeai/veriforge-app-smoke` with non-draft PR `#1`).
+2. Open a non-draft pull request from a human GitHub account (not a bot) with at least one modified code file, or run the end-to-end verification helper against the installed repository/PR to trigger a `synchronize` event and verify webhook acceptance, app-attributed PR comment creation, idempotency, and the public review link:
 
 ```bash
-docker compose -f docker-compose.staging.yml -f docker-compose.public.yml up -d --build platform dashboard
+scripts/verify-github-app-pr.sh \
+  --repo veriforgeai/veriforge-app-smoke \
+  --pr 1 \
+  --token-file /path/to/github-token \
+  --trigger-sync
 ```
-
-(If running loopback-only without the public Traefik overlay, omit `-f docker-compose.public.yml`.)
-
-Verify the container health, then open **App Settings -> Advanced -> Recent Deliveries**, redeliver the initial `ping` webhook (which may have failed before deploy), and confirm it returns `200 {"status":"pong"}`.
-
-### 4. Smoke test on a repository
-
-1. Install the app on a test repository (from the app's **Install App** tab).
-2. Open a non-draft pull request from a human GitHub account (not a bot) with at least one modified code file.
 3. Confirm the delivery in **Recent Deliveries** returned `202 {"status":"accepted",...}`.
 4. Once analysis finishes, expect a single PR comment containing:
    - First line marker: `<!-- veriforge-review:<owner/repo>#<pr>@<headSHA> -->`
@@ -169,7 +210,7 @@ curl -fsS \
   "https://veriforge.sieralabs.com/v1/missed-findings/queue?repository=<owner/repo>&pull_request=<pr-number>"
 ```
 
-### 5. Operator redelivery procedure (`503` busy / `429` rate-limited)
+### 4. Operator redelivery procedure (`503` busy / `429` rate-limited)
 
 When traffic spikes or an installation hits its hourly cap, Veriforge returns `503 github_app_busy` (pending queue full; quota charge refunded) or `429 rate_limit_exceeded` (with a `Retry-After` header in seconds) so GitHub marks the delivery as failed and keeps it redeliverable:
 

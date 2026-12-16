@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create Veriforge GitHub App (veriforgeai)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #238636;
+      --accent-hover: #2ea043;
+      --code-bg: #0b0f14;
+      --warn-bg: #2a1f0b;
+      --warn-border: #9e6a03;
+      --err-bg: #2d1215;
+      --err-border: #f85149;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fa;
+        --surface: #ffffff;
+        --border: #d0d7de;
+        --text: #1f2328;
+        --muted: #57606a;
+        --accent: #1f883d;
+        --accent-hover: #1a7f37;
+        --code-bg: #f6f8fa;
+        --warn-bg: #fff8c5;
+        --warn-border: #d4a72c;
+        --err-bg: #ffebe9;
+        --err-border: #cf222e;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2rem;
+    }
+    h1 {
+      margin: 0 0 0.5rem;
+      font-size: 1.5rem;
+      line-height: 1.25;
+    }
+    h2 {
+      margin: 1.75rem 0 0.5rem;
+      font-size: 1.1rem;
+    }
+    p { margin: 0.5rem 0 1rem; }
+    .muted { color: var(--muted); font-size: 0.94rem; }
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0 1.25rem;
+      padding: 0.9rem 1rem;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+    .meta dt { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .meta dd { margin: 0.15rem 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+    pre, code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+    }
+    pre {
+      margin: 0.5rem 0 1rem;
+      padding: 1rem;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    code {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.1rem 0.35rem;
+    }
+    pre code {
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+    .actions {
+      margin: 1.25rem 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    button[type="submit"] {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 600;
+      padding: 0.7rem 1.25rem;
+      cursor: pointer;
+    }
+    button[type="submit"]:hover { background: var(--accent-hover); }
+    button[type="submit"]:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+    ol {
+      margin: 0.5rem 0 0;
+      padding-left: 1.35rem;
+    }
+    li { margin: 0.55rem 0; }
+    .notice {
+      margin: 1rem 0;
+      padding: 0.8rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      font-size: 0.92rem;
+    }
+    .error {
+      display: none;
+      margin: 1rem 0;
+      padding: 0.8rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--err-border);
+      background: var(--err-bg);
+      font-size: 0.92rem;
+    }
+    .state-box {
+      display: none;
+      margin: 0.75rem 0;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Create the Veriforge GitHub App</h1>
+    <p class="muted">
+      One-click GitHub App Manifest registration for organization <code>veriforgeai</code>.
+      Open this file locally as an organization owner and submit the form to create the app with
+      the exact permissions, events, and webhook URL expected by Veriforge staging.
+    </p>
+
+    <dl class="meta">
+      <div>
+        <dt>Target Organization</dt>
+        <dd>veriforgeai</dd>
+      </div>
+      <div>
+        <dt>Webhook Endpoint</dt>
+        <dd>https://veriforge.sieralabs.com/v1/webhooks/github-app</dd>
+      </div>
+      <div>
+        <dt>Redirect URL</dt>
+        <dd>https://veriforge.sieralabs.com/</dd>
+      </div>
+      <div>
+        <dt>Visibility</dt>
+        <dd>public (installable)</dd>
+      </div>
+    </dl>
+
+    <form
+      id="manifest-form"
+      method="post"
+      action="https://github.com/organizations/veriforgeai/settings/apps/new"
+    >
+      <input type="hidden" id="manifest-input" name="manifest" value="">
+      <div class="actions">
+        <button type="submit">Create Veriforge GitHub App in veriforgeai</button>
+      </div>
+    </form>
+
+    <div id="error-box" class="error" role="alert"></div>
+    <div id="state-box" class="state-box" aria-live="polite">
+      Generated CSRF <code>state</code>: <code id="state-value"></code>
+    </div>
+
+    <h2>After You Click</h2>
+    <ol>
+      <li>
+        Sign in to GitHub as an owner of <code>veriforgeai</code> and confirm the pre-filled
+        <strong>Veriforge</strong> GitHub App creation prompt.
+      </li>
+      <li>
+        GitHub will redirect your browser to:<br>
+        <code>https://veriforge.sieralabs.com/?code=&lt;CODE&gt;&amp;state=&lt;STATE&gt;</code>
+      </li>
+      <li>
+        Copy the <code>code</code> query parameter from the redirected URL (ignore the page content;
+        only the URL query parameter is needed).
+      </li>
+      <li>
+        On the Veriforge droplet, run:
+        <pre><code>scripts/install-github-app.sh --manifest-code &lt;CODE&gt;</code></pre>
+      </li>
+    </ol>
+
+    <div class="notice">
+      <strong>Single-use &amp; time-limited:</strong> GitHub manifest conversion codes expire after
+      1 hour and can only be converted once. The install script exchanges the code with
+      <code>https://api.github.com/app-manifests/&lt;CODE&gt;/conversions</code>, writes the App ID,
+      webhook secret, and base64-encoded private key to <code>/root/veriforge/.env</code>
+      (<code>chmod 600</code>) without printing secrets, rebuilds/restarts <code>platform</code> and
+      <code>dashboard</code>, and verifies live HMAC ping handling.
+    </div>
+
+    <h2>Manifest Payload</h2>
+    <pre><code id="manifest-preview"></code></pre>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var ORG_MANIFEST_URL = "https://github.com/organizations/veriforgeai/settings/apps/new";
+      var MANIFEST = {
+        name: "Veriforge",
+        url: "https://veriforge.sieralabs.com",
+        redirect_url: "https://veriforge.sieralabs.com/",
+        hook_attributes: {
+          url: "https://veriforge.sieralabs.com/v1/webhooks/github-app",
+          active: true
+        },
+        public: true,
+        default_permissions: {
+          pull_requests: "write",
+          issues: "write",
+          contents: "read",
+          metadata: "read"
+        },
+        default_events: [
+          "pull_request"
+        ]
+      };
+
+      var form = document.getElementById("manifest-form");
+      var manifestInput = document.getElementById("manifest-input");
+      var manifestPreview = document.getElementById("manifest-preview");
+      var errorBox = document.getElementById("error-box");
+      var stateBox = document.getElementById("state-box");
+      var stateValue = document.getElementById("state-value");
+
+      var serializedManifest = JSON.stringify(MANIFEST);
+      manifestInput.value = serializedManifest;
+      manifestPreview.textContent = JSON.stringify(MANIFEST, null, 2);
+
+      function generateStateHex(byteCount) {
+        if (!window.crypto || typeof window.crypto.getRandomValues !== "function") {
+          throw new Error("Web Crypto API (crypto.getRandomValues) is unavailable in this browser.");
+        }
+        var bytes = new Uint8Array(byteCount);
+        window.crypto.getRandomValues(bytes);
+        var hex = "";
+        for (var i = 0; i < bytes.length; i++) {
+          hex += bytes[i].toString(16).padStart(2, "0");
+        }
+        return hex;
+      }
+
+      form.addEventListener("submit", function (event) {
+        errorBox.style.display = "none";
+        errorBox.textContent = "";
+        try {
+          var state = generateStateHex(24);
+          manifestInput.value = serializedManifest;
+          form.action = ORG_MANIFEST_URL + "?state=" + encodeURIComponent(state);
+          stateValue.textContent = state;
+          stateBox.style.display = "block";
+        } catch (err) {
+          event.preventDefault();
+          errorBox.textContent = err && err.message ? err.message : "Unable to generate CSRF state.";
+          errorBox.style.display = "block";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
