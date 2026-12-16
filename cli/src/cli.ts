@@ -1,6 +1,7 @@
 import { DEFAULT_OVERALL_TIMEOUT_MS, DEFAULT_POLL_INTERVAL_MS, resolveBaseUrl, submitAndPoll, VeriforgeRequestError } from "./client.js";
 import { buildCliSummary, FAIL_ON_VALUES, formatHumanReport, reviewWarnings, sanitizeLine } from "./format.js";
-import { collectDiff, GitError, MAX_UNTRACKED_BYTES, MAX_UNTRACKED_TOTAL_BYTES } from "./git.js";
+import { collectDiff, collectRepoContext, GitError, MAX_UNTRACKED_BYTES, MAX_UNTRACKED_TOTAL_BYTES } from "./git.js";
+import type { RepoContextFile } from "./git.js";
 import { VERSION } from "./version.js";
 import { severityRank } from "./types.js";
 import type { CliIo, CliSummary, OpenReviewResult } from "./types.js";
@@ -22,6 +23,7 @@ Options:
   --fail-on <severity>     Exit 1 when any finding is at or above this severity:
                            critical|high|medium|low|info|never (default high)
   --mode <mode>            Review mode passed to the server: review|security|qa (default review)
+  --no-context             Send only the unified diff without full modified files or related repo context
   -h, --help               Show this help
 
 Exit codes:
@@ -40,12 +42,13 @@ export interface ParsedArgs {
   baseUrl?: string;
   failOn: string;
   mode?: string;
+  noContext: boolean;
 }
 
 class UsageError extends Error {}
 
 function parseArgs(argv: string[]): ParsedArgs {
-  const parsed: ParsedArgs = { help: false, version: false, staged: false, committed: false, failOn: "high", json: false };
+  const parsed: ParsedArgs = { help: false, version: false, staged: false, committed: false, failOn: "high", json: false, noContext: false };
 
   const takeValue = (flag: string, rest: string[]): string => {
     const value = rest.shift();
@@ -84,6 +87,8 @@ function parseArgs(argv: string[]): ParsedArgs {
     } else if (arg === "--mode") {
       parsed.mode = takeValue("--mode", argv.slice(i + 1));
       i += 1;
+    } else if (arg === "--no-context") {
+      parsed.noContext = true;
     } else {
       throw new UsageError(`unknown option "${arg}"`);
     }
@@ -187,13 +192,33 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
       return 0;
     }
 
-    stderr(`Sending the selected diff to ${baseUrl} for review. Only that diff leaves this machine; do not review secrets.`);
+    let fullFiles: RepoContextFile[] = [];
+    let contextFiles: RepoContextFile[] = [];
+    if (!parsed.noContext) {
+      try {
+        const repoContext = await collectRepoContext(collection.diff, mode, cwd);
+        fullFiles = repoContext.fullFiles;
+        contextFiles = repoContext.contextFiles;
+      } catch {
+        // Context collection is best-effort; fall back cleanly to diff-only review.
+      }
+    }
+
+    if (fullFiles.length > 0 || contextFiles.length > 0) {
+      stderr(
+        `Sending the selected diff to ${baseUrl} for review (+ ${fullFiles.length} full modified file(s), ${contextFiles.length} related context file(s); pass --no-context for diff only); do not review secrets.`,
+      );
+    } else {
+      stderr(`Sending the selected diff to ${baseUrl} for review. Only that diff leaves this machine; do not review secrets.`);
+    }
 
     let result: OpenReviewResult;
     try {
       result = await submitAndPoll({
         baseUrl,
         diff: collection.diff,
+        fullFiles,
+        contextFiles,
         mode: parsed.mode,
         fetchImpl: io.fetchImpl ?? fetch,
         pollIntervalMs: io.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
