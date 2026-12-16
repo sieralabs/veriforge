@@ -1743,3 +1743,117 @@ func TestCSSProductionEntryValidationAndRetrieval(t *testing.T) {
 		t.Fatalf("deletion-only CSS diff unexpectedly injected entries: %+v", resDeletion.Entries)
 	}
 }
+
+func TestRetrieverCSSMultiHintDistinctClassesAndSameClassDedupe(t *testing.T) {
+	emb := NewHashedNGramEmbedder()
+	entries := []Entry{
+		{
+			Version:      EntryVersion,
+			ID:           "pb-css-focus-indicator",
+			Bank:         BankProduction,
+			Language:     "CSS",
+			Class:        "focus-indicator-removed",
+			Trigger:      ":focus-visible { outline: none; | Keep a focus indicator that card shadows cannot replace.",
+			GuardMissing: "Check or guard flagged as absent: Keep a visible focus indicator.",
+			Example:      "Flagged at apps/dashboard/src/styles/base.css:57: :focus-visible { outline: none;",
+			Trap:         "Do not flag when a visible keyboard focus ring is preserved.",
+		},
+		{
+			Version:      EntryVersion,
+			ID:           "pb-css-hidden-override",
+			Bank:         BankProduction,
+			Language:     "CSS",
+			Class:        "hidden-attribute-overridden",
+			Trigger:      ".ghost-button { display: inline-flex; | Preserve the hidden attribute when setting display.",
+			GuardMissing: "Check or guard flagged as absent: Add explicit [hidden] display: none rule.",
+			Example:      "Flagged at apps/dashboard/src/styles/components.css:107: .ghost-button { display: inline-flex;",
+			Trap:         "Do not flag when an explicit [hidden] rule overrides display.",
+		},
+		{
+			Version:      EntryVersion,
+			ID:           "pb-css-contrast-nav",
+			Bank:         BankProduction,
+			Language:     "CSS",
+			Class:        "insufficient-contrast",
+			Trigger:      ".vf-nav-group-label { color: var(--text-tertiary); | Increase contrast for navigation text.",
+			GuardMissing: "Check or guard flagged as absent: Ensure 4.5:1 contrast for body text.",
+			Example:      "Flagged at apps/dashboard/src/styles/shell.css:122: .vf-nav-group-label { color: var(--text-tertiary);",
+			Trap:         "Do not flag when foreground and background colors meet WCAG AA contrast.",
+		},
+		{
+			Version:      EntryVersion,
+			ID:           "pb-css-contrast-tokens",
+			Bank:         BankProduction,
+			Language:     "CSS",
+			Class:        "insufficient-contrast",
+			Trigger:      "--vf-primary: var(--cta-bg); | Preserve contrast for legacy selected controls.",
+			GuardMissing: "Check or guard flagged as absent: Preserve contrasting foreground on primary tokens.",
+			Example:      "Flagged at apps/dashboard/src/styles/tokens.css:142: --vf-primary: var(--cta-bg);",
+			Trap:         "Do not flag when selected controls maintain contrasting text colors.",
+		},
+	}
+
+	retriever := NewRetriever(emb, entries, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+	res := retriever.Retrieve([]QueryItem{
+		{
+			Path: "apps/dashboard/src/styles/base.css",
+			Content: "diff --git a/apps/dashboard/src/styles/base.css b/apps/dashboard/src/styles/base.css\n" +
+				"--- a/apps/dashboard/src/styles/base.css\n" +
+				"+++ b/apps/dashboard/src/styles/base.css\n" +
+				"@@ -50,0 +51,5 @@\n" +
+				"+:focus-visible {\n" +
+				"+  outline: none;\n" +
+				"+  box-shadow: 0 0 0 2px var(--focus-ring);\n" +
+				"+}\n",
+			Kind: ContentKindDiff,
+		},
+		{
+			Path: "apps/dashboard/src/styles/components.css",
+			Content: "diff --git a/apps/dashboard/src/styles/components.css b/apps/dashboard/src/styles/components.css\n" +
+				"--- a/apps/dashboard/src/styles/components.css\n" +
+				"+++ b/apps/dashboard/src/styles/components.css\n" +
+				"@@ -100,0 +101,6 @@\n" +
+				"+.vf-btn,\n" +
+				"+.ghost-button {\n" +
+				"+  display: inline-flex;\n" +
+				"+  align-items: center;\n" +
+				"+}\n",
+			Kind: ContentKindDiff,
+		},
+		{
+			Path: "apps/dashboard/src/styles/shell.css",
+			Content: "diff --git a/apps/dashboard/src/styles/shell.css b/apps/dashboard/src/styles/shell.css\n" +
+				"--- a/apps/dashboard/src/styles/shell.css\n" +
+				"+++ b/apps/dashboard/src/styles/shell.css\n" +
+				"@@ -114,0 +115,6 @@\n" +
+				"+.vf-nav-group-label {\n" +
+				"+  font-size: 0.6875rem;\n" +
+				"+  color: var(--text-tertiary);\n" +
+				"+}\n",
+			Kind: ContentKindDiff,
+		},
+		{
+			Path: "apps/dashboard/src/styles/tokens.css",
+			Content: "diff --git a/apps/dashboard/src/styles/tokens.css b/apps/dashboard/src/styles/tokens.css\n" +
+				"--- a/apps/dashboard/src/styles/tokens.css\n" +
+				"+++ b/apps/dashboard/src/styles/tokens.css\n" +
+				"@@ -136,0 +137,4 @@\n" +
+				"+  --vf-accent-border: var(--accent-border);\n" +
+				"+  --vf-primary: var(--cta-bg);\n",
+			Kind: ContentKindDiff,
+		},
+	})
+
+	if len(res.Entries) != 3 {
+		t.Fatalf("expected 3 deduplicated CSS hints across 3 distinct classes, got %d: %+v", len(res.Entries), res.Entries)
+	}
+	seen := make(map[string]int)
+	for _, h := range res.Entries {
+		seen[h.Hint.Class]++
+	}
+	for _, cls := range []string{"focus-indicator-removed", "hidden-attribute-overridden", "insufficient-contrast"} {
+		if seen[cls] != 1 {
+			t.Fatalf("class %q count = %d, want 1 (all classes=%v)", cls, seen[cls], seen)
+		}
+	}
+}
