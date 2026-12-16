@@ -1,5 +1,7 @@
 import { createBrandMark } from './brand-mark'
+import { probeServiceHealth } from './health'
 import type { AppRoute } from './landing'
+import { markOnboardingMilestone } from './onboarding'
 import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL } from './site-config'
 
 export { GITHUB_APP_INSTALL_URL }
@@ -36,6 +38,19 @@ export type ShellIconName =
   | 'menu'
   | 'close'
   | 'external'
+  | 'docs'
+  | 'pricing'
+
+export type ShellResourceLink = Readonly<{
+  label: string
+  href: string
+  icon: 'docs' | 'pricing'
+}>
+
+export const SHELL_RESOURCE_LINKS: readonly ShellResourceLink[] = [
+  { label: 'Documentation', href: '/docs', icon: 'docs' },
+  { label: 'Pricing & Limits', href: '/pricing', icon: 'pricing' },
+] as const
 
 export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
   {
@@ -294,6 +309,14 @@ function createIcon(name: ShellIconName): SVGSVGElement {
     case 'external':
       addPath('M11 4h5v5M16 4l-7 7M14 11v4a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h4')
       break
+    case 'docs':
+      addPath('M5 3.5h10a1.5 1.5 0 011.5 1.5v11.5l-3.25-2-3.25 2-3.25-2-3.25 2V5A1.5 1.5 0 015 3.5z')
+      addPath('M7.5 7.5h5M7.5 10.5h3.5')
+      break
+    case 'pricing':
+      addPath('M10 3v14')
+      addPath('M13.5 6.2c0-1.3-1.57-2.2-3.5-2.2s-3.5.9-3.5 2.2 1.57 2.2 3.5 2.2 3.5.9 3.5 2.2-1.57 2.2-3.5 2.2-3.5-.9-3.5-2.2')
+      break
   }
 
   return svg
@@ -387,11 +410,34 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     nav.append(groupWrap)
   }
 
+  const resourcesGroup = el('div', undefined, 'vf-nav-group')
+  resourcesGroup.append(el('p', 'Resources', 'vf-nav-group-label'))
+  const resourcesList = el('ul', undefined, 'vf-nav-list')
+  for (const res of SHELL_RESOURCE_LINKS) {
+    const li = el('li')
+    const link = el('a', undefined, 'vf-nav-item')
+    link.href = res.href
+    link.append(createIcon(res.icon), el('span', res.label, 'vf-nav-item-label'))
+    link.addEventListener('click', (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeMobileNav()
+      options.onNavigate(res.href)
+    })
+    li.append(link)
+    resourcesList.append(li)
+  }
+  resourcesGroup.append(resourcesList)
+  nav.append(resourcesGroup)
+
   const sidebarFooter = el('div', undefined, 'vf-sidebar-footer')
   const ghAppLink = el('a', undefined, 'vf-sidebar-cta')
   ghAppLink.href = GITHUB_APP_INSTALL_URL
   ghAppLink.target = '_blank'
   ghAppLink.rel = 'noopener noreferrer'
+  ghAppLink.addEventListener('click', () => {
+    markOnboardingMilestone('githubAppOrCliOpened')
+  })
   ghAppLink.append(
     createIcon('github'),
     el('span', 'Install GitHub App'),
@@ -399,19 +445,27 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   )
 
   const footerLinks = el('div', undefined, 'vf-sidebar-footer-links')
-  const overviewLink = el('a', 'Overview & Docs', 'vf-sidebar-sublink')
-  overviewLink.href = '/'
-  overviewLink.addEventListener('click', (event) => {
+  const homeLink = el('a', 'Home', 'vf-sidebar-sublink')
+  homeLink.href = '/'
+  homeLink.addEventListener('click', (event) => {
     if (!isPlainPrimaryClick(event)) return
     event.preventDefault()
     closeMobileNav()
     options.onNavigate('/')
   })
+  const docsSublink = el('a', 'Docs', 'vf-sidebar-sublink')
+  docsSublink.href = '/docs'
+  docsSublink.addEventListener('click', (event) => {
+    if (!isPlainPrimaryClick(event)) return
+    event.preventDefault()
+    closeMobileNav()
+    options.onNavigate('/docs')
+  })
   const repoLink = el('a', 'GitHub', 'vf-sidebar-sublink')
   repoLink.href = GITHUB_REPO_URL
   repoLink.target = '_blank'
   repoLink.rel = 'noopener noreferrer'
-  footerLinks.append(overviewLink, repoLink)
+  footerLinks.append(homeLink, docsSublink, repoLink)
 
   sidebarFooter.append(ghAppLink, footerLinks)
   sidebar.append(sidebarHeader, nav, sidebarFooter)
@@ -437,6 +491,46 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   topbarLeft.append(menuBtn, titleGroup)
 
   const topbarRight = el('div', undefined, 'vf-topbar-right')
+
+  const edgePill = el('a', undefined, 'vf-topbar-status')
+  edgePill.href = '/settings'
+  edgePill.setAttribute('aria-label', 'Edge service status — open settings')
+  const edgeDot = el('span', undefined, 'vf-topbar-status-dot is-checking')
+  edgeDot.setAttribute('aria-hidden', 'true')
+  const edgeText = el('span', 'Checking…')
+  edgePill.append(edgeDot, edgeText)
+  edgePill.addEventListener('click', (event) => {
+    if (!isPlainPrimaryClick(event)) return
+    event.preventDefault()
+    options.onNavigate('/settings')
+  })
+  topbarRight.append(edgePill)
+
+  if (typeof fetch === 'function') {
+    void probeServiceHealth(fetch, signal)
+      .then((state) => {
+        if (signal.aborted) return
+        edgeDot.classList.remove('is-checking', 'is-ok', 'is-error')
+        if (state.kind === 'ok') {
+          edgeDot.classList.add('is-ok')
+          edgeText.textContent = 'Edge OK'
+          markOnboardingMilestone('edgeVerified')
+        } else {
+          edgeDot.classList.add('is-error')
+          edgeText.textContent = 'Edge offline'
+        }
+      })
+      .catch(() => {
+        if (signal.aborted) return
+        edgeDot.classList.remove('is-checking', 'is-ok')
+        edgeDot.classList.add('is-error')
+        edgeText.textContent = 'Edge offline'
+      })
+  } else {
+    edgeDot.classList.remove('is-checking')
+    edgeText.textContent = 'Status'
+  }
+
   if (meta.ctaLabel && meta.ctaHref) {
     const ctaHref = meta.ctaHref
     const cta = el('a', meta.ctaLabel, 'vf-topbar-cta')
