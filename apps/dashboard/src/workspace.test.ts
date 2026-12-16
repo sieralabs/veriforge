@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import type { OpenReviewCoverage, OpenReviewFinding, OpenReviewResult } from './open-review'
 import {
+  assertOpenReviewResult,
   buildFixPrompt,
   buildMarkdownReport,
   codeToUnifiedDiff,
   countFindingsBySeverity,
+  countLines,
   filterFindingsBySeverity,
   findDiffLineRange,
   hasBinaryContent,
   lineRangeForLine,
   looksLikeUnifiedDiff,
+  safeSeverityLabel,
+  sanitizeWarnings,
   sortFindingsBySeverity,
   validateWorkspaceFilename,
+  type WorkspaceFinding,
+  type WorkspaceReviewResult,
 } from './workspace'
 
 describe('validateWorkspaceFilename', () => {
@@ -371,5 +377,214 @@ describe('buildMarkdownReport', () => {
       'Unified diff',
     )
     expect(failed).toContain('status `failed`')
+  })
+
+  it('guards against malformed findings, unknown severities, and non-array warnings', () => {
+    const malformed = {
+      ...baseResult,
+      warnings: 'single string warning',
+      findings: [
+        null,
+        'not an object',
+        {
+          severity: undefined,
+          title: undefined,
+          file: 123,
+          line: '42',
+          evidence: { nested: true },
+        },
+        {
+          severity: 'urgent',
+          title: '   ',
+          file: 'src/worker.go',
+          line: 12,
+          evidence: '  ',
+        },
+        {
+          severity: 'HIGH',
+          title: '  Unescaped query  ',
+          file: '  src/db.go  ',
+          line: 7.9,
+          evidence: 'db.Exec(q)',
+          citation_verified: true,
+        },
+      ],
+    } as unknown as WorkspaceReviewResult
+
+    const report = buildMarkdownReport(malformed, '   ')
+    expect(report).toContain('- Source: Workspace input')
+    expect(report).toContain('- Total findings: 3')
+    expect(report).toContain('critical 0, high 1, medium 0, low 0, info 0, unknown 2')
+    expect(report).not.toContain('## Warnings')
+    expect(report).toContain('### 1. [HIGH] Unescaped query')
+    expect(report).toContain('- Location: src/db.go:7')
+    expect(report).toContain('- Citation: verified')
+    expect(report).toContain('### 2. [UNKNOWN] Untitled finding')
+    expect(report).toContain('- Severity: unknown')
+    expect(report).toContain('- Location: Location not reported')
+    expect(report).toContain('### 3. [URGENT] Untitled finding')
+    expect(report).toContain('- Severity: urgent')
+    expect(report).toContain('- Location: src/worker.go:12')
+
+    const mixedWarningsReport = buildMarkdownReport(
+      {
+        ...baseResult,
+        findings: [],
+        warnings: ['First warning', 42, null, '   ', 'Second warning'] as unknown as readonly string[],
+      },
+      'snippet.go',
+    )
+    expect(mixedWarningsReport).toContain('## Warnings')
+    expect(mixedWarningsReport).toContain('- First warning\n- Second warning')
+    expect(mixedWarningsReport).not.toContain('42')
+  })
+})
+
+describe('malformed payload guards and normalization', () => {
+  it('buildFixPrompt falls back safely when title, severity, file, line, or evidence are missing or non-string', () => {
+    const prompt = buildFixPrompt(
+      {
+        severity: null,
+        title: 42,
+        file: { path: 'a.go' },
+        line: Number.NaN,
+        evidence: 99,
+      } as unknown as WorkspaceFinding,
+      'fallback.go',
+    )
+    expect(prompt).toContain('- Severity: unknown')
+    expect(prompt).toContain('- Location: fallback.go')
+    expect(prompt).toContain('- Finding: Untitled finding')
+    expect(prompt).not.toContain('Quoted evidence:')
+
+    const noFilePrompt = buildFixPrompt({
+      severity: 'custom',
+      title: '   ',
+      line: -3,
+    } as unknown as WorkspaceFinding)
+    expect(noFilePrompt).toContain('- Severity: custom')
+    expect(noFilePrompt).toContain('- Location: Location not reported')
+    expect(noFilePrompt).toContain('- Finding: Untitled finding')
+  })
+
+  it('safeSeverityLabel and sanitizeWarnings normalize unexpected runtime values', () => {
+    expect(safeSeverityLabel(' HIGH ')).toBe('high')
+    expect(safeSeverityLabel('urgent')).toBe('urgent')
+    expect(safeSeverityLabel('')).toBe('unknown')
+    expect(safeSeverityLabel(undefined)).toBe('unknown')
+    expect(safeSeverityLabel(123)).toBe('unknown')
+
+    expect(sanitizeWarnings('not an array')).toBeUndefined()
+    expect(sanitizeWarnings([])).toBeUndefined()
+    expect(sanitizeWarnings([123, null, '   '])).toBeUndefined()
+    expect(sanitizeWarnings(['  warn A  ', 0, false, 'warn B'])).toEqual(['warn A', 'warn B'])
+  })
+
+  it('assertOpenReviewResult normalizes malformed payloads without fabricating findings', () => {
+    expect(() => assertOpenReviewResult(null)).toThrow('unexpected response')
+    expect(() => assertOpenReviewResult([])).toThrow('unexpected response')
+    expect(() => assertOpenReviewResult({ job_id: '   ', status: 'completed' })).toThrow('incomplete response')
+
+    const defaulted = assertOpenReviewResult({
+      job_id: ' open-1 ',
+      status: 'completed',
+      findings: 'invalid',
+      warnings: 'string-warning',
+      files_reviewed: '2',
+      truncated: 'yes',
+    })
+    expect(defaulted.job_id).toBe('open-1')
+    expect(defaulted.findings).toEqual([])
+    expect(defaulted.warnings).toBeUndefined()
+    expect(defaulted.files_reviewed).toBe(0)
+    expect(defaulted.truncated).toBe(false)
+
+    const sanitized = assertOpenReviewResult({
+      job_id: 'open-2',
+      status: 'completed',
+      files_reviewed: 2.8,
+      truncated: true,
+      warnings: ['keep', 123, null, ''],
+      coverage: {
+        chunks_total: 1,
+        chunks_reviewed: 1,
+        chunks_failed: 0,
+        files_total: 1,
+        files_reviewed: 1,
+        complete: true,
+        failed_chunks: 'not-an-array',
+      },
+      findings: [
+        null,
+        'bad-entry',
+        {
+          severity: 'CRITICAL',
+          title: '  Real finding  ',
+          file: '  src/a.go  ',
+          line: 14.7,
+          evidence: '  badCall()  ',
+          citation_verified: true,
+        },
+        {
+          severity: 99,
+          title: { text: 'bad' },
+          file: 10,
+          line: '5',
+          evidence: false,
+        },
+      ],
+    })
+    expect(sanitized.files_reviewed).toBe(2)
+    expect(sanitized.warnings).toEqual(['keep'])
+    expect(sanitized.coverage?.failed_chunks).toEqual([])
+    expect(sanitized.findings).toEqual([
+      {
+        severity: 'critical',
+        title: 'Real finding',
+        file: 'src/a.go',
+        line: 14,
+        evidence: '  badCall()  ',
+        citation_verified: true,
+      },
+      {
+        severity: 'unknown',
+        title: 'Untitled finding',
+      },
+    ])
+  })
+
+  it('sorts and counts malformed or unknown-severity findings safely', () => {
+    const mixed = [
+      { severity: 'urgent', title: 'Urgent item' },
+      { severity: undefined, title: 'Missing severity' },
+      { severity: 'HIGH', title: 'High item' },
+    ] as unknown as readonly WorkspaceFinding[]
+    expect(countFindingsBySeverity(mixed)).toEqual({
+      critical: 0,
+      high: 1,
+      medium: 0,
+      low: 0,
+      info: 0,
+    })
+    expect(sortFindingsBySeverity(mixed).map((item) => item.title)).toEqual([
+      'High item',
+      'Urgent item',
+      'Missing severity',
+    ])
+    expect(filterFindingsBySeverity(mixed, 'high').map((item) => item.title)).toEqual(['High item'])
+  })
+})
+
+describe('countLines', () => {
+  it('counts LF, CRLF as one line break, and lone CR as one line break', () => {
+    expect(countLines('')).toBe(1)
+    expect(countLines('single line')).toBe(1)
+    expect(countLines('a\nb\nc')).toBe(3)
+    expect(countLines('a\nb\n')).toBe(3)
+    expect(countLines('a\r\nb\r\nc')).toBe(3)
+    expect(countLines('a\rb\rc')).toBe(3)
+    expect(countLines('a\r')).toBe(2)
+    expect(countLines('a\r\nb\rc\nd\r\r\ne')).toBe(6)
+    expect(lineRangeForLine('a\r\nb\rc\nd\r\r\ne', 6)).toEqual({ start: 11, end: 12, line: 6 })
   })
 })

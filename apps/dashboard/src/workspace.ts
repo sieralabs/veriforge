@@ -19,6 +19,9 @@ export type WorkspaceMode = 'code' | 'diff'
 export type SeverityFilter = 'all' | WorkspaceSeverity
 export type SeverityCounts = Readonly<Record<WorkspaceSeverity, number>>
 export type TextRange = Readonly<{ start: number; end: number; line: number }>
+export type WorkspaceFinding = Omit<OpenReviewFinding, 'severity'> & Readonly<{ severity: string }>
+export type WorkspaceReviewResult = Omit<OpenReviewResult, 'findings'> &
+  Readonly<{ findings: readonly WorkspaceFinding[] }>
 
 const POLL_INTERVAL_MS = 3000
 const FILENAME_MAX_LENGTH = 512
@@ -128,7 +131,89 @@ export function looksLikeUnifiedDiff(text: string): boolean {
   return false
 }
 
-export function countFindingsBySeverity(findings: readonly OpenReviewFinding[]): SeverityCounts {
+function optionalTrimmedString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed || undefined
+}
+
+function isWorkspaceSeverity(value: string): value is WorkspaceSeverity {
+  return WORKSPACE_SEVERITIES.includes(value as WorkspaceSeverity)
+}
+
+export function safeSeverityLabel(severity: unknown): string {
+  const trimmed = optionalTrimmedString(severity)
+  if (!trimmed) return 'unknown'
+  const normalized = trimmed.toLowerCase()
+  return isWorkspaceSeverity(normalized) ? normalized : trimmed
+}
+
+function safeFindingTitle(title: unknown): string {
+  return optionalTrimmedString(title) ?? 'Untitled finding'
+}
+
+function safeLineNumber(line: unknown): number | undefined {
+  if (typeof line !== 'number' || !Number.isFinite(line) || line < 1) return undefined
+  return Math.trunc(line)
+}
+
+export function sanitizeWarnings(warnings: unknown): string[] | undefined {
+  if (!Array.isArray(warnings)) return undefined
+  const filtered = warnings
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim())
+  return filtered.length ? filtered : undefined
+}
+
+function sanitizeFindings(raw: unknown): WorkspaceFinding[] {
+  if (!Array.isArray(raw)) return []
+  const sanitized: WorkspaceFinding[] = []
+  for (const entry of raw) {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const item = entry as Record<string, unknown>
+    const file = optionalTrimmedString(item.file)
+    const line = safeLineNumber(item.line)
+    const evidence =
+      typeof item.evidence === 'string' && item.evidence.trim().length > 0 ? item.evidence : undefined
+    sanitized.push({
+      severity: safeSeverityLabel(item.severity),
+      title: safeFindingTitle(item.title),
+      ...(file !== undefined ? { file } : {}),
+      ...(line !== undefined ? { line } : {}),
+      ...(evidence !== undefined ? { evidence } : {}),
+      ...(typeof item.validated === 'boolean' ? { validated: item.validated } : {}),
+      ...(typeof item.citation_verified === 'boolean' ? { citation_verified: item.citation_verified } : {}),
+    })
+  }
+  return sanitized
+}
+
+function sanitizeCoverage(raw: unknown): OpenReviewResult['coverage'] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const cov = raw as Record<string, unknown>
+  const finiteOrZero = (value: unknown): number =>
+    typeof value === 'number' && Number.isFinite(value) ? value : 0
+  const optionalFinite = (value: unknown): number | undefined =>
+    typeof value === 'number' && Number.isFinite(value) ? value : undefined
+  const failedChunks = Array.isArray(cov.failed_chunks)
+    ? cov.failed_chunks.filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+    : []
+  const citationsVerified = optionalFinite(cov.citations_verified)
+  const citationsDropped = optionalFinite(cov.citations_dropped)
+  return {
+    chunks_total: finiteOrZero(cov.chunks_total),
+    chunks_reviewed: finiteOrZero(cov.chunks_reviewed),
+    chunks_failed: finiteOrZero(cov.chunks_failed),
+    files_total: finiteOrZero(cov.files_total),
+    files_reviewed: finiteOrZero(cov.files_reviewed),
+    complete: Boolean(cov.complete),
+    failed_chunks: failedChunks,
+    ...(citationsVerified !== undefined ? { citations_verified: citationsVerified } : {}),
+    ...(citationsDropped !== undefined ? { citations_dropped: citationsDropped } : {}),
+  }
+}
+
+export function countFindingsBySeverity(findings: readonly WorkspaceFinding[]): SeverityCounts {
   const counts: Record<WorkspaceSeverity, number> = {
     critical: 0,
     high: 0,
@@ -136,30 +221,34 @@ export function countFindingsBySeverity(findings: readonly OpenReviewFinding[]):
     low: 0,
     info: 0,
   }
+  if (!Array.isArray(findings)) return counts
   for (const finding of findings) {
-    if (Object.prototype.hasOwnProperty.call(counts, finding.severity)) {
-      counts[finding.severity] += 1
+    if (!finding || typeof finding !== 'object') continue
+    const severity = safeSeverityLabel(finding.severity)
+    if (isWorkspaceSeverity(severity)) {
+      counts[severity] += 1
     }
   }
   return counts
 }
 
-export function severityRank(severity: string): number {
-  const index = WORKSPACE_SEVERITIES.indexOf(severity as WorkspaceSeverity)
+export function severityRank(severity: unknown): number {
+  const index = WORKSPACE_SEVERITIES.indexOf(safeSeverityLabel(severity) as WorkspaceSeverity)
   return index === -1 ? WORKSPACE_SEVERITIES.length : index
 }
 
-export function sortFindingsBySeverity(findings: readonly OpenReviewFinding[]): OpenReviewFinding[] {
-  return [...findings].sort((a, b) => severityRank(a.severity) - severityRank(b.severity))
+export function sortFindingsBySeverity<T extends WorkspaceFinding>(findings: readonly T[]): T[] {
+  if (!Array.isArray(findings)) return []
+  return [...findings].sort((a, b) => severityRank(a?.severity) - severityRank(b?.severity))
 }
 
-export function filterFindingsBySeverity(
-  findings: readonly OpenReviewFinding[],
+export function filterFindingsBySeverity<T extends WorkspaceFinding>(
+  findings: readonly T[],
   filter: SeverityFilter,
-): OpenReviewFinding[] {
+): T[] {
   const sorted = sortFindingsBySeverity(findings)
   if (filter === 'all') return sorted
-  return sorted.filter((finding) => finding.severity === filter)
+  return sorted.filter((finding) => safeSeverityLabel(finding?.severity) === filter)
 }
 
 export function lineRangeForLine(text: string, targetLine: number): TextRange {
@@ -206,10 +295,10 @@ export function findDiffLineRange(
   file: string | undefined,
   targetLine: number | undefined,
 ): TextRange | undefined {
-  if (!diffText.length || targetLine === undefined || !Number.isInteger(targetLine) || targetLine < 1) {
+  if (!diffText.length || typeof targetLine !== 'number' || !Number.isInteger(targetLine) || targetLine < 1) {
     return undefined
   }
-  const targetFile = file?.trim() || undefined
+  const targetFile = optionalTrimmedString(file)
   const lines = normalizeLineEndings(diffText).split('\n')
   let currentFile = ''
   let inHunk = false
@@ -280,28 +369,30 @@ function markdownFenceFor(text: string): string {
   return '`'.repeat(Math.max(3, longest + 1))
 }
 
-function formatFindingLocation(finding: OpenReviewFinding, fallbackFilename?: string): string {
-  const file = finding.file?.trim() || fallbackFilename?.trim()
+function formatFindingLocation(finding: WorkspaceFinding | undefined, fallbackFilename?: string): string {
+  const file = optionalTrimmedString(finding?.file) ?? optionalTrimmedString(fallbackFilename)
+  const line = safeLineNumber(finding?.line)
   if (file) {
-    return `${file}${finding.line ? `:${finding.line}` : ''}`
+    return `${file}${line !== undefined ? `:${line}` : ''}`
   }
-  if (finding.line) {
-    return `line ${finding.line}`
+  if (line !== undefined) {
+    return `line ${line}`
   }
   return 'Location not reported'
 }
 
-export function buildFixPrompt(finding: OpenReviewFinding, filename?: string): string {
+export function buildFixPrompt(finding: WorkspaceFinding, filename?: string): string {
+  const severity = safeSeverityLabel(finding?.severity)
   const location = formatFindingLocation(finding, filename)
-  const title = finding.title.trim() || 'Untitled finding'
+  const title = safeFindingTitle(finding?.title)
   const lines = [
     'Fix the following Veriforge review finding:',
     '',
-    `- Severity: ${finding.severity}`,
+    `- Severity: ${severity}`,
     `- Location: ${location}`,
     `- Finding: ${title}`,
   ]
-  const evidence = finding.evidence?.trim()
+  const evidence = optionalTrimmedString(finding?.evidence)
   if (evidence) {
     const fence = markdownFenceFor(evidence)
     lines.push('', 'Quoted evidence:', fence, evidence, fence)
@@ -317,22 +408,36 @@ export function buildFixPrompt(finding: OpenReviewFinding, filename?: string): s
   return lines.join('\n')
 }
 
-export function buildMarkdownReport(result: OpenReviewResult, sourceLabel: string): string {
-  const findings = Array.isArray(result.findings) ? result.findings : []
+export function buildMarkdownReport(result: WorkspaceReviewResult, sourceLabel: string): string {
+  const findings = sanitizeFindings(result?.findings)
+  const warnings = sanitizeWarnings(result?.warnings)
+  const coverage = sanitizeCoverage(result?.coverage)
   const counts = countFindingsBySeverity(findings)
-  const label = sourceLabel.trim() || 'Workspace input'
+  const knownTotal = counts.critical + counts.high + counts.medium + counts.low + counts.info
+  const unknownCount = findings.length - knownTotal
+  const label = optionalTrimmedString(sourceLabel) ?? 'Workspace input'
+  const jobId = optionalTrimmedString(result?.job_id) ?? 'unknown'
+  const status = optionalTrimmedString(result?.status) ?? 'unknown'
+  const filesReviewed =
+    typeof result?.files_reviewed === 'number' && Number.isFinite(result.files_reviewed)
+      ? Math.max(0, Math.trunc(result.files_reviewed))
+      : 0
+  const modelStatus = optionalTrimmedString(result?.model_status)
+  const model = optionalTrimmedString(result?.model)
+  const truncated = Boolean(result?.truncated)
+
   const lines = [
     '# Veriforge Workspace Review Report',
     '',
     `- Source: ${label}`,
-    `- Job ID: ${result.job_id}`,
-    `- Status: ${result.status}`,
-    `- Files reviewed: ${result.files_reviewed}`,
-    `- Model: ${modelSummary(result.model_status, result.model)}`,
-    `- Truncated input: ${result.truncated ? 'yes' : 'no'}`,
+    `- Job ID: ${jobId}`,
+    `- Status: ${status}`,
+    `- Files reviewed: ${filesReviewed}`,
+    `- Model: ${modelSummary(modelStatus, model)}`,
+    `- Truncated input: ${truncated ? 'yes' : 'no'}`,
   ]
-  if (result.coverage) {
-    lines.push(`- ${openReviewCoverageSummary(result.coverage)}`)
+  if (coverage) {
+    lines.push(`- ${openReviewCoverageSummary(coverage)}`)
   }
   lines.push(
     '',
@@ -341,31 +446,34 @@ export function buildMarkdownReport(result: OpenReviewResult, sourceLabel: strin
     '## Summary',
     '',
     `- Total findings: ${findings.length}`,
-    `- Severity counts: critical ${counts.critical}, high ${counts.high}, medium ${counts.medium}, low ${counts.low}, info ${counts.info}`,
+    unknownCount > 0
+      ? `- Severity counts: critical ${counts.critical}, high ${counts.high}, medium ${counts.medium}, low ${counts.low}, info ${counts.info}, unknown ${unknownCount}`
+      : `- Severity counts: critical ${counts.critical}, high ${counts.high}, medium ${counts.medium}, low ${counts.low}, info ${counts.info}`,
   )
-  if (result.warnings?.length) {
+  if (warnings?.length) {
     lines.push('', '## Warnings', '')
-    for (const warning of result.warnings) {
+    for (const warning of warnings) {
       lines.push(`- ${warning}`)
     }
   }
   lines.push('', '## Findings', '')
-  if (result.status !== 'completed') {
-    lines.push(`The review ended with status \`${result.status}\` before findings were returned.`)
+  if (status !== 'completed') {
+    lines.push(`The review ended with status \`${status}\` before findings were returned.`)
   } else if (!findings.length) {
-    lines.push(emptyFindingsMessage(result.model_status))
+    lines.push(emptyFindingsMessage(modelStatus))
   } else {
     const sorted = sortFindingsBySeverity(findings)
     sorted.forEach((finding, index) => {
-      const title = finding.title.trim() || 'Untitled finding'
-      lines.push(`### ${index + 1}. [${finding.severity.toUpperCase()}] ${title}`)
+      const title = safeFindingTitle(finding.title)
+      const severity = safeSeverityLabel(finding.severity)
+      lines.push(`### ${index + 1}. [${severity.toUpperCase()}] ${title}`)
       lines.push('')
-      lines.push(`- Severity: ${finding.severity}`)
+      lines.push(`- Severity: ${severity}`)
       lines.push(`- Location: ${formatFindingLocation(finding)}`)
-      if (finding.citation_verified) {
+      if (finding.citation_verified === true) {
         lines.push('- Citation: verified')
       }
-      const evidence = finding.evidence?.trim()
+      const evidence = optionalTrimmedString(finding.evidence)
       if (evidence) {
         const fence = markdownFenceFor(evidence)
         lines.push('', fence, evidence, fence)
@@ -399,18 +507,42 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-function assertOpenReviewResult(payload: unknown): OpenReviewResult {
+export function assertOpenReviewResult(payload: unknown): WorkspaceReviewResult {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('The review service returned an unexpected response.')
   }
   const record = payload as Record<string, unknown>
-  if (typeof record.job_id !== 'string' || !record.job_id.trim() || typeof record.status !== 'string') {
+  const jobId = optionalTrimmedString(record.job_id)
+  const status = optionalTrimmedString(record.status)
+  if (!jobId || !status) {
     throw new Error('The review service returned an incomplete response.')
   }
-  return payload as OpenReviewResult
+  const findings = sanitizeFindings(record.findings)
+  const warnings = sanitizeWarnings(record.warnings)
+  const coverage = sanitizeCoverage(record.coverage)
+  const filesReviewed =
+    typeof record.files_reviewed === 'number' && Number.isFinite(record.files_reviewed) && record.files_reviewed >= 0
+      ? Math.trunc(record.files_reviewed)
+      : 0
+  const truncated = typeof record.truncated === 'boolean' ? record.truncated : false
+  const modelStatus = optionalTrimmedString(record.model_status)
+  const model = optionalTrimmedString(record.model)
+
+  return {
+    ...(record as unknown as WorkspaceReviewResult),
+    job_id: jobId,
+    status: status as OpenReviewResult['status'],
+    findings,
+    files_reviewed: filesReviewed,
+    truncated,
+    model_status: modelStatus,
+    model,
+    warnings,
+    coverage,
+  }
 }
 
-async function postOpenDiffReview(diff: string, signal: AbortSignal): Promise<OpenReviewResult> {
+async function postOpenDiffReview(diff: string, signal: AbortSignal): Promise<WorkspaceReviewResult> {
   let response: Response
   try {
     response = await fetch('/v1/open/reviews', {
@@ -430,7 +562,7 @@ async function postOpenDiffReview(diff: string, signal: AbortSignal): Promise<Op
   return assertOpenReviewResult(payload)
 }
 
-async function getOpenReview(jobId: string, signal: AbortSignal): Promise<OpenReviewResult> {
+async function getOpenReview(jobId: string, signal: AbortSignal): Promise<WorkspaceReviewResult> {
   let response: Response
   try {
     response = await fetch(`/v1/open/reviews/${encodeURIComponent(jobId)}`, {
@@ -466,11 +598,16 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-function countLines(text: string): number {
+export function countLines(text: string): number {
   if (!text.length) return 1
   let lines = 1
   for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === '\n') lines += 1
+    const ch = text[i]
+    if (ch === '\n') {
+      lines += 1
+    } else if (ch === '\r' && text[i + 1] !== '\n') {
+      lines += 1
+    }
   }
   return lines
 }
@@ -499,7 +636,7 @@ function downloadMarkdownFile(filename: string, content: string): void {
 }
 
 function safeReportFilename(jobId: string): string {
-  const cleaned = jobId.replace(/[^A-Za-z0-9._-]/g, '-') || 'review'
+  const cleaned = (typeof jobId === 'string' ? jobId : '').replace(/[^A-Za-z0-9._-]/g, '-') || 'review'
   return `veriforge-${cleaned}.md`
 }
 
@@ -662,10 +799,11 @@ export function mountWorkspacePage(root: HTMLElement): void {
     updateEditorChrome()
   }
 
-  const jumpToFinding = (finding: OpenReviewFinding): void => {
+  const jumpToFinding = (finding: WorkspaceFinding): void => {
+    const line = safeLineNumber(finding.line)
     if (mode === 'code') {
-      if (finding.line && Number.isInteger(finding.line) && finding.line >= 1) {
-        const range = lineRangeForLine(textarea.value, finding.line)
+      if (line !== undefined) {
+        const range = lineRangeForLine(textarea.value, line)
         textarea.focus()
         textarea.setSelectionRange(range.start, range.end)
         scrollEditorToLine(textarea, gutter, range.line)
@@ -675,7 +813,7 @@ export function mountWorkspacePage(root: HTMLElement): void {
       textarea.focus()
       return
     }
-    const diffRange = findDiffLineRange(textarea.value, finding.file, finding.line)
+    const diffRange = findDiffLineRange(textarea.value, optionalTrimmedString(finding.file), line)
     if (diffRange) {
       textarea.focus()
       textarea.setSelectionRange(diffRange.start, diffRange.end)
@@ -765,18 +903,24 @@ export function mountWorkspacePage(root: HTMLElement): void {
     }
   }
 
-  const renderFindingCard = (finding: OpenReviewFinding): HTMLElement => {
+  const renderFindingCard = (finding: WorkspaceFinding): HTMLElement => {
     const article = el('article', undefined, 'finding workspace-finding')
     const top = el('div', undefined, 'finding-header')
-    top.append(el('h3', finding.title.trim() || 'Untitled finding'))
+    top.append(el('h3', safeFindingTitle(finding.title)))
     const tags = el('div', undefined, 'finding-tags')
-    findingBadges(finding).forEach((text) => {
+    const safeSeverity = safeSeverityLabel(finding.severity)
+    findingBadges({
+      ...finding,
+      severity: safeSeverity as OpenReviewFinding['severity'],
+    }).forEach((text) => {
       tags.append(badge(text, text === 'citation verified' ? 'citation-verified' : `severity-${text}`))
     })
     top.append(tags)
     article.append(top)
 
-    if (finding.file || finding.line) {
+    const file = optionalTrimmedString(finding.file)
+    const line = safeLineNumber(finding.line)
+    if (file || line !== undefined) {
       const locLabel = formatFindingLocation(finding)
       const jumpButton = el('button', locLabel, 'workspace-jump-button') as HTMLButtonElement
       jumpButton.type = 'button'
@@ -787,9 +931,11 @@ export function mountWorkspacePage(root: HTMLElement): void {
       article.append(el('p', 'Location not reported', 'code-location'))
     }
 
-    if (finding.evidence) {
+    const evidence =
+      typeof finding.evidence === 'string' && finding.evidence.trim().length > 0 ? finding.evidence : undefined
+    if (evidence) {
       const pre = el('pre', undefined, 'workspace-evidence')
-      pre.append(el('code', finding.evidence))
+      pre.append(el('code', evidence))
       article.append(pre)
     }
 
@@ -845,9 +991,11 @@ export function mountWorkspacePage(root: HTMLElement): void {
     return article
   }
 
-  const renderCompletedResult = (result: OpenReviewResult): void => {
+  const renderCompletedResult = (result: WorkspaceReviewResult): void => {
     findingsPanel.replaceChildren()
-    const findings = Array.isArray(result.findings) ? result.findings : []
+    const findings = sanitizeFindings(result.findings)
+    const warnings = sanitizeWarnings(result.warnings)
+    const coverage = sanitizeCoverage(result.coverage)
 
     const headerRow = el('div', undefined, 'workspace-result-header')
     headerRow.append(
@@ -874,14 +1022,14 @@ export function mountWorkspacePage(root: HTMLElement): void {
 
     const summary = el('div', undefined, 'workspace-result-summary')
     summary.append(headerRow, el('p', summaryParts.join(' · '), 'muted workspace-summary-meta'))
-    if (result.coverage) {
-      summary.append(el('p', openReviewCoverageSummary(result.coverage), 'open-coverage'))
+    if (coverage) {
+      summary.append(el('p', openReviewCoverageSummary(coverage), 'open-coverage'))
     }
     findingsPanel.append(summary)
 
-    if (result.warnings?.length) {
+    if (warnings?.length) {
       const warningsBox = el('div', undefined, 'open-warnings')
-      result.warnings.forEach((warning) => warningsBox.append(el('p', warning)))
+      warnings.forEach((warning) => warningsBox.append(el('p', warning)))
       findingsPanel.append(warningsBox)
     }
 
@@ -906,6 +1054,8 @@ export function mountWorkspacePage(root: HTMLElement): void {
     }
 
     const counts = countFindingsBySeverity(findings)
+    const knownTotal = WORKSPACE_SEVERITIES.reduce((sum, severity) => sum + counts[severity], 0)
+    const unknownCount = findings.length - knownTotal
     const presentSeverities = WORKSPACE_SEVERITIES.filter((severity) => counts[severity] > 0)
     if (activeFilter !== 'all' && !presentSeverities.includes(activeFilter)) {
       activeFilter = 'all'
@@ -915,6 +1065,9 @@ export function mountWorkspacePage(root: HTMLElement): void {
     presentSeverities.forEach((severity) => {
       chipRow.append(badge(`${counts[severity]} ${severity}`, `severity-${severity}`))
     })
+    if (unknownCount > 0) {
+      chipRow.append(badge(`${unknownCount} unknown`, 'severity-unknown'))
+    }
     findingsPanel.append(chipRow)
 
     const filterBar = el('div', undefined, 'workspace-filter-bar')
@@ -1112,7 +1265,9 @@ export function mountWorkspacePage(root: HTMLElement): void {
           if (runToken !== activeRunToken) return
           const polled = await getOpenReview(result.job_id, controller.signal)
           if (runToken !== activeRunToken) return
-          result = mergePolledOpenReview(result, polled)
+          result = assertOpenReviewResult(
+            mergePolledOpenReview(result as OpenReviewResult, polled as OpenReviewResult),
+          )
         }
 
         renderCompletedResult(result)
@@ -1191,6 +1346,7 @@ function installWorkspaceStyle(): void {
     '.workspace-page .finding h3{min-width:0;overflow-wrap:anywhere}',
     '.workspace-page .workspace-finding{min-width:0;max-width:100%}',
     '.workspace-page .badge.citation-verified{border:1px solid #2c5c4d;color:#78e2b4;background:#12362d}',
+    '.workspace-page .badge.severity-unknown{color:#b6c2d1;background:#273346}',
     '.workspace-page .workspace-jump-button{background:none;border:0;color:#79d7c5;cursor:pointer;font:.78rem ui-monospace,monospace;margin:10px 0 0;padding:0;text-align:left;text-decoration:underline;overflow-wrap:anywhere}',
     '.workspace-page .workspace-jump-button:hover{color:#aef0e4}',
     '.workspace-page .panel pre.workspace-evidence{margin:10px 0 0;padding:12px;font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #223044}',
