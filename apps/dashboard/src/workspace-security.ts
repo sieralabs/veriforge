@@ -105,7 +105,7 @@ const SEMVER_EXACT_PATTERN =
 const SEMVER_RANGE_MIN_PATTERN =
   /^\s*[\^~]\s*v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/
 const NPM_WILDCARD_PATTERN =
-  /^(?:\*|latest|next|canary|beta|alpha|x|X|\^|~|\d+\.[xX*]|\d+\.\d+\.[xX*]|[\^~]\s*\d+\.[xX*])$/
+  /^(?:latest|next|canary|beta|alpha|\^|~|(?:[\^~]\s*)?(?:[xX*](?:\.[xX*]){0,2}|\d+\.[xX*](?:\.[xX*])?|\d+\.\d+\.[xX*])|>=?\s*0(?:\.0){0,2})$/
 const GITHUB_SHORTHAND_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:#.+)?$/
 
 export function isSecurityFinding(value: unknown): value is SecurityFinding {
@@ -129,7 +129,8 @@ export function detectManifestKind(
   if (!filename) return undefined
   const trimmed = filename.trim()
   if (!trimmed) return undefined
-  const base = trimmed.includes('/') ? trimmed.slice(trimmed.lastIndexOf('/') + 1) : trimmed
+  const slashIndex = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  const base = slashIndex >= 0 ? trimmed.slice(slashIndex + 1) : trimmed
   switch (base) {
     case 'package.json':
       return { manifestKind: 'package.json', ecosystem: 'npm' }
@@ -144,6 +145,10 @@ export function detectManifestKind(
   }
 }
 
+function stripUtf8Bom(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text
+}
+
 function normalizeNewlines(text: string): string {
   return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
 }
@@ -151,7 +156,9 @@ function normalizeNewlines(text: string): string {
 function truncateEvidence(raw: string, maxChars = MAX_EVIDENCE_CHARS): string {
   const trimmed = raw.trim()
   if (trimmed.length <= maxChars) return trimmed
-  return `${trimmed.slice(0, Math.max(1, maxChars - 1))}…`
+  const codePoints = Array.from(trimmed)
+  if (codePoints.length <= maxChars) return trimmed
+  return `${codePoints.slice(0, Math.max(1, maxChars - 1)).join('')}…`
 }
 
 function escapeRegExp(value: string): string {
@@ -305,9 +312,10 @@ type PackageJsonManifestParseResult = Readonly<{
 }>
 
 export function parsePackageJsonManifest(text: string): PackageJsonManifestParseResult {
+  const cleanText = stripUtf8Bom(text)
   let parsed: unknown
   try {
-    parsed = JSON.parse(text)
+    parsed = JSON.parse(cleanText)
   } catch (error) {
     return {
       dependencies: [],
@@ -326,7 +334,7 @@ export function parsePackageJsonManifest(text: string): PackageJsonManifestParse
     }
   }
 
-  const lines = normalizeNewlines(text).split('\n')
+  const lines = normalizeNewlines(cleanText).split('\n')
   const record = parsed as Record<string, unknown>
   const dependencies: ParsedDependency[] = []
 
@@ -417,7 +425,7 @@ function parseGoRequireEntry(raw: string, line: number, section: string): Parsed
 }
 
 export function parseGoModManifest(text: string): GoModManifestParseResult {
-  const lines = normalizeNewlines(text).split('\n')
+  const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
   const dependencies: ParsedDependency[] = []
   let skippedReplaceCount = 0
   let activeBlock: 'require' | 'replace' | 'other' | undefined
@@ -522,7 +530,7 @@ function classifyCargoVersionSpec(rawSpec: string): Readonly<{
   if (!spec || spec === '*') {
     return { isUnpinned: true }
   }
-  if (/^\d+\.(?:[xX*]|\d+\.[xX*])$/.test(spec)) {
+  if (/^\d+\.(?:[xX*](?:\.[xX*])?|\d+\.[xX*])$/.test(spec)) {
     return { isUnpinned: true }
   }
   // Cargo "=x.y.z" is strictly pinned.
@@ -538,28 +546,34 @@ function classifyCargoVersionSpec(rawSpec: string): Readonly<{
   return {}
 }
 
+const CARGO_DIRECT_SECTION_PATTERN = /^(?:dependencies|dev-dependencies|build-dependencies)$/
+const CARGO_TARGET_SECTION_PATTERN =
+  /^target\.(?:'[^'\r\n]+'|"[^"\r\n]+"|[A-Za-z0-9_.-]+)\.(?:dependencies|dev-dependencies|build-dependencies)$/
+const CARGO_SUBTABLE_SECTION_PATTERN =
+  /^(?:target\.(?:'[^'\r\n]+'|"[^"\r\n]+"|[A-Za-z0-9_.-]+)\.)?(?:dependencies|dev-dependencies|build-dependencies)\./
+
 export function parseCargoTomlManifest(text: string): CargoTomlManifestParseResult {
-  const lines = normalizeNewlines(text).split('\n')
+  const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
   const dependencies: ParsedDependency[] = []
   let skippedComplexCount = 0
-  let currentSection: 'dependencies' | 'dev-dependencies' | undefined
+  let currentSection: string | undefined
 
   for (let i = 0; i < lines.length; i += 1) {
     const cleaned = stripTomlComment(lines[i]!).trim()
     if (!cleaned) continue
 
-    if (/^\[\[([^\]]+)\]\]\s*$/.test(cleaned)) {
+    if (/^\[\[(.+)\]\]\s*$/.test(cleaned)) {
       currentSection = undefined
       continue
     }
 
-    const sectionMatch = /^\[([^\]]+)\]\s*$/.exec(cleaned)
+    const sectionMatch = /^\[(.+)\]\s*$/.exec(cleaned)
     if (sectionMatch) {
       const header = sectionMatch[1]!.trim()
-      if (header === 'dependencies' || header === 'dev-dependencies') {
+      if (CARGO_DIRECT_SECTION_PATTERN.test(header) || CARGO_TARGET_SECTION_PATTERN.test(header)) {
         currentSection = header
       } else {
-        if (header.startsWith('dependencies.') || header.startsWith('dev-dependencies.')) {
+        if (CARGO_SUBTABLE_SECTION_PATTERN.test(header)) {
           skippedComplexCount += 1
         }
         currentSection = undefined
@@ -661,7 +675,7 @@ type RequirementsTxtParseResult = Readonly<{
 }>
 
 export function parseRequirementsTxtManifest(text: string): RequirementsTxtParseResult {
-  const lines = normalizeNewlines(text).split('\n')
+  const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
   const dependencies: ParsedDependency[] = []
   let skippedOptionLines = 0
 
@@ -808,18 +822,20 @@ function buildDependencyHygieneFindings(
 ): SecurityFinding[] {
   const findings: SecurityFinding[] = []
   for (const dep of dependencies) {
+    const safeName = redactDependencyValue(dep.name)
+    const safeVersionSpec = redactDependencyValue(dep.versionSpec)
     if (dep.isUnpinned) {
       findings.push({
         severity: 'medium',
         file: filename,
         line: dep.line,
-        title: `Unpinned dependency version for ${dep.name}`,
-        evidence: truncateEvidence(`${dep.name}: ${dep.versionSpec || '(empty)'}`),
+        title: `Unpinned dependency version for ${safeName}`,
+        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec || '(empty)'}`),
         source: 'dependency',
         ruleId: 'dep-unpinned-version',
-        packageName: dep.name,
-        packageVersion: dep.versionSpec || undefined,
-        remediation: `Pin ${dep.name} to a specific release version and commit a lockfile so builds are reproducible and vulnerability scanners can check the exact resolved release.`,
+        packageName: safeName,
+        packageVersion: safeVersionSpec || undefined,
+        remediation: `Pin ${safeName} to a specific release version and commit a lockfile so builds are reproducible and vulnerability scanners can check the exact resolved release.`,
       })
       continue
     }
@@ -828,12 +844,12 @@ function buildDependencyHygieneFindings(
         severity: 'medium',
         file: filename,
         line: dep.line,
-        title: `Non-registry dependency source (${dep.nonRegistrySource}) for ${dep.name}`,
-        evidence: truncateEvidence(`${dep.name}: ${dep.versionSpec}`),
+        title: `Non-registry dependency source (${dep.nonRegistrySource}) for ${safeName}`,
+        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}`),
         source: 'dependency',
         ruleId: 'dep-non-registry-source',
-        packageName: dep.name,
-        packageVersion: dep.versionSpec,
+        packageName: safeName,
+        packageVersion: safeVersionSpec,
         remediation: `Prefer a pinned release from the official package registry with lockfile integrity hashes. Non-registry ${dep.nonRegistrySource} sources bypass OSV vulnerability lookup and increase supply-chain risk.`,
       })
     }
@@ -974,13 +990,41 @@ function mapDatabaseSpecificSeverity(raw: unknown): SecuritySeverity | undefined
   }
 }
 
+const SEVERITY_RANK: Record<SecuritySeverity, number> = {
+  critical: 5,
+  high: 4,
+  medium: 3,
+  low: 2,
+  info: 1,
+}
+
+type OsvAffectedEntry = NonNullable<OsvVulnDetail['affected']>[number]
+
+function matchesAffectedPackage(
+  aff: OsvAffectedEntry | undefined,
+  packageName: string,
+  ecosystem: DependencyEcosystem,
+  allowUnspecifiedPackage = true,
+): boolean {
+  const affPkg = aff?.package
+  if (!affPkg) return allowUnspecifiedPackage
+  if (affPkg.ecosystem && affPkg.ecosystem !== ecosystem) return false
+  if (affPkg.name) {
+    return normalizePackageKey(affPkg.name, ecosystem) === normalizePackageKey(packageName, ecosystem)
+  }
+  return true
+}
+
 /**
  * Map an OSV advisory to Veriforge severity:
  * 1. database_specific.severity (top-level or matching affected entry): CRITICAL/HIGH/MODERATE/LOW.
  * 2. CVSS_V3 vector via official FIRST CVSS v3.0/v3.1 base score formula (highest score wins).
  * 3. Honest fallback: 'high' with severityDefaulted=true when OSV omits severity metadata.
  */
-export function mapOsvSeverity(vuln: OsvVulnDetail): Readonly<{
+export function mapOsvSeverity(
+  vuln: OsvVulnDetail,
+  target?: Readonly<{ packageName: string; ecosystem: DependencyEcosystem }>,
+): Readonly<{
   severity: SecuritySeverity
   severityDefaulted: boolean
 }> {
@@ -988,9 +1032,27 @@ export function mapOsvSeverity(vuln: OsvVulnDetail): Readonly<{
   if (topDb) return { severity: topDb, severityDefaulted: false }
 
   if (Array.isArray(vuln.affected)) {
-    for (const aff of vuln.affected) {
-      const affDb = mapDatabaseSpecificSeverity(aff?.database_specific?.severity)
-      if (affDb) return { severity: affDb, severityDefaulted: false }
+    if (target) {
+      let bestMatched: SecuritySeverity | undefined
+      for (const aff of vuln.affected) {
+        if (!matchesAffectedPackage(aff, target.packageName, target.ecosystem, false)) continue
+        const affDb = mapDatabaseSpecificSeverity(aff?.database_specific?.severity)
+        if (affDb && (bestMatched === undefined || SEVERITY_RANK[affDb] > SEVERITY_RANK[bestMatched])) {
+          bestMatched = affDb
+        }
+      }
+      if (bestMatched) return { severity: bestMatched, severityDefaulted: false }
+
+      for (const aff of vuln.affected) {
+        if (aff?.package) continue
+        const affDb = mapDatabaseSpecificSeverity(aff?.database_specific?.severity)
+        if (affDb) return { severity: affDb, severityDefaulted: false }
+      }
+    } else {
+      for (const aff of vuln.affected) {
+        const affDb = mapDatabaseSpecificSeverity(aff?.database_specific?.severity)
+        if (affDb) return { severity: affDb, severityDefaulted: false }
+      }
     }
   }
 
@@ -1036,6 +1098,10 @@ function normalizePackageKey(name: string, ecosystem: DependencyEcosystem): stri
     // PEP 503 normalized package name
     return name.toLowerCase().replace(/[-_.]+/g, '-')
   }
+  if (ecosystem === 'crates.io') {
+    // crates.io treats '-' and '_' as equivalent and is case-insensitive
+    return name.toLowerCase().replace(/_/g, '-')
+  }
   if (ecosystem === 'npm') {
     return name.toLowerCase()
   }
@@ -1049,20 +1115,13 @@ function pickFixedVersion(
   currentVersion: string,
 ): string | undefined {
   if (!Array.isArray(vuln.affected)) return undefined
-  const normalizedName = normalizePackageKey(packageName, ecosystem)
   const fixedVersions: string[] = []
 
   for (const aff of vuln.affected) {
-    const affPkg = aff?.package
-    if (affPkg) {
-      if (affPkg.ecosystem && affPkg.ecosystem !== ecosystem) continue
-      if (affPkg.name) {
-        const affName = normalizePackageKey(affPkg.name, ecosystem)
-        if (affName !== normalizedName) continue
-      }
-    }
+    if (!matchesAffectedPackage(aff, packageName, ecosystem)) continue
     if (!Array.isArray(aff?.ranges)) continue
     for (const range of aff.ranges) {
+      if (range?.type === 'GIT') continue
       if (!Array.isArray(range?.events)) continue
       for (const event of range.events) {
         if (typeof event?.fixed === 'string' && event.fixed.trim()) {
@@ -1075,13 +1134,9 @@ function pickFixedVersion(
   if (!fixedVersions.length) return undefined
 
   let smallestGreater: string | undefined
-  let firstNonComparable: string | undefined
   for (const candidate of fixedVersions) {
     const cmpCurrent = compareSimpleSemver(candidate, currentVersion)
-    if (cmpCurrent === undefined) {
-      firstNonComparable ??= candidate
-      continue
-    }
+    if (cmpCurrent === undefined) continue
     if (cmpCurrent > 0) {
       if (
         smallestGreater === undefined ||
@@ -1091,7 +1146,7 @@ function pickFixedVersion(
       }
     }
   }
-  return smallestGreater ?? firstNonComparable
+  return smallestGreater
 }
 
 // ---------------------------------------------------------------------------
@@ -1205,48 +1260,123 @@ export async function queryOsvDependencies(
     const depVulnPairs: Array<{ dep: ParsedDependency; id: string }> = []
     const uniqueIds: string[] = []
     const uniqueIdSet = new Set<string>()
+    let answeredCount = 0
+    let batchFailed = false
+    let truncatedBatch = false
+    let malformedEntryCount = 0
 
     for (let offset = 0; offset < capped.length; offset += OSV_BATCH_SIZE) {
       const chunk = capped.slice(offset, offset + OSV_BATCH_SIZE)
-      const response = await fetchImpl(OSV_QUERYBATCH_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          queries: chunk.map((dep) => ({
-            package: { name: dep.name, ecosystem },
-            version: dep.exactVersion,
-          })),
-        }),
-        signal: timeoutHandle.signal,
-      })
-
-      if (!response.ok) {
-        notes.push(`OSV.dev querybatch returned HTTP ${response.status}; dependency vulnerabilities could not be verified.`)
-        return { findings: [], queried: capped.length, vulnerablePackages: 0, lookup: 'failed', notes }
+      let response: Response
+      let payload: unknown
+      try {
+        response = await fetchImpl(OSV_QUERYBATCH_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            queries: chunk.map((dep) => ({
+              package: { name: dep.name, ecosystem },
+              version: dep.exactVersion,
+            })),
+          }),
+          signal: timeoutHandle.signal,
+        })
+        if (!response.ok) {
+          notes.push(`OSV.dev querybatch returned HTTP ${response.status}; dependency vulnerabilities could not be verified.`)
+          batchFailed = true
+          break
+        }
+        payload = await response.json()
+      } catch (error) {
+        if (options.signal?.aborted) {
+          throw error
+        }
+        const reason = timeoutHandle.timedOut()
+          ? `OSV.dev lookup timed out after ${Math.round(timeoutMs / 1000)}s`
+          : 'OSV.dev lookup failed (network error or unreachable)'
+        notes.push(`${reason}; deterministic static findings are still shown.`)
+        batchFailed = true
+        break
       }
 
-      const payload = (await response.json()) as {
-        results?: Array<{ vulns?: Array<{ id?: unknown }> }>
-      }
-      if (!payload || !Array.isArray(payload.results)) {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
         notes.push('OSV.dev returned an unexpected response format; dependency vulnerabilities could not be verified.')
-        return { findings: [], queried: capped.length, vulnerablePackages: 0, lookup: 'failed', notes }
+        batchFailed = true
+        break
+      }
+      const rawResults = (payload as { results?: unknown }).results
+      if (!Array.isArray(rawResults)) {
+        notes.push('OSV.dev returned an unexpected response format; dependency vulnerabilities could not be verified.')
+        batchFailed = true
+        break
       }
 
-      for (let i = 0; i < chunk.length; i += 1) {
+      if (rawResults.length < chunk.length) {
+        batchFailed = true
+        truncatedBatch = true
+      }
+
+      const limit = Math.min(chunk.length, rawResults.length)
+      for (let i = 0; i < limit; i += 1) {
         const dep = chunk[i]!
-        const resultEntry = payload.results[i]
-        const vulns = Array.isArray(resultEntry?.vulns) ? resultEntry.vulns : []
-        for (const v of vulns) {
-          if (typeof v?.id !== 'string' || !v.id.trim()) continue
-          const id = v.id.trim()
-          depVulnPairs.push({ dep, id })
-          if (!uniqueIdSet.has(id)) {
-            uniqueIdSet.add(id)
-            uniqueIds.push(id)
+        const resultEntry = rawResults[i]
+        if (resultEntry === null || typeof resultEntry !== 'object' || Array.isArray(resultEntry)) {
+          malformedEntryCount += 1
+          batchFailed = true
+          continue
+        }
+        const rawVulns = (resultEntry as { vulns?: unknown }).vulns
+        if (rawVulns !== undefined && !Array.isArray(rawVulns)) {
+          malformedEntryCount += 1
+          batchFailed = true
+          continue
+        }
+        let entryMalformed = false
+        if (Array.isArray(rawVulns)) {
+          for (const v of rawVulns) {
+            if (
+              v === null ||
+              typeof v !== 'object' ||
+              Array.isArray(v) ||
+              typeof (v as { id?: unknown }).id !== 'string' ||
+              !(v as { id: string }).id.trim()
+            ) {
+              entryMalformed = true
+              continue
+            }
+            const id = (v as { id: string }).id.trim()
+            depVulnPairs.push({ dep, id })
+            if (!uniqueIdSet.has(id)) {
+              uniqueIdSet.add(id)
+              uniqueIds.push(id)
+            }
           }
         }
+        if (entryMalformed) {
+          malformedEntryCount += 1
+          batchFailed = true
+        } else {
+          answeredCount += 1
+        }
       }
+
+      if (truncatedBatch) {
+        break
+      }
+    }
+
+    if (truncatedBatch) {
+      notes.push('OSV.dev returned fewer batch results than queried; missing dependencies could not be verified.')
+    }
+    if (malformedEntryCount > 0) {
+      notes.push(
+        `OSV.dev returned ${malformedEntryCount} malformed batch result entry/entries; affected dependencies could not be verified.`,
+      )
+    }
+    if (batchFailed && answeredCount > 0) {
+      notes.push(
+        `Partial OSV.dev results: ${answeredCount} of ${capped.length} dependencies were answered before the failure; findings shown reflect answered dependencies only.`,
+      )
     }
 
     const idsToFetch = uniqueIds.slice(0, MAX_OSV_DETAIL_FETCHES)
@@ -1260,7 +1390,7 @@ export async function queryOsvDependencies(
     const detailsMap = new Map<string, OsvVulnDetail>()
     const detailFetchFailedIds = new Set<string>()
 
-    if (idsToFetch.length > 0) {
+    if (idsToFetch.length > 0 && !timeoutHandle.timedOut() && !timeoutHandle.signal.aborted) {
       await mapWithConcurrency(idsToFetch, OSV_DETAIL_CONCURRENCY, async (id) => {
         try {
           const response = await fetchImpl(`${OSV_VULN_API_PREFIX}${encodeURIComponent(id)}`, {
@@ -1278,13 +1408,17 @@ export async function queryOsvDependencies(
           } else {
             detailFetchFailedIds.add(id)
           }
-        } catch {
-          if (timeoutHandle.signal.aborted) {
-            throw new Error('OSV detail lookup aborted')
+        } catch (error) {
+          if (options.signal?.aborted) {
+            throw error
           }
           detailFetchFailedIds.add(id)
         }
       })
+    } else if (idsToFetch.length > 0) {
+      for (const id of idsToFetch) {
+        detailFetchFailedIds.add(id)
+      }
     }
 
     if (detailFetchFailedIds.size > 0) {
@@ -1304,9 +1438,11 @@ export async function queryOsvDependencies(
       dedupeKeys.add(dedupeKey)
       vulnerablePackageSet.add(pkgKey)
 
+      const safeName = redactDependencyValue(dep.name)
+      const safeVersionSpec = redactDependencyValue(dep.versionSpec)
       const advisoryUrl = buildOsvAdvisoryUrl(id)
       const rangeNote = dep.isRangeMinimum
-        ? ` Declared range "${dep.versionSpec}" resolves at or above ${dep.exactVersion}; lockfile not provided, verify resolved version.`
+        ? ` Declared range "${safeVersionSpec}" resolves at or above ${dep.exactVersion}; lockfile not provided, verify resolved version.`
         : ''
       const detail = detailsMap.get(id)
 
@@ -1316,20 +1452,20 @@ export async function queryOsvDependencies(
           severity: 'info',
           file: filename,
           line: dep.line,
-          title: `${dep.name}@${dep.exactVersion}: additional known vulnerability ${id}, ${reason}`,
-          evidence: truncateEvidence(`${dep.name}: ${dep.versionSpec}`),
+          title: `${safeName}@${dep.exactVersion}: additional known vulnerability ${id}, ${reason}`,
+          evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}`),
           source: 'dependency',
           ruleId: 'osv-vulnerability',
-          packageName: dep.name,
+          packageName: safeName,
           packageVersion: dep.exactVersion,
           vulnerabilityId: id,
           referenceUrl: advisoryUrl,
-          remediation: `Inspect OSV advisory ${id} (${advisoryUrl}) and upgrade ${dep.name} to a non-affected version.${rangeNote}`,
+          remediation: `Inspect OSV advisory ${id} (${advisoryUrl}) and upgrade ${safeName} to a non-affected version.${rangeNote}`,
         })
         continue
       }
 
-      const { severity, severityDefaulted } = mapOsvSeverity(detail)
+      const { severity, severityDefaulted } = mapOsvSeverity(detail, { packageName: dep.name, ecosystem })
       const summary =
         typeof detail.summary === 'string' && detail.summary.trim().length > 0
           ? truncateEvidence(detail.summary.trim(), 140)
@@ -1339,18 +1475,18 @@ export async function queryOsvDependencies(
         ? ' Severity was not reported by OSV and defaulted to high pending advisory review.'
         : ''
       const remediation = fixedVersion
-        ? `Upgrade ${dep.name} to ${fixedVersion} or later. Advisory: ${advisoryUrl}.${rangeNote}${defaultNote}`
-        : `Upgrade ${dep.name} to a version not affected per the OSV advisory: ${advisoryUrl}.${rangeNote}${defaultNote}`
+        ? `Upgrade ${safeName} to ${fixedVersion} or later. Advisory: ${advisoryUrl}.${rangeNote}${defaultNote}`
+        : `Upgrade ${safeName} to a version not affected per the OSV advisory: ${advisoryUrl}.${rangeNote}${defaultNote}`
 
       findings.push({
         severity,
         file: filename,
         line: dep.line,
-        title: `${dep.name}@${dep.exactVersion}: ${summary}`,
-        evidence: truncateEvidence(`${dep.name}: ${dep.versionSpec}`),
+        title: `${safeName}@${dep.exactVersion}: ${summary}`,
+        evidence: truncateEvidence(`${safeName}: ${safeVersionSpec}`),
         source: 'dependency',
         ruleId: 'osv-vulnerability',
-        packageName: dep.name,
+        packageName: safeName,
         packageVersion: dep.exactVersion,
         vulnerabilityId: id,
         referenceUrl: advisoryUrl,
@@ -1360,24 +1496,9 @@ export async function queryOsvDependencies(
 
     return {
       findings,
-      queried: capped.length,
+      queried: answeredCount,
       vulnerablePackages: vulnerablePackageSet.size,
-      lookup: 'ok',
-      notes,
-    }
-  } catch (error) {
-    if (options.signal?.aborted) {
-      throw error
-    }
-    const reason = timeoutHandle.timedOut()
-      ? `OSV.dev lookup timed out after ${Math.round(timeoutMs / 1000)}s`
-      : 'OSV.dev lookup failed (network error or unreachable)'
-    notes.push(`${reason}; deterministic static findings are still shown.`)
-    return {
-      findings: [],
-      queried: capped.length,
-      vulnerablePackages: 0,
-      lookup: 'failed',
+      lookup: batchFailed ? 'failed' : 'ok',
       notes,
     }
   } finally {
@@ -1523,7 +1644,7 @@ type ScannedLine = Readonly<{
 
 function extractLinesToScan(input: RuntimeScanInput): ScannedLine[] {
   if (input.mode === 'code') {
-    const rawLines = normalizeNewlines(input.text).split('\n')
+    const rawLines = normalizeNewlines(stripUtf8Bom(input.text)).split('\n')
     const result: ScannedLine[] = []
     for (let i = 0; i < rawLines.length; i += 1) {
       result.push({
@@ -1536,7 +1657,7 @@ function extractLinesToScan(input: RuntimeScanInput): ScannedLine[] {
     return result
   }
 
-  const lines = normalizeNewlines(input.text).split('\n')
+  const lines = normalizeNewlines(stripUtf8Bom(input.text)).split('\n')
   const scanned: ScannedLine[] = []
   let currentFile: { oldPath: string; newPath: string; deleted: boolean; binary: boolean } | undefined
   let inGitMetadata = false
@@ -1691,7 +1812,32 @@ const PLACEHOLDER_SECRET_PATTERN =
   /(?:example|changeme|change[_-]?me|replace|your[_-]|dummy|placeholder|redacted|sample|fake|todo|fixme|not[_-]?a[_-]?secret|insert[_-]?here|my[_-]?secret)/i
 
 const ENV_LOOKUP_PATTERN =
-  /\b(?:process\.env|os\.Getenv|os\.LookupEnv|os\.environ|env::var|import\.meta\.env|Deno\.env)\b/
+  /\b(?:process\.env|os\.Getenv|os\.LookupEnv|os\.environ|os\.getenv|env::var|import\.meta\.env|Deno\.env)\b/
+
+const SECRET_ENV_FALLBACK_PATTERN =
+  /(^|[^A-Za-z0-9_.'"-])(['"]?[A-Za-z0-9_.-]{0,64}(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)['"]?\s*(?::=|=|:)\s*(?:process\.env|os\.Getenv|os\.LookupEnv|os\.environ|os\.getenv|env::var|import\.meta\.env|Deno\.env)[A-Za-z0-9_.()[\]"'\s-]{0,60}?(?:\|\||\?\?|\bor\b)\s*)(['"`])([^'"`\r\n]{12,})\3/gi
+
+const PY_ENV_DEFAULT_SECRET_PATTERN =
+  /(\b(?:os\.environ\.(?:get|setdefault)|os\.getenv)\s*\(\s*(['"])[^'"\r\n]{0,64}(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)[^'"\r\n]{0,64}\2\s*,\s*)(['"`])([^'"`\r\n]{12,})\3/gi
+
+const URL_USERINFO_PATTERN = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/\s@?#]+)@/g
+const URL_QUERY_CREDENTIAL_PATTERN =
+  /([?&](?:token|access_token|auth|auth_token|api_key|apikey|secret|password|passwd|sig|signature|key|private_token|job_token|bearer)=)([^&#\s]+)/gi
+
+function redactUrlCredentials(value: string): string {
+  return value
+    .replace(URL_USERINFO_PATTERN, '$1[REDACTED]@')
+    .replace(URL_QUERY_CREDENTIAL_PATTERN, '$1[REDACTED]')
+}
+
+function redactDependencyValue(value: string): string {
+  let redacted = redactUrlCredentials(value)
+  for (const pattern of KNOWN_SECRET_TOKEN_PATTERNS) {
+    pattern.lastIndex = 0
+    redacted = redacted.replace(pattern, '[REDACTED]')
+  }
+  return redacted
+}
 
 function isObviousPlaceholder(value: string): boolean {
   const trimmed = value.trim()
@@ -1707,7 +1853,7 @@ function isObviousPlaceholder(value: string): boolean {
 }
 
 export function redactSecretEvidence(line: string): string {
-  let redacted = line
+  let redacted = redactUrlCredentials(line)
   for (const pattern of KNOWN_SECRET_TOKEN_PATTERNS) {
     pattern.lastIndex = 0
     redacted = redacted.replace(pattern, '[REDACTED]')
@@ -1718,16 +1864,92 @@ export function redactSecretEvidence(line: string): string {
       SECRET_ASSIGNMENT_PATTERN,
       (_full, prefix: string, lhs: string, quote: string) => `${prefix}${lhs}${quote}[REDACTED]${quote}`,
     )
+    if (ENV_LOOKUP_PATTERN.test(redacted)) {
+      SECRET_ENV_FALLBACK_PATTERN.lastIndex = 0
+      redacted = redacted.replace(
+        SECRET_ENV_FALLBACK_PATTERN,
+        (_full, prefix: string, lhs: string, quote: string) => `${prefix}${lhs}${quote}[REDACTED]${quote}`,
+      )
+      PY_ENV_DEFAULT_SECRET_PATTERN.lastIndex = 0
+      redacted = redacted.replace(
+        PY_ENV_DEFAULT_SECRET_PATTERN,
+        (_full, lhs: string, _keyQuote: string, valQuote: string) => `${lhs}${valQuote}[REDACTED]${valQuote}`,
+      )
+    }
   }
   return truncateEvidence(redacted)
 }
 
-function isPureCommentLine(line: string): boolean {
+const HASH_COMMENT_EXTENSIONS = new Set([
+  '.py',
+  '.pyw',
+  '.pyi',
+  '.rb',
+  '.rake',
+  '.gemspec',
+  '.sh',
+  '.bash',
+  '.zsh',
+  '.ksh',
+  '.fish',
+  '.yml',
+  '.yaml',
+  '.toml',
+  '.pl',
+  '.pm',
+  '.r',
+  '.ps1',
+  '.psm1',
+  '.ex',
+  '.exs',
+  '.jl',
+  '.nim',
+  '.cr',
+  '.mk',
+  '.env',
+  '.ini',
+  '.conf',
+  '.cfg',
+  '.properties',
+  '.graphql',
+  '.gql',
+  '.tf',
+  '.hcl',
+  '.txt',
+])
+
+const HASH_COMMENT_BASENAMES = new Set([
+  'dockerfile',
+  'makefile',
+  'gemfile',
+  'rakefile',
+  'podfile',
+  'vagrantfile',
+  'procfile',
+  '.env',
+])
+
+function supportsHashComments(filename: string): boolean {
+  const normalized = filename.trim().toLowerCase()
+  if (!normalized) return false
+  const slashIndex = Math.max(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
+  const base = slashIndex >= 0 ? normalized.slice(slashIndex + 1) : normalized
+  if (HASH_COMMENT_BASENAMES.has(base) || base.startsWith('.env.')) {
+    return true
+  }
+  const dotIndex = base.lastIndexOf('.')
+  if (dotIndex < 0) return false
+  return HASH_COMMENT_EXTENSIONS.has(base.slice(dotIndex))
+}
+
+function isPureCommentLine(line: string, filename: string, lineNumber = 1): boolean {
   const trimmed = line.trim()
   if (!trimmed) return true
+  if (trimmed.startsWith('#')) {
+    return supportsHashComments(filename) || (lineNumber === 1 && trimmed.startsWith('#!'))
+  }
   return (
     trimmed.startsWith('//') ||
-    trimmed.startsWith('#') ||
     trimmed.startsWith('/*') ||
     trimmed.startsWith('*') ||
     trimmed.startsWith('*/') ||
@@ -1744,7 +1966,9 @@ function hasDynamicInterpolation(text: string): boolean {
   return (
     /\$\{[^}]+\}/.test(text) ||
     /["'`]\s*\+|\+\s*["'`]/.test(text) ||
-    /\bf["'][^"']*\{[^}]+\}/.test(text) ||
+    /\b(?:[rR]?[fF]|[fF][rR]?)(?:"""[^\r\n{}]*\{[^}\r\n]+\}|'''[^\r\n{}]*\{[^}\r\n]+\}|"[^"\r\n{}]*\{[^}\r\n]+\}|'[^'\r\n{}]*\{[^}\r\n]+\})/.test(
+      text,
+    ) ||
     /\.format\s*\(/.test(text) ||
     /\bfmt\.Sprintf\s*\(/.test(text) ||
     /["']\s*%\s*(?:\(|[A-Za-z_])/.test(text)
@@ -1762,14 +1986,13 @@ function isPlainStaticLiteralRhs(rhs: string): boolean {
 function matchHardcodedSecret(line: string): boolean {
   for (const pattern of KNOWN_SECRET_TOKEN_PATTERNS) {
     pattern.lastIndex = 0
-    const match = pattern.exec(line)
-    if (match) {
+    let match: RegExpExecArray | null
+    while ((match = pattern.exec(line)) !== null) {
       if (match[0].startsWith('-----BEGIN ') || !isObviousPlaceholder(match[0])) {
         return true
       }
     }
   }
-  if (ENV_LOOKUP_PATTERN.test(line)) return false
   if (!SECRET_KEYWORD_PRECHECK.test(line)) return false
   SECRET_ASSIGNMENT_PATTERN.lastIndex = 0
   let assignMatch: RegExpExecArray | null
@@ -1777,6 +2000,24 @@ function matchHardcodedSecret(line: string): boolean {
     const value = assignMatch[4]!
     if (!isObviousPlaceholder(value)) {
       return true
+    }
+  }
+  if (ENV_LOOKUP_PATTERN.test(line)) {
+    SECRET_ENV_FALLBACK_PATTERN.lastIndex = 0
+    let fallbackMatch: RegExpExecArray | null
+    while ((fallbackMatch = SECRET_ENV_FALLBACK_PATTERN.exec(line)) !== null) {
+      const value = fallbackMatch[4]!
+      if (!isObviousPlaceholder(value)) {
+        return true
+      }
+    }
+    PY_ENV_DEFAULT_SECRET_PATTERN.lastIndex = 0
+    let pyMatch: RegExpExecArray | null
+    while ((pyMatch = PY_ENV_DEFAULT_SECRET_PATTERN.exec(line)) !== null) {
+      const value = pyMatch[4]!
+      if (!isObviousPlaceholder(value)) {
+        return true
+      }
     }
   }
   return false
@@ -1985,7 +2226,7 @@ export function scanRuntimeRisks(input: RuntimeScanInput): RuntimeScanResult {
 
   for (const item of scannedLines) {
     if (truncated) break
-    if (isPureCommentLine(item.text)) continue
+    if (isPureCommentLine(item.text, item.file, item.line)) continue
 
     if (matchHardcodedSecret(item.text)) {
       if (

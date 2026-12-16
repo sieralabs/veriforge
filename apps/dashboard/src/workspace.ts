@@ -151,6 +151,10 @@ function optionalTrimmedString(value: unknown): string | undefined {
   return trimmed || undefined
 }
 
+function collapseMarkdownNewlines(value: string): string {
+  return value.replace(/[\r\n\u2028\u2029]+/g, ' ').trim()
+}
+
 function isWorkspaceSeverity(value: string): value is WorkspaceSeverity {
   return WORKSPACE_SEVERITIES.includes(value as WorkspaceSeverity)
 }
@@ -624,9 +628,9 @@ function formatFindingLocation(finding: WorkspaceFinding | undefined, fallbackFi
 }
 
 export function buildFixPrompt(finding: WorkspaceFinding, filename?: string): string {
-  const severity = safeSeverityLabel(finding?.severity)
-  const location = formatFindingLocation(finding, filename)
-  const title = safeFindingTitle(finding?.title)
+  const severity = collapseMarkdownNewlines(safeSeverityLabel(finding?.severity))
+  const location = collapseMarkdownNewlines(formatFindingLocation(finding, filename))
+  const title = collapseMarkdownNewlines(safeFindingTitle(finding?.title))
   const lines = [
     'Fix the following Veriforge review finding:',
     '',
@@ -636,20 +640,19 @@ export function buildFixPrompt(finding: WorkspaceFinding, filename?: string): st
   ]
   if (isSecurityFinding(finding)) {
     const sourceText = finding.source === 'dependency' ? 'Dependency check' : 'Runtime check'
-    lines.push(`- Source: ${sourceText} (${finding.ruleId})`)
+    lines.push(`- Source: ${sourceText} (${collapseMarkdownNewlines(finding.ruleId)})`)
     if (finding.packageName) {
-      lines.push(
-        `- Package: ${finding.packageName}${finding.packageVersion ? `@${finding.packageVersion}` : ''}`,
-      )
+      const pkgName = collapseMarkdownNewlines(finding.packageName)
+      const pkgVer = finding.packageVersion ? collapseMarkdownNewlines(finding.packageVersion) : ''
+      lines.push(`- Package: ${pkgName}${pkgVer ? `@${pkgVer}` : ''}`)
     }
     if (finding.vulnerabilityId) {
-      lines.push(
-        `- Advisory: ${finding.vulnerabilityId} (${buildOsvAdvisoryUrl(finding.vulnerabilityId)})`,
-      )
+      const vulnId = collapseMarkdownNewlines(finding.vulnerabilityId)
+      lines.push(`- Advisory: ${vulnId} (${buildOsvAdvisoryUrl(vulnId)})`)
     }
     const remediation = optionalTrimmedString(finding.remediation)
     if (remediation) {
-      lines.push(`- Remediation: ${remediation}`)
+      lines.push(`- Remediation: ${collapseMarkdownNewlines(remediation)}`)
     }
   }
   const evidence = optionalTrimmedString(finding?.evidence)
@@ -698,7 +701,8 @@ export function buildMarkdownReport(
   reviewStatusNote?: string,
 ): string {
   const hasReviewResult = result !== undefined
-  const status = hasReviewResult ? (optionalTrimmedString(result?.status) ?? 'unknown') : undefined
+  const rawStatus = hasReviewResult ? (optionalTrimmedString(result?.status) ?? 'unknown') : undefined
+  const status = rawStatus ? collapseMarkdownNewlines(rawStatus) : undefined
   const reviewFindings =
     hasReviewResult && status === 'completed' ? sanitizeFindings(result?.findings) : []
   const securityFindings = securityResult ? [...securityResult.findings] : []
@@ -708,12 +712,12 @@ export function buildMarkdownReport(
   const counts = countFindingsBySeverity(findings)
   const knownTotal = counts.critical + counts.high + counts.medium + counts.low + counts.info
   const unknownCount = findings.length - knownTotal
-  const label = optionalTrimmedString(sourceLabel) ?? 'Workspace input'
+  const label = collapseMarkdownNewlines(optionalTrimmedString(sourceLabel) ?? 'Workspace input')
 
   const lines = ['# Veriforge Workspace Review Report', '', `- Source: ${label}`]
 
   if (hasReviewResult) {
-    const jobId = optionalTrimmedString(result?.job_id) ?? 'unknown'
+    const jobId = collapseMarkdownNewlines(optionalTrimmedString(result?.job_id) ?? 'unknown')
     const filesReviewed =
       typeof result?.files_reviewed === 'number' && Number.isFinite(result.files_reviewed)
         ? Math.max(0, Math.trunc(result.files_reviewed))
@@ -723,16 +727,16 @@ export function buildMarkdownReport(
     const truncated = Boolean(result?.truncated)
     lines.push(
       `- Job ID: ${jobId}`,
-      `- Status: ${status}`,
+      `- Status: ${collapseMarkdownNewlines(status ?? 'unknown')}`,
       `- Files reviewed: ${filesReviewed}`,
-      `- Model: ${modelSummary(modelStatus, model)}`,
+      `- Model: ${collapseMarkdownNewlines(modelSummary(modelStatus, model))}`,
       `- Truncated input: ${truncated ? 'yes' : 'no'}`,
     )
     if (coverage) {
       lines.push(`- ${openReviewCoverageSummary(coverage)}`)
     }
   } else if (optionalTrimmedString(reviewStatusNote)) {
-    lines.push(`- Review core: ${optionalTrimmedString(reviewStatusNote)}`)
+    lines.push(`- Review core: ${collapseMarkdownNewlines(optionalTrimmedString(reviewStatusNote)!)}`)
   } else {
     lines.push('- Mode: Security checks only (client-side runtime scan + OSV.dev dependency lookup)')
   }
@@ -760,7 +764,7 @@ export function buildMarkdownReport(
       `- ${formatRuntimeStatusSummary(securityResult)}`,
     )
     for (const note of [...securityResult.dependencyStatus.notes, ...securityResult.runtimeStatus.notes]) {
-      lines.push(`- Note: ${note}`)
+      lines.push(`- Note: ${collapseMarkdownNewlines(note)}`)
     }
     lines.push(
       '- Disclaimer: Deterministic checks can miss issues and can false-positive; review-core findings remain primary.',
@@ -770,7 +774,7 @@ export function buildMarkdownReport(
   if (warnings?.length) {
     lines.push('', '## Warnings', '')
     for (const warning of warnings) {
-      lines.push(`- ${warning}`)
+      lines.push(`- ${collapseMarkdownNewlines(warning)}`)
     }
   }
 
@@ -795,32 +799,31 @@ export function buildMarkdownReport(
     }
     const sorted = sortFindingsBySeverity(findings)
     sorted.forEach((finding, index) => {
-      const title = safeFindingTitle(finding.title)
-      const severity = safeSeverityLabel(finding.severity)
+      const title = collapseMarkdownNewlines(safeFindingTitle(finding.title))
+      const severity = collapseMarkdownNewlines(safeSeverityLabel(finding.severity))
       lines.push(`### ${index + 1}. [${severity.toUpperCase()}] ${title}`)
       lines.push('')
       lines.push(`- Severity: ${severity}`)
       if (securityResult) {
         if (isSecurityFinding(finding)) {
           const sourceText = finding.source === 'dependency' ? 'Dependency check' : 'Runtime check'
-          lines.push(`- Source: ${sourceText} (${finding.ruleId})`)
+          lines.push(`- Source: ${sourceText} (${collapseMarkdownNewlines(finding.ruleId)})`)
         } else {
           lines.push('- Source: Review core')
         }
       }
-      lines.push(`- Location: ${formatFindingLocation(finding)}`)
+      lines.push(`- Location: ${collapseMarkdownNewlines(formatFindingLocation(finding))}`)
       if (finding.citation_verified === true) {
         lines.push('- Citation: verified')
       }
       if (isSecurityFinding(finding)) {
         if (finding.vulnerabilityId) {
-          lines.push(
-            `- Advisory: ${finding.vulnerabilityId} (${buildOsvAdvisoryUrl(finding.vulnerabilityId)})`,
-          )
+          const vulnId = collapseMarkdownNewlines(finding.vulnerabilityId)
+          lines.push(`- Advisory: ${vulnId} (${buildOsvAdvisoryUrl(vulnId)})`)
         }
         const remediation = optionalTrimmedString(finding.remediation)
         if (remediation) {
-          lines.push(`- Remediation: ${remediation}`)
+          lines.push(`- Remediation: ${collapseMarkdownNewlines(remediation)}`)
         }
       }
       const evidence = optionalTrimmedString(finding.evidence)

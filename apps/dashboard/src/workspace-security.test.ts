@@ -687,15 +687,16 @@ describe('runtime protection rules', () => {
     expect(res.findings.filter((f) => f.ruleId === 'path-traversal-sink').map((f) => f.line)).toEqual([1, 2])
   })
 
-  it('skips pure comment lines across JS, Python, and block comments', () => {
-    const code = [
+  it('skips pure comment lines across JS, Python, and block comments while scanning # lines in non-hash languages', () => {
+    const tsCode = [
       '// eval(userInput)',
-      '# os.system(cmd)',
       '/* el.innerHTML = raw */',
       ' * rejectUnauthorized: false',
     ].join('\n')
-    const res = scanRuntimeRisks({ mode: 'code', filename: 'src/comments.ts', text: code })
-    expect(res.findings).toEqual([])
+    expect(scanRuntimeRisks({ mode: 'code', filename: 'src/comments.ts', text: tsCode }).findings).toEqual([])
+
+    const pyCode = '# os.system(cmd)'
+    expect(scanRuntimeRisks({ mode: 'code', filename: 'src/comments.py', text: pyCode }).findings).toEqual([])
   })
 
   it('diff mode scans ONLY added lines, skips deleted/context lines, and tracks exact file:line for jumping', () => {
@@ -1003,5 +1004,460 @@ describe('review-hardening regressions', () => {
     expect(goDeps).toEqual([
       { name: 'github.com/a/b', versionSpec: 'v1.0.0', exactVersion: '1.0.0', line: 2, section: 'require' },
     ])
+  })
+})
+
+describe('self-review fix round 1 regressions', () => {
+  it('1. strips leading UTF-8 BOM across manifest parsers and diff mode', async () => {
+    const pkgBom = `\uFEFF${JSON.stringify({ dependencies: { lodash: '4.17.20' } }, null, 2)}`
+    const parsedPkg = parsePackageJsonManifest(pkgBom)
+    expect(parsedPkg.parseError).toBeUndefined()
+    expect(parsedPkg.dependencies).toHaveLength(1)
+    expect(parsedPkg.dependencies[0]).toMatchObject({ name: 'lodash', exactVersion: '4.17.20', line: 3 })
+
+    const goBom = '\uFEFFmodule example.com/app\nrequire github.com/pkg/errors v0.9.1\n'
+    expect(parseGoModDependencies(goBom)).toHaveLength(1)
+
+    const cargoBom = '\uFEFF[dependencies]\nserde = "1.0.190"\n'
+    expect(parseCargoTomlDependencies(cargoBom)).toHaveLength(1)
+
+    const reqBom = '\uFEFFrequests==2.31.0\n'
+    expect(parseRequirementsTxtDependencies(reqBom)).toHaveLength(1)
+
+    const diffBom = [
+      '\uFEFFdiff --git a/src/a.ts b/src/a.ts',
+      '--- a/src/a.ts',
+      '+++ b/src/a.ts',
+      '@@ -1,1 +1,2 @@',
+      ' const ok = 1',
+      '+const bad = eval(userInput)',
+    ].join('\n')
+    const diffRes = scanRuntimeRisks({ mode: 'diff', text: diffBom })
+    expect(diffRes.findings).toHaveLength(1)
+    expect(diffRes.findings[0]).toMatchObject({ file: 'src/a.ts', line: 2, ruleId: 'code-injection' })
+  })
+
+  it('2. marks shorter or malformed OSV batch responses as failed instead of silently clean', async () => {
+    const deps = [
+      { name: 'pkg-a', versionSpec: '1.0.0', exactVersion: '1.0.0', line: 1 },
+      { name: 'pkg-b', versionSpec: '1.0.0', exactVersion: '1.0.0', line: 2 },
+    ]
+
+    const shortRes = await queryOsvDependencies(deps, 'npm', 'package.json', {
+      fetchImpl: async () => jsonResponse({ results: [{}] }),
+    })
+    expect(shortRes.lookup).toBe('failed')
+    expect(shortRes.queried).toBe(1)
+    expect(shortRes.notes.some((n) => n.includes('fewer batch results'))).toBe(true)
+
+    const malformedRes = await queryOsvDependencies(deps, 'npm', 'package.json', {
+      fetchImpl: async () => jsonResponse({ results: [null, { vulns: 'not-an-array' }] }),
+    })
+    expect(malformedRes.lookup).toBe('failed')
+    expect(malformedRes.queried).toBe(0)
+    expect(malformedRes.notes.some((n) => n.includes('malformed batch result'))).toBe(true)
+  })
+
+  it('3. preserves earlier batch findings and accurate queried count on partial OSV batch/detail failure', async () => {
+    const deps = Array.from({ length: 60 }, (_, i) => ({
+      name: `pkg-${i}`,
+      versionSpec: '1.0.0',
+      exactVersion: '1.0.0',
+      line: i + 1,
+    }))
+
+    let batchCall = 0
+    const res = await queryOsvDependencies(deps, 'npm', 'package.json', {
+      fetchImpl: async (input) => {
+        const url = String(input)
+        if (url === OSV_QUERYBATCH_URL) {
+          batchCall += 1
+          if (batchCall === 1) {
+            return jsonResponse({
+              results: Array.from({ length: 50 }, (_, idx) =>
+                idx === 0 ? { vulns: [{ id: 'GHSA-chunk1-vuln' }] } : {},
+              ),
+            })
+          }
+          return new Response('Upstream Error', { status: 500 })
+        }
+        if (url === `${OSV_VULN_API_PREFIX}GHSA-chunk1-vuln`) {
+          return jsonResponse({
+            id: 'GHSA-chunk1-vuln',
+            summary: 'Chunk 1 vuln preserved',
+            database_specific: { severity: 'HIGH' },
+          })
+        }
+        throw new Error(`Unexpected URL ${url}`)
+      },
+    })
+
+    expect(res.lookup).toBe('failed')
+    expect(res.queried).toBe(50)
+    expect(res.vulnerablePackages).toBe(1)
+    expect(res.findings).toHaveLength(1)
+    expect(res.findings[0]?.vulnerabilityId).toBe('GHSA-chunk1-vuln')
+    expect(res.notes.some((n) => n.includes('HTTP 500'))).toBe(true)
+    expect(res.notes.some((n) => n.includes('50 of 60 dependencies were answered'))).toBe(true)
+  })
+
+  it('4. never suggests GIT commit SHAs or non-comparable fixed versions as upgrades', async () => {
+    const res = await queryOsvDependencies(
+      [{ name: 'pkg-git', versionSpec: '2.0.0', exactVersion: '2.0.0', line: 1 }],
+      'npm',
+      'package.json',
+      {
+        fetchImpl: async (input) => {
+          const url = String(input)
+          if (url === OSV_QUERYBATCH_URL) {
+            return jsonResponse({ results: [{ vulns: [{ id: 'GHSA-git-fix' }] }] })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GHSA-git-fix`) {
+            return jsonResponse({
+              id: 'GHSA-git-fix',
+              summary: 'Git fixed commit only',
+              database_specific: { severity: 'HIGH' },
+              affected: [
+                {
+                  package: { name: 'pkg-git', ecosystem: 'npm' },
+                  ranges: [
+                    {
+                      type: 'GIT',
+                      events: [{ introduced: '0' }, { fixed: 'deadbeef1234567890abcdef1234567890abcdef' }],
+                    },
+                    {
+                      type: 'ECOSYSTEM',
+                      events: [{ introduced: '0' }, { fixed: 'not-a-semver' }],
+                    },
+                  ],
+                },
+              ],
+            })
+          }
+          throw new Error(`Unexpected URL ${url}`)
+        },
+      },
+    )
+
+    expect(res.findings).toHaveLength(1)
+    expect(res.findings[0]?.remediation).not.toContain('deadbeef')
+    expect(res.findings[0]?.remediation).not.toContain('not-a-semver')
+    expect(res.findings[0]?.remediation).toContain('version not affected per the OSV advisory')
+  })
+
+  it('5. selects matching affected entry by package and ecosystem before reading database_specific severity', async () => {
+    const detail = {
+      id: 'GHSA-multi-pkg',
+      summary: 'Multi-package advisory',
+      affected: [
+        {
+          package: { name: 'other-pkg', ecosystem: 'npm' },
+          database_specific: { severity: 'LOW' },
+        },
+        {
+          package: { name: 'target-pkg', ecosystem: 'npm' },
+          database_specific: { severity: 'CRITICAL' },
+        },
+      ],
+    }
+
+    expect(mapOsvSeverity(detail, { packageName: 'target-pkg', ecosystem: 'npm' })).toEqual({
+      severity: 'critical',
+      severityDefaulted: false,
+    })
+
+    // Non-matching package should not inherit other-pkg's LOW severity.
+    expect(mapOsvSeverity(detail, { packageName: 'unrelated-pkg', ecosystem: 'PyPI' })).toEqual({
+      severity: 'high',
+      severityDefaulted: true,
+    })
+
+    const res = await queryOsvDependencies(
+      [{ name: 'target-pkg', versionSpec: '1.0.0', exactVersion: '1.0.0', line: 1 }],
+      'npm',
+      'package.json',
+      {
+        fetchImpl: async (input) => {
+          const url = String(input)
+          if (url === OSV_QUERYBATCH_URL) {
+            return jsonResponse({ results: [{ vulns: [{ id: 'GHSA-multi-pkg' }] }] })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}GHSA-multi-pkg`) {
+            return jsonResponse(detail)
+          }
+          throw new Error(`Unexpected URL ${url}`)
+        },
+      },
+    )
+    expect(res.findings[0]?.severity).toBe('critical')
+  })
+
+  it('6. flags literal secrets alongside env lookups and env fallback literals with redaction', () => {
+    const secretA = 'sUp3r_s3cr3t_l1t3r4l_98765'
+    const secretB = 'f4llb4ck_Pr0d_S3cr3t_54321'
+    const code = [
+      `const cfg = { env: process.env.NODE_ENV, api_key: "${secretA}" }`,
+      `const api_key = process.env.API_KEY || "${secretB}"`,
+      `py_secret = os.environ.get("API_SECRET", "${secretB}")`,
+      'const safe1 = process.env.API_KEY',
+      'const safe2 = process.env.API_KEY || "changeme_placeholder"',
+      'const safe3 = os.Getenv("MY_LONG_API_KEY_NAME")',
+    ].join('\n')
+
+    const res = scanRuntimeRisks({ mode: 'code', filename: 'src/env.ts', text: code })
+    const secretFindings = res.findings.filter((f) => f.ruleId === 'hardcoded-secret')
+    expect(secretFindings.map((f) => f.line)).toEqual([1, 2, 3])
+    const serialized = JSON.stringify(secretFindings)
+    expect(serialized).not.toContain(secretA)
+    expect(serialized).not.toContain(secretB)
+  })
+
+  it('7. placeholder first known-token does not hide a later real token on the same line', () => {
+    const fakeToken = 'sk-example_placeholder_key_123456'
+    const realToken = 'sk-' + 'live_99887766554433221100aabbcc'
+    const line = `const keys = ["${fakeToken}", "${realToken}"]`
+
+    const res = scanRuntimeRisks({ mode: 'code', filename: 'src/tokens.ts', text: line })
+    const findings = res.findings.filter((f) => f.ruleId === 'hardcoded-secret')
+    expect(findings).toHaveLength(1)
+    expect(JSON.stringify(findings)).not.toContain(realToken)
+    expect(findings[0]?.evidence).toContain('[REDACTED]')
+  })
+
+  it('8. redacts URL userinfo and credential query params in dependency evidence, titles, and reports', async () => {
+    const pkgRes = await runWorkspaceSecurityChecks({
+      mode: 'code',
+      filename: 'package.json',
+      text: JSON.stringify({
+        dependencies: {
+          tarball: 'https://deployuser:s3cr3tPass!@artifacts.example.com/pkg.tgz?token=tok_secret_999',
+        },
+      }),
+    })
+    const pkgFinding = pkgRes.findings.find((f) => f.ruleId === 'dep-non-registry-source')
+    expect(pkgFinding).toBeDefined()
+    const pkgSerialized = JSON.stringify(pkgFinding)
+    expect(pkgSerialized).not.toContain('deployuser')
+    expect(pkgSerialized).not.toContain('s3cr3tPass!')
+    expect(pkgSerialized).not.toContain('tok_secret_999')
+    expect(pkgFinding?.evidence).toContain('https://[REDACTED]@artifacts.example.com/pkg.tgz?token=[REDACTED]')
+    expect(buildFixPrompt(pkgFinding!)).not.toContain('s3cr3tPass!')
+
+    const fakeGhToken = 'ghp_' + '1234567890abcdefghijklmnop'
+    const reqRes = await runWorkspaceSecurityChecks({
+      mode: 'code',
+      filename: 'requirements.txt',
+      text: `git+https://oauth2:${fakeGhToken}@github.com/org/private.git@main\n`,
+    })
+    const reqFinding = reqRes.findings.find((f) => f.ruleId === 'dep-non-registry-source')
+    expect(reqFinding).toBeDefined()
+    const reqSerialized = JSON.stringify(reqFinding)
+    expect(reqSerialized).not.toContain('oauth2')
+    expect(reqSerialized).not.toContain(fakeGhToken)
+  })
+
+  it('9. parses Cargo.toml build-dependencies and target.*.dependencies sections', () => {
+    const cargo = [
+      '[build-dependencies]',
+      'cc = "1.0.90"',
+      '',
+      "[target.'cfg(unix)'.dependencies]",
+      'libc = "=0.2.150"',
+      '',
+      '[target.x86_64-unknown-linux-gnu.build-dependencies]',
+      'pkg-config = "0.3.30"',
+      '',
+      "[target.'cfg(windows)'.dependencies.winapi]",
+      'version = "0.3.9"',
+    ].join('\n')
+
+    const parsed = parseCargoTomlManifest(cargo)
+    expect(parsed.skippedComplexCount).toBe(1)
+    expect(parsed.dependencies.map((d) => ({ name: d.name, exactVersion: d.exactVersion, section: d.section }))).toEqual([
+      { name: 'cc', exactVersion: '1.0.90', section: 'build-dependencies' },
+      { name: 'libc', exactVersion: '0.2.150', section: "target.'cfg(unix)'.dependencies" },
+      { name: 'pkg-config', exactVersion: '0.3.30', section: 'target.x86_64-unknown-linux-gnu.build-dependencies' },
+    ])
+  })
+
+  it('10. detects Windows backslash manifest paths in detectManifestKind', () => {
+    expect(detectManifestKind('src\\package.json')).toEqual({ manifestKind: 'package.json', ecosystem: 'npm' })
+    expect(detectManifestKind('C:\\repo\\crates\\Cargo.toml')).toEqual({
+      manifestKind: 'Cargo.toml',
+      ecosystem: 'crates.io',
+    })
+    expect(detectManifestKind('apps\\api\\requirements.txt')).toEqual({
+      manifestKind: 'requirements.txt',
+      ecosystem: 'PyPI',
+    })
+    expect(detectManifestKind('services\\api\\go.mod')).toEqual({ manifestKind: 'go.mod', ecosystem: 'Go' })
+  })
+
+  it('11. detects uppercase and raw Python f-strings as dynamic interpolation', () => {
+    const py = [
+      'cursor.execute(F"SELECT * FROM users WHERE id = {uid}")',
+      'cursor.execute(rf"SELECT * FROM users WHERE id = {uid}\\b")',
+      'cursor.execute(fr"SELECT * FROM users WHERE id = {uid}")',
+      'subprocess.run(rf"echo {name}", shell=True)',
+    ].join('\n')
+
+    const res = scanRuntimeRisks({ mode: 'code', filename: 'app/query.py', text: py })
+    expect(res.findings.filter((f) => f.ruleId === 'sql-injection').map((f) => f.line)).toEqual([1, 2, 3])
+    expect(res.findings.filter((f) => f.ruleId === 'command-injection')).toMatchObject([
+      { line: 4, severity: 'critical' },
+    ])
+  })
+
+  it('12. scans #-prefixed code lines in JS/TS/C/Go/Rust while keeping # comments in Python/Ruby/shell/YAML/TOML', () => {
+    const secretVal = 'Pr0d_S3cr3t_V4lu3_998877'
+    const tsClass = [
+      '#!/usr/bin/env node',
+      'class Client {',
+      `  #api_key = "${secretVal}"`,
+      '}',
+    ].join('\n')
+    const tsRes = scanRuntimeRisks({ mode: 'code', filename: 'src/client.ts', text: tsClass })
+    expect(tsRes.findings.filter((f) => f.ruleId === 'hardcoded-secret').map((f) => f.line)).toEqual([3])
+
+    const cToken = 'ghp_' + '1234567890abcdefghijklmnop'
+    const cCode = `#define API_KEY "${cToken}"`
+    const cRes = scanRuntimeRisks({ mode: 'code', filename: 'src/config.c', text: cCode })
+    expect(cRes.findings.filter((f) => f.ruleId === 'hardcoded-secret').map((f) => f.line)).toEqual([1])
+    expect(JSON.stringify(cRes.findings)).not.toContain(cToken)
+
+    for (const file of ['script.py', 'tasks.rb', 'deploy.sh', 'config.yml', 'Cargo.toml']) {
+      const commentOnly = `# api_key = "${secretVal}"`
+      expect(scanRuntimeRisks({ mode: 'code', filename: file, text: commentOnly }).findings).toEqual([])
+    }
+  })
+
+  it('13. collapses newlines in remediation, source, advisory, and title fields in Markdown reports and fix prompts', () => {
+    const injected: SecurityFinding = {
+      severity: 'high',
+      file: 'package.json',
+      line: 2,
+      title: 'Vuln title\n## Forged Heading',
+      evidence: 'pkg: 1.0.0',
+      source: 'dependency',
+      ruleId: 'osv-vulnerability\n- Forged: rule',
+      packageName: 'pkg\n## ForgedPkg',
+      packageVersion: '1.0.0\n- ForgedVer',
+      vulnerabilityId: 'GHSA-1234\n## ForgedAdv',
+      remediation: 'Upgrade pkg.\n## Fake Section\n- Injected bullet',
+    }
+    const secResult = {
+      findings: [injected],
+      dependencyStatus: {
+        manifestKind: 'package.json' as const,
+        ecosystem: 'npm' as const,
+        dependenciesFound: 1,
+        queried: 1,
+        vulnerablePackages: 1,
+        lookup: 'ok' as const,
+        notes: ['Note line 1\n## Forged Note'],
+      },
+      runtimeStatus: { linesScanned: 1, findingsCount: 0, truncated: false, notes: [] },
+      ran: true,
+    }
+
+    const report = buildMarkdownReport(undefined, 'package.json\n## Forged Source', secResult)
+    expect(report).not.toContain('\n## Forged')
+    expect(report).not.toContain('\n## Fake Section')
+    expect(report).not.toContain('\n- Injected bullet')
+    expect(report).not.toContain('\n- Forged:')
+    expect(report).toContain('- Remediation: Upgrade pkg. ## Fake Section - Injected bullet')
+
+    const prompt = buildFixPrompt(injected)
+    expect(prompt).not.toContain('\n## Forged')
+    expect(prompt).not.toContain('\n## Fake Section')
+    expect(prompt).not.toContain('\n- Injected bullet')
+    expect(prompt).toContain('- Remediation: Upgrade pkg. ## Fake Section - Injected bullet')
+  })
+
+  it('14. flags npm wildcard and >=0 specs like 1.x.x as unpinned while keeping normal ranges distinct', () => {
+    const pkg = JSON.stringify({
+      dependencies: {
+        a: '1.x',
+        b: '1.x.x',
+        c: '1.2.x',
+        d: 'x.x.x',
+        e: '1.*.*',
+        f: '^1.x.x',
+        g: '~1.2.x',
+        h: '>=0',
+        i: '>=0.0.0',
+        pinned: '1.2.3',
+        caret: '^1.2.3',
+        bounded: '>=1.2.3',
+      },
+    })
+    const deps = parsePackageJsonDependencies(pkg)
+    const unpinnedNames = deps.filter((d) => d.isUnpinned).map((d) => d.name)
+    expect(unpinnedNames).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'])
+    expect(deps.find((d) => d.name === 'pinned')?.isUnpinned).toBeUndefined()
+    expect(deps.find((d) => d.name === 'caret')?.isUnpinned).toBeUndefined()
+    expect(deps.find((d) => d.name === 'bounded')?.isUnpinned).toBeUndefined()
+  })
+
+  it('15. normalizes crates.io package names (- vs _ and case) in OSV dedupe and fixed-version matching', async () => {
+    const res = await runWorkspaceSecurityChecks(
+      {
+        mode: 'code',
+        filename: 'Cargo.toml',
+        text: ['[dependencies]', 'serde_json = "=1.0.100"', '', '[dev-dependencies]', 'Serde-JSON = "=1.0.100"'].join(
+          '\n',
+        ),
+      },
+      {
+        fetchImpl: async (input, init) => {
+          const url = String(input)
+          if (url === OSV_QUERYBATCH_URL) {
+            const body = JSON.parse(String(init?.body)) as { queries: unknown[] }
+            // Both crate entries refer to the same crate+version, so only 1 OSV query should be made.
+            expect(body.queries).toHaveLength(1)
+            return jsonResponse({ results: [{ vulns: [{ id: 'RUSTSEC-2024-0001' }] }] })
+          }
+          if (url === `${OSV_VULN_API_PREFIX}RUSTSEC-2024-0001`) {
+            return jsonResponse({
+              id: 'RUSTSEC-2024-0001',
+              summary: 'Crate norm match',
+              affected: [
+                {
+                  package: { name: 'serde-json', ecosystem: 'crates.io' },
+                  database_specific: { severity: 'HIGH' },
+                  ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.0.105' }] }],
+                },
+              ],
+            })
+          }
+          throw new Error(`Unexpected URL ${url}`)
+        },
+      },
+    )
+
+    expect(res.dependencyStatus.queried).toBe(1)
+    expect(res.dependencyStatus.vulnerablePackages).toBe(1)
+    const osv = res.findings.find((f) => f.vulnerabilityId === 'RUSTSEC-2024-0001')
+    expect(osv?.severity).toBe('high')
+    expect(osv?.remediation).toContain('Upgrade serde_json to 1.0.105 or later')
+  })
+
+  it('16. truncates evidence on Unicode code-point boundaries without splitting surrogate pairs', () => {
+    // 158 ASCII chars + a 2-unit astral emoji (😀) + extra text => cut at 159 would split 😀 if using UTF-16 slice.
+    const line = `eval("${'a'.repeat(152)}😀_tail_after_emoji")`
+    const redacted = redactSecretEvidence(line)
+    expect(redacted.endsWith('…')).toBe(true)
+    // Verify zero lone high or low surrogates exist in the truncated evidence string.
+    for (let i = 0; i < redacted.length; i += 1) {
+      const code = redacted.charCodeAt(i)
+      if (code >= 0xd800 && code <= 0xdbff) {
+        const next = redacted.charCodeAt(i + 1)
+        expect(next).toBeGreaterThanOrEqual(0xdc00)
+        expect(next).toBeLessThanOrEqual(0xdfff)
+        i += 1
+      } else {
+        expect(code < 0xdc00 || code > 0xdfff).toBe(true)
+      }
+    }
   })
 })
