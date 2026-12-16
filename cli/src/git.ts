@@ -368,6 +368,467 @@ async function untrackedDiff(
  * - committed: without ref `git diff HEAD~1 HEAD`; with ref `git diff <ref>..HEAD`.
  * - base: `git diff <ref>` (working tree vs ref, untracked files included).
  */
+export interface RepoContextFile {
+  path: string;
+  content: string;
+}
+
+export interface RepoContextCollection {
+  fullFiles: RepoContextFile[];
+  contextFiles: RepoContextFile[];
+}
+
+const MAX_FULL_FILES = 50;
+const MAX_FULL_FILE_CHARS = 200_000;
+const MAX_FULL_TOTAL_CHARS = 360_000;
+const MAX_CONTEXT_FILES = 12;
+const MAX_CONTEXT_FILE_CHARS = 100_000;
+const MAX_CONTEXT_TOTAL_CHARS = 160_000;
+const MAX_SCAN_CANDIDATES = 400;
+
+const LOCKFILE_NAMES = new Set([
+  "package-lock.json",
+  "yarn.lock",
+  "pnpm-lock.yaml",
+  "cargo.lock",
+  "go.sum",
+  "poetry.lock",
+  "pipfile.lock",
+  "composer.lock",
+  "gemfile.lock",
+]);
+
+const CODE_CONTEXT_EXTENSIONS = new Set([
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".css",
+  ".scss",
+  ".html",
+  ".htm",
+  ".go",
+  ".py",
+  ".rs",
+  ".glsl",
+  ".vert",
+  ".frag",
+]);
+
+function isLockfile(relPath: string): boolean {
+  return LOCKFILE_NAMES.has(path.posix.basename(relPath).toLowerCase());
+}
+
+function isSensitiveContextPath(relPath: string): boolean {
+  const normalized = relPath.replace(/\\/g, "/");
+  const segments = normalized.toLowerCase().split("/");
+  for (const seg of segments) {
+    if (
+      seg === ".git" ||
+      seg === ".ssh" ||
+      seg === ".aws" ||
+      seg === ".gnupg" ||
+      seg === ".kube" ||
+      seg === ".docker" ||
+      seg.includes("credentials") ||
+      seg.includes("secret")
+    ) {
+      return true;
+    }
+  }
+  const base = segments[segments.length - 1] ?? "";
+  if (
+    base === ".env" ||
+    base.startsWith(".env.") ||
+    base === ".envrc" ||
+    base === ".npmrc" ||
+    base === ".netrc" ||
+    base === ".pypirc" ||
+    base === ".pgpass" ||
+    base === ".htpasswd"
+  ) {
+    return true;
+  }
+  if (
+    base.endsWith(".pem") ||
+    base.endsWith(".key") ||
+    base.endsWith(".p12") ||
+    base.endsWith(".pfx") ||
+    base.endsWith(".jks") ||
+    base.includes("id_rsa") ||
+    base.includes("id_ed25519") ||
+    base.startsWith(".git-cred")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isSafeRepoRelPath(relPath: string): boolean {
+  if (
+    !relPath ||
+    relPath.startsWith("/") ||
+    relPath.startsWith("-") ||
+    relPath.includes("\\") ||
+    relPath.includes(":") ||
+    relPath.includes("\0") ||
+    /[\r\n]/.test(relPath)
+  ) {
+    return false;
+  }
+  const segments = relPath.split("/");
+  return !segments.some((seg) => seg === "" || seg === "." || seg === "..");
+}
+
+function parseModifiedPathsFromDiff(diff: string): string[] {
+  const paths: string[] = [];
+  const seen = new Set<string>();
+  let inHeader = false;
+  let sawMinusHeader = false;
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith("diff --git ")) {
+      inHeader = true;
+      sawMinusHeader = false;
+      continue;
+    }
+    if (inHeader && line.startsWith("--- ")) {
+      sawMinusHeader = true;
+      continue;
+    }
+    if (inHeader && sawMinusHeader && line.startsWith("+++ b/")) {
+      inHeader = false;
+      sawMinusHeader = false;
+      const rel = line.slice(6).replace(/\t.*$/, "");
+      if (!rel || rel === "/dev/null" || seen.has(rel) || !isSafeRepoRelPath(rel) || isLockfile(rel) || isSensitiveContextPath(rel)) {
+        continue;
+      }
+      seen.add(rel);
+      paths.push(rel);
+      continue;
+    }
+    if (line.startsWith("@@ ")) {
+      inHeader = false;
+      sawMinusHeader = false;
+    }
+  }
+  return paths;
+}
+
+async function readSafeRepoTextFile(toplevel: string, relPath: string, maxChars: number): Promise<string | null> {
+  if (isSensitiveContextPath(relPath) || isLockfile(relPath)) {
+    return null;
+  }
+  const absPath = path.resolve(toplevel, relPath);
+  try {
+    const stats = await lstat(absPath);
+    if (stats.isSymbolicLink() || !stats.isFile() || stats.size > maxChars * 4) {
+      return null;
+    }
+    if (!(await isInsideRealWorkTree(toplevel, absPath))) {
+      return null;
+    }
+    const [realTop, realTarget] = await Promise.all([realpath(toplevel), realpath(absPath)]);
+    const realRel = path.relative(realTop, realTarget).replace(/\\/g, "/");
+    if (isSensitiveContextPath(realRel) || isLockfile(realRel)) {
+      return null;
+    }
+    const openFlags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+    const handle = await open(absPath, openFlags);
+    try {
+      const fstats = await handle.stat();
+      if (!fstats.isFile() || fstats.size > maxChars * 4) {
+        return null;
+      }
+      if (!(await isOpenHandleInsideWorkTree(toplevel, handle, absPath))) {
+        return null;
+      }
+      const buf = await handle.readFile();
+      if (isBinary(buf)) {
+        return null;
+      }
+      const text = buf.toString("utf8");
+      if (text.length > maxChars) {
+        return null;
+      }
+      return text;
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return null;
+  }
+}
+
+async function readFileForDiffMode(
+  toplevel: string,
+  relPath: string,
+  mode: DiffMode,
+  maxChars: number,
+): Promise<string | null> {
+  if (!isSafeRepoRelPath(relPath) || isSensitiveContextPath(relPath) || isLockfile(relPath)) {
+    return null;
+  }
+  if (mode.kind === "staged" || mode.kind === "committed") {
+    const spec = mode.kind === "staged" ? `:${relPath}` : `HEAD:${relPath}`;
+    try {
+      const sizeStr = (await git(["cat-file", "-s", spec], toplevel)).trim();
+      const size = Number.parseInt(sizeStr, 10);
+      if (!Number.isFinite(size) || size < 0 || size > maxChars * 4) {
+        return null;
+      }
+      const text = await git(["show", spec], toplevel);
+      if (text.includes("\0") || text.length > maxChars) {
+        return null;
+      }
+      return text;
+    } catch {
+      return null;
+    }
+  }
+  return readSafeRepoTextFile(toplevel, relPath, maxChars);
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function extractDiffSignals(diff: string): { cssVars: Set<string>; cssClasses: Set<string>; relImports: Map<string, string[]> } {
+  const cssVars = new Set<string>();
+  const cssClasses = new Set<string>();
+  const relImports = new Map<string, string[]>();
+  let currentFile = "";
+  const varDefRe = /^\+\s*(--[a-zA-Z0-9_-]{2,})\s*:/;
+  const classSelRe = /\.([a-zA-Z][a-zA-Z0-9_-]{2,})/g;
+  const importRe = /(?:from\s+['"](\.[^'"]+)['"]|import\s+['"](\.[^'"]+)['"]|@import\s+['"](\.[^'"]+)['"])/g;
+
+  let inHeader = false;
+  let sawMinusHeader = false;
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith("diff --git ")) {
+      inHeader = true;
+      sawMinusHeader = false;
+      currentFile = "";
+      continue;
+    }
+    if (inHeader && line.startsWith("--- ")) {
+      sawMinusHeader = true;
+      continue;
+    }
+    if (inHeader && sawMinusHeader && line.startsWith("+++ b/")) {
+      inHeader = false;
+      sawMinusHeader = false;
+      currentFile = line.slice(6).replace(/\t.*$/, "");
+      continue;
+    }
+    if (line.startsWith("@@ ")) {
+      inHeader = false;
+      sawMinusHeader = false;
+      continue;
+    }
+    if (inHeader || !currentFile || !line.startsWith("+") || line.startsWith("+++")) {
+      continue;
+    }
+    if (/\.(css|scss)$/i.test(currentFile)) {
+      const vm = varDefRe.exec(line);
+      if (vm) {
+        cssVars.add(vm[1]);
+      }
+      // Capture class selectors on selector lines (excluding property declarations).
+      if (!line.includes(":") || line.includes("{")) {
+        for (const m of line.matchAll(classSelRe)) {
+          cssClasses.add(m[1]);
+        }
+      }
+    }
+    for (const m of line.matchAll(importRe)) {
+      const spec = m[1] || m[2] || m[3];
+      if (spec) {
+        const list = relImports.get(currentFile) ?? [];
+        list.push(spec);
+        relImports.set(currentFile, list);
+      }
+    }
+  }
+  return { cssVars, cssClasses, relImports };
+}
+
+function resolveImportCandidates(fromRelPath: string, spec: string): string[] {
+  const dir = path.posix.dirname(fromRelPath);
+  const cleaned = spec.replace(/[?#].*$/, "");
+  const base = path.posix.normalize(path.posix.join(dir, cleaned));
+  if (base.startsWith("..") || path.posix.isAbsolute(base)) {
+    return [];
+  }
+  const candidates = [base];
+  const ext = path.posix.extname(base);
+  if (ext === ".js" || ext === ".mjs") {
+    const stem = base.slice(0, -ext.length);
+    candidates.push(`${stem}.ts`, `${stem}.tsx`);
+  } else if (!ext) {
+    candidates.push(`${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}.jsx`, `${base}.css`, `${base}/index.ts`, `${base}/index.tsx`);
+  }
+  return candidates;
+}
+
+/**
+ * Collects bounded full postimage files for modified diff entries plus
+ * read-only unchanged repository context files (direct imports and files
+ * referencing modified CSS custom properties or classes).
+ */
+export async function collectRepoContext(diff: string, mode: DiffMode, cwd: string): Promise<RepoContextCollection> {
+  const toplevel = await assertInsideWorkTree(cwd);
+  const modifiedPaths = parseModifiedPathsFromDiff(diff);
+  const modifiedSet = new Set(modifiedPaths);
+
+  const fullFiles: RepoContextFile[] = [];
+  let fullChars = 0;
+  for (const relPath of modifiedPaths) {
+    if (fullFiles.length >= MAX_FULL_FILES || fullChars >= MAX_FULL_TOTAL_CHARS) {
+      break;
+    }
+    const content = await readFileForDiffMode(toplevel, relPath, mode, MAX_FULL_FILE_CHARS);
+    if (content === null || content.trim().length === 0) {
+      continue;
+    }
+    if (fullChars + content.length > MAX_FULL_TOTAL_CHARS) {
+      continue;
+    }
+    fullFiles.push({ path: relPath, content });
+    fullChars += content.length;
+  }
+
+  const { cssVars, cssClasses, relImports } = extractDiffSignals(diff);
+  const fullImportRe = /(?:from\s+['"](\.[^'"]+)['"]|import\s+['"](\.[^'"]+)['"]|@import\s+['"](\.[^'"]+)['"])/g;
+  for (const ff of fullFiles) {
+    for (const m of ff.content.matchAll(fullImportRe)) {
+      const spec = m[1] || m[2] || m[3];
+      if (spec) {
+        const list = relImports.get(ff.path) ?? [];
+        if (!list.includes(spec)) {
+          list.push(spec);
+          relImports.set(ff.path, list);
+        }
+      }
+    }
+  }
+  const contextFiles: RepoContextFile[] = [];
+  const addedContext = new Set<string>();
+  let contextChars = 0;
+
+  // 1. Resolve direct relative imports first.
+  importLoop: for (const [fromPath, specs] of relImports.entries()) {
+    for (const spec of specs) {
+      for (const candidate of resolveImportCandidates(fromPath, spec)) {
+        if (contextFiles.length >= MAX_CONTEXT_FILES || contextChars >= MAX_CONTEXT_TOTAL_CHARS) {
+          break importLoop;
+        }
+        if (modifiedSet.has(candidate) || addedContext.has(candidate)) {
+          continue;
+        }
+        const content = await readFileForDiffMode(toplevel, candidate, mode, MAX_CONTEXT_FILE_CHARS);
+        if (content !== null && contextChars + content.length <= MAX_CONTEXT_TOTAL_CHARS) {
+          contextFiles.push({ path: candidate, content });
+          addedContext.add(candidate);
+          contextChars += content.length;
+          break;
+        }
+      }
+    }
+  }
+
+  // 2. Discover unchanged consumers of modified CSS custom properties or classes
+  // within the same source tree(s).
+  if ((cssVars.size > 0 || cssClasses.size > 0) && contextFiles.length < MAX_CONTEXT_FILES) {
+    const searchRoots = new Set<string>();
+    for (const p of modifiedPaths) {
+      const dir = path.posix.dirname(p);
+      if (dir === "." || dir === "") {
+        searchRoots.add(".");
+        continue;
+      }
+      const dirParts = dir.split("/");
+      // Walk up one level from dedicated styles/css subfolders so sibling TS/HTML consumers are found.
+      const last = dirParts[dirParts.length - 1]?.toLowerCase() ?? "";
+      const rootParts =
+        dirParts.length >= 2 && (last === "styles" || last === "style" || last === "css")
+          ? dirParts.slice(0, -1)
+          : dirParts.slice(0, Math.min(dirParts.length, 3));
+      searchRoots.add(rootParts.join("/"));
+    }
+    let trackedOut = "";
+    try {
+      const lsArgs = ["ls-files", "-z", "--", ...Array.from(searchRoots)];
+      trackedOut = await git(lsArgs, toplevel);
+    } catch {
+      trackedOut = "";
+    }
+    const candidates = trackedOut
+      .split("\0")
+      .filter((p) => {
+        if (!p || modifiedSet.has(p) || addedContext.has(p) || isLockfile(p) || isSensitiveContextPath(p)) {
+          return false;
+        }
+        const ext = path.posix.extname(p).toLowerCase();
+        if (!CODE_CONTEXT_EXTENSIONS.has(ext)) {
+          return false;
+        }
+        // Skip test files when looking for runtime CSS/token consumers.
+        const base = path.posix.basename(p).toLowerCase();
+        if (base.includes(".test.") || base.includes(".spec.") || base.endsWith("_test.go")) {
+          return false;
+        }
+        return true;
+      })
+      .slice(0, MAX_SCAN_CANDIDATES);
+
+    const cssVarPatterns = Array.from(cssVars).map(
+      (v) => new RegExp(`var\\(\\s*${escapeRegExp(v)}(?![a-zA-Z0-9_-])`),
+    );
+    const classMatchPatterns = Array.from(cssClasses).map(
+      (cls) => new RegExp(`(?<![a-zA-Z0-9_-])${escapeRegExp(cls)}(?![a-zA-Z0-9_-])`),
+    );
+    const scored: { path: string; content: string; score: number }[] = [];
+    for (const relPath of candidates) {
+      const content = await readFileForDiffMode(toplevel, relPath, mode, MAX_CONTEXT_FILE_CHARS);
+      if (content === null) {
+        continue;
+      }
+      let score = 0;
+      for (const vre of cssVarPatterns) {
+        if (vre.test(content)) {
+          score += 5;
+        }
+      }
+      for (const re of classMatchPatterns) {
+        if (re.test(content)) {
+          score += 1;
+        }
+      }
+      if (score > 0) {
+        scored.push({ path: relPath, content, score });
+      }
+    }
+    scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.path.localeCompare(b.path)));
+    for (const entry of scored) {
+      if (contextFiles.length >= MAX_CONTEXT_FILES) {
+        break;
+      }
+      if (contextChars + entry.content.length > MAX_CONTEXT_TOTAL_CHARS) {
+        continue;
+      }
+      contextFiles.push({ path: entry.path, content: entry.content });
+      addedContext.add(entry.path);
+      contextChars += entry.content.length;
+    }
+  }
+
+  return { fullFiles, contextFiles };
+}
+
 export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffCollection> {
   const toplevel = await assertInsideWorkTree(cwd);
 

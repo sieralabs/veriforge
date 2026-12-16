@@ -1098,3 +1098,57 @@ test("bin wrapper exits 2 when dist/index.js is missing", async (t) => {
   assert.equal(outcome.code, 2);
   assert.match(outcome.stderr, /not built yet/);
 });
+
+test("default review attaches full modified files and unchanged CSS token consumers while excluding secrets", async (t) => {
+  const dir = await makeRepo(t, {
+    "src/styles/tokens.css": ":root {\n  --legacy-primary: #111827;\n}\n",
+    "src/consumer.ts": "export const css = '.mode-btn { background: var(--legacy-primary); color: #ffffff; }';\n",
+    "src/helper.ts": "export function helper() { return 1; }\n",
+    "src/app.ts": "import { helper } from './helper.js';\nexport const x = helper();\n",
+    ".env.local": "SECRET_KEY=do-not-send\n",
+  });
+  await writeFile(path.join(dir, "src/styles/tokens.css"), ":root {\n  --legacy-primary: #f4f4f5;\n}\n");
+  await writeFile(path.join(dir, "src/app.ts"), "import { helper } from './helper.js';\nexport const x = helper() + 1;\n");
+
+  let sentBody: {
+    diff?: string;
+    full_files?: { path: string; content: string }[];
+    context_files?: { path: string; content: string }[];
+  } = {};
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentBody = JSON.parse(String(init?.body ?? "{}")) as typeof sentBody;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  const fullPaths = (sentBody.full_files ?? []).map((f) => f.path);
+  const ctxPaths = (sentBody.context_files ?? []).map((f) => f.path);
+  assert.ok(fullPaths.includes("src/styles/tokens.css"), `expected tokens.css in full_files: ${JSON.stringify(fullPaths)}`);
+  assert.ok(fullPaths.includes("src/app.ts"), `expected app.ts in full_files: ${JSON.stringify(fullPaths)}`);
+  assert.ok(ctxPaths.includes("src/consumer.ts"), `expected consumer.ts in context_files: ${JSON.stringify(ctxPaths)}`);
+  assert.ok(ctxPaths.includes("src/helper.ts"), `expected helper.ts in context_files: ${JSON.stringify(ctxPaths)}`);
+  assert.ok(!fullPaths.includes(".env.local") && !ctxPaths.includes(".env.local"), "sensitive .env.local must never be attached");
+});
+
+test("--no-context sends only the unified diff without full_files or context_files", async (t) => {
+  const dir = await makeRepo(t, {
+    "src/styles/tokens.css": ":root {\n  --legacy-primary: #111827;\n}\n",
+    "src/consumer.ts": "export const css = '.mode-btn { background: var(--legacy-primary); color: #ffffff; }';\n",
+  });
+  await writeFile(path.join(dir, "src/styles/tokens.css"), ":root {\n  --legacy-primary: #f4f4f5;\n}\n");
+
+  let sentBody: Record<string, unknown> = {};
+  const { code, stderr } = await runCliCaptured(["review", "--no-context", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  assert.equal(sentBody.full_files, undefined);
+  assert.equal(sentBody.context_files, undefined);
+  assert.match(stderr, /Only that diff leaves this machine/);
+});

@@ -1,3 +1,4 @@
+import type { RepoContextFile } from "./git.js";
 import type { OpenReviewResult } from "./types.js";
 
 export const DEFAULT_BASE_URL = "https://veriforge.sieralabs.com";
@@ -95,6 +96,8 @@ export class VeriforgeRequestError extends Error {
 export interface SubmitAndPollOptions {
   baseUrl: string;
   diff: string;
+  fullFiles?: RepoContextFile[];
+  contextFiles?: RepoContextFile[];
   mode?: string;
   fetchImpl: typeof fetch;
   pollIntervalMs: number;
@@ -120,6 +123,12 @@ export async function submitAndPoll(options: SubmitAndPollOptions): Promise<Open
   };
   if (options.mode !== undefined) {
     body.mode = options.mode;
+  }
+  if (options.fullFiles && options.fullFiles.length > 0) {
+    body.full_files = options.fullFiles;
+  }
+  if (options.contextFiles && options.contextFiles.length > 0) {
+    body.context_files = options.contextFiles;
   }
 
   let result = await request(options, "/v1/open/reviews", {
