@@ -71,6 +71,11 @@ source text — all behind versioned JSON contracts.
   MCP-capable agents can use the `veriforge-mcp` stdio server, and the
   `veriforge` CLI reviews local uncommitted/committed changes from a terminal.
   See [docs/api.md](docs/api.md#open-public-review).
+- **Provides a paste-code and diff workspace.** `/workspace` lets you paste
+  source code (or open a local text file in the browser) or a unified diff and
+  submit it to `POST /v1/open/reviews` without accounts or API keys, with
+  verified findings, line-jump navigation, copyable fix prompts, and Markdown
+  report export.
 - **Shows jobs in the dashboard.** The TypeScript dashboard lists review jobs
   with findings, logs, reproduction steps, and provenance. It runs on a demo
   adapter by default; see [Dashboard](#dashboard-and-demo).
