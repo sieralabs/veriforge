@@ -6,6 +6,7 @@ import {
   markOnboardingMilestone,
   onboardingCompletionCount,
   setOnboardingDismissed,
+  subscribeOnboardingChanges,
 } from './onboarding'
 import {
   clearSessionReviews,
@@ -324,17 +325,17 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   const onboardingBody = el('div', undefined, 'open-onboarding-body')
   onboardingSection.append(onboardingBody)
 
-  // Honest Session KPI Strip (strictly derived from this browser session; zero fabricated org analytics)
+  // Honest Session KPI Strip (strictly derived from latest 20 retained browser session reviews)
   const kpiSection = el('section', undefined, 'panel open-kpi-panel')
   const kpiHead = el('div', undefined, 'open-kpi-head')
   kpiHead.append(
     el('h2', 'Session summary'),
-    el('span', 'This browser session', 'badge status-neutral'),
+    el('span', 'Latest 20 session reviews', 'badge status-neutral'),
   )
   const kpiGrid = el('div', undefined, 'open-kpi-grid')
   const kpiNote = el(
     'p',
-    'Veriforge open access is stateless — counters above reflect only reviews run in this browser session. Historical org-wide analytics and trend charts are not available on the current backend.',
+    'Veriforge open access is stateless — counters above reflect up to the latest 20 reviews retained in this browser session. Historical org-wide analytics and trend charts are not available on the current backend.',
     'open-kpi-note',
   )
   kpiSection.append(kpiHead, kpiGrid, kpiNote)
@@ -402,9 +403,21 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   }
 
   function renderOnboardingChecklist(): void {
+    const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousFocusKey =
+      activeEl && onboardingBody.contains(activeEl) ? activeEl.dataset.checklistFocus : undefined
+
     const state = effectiveOnboardingState(loadOnboardingState(), sessionEntries)
     const { done, total } = onboardingCompletionCount(state)
     onboardingBody.replaceChildren()
+
+    const restoreFocus = (): void => {
+      if (!previousFocusKey) return
+      const target = onboardingBody.querySelector<HTMLElement>(
+        `[data-checklist-focus="${CSS.escape(previousFocusKey)}"]`,
+      )
+      target?.focus()
+    }
 
     if (state.dismissed) {
       const collapsed = el('div', undefined, 'open-onboarding-collapsed')
@@ -413,12 +426,13 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       )
       const showBtn = el('button', 'Show checklist', 'secondary-button open-onboarding-toggle') as HTMLButtonElement
       showBtn.type = 'button'
+      showBtn.dataset.checklistFocus = 'toggle'
       showBtn.addEventListener('click', () => {
         setOnboardingDismissed(false)
-        renderOnboardingChecklist()
       })
       collapsed.append(showBtn)
       onboardingBody.append(collapsed)
+      restoreFocus()
       return
     }
 
@@ -430,9 +444,9 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     )
     const hideBtn = el('button', 'Hide', 'secondary-button open-onboarding-toggle') as HTMLButtonElement
     hideBtn.type = 'button'
+    hideBtn.dataset.checklistFocus = 'toggle'
     hideBtn.addEventListener('click', () => {
       setOnboardingDismissed(true)
-      renderOnboardingChecklist()
     })
     head.append(headLeft, hideBtn)
 
@@ -452,8 +466,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       const li = el('li', undefined, `open-onboarding-item${completed ? ' is-done' : ''}`)
       const check = el('span', completed ? '✓' : '○', 'open-onboarding-check')
       check.setAttribute('aria-hidden', 'true')
+      const srState = el('span', completed ? 'Completed: ' : 'Not completed: ', 'vf-sr-only')
       const copy = el('div', undefined, 'open-onboarding-copy')
-      copy.append(el('strong', title), el('p', detail))
+      const titleEl = el('strong')
+      titleEl.append(srState, document.createTextNode(title))
+      copy.append(titleEl, el('p', detail))
       li.append(check, copy)
       if (actionEl) li.append(actionEl)
       return li
@@ -461,6 +478,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
 
     const statusAction = el('a', 'Status', 'secondary-button open-onboarding-action')
     statusAction.href = '/settings'
+    statusAction.dataset.checklistFocus = 'status'
     if (options.onNavigate) {
       const nav = options.onNavigate
       statusAction.addEventListener('click', (event) => {
@@ -472,12 +490,14 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
 
     const reviewAction = el('button', 'Focus PR form', 'secondary-button open-onboarding-action') as HTMLButtonElement
     reviewAction.type = 'button'
+    reviewAction.dataset.checklistFocus = 'focus-form'
     reviewAction.addEventListener('click', () => {
       input.focus()
     })
 
     const secAction = el('a', 'Open Secure', 'secondary-button open-onboarding-action')
     secAction.href = '/secure'
+    secAction.dataset.checklistFocus = 'open-secure'
     if (options.onNavigate) {
       const nav = options.onNavigate
       secAction.addEventListener('click', (event) => {
@@ -490,13 +510,13 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     const setupActions = el('div', undefined, 'open-onboarding-action-group')
     const copyCliBtn = el('button', 'Copy CLI', 'secondary-button open-onboarding-action') as HTMLButtonElement
     copyCliBtn.type = 'button'
+    copyCliBtn.dataset.checklistFocus = 'copy-cli'
     copyCliBtn.addEventListener('click', () => {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         void navigator.clipboard.writeText(INSTALL_COMMANDS.cliNpx).then(
           () => {
             if (mountController.signal.aborted) return
             markOnboardingMilestone('githubAppOrCliOpened')
-            renderOnboardingChecklist()
             showToast('Copied CLI review command', 'ok')
           },
           () => {
@@ -511,9 +531,9 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     ghAppBtn.href = GITHUB_APP_INSTALL_URL
     ghAppBtn.target = '_blank'
     ghAppBtn.rel = 'noopener noreferrer'
+    ghAppBtn.dataset.checklistFocus = 'github-app'
     ghAppBtn.addEventListener('click', () => {
       markOnboardingMilestone('githubAppOrCliOpened')
-      renderOnboardingChecklist()
     })
     setupActions.append(copyCliBtn, ghAppBtn)
 
@@ -526,7 +546,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       ),
       makeStep(
         state.reviewCompleted,
-        'Complete a citation-verified PR or diff review',
+        'Complete a PR or diff review job',
         'Checked automatically once a /v1/open/reviews job reaches status completed.',
         reviewAction,
       ),
@@ -545,6 +565,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     )
 
     onboardingBody.append(head, progressTrack, list)
+    restoreFocus()
   }
 
   function renderSessionKpis(): void {
@@ -826,6 +847,12 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     })()
   })
 
+  const unsubscribeOnboarding = subscribeOnboardingChanges(() => {
+    if (!mountController.signal.aborted) {
+      renderOnboardingChecklist()
+    }
+  })
+
   renderOnboardingChecklist()
   renderSessionKpis()
   renderTriageQueue()
@@ -836,7 +863,6 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
         if (mountController.signal.aborted) return
         if (state.kind === 'ok') {
           markOnboardingMilestone('edgeVerified')
-          renderOnboardingChecklist()
         }
       })
       .catch(() => {
@@ -845,6 +871,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   }
 
   return () => {
+    unsubscribeOnboarding()
     mountController.abort()
   }
 }

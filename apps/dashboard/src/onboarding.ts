@@ -36,6 +36,22 @@ const DEFAULT_STATE: OnboardingState = {
 
 let memoryFallbackState: OnboardingState = { ...DEFAULT_STATE }
 const authoritativeMemoryStorages = new WeakSet<StorageLike>()
+const onboardingListeners = new Set<(state: OnboardingState) => void>()
+
+export function subscribeOnboardingChanges(
+  listener: (state: OnboardingState) => void,
+): () => void {
+  onboardingListeners.add(listener)
+  return () => {
+    onboardingListeners.delete(listener)
+  }
+}
+
+function notifyOnboardingListeners(state: OnboardingState): void {
+  for (const listener of onboardingListeners) {
+    listener(state)
+  }
+}
 
 function defaultStorage(): StorageLike | undefined {
   try {
@@ -96,6 +112,7 @@ function saveOnboardingState(
       authoritativeMemoryStorages.add(storage)
     }
   }
+  notifyOnboardingListeners(next)
   return next
 }
 

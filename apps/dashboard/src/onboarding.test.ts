@@ -7,6 +7,7 @@ import {
   onboardingCompletionCount,
   resetOnboardingState,
   setOnboardingDismissed,
+  subscribeOnboardingChanges,
   type StorageLike,
 } from './onboarding'
 import type { SessionReviewEntry } from './session-reviews'
@@ -54,6 +55,17 @@ describe('onboarding verifiable checklist and session KPI metrics', () => {
       githubAppOrCliOpened: false,
       dismissed: false,
     })
+
+    // Subscribers are notified on milestone updates and stop after unsubscribe
+    let notified = 0
+    const unsub = subscribeOnboardingChanges(() => {
+      notified += 1
+    })
+    markOnboardingMilestone('githubAppOrCliOpened', freshStorage)
+    expect(notified).toBe(1)
+    unsub()
+    markOnboardingMilestone('securityOrSandboxRun', freshStorage)
+    expect(notified).toBe(1)
   })
 
   it('marks reviewCompleted automatically when a session review has status completed', () => {
