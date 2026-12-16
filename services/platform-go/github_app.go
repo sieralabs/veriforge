@@ -372,6 +372,14 @@ func parseRSAPrivateKeyPEM(data []byte) (*rsa.PrivateKey, error) {
 }
 
 func validateGitHubAppAPIBase(raw string) (string, error) {
+	return validateHTTPSOrLoopbackHTTPURL(raw)
+}
+
+func validatePublicBaseURL(raw string) (string, error) {
+	return validateHTTPSOrLoopbackHTTPURL(raw)
+}
+
+func validateHTTPSOrLoopbackHTTPURL(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if strings.ContainsAny(trimmed, "?#") {
 		return "", errors.New("URL must not contain query or fragment")
@@ -400,27 +408,6 @@ func validateGitHubAppAPIBase(raw string) (string, error) {
 		return "", errors.New("unsupported URL scheme")
 	}
 	u.Scheme = strings.ToLower(u.Scheme)
-	u.Path = strings.TrimRight(u.Path, "/")
-	return u.String(), nil
-}
-
-func validatePublicBaseURL(raw string) (string, error) {
-	trimmed := strings.TrimSpace(raw)
-	if strings.ContainsAny(trimmed, "?#") {
-		return "", errors.New("invalid public base URL")
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil {
-		return "", errors.New("malformed URL")
-	}
-	if u.User != nil || u.ForceQuery || u.RawQuery != "" || u.Fragment != "" || u.Host == "" || u.Hostname() == "" {
-		return "", errors.New("invalid public base URL")
-	}
-	scheme := strings.ToLower(u.Scheme)
-	if scheme != "https" && scheme != "http" {
-		return "", errors.New("unsupported URL scheme")
-	}
-	u.Scheme = scheme
 	u.Path = strings.TrimRight(u.Path, "/")
 	return u.String(), nil
 }
@@ -925,6 +912,17 @@ func (s *githubAppService) fetchPullDiff(ctx context.Context, token, owner, repo
 	return string(body), nil
 }
 
+func (s *githubAppService) configuredAppID() (int64, bool) {
+	if s.appID == "" {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(s.appID, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
 func (s *githubAppService) hasReviewComment(ctx context.Context, token, owner, repo string, prNumber int, marker string) (bool, error) {
 	for page := 1; page <= githubAppMaxCommentPages; page++ {
 		endpoint := fmt.Sprintf("%s/repos/%s/%s/issues/%d/comments?per_page=%d&page=%d",
@@ -956,12 +954,29 @@ func (s *githubAppService) hasReviewComment(ctx context.Context, token, owner, r
 
 		var comments []struct {
 			Body string `json:"body"`
+			User *struct {
+				Type string `json:"type"`
+			} `json:"user"`
+			PerformedViaGitHubApp *struct {
+				ID int64 `json:"id"`
+			} `json:"performed_via_github_app"`
 		}
 		if err := json.Unmarshal(body, &comments); err != nil {
 			return false, errors.New("failed to decode issue comments response")
 		}
+		wantAppID, hasAppID := s.configuredAppID()
 		for _, c := range comments {
-			if strings.Contains(c.Body, marker) {
+			if !strings.Contains(c.Body, marker) {
+				continue
+			}
+			if hasAppID {
+				// Require comments performed by this GitHub App so third parties cannot spoof the marker.
+				if c.PerformedViaGitHubApp != nil && c.PerformedViaGitHubApp.ID == wantAppID {
+					return true, nil
+				}
+				continue
+			}
+			if c.User != nil && strings.EqualFold(c.User.Type, "Bot") {
 				return true, nil
 			}
 		}
@@ -1051,15 +1066,9 @@ func formatGitHubAppComment(
 
 		for i := 0; i < shown; i++ {
 			f := result.Findings[i]
-			sev := strings.ToUpper(sanitizeGitHubInlineText(f.Severity))
-			if sev == "" {
-				sev = "INFO"
-			}
+			sev := normalizeGitHubFindingSeverity(f.Severity)
 			loc := formatFindingLocationForComment(f.File, f.Line)
-			title := truncateRunes(sanitizeGitHubInlineText(f.Title), githubAppMaxCommentTitleRunes)
-			if title == "" {
-				title = "Untitled finding"
-			}
+			title := formatGitHubFindingTitle(f.Title)
 			fmt.Fprintf(&b, "%d. **[%s]** %s — %s\n", i+1, sev, loc, title)
 			if ev := truncateRunes(sanitizeGitHubInlineText(f.Evidence), githubAppMaxCommentEvidenceRunes); ev != "" {
 				fmt.Fprintf(&b, "   - Evidence: `%s`\n", strings.ReplaceAll(ev, "`", "'"))
@@ -1094,6 +1103,70 @@ func formatGitHubAppComment(
 
 	b.WriteString(footer)
 	return capGitHubCommentBody(marker, b.String(), footer)
+}
+
+func normalizeGitHubFindingSeverity(raw string) string {
+	switch strings.ToLower(sanitizeGitHubInlineText(raw)) {
+	case "critical":
+		return "CRITICAL"
+	case "high":
+		return "HIGH"
+	case "medium":
+		return "MEDIUM"
+	case "low":
+		return "LOW"
+	case "info":
+		return "INFO"
+	default:
+		return "INFO"
+	}
+}
+
+func formatGitHubFindingTitle(raw string) string {
+	cleaned := sanitizeGitHubInlineText(raw)
+	if cleaned == "" {
+		return "Untitled finding"
+	}
+	return truncateEscapedMarkdownRunes(escapeGitHubMarkdownInline(cleaned), githubAppMaxCommentTitleRunes)
+}
+
+func escapeGitHubMarkdownInline(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i, r := range s {
+		if i == 0 && r == '-' {
+			b.WriteString(`\-`)
+			continue
+		}
+		switch r {
+		case '\\', '[', ']', '(', ')', '`', '*', '_', '#', '>', '<', '!', '~', '|':
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func truncateEscapedMarkdownRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	if utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	runes := []rune(s)
+	if maxRunes <= 3 {
+		return string(runes[:maxRunes])
+	}
+	cut := maxRunes - 3
+	trailingBackslashes := 0
+	for idx := cut - 1; idx >= 0 && runes[idx] == '\\'; idx-- {
+		trailingBackslashes++
+	}
+	if trailingBackslashes%2 == 1 {
+		cut--
+	}
+	return string(runes[:cut]) + "..."
 }
 
 func formatFindingLocationForComment(file string, line int) string {

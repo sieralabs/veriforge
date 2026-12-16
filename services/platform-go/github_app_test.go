@@ -292,10 +292,29 @@ func TestGitHubAppPrivateKeyParsingAndEnvConfig(t *testing.T) {
 			t.Fatalf("expected invalid API base %q to fail", raw)
 		}
 	}
-	for _, raw := range []string{"https://veriforge.sieralabs.com?", "https://:443", "https://veriforge.sieralabs.com#x"} {
+	for _, raw := range validBases {
+		if _, err := validatePublicBaseURL(raw); err != nil {
+			t.Fatalf("expected valid public base %q, got err=%v", raw, err)
+		}
+	}
+	invalidPublicBases := []string{
+		"http://veriforge.sieralabs.com",
+		"http://example.com",
+		"http://169.254.169.254",
+		"https://user:pass@veriforge.sieralabs.com",
+		"https://veriforge.sieralabs.com?",
+		"https://:443",
+		"https://veriforge.sieralabs.com#x",
+		"ftp://veriforge.sieralabs.com",
+	}
+	for _, raw := range invalidPublicBases {
 		if _, err := validatePublicBaseURL(raw); err == nil {
 			t.Fatalf("expected invalid public base %q to fail", raw)
 		}
+	}
+	t.Setenv("VERIFORGE_PUBLIC_BASE_URL", "http://public.example.com")
+	if cfg := githubAppConfigFromEnv(); cfg.PublicBaseURL != defaultGitHubAppPublicBaseURL {
+		t.Fatalf("expected non-loopback http public base URL to fall back to default, got %q", cfg.PublicBaseURL)
 	}
 }
 
@@ -604,9 +623,18 @@ index 1111111..2222222 100644
 				return
 			}
 			commentsMu.Lock()
-			resp := make([]map[string]string, 0, len(postedComments))
+			resp := make([]map[string]any, 0, len(postedComments))
 			for _, body := range postedComments {
-				resp = append(resp, map[string]string{"body": body})
+				resp = append(resp, map[string]any{
+					"body": body,
+					"user": map[string]any{
+						"type":  "Bot",
+						"login": "veriforge[bot]",
+					},
+					"performed_via_github_app": map[string]any{
+						"id": 321,
+					},
+				})
 			}
 			commentsMu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
@@ -742,6 +770,115 @@ index 1111111..2222222 100644
 	if tokenCount.Load() != 1 {
 		t.Fatalf("expected installation token to stay cached across redelivery, got %d mints", tokenCount.Load())
 	}
+}
+
+func TestGitHubAppCommentDedupeTrustsOnlyAppComments(t *testing.T) {
+	marker := githubAppReviewMarker("octo/repo", 77, "deadbeef")
+
+	t.Run("configured app ID ignores user and other-app comments with marker", func(t *testing.T) {
+		var commentsPayload string
+		ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet || r.URL.Path != "/repos/octo/repo/issues/77/comments" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, commentsPayload)
+		}))
+		defer ghAPI.Close()
+
+		svc := newGitHubAppService(nil, githubAppConfig{
+			AppID:   "321",
+			APIBase: ghAPI.URL,
+		})
+
+		// User comment, other app comment, and generic bot without matching performed_via_github_app must NOT suppress.
+		nonAppComments, _ := json.Marshal([]map[string]any{
+			{
+				"body": "spoofed by user " + marker,
+				"user": map[string]any{"type": "User", "login": "mallory"},
+			},
+			{
+				"body":                     "spoofed by other app " + marker,
+				"user":                     map[string]any{"type": "Bot", "login": "other[bot]"},
+				"performed_via_github_app": map[string]any{"id": 999},
+			},
+			{
+				"body": "spoofed by unattributed bot " + marker,
+				"user": map[string]any{"type": "Bot", "login": "generic[bot]"},
+			},
+		})
+		commentsPayload = string(nonAppComments)
+		exists, err := svc.hasReviewComment(context.Background(), "ghs_tok", "octo", "repo", 77, marker)
+		if err != nil {
+			t.Fatalf("unexpected error checking non-app comments: %v", err)
+		}
+		if exists {
+			t.Fatal("expected user/other-app comments with marker NOT to suppress review comment")
+		}
+
+		// Comment performed via THIS GitHub App (id=321) MUST suppress.
+		appComments, _ := json.Marshal([]map[string]any{
+			{
+				"body": "spoofed by user " + marker,
+				"user": map[string]any{"type": "User", "login": "mallory"},
+			},
+			{
+				"body":                     marker + "\n## Veriforge Review",
+				"user":                     map[string]any{"type": "Bot", "login": "veriforge[bot]"},
+				"performed_via_github_app": map[string]any{"id": 321},
+			},
+		})
+		commentsPayload = string(appComments)
+		exists, err = svc.hasReviewComment(context.Background(), "ghs_tok", "octo", "repo", 77, marker)
+		if err != nil {
+			t.Fatalf("unexpected error checking app comments: %v", err)
+		}
+		if !exists {
+			t.Fatal("expected comment performed via configured GitHub App with marker to suppress")
+		}
+	})
+
+	t.Run("missing app ID falls back to requiring Bot author type", func(t *testing.T) {
+		var commentsPayload string
+		ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, commentsPayload)
+		}))
+		defer ghAPI.Close()
+
+		svc := newGitHubAppService(nil, githubAppConfig{APIBase: ghAPI.URL})
+
+		userOnly, _ := json.Marshal([]map[string]any{
+			{
+				"body": marker,
+				"user": map[string]any{"type": "User", "login": "mallory"},
+			},
+		})
+		commentsPayload = string(userOnly)
+		exists, err := svc.hasReviewComment(context.Background(), "ghs_tok", "octo", "repo", 77, marker)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if exists {
+			t.Fatal("expected user comment NOT to suppress even when app ID is unset")
+		}
+
+		botComment, _ := json.Marshal([]map[string]any{
+			{
+				"body": marker,
+				"user": map[string]any{"type": "Bot", "login": "veriforge[bot]"},
+			},
+		})
+		commentsPayload = string(botComment)
+		exists, err = svc.hasReviewComment(context.Background(), "ghs_tok", "octo", "repo", 77, marker)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !exists {
+			t.Fatal("expected Bot comment to suppress when app ID is unavailable")
+		}
+	})
 }
 
 func TestGitHubAppTerminalFailureEmptyDiffAndBusySemaphore(t *testing.T) {
@@ -1027,6 +1164,55 @@ func TestGitHubAppCommentFormatting(t *testing.T) {
 		}
 		if !strings.HasPrefix(capped, marker) || !strings.HasSuffix(capped, hugeFooter) {
 			t.Fatalf("capped comment must preserve marker and footer")
+		}
+	})
+
+	t.Run("whitelists severity and escapes markdown injection in title", func(t *testing.T) {
+		body := formatGitHubAppComment(marker, req, "open-md-inject", ReviewResult{
+			JobID:       "open-md-inject",
+			Status:      StateCompleted,
+			ModelStatus: "reviewed",
+			Findings: []ReviewFinding{
+				{
+					Severity: "critical](https://evil.example) *injected*",
+					File:     "auth.go",
+					Line:     10,
+					Title:    "- [click me](https://evil.example) `code` *bold* _ital_ # heading > quote <img src=x> \\[bypass](https://evil.example) use-after-free",
+				},
+				{
+					Severity: "Critical",
+					File:     "db.go",
+					Line:     20,
+					Title:    strings.Repeat("[", 250),
+				},
+				{
+					Severity: "warn",
+					File:     "util.go",
+					Line:     30,
+					Title:    "low-level check",
+				},
+			},
+		}, openReviewInput{}, "https://veriforge.sieralabs.com")
+
+		if strings.Contains(body, "https://evil.example)") && !strings.Contains(body, `https://evil.example\)`) {
+			t.Fatalf("unescaped markdown link closing paren survived:\n%s", body)
+		}
+		if !strings.Contains(body, "1. **[INFO]** `auth.go:10` — ") {
+			t.Fatalf("expected injected severity to fall back to INFO, got:\n%s", body)
+		}
+		if !strings.Contains(body, "2. **[CRITICAL]** `db.go:20` — ") {
+			t.Fatalf("expected whitelisted Critical severity to render CRITICAL, got:\n%s", body)
+		}
+		if !strings.Contains(body, "3. **[INFO]** `util.go:30` — low-level check") {
+			t.Fatalf("expected unknown severity 'warn' -> INFO and internal hyphen preserved, got:\n%s", body)
+		}
+		expectedEscaped := `\- \[click me\]\(https://evil.example\) \` + "`code\\`" + ` \*bold\* \_ital\_ \# heading \> quote \<img src=x\> \\\[bypass\]\(https://evil.example\) use-after-free`
+		if !strings.Contains(body, expectedEscaped) {
+			t.Fatalf("expected readable escaped markdown title %q, got:\n%s", expectedEscaped, body)
+		}
+		// Truncated repeated '[' title must end with "..." without a dangling backslash.
+		if !strings.Contains(body, `\[...`) || strings.Contains(body, `\[`+`\...`) {
+			t.Fatalf("expected clean truncation without dangling backslash, got:\n%s", body)
 		}
 	})
 }
