@@ -607,6 +607,34 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(payload, {"error": "invalid review job"})
         self.assertEqual(provider_calls, [])
 
+    def test_analyze_accepts_and_validates_context_files_and_diff_context(self):
+        valid_body = json.dumps(
+            {
+                **VALID_JOB,
+                "context_files": [{"path": "src/tokens.css", "content": ":root { --bg: #050505; }\n"}],
+                "diff_context": "=== src/tokens.css ===\n-  --bg: #ffffff;\n",
+            }
+        ).encode()
+        status, payload = self.request(
+            "POST", "/v1/analyze", valid_body, {"Content-Length": str(len(valid_body))}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["status"], "completed")
+
+        invalid_payloads = [
+            {**VALID_JOB, "context_files": "not-a-list"},
+            {**VALID_JOB, "context_files": [{"path": "a.ts", "content": "x"}, {"path": "a.ts", "content": "y"}]},
+            {**VALID_JOB, "context_files": [{"path": "a.ts\n--- injected ---", "content": "x"}]},
+            {**VALID_JOB, "context_files": [{"path": "a.ts", "content": "x", "extra": 1}]},
+            {**VALID_JOB, "diff_context": 123},
+            {**VALID_JOB, "diff_context": "x" * 65_537},
+        ]
+        for bad in invalid_payloads:
+            body = json.dumps(bad).encode()
+            status, payload = self.request("POST", "/v1/analyze", body, {"Content-Length": str(len(body))})
+            self.assertEqual(status, 400)
+            self.assertEqual(payload, {"error": "invalid review job"})
+
     def test_absolute_form_target_is_not_routed_to_analysis(self):
         body = json.dumps(VALID_JOB).encode()
         with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
