@@ -476,7 +476,7 @@ func TestAdjudicationPipelineConfirmedIneligibleDoesNotFailAdjudication(t *testi
 		}
 	})
 
-	t.Run("stale head export block reason does not fail adjudication", func(t *testing.T) {
+	t.Run("stale head without diff hunk does not fail adjudication", func(t *testing.T) {
 		datasetDir := t.TempDir()
 		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
 		t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", "")
@@ -497,8 +497,11 @@ func TestAdjudicationPipelineConfirmedIneligibleDoesNotFailAdjudication(t *testi
 		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
 			t.Fatal(err)
 		}
-		if item.Status != missedStatusConfirmed || item.ProductionEntryID != "" || item.ProductionReason == "" {
+		if item.Status != missedStatusConfirmed || item.ProductionEntryID != "" || item.ProductionReason != "Posted on a different head without diff hunk evidence" {
 			t.Fatalf("unexpected stale head result: status=%q id=%q reason=%q", item.Status, item.ProductionEntryID, item.ProductionReason)
+		}
+		if item.ExportReason != "Posted on a different head" {
+			t.Fatalf("export_reason = %q, want %q", item.ExportReason, "Posted on a different head")
 		}
 		entries, _, err := bugbank.LoadProductionDir(prodDir)
 		if err != nil || len(entries) != 0 {
@@ -1124,4 +1127,486 @@ func TestAdjudicationPipelineTestSetupIsolatesAmbientProductionDir(t *testing.T)
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("expected 1 entry in isolated temp prod dir, got %d (err=%v)", len(entries), err)
 	}
+}
+
+func TestAdjudicationPipelineDifferentHeadWithDiffHunkPromotesCSSAndTS(t *testing.T) {
+	recordHeadSHA := "77615ec" + strings.Repeat("0", 33)
+	commentHeadSHA := "a11a862" + strings.Repeat("1", 33)
+
+	cases := []struct {
+		name      string
+		jobID     string
+		commentID int64
+		filePath  string
+		line      int
+		wantLang  string
+		body      string
+		diffHunk  string
+	}{
+		{
+			name:      "CSS different-head with diff_hunk promotes with comment commit_sha",
+			jobID:     "open-eeee11112222333344445555",
+			commentID: 9101,
+			filePath:  "apps/dashboard/src/styles/review.css",
+			line:      19,
+			wantLang:  "CSS",
+			body:      "Removing outline: none on :focus without a :focus-visible fallback removes keyboard focus visibility.",
+			diffHunk:  "@@ -18,4 +18,5 @@\n .review-btn:focus {\n+  outline: none;\n }",
+		},
+		{
+			name:      "TypeScript different-head with diff_hunk promotes with comment commit_sha",
+			jobID:     "open-eeee11112222333344446666",
+			commentID: 9102,
+			filePath:  "apps/dashboard/src/review.ts",
+			line:      44,
+			wantLang:  "TypeScript",
+			body:      "Missing abort check lets a stale fetch response overwrite newer review state after navigation.",
+			diffHunk:  "@@ -42,4 +42,6 @@\n async function loadReview(id: string) {\n+  const data = await fetchReview(id)\n+  state.review = data\n }",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			datasetDir := t.TempDir()
+			prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+			do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+			prNum := 92
+			record := missedExportTestRecord(tc.jobID, recordHeadSHA, tc.commentID)
+			record.PullRequest = &prNum
+			// Fixed-head recorded contents intentionally omit the commented file/line
+			// to verify different-head production promotion uses diff_hunk evidence
+			// rather than missedExportExcerpt against fixed-head contents.
+			record.Contents = []ReviewContentItem{{Path: "apps/dashboard/src/other.ts", Content: "export const ok = true;\n"}}
+			record.ComparatorComments = []openComparatorComment{{
+				ID:        tc.commentID,
+				Author:    codeRabbitAuthor,
+				Path:      tc.filePath,
+				Line:      tc.line,
+				Side:      "RIGHT",
+				Body:      tc.body,
+				DiffHunk:  tc.diffHunk,
+				CommitSHA: commentHeadSHA,
+				CreatedAt: time.Now().UTC(),
+			}}
+			if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, tc.jobID+".json"), record); err != nil {
+				t.Fatal(err)
+			}
+			revision := missedRecordingRevision(record)
+			itemID := fmt.Sprintf("coderabbit-%d", tc.commentID)
+
+			// Block-reason helpers must diverge cleanly: production allows, export stays strict.
+			if reason := missedProductionBlockReason(record, record.ComparatorComments[0], itemID); reason != "" {
+				t.Fatalf("missedProductionBlockReason = %q, want empty", reason)
+			}
+			if reason := missedExportBlockReason(record, record.ComparatorComments[0], itemID); reason != "Posted on a different head" {
+				t.Fatalf("missedExportBlockReason = %q, want %q", reason, "Posted on a different head")
+			}
+
+			// Queue display before confirmation keeps export_reason export-strict.
+			recQueue := do(http.MethodGet, "/v1/missed-findings/queue?job_id="+tc.jobID, "owner-token", openReviewTenant, "")
+			if recQueue.Code != http.StatusOK {
+				t.Fatalf("queue before confirm = %d: %s", recQueue.Code, recQueue.Body.String())
+			}
+			var q0 missedQueueResponse
+			if err := json.Unmarshal(recQueue.Body.Bytes(), &q0); err != nil {
+				t.Fatal(err)
+			}
+			if len(q0.Items) != 1 {
+				t.Fatalf("queue items = %d, want 1", len(q0.Items))
+			}
+			if q0.Items[0].SameHead {
+				t.Fatalf("expected same_head=false on different-head queue item")
+			}
+			if q0.Items[0].ExportEligible || q0.Items[0].ExportReason != "Posted on a different head" {
+				t.Fatalf("queue item export fields = eligible:%v reason:%q, want false / %q", q0.Items[0].ExportEligible, q0.Items[0].ExportReason, "Posted on a different head")
+			}
+			if q0.Items[0].ProductionReason != "" {
+				t.Fatalf("unconfirmed queue item production_reason = %q, want empty", q0.Items[0].ProductionReason)
+			}
+
+			// Confirm item -> promotes to production bug bank.
+			confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, tc.jobID, revision)
+			rec := do(http.MethodPost, "/v1/missed-findings/"+itemID+"/adjudicate", "owner-token", openReviewTenant, confirmBody)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("confirm = %d: %s", rec.Code, rec.Body.String())
+			}
+			var item missedItem
+			if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+				t.Fatal(err)
+			}
+			if item.Status != missedStatusConfirmed {
+				t.Fatalf("status = %q, want confirmed", item.Status)
+			}
+			if !testProductionIDPattern.MatchString(item.ProductionEntryID) || item.ProductionReason != "" {
+				t.Fatalf("different-head item did not promote cleanly: id=%q reason=%q", item.ProductionEntryID, item.ProductionReason)
+			}
+			if item.ExportEligible || item.ExportReason != "Posted on a different head" {
+				t.Fatalf("export fields after confirm = eligible:%v reason:%q, want false / %q", item.ExportEligible, item.ExportReason, "Posted on a different head")
+			}
+
+			// Verify persisted entry language and provenance commit_sha == comment head.
+			entries, skips, err := bugbank.LoadProductionDir(prodDir)
+			if err != nil {
+				t.Fatalf("LoadProductionDir failed: %v", err)
+			}
+			if len(skips) != 0 || len(entries) != 1 {
+				t.Fatalf("loaded=%d skips=%d, want 1 entry", len(entries), len(skips))
+			}
+			got := entries[0]
+			if got.ID != item.ProductionEntryID || got.Language != tc.wantLang {
+				t.Fatalf("entry id=%q lang=%q, want id=%q lang=%q", got.ID, got.Language, item.ProductionEntryID, tc.wantLang)
+			}
+			if got.Provenance == nil || got.Provenance.CommitSHA != commentHeadSHA {
+				t.Fatalf("provenance commit_sha = %#v, want comment head %q (not record head %q)", got.Provenance, commentHeadSHA, recordHeadSHA)
+			}
+			if got.Provenance.HeldOut {
+				t.Fatalf("promoted entry unexpectedly marked held_out=true")
+			}
+
+			// Re-confirming an already-promoted different-head item is idempotent.
+			recAgain := do(http.MethodPost, "/v1/missed-findings/"+itemID+"/adjudicate", "owner-token", openReviewTenant, confirmBody)
+			if recAgain.Code != http.StatusOK {
+				t.Fatalf("re-confirm = %d: %s", recAgain.Code, recAgain.Body.String())
+			}
+			var itemAgain missedItem
+			if err := json.Unmarshal(recAgain.Body.Bytes(), &itemAgain); err != nil {
+				t.Fatal(err)
+			}
+			if itemAgain.ProductionEntryID != item.ProductionEntryID || itemAgain.ProductionReason != "" {
+				t.Fatalf("re-confirm got id=%q reason=%q, want id=%q empty reason", itemAgain.ProductionEntryID, itemAgain.ProductionReason, item.ProductionEntryID)
+			}
+
+			// Eval export must still refuse different-head items without writing to eval store.
+			exportBody := fmt.Sprintf(`{"job_id":%q,"recording_revision":%q}`, tc.jobID, revision)
+			recExport := do(http.MethodPost, "/v1/missed-findings/"+itemID+"/export", "owner-token", openReviewTenant, exportBody)
+			if recExport.Code != http.StatusConflict {
+				t.Fatalf("eval export of different-head item = %d, want 409; body=%s", recExport.Code, recExport.Body.String())
+			}
+			if !strings.Contains(recExport.Body.String(), "different head") {
+				t.Fatalf("eval export error body = %s, want mention of different head", recExport.Body.String())
+			}
+			evalFiles, err := filepath.Glob(filepath.Join(datasetDir, "vb-*.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(evalFiles) != 0 {
+				t.Fatalf("eval export wrote unexpected entries: %v", evalFiles)
+			}
+		})
+	}
+}
+
+func TestAdjudicationPipelineDifferentHeadBlockedCases(t *testing.T) {
+	recordHeadSHA := "77615ec" + strings.Repeat("2", 33)
+	commentHeadSHA := "a11a862" + strings.Repeat("3", 33)
+	validDiffHunk := "@@ -10,3 +10,4 @@\n function run() {\n+  return unsafe()\n }"
+
+	t.Run("different-head without diff_hunk blocked in production", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			diffHunk string
+			jobID    string
+			id       int64
+		}{
+			{name: "empty diff_hunk", diffHunk: "", jobID: "open-ffff11112222333344440001", id: 9201},
+			{name: "whitespace diff_hunk", diffHunk: "  \n\t ", jobID: "open-ffff11112222333344440002", id: 9202},
+			{name: "non-diff placeholder text", diffHunk: "not a diff hunk", jobID: "open-ffff11112222333344440021", id: 9221},
+			{name: "header-only diff_hunk", diffHunk: "@@ -1,3 +1,3 @@", jobID: "open-ffff11112222333344440022", id: 9222},
+			{name: "deletion-only diff_hunk", diffHunk: "@@ -1,2 +1,0 @@\n-old line", jobID: "open-ffff11112222333344440023", id: 9223},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				datasetDir := t.TempDir()
+				prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+				do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+				record := missedExportTestRecord(tc.jobID, recordHeadSHA, tc.id)
+				record.ComparatorComments[0].Path = "src/app.ts"
+				record.ComparatorComments[0].CommitSHA = commentHeadSHA
+				record.ComparatorComments[0].DiffHunk = tc.diffHunk
+				if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, tc.jobID+".json"), record); err != nil {
+					t.Fatal(err)
+				}
+				itemID := fmt.Sprintf("coderabbit-%d", tc.id)
+				if reason := missedExportBlockReason(record, record.ComparatorComments[0], itemID); reason != "Posted on a different head" {
+					t.Fatalf("missedExportBlockReason = %q, want %q", reason, "Posted on a different head")
+				}
+				confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, tc.jobID, missedRecordingRevision(record))
+				rec := do(http.MethodPost, "/v1/missed-findings/"+itemID+"/adjudicate", "owner-token", openReviewTenant, confirmBody)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("confirm = %d: %s", rec.Code, rec.Body.String())
+				}
+				var item missedItem
+				if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+					t.Fatal(err)
+				}
+				if item.Status != missedStatusConfirmed || item.ProductionEntryID != "" {
+					t.Fatalf("expected confirmed with no promotion without diff_hunk, got status=%q id=%q", item.Status, item.ProductionEntryID)
+				}
+				if item.ProductionReason != "Posted on a different head without diff hunk evidence" {
+					t.Fatalf("production_reason = %q, want %q", item.ProductionReason, "Posted on a different head without diff hunk evidence")
+				}
+				entries, _, err := bugbank.LoadProductionDir(prodDir)
+				if err != nil || len(entries) != 0 {
+					t.Fatalf("expected 0 entries, got %d (err=%v)", len(entries), err)
+				}
+			})
+		}
+	})
+
+	t.Run("missing or whitespace-padded commit_sha blocked even with diff_hunk", func(t *testing.T) {
+		for _, tc := range []struct {
+			name       string
+			jobID      string
+			id         int64
+			recordSHA  string
+			commentSHA string
+		}{
+			{name: "empty comment sha", jobID: "open-ffff11112222333344440003", id: 9203, recordSHA: recordHeadSHA, commentSHA: ""},
+			{name: "whitespace comment sha", jobID: "open-ffff11112222333344440005", id: 9205, recordSHA: recordHeadSHA, commentSHA: "  \t "},
+			{name: "padded comment sha", jobID: "open-ffff11112222333344440006", id: 9206, recordSHA: recordHeadSHA, commentSHA: " " + recordHeadSHA},
+			{name: "empty record sha", jobID: "open-ffff11112222333344440007", id: 9207, recordSHA: "", commentSHA: commentHeadSHA},
+			{name: "malformed non-hex comment sha", jobID: "open-ffff11112222333344440024", id: 9224, recordSHA: recordHeadSHA, commentSHA: "not-a-valid-sha"},
+			{name: "short comment sha", jobID: "open-ffff11112222333344440025", id: 9225, recordSHA: recordHeadSHA, commentSHA: "abc123"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				datasetDir := t.TempDir()
+				prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+				do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+				record := missedExportTestRecord(tc.jobID, tc.recordSHA, tc.id)
+				record.ComparatorComments[0].Path = "src/app.ts"
+				record.ComparatorComments[0].CommitSHA = tc.commentSHA
+				record.ComparatorComments[0].DiffHunk = validDiffHunk
+				if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, tc.jobID+".json"), record); err != nil {
+					t.Fatal(err)
+				}
+				itemID := fmt.Sprintf("coderabbit-%d", tc.id)
+				confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, tc.jobID, missedRecordingRevision(record))
+				rec := do(http.MethodPost, "/v1/missed-findings/"+itemID+"/adjudicate", "owner-token", openReviewTenant, confirmBody)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("confirm = %d: %s", rec.Code, rec.Body.String())
+				}
+				var item missedItem
+				if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+					t.Fatal(err)
+				}
+				if item.Status != missedStatusConfirmed || item.ProductionEntryID != "" || item.ProductionReason != "Posted on a different head" {
+					t.Fatalf("got status=%q id=%q reason=%q, want confirmed / empty id / %q", item.Status, item.ProductionEntryID, item.ProductionReason, "Posted on a different head")
+				}
+				entries, _, err := bugbank.LoadProductionDir(prodDir)
+				if err != nil || len(entries) != 0 {
+					t.Fatalf("expected 0 entries, got %d (err=%v)", len(entries), err)
+				}
+			})
+		}
+	})
+
+	t.Run("held-out PRs 51-53 with different-head and diff_hunk remain forbidden", func(t *testing.T) {
+		for _, heldOutPR := range []int{51, 52, 53} {
+			t.Run(fmt.Sprintf("PR-%d", heldOutPR), func(t *testing.T) {
+				datasetDir := t.TempDir()
+				prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+				do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+				prVal := heldOutPR
+				jobID := fmt.Sprintf("open-ffff111122223333444400%d", heldOutPR)
+				commentID := int64(9200 + heldOutPR)
+				record := missedExportTestRecord(jobID, recordHeadSHA, commentID)
+				record.PullRequest = &prVal
+				record.ComparatorComments[0].Path = "src/app.ts"
+				record.ComparatorComments[0].CommitSHA = commentHeadSHA
+				record.ComparatorComments[0].DiffHunk = validDiffHunk
+				if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+					t.Fatal(err)
+				}
+				itemID := fmt.Sprintf("coderabbit-%d", commentID)
+				confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+				rec := do(http.MethodPost, "/v1/missed-findings/"+itemID+"/adjudicate", "owner-token", openReviewTenant, confirmBody)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("PR #%d confirm = %d: %s", heldOutPR, rec.Code, rec.Body.String())
+				}
+				var item missedItem
+				if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+					t.Fatal(err)
+				}
+				if item.Status != missedStatusConfirmed || item.ProductionEntryID != "" || !strings.Contains(strings.ToLower(item.ProductionReason), "held-out") {
+					t.Fatalf("PR #%d got status=%q id=%q reason=%q, want confirmed + forbidden held-out reason", heldOutPR, item.Status, item.ProductionEntryID, item.ProductionReason)
+				}
+				entries, _, err := bugbank.LoadProductionDir(prodDir)
+				if err != nil || len(entries) != 0 {
+					t.Fatalf("PR #%d expected 0 entries, got %d (err=%v)", heldOutPR, len(entries), err)
+				}
+			})
+		}
+	})
+
+	t.Run("unsupported production language blocked even on different-head with diff_hunk", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-ffff11112222333344440008"
+		record := missedExportTestRecord(jobID, recordHeadSHA, 9208)
+		record.ComparatorComments[0].Path = "NOTES.txt"
+		record.ComparatorComments[0].CommitSHA = commentHeadSHA
+		record.ComparatorComments[0].DiffHunk = validDiffHunk
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-9208/adjudicate", "owner-token", openReviewTenant, confirmBody)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("confirm = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.Status != missedStatusConfirmed || item.ProductionEntryID != "" || item.ProductionReason != "Unsupported file type for production bug bank" {
+			t.Fatalf("unsupported lang got status=%q id=%q reason=%q", item.Status, item.ProductionEntryID, item.ProductionReason)
+		}
+		entries, _, err := bugbank.LoadProductionDir(prodDir)
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("expected 0 entries, got %d (err=%v)", len(entries), err)
+		}
+	})
+
+	t.Run("incomplete chunk coverage still blocks different-head with diff_hunk", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-ffff11112222333344440004"
+		record := missedExportTestRecord(jobID, recordHeadSHA, 9204)
+		record.Coverage = &openReviewCoverage{Complete: false}
+		record.ComparatorComments[0].Path = "src/app.ts"
+		record.ComparatorComments[0].CommitSHA = commentHeadSHA
+		record.ComparatorComments[0].DiffHunk = validDiffHunk
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-9204/adjudicate", "owner-token", openReviewTenant, confirmBody)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("confirm = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.ProductionEntryID != "" || item.ProductionReason != "Chunk coverage was incomplete" {
+			t.Fatalf("incomplete coverage got id=%q reason=%q, want Chunk coverage was incomplete", item.ProductionEntryID, item.ProductionReason)
+		}
+		entries, _, err := bugbank.LoadProductionDir(prodDir)
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("expected 0 entries, got %d (err=%v)", len(entries), err)
+		}
+	})
+}
+
+func TestAdjudicationPipelineSameHeadBehaviorUnchanged(t *testing.T) {
+	headSHA := strings.Repeat("6", 40)
+
+	t.Run("same-head outside reviewed excerpt stays blocked even with diff_hunk", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-ffff11112222333344440010"
+		record := missedExportTestRecord(jobID, headSHA, 9301)
+		record.Contents = []ReviewContentItem{{Path: "src/app.ts", Content: "export const a = 1;\nexport const b = 2;\n"}}
+		record.ComparatorComments = []openComparatorComment{{
+			ID:        9301,
+			Author:    codeRabbitAuthor,
+			Path:      "src/app.ts",
+			Line:      99,
+			Side:      "RIGHT",
+			Body:      "Missing validation before parsing JSON payload from untrusted response.",
+			DiffHunk:  "@@ -95,4 +95,5 @@\n export function parse(raw: string) {\n+  return JSON.parse(raw)\n }",
+			CommitSHA: headSHA,
+			CreatedAt: time.Now().UTC(),
+		}}
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		if reason := missedProductionBlockReason(record, record.ComparatorComments[0], "coderabbit-9301"); reason != "Line was not in the reviewed excerpt" {
+			t.Fatalf("missedProductionBlockReason = %q, want %q", reason, "Line was not in the reviewed excerpt")
+		}
+		if reason := missedExportBlockReason(record, record.ComparatorComments[0], "coderabbit-9301"); reason != "Line was not in the reviewed excerpt" {
+			t.Fatalf("missedExportBlockReason = %q, want %q", reason, "Line was not in the reviewed excerpt")
+		}
+		confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-9301/adjudicate", "owner-token", openReviewTenant, confirmBody)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("confirm = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.ProductionEntryID != "" || item.ProductionReason != "Line was not in the reviewed excerpt" {
+			t.Fatalf("same-head out-of-excerpt got id=%q reason=%q, want Line was not in the reviewed excerpt", item.ProductionEntryID, item.ProductionReason)
+		}
+		entries, _, err := bugbank.LoadProductionDir(prodDir)
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("expected 0 entries, got %d (err=%v)", len(entries), err)
+		}
+	})
+
+	t.Run("same-head differing only in hex case still requires reviewed excerpt", func(t *testing.T) {
+		headLower := "abcdef1234567890abcdef1234567890abcdef12"
+		headUpper := strings.ToUpper(headLower)
+		record := missedExportTestRecord("open-ffff11112222333344440012", headLower, 9303)
+		record.Contents = []ReviewContentItem{{Path: "src/app.ts", Content: "export const a = 1;\n"}}
+		record.ComparatorComments = []openComparatorComment{{
+			ID:        9303,
+			Author:    codeRabbitAuthor,
+			Path:      "src/app.ts",
+			Line:      99,
+			Side:      "RIGHT",
+			Body:      "Missing validation before parsing JSON payload from untrusted response.",
+			DiffHunk:  "@@ -95,4 +95,5 @@\n export function parse(raw: string) {\n+  return JSON.parse(raw)\n }",
+			CommitSHA: headUpper,
+			CreatedAt: time.Now().UTC(),
+		}}
+		if reason := missedProductionBlockReason(record, record.ComparatorComments[0], "coderabbit-9303"); reason != "Line was not in the reviewed excerpt" {
+			t.Fatalf("case-differing same-head production reason = %q, want %q", reason, "Line was not in the reviewed excerpt")
+		}
+		if reason := missedExportBlockReason(record, record.ComparatorComments[0], "coderabbit-9303"); reason != "Posted on a different head" {
+			t.Fatalf("case-differing same-head export reason = %q, want %q", reason, "Posted on a different head")
+		}
+	})
+
+	t.Run("same-head inside reviewed excerpt without diff_hunk still promotes", func(t *testing.T) {
+		datasetDir := t.TempDir()
+		prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+		do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+		jobID := "open-ffff11112222333344440011"
+		record := missedExportTestRecord(jobID, headSHA, 9302)
+		record.ComparatorComments[0].DiffHunk = ""
+		if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+			t.Fatal(err)
+		}
+		confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, missedRecordingRevision(record))
+		rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-9302/adjudicate", "owner-token", openReviewTenant, confirmBody)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("confirm = %d: %s", rec.Code, rec.Body.String())
+		}
+		var item missedItem
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+			t.Fatal(err)
+		}
+		if !testProductionIDPattern.MatchString(item.ProductionEntryID) || item.ProductionReason != "" {
+			t.Fatalf("same-head valid item failed to promote: id=%q reason=%q", item.ProductionEntryID, item.ProductionReason)
+		}
+		if !item.ExportEligible || item.ExportReason != "" {
+			t.Fatalf("same-head valid item export fields = eligible:%v reason:%q, want true / empty", item.ExportEligible, item.ExportReason)
+		}
+		entries, _, err := bugbank.LoadProductionDir(prodDir)
+		if err != nil || len(entries) != 1 || entries[0].Provenance == nil || entries[0].Provenance.CommitSHA != headSHA {
+			t.Fatalf("expected 1 promoted entry with commit_sha=%q, got %+v (err=%v)", headSHA, entries, err)
+		}
+	})
 }
