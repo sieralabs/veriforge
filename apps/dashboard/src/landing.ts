@@ -122,19 +122,23 @@ export type DemoRequestValidationResult =
   | Readonly<{ ok: false; error: string }>
 
 export function buildDemoReviewRequest(rawDiff: string): DemoRequestValidationResult {
-  if (typeof rawDiff !== 'string' || !rawDiff.trim()) {
+  if (typeof rawDiff !== 'string') {
     return { ok: false, error: 'Enter a unified diff before running a live review.' }
   }
-  if (rawDiff.includes('\0')) {
+  const diff = rawDiff.startsWith('\uFEFF') ? rawDiff.slice(1) : rawDiff
+  if (!diff.trim()) {
+    return { ok: false, error: 'Enter a unified diff before running a live review.' }
+  }
+  if (diff.includes('\0')) {
     return { ok: false, error: 'Binary content (NUL bytes) cannot be submitted to the live demo.' }
   }
-  if (rawDiff.length > DEMO_MAX_DIFF_CHARS) {
+  if (diff.length > DEMO_MAX_DIFF_CHARS) {
     return {
       ok: false,
-      error: `Diff is too large for the embedded demo (${rawDiff.length.toLocaleString('en-US')} characters; client limit is ${DEMO_MAX_DIFF_CHARS.toLocaleString('en-US')}). Use /workspace or the CLI for diffs up to ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} characters.`,
+      error: `Diff is too large for the embedded demo (${diff.length.toLocaleString('en-US')} characters; client limit is ${DEMO_MAX_DIFF_CHARS.toLocaleString('en-US')}). Use /workspace or the CLI for diffs up to ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} characters.`,
     }
   }
-  return { ok: true, request: { diff: rawDiff, wait: false } }
+  return { ok: true, request: { diff, wait: false } }
 }
 
 export type DemoRateLimit = Readonly<{
@@ -267,7 +271,10 @@ function normalizeWarnings(raw: unknown): readonly string[] | undefined {
 
 export function normalizeDemoReviewPayload(payload: unknown): DemoReviewResult | null {
   if (!isPlainObject(payload)) return null
-  const jobId = optionalTrimmedString(payload.job_id)
+  const jobId =
+    typeof payload.job_id === 'string' && payload.job_id.trim().length > 0
+      ? payload.job_id
+      : undefined
   const statusRaw = optionalTrimmedString(payload.status)
   if (!jobId || !statusRaw || !VALID_STATUSES.has(statusRaw)) return null
 
@@ -307,10 +314,7 @@ export function mergeDemoReviewResults(
   const warnings = next.warnings?.length ? next.warnings : previous.warnings
   const coverage = next.coverage ?? previous.coverage
   const rateLimit = next.rate_limit ?? previous.rate_limit
-  const filesReviewed =
-    next.files_reviewed !== undefined && next.files_reviewed > 0
-      ? next.files_reviewed
-      : (previous.files_reviewed ?? next.files_reviewed)
+  const filesReviewed = next.files_reviewed ?? previous.files_reviewed
   const modelStatus = next.model_status ?? previous.model_status
   const model = next.model ?? previous.model
   return {
@@ -369,11 +373,29 @@ function demoHttpErrorMessage(
   return message
 }
 
-async function safeReadJson(response: Response): Promise<unknown> {
+function isValidDemoJobId(jobId: string): boolean {
+  if (!jobId || jobId === '.' || jobId === '..') return false
+  return !/[/\\\s]/.test(jobId)
+}
+
+async function readJsonWithAbort(response: Response, signal: AbortSignal): Promise<unknown> {
+  if (signal.aborted) {
+    throw new DOMException('Aborted', 'AbortError')
+  }
+  let onAbort: (() => void) | undefined
+  const abortPromise = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(new DOMException('Aborted', 'AbortError'))
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+  const jsonPromise = response.json()
+  // Avoid unhandled rejection if abort wins the race and response.json() rejects later.
+  jsonPromise.catch(() => undefined)
   try {
-    return await response.json()
-  } catch {
-    return undefined
+    return await Promise.race([jsonPromise, abortPromise])
+  } finally {
+    if (onAbort) {
+      signal.removeEventListener('abort', onAbort)
+    }
   }
 }
 
@@ -383,7 +405,7 @@ async function fetchWithTimeout(
   init: RequestInit,
   remainingMs: number,
   externalSignal?: AbortSignal,
-): Promise<{ response?: Response; timedOut?: boolean; aborted?: boolean }> {
+): Promise<{ response?: Response; payload?: unknown; timedOut?: boolean; aborted?: boolean }> {
   if (externalSignal?.aborted) return { aborted: true }
   if (remainingMs <= 0) return { timedOut: true }
 
@@ -400,7 +422,15 @@ async function fetchWithTimeout(
 
   try {
     const response = await fetchFn(input, { ...init, signal: controller.signal })
-    return { response }
+    let payload: unknown
+    try {
+      payload = await readJsonWithAbort(response, controller.signal)
+    } catch {
+      if (timedOut) return { timedOut: true }
+      if (externalSignal?.aborted) return { aborted: true }
+      payload = undefined
+    }
+    return { response, payload }
   } catch {
     if (timedOut) return { timedOut: true }
     if (externalSignal?.aborted) return { aborted: true }
@@ -466,7 +496,7 @@ export async function runDemoReview(
     throw new Error('Could not reach the review service. Check your connection and try again.')
   }
 
-  const submitPayload = await safeReadJson(submitResponse)
+  const submitPayload = submitOutcome.payload
   if (!submitResponse.ok) {
     throw new Error(
       demoHttpErrorMessage(
@@ -484,6 +514,9 @@ export async function runDemoReview(
   options.onProgress?.(current)
 
   while (!isTerminalOpenStatus(current.status)) {
+    if (!isValidDemoJobId(current.job_id)) {
+      throw new Error('The review service returned an invalid job ID for polling.')
+    }
     if (externalSignal?.aborted) {
       throw new Error('Review polling was cancelled.')
     }
@@ -529,7 +562,7 @@ export async function runDemoReview(
       )
     }
 
-    const pollPayload = await safeReadJson(pollResponse)
+    const pollPayload = pollOutcome.payload
     if (!pollResponse.ok) {
       throw new Error(
         demoHttpErrorMessage(
@@ -1296,6 +1329,13 @@ function buildFooter(): HTMLElement {
 let activePopstateHandler: (() => void) | undefined
 let activeMountController: AbortController | undefined
 
+export function truncateNotFoundPath(requestedPath: string, maxCodePoints = 160): string {
+  const codePoints = Array.from(requestedPath)
+  if (codePoints.length <= maxCodePoints) return requestedPath
+  const prefixLength = Math.max(0, maxCodePoints - 3)
+  return `${codePoints.slice(0, prefixLength).join('')}…`
+}
+
 export function mountLandingPage(root: HTMLElement, route: LandingRoute): void {
   installLandingStyle()
 
@@ -1321,7 +1361,7 @@ export function mountLandingPage(root: HTMLElement, route: LandingRoute): void {
     notFoundBanner.replaceChildren()
     notFoundBanner.hidden = !show
     if (!show) return
-    const displayPath = requestedPath.length > 160 ? `${requestedPath.slice(0, 157)}…` : requestedPath
+    const displayPath = truncateNotFoundPath(requestedPath)
     notFoundBanner.append(
       el('strong', 'Page not found'),
       document.createTextNode(

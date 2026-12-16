@@ -11,6 +11,7 @@ import {
   PRICING_FACTS,
   routeForPath,
   runDemoReview,
+  truncateNotFoundPath,
   type DemoReviewResult,
 } from './landing'
 
@@ -85,6 +86,19 @@ describe('buildDemoReviewRequest', () => {
     const diff = ' context line\n-old\n+new\n'
     const result = buildDemoReviewRequest(diff)
     expect(result).toEqual({ ok: true, request: { diff, wait: false } })
+  })
+
+  it('strips a single leading UTF-8 BOM and rejects BOM-only diffs', () => {
+    const diff = '--- a/file.ts\n+++ b/file.ts\n@@ -1 +1 @@\n-a\n+b\n'
+    expect(buildDemoReviewRequest(`\uFEFF${diff}`)).toEqual({
+      ok: true,
+      request: { diff, wait: false },
+    })
+    expect(buildDemoReviewRequest(`\uFEFF\uFEFF${diff}`)).toEqual({
+      ok: true,
+      request: { diff: `\uFEFF${diff}`, wait: false },
+    })
+    expect(buildDemoReviewRequest('\uFEFF')).toMatchObject({ ok: false })
   })
 
   it('rejects empty and whitespace-only input', () => {
@@ -301,6 +315,24 @@ describe('mergeDemoReviewResults and demoEmptyFindingsMessage', () => {
     expect(mergeDemoReviewResults(initial, polled).files_reviewed).toBe(0)
   })
 
+  it('accepts an explicit zero files_reviewed from a newer payload over an earlier positive count', () => {
+    const initial: DemoReviewResult = {
+      job_id: 'open-2b',
+      status: 'queued',
+      findings: [],
+      files_reviewed: 2,
+      truncated: false,
+    }
+    const polled: DemoReviewResult = {
+      job_id: 'open-2b',
+      status: 'completed',
+      findings: [],
+      files_reviewed: 0,
+      truncated: false,
+    }
+    expect(mergeDemoReviewResults(initial, polled).files_reviewed).toBe(0)
+  })
+
   it('distinguishes empty findings messages by model_status without claiming clean', () => {
     expect(demoEmptyFindingsMessage('skipped')).toContain('skipped')
     expect(demoEmptyFindingsMessage('failed')).toContain('failed')
@@ -501,5 +533,98 @@ describe('runDemoReview polling client', () => {
         { fetchFn: hangingFetch, timeoutMs: 25 },
       ),
     ).rejects.toThrow('timed out')
+  })
+
+  it('times out when response.json() hangs until abort on POST or poll GET', async () => {
+    const stalledPostFetch: typeof fetch = (_input, init) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('Aborted', 'AbortError'))
+            })
+          }),
+      } as unknown as Response)
+
+    await expect(
+      runDemoReview(
+        { diff: DEMO_SAMPLE_DIFF, wait: false },
+        { fetchFn: stalledPostFetch, timeoutMs: 25 },
+      ),
+    ).rejects.toThrow('timed out')
+
+    let callCount = 0
+    const stalledPollFetch: typeof fetch = (_input, init) => {
+      callCount += 1
+      if (callCount === 1) {
+        return Promise.resolve(
+          jsonResponse({ job_id: 'open-stalled', status: 'queued', findings: [], truncated: false }),
+        )
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('Aborted', 'AbortError'))
+            })
+          }),
+      } as unknown as Response)
+    }
+
+    await expect(
+      runDemoReview(
+        { diff: DEMO_SAMPLE_DIFF, wait: false },
+        { fetchFn: stalledPollFetch, pollIntervalMs: 5, timeoutMs: 30 },
+      ),
+    ).rejects.toThrow('timed out')
+  })
+
+  it('rejects dot-segment, slash, and whitespace job_id values before polling', async () => {
+    for (const badJobId of ['.', '..', 'open/1', '../etc', 'open 1', ' open-1', 'open\t1']) {
+      let calls = 0
+      const fetchFn: typeof fetch = async () => {
+        calls += 1
+        return jsonResponse({
+          job_id: badJobId,
+          status: 'queued',
+          findings: [],
+          truncated: false,
+        })
+      }
+
+      await expect(
+        runDemoReview(
+          { diff: DEMO_SAMPLE_DIFF, wait: false },
+          { fetchFn, sleepFn: async () => {} },
+        ),
+      ).rejects.toThrow('invalid job ID')
+      expect(calls).toBe(1)
+    }
+  })
+})
+
+describe('truncateNotFoundPath', () => {
+  it('truncates by Unicode code points without splitting surrogate pairs', () => {
+    const exactlyMaxCodePoints = `/${'🚀'.repeat(159)}`
+    expect(Array.from(exactlyMaxCodePoints).length).toBe(160)
+    expect(truncateNotFoundPath(exactlyMaxCodePoints)).toBe(exactlyMaxCodePoints)
+
+    const straddlingPair = `/${'a'.repeat(155)}🚀${'b'.repeat(10)}`
+    const truncatedStraddling = truncateNotFoundPath(straddlingPair)
+    expect(truncatedStraddling).toBe(`/${'a'.repeat(155)}🚀…`)
+    expect(Array.from(truncatedStraddling).length).toBe(158)
+    expect(() => encodeURIComponent(truncatedStraddling)).not.toThrow()
+
+    const boundaryPair = `/${'a'.repeat(156)}🚀${'b'.repeat(10)}`
+    const truncatedBoundary = truncateNotFoundPath(boundaryPair)
+    expect(truncatedBoundary).toBe(`/${'a'.repeat(156)}…`)
+    expect(Array.from(truncatedBoundary).length).toBe(158)
+    expect(() => encodeURIComponent(truncatedBoundary)).not.toThrow()
   })
 })
