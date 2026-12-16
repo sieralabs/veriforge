@@ -46,6 +46,7 @@ describe('public-chrome navigation and SaaS footer data', () => {
     expect(hrefs).toContain('/workspace')
     expect(hrefs).toContain('/missed-findings')
     expect(hrefs).toContain('/docs')
+    expect(hrefs).toContain('/docs#limitations')
     expect(hrefs).toContain('/pricing')
     expect(hrefs).toContain('/settings')
     expect(hrefs).toContain('/healthz')

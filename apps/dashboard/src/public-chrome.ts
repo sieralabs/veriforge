@@ -64,6 +64,7 @@ export const PUBLIC_FOOTER_COLUMNS: readonly FooterColumn[] = [
     links: [
       { label: 'SIERA Labs', href: SIERA_LABS_URL, external: true },
       { label: 'Settings & Capabilities', href: '/settings' },
+      { label: 'Honest Limitations', href: '/docs#limitations' },
       { label: 'Health Endpoint (/healthz)', href: '/healthz', direct: true },
     ],
   },

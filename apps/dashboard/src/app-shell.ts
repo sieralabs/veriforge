@@ -129,6 +129,7 @@ export function resolveActiveNavId(route: AppRoute): ShellNavId | undefined {
       return 'settings'
     case 'landing':
     case 'pricing':
+    case 'docs':
       return undefined
   }
 }
@@ -205,6 +206,13 @@ export function pageMetaForRoute(route: AppRoute): PageMeta {
         title: 'Pricing & Limits',
         subtitle: 'Transparent free open access, GitHub App limits, and self-hosting options.',
         documentTitle: 'Pricing & Limits — Veriforge',
+      }
+    case 'docs':
+      return {
+        eyebrow: 'Documentation',
+        title: 'Veriforge Documentation',
+        subtitle: 'Technical handbook covering review methodology, API reference, CLI/SDK/MCP, and honest limitations.',
+        documentTitle: 'Documentation — Veriforge',
       }
     case 'landing':
       return {
