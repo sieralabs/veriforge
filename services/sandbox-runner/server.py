@@ -293,7 +293,9 @@ def execute_sandbox_run(
     # Prefix with "./" so filenames starting with "-" cannot be parsed as CLI flags.
     script_arg = "./" + entrypoint
     if language == "python":
-        argv = [sys.executable, "-I", script_arg]
+        # Use -E -s instead of -I: ignore PYTHON* env vars and user site-packages
+        # while keeping the script directory on sys.path for sibling imports.
+        argv = [sys.executable, "-E", "-s", script_arg]
     else:
         argv = ["node", script_arg]
 

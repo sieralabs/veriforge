@@ -443,10 +443,12 @@ Response (`200 OK`):
   non-root UID `10002`, `mem_limit: 512m`, `cpus: 1.0`, `pids_limit: 128`.
 - **Subprocess hardening:** files are written into a fresh `/tmp` directory
   with `O_NOFOLLOW` containment checks and always removed after execution.
-  Execution uses fixed argv only (`[python, "-I", entrypoint]` or
-  `["node", entrypoint]`), `shell=False`, `stdin=DEVNULL`, and a minimal
+  Execution uses fixed argv only (`[python, "-E", "-s", "./" + entrypoint]` or
+  `["node", "./" + entrypoint]`), `shell=False`, `stdin=DEVNULL`, and a minimal
   environment allowlist (`PATH`, `HOME=/tmp`, `LANG`, `PYTHONDONTWRITEBYTECODE`,
-  `PYTHONNOUSERSITE`, `NODE_NO_WARNINGS`).
+  `PYTHONNOUSERSITE`, `NODE_NO_WARNINGS`); Python runs with `-E -s` (ignoring
+  `PYTHON*` environment variables and user site-packages while keeping the
+  script directory on `sys.path` so sibling module imports work).
 - **Time, output, and resource caps:** 10 s wall-clock timeout kills the entire
   process group (`SIGKILL`) and reports `timed_out: true, exit_code: null`;
   `stdout` and `stderr` are capped at 64 KiB each (draining excess output to

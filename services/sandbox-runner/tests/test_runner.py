@@ -98,6 +98,33 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertFalse(data["truncated"])
         self.assertIsInstance(data["duration_ms"], int)
 
+    def test_python_sibling_import_executes_successfully(self) -> None:
+        status, data = request_unix(
+            self.socket_path,
+            "POST",
+            "/v1/run",
+            {
+                "language": "python",
+                "entrypoint": "main.py",
+                "files": [
+                    {
+                        "path": "helper.py",
+                        "content": "def greet(name: str) -> str:\n    return f'hello {name}'\n",
+                    },
+                    {
+                        "path": "main.py",
+                        "content": "from helper import greet\nprint(greet('sibling'))\n",
+                    },
+                ],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["exit_code"], 0)
+        self.assertEqual(data["stdout"], "hello sibling\n")
+        self.assertEqual(data["stderr"], "")
+        self.assertFalse(data["timed_out"])
+        self.assertFalse(data["truncated"])
+
     def test_node_hello_world_executes_successfully(self) -> None:
         status, data = request_unix(
             self.socket_path,
