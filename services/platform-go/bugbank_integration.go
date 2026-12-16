@@ -75,7 +75,7 @@ func validateBugBankEntry(entry BugBankInjectedEntry) error {
 		return errors.New("bug_bank entry class is invalid")
 	}
 	switch entry.Language {
-	case "Go", "Rust", "TypeScript", "Python", "Gno", "Markdown":
+	case "Go", "Rust", "TypeScript", "Python", "Gno", "Markdown", "CSS":
 	default:
 		return errors.New("bug_bank entry language is invalid")
 	}

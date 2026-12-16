@@ -1199,6 +1199,15 @@ func TestLanguageFromPathMarkdownAndUnknown(t *testing.T) {
 		{path: "docs/configuration.md#chunk0-seg0-L1-50", wantLang: "Markdown", wantOK: true},
 		{path: "docs/configuration.markdown-dup2#chunk1-seg0-L10-80", wantLang: "Markdown", wantOK: true},
 		{path: "docs/#chunk-notes/setup.md", wantLang: "Markdown", wantOK: true},
+		{path: "styles/app.css", wantLang: "CSS", wantOK: true},
+		{path: "APP.CSS", wantLang: "CSS", wantOK: true},
+		{path: "styles/Theme.Css", wantLang: "CSS", wantOK: true},
+		{path: "styles/app.css#chunk0-seg0-L1-50", wantLang: "CSS", wantOK: true},
+		{path: "styles/app.css-dup2#chunk1-seg0-L10-80", wantLang: "CSS", wantOK: true},
+		{path: "styles/#chunk-tokens/app.css", wantLang: "CSS", wantOK: true},
+		{path: "styles/app.scss", wantLang: "", wantOK: false},
+		{path: "styles/app.less", wantLang: "", wantOK: false},
+		{path: "styles/app.css.bak", wantLang: "", wantOK: false},
 		{path: "docs/notes.txt", wantLang: "", wantOK: false},
 		{path: "docker-compose.staging.yml", wantLang: "", wantOK: false},
 		{path: "contracts/bug-bank-entry.schema.json", wantLang: "", wantOK: false},
@@ -1491,6 +1500,11 @@ func TestMergeEntriesRejectsMeasurementHeldOutAndMarkdownHeldOut(t *testing.T) {
 		{name: "markdown held-out flag", entry: makeBad("pb-md-bad-heldout", "Markdown", BankProduction, "", &Provenance{HeldOut: true})},
 		{name: "markdown pr 52 note", entry: makeBad("pb-md-bad-pr52", "Markdown", BankProduction, "", &Provenance{Note: "held-out from PR #52"})},
 		{name: "markdown measurement tag", entry: makeBad("pb-md-bad-meas", "Markdown", BankProduction, "", &Provenance{Tags: []string{"measurement"}})},
+		{name: "css measurement bank", entry: makeBad("pb-css-bad-meas-bank", "CSS", "measurement", "", nil)},
+		{name: "css held-out flag", entry: makeBad("pb-css-bad-heldout", "CSS", BankProduction, "", &Provenance{HeldOut: true})},
+		{name: "css pr 51", entry: makeBad("pb-css-bad-pr51", "CSS", BankProduction, "", &Provenance{PRNumber: &pr51})},
+		{name: "css pr 52 note", entry: makeBad("pb-css-bad-pr52", "CSS", BankProduction, "", &Provenance{Note: "held-out from PR #52"})},
+		{name: "css measurement tag", entry: makeBad("pb-css-bad-meas", "CSS", BankProduction, "", &Provenance{Tags: []string{"measurement"}})},
 	}
 
 	for _, tc := range cases {
@@ -1547,5 +1561,185 @@ func TestMergeEntriesOnDiskWinsOnIDCollision(t *testing.T) {
 	}
 	if res.Entries[0].ID != override.ID || res.Entries[0].Class != override.Class {
 		t.Fatalf("expected on-disk override class %q, got %+v", override.Class, res.Entries[0])
+	}
+}
+
+func TestCSSProductionEntryValidationAndRetrieval(t *testing.T) {
+	prNum := 92
+	cssEntry := Entry{
+		Version:      EntryVersion,
+		ID:           "pb-css-focus-outline-suppressed",
+		Bank:         BankProduction,
+		Language:     "CSS",
+		Class:        "css-focus-outline-suppressed",
+		Trigger:      "Selector sets outline: none on :focus without :focus-visible outline or box-shadow",
+		GuardMissing: "Keep visible :focus-visible outline, outline-offset, or box-shadow focus ring",
+		Example:      ".nav-link:focus, button:focus { outline: none; }",
+		Trap:         "Skip when :focus:not(:focus-visible) hides mouse rings while :focus-visible keeps outline",
+		Provenance: &Provenance{
+			Source:     "adjudicated-missed-finding-review",
+			Repository: "veriforgeai/veriforge",
+			PRNumber:   &prNum,
+			Note:       "CSS keyboard focus ring regression",
+			HeldOut:    false,
+		},
+	}
+	if err := cssEntry.Validate(); err != nil {
+		t.Fatalf("valid CSS entry failed Validate(): %v", err)
+	}
+	formatted := cssEntry.ToPromptHint().FormatCompressed()
+	if tokens := EstimateTokens(formatted); tokens > MaxEntryPromptTokens {
+		t.Fatalf("CSS entry tokens = %d > max %d", tokens, MaxEntryPromptTokens)
+	}
+	for _, secret := range []string{cssEntry.ID, cssEntry.Provenance.Source, cssEntry.Provenance.Repository, cssEntry.Provenance.Note} {
+		if strings.Contains(formatted, secret) {
+			t.Fatalf("provenance/id %q leaked into FormatCompressed(): %s", secret, formatted)
+		}
+		if strings.Contains(cssEntry.EmbeddingText(), secret) {
+			t.Fatalf("provenance/id %q leaked into EmbeddingText()", secret)
+		}
+	}
+
+	for _, badLang := range []string{"css", "Css", "SCSS"} {
+		bad := cssEntry
+		bad.Language = badLang
+		if err := bad.Validate(); err == nil {
+			t.Fatalf("Validate() succeeded for invalid CSS language casing %q, want error", badLang)
+		}
+	}
+
+	goEntry := Entry{
+		Version:      EntryVersion,
+		ID:           "pb-go-path-traversal",
+		Bank:         BankProduction,
+		Language:     "Go",
+		Class:        "path-traversal",
+		Trigger:      "filepath.Join with untrusted request path passed directly to os.ReadFile",
+		GuardMissing: "Verify filepath.Rel containment under base directory before os.ReadFile",
+		Example:      "data, err := os.ReadFile(filepath.Join(baseDir, reqPath))",
+		Trap:         "Skip when path is already validated against baseDir with filepath.Rel",
+	}
+
+	emb := NewHashedNGramEmbedder()
+	retriever := NewRetriever(emb, []Entry{cssEntry, goEntry}, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+	if retriever.EntryCount() != 2 {
+		t.Fatalf("EntryCount() = %d, want 2", retriever.EntryCount())
+	}
+
+	// 1. Realistic matching CSS diff clears DefaultMinSimilarity honestly.
+	matchingCSSDiff := `diff --git a/apps/dashboard/src/styles/theme.css b/apps/dashboard/src/styles/theme.css
+--- a/apps/dashboard/src/styles/theme.css
++++ b/apps/dashboard/src/styles/theme.css
+@@ -18,4 +18,9 @@
++.nav-link:focus,
++button:focus {
++  outline: none;
++  border-color: transparent;
++}
+`
+	for _, path := range []string{
+		"apps/dashboard/src/styles/theme.css",
+		"apps/dashboard/src/styles/theme.css#chunk0-seg0-L1-50",
+	} {
+		res := retriever.Retrieve([]QueryItem{{
+			Path:    path,
+			Content: matchingCSSDiff,
+			Kind:    ContentKindDiff,
+		}})
+		if len(res.Entries) != 1 || res.Entries[0].ID != cssEntry.ID {
+			t.Fatalf("Retrieve(%q) = %+v, want [%s]", path, res.Entries, cssEntry.ID)
+		}
+		if res.Entries[0].Language != "CSS" {
+			t.Fatalf("Retrieve(%q) language = %q, want CSS", path, res.Entries[0].Language)
+		}
+		if res.Entries[0].Similarity < DefaultMinSimilarity {
+			t.Fatalf("Retrieve(%q) similarity = %.4f < %.2f", path, res.Entries[0].Similarity, DefaultMinSimilarity)
+		}
+		t.Logf("CSS match (%s): similarity=%.4f", path, res.Entries[0].Similarity)
+	}
+
+	// 2. Language isolation: verbatim CSS text in a .go diff must NOT inject the CSS hint,
+	//    and Go text in a .css diff must NOT inject the Go hint.
+	goWithCSSDiff := `diff --git a/pkg/ui/styles.go b/pkg/ui/styles.go
+--- a/pkg/ui/styles.go
++++ b/pkg/ui/styles.go
+@@ -1,3 +1,5 @@
++const rawCSS = ".nav-link:focus, button:focus { outline: none; }"
+`
+	resGoWithCSS := retriever.Retrieve([]QueryItem{{
+		Path:    "pkg/ui/styles.go",
+		Content: goWithCSSDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resGoWithCSS.Entries) != 0 {
+		t.Fatalf("CSS hint leaked into Go diff: %+v", resGoWithCSS.Entries)
+	}
+
+	cssWithGoText := `diff --git a/apps/dashboard/src/styles/theme.css b/apps/dashboard/src/styles/theme.css
+--- a/apps/dashboard/src/styles/theme.css
++++ b/apps/dashboard/src/styles/theme.css
+@@ -1,3 +1,5 @@
++/* filepath.Join(baseDir, reqPath) os.ReadFile filepath.Rel */
+`
+	resCSSWithGo := retriever.Retrieve([]QueryItem{{
+		Path:    "apps/dashboard/src/styles/theme.css",
+		Content: cssWithGoText,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resCSSWithGo.Entries) != 0 {
+		t.Fatalf("Go hint leaked into CSS diff: %+v", resCSSWithGo.Entries)
+	}
+
+	// 3. Weak/unrelated CSS layout diff injects nothing.
+	unrelatedCSSDiff := `diff --git a/apps/dashboard/src/styles/layout.css b/apps/dashboard/src/styles/layout.css
+--- a/apps/dashboard/src/styles/layout.css
++++ b/apps/dashboard/src/styles/layout.css
+@@ -4,3 +4,11 @@
++.dashboard-grid {
++  display: grid;
++  grid-template-columns: repeat(3, 1fr);
++  gap: 1.5rem;
++  padding: 24px;
++  background-color: #0b0d12;
++  border-radius: 12px;
++}
+`
+	resUnrelated := retriever.Retrieve([]QueryItem{{
+		Path:    "apps/dashboard/src/styles/layout.css",
+		Content: unrelatedCSSDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resUnrelated.Entries) != 0 {
+		t.Fatalf("unrelated CSS diff unexpectedly injected entries: %+v", resUnrelated.Entries)
+	}
+	unrelatedChunks := SplitContentChunksWithKind(unrelatedCSSDiff, ContentKindDiff)
+	if len(unrelatedChunks) == 0 {
+		t.Fatal("expected at least 1 chunk for unrelated CSS diff")
+	}
+	if sim := CosineSimilarity(emb.Embed(unrelatedChunks[0]), emb.Embed(cssEntry.EmbeddingText())); sim >= DefaultMinSimilarity {
+		t.Fatalf("unrelated CSS diff raw similarity = %.4f >= %.2f", sim, DefaultMinSimilarity)
+	}
+
+	// 4. Unified diff that only deletes outline: none and adds unrelated spacing does not match deleted lines.
+	deletionOnlyCSSDiff := `diff --git a/apps/dashboard/src/styles/theme.css b/apps/dashboard/src/styles/theme.css
+--- a/apps/dashboard/src/styles/theme.css
++++ b/apps/dashboard/src/styles/theme.css
+@@ -18,6 +18,5 @@
+-.nav-link:focus,
+-button:focus {
+-  outline: none;
+-}
++.card-shell {
++  padding: 16px;
++  margin-bottom: 12px;
++}
+`
+	resDeletion := retriever.Retrieve([]QueryItem{{
+		Path:    "apps/dashboard/src/styles/theme.css",
+		Content: deletionOnlyCSSDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resDeletion.Entries) != 0 {
+		t.Fatalf("deletion-only CSS diff unexpectedly injected entries: %+v", resDeletion.Entries)
 	}
 }

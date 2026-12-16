@@ -1102,7 +1102,8 @@ func missedExportBlockReasonIndexed(record openReviewRecording, comment openComp
 // missedProductionBlockReason reports why a confirmed candidate cannot be
 // promoted into the production bug bank from this recording. It shares all
 // recording evidence checks with eval export while using
-// bugbank.LanguageFromPath (which also supports .mts/.cts TypeScript modules).
+// bugbank.LanguageFromPath (which also supports .mts/.cts TypeScript modules,
+// Markdown, and CSS).
 func missedProductionBlockReason(record openReviewRecording, comment openComparatorComment, itemID string) string {
 	return missedPromotionBlockReasonIndexed(record, comment, itemID, nil, bugbank.LanguageFromPath, "Unsupported file type for production bug bank")
 }
