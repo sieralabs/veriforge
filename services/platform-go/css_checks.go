@@ -52,9 +52,9 @@ var (
 	cssRGBColorRE      = regexp.MustCompile(`(?i)rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*(?:[,/]\s*([0-9.]+%?)\s*)?\)`)
 	cssFontSizePxRE    = regexp.MustCompile(`(?i)^([0-9]+(?:\.[0-9]+)?)(px|rem|em)$`)
 	cssClassTokenRE    = regexp.MustCompile(`\.[A-Za-z_-][A-Za-z0-9_-]*`)
-	cssOpenStateAttrRE = regexp.MustCompile(`(?i)\[(?:data-open|aria-expanded)=['"]?true['"]?\]`)
-	cssButtonSelRE     = regexp.MustCompile(`(?i)(^|[\s>+~,(])(button\b|\.[a-z0-9_-]*(?:btn|button)[a-z0-9_-]*)`)
-	cssInteractiveRE   = regexp.MustCompile(`(?i)(^|[\s>+~,(])(button|a|input|select|textarea|summary|\[role=['"]?button['"]?\]|\.[a-z0-9_-]*(?:btn|button|tab|link|toggle|trigger|chip|pill)[a-z0-9_-]*)`)
+	cssOpenStateAttrRE = regexp.MustCompile(`(?i)\[\s*(?:data-open|aria-expanded)\s*=\s*['"]?true['"]?\s*\]`)
+	cssButtonSelRE     = regexp.MustCompile(`(?i)((^|[\s>+~,(])button\b|\.[a-z0-9_-]*(?:btn|button)[a-z0-9_-]*)`)
+	cssInteractiveRE   = regexp.MustCompile(`(?i)((^|[\s>+~,(])(button|a|input|select|textarea|summary)\b|\[role\s*=\s*['"]?button['"]?\]|\.[a-z0-9_-]*(?:btn|button|tab|link|toggle|trigger|chip|pill)[a-z0-9_-]*)`)
 	cssLandmarkSelRE   = regexp.MustCompile(`(?i)(^|[\s>+~.,_-])(main|body|html|section|article|dialog|region|content|wrapper|container|root)($|[\s>+~.:,_-])`)
 	cssHiddenUsageRE   = regexp.MustCompile(`(?i)(\.hidden\s*=|setAttribute\(\s*['"]hidden['"]|\bhidden\b\s*(=|>))`)
 	cssMobileMenuRE    = regexp.MustCompile(`(?i)(mobile|drawer|nav|menu|sheet)`)
@@ -465,7 +465,11 @@ func parseCSSDecls(src string, start, end int, lineStarts []int) []cssDecl {
 		if colonIdx <= declStart || colonIdx >= declEnd {
 			continue
 		}
-		prop := strings.ToLower(strings.TrimSpace(src[declStart:colonIdx]))
+		rawProp := strings.TrimSpace(src[declStart:colonIdx])
+		prop := rawProp
+		if !strings.HasPrefix(rawProp, "--") {
+			prop = strings.ToLower(rawProp)
+		}
 		val := strings.TrimSpace(src[colonIdx+1 : declEnd])
 		if prop == "" || val == "" {
 			continue
@@ -949,6 +953,9 @@ func checkFocusVisibleShadowClobber(rules []cssRule, linesByFile map[string][]st
 // rule is present.
 func checkHiddenAttrDisplayOverride(rules, contextRules []cssRule, contents, contextFiles []ReviewContentItem, linesByFile map[string][]string) []ReviewFinding {
 	for _, r := range append(append([]cssRule(nil), rules...), contextRules...) {
+		if r.inMaxWidthMedia || r.mediaCond != "" {
+			continue
+		}
 		for _, sel := range splitSelectors(r.selector) {
 			low := strings.ToLower(strings.TrimSpace(sel))
 			if low == "[hidden]" || low == "*[hidden]" {
@@ -993,7 +1000,7 @@ func checkHiddenAttrDisplayOverride(rules, contextRules []cssRule, contents, con
 		}
 		dv := strings.ToLower(stripCSSImportant(disp.val))
 		switch dv {
-		case "flex", "inline-flex", "grid", "inline-grid", "block", "inline-block":
+		case "flex", "inline-flex", "grid", "inline-grid", "block", "inline-block", "inline":
 		default:
 			continue
 		}
@@ -1075,16 +1082,21 @@ func checkWCAGContrast(rulesByFile map[string][]cssRule, vars map[string]string,
 			if bgDecl, ok := r.lastBackgroundDecl(); ok {
 				if parsed, ok := parseColor(bgDecl.val, vars); ok {
 					if parsed.a < 0.999 {
-						if themeBGName != "" {
-							bg = compositeOver(parsed, themeBG)
-							bgDesc = formatHex(bg)
-							explicitBG = true
+						if themeBGName == "" {
+							continue
 						}
+						bg = compositeOver(parsed, themeBG)
+						bgDesc = formatHex(bg)
+						explicitBG = true
 					} else {
 						bg = parsed
 						bgDesc = formatHex(bg)
 						explicitBG = true
 					}
+				} else {
+					// Explicit background (e.g. gradient or image) cannot be evaluated
+					// as a flat color; do not fall back to theme surface and false-positive.
+					continue
 				}
 			}
 			if bgDesc == "" {
