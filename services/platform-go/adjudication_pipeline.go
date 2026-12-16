@@ -65,6 +65,11 @@ var productionComparativeContrastPattern = regexp.MustCompile(`\b(?:in|by)\s+con
 // checking whether a line is comment-only.
 var productionInlineBlockCommentPattern = regexp.MustCompile(`/\*.*?\*/`)
 
+// productionOutlineRemovalPattern matches CSS outline removal declarations
+// ("outline: none" or zero-width "outline: 0" / "outline: 0px" at a declaration
+// boundary) without matching nonzero widths such as "outline: 0.125rem solid".
+var productionOutlineRemovalPattern = regexp.MustCompile(`\boutline\s*:\s*(?:none\b|0(?:\s*(?:px|rem|em)?)?(?:\s*!important)?(?:\s*[;}]|$))`)
+
 // storedInstructionInjectionPattern matches a small, precise set of
 // instruction-injection phrases aimed at manipulating a future reviewer model.
 var storedInstructionInjectionPattern = regexp.MustCompile(
@@ -295,7 +300,16 @@ func buildProductionBankEntry(
 	}
 
 	classBody := cleanProductionClassBody(raw.Body)
-	classVal := inferProductionDefectClass(classBody, summary, detail, exampleCode)
+	classSummary := summary
+	if strings.TrimSpace(raw.Body) != "" {
+		stripped := removeMissedFences(stripMissedHTMLComments(raw.Body))
+		if cleaned := cleanProductionLine(missedSummary(stripped)); cleaned != "" {
+			classSummary = cleaned
+		} else if classBody != "" {
+			classSummary = ""
+		}
+	}
+	classVal := inferProductionDefectClass(classBody, classSummary, detail, exampleCode)
 	if classVal == "" || classVal == "other" {
 		classVal = truncateProductionWords(summary, 60)
 	}
@@ -444,14 +458,8 @@ func hasProductionURLSchemeEvidence(lowerText string) bool {
 		"https",
 		".scheme",
 		"protocol",
-		"allowlist",
-		"whitelist",
-		"bypass",
-		"unsafe",
-		"dangerous",
-		"arbitrary",
-		"disallowed",
-		"allowed",
+		"scheme-bypass",
+		"scheme bypass",
 	) {
 		return true
 	}
@@ -484,7 +492,7 @@ func inferProductionDefectClass(bodyText, summary, detail, diffCode string) stri
 		"focus visibility",
 		"without a :focus-visible",
 		"no visible focus",
-	) || (containsAnySubstring(combined, "outline: none", "outline:none", "outline: 0", "outline:0") &&
+	) || (productionOutlineRemovalPattern.MatchString(combined) &&
 		containsAnySubstring(combined, ":focus-visible", ":focus", "focus")) {
 		return "focus-indicator-removed"
 	}
@@ -814,6 +822,62 @@ func selectProductionAnchorIndex(lines []string, startLine, targetLine int) (anc
 	return findBack(len(lines)-1, hasProductionCodeToken), targetIdx
 }
 
+// hasMultilineProductionSecretContext checks whether anchorIdx is a value or
+// continuation line of a preceding sensitive assignment (for example a camelCase
+// or type-annotated assignment whose key and '=' sit on the previous line).
+func hasMultilineProductionSecretContext(lines []string, anchorIdx int) bool {
+	anchorTrim := strings.TrimSpace(lines[anchorIdx])
+	if anchorTrim == "" {
+		return false
+	}
+	const maxLookback = 4
+	start := anchorIdx - maxLookback
+	if start < 0 {
+		start = 0
+	}
+	// Walk backward across contiguous continuation lines up to the assignment header.
+	var chain []string
+	chain = append(chain, anchorTrim)
+	for j := anchorIdx - 1; j >= start; j-- {
+		prev := strings.TrimSpace(lines[j])
+		if prev == "" || isProductionCommentOnlyLine(prev) {
+			break
+		}
+		// Stop if previous line clearly terminated a separate statement.
+		if strings.HasSuffix(prev, ";") || strings.HasSuffix(prev, "}") || strings.HasSuffix(prev, "{") {
+			break
+		}
+		// Strip trailing line-continuation backslash and unwrap open grouping paren
+		// so joined "key = (" + "\"secret\"" evaluates as "key = \"secret\"".
+		prevClean := strings.TrimSpace(strings.TrimSuffix(prev, `\`))
+		prevClean = strings.TrimSpace(strings.TrimSuffix(prevClean, "("))
+		chain = append([]string{prevClean}, chain...)
+		joined := strings.Join(chain, " ")
+		if containsProductionSecretText(joined) {
+			return true
+		}
+		// Once we reach a line containing an assignment operator without another
+		// continuation opener above it, no need to keep walking past this statement.
+		if strings.ContainsAny(prev, "=:") {
+			break
+		}
+	}
+	return false
+}
+
+// isProductionBlockOpener reports whether trimmed is an enclosing block opener
+// (such as a CSS selector or JS/Go block header), accepting the bare CSS
+// universal selector "* {" while requiring alphanumeric tokens on other openers.
+func isProductionBlockOpener(trimmed string) bool {
+	if !strings.HasSuffix(trimmed, "{") {
+		return false
+	}
+	if hasProductionCodeToken(trimmed) {
+		return true
+	}
+	return collapseProductionWhitespace(trimmed) == "* {"
+}
+
 // extractProductionDiffCode reuses hasUsableDiffHunk and excerptFromDiffHunk to
 // extract the anchored new-side code line (plus nearest enclosing block opener
 // when it fits) for production bug-bank code-token enrichment. Returns the
@@ -829,6 +893,10 @@ func extractProductionDiffCode(diffHunk string, targetLine int, maxExampleRunes 
 	if len(lines) == 0 {
 		return nil, "", ""
 	}
+	// Screen multiline credentials and PEM private keys across the full hunk
+	// before selecting individual lines; maskMultilineCredentials preserves line
+	// counts and offsets identically.
+	maskedLines := strings.Split(maskMultilineCredentials(excerpt), "\n")
 
 	anchorIdx, targetIdx := selectProductionAnchorIndex(lines, startLine, targetLine)
 	if anchorIdx < 0 {
@@ -851,7 +919,7 @@ func extractProductionDiffCode(diffHunk string, targetLine int, maxExampleRunes 
 		if strings.Contains(trimmed, "}") {
 			break
 		}
-		if strings.HasSuffix(trimmed, "{") && hasProductionCodeToken(trimmed) {
+		if isProductionBlockOpener(trimmed) {
 			openerIdx = j
 			break
 		}
@@ -861,6 +929,9 @@ func extractProductionDiffCode(diffHunk string, targetLine int, maxExampleRunes 
 	// preceding comma-terminated selector lines) and rawLines in source order.
 	var nearestContext []string
 	var sourceOrderRaw []string
+	isMaskedLine := func(idx int) bool {
+		return idx >= 0 && idx < len(maskedLines) && maskedLines[idx] != lines[idx]
+	}
 	if openerIdx >= 0 {
 		var selectorIndices []int
 		for k := openerIdx - 1; k >= 0 && len(selectorIndices) < 3; k-- {
@@ -878,11 +949,11 @@ func extractProductionDiffCode(diffHunk string, targetLine int, maxExampleRunes 
 		}
 		openerClean := collapseProductionWhitespace(lines[openerIdx])
 		sourceOrderRaw = append(sourceOrderRaw, openerClean)
-		if !containsProductionSecretText(openerClean) {
+		if !isMaskedLine(openerIdx) && !containsProductionSecretText(openerClean) && !hasMultilineProductionSecretContext(lines, openerIdx) {
 			nearestContext = append(nearestContext, openerClean)
 			for _, idx := range selectorIndices {
 				sel := collapseProductionWhitespace(lines[idx])
-				if containsProductionSecretText(sel) {
+				if isMaskedLine(idx) || containsProductionSecretText(sel) || hasMultilineProductionSecretContext(lines, idx) {
 					break
 				}
 				nearestContext = append(nearestContext, sel)
@@ -913,7 +984,7 @@ func extractProductionDiffCode(diffHunk string, targetLine int, maxExampleRunes 
 		sourceOrderRaw = append(sourceOrderRaw, localWindow[0])
 	}
 
-	if containsProductionSecretText(anchorLine) {
+	if isMaskedLine(anchorIdx) || containsProductionSecretText(anchorLine) || hasMultilineProductionSecretContext(lines, anchorIdx) {
 		return sourceOrderRaw, "", ""
 	}
 

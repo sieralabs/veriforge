@@ -1970,6 +1970,24 @@ func TestAdjudicationPipelinePR92ClassInferenceAndPrecedence(t *testing.T) {
 				diffHunk:  "@@ -1,2 +1,3 @@\n function closeMenu() {\n+  menu.hidden = true\n }",
 				wantClass: "focus-loss-on-navigation",
 			},
+			{
+				name:      "nonzero outline width 0.125rem does not hijack contrast finding",
+				body:      "Increase contrast for focused card border.",
+				diffHunk:  "@@ -1,2 +1,3 @@\n :focus-visible {\n+  outline: 0.125rem solid currentColor;\n }",
+				wantClass: "insufficient-contrast",
+			},
+			{
+				name:      "zero outline width outline: 0; still classifies as focus-indicator-removed",
+				body:      "Button suppresses focus border.",
+				diffHunk:  "@@ -1,2 +1,3 @@\n :focus-visible {\n+  outline: 0;\n }",
+				wantClass: "focus-indicator-removed",
+			},
+			{
+				name:      "leading fenced sample does not leak into classification via summary",
+				body:      "```css\n/* restore the focus indicator */\n```\nUnchecked error returned when saving theme settings.",
+				diffHunk:  "@@ -1,2 +1,3 @@\n func save() {\n+  _ = writeTheme()\n }",
+				wantClass: "unchecked-error",
+			},
 		}
 		for i, tc := range precedenceCases {
 			t.Run(tc.name, func(t *testing.T) {
@@ -2122,6 +2140,12 @@ func TestAdjudicationPipelineSchemeBypassGuard(t *testing.T) {
 			path:      "services/api/files.go",
 			body:      "Path traversal override allows reading files inside the .hidden directory.",
 			wantClass: "path-traversal",
+		},
+		{
+			name:      "non-URL retry scheme with disallowed status codes classifies as unchecked-error",
+			path:      "services/api/client.go",
+			body:      "The retry scheme ignores an unchecked error for disallowed status codes.",
+			wantClass: "unchecked-error",
 		},
 	}
 
@@ -2384,6 +2408,24 @@ func TestAdjudicationPipelineDiffHunkEnrichmentCapsAndGuards(t *testing.T) {
 				hunk:   "@@ -5,2 +5,3 @@\n const headers = {\n+  \"x-api-key\": \"hardcoded-header-secret\",\n }",
 				secret: "hardcoded-header-secret",
 			},
+			{
+				name:   "multiline password assignment anchored to value line",
+				path:   "services/api/auth.py",
+				hunk:   "@@ -5,2 +5,3 @@\n password = (\n+    \"multiline-password-secret\"\n )",
+				secret: "multiline-password-secret",
+			},
+			{
+				name:   "multiline camelCase assignment anchored to value line",
+				path:   "apps/dashboard/src/auth.ts",
+				hunk:   "@@ -5,2 +5,3 @@\n const clientSecret =\n+  \"camel-multiline-secret\"\n ;",
+				secret: "camel-multiline-secret",
+			},
+			{
+				name:   "multiline PEM private key body line",
+				path:   "services/api/keys.go",
+				hunk:   "@@ -5,3 +5,4 @@\n const key = `-----BEGIN PRIVATE KEY-----\n+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw\n -----END PRIVATE KEY-----`",
+				secret: "MIIEvQIBADANBgkqhkiG9w0",
+			},
 		}
 		for i, sc := range secretCases {
 			t.Run(sc.name, func(t *testing.T) {
@@ -2436,6 +2478,18 @@ func TestAdjudicationPipelineDiffHunkEnrichmentCapsAndGuards(t *testing.T) {
 				path:     "apps/dashboard/src/client.ts",
 				hunk:     "@@ -10,2 +10,3 @@\n function defaults() {\n+  const cfg = { token: \"\", retry: true }\n }",
 				wantCode: "const cfg = { token: \"\", retry: true }",
+			},
+			{
+				name:     "multiline empty password literal preserved",
+				path:     "apps/dashboard/src/client.ts",
+				hunk:     "@@ -10,2 +10,3 @@\n const password =\n+  \"\" || readPassword()\n ;",
+				wantCode: "\"\" || readPassword()",
+			},
+			{
+				name:     "multiline non-sensitive assignment preserved",
+				path:     "apps/dashboard/src/banner.ts",
+				hunk:     "@@ -10,2 +10,3 @@\n const headingTitle =\n+  \"Welcome banner text\"\n ;",
+				wantCode: "\"Welcome banner text\"",
 			},
 		}
 		for i, bc := range benignCases {
@@ -2499,7 +2553,12 @@ func TestAdjudicationPipelineDiffHunkEnrichmentCapsAndGuards(t *testing.T) {
 				wantCode: "*/ :focus-visible { outline: none;",
 			},
 			{
-				name:     "universal selector with space preserved",
+				name:     "bare universal selector preserved as CSS context",
+				hunk:     "@@ -1,2 +1,3 @@\n * {\n+  outline: none;\n }",
+				wantCode: "* { outline: none;",
+			},
+			{
+				name:     "universal selector with combinator preserved",
 				hunk:     "@@ -1,2 +1,3 @@\n * > .btn {\n+  outline: none;\n }",
 				wantCode: "* > .btn { outline: none;",
 			},
