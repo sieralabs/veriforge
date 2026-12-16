@@ -1,6 +1,6 @@
 # @sieralabsveriforge/cli
 
-Terminal CLI for [Veriforge](https://github.com/sieralabs/veriforge) local
+Terminal CLI for [Veriforge](https://github.com/veriforgeai/veriforge) local
 reviews: review your uncommitted (or staged, committed, or branch-relative)
 changes from the command line, at parity with CodeRabbit CLI's local review
 workflow.
@@ -9,13 +9,20 @@ The CLI collects a unified diff in your repository, sends it to the Veriforge
 open review endpoint (no API key), waits for the result, prints the findings,
 and exits with a code your scripts and agents can act on.
 
-## Install (from this repository)
+## Install
 
-The package is not yet published to npm; until that publication is verified,
-install from a clone of this repository:
+Published on npm as `@sieralabsveriforge/cli` (verified installable):
 
 ```bash
-git clone https://github.com/sieralabs/veriforge.git
+npx @sieralabsveriforge/cli review
+# or install globally:
+npm install -g @sieralabsveriforge/cli
+```
+
+Or install from a clone of this repository:
+
+```bash
+git clone https://github.com/veriforgeai/veriforge.git
 cd veriforge
 npm ci
 npm run build
@@ -29,8 +36,6 @@ npm link --workspace cli   # or: ln -s "$PWD/cli/bin/veriforge.js" ~/.local/bin/
 veriforge --version
 ```
 
-`npm install -g @sieralabsveriforge/cli` is expected to work after the npm
-publish is verified, but do not rely on it yet.
 
 ## Usage
 

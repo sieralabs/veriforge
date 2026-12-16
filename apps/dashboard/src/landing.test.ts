@@ -359,7 +359,7 @@ describe('verified install commands and pricing facts', () => {
     expect(INSTALL_COMMANDS.apiSubmitCurl).toContain('https://veriforge.sieralabs.com/v1/open/reviews')
     expect(INSTALL_COMMANDS.apiSubmitCurl).toContain('"wait":false')
     expect(INSTALL_COMMANDS.apiPollCurl).toContain('/v1/open/reviews/{job_id}')
-    expect(GITHUB_REPO_URL).toBe('https://github.com/sieralabs/veriforge')
+    expect(GITHUB_REPO_URL).toBe('https://github.com/veriforgeai/veriforge')
   })
 
   it('exports honest open-access pricing and limit facts', () => {

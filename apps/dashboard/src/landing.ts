@@ -8,7 +8,7 @@ import {
   type OpenReviewStatus,
 } from './open-review'
 
-export const GITHUB_REPO_URL = 'https://github.com/sieralabs/veriforge'
+export const GITHUB_REPO_URL = 'https://github.com/veriforgeai/veriforge'
 export const DEMO_MAX_DIFF_CHARS = 500_000
 export const DEMO_POLL_INTERVAL_MS = 3_000
 export const DEMO_TIMEOUT_MS = 300_000
@@ -1383,7 +1383,7 @@ function buildFooter(): HTMLElement {
       `Veriforge open access: ${PRICING_FACTS.priceLabel}, no account or API key, ${PRICING_FACTS.reviewsPerHourPerIp} reviews/hour/IP default, up to ${PRICING_FACTS.maxFiles} files / ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} chars / ${PRICING_FACTS.maxChunks} chunks, with coverage and truncation reported.`,
     ),
   )
-  const gh = el('a', 'GitHub (sieralabs/veriforge)', 'vf-landing-inline-link')
+  const gh = el('a', 'GitHub (veriforgeai/veriforge)', 'vf-landing-inline-link')
   gh.href = GITHUB_REPO_URL
   gh.target = '_blank'
   gh.rel = 'noopener noreferrer'
