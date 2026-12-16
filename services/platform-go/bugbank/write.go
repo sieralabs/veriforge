@@ -273,7 +273,10 @@ func readRegularNoFollow(path string) ([]byte, error) {
 	return data, nil
 }
 
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
+
 func decodeValidatedProductionEntry(data []byte) (Entry, error) {
+	data = bytes.TrimPrefix(data, utf8BOM)
 	var entry Entry
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()

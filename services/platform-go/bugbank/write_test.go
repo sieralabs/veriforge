@@ -1,6 +1,7 @@
 package bugbank
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -193,6 +194,45 @@ func TestReadProductionEntryRejectsMismatchedID(t *testing.T) {
 	}
 	if _, err := ReadProductionEntry(prodDir, aliasID); err == nil {
 		t.Fatalf("ReadProductionEntry(%q) should fail on mismatched internal ID", aliasID)
+	}
+}
+
+func TestReadAndLoadProductionEntryWithUTF8BOM(t *testing.T) {
+	prodDir := filepath.Join(t.TempDir(), "production")
+	if err := os.MkdirAll(prodDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	entry := testOnlyGoPathTraversalEntry()
+	raw, err := json.MarshalIndent(entry, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withBOM := append([]byte{0xEF, 0xBB, 0xBF}, raw...)
+	withBOM = append(withBOM, '\n')
+
+	target := filepath.Join(prodDir, entry.ID+".json")
+	if err := os.WriteFile(target, withBOM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ReadProductionEntry(prodDir, entry.ID)
+	if err != nil {
+		t.Fatalf("ReadProductionEntry with UTF-8 BOM failed: %v", err)
+	}
+	if !reflect.DeepEqual(got, entry) {
+		t.Fatalf("ReadProductionEntry mismatch:\ngot:  %+v\nwant: %+v", got, entry)
+	}
+
+	loaded, skips, err := LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir with UTF-8 BOM failed: %v", err)
+	}
+	if len(skips) != 0 {
+		t.Fatalf("LoadProductionDir unexpected skips: %+v", skips)
+	}
+	if len(loaded) != 1 || !reflect.DeepEqual(loaded[0], entry) {
+		t.Fatalf("LoadProductionDir mismatch: got %+v, want [%+v]", loaded, entry)
 	}
 }
 

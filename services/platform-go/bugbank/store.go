@@ -1,8 +1,6 @@
 package bugbank
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -174,18 +172,5 @@ func readProductionEntryFile(path string) (Entry, error) {
 		return Entry{}, fmt.Errorf("file exceeds %d bytes", maxEntryFileBytes)
 	}
 
-	var entry Entry
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&entry); err != nil {
-		return Entry{}, fmt.Errorf("decode: %w", err)
-	}
-	var trailing any
-	if err := dec.Decode(&trailing); err != io.EOF {
-		return Entry{}, errors.New("unexpected trailing JSON data")
-	}
-	if err := entry.Validate(); err != nil {
-		return Entry{}, err
-	}
-	return entry, nil
+	return decodeValidatedProductionEntry(data)
 }
