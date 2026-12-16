@@ -1,3 +1,6 @@
+import { createBrandMark } from './brand-mark'
+import { mountHeroBackdrop } from './hero-scene-loader'
+import { observeReveals, prefersReducedMotion } from './motion'
 import {
   isTerminalOpenStatus,
   modelSummary,
@@ -7,6 +10,7 @@ import {
   type OpenReviewFinding,
   type OpenReviewStatus,
 } from './open-review'
+import { showToast } from './toast'
 
 export const GITHUB_REPO_URL = 'https://github.com/veriforgeai/veriforge'
 export const DEMO_MAX_DIFF_CHARS = 500_000
@@ -612,21 +616,17 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
-
-function scrollToSection(sectionId: string, smooth: boolean): void {
+function scrollToSection(sectionId: string, smooth: boolean, moveFocus = false): void {
   const target = document.getElementById(sectionId)
   if (!target) return
   target.scrollIntoView({
     block: 'start',
     behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto',
   })
+  if (moveFocus) {
+    if (!target.hasAttribute('tabindex')) target.tabIndex = -1
+    target.focus({ preventScroll: true })
+  }
 }
 
 function buildCopyButton(textToCopy: string, label: string): HTMLButtonElement {
@@ -641,9 +641,11 @@ function buildCopyButton(textToCopy: string, label: string): HTMLButtonElement {
         await navigator.clipboard.writeText(textToCopy)
         button.textContent = 'Copied'
         button.setAttribute('aria-label', `${label} (copied)`)
+        showToast('Copied to clipboard', 'ok')
       } catch {
         button.textContent = 'Copy manually'
         button.setAttribute('aria-label', `${label} (clipboard unavailable, copy manually)`)
+        showToast('Clipboard unavailable — copy manually', 'error')
       }
       if (resetTimer !== undefined) window.clearTimeout(resetTimer)
       resetTimer = window.setTimeout(() => {
@@ -655,13 +657,29 @@ function buildCopyButton(textToCopy: string, label: string): HTMLButtonElement {
   return button
 }
 
-function buildCommandBlock(command: string, label: string): HTMLElement {
+function buildCommandBlock(command: string, label: string, showPrompt = false): HTMLElement {
   const wrapper = el('div', undefined, 'vf-landing-code-wrap')
+  if (showPrompt) {
+    const prompt = el('span', '$', 'vf-landing-code-prompt')
+    prompt.setAttribute('aria-hidden', 'true')
+    wrapper.append(prompt)
+  }
   const pre = el('pre', undefined, 'vf-landing-code')
   const code = el('code', command)
   pre.append(code)
   wrapper.append(pre, buildCopyButton(command, label))
   return wrapper
+}
+
+function createSkeletonStack(): HTMLElement {
+  const stack = el('div', undefined, 'vf-skeleton-stack')
+  stack.setAttribute('aria-hidden', 'true')
+  stack.append(
+    el('div', undefined, 'vf-skeleton vf-skeleton-line is-medium'),
+    el('div', undefined, 'vf-skeleton vf-skeleton-line is-short'),
+    el('div', undefined, 'vf-skeleton vf-skeleton-card'),
+  )
+  return stack
 }
 
 function renderDemoFindings(result: DemoReviewResult): HTMLElement {
@@ -722,10 +740,9 @@ function renderDemoMeta(result: DemoReviewResult): HTMLElement {
 function renderDemoProgress(container: HTMLElement, result: DemoReviewResult): void {
   container.replaceChildren()
   const head = el('div', undefined, 'vf-landing-demo-status-row')
-  head.append(
-    el('h3', 'Review in progress', 'vf-landing-demo-heading'),
-    el('span', result.status, 'vf-landing-pill vf-landing-status-running'),
-  )
+  const statusPill = el('span', undefined, 'vf-landing-pill vf-landing-status-running')
+  statusPill.append(el('span', undefined, 'vf-dot vf-dot-live'), document.createTextNode(result.status))
+  head.append(el('h3', 'Review in progress', 'vf-landing-demo-heading'), statusPill)
   container.append(
     head,
     el(
@@ -734,6 +751,7 @@ function renderDemoProgress(container: HTMLElement, result: DemoReviewResult): v
       'vf-landing-muted',
     ),
     renderDemoMeta(result),
+    createSkeletonStack(),
   )
 }
 
@@ -806,123 +824,29 @@ function renderDemoError(container: HTMLElement, heading: string, message: strin
 }
 
 function installLandingStyle(): void {
-  if (document.getElementById('vf-landing-style')) return
-  const style = document.createElement('style')
-  style.id = 'vf-landing-style'
-  style.textContent = `
-.vf-landing-root{color:#0f172a;background:#f8fafc;min-height:100vh;display:flex;flex-direction:column}
-.vf-landing-root *{box-sizing:border-box}
-.vf-landing-root a:focus-visible,.vf-landing-root button:focus-visible,.vf-landing-root textarea:focus-visible{outline:2px solid #0d9488;outline-offset:2px}
-.vf-landing-container{width:100%;max-width:1120px;margin:0 auto;padding:0 24px}
-.vf-landing-header{border-bottom:1px solid #e2e8f0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20}
-.vf-landing-nav-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;flex-wrap:wrap}
-.vf-landing-brand{color:#0f172a;font-weight:800;font-size:1.02rem;letter-spacing:-.02em;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
-.vf-landing-brand-dot{width:10px;height:10px;border-radius:3px;background:#0d9488;display:inline-block}
-.vf-landing-nav{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
-.vf-landing-nav a{color:#475569;text-decoration:none;font-size:.88rem;font-weight:500;padding:6px 10px;border-radius:7px;transition:background-color 120ms ease,color 120ms ease}
-.vf-landing-nav a:hover{color:#0f172a;background:#f1f5f9}
-.vf-landing-nav a.vf-landing-nav-cta{background:#111827;color:#ffffff;font-weight:600;padding:7px 12px}
-.vf-landing-nav a.vf-landing-nav-cta:hover{background:#1f2937;color:#ffffff}
-.vf-landing-main{flex:1;padding-bottom:72px}
-.vf-landing-notfound{margin-top:24px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:14px 18px;color:#b45309;font-size:.92rem;line-height:1.5;overflow-wrap:anywhere}
-.vf-landing-notfound strong{display:block;margin-bottom:4px;color:#92400e}
-.vf-landing-hero{padding:64px 0 48px;background:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%)}
-.vf-landing-eyebrow{color:#0f766e;letter-spacing:.1em;font-size:.72rem;font-weight:800;text-transform:uppercase;margin:0 0 12px}
-.vf-landing-hero h1{font-size:clamp(2.2rem,5.4vw,3.6rem);line-height:1.06;letter-spacing:-.04em;color:#0f172a;margin:0 0 16px;max-width:820px}
-.vf-landing-lead{color:#475569;font-size:clamp(1.02rem,1.9vw,1.18rem);line-height:1.6;max-width:680px;margin:0 0 26px}
-.vf-landing-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:26px}
-.vf-landing-root .vf-landing-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:9px;padding:11px 18px;font-weight:600;font-size:.92rem;text-decoration:none;cursor:pointer;border:1px solid transparent;line-height:1.2}
-.vf-landing-root .vf-landing-btn-primary{background:#111827;color:#ffffff;border-color:#111827}
-.vf-landing-root .vf-landing-btn-primary:hover{background:#1f2937}
-.vf-landing-root .vf-landing-btn-secondary{background:#ffffff;color:#0f172a;border-color:#cbd5e1}
-.vf-landing-root .vf-landing-btn-secondary:hover{border-color:#0d9488;background:#f0fdfa}
-.vf-landing-root .vf-landing-btn:disabled{opacity:.55;cursor:not-allowed}
-.vf-landing-hero-install{max-width:560px}
-.vf-landing-hero-install-label{color:#64748b;font-size:.8rem;margin:0 0 8px}
-.vf-landing-section{padding:48px 0;border-top:1px solid #e2e8f0;scroll-margin-top:76px}
-.vf-landing-section-head{max-width:720px;margin-bottom:24px}
-.vf-landing-section-head h2{font-size:clamp(1.5rem,2.8vw,2rem);letter-spacing:-.03em;color:#0f172a;margin:0 0 8px}
-.vf-landing-section-head p{color:#475569;line-height:1.6;margin:0}
-.vf-landing-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.vf-landing-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.vf-landing-card{background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;min-width:0;box-shadow:0 1px 2px rgba(15,23,42,.04)}
-.vf-landing-card h3{font-size:1.02rem;color:#0f172a;margin:0 0 8px;line-height:1.35}
-.vf-landing-card p{color:#475569;font-size:.9rem;line-height:1.6;margin:0}
-.vf-landing-step-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:#f0fdfa;border:1px solid #99f6e4;color:#0f766e;font-weight:800;font-size:.82rem;margin-bottom:12px}
-.vf-landing-demo-card{background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
-.vf-landing-label{display:block;font-size:.85rem;font-weight:700;color:#334155;margin-bottom:8px}
-.vf-landing-textarea{width:100%;min-width:0;max-width:100%;min-height:240px;background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:14px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;resize:vertical}
-.vf-landing-demo-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
-.vf-landing-demo-btn-group{display:flex;gap:10px;flex-wrap:wrap}
-.vf-landing-demo-hint{color:#64748b;font-size:.8rem;margin:0}
-.vf-landing-demo-output{margin-top:20px;padding-top:20px;border-top:1px solid #e2e8f0}
-.vf-landing-demo-output:empty{display:none}
-.vf-landing-demo-status-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.vf-landing-demo-heading{font-size:1.06rem;color:#0f172a;margin:0}
-.vf-landing-demo-meta{color:#475569;font-size:.82rem;line-height:1.5;margin:0 0 12px;overflow-wrap:anywhere}
-.vf-landing-muted{color:#475569;font-size:.9rem;line-height:1.55;margin:0 0 10px}
-.vf-landing-coverage{color:#0f766e;font:.82rem/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0 0 14px;overflow-wrap:anywhere}
-.vf-landing-empty{color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin:0;font-size:.92rem;line-height:1.55}
-.vf-landing-callout{border-radius:10px;padding:12px 16px;margin:0 0 14px;font-size:.88rem;line-height:1.55}
-.vf-landing-callout p{margin:6px 0 0;overflow-wrap:anywhere}
-.vf-landing-callout-warn{background:#fffbeb;border:1px solid #fde68a;color:#b45309}
-.vf-landing-callout-error{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
-.vf-landing-demo-stale strong{display:block;margin-bottom:4px;color:#92400e}
-.vf-landing-demo-results-stale{border-left:2px solid #f59e0b;padding-left:14px}
-.vf-landing-finding-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.vf-landing-finding{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;min-width:0}
-.vf-landing-finding-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.vf-landing-finding-title{font-size:.96rem;color:#0f172a;margin:0;line-height:1.4;overflow-wrap:anywhere}
-.vf-landing-badge-row{display:flex;gap:6px;flex-wrap:wrap}
-.vf-landing-pill{display:inline-flex;align-items:center;border-radius:999px;padding:3px 9px;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border:1px solid transparent}
-.vf-landing-sev-critical,.vf-landing-sev-high,.vf-landing-status-failed{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
-.vf-landing-sev-medium,.vf-landing-status-running{color:#b45309;background:#fffbeb;border-color:#fde68a}
-.vf-landing-sev-low{color:#1d4ed8;background:#eff6ff;border-color:#bfdbfe}
-.vf-landing-sev-info{color:#334155;background:#f1f5f9;border-color:#e2e8f0}
-.vf-landing-pill-verified,.vf-landing-status-completed{color:#047857;background:#ecfdf5;border-color:#a7f3d0}
-.vf-landing-finding-loc{color:#0f766e;font:.78rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0 0 8px;overflow-wrap:anywhere}
-.vf-landing-finding-evidence{color:#334155;border-left:2px solid #99f6e4;padding-left:12px;margin:0;font-size:.88rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-.vf-landing-pricing-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
-.vf-landing-price-tag{font-size:2.6rem;font-weight:800;letter-spacing:-.04em;color:#0f766e;margin:4px 0 10px}
-.vf-landing-list{margin:12px 0 0;padding-left:18px;color:#334155;font-size:.9rem;line-height:1.7}
-.vf-landing-list li{margin-bottom:4px}
-.vf-landing-inline-link{color:#0f766e;text-decoration:underline;text-underline-offset:3px;font-weight:500}
-.vf-landing-inline-link:hover{color:#0d9488}
-.vf-landing-code-wrap{position:relative;display:flex;align-items:flex-start;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:11px 13px;min-width:0}
-.vf-landing-code{margin:0;flex:1;min-width:0;overflow-x:auto;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color:#0f172a;white-space:pre}
-.vf-landing-root .vf-landing-copy-btn{flex-shrink:0;background:#ffffff;border:1px solid #cbd5e1;color:#334155;border-radius:7px;padding:5px 10px;font-size:.75rem;font-weight:600;cursor:pointer}
-.vf-landing-root .vf-landing-copy-btn:hover{border-color:#0d9488;color:#0f766e}
-.vf-landing-docs-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.vf-landing-inline-code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:1px 6px;font:.82rem ui-monospace,SFMono-Regular,Menlo,monospace;color:#0f172a}
-.vf-landing-doc-note{color:#475569;font-size:.86rem;line-height:1.55;margin:10px 0 0}
-.vf-landing-doc-links{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px}
-.vf-landing-footer{border-top:1px solid #e2e8f0;background:#ffffff;padding:28px 0 40px;color:#64748b;font-size:.84rem;line-height:1.6}
-.vf-landing-footer-inner{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
-.vf-landing-footer p{margin:0;max-width:740px}
-@media(max-width:860px){
-  .vf-landing-grid-3,.vf-landing-grid-2,.vf-landing-pricing-wrap{grid-template-columns:minmax(0,1fr)}
+  // Landing styles are loaded statically via src/styles/landing.css in src/main.ts.
 }
-@media(max-width:640px){
-  .vf-landing-header{position:static}
-  .vf-landing-container{padding:0 16px}
-  .vf-landing-hero{padding:40px 0 36px}
-  .vf-landing-section{padding:36px 0;scroll-margin-top:16px}
-  .vf-landing-demo-card{padding:16px}
-  .vf-landing-actions,.vf-landing-demo-btn-group{width:100%}
-  .vf-landing-root .vf-landing-btn{width:100%}
-  .vf-landing-code-wrap{flex-direction:column;align-items:stretch}
-  .vf-landing-code{flex:none;width:100%}
-  .vf-landing-root .vf-landing-copy-btn{align-self:flex-end}
-}
-@media(prefers-reduced-motion:reduce){
-  .vf-landing-root,.vf-landing-root *{animation-duration:.01ms !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
-}
-`
-  document.head.appendChild(style)
+
+function createMenuIcon(open: boolean): SVGSVGElement {
+  const SVG_NS = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('viewBox', '0 0 20 20')
+  svg.setAttribute('width', '18')
+  svg.setAttribute('height', '18')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '1.75')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(SVG_NS, 'path')
+  path.setAttribute('d', open ? 'M5 5l10 10M15 5L5 15' : 'M3.5 5.5h13M3.5 10h13M3.5 14.5h13')
+  svg.append(path)
+  return svg
 }
 
 function buildNav(
   onInPageSection: (section: LandingSection | undefined, targetPath: string) => void,
+  mountSignal: AbortSignal,
   onNavigate?: (path: string) => void,
 ): HTMLElement {
   const header = el('header', undefined, 'vf-landing-header')
@@ -930,31 +854,76 @@ function buildNav(
 
   const brand = el('a', undefined, 'vf-landing-brand')
   brand.href = '/'
-  brand.append(el('span', undefined, 'vf-landing-brand-dot'), document.createTextNode('Veriforge'))
+  brand.append(createBrandMark(24), document.createTextNode('Veriforge'))
   brand.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
+    closeMobileMenu()
     onInPageSection(undefined, '/')
   })
 
   const nav = el('nav', undefined, 'vf-landing-nav')
   nav.setAttribute('aria-label', 'Primary')
 
-  const navItems: ReadonlyArray<{ label: string; href: string; section?: LandingSection; external?: boolean; cta?: boolean }> = [
-    { label: 'Triage & PRs', href: '/review' },
+  const navItems: ReadonlyArray<{ label: string; href: string; section?: LandingSection; external?: boolean }> = [
+    { label: 'Reviews', href: '/review' },
     { label: 'Workspace', href: '/workspace' },
-    { label: 'Secure', href: '/secure' },
-    { label: 'Bug Bank', href: '/missed-findings' },
+    { label: 'Security', href: '/secure' },
     { label: 'Pricing', href: '/pricing', section: 'pricing' },
     { label: 'Docs', href: '/docs', section: 'docs' },
-    { label: 'Settings', href: '/settings' },
     { label: 'GitHub', href: GITHUB_REPO_URL, external: true },
-    { label: 'Open App', href: '/review', cta: true },
   ]
 
-  for (const item of navItems) {
-    const link = el('a', item.label, item.cta ? 'vf-landing-nav-cta' : undefined)
-    link.href = item.href
+  const mobileMenu = el('nav', undefined, 'vf-landing-mobile-menu')
+  mobileMenu.id = 'vf-landing-mobile-nav'
+  mobileMenu.setAttribute('aria-label', 'Mobile navigation')
+
+  const menuBtn = el('button', undefined, 'vf-icon-button vf-landing-menu-btn') as HTMLButtonElement
+  menuBtn.type = 'button'
+  menuBtn.setAttribute('aria-label', 'Toggle navigation menu')
+  menuBtn.setAttribute('aria-controls', 'vf-landing-mobile-nav')
+  menuBtn.setAttribute('aria-expanded', 'false')
+  menuBtn.append(createMenuIcon(false))
+
+  let mobileMenuOpen = false
+  function setMobileMenu(open: boolean): void {
+    mobileMenuOpen = open
+    mobileMenu.classList.toggle('is-open', open)
+    menuBtn.setAttribute('aria-expanded', String(open))
+    menuBtn.replaceChildren(createMenuIcon(open))
+  }
+  function closeMobileMenu(): void {
+    if (mobileMenuOpen) setMobileMenu(false)
+  }
+
+  menuBtn.addEventListener('click', () => setMobileMenu(!mobileMenuOpen), { signal: mountSignal })
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const mobileQuery = window.matchMedia('(max-width: 767px)')
+    mobileQuery.addEventListener(
+      'change',
+      (event) => {
+        if (!event.matches && mobileMenuOpen) {
+          setMobileMenu(false)
+        }
+      },
+      { signal: mountSignal },
+    )
+  }
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && mobileMenuOpen) {
+        setMobileMenu(false)
+        menuBtn.focus()
+      }
+    },
+    { signal: mountSignal },
+  )
+
+  const attachNavHandler = (
+    link: HTMLAnchorElement,
+    item: { href: string; section?: LandingSection; external?: boolean },
+  ): void => {
     if (item.external) {
       link.target = '_blank'
       link.rel = 'noopener noreferrer'
@@ -963,6 +932,7 @@ function buildNav(
       link.addEventListener('click', (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
         event.preventDefault()
+        closeMobileMenu()
         onInPageSection(targetSection, item.href)
       })
     } else if (onNavigate) {
@@ -970,26 +940,59 @@ function buildNav(
       link.addEventListener('click', (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
         event.preventDefault()
+        closeMobileMenu()
         onNavigate(targetHref)
       })
     }
-    nav.append(link)
   }
 
-  container.append(brand, nav)
-  header.append(container)
+  for (const item of navItems) {
+    const link = el('a', item.label)
+    link.href = item.href
+    attachNavHandler(link, item)
+    nav.append(link)
+
+    const mobileLink = el('a', item.label)
+    mobileLink.href = item.href
+    attachNavHandler(mobileLink, item)
+    mobileMenu.append(mobileLink)
+  }
+
+  const actions = el('div', undefined, 'vf-landing-nav-actions')
+  const openAppCta = el('a', 'Open App', 'vf-landing-nav-cta')
+  openAppCta.href = '/review'
+  attachNavHandler(openAppCta, { href: '/review' })
+
+  const mobileCta = el('a', 'Open App', 'is-primary')
+  mobileCta.href = '/review'
+  attachNavHandler(mobileCta, { href: '/review' })
+  mobileMenu.append(mobileCta)
+
+  actions.append(openAppCta, menuBtn)
+  container.append(brand, nav, actions)
+  header.append(container, mobileMenu)
   return header
 }
 
-function buildHero(onNavigate?: (path: string) => void): HTMLElement {
+function buildHero(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
   const section = el('section', undefined, 'vf-landing-hero')
+  mountHeroBackdrop(section, { signal: mountSignal })
+
   const container = el('div', undefined, 'vf-landing-container')
-  container.append(
-    el('p', 'OPEN CODE REVIEW · SECURITY · SANDBOX', 'vf-landing-eyebrow'),
-    el('h1', 'Open code review for public PRs, diffs, and security audits.'),
+  const content = el('div', undefined, 'vf-hero-content')
+
+  const badge = el('div', undefined, 'vf-hero-badge')
+  badge.append(
+    el('span', undefined, 'vf-hero-badge-dot'),
+    document.createTextNode('OPEN CODE REVIEW · SECURITY · SANDBOX'),
+  )
+
+  content.append(
+    badge,
+    el('h1', 'Verified code review for PRs, diffs, and security.'),
     el(
       'p',
-      'Open code review for public pull requests and unified diffs — plus OSV dependency audits, runtime checks, and an isolated E2B coding sandbox. No account and no API key required.',
+      'Deterministic citation-verified reviews for public GitHub pull requests and unified diffs — paired with OSV.dev dependency checks, static runtime rules, and an isolated E2B coding sandbox. Zero account or API key required.',
       'vf-landing-lead',
     ),
   )
@@ -1022,11 +1025,25 @@ function buildHero(onNavigate?: (path: string) => void): HTMLElement {
 
   const installBox = el('div', undefined, 'vf-landing-hero-install')
   installBox.append(
-    el('p', 'Or review local git diffs from your terminal:', 'vf-landing-hero-install-label'),
-    buildCommandBlock(INSTALL_COMMANDS.cliNpx, 'Copy CLI review command'),
+    el('p', 'Or review local git diffs directly from your terminal:', 'vf-landing-hero-install-label'),
+    buildCommandBlock(INSTALL_COMMANDS.cliNpx, 'Copy CLI review command', true),
   )
 
-  container.append(actions, installBox)
+  const specs = el('div', undefined, 'vf-hero-specs')
+  const specItems: ReadonlyArray<{ value: string; label: string }> = [
+    { value: PRICING_FACTS.priceLabel, label: 'Free open access' },
+    { value: `${PRICING_FACTS.reviewsPerHourPerIp} / hr`, label: 'Default limit per IP' },
+    { value: `${PRICING_FACTS.maxFiles} files`, label: `Up to ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} chars` },
+    { value: 'OSV + E2B', label: 'Security & cloud sandbox' },
+  ]
+  for (const spec of specItems) {
+    const cell = el('div', undefined, 'vf-hero-spec')
+    cell.append(el('strong', spec.value), el('span', spec.label))
+    specs.append(cell)
+  }
+
+  content.append(actions, installBox, specs)
+  container.append(content)
   section.append(container)
   return section
 }
@@ -1035,6 +1052,7 @@ function buildHowItWorks(): HTMLElement {
   const section = el('section', undefined, 'vf-landing-section')
   const container = el('div', undefined, 'vf-landing-container')
   const head = el('div', undefined, 'vf-landing-section-head')
+  head.dataset.reveal = ''
   head.append(
     el('p', 'HOW IT WORKS', 'vf-landing-eyebrow'),
     el('h2', 'Three steps from diff to verified findings'),
@@ -1044,31 +1062,33 @@ function buildHowItWorks(): HTMLElement {
   const grid = el('div', undefined, 'vf-landing-grid-3')
   const steps = [
     {
-      num: '1',
+      num: '01',
       title: 'Paste a PR link or diff',
       body: 'Submit any public GitHub pull request URL at /review, paste a diff in /workspace, or call /v1/open/reviews with no account or API key.',
     },
     {
-      num: '2',
+      num: '02',
       title: 'Review runs, chunked if large',
       body: 'Inputs up to 50 files and 2,000,000 characters are prepared and split into chunks of at most 400,000 characters (up to 20 chunks).',
     },
     {
-      num: '3',
+      num: '03',
       title: 'Findings with verified citations and coverage',
       body: 'Every finding is checked against submitted code lines, and the response reports verified/dropped citations plus chunk and file coverage.',
     },
   ]
 
-  for (const step of steps) {
+  steps.forEach((step, idx) => {
     const card = el('article', undefined, 'vf-landing-card')
+    card.dataset.reveal = ''
+    card.style.setProperty('--stagger-index', String(idx))
     card.append(
       el('span', step.num, 'vf-landing-step-num'),
       el('h3', step.title),
       el('p', step.body),
     )
     grid.append(card)
-  }
+  })
 
   container.append(head, grid)
   section.append(container)
@@ -1079,6 +1099,7 @@ function buildDifferentiators(): HTMLElement {
   const section = el('section', undefined, 'vf-landing-section')
   const container = el('div', undefined, 'vf-landing-container')
   const head = el('div', undefined, 'vf-landing-section-head')
+  head.dataset.reveal = ''
   head.append(
     el('p', 'WHY VERIFORGE', 'vf-landing-eyebrow'),
     el('h2', 'Built to report what was verified — and what was not'),
@@ -1088,28 +1109,38 @@ function buildDifferentiators(): HTMLElement {
   const grid = el('div', undefined, 'vf-landing-grid-2')
   const items = [
     {
+      kicker: 'CITATION CHECK',
       title: 'Deterministic citation verification',
       body: 'Findings whose cited line does not match the submitted code are dropped before display, and both verified and dropped citation counts are reported in the coverage metadata.',
     },
     {
+      kicker: 'COVERAGE METADATA',
       title: 'Explicit coverage reporting',
       body: 'Each review reports chunks reviewed, files reviewed, any failed chunk indexes, and whether input was truncated. Incomplete coverage is stated plainly, never hidden.',
     },
     {
+      kicker: 'SCALE BOUNDS',
       title: 'Large-diff chunking',
       body: `Accepts up to ${PRICING_FACTS.maxFiles} files and ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} characters, splitting large inputs into chunks of at most ${PRICING_FACTS.maxChunkCharacters.toLocaleString('en-US')} characters and at most ${PRICING_FACTS.maxChunks} chunks.`,
     },
     {
+      kicker: 'HONEST BASELINE',
       title: 'Production missed-finding bank (2 seeded entries)',
       body: 'The production missed-finding bank is seeded with only 2 adjudicated entries — young, and growing through adjudication of real misses.',
     },
   ]
 
-  for (const item of items) {
+  items.forEach((item, idx) => {
     const card = el('article', undefined, 'vf-landing-card')
-    card.append(el('h3', item.title), el('p', item.body))
+    card.dataset.reveal = ''
+    card.style.setProperty('--stagger-index', String(idx))
+    card.append(
+      el('span', item.kicker, 'vf-card-kicker'),
+      el('h3', item.title),
+      el('p', item.body),
+    )
     grid.append(card)
-  }
+  })
 
   container.append(head, grid)
   section.append(container)
@@ -1121,6 +1152,7 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
   section.id = 'demo'
   const container = el('div', undefined, 'vf-landing-container')
   const head = el('div', undefined, 'vf-landing-section-head')
+  head.dataset.reveal = ''
   head.append(
     el('p', 'LIVE DEMO', 'vf-landing-eyebrow'),
     el('h2', 'Run a live diff review'),
@@ -1131,6 +1163,17 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
   )
 
   const card = el('div', undefined, 'vf-landing-demo-card')
+  card.dataset.reveal = ''
+
+  const chrome = el('div', undefined, 'vf-demo-chrome')
+  const chromeLeft = el('div', undefined, 'vf-demo-chrome-left')
+  const dots = el('div', undefined, 'vf-demo-chrome-dots')
+  dots.setAttribute('aria-hidden', 'true')
+  dots.append(el('span'), el('span'), el('span'))
+  chromeLeft.append(dots, el('span', 'internal/users/store.go · unified diff', 'vf-demo-chrome-file'))
+  chrome.append(chromeLeft, el('span', 'POST /v1/open/reviews', 'vf-demo-chrome-endpoint'))
+
+  const body = el('div', undefined, 'vf-demo-body')
   const form = el('form')
   const label = el('label', 'Unified diff input', 'vf-landing-label')
   const textareaId = 'vf-landing-demo-diff'
@@ -1230,13 +1273,13 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
     updateStaleNotice(false)
     output.replaceChildren()
     const statusHead = el('div', undefined, 'vf-landing-demo-status-row')
-    statusHead.append(
-      el('h3', 'Submitting diff', 'vf-landing-demo-heading'),
-      el('span', 'submitting', 'vf-landing-pill vf-landing-status-running'),
-    )
+    const submittingPill = el('span', undefined, 'vf-landing-pill vf-landing-status-running')
+    submittingPill.append(el('span', undefined, 'vf-dot vf-dot-live'), document.createTextNode('submitting'))
+    statusHead.append(el('h3', 'Submitting diff', 'vf-landing-demo-heading'), submittingPill)
     output.append(
       statusHead,
       el('p', 'Sending diff to /v1/open/reviews…', 'vf-landing-muted'),
+      createSkeletonStack(),
     )
 
     void (async () => {
@@ -1277,7 +1320,8 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
   })
 
   form.append(label, textarea, controls)
-  card.append(form, output)
+  body.append(form, output)
+  card.append(chrome, body)
   container.append(head, card)
   section.append(container)
   return section
@@ -1288,6 +1332,7 @@ function buildPricing(): HTMLElement {
   section.id = 'pricing'
   const container = el('div', undefined, 'vf-landing-container')
   const head = el('div', undefined, 'vf-landing-section-head')
+  head.dataset.reveal = ''
   head.append(
     el('p', 'PRICING', 'vf-landing-eyebrow'),
     el('h2', 'Free open access'),
@@ -1297,10 +1342,15 @@ function buildPricing(): HTMLElement {
   const wrap = el('div', undefined, 'vf-landing-pricing-wrap')
 
   const planCard = el('article', undefined, 'vf-landing-card')
+  planCard.dataset.reveal = ''
   planCard.append(
-    el('h3', 'Open Access'),
+    el('span', 'OPEN ACCESS', 'vf-card-kicker'),
+    el('h3', 'No account, no API key'),
     el('p', PRICING_FACTS.priceLabel, 'vf-landing-price-tag'),
-    el('p', `${PRICING_FACTS.accessModel}. Default limit is ${PRICING_FACTS.reviewsPerHourPerIp} open reviews per hour per IP.`),
+    el(
+      'p',
+      `${PRICING_FACTS.accessModel}. Default limit is ${PRICING_FACTS.reviewsPerHourPerIp} open reviews per hour per IP.`,
+    ),
   )
   const selfHostNote = el('p', 'Need your own limits or private repositories? ', 'vf-landing-doc-note')
   const selfHostLink = el('a', 'Self-host from the GitHub repository', 'vf-landing-inline-link')
@@ -1311,19 +1361,33 @@ function buildPricing(): HTMLElement {
   planCard.append(selfHostNote)
 
   const limitsCard = el('article', undefined, 'vf-landing-card')
-  limitsCard.append(el('h3', 'Current open-access limits'))
-  const list = el('ul', undefined, 'vf-landing-list')
-  const limitRows = [
-    `Default rate limit: ${PRICING_FACTS.reviewsPerHourPerIp} open reviews per hour per IP`,
-    `Up to ${PRICING_FACTS.maxFiles} files per review`,
-    `Up to ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} total characters per review`,
-    `Chunk size up to ${PRICING_FACTS.maxChunkCharacters.toLocaleString('en-US')} characters`,
-    `Up to ${PRICING_FACTS.maxChunks} chunks per review`,
-    'Coverage and truncation are reported explicitly on every response',
+  limitsCard.dataset.reveal = ''
+  limitsCard.style.setProperty('--stagger-index', '1')
+  limitsCard.append(el('span', 'REAL BOUNDS', 'vf-card-kicker'), el('h3', 'Current open-access limits'))
+
+  const tileGrid = el('div', undefined, 'vf-limits-grid')
+  const metricTiles: ReadonlyArray<{ target: number; suffix?: string; label: string }> = [
+    { target: PRICING_FACTS.reviewsPerHourPerIp, suffix: ' / hr', label: 'Reviews per IP (default)' },
+    { target: PRICING_FACTS.maxFiles, label: 'Max files per review' },
+    { target: PRICING_FACTS.maxCharacters, label: 'Max characters per review' },
+    { target: PRICING_FACTS.maxChunks, label: `Chunks (up to ${PRICING_FACTS.maxChunkCharacters.toLocaleString('en-US')} chars each)` },
   ]
-  for (const row of limitRows) {
-    list.append(el('li', row))
+  for (const item of metricTiles) {
+    const tile = el('div', undefined, 'vf-limit-tile')
+    const strong = el('strong', `${item.target.toLocaleString('en-US')}${item.suffix ?? ''}`)
+    strong.dataset.reveal = ''
+    strong.dataset.countTarget = String(item.target)
+    if (item.suffix) strong.dataset.countSuffix = item.suffix
+    tile.append(strong, el('span', item.label))
+    tileGrid.append(tile)
   }
+  limitsCard.append(tileGrid)
+
+  const list = el('ul', undefined, 'vf-landing-list')
+  list.append(
+    el('li', 'Coverage and truncation are reported explicitly on every response'),
+    el('li', 'GitHub App webhook: 20 reviews/hour/installation on public or installed repositories'),
+  )
   limitsCard.append(list)
 
   wrap.append(planCard, limitsCard)
@@ -1332,11 +1396,12 @@ function buildPricing(): HTMLElement {
   return section
 }
 
-function buildDocs(): HTMLElement {
+function buildDocs(onNavigate?: (path: string) => void): HTMLElement {
   const section = el('section', undefined, 'vf-landing-section')
   section.id = 'docs'
   const container = el('div', undefined, 'vf-landing-container')
   const head = el('div', undefined, 'vf-landing-section-head')
+  head.dataset.reveal = ''
   head.append(
     el('p', 'DOCS', 'vf-landing-eyebrow'),
     el('h2', 'CLI, SDK, MCP, and HTTP API'),
@@ -1346,6 +1411,7 @@ function buildDocs(): HTMLElement {
   const grid = el('div', undefined, 'vf-landing-grid-2')
 
   const cliCard = el('article', undefined, 'vf-landing-card vf-landing-docs-stack')
+  cliCard.dataset.reveal = ''
   const cliNote = el('p', undefined, 'vf-landing-doc-note')
   cliNote.append(
     document.createTextNode('Global install provides the '),
@@ -1353,20 +1419,26 @@ function buildDocs(): HTMLElement {
     document.createTextNode(' binary.'),
   )
   cliCard.append(
+    el('span', 'TERMINAL', 'vf-card-kicker'),
     el('h3', 'CLI'),
-    buildCommandBlock(INSTALL_COMMANDS.cliNpx, 'Copy npx CLI review command'),
-    buildCommandBlock(INSTALL_COMMANDS.cliGlobal, 'Copy global CLI install command'),
+    buildCommandBlock(INSTALL_COMMANDS.cliNpx, 'Copy npx CLI review command', true),
+    buildCommandBlock(INSTALL_COMMANDS.cliGlobal, 'Copy global CLI install command', true),
     cliNote,
   )
 
   const sdkCard = el('article', undefined, 'vf-landing-card vf-landing-docs-stack')
+  sdkCard.dataset.reveal = ''
+  sdkCard.style.setProperty('--stagger-index', '1')
   sdkCard.append(
+    el('span', 'NODE / TYPESCRIPT', 'vf-card-kicker'),
     el('h3', 'TypeScript SDK'),
-    buildCommandBlock(INSTALL_COMMANDS.sdk, 'Copy SDK install command'),
+    buildCommandBlock(INSTALL_COMMANDS.sdk, 'Copy SDK install command', true),
     el('p', 'Submit open pull request or unified diff reviews and poll results from Node or TypeScript.', 'vf-landing-doc-note'),
   )
 
   const mcpCard = el('article', undefined, 'vf-landing-card vf-landing-docs-stack')
+  mcpCard.dataset.reveal = ''
+  mcpCard.style.setProperty('--stagger-index', '2')
   const mcpNote = el('p', undefined, 'vf-landing-doc-note')
   mcpNote.append(
     document.createTextNode('Runs the stdio MCP server (binary name '),
@@ -1374,13 +1446,17 @@ function buildDocs(): HTMLElement {
     document.createTextNode(').'),
   )
   mcpCard.append(
+    el('span', 'AGENT PROTOCOL', 'vf-card-kicker'),
     el('h3', 'MCP server'),
-    buildCommandBlock(INSTALL_COMMANDS.mcpNpx, 'Copy MCP server command'),
+    buildCommandBlock(INSTALL_COMMANDS.mcpNpx, 'Copy MCP server command', true),
     mcpNote,
   )
 
   const apiCard = el('article', undefined, 'vf-landing-card vf-landing-docs-stack')
+  apiCard.dataset.reveal = ''
+  apiCard.style.setProperty('--stagger-index', '3')
   apiCard.append(
+    el('span', 'DIRECT HTTP', 'vf-card-kicker'),
     el('h3', 'Open HTTP API'),
     buildCommandBlock(INSTALL_COMMANDS.apiSubmitCurl, 'Copy curl submit command'),
     buildCommandBlock(INSTALL_COMMANDS.apiPollCurl, 'Copy curl poll command'),
@@ -1394,22 +1470,35 @@ function buildDocs(): HTMLElement {
   grid.append(cliCard, sdkCard, mcpCard, apiCard)
 
   const linksRow = el('div', undefined, 'vf-landing-doc-links')
+  const attachInternal = (a: HTMLAnchorElement, path: string): void => {
+    if (!onNavigate) return
+    a.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate(path)
+    })
+  }
   const reviewLink = el('a', 'Open PR review (/review)', 'vf-landing-inline-link')
   reviewLink.href = '/review'
+  attachInternal(reviewLink, '/review')
   const workspaceLink = el('a', 'Diff & code workspace (/workspace)', 'vf-landing-inline-link')
   workspaceLink.href = '/workspace'
+  attachInternal(workspaceLink, '/workspace')
+  const settingsLink = el('a', 'Settings & GitHub App (/settings)', 'vf-landing-inline-link')
+  settingsLink.href = '/settings'
+  attachInternal(settingsLink, '/settings')
   const repoLink = el('a', 'Source & self-hosting on GitHub', 'vf-landing-inline-link')
   repoLink.href = GITHUB_REPO_URL
   repoLink.target = '_blank'
   repoLink.rel = 'noopener noreferrer'
-  linksRow.append(reviewLink, workspaceLink, repoLink)
+  linksRow.append(reviewLink, workspaceLink, settingsLink, repoLink)
 
   container.append(head, grid, linksRow)
   section.append(container)
   return section
 }
 
-function buildFooter(): HTMLElement {
+function buildFooter(onNavigate?: (path: string) => void): HTMLElement {
   const footer = el('footer', undefined, 'vf-landing-footer')
   const container = el('div', undefined, 'vf-landing-container vf-landing-footer-inner')
   container.append(
@@ -1418,11 +1507,22 @@ function buildFooter(): HTMLElement {
       `Veriforge open access: ${PRICING_FACTS.priceLabel}, no account or API key, ${PRICING_FACTS.reviewsPerHourPerIp} reviews/hour/IP default, up to ${PRICING_FACTS.maxFiles} files / ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} chars / ${PRICING_FACTS.maxChunks} chunks, with coverage and truncation reported.`,
     ),
   )
+  const links = el('div', undefined, 'vf-landing-footer-links')
+  const settings = el('a', 'Settings & Status', 'vf-landing-inline-link')
+  settings.href = '/settings'
+  if (onNavigate) {
+    settings.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate('/settings')
+    })
+  }
   const gh = el('a', 'GitHub (veriforgeai/veriforge)', 'vf-landing-inline-link')
   gh.href = GITHUB_REPO_URL
   gh.target = '_blank'
   gh.rel = 'noopener noreferrer'
-  container.append(gh)
+  links.append(settings, gh)
+  container.append(links)
   footer.append(container)
   return footer
 }
@@ -1490,24 +1590,25 @@ export function mountLandingPage(
     }
     updateNotFoundBanner(false, targetPath)
     if (section) {
-      scrollToSection(section, true)
+      scrollToSection(section, true, true)
     } else {
       window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     }
   }
 
-  const header = buildNav(handleInPageSection, options.onNavigate)
+  const header = buildNav(handleInPageSection, mountSignal, options.onNavigate)
   main.append(
     notFoundContainer,
-    buildHero(options.onNavigate),
+    buildHero(mountSignal, options.onNavigate),
+    buildLiveDemo(mountSignal),
     buildHowItWorks(),
     buildDifferentiators(),
-    buildLiveDemo(mountSignal),
     buildPricing(),
-    buildDocs(),
+    buildDocs(options.onNavigate),
   )
-  wrapper.append(header, main, buildFooter())
+  wrapper.append(header, main, buildFooter(options.onNavigate))
   root.replaceChildren(wrapper)
+  observeReveals(wrapper, mountSignal)
 
   const applyLandingRouteUpdate = (nextRoute: LandingRoute): void => {
     updateNotFoundBanner(nextRoute.notFound, nextRoute.pathname)

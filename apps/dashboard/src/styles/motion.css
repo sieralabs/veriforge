@@ -1,0 +1,123 @@
+/* Scroll-triggered section & card reveals */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity var(--dur-reveal) var(--ease-out),
+    transform var(--dur-reveal) var(--ease-out);
+  transition-delay: calc(min(var(--stagger-index, 0), 6) * 55ms);
+  will-change: opacity, transform;
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  will-change: auto;
+}
+
+/* Skeleton shimmer */
+@keyframes vf-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.vf-skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--bg-elevated) 0%,
+    var(--bg-interactive) 45%,
+    var(--bg-elevated) 90%
+  );
+  background-size: 200% 100%;
+  animation: vf-shimmer 1.6s ease-in-out infinite;
+}
+
+.vf-skeleton-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.vf-skeleton-line {
+  height: 12px;
+  width: 100%;
+}
+
+.vf-skeleton-line.is-short {
+  width: 42%;
+}
+
+.vf-skeleton-line.is-medium {
+  width: 72%;
+}
+
+.vf-skeleton-card {
+  height: 76px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Live running status dot */
+@keyframes vf-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.84);
+  }
+}
+
+.vf-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.vf-dot-live {
+  animation: vf-pulse 1.8s ease-in-out infinite;
+}
+
+/* Toast entrance */
+@keyframes vf-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
+
+  .vf-skeleton,
+  .vf-dot-live {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
