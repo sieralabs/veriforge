@@ -1091,33 +1091,32 @@ export function mountWorkspacePage(
     tabBar.hidden = true
   }
 
-  // SecVibe-style Quick-Start Action Cards (100% wired to real Veriforge engines)
+  // Compact Quick-Start Action Cards on unified /workspace hub (100% wired to real Veriforge engines)
   const quickStartGrid = el('div', undefined, 'vf-quickstart-grid')
   quickStartGrid.setAttribute('aria-label', 'Quick start actions')
-  for (const card of QUICK_START_CARDS) {
-    const btn = el('button', undefined, 'vf-quickstart-card') as HTMLButtonElement
-    btn.type = 'button'
-    btn.dataset.quickStart = card.id
-    const top = el('div', undefined, 'vf-quickstart-top')
-    top.append(
-      el('span', card.title, 'vf-quickstart-title'),
-      el('span', card.badge, 'vf-quickstart-badge'),
-    )
-    btn.append(
-      top,
-      el('p', card.description, 'vf-quickstart-desc'),
-      el('span', `${card.actionLabel} →`, 'vf-quickstart-cta'),
-    )
-    btn.addEventListener('click', () => {
-      handleQuickStart(card.id)
-    })
-    quickStartGrid.append(btn)
+  if (focus === 'all') {
+    for (const card of QUICK_START_CARDS) {
+      const btn = el('button', undefined, 'vf-quickstart-card') as HTMLButtonElement
+      btn.type = 'button'
+      btn.dataset.quickStart = card.id
+      const top = el('div', undefined, 'vf-quickstart-top')
+      top.append(
+        el('span', card.title, 'vf-quickstart-title'),
+        el('span', card.badge, 'vf-quickstart-badge'),
+      )
+      btn.append(
+        top,
+        el('p', card.description, 'vf-quickstart-desc'),
+        el('span', `${card.actionLabel} →`, 'vf-quickstart-cta'),
+      )
+      btn.addEventListener('click', () => {
+        handleQuickStart(card.id)
+      })
+      quickStartGrid.append(btn)
+    }
+  } else {
+    quickStartGrid.hidden = true
   }
-  const navRow = el('div', undefined, 'workspace-nav')
-  const prLink = el('a', 'Review a public GitHub PR (/review)', 'open-entry-link workspace-nav-link')
-  prLink.href = '/review'
-  navRow.append(prLink)
-  header.append(navRow)
 
   const grid = el('div', undefined, 'workspace-grid')
 
@@ -1764,7 +1763,13 @@ export function mountWorkspacePage(
           renderWorkspaceView(currentView)
         }
       })
-      runningBox.append(statusNode, jobNode, stopButton)
+      const skeleton = el('div', undefined, 'vf-skeleton-stack')
+      skeleton.setAttribute('aria-hidden', 'true')
+      skeleton.append(
+        el('div', undefined, 'vf-skeleton vf-skeleton-line is-medium'),
+        el('div', undefined, 'vf-skeleton vf-skeleton-line is-short'),
+      )
+      runningBox.append(statusNode, jobNode, skeleton, stopButton)
       findingsPanel.append(runningBox)
     } else if (reviewState.kind === 'stopped') {
       const stoppedBox = el('div', undefined, 'workspace-running-box')
@@ -1844,8 +1849,6 @@ export function mountWorkspacePage(
     }
 
     const counts = countFindingsBySeverity(findings)
-    const knownTotal = WORKSPACE_SEVERITIES.reduce((sum, severity) => sum + counts[severity], 0)
-    const unknownCount = findings.length - knownTotal
     const presentSeverities = WORKSPACE_SEVERITIES.filter((severity) => counts[severity] > 0)
     if (activeFilter !== 'all' && !presentSeverities.includes(activeFilter)) {
       activeFilter = 'all'
@@ -1856,15 +1859,6 @@ export function mountWorkspacePage(
     ) {
       activeSourceFilter = 'all'
     }
-
-    const chipRow = el('div', undefined, 'workspace-severity-chips')
-    presentSeverities.forEach((severity) => {
-      chipRow.append(badge(`${counts[severity]} ${severity}`, `severity-${severity}`))
-    })
-    if (unknownCount > 0) {
-      chipRow.append(badge(`${unknownCount} unknown`, 'severity-unknown'))
-    }
-    findingsPanel.append(chipRow)
 
     const staleNotice = el(
       'p',
@@ -2264,83 +2258,5 @@ export function mountWorkspacePage(
 }
 
 function installWorkspaceStyle(): void {
-  if (document.querySelector('style[data-veriforge-workspace]')) return
-  const style = document.createElement('style')
-  style.dataset.veriforgeWorkspace = ''
-  style.textContent = [
-    '.workspace-page.shell{max-width:1360px}',
-    '.workspace-page [hidden]{display:none!important}',
-    '.workspace-page .workspace-header{max-width:860px}',
-    '.workspace-page .page-header h1{font-size:clamp(2.1rem,5.5vw,4.2rem);line-height:.96;letter-spacing:-.05em;margin:0 0 18px}',
-    '.workspace-page .workspace-header-copy{color:#93a4ba;font-size:1rem;line-height:1.6;max-width:740px;margin:0}',
-    '.workspace-page .workspace-nav{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}',
-    '.workspace-page .workspace-nav-link{margin-top:0;font-size:.9rem}',
-    '.workspace-page .workspace-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:24px}',
-    '.workspace-page .workspace-editor-panel,.workspace-page .workspace-findings-panel{margin-top:0;min-width:0;max-width:100%}',
-    '.workspace-page .workspace-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}',
-    '.workspace-page .workspace-mode-group{display:inline-flex;background:#0a0e17;border:1px solid #263449;border-radius:8px;padding:3px;gap:4px}',
-    '.workspace-page .workspace-mode-button{background:transparent;border:0;border-radius:6px;color:#93a4ba;cursor:pointer;font-size:.82rem;font-weight:700;padding:7px 12px}',
-    '.workspace-page .workspace-mode-button[aria-pressed="true"]{background:#1c2d42;color:#79d7c5}',
-    '.workspace-page .workspace-compact-button{margin:0;padding:7px 12px;font-size:.8rem}',
-    '.workspace-page .workspace-filename-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}',
-    '.workspace-page .workspace-field-label{color:#93a4ba;font-size:.78rem;font-weight:700}',
-    '.workspace-page .workspace-filename-input{flex:1 1 200px;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:.86rem ui-monospace,monospace;padding:9px 12px}',
-    '.workspace-page .workspace-filename-input:focus,.workspace-page .workspace-textarea:focus,.workspace-page .workspace-copy-textarea:focus{border-color:#79d7c5;outline:2px solid #173c3a}',
-    '.workspace-page .workspace-privacy-note{margin:0 0 12px}',
-    '.workspace-page .workspace-editor-wrap{display:flex;min-width:0;max-width:100%;height:460px;background:#0a0e17;border:1px solid #355272;border-radius:10px;overflow:hidden}',
-    '.workspace-page .workspace-editor-wrap:focus-within{border-color:#79d7c5;outline:2px solid #173c3a}',
-    '.workspace-page .workspace-gutter{flex-shrink:0;margin:0;padding:14px 10px 32px 8px;min-width:46px;max-width:72px;background:#0d1422;border-right:1px solid #223044;color:#62758f;font:13px/20px ui-monospace,SFMono-Regular,Menlo,monospace;text-align:right;user-select:none;overflow:hidden;white-space:pre;border-radius:0}',
-    '.workspace-page .workspace-textarea{flex:1 1 auto;min-width:0;width:100%;height:100%;margin:0;padding:14px 12px;background:transparent;border:0;color:#e8edf5;font:13px/20px ui-monospace,SFMono-Regular,Menlo,monospace;resize:none;overflow:auto;white-space:pre;tab-size:2}',
-    '.workspace-page .workspace-textarea:focus{outline:none}',
-    '.workspace-page .workspace-editor-meta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}',
-    '.workspace-page .workspace-inline-error{color:#ff9b9b;background:#482424;border:1px solid #7a3434;border-radius:8px;font-size:.84rem;line-height:1.45;margin:12px 0 0;padding:10px 12px;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}',
-    '.workspace-page .workspace-action-button{margin:0}',
-    '.workspace-page .workspace-action-button:disabled{cursor:wait;opacity:.55}',
-    '.workspace-page .workspace-panel-heading{font-size:1.35rem;margin:0}',
-    '.workspace-page .workspace-empty-lead{color:#d5dfec;font-size:.96rem;margin:12px 0 6px}',
-    '.workspace-page .workspace-error-copy{color:#ff9b9b;line-height:1.5;margin:12px 0 0;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-result-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}',
-    '.workspace-page .workspace-summary-meta{margin:8px 0 0;overflow-wrap:anywhere;line-height:1.5}',
-    '.workspace-page .open-coverage{color:#93a4ba;font-size:.82rem;margin:8px 0 0;overflow-wrap:anywhere}',
-    '.workspace-page .open-warnings{border:1px solid #5c4d25;border-radius:8px;color:#f6cd74;margin:14px 0;padding:10px 14px;overflow-wrap:anywhere}',
-    '.workspace-page .open-warnings p{margin:4px 0;font-size:.84rem}',
-    '.workspace-page .open-no-findings{color:#78e2b4;margin:16px 0 0}',
-    '.workspace-page .workspace-empty-nonreviewed{color:#f6cd74;margin:16px 0 0}',
-    '.workspace-page .workspace-severity-chips{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 10px}',
-    '.workspace-page .workspace-stale-notice{border:1px solid #5c4d25;background:#262012;border-radius:8px;color:#f6cd74;font-size:.82rem;line-height:1.45;margin:0 0 12px;padding:8px 12px}',
-    '.workspace-page .workspace-filter-bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}',
-    '.workspace-page .workspace-filter-button{background:#0a0e17;border:1px solid #2a3a50;border-radius:999px;color:#93a4ba;cursor:pointer;font-size:.76rem;font-weight:700;padding:6px 11px}',
-    '.workspace-page .workspace-filter-button[aria-pressed="true"]{background:#1c2d42;border-color:#79d7c5;color:#e8edf5}',
-    '.workspace-page .finding-list{grid-template-columns:minmax(0,1fr)}',
-    '.workspace-page .finding h3{min-width:0;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-finding{min-width:0;max-width:100%}',
-    '.workspace-page .badge.citation-verified{border:1px solid #2c5c4d;color:#78e2b4;background:#12362d}',
-    '.workspace-page .badge.severity-unknown{color:#b6c2d1;background:#273346}',
-    '.workspace-page .badge.source-review-core{color:#91b8ff;background:#182c50;border:1px solid #2b4a80}',
-    '.workspace-page .badge.source-dependency{color:#d8b8ff;background:#30214a;border:1px solid #4e3775}',
-    '.workspace-page .badge.source-runtime{color:#79d7c5;background:#12362d;border:1px solid #2c5c4d}',
-    '.workspace-page .workspace-running-box{border:1px solid #2a3a50;background:#0d1524;border-radius:10px;padding:12px 14px;margin:12px 0;min-width:0;max-width:100%}',
-    '.workspace-page .workspace-running-box p{margin:4px 0;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-security-status{border:1px solid #263449;background:#0d1524;border-radius:10px;padding:12px 14px;margin:12px 0;min-width:0;max-width:100%}',
-    '.workspace-page .workspace-security-status p{margin:4px 0;font-size:.82rem;line-height:1.45;color:#cbd6e4;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-security-status .workspace-security-status-failed{color:#f6cd74}',
-    '.workspace-page .workspace-security-notes{margin:6px 0 0;padding-left:18px;color:#93a4ba;font-size:.8rem;line-height:1.45;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-security-notes li{margin:2px 0}',
-    '.workspace-page .workspace-security-status .workspace-security-disclaimer{color:#8292a8;font-size:.76rem;margin-top:8px}',
-    '.workspace-page .workspace-security-remediation{margin:10px 0 0;padding:10px 12px;background:#0d1524;border:1px solid #223044;border-radius:8px;font-size:.82rem;line-height:1.45;color:#d5dfec;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-advisory-link{display:inline-block;margin-top:8px;color:#79d7c5;font:.78rem ui-monospace,monospace;text-decoration:underline;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-advisory-link:hover{color:#aef0e4}',
-    '.workspace-page .workspace-jump-button{background:none;border:0;color:#79d7c5;cursor:pointer;font:.78rem ui-monospace,monospace;margin:10px 0 0;padding:0;text-align:left;text-decoration:underline;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-jump-button:hover:not(:disabled){color:#aef0e4}',
-    '.workspace-page .workspace-jump-button:disabled{color:#6f8198;cursor:not-allowed;opacity:.7;text-decoration:none}',
-    '.workspace-page .panel pre.workspace-evidence{margin:10px 0 0;padding:12px;font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #223044}',
-    '.workspace-page .workspace-remediation{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}',
-    '.workspace-page .workspace-remediation-note{margin:0}',
-    '.workspace-page .workspace-copy-fallback{margin-top:10px}',
-    '.workspace-page .workspace-copy-textarea{width:100%;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:.76rem/1.45 ui-monospace,monospace;margin-top:6px;padding:10px;resize:vertical}',
-    '@media(max-width:960px){.workspace-page .workspace-grid{grid-template-columns:minmax(0,1fr)}.workspace-page .workspace-editor-wrap{height:340px}}',
-    '@media(max-width:650px){.workspace-page .workspace-editor-panel,.workspace-page .workspace-findings-panel{padding:16px}.workspace-page .workspace-gutter{min-width:38px;padding:12px 6px 30px}.workspace-page .workspace-textarea{padding:12px 10px}}',
-  ].join('')
-  document.head.appendChild(style)
+  // Workspace styles are loaded statically via src/styles/workspace.css in src/main.ts.
 }

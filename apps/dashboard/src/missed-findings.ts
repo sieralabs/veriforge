@@ -348,7 +348,7 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
   article.append(el('p', `${location} · ${item.repository}${item.pull_request ? ` · PR #${item.pull_request}` : ''}${item.same_head ? ' · reviewed head' : ''}`, 'code-location'))
   if (item.summary && item.summary !== item.title) article.append(el('p', item.summary, 'evidence'))
   if (item.classification === 'coderabbit_only') {
-    const actions = el('div', undefined, 'finding-tags')
+    const actions = el('div', undefined, 'missed-actions-bar')
     const actionKey = item.pull_request ? `${item.repository}#${item.pull_request}:${item.id}` : `${actionJobId}:${item.id}`
     const errorKey = `${actionJobId}|${actionRecordingRevision}|${actionKey}`
     const applyAdjudication = (result: unknown, base: MissedItem): MissedItem => mergeMissedAdjudicationAck(base, result as MissedItem)
@@ -436,12 +436,12 @@ function renderMissedItem(item: MissedItem, state: MissedPageState, rerender: ()
       makeButton('Export to bug bank', () => postMissedExport(fetch, item.id, actionJobId, actionAuth, actionRecordingRevision), item.status !== 'confirmed' || (!item.same_head && !item.exported_entry_id) || (item.export_eligible === false && !item.exported_entry_id), applyExport),
     )
     if (item.export_eligible === false && !item.exported_entry_id && item.export_reason) {
-      actions.append(el('span', `Export unavailable: ${item.export_reason}`, 'muted'))
+      actions.append(el('span', `Export unavailable: ${item.export_reason}`, 'missed-action-note'))
     }
     if (item.production_entry_id) {
-      actions.append(el('span', `Promoted to production bug bank (${item.production_entry_id}).`, 'muted'))
+      actions.append(el('span', `Promoted to production bug bank (${item.production_entry_id}).`, 'missed-action-note'))
     } else if (item.production_reason) {
-      actions.append(el('span', `Bug bank promotion skipped: ${item.production_reason}`, 'muted'))
+      actions.append(el('span', `Bug bank promotion skipped: ${item.production_reason}`, 'missed-action-note'))
     }
     article.append(actions)
     if (!state.live) article.append(el('p', 'Demo data: sign in with an owner or operator token to adjudicate.', 'muted'))
@@ -468,8 +468,7 @@ function renderComparison(rootEl: HTMLElement, state: MissedPageState, rerender:
   }
   const summary = el('section', undefined, 'panel')
   summary.append(el('h2', `${comparison.repository}${comparison.pull_request ? ` · PR #${comparison.pull_request}` : ''} · ${shortSha(comparison.commit_sha)}`))
-  const stats = el('div', undefined, 'stats')
-  stats.style.margin = '12px 0 0'
+  const stats = el('div', undefined, 'stats missed-summary-stats')
   ;[['Matched', comparison.counts.matched], ['Veriforge only', comparison.counts.veriforge_only], ['CodeRabbit only', comparison.counts.coderabbit_only]].forEach(([label, value]) => {
     const stat = el('div', undefined, 'stat')
     stat.append(el('strong', String(value)), el('span', String(label)))
@@ -582,26 +581,37 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
   const header = el('header', undefined, 'page-header')
   header.append(el('p', 'VERIFORGE / BUG BANK & MISSED FINDINGS'), el('h1', 'Missed findings & bug bank adjudication'), el('p', 'Compare recorded Veriforge reviews against CodeRabbit findings. Eligible confirmed misses may promote into the production bug bank after owner or operator adjudication.'))
   const formCard = el('section', undefined, 'panel')
-  const form = el('form', undefined, 'open-review-form') as HTMLFormElement
-  const field = (label: string, type: string, value: string, placeholder: string): HTMLInputElement => {
+  const form = el('form', undefined, 'missed-form-grid') as HTMLFormElement
+  const field = (id: string, labelText: string, type: string, value: string, placeholder: string): { wrap: HTMLElement; input: HTMLInputElement } => {
+    const wrap = el('div', undefined, 'missed-field')
+    const label = el('label', labelText) as HTMLLabelElement
+    label.htmlFor = id
     const input = el('input') as HTMLInputElement
+    input.id = id
     input.type = type
     input.value = value
     input.placeholder = placeholder
-    input.setAttribute('aria-label', label)
-    return input
+    wrap.append(label, input)
+    return { wrap, input }
   }
-  const repositoryInput = field('Repository', 'text', '', 'veriforgeai/veriforge')
-  const prInput = field('Pull request number', 'text', '', 'PR # (e.g. 58)')
-  const jobInput = field('Job ID', 'text', '', 'open-… job id (optional, overrides repository)')
-  const tenantInput = field('Tenant', 'text', 'open', 'open')
-  const tokenInput = field('Access token', 'password', '', 'reviewer, operator, or owner bearer token')
+  const repositoryField = field('missed-repo', 'Repository', 'text', '', 'veriforgeai/veriforge')
+  const prField = field('missed-pr', 'Pull Request #', 'text', '', 'e.g. 58')
+  const jobField = field('missed-job', 'Job ID (optional)', 'text', '', 'open-… overrides repository')
+  const tenantField = field('missed-tenant', 'Tenant', 'text', 'open', 'open')
+  const tokenField = field('missed-token', 'Access Token', 'password', '', 'reviewer, operator, or owner bearer token')
+  const repositoryInput = repositoryField.input
+  const prInput = prField.input
+  const jobInput = jobField.input
+  const tenantInput = tenantField.input
+  const tokenInput = tokenField.input
   tokenInput.autocomplete = 'off'
+  const submitWrap = el('div', undefined, 'missed-field-submit')
   const submit = el('button', 'Load comparison', 'primary-button') as HTMLButtonElement
   submit.type = 'submit'
-  form.append(repositoryInput, prInput, jobInput, tenantInput, tokenInput, submit)
-  const formMessage = el('p', '', 'muted')
-  formCard.append(form, el('p', 'Reads require a bearer token for the recorded repository. Adjudication and export additionally require the owner or operator role. The token stays in this page memory only.', 'muted'), formMessage)
+  submitWrap.append(submit)
+  form.append(repositoryField.wrap, prField.wrap, jobField.wrap, tenantField.wrap, tokenField.wrap, submitWrap)
+  const formMessage = el('p', '', 'missed-form-error')
+  formCard.append(form, el('p', 'Reads require a bearer token for the recorded repository. Adjudication and export additionally require the owner or operator role. The token stays in this page memory only.', 'missed-form-note'), formMessage)
   const output = el('div')
   main.append(header, formCard, output)
   root.replaceChildren(main)
@@ -696,8 +706,14 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
     state.message = undefined
     state.actionErrors.clear()
     state.query = query
-    const loading = el('section', undefined, 'panel')
-    loading.append(el('h2', 'Loading comparison…'))
+    const loading = el('section', undefined, 'panel missed-loading-panel')
+    const skeleton = el('div', undefined, 'vf-skeleton-stack')
+    skeleton.setAttribute('aria-hidden', 'true')
+    skeleton.append(
+      el('div', undefined, 'vf-skeleton vf-skeleton-line is-medium'),
+      el('div', undefined, 'vf-skeleton vf-skeleton-card'),
+    )
+    loading.append(el('h2', 'Loading comparison…'), skeleton)
     output.replaceChildren(loading)
     void loadMissedComparison(fetch, query, state.auth)
       .then((comparison) => { if (generation !== requestGeneration) return; state.comparison = comparison; state.revision += 1; state.acknowledged.clear(); state.live = true })
@@ -712,9 +728,5 @@ export function mountMissedFindingsPage(root: HTMLElement): void {
 }
 
 function installMissedStyle(): void {
-  if (document.querySelector('style[data-missed-findings]')) return
-  const style = document.createElement('style')
-  style.dataset.missedFindings = ''
-  style.textContent = '.missed-page .open-review-form{flex-wrap:wrap}.missed-page .open-review-form input{flex:1 1 180px;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:inherit;padding:13px 14px}.missed-page .open-review-form input:focus{border-color:#79d7c5;outline:2px solid #173c3a}'
-  document.head.appendChild(style)
+  // Missed-findings styles are loaded statically via src/styles/missed-findings.css in src/main.ts.
 }

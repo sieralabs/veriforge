@@ -1,5 +1,6 @@
 import { GITHUB_APP_INSTALL_URL } from './app-shell'
 import { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './landing'
+import { showToast } from './toast'
 
 export type HealthCheckState =
   | Readonly<{ kind: 'checking' }>
@@ -149,6 +150,7 @@ function copyableCommandRow(label: string, command: string): HTMLElement {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(command)
           copyBtn.textContent = 'Copied'
+          showToast(`${label} command copied`, 'ok')
           window.setTimeout(() => {
             copyBtn.textContent = 'Copy'
           }, 1800)
@@ -158,6 +160,7 @@ function copyableCommandRow(label: string, command: string): HTMLElement {
         // Fallback below
       }
       copyBtn.textContent = 'Select text'
+      showToast('Clipboard unavailable — select text to copy', 'error')
     })()
   })
   head.append(copyBtn)
@@ -223,7 +226,15 @@ export function mountSettingsPage(root: HTMLElement): () => void {
   // Card 2: Live Service Health & Limits
   const healthCard = el('section', undefined, 'panel vf-settings-card')
   const healthTop = el('div', undefined, 'vf-settings-card-head')
-  const healthBadge = el('span', 'Checking…', 'badge status-queued')
+  const healthBadge = el('span', undefined, 'badge status-queued')
+  const setHealthBadge = (label: string, className: string, pulse = false): void => {
+    healthBadge.className = `badge ${className}`
+    healthBadge.replaceChildren(
+      el('span', undefined, pulse ? 'vf-dot vf-dot-live' : 'vf-dot'),
+      document.createTextNode(label),
+    )
+  }
+  setHealthBadge('Checking…', 'status-queued', true)
   healthTop.append(el('h2', 'Service Health & Quotas'), healthBadge)
 
   const healthMessage = el('p', 'Probing GET /healthz on the current origin…', 'muted')
@@ -304,18 +315,15 @@ export function mountSettingsPage(root: HTMLElement): () => void {
 
   async function runHealthProbe(): Promise<void> {
     checkNowBtn.disabled = true
-    healthBadge.className = 'badge status-queued'
-    healthBadge.textContent = 'Checking…'
+    setHealthBadge('Checking…', 'status-queued', true)
     const result = await probeServiceHealth(fetch, controller.signal)
     if (controller.signal.aborted) return
     checkNowBtn.disabled = false
     if (result.kind === 'ok') {
-      healthBadge.className = 'badge status-completed'
-      healthBadge.textContent = 'Healthy'
+      setHealthBadge('Healthy', 'status-completed', false)
       healthMessage.textContent = `GET /healthz returned 200 OK (${result.service}) at ${formatCheckedTime(result.checkedAt)}.`
     } else if (result.kind === 'error') {
-      healthBadge.className = 'badge status-failed'
-      healthBadge.textContent = 'Unreachable'
+      setHealthBadge('Unreachable', 'status-failed', false)
       healthMessage.textContent = `${result.message} Checked at ${formatCheckedTime(result.checkedAt)}.`
     }
   }
@@ -332,27 +340,5 @@ export function mountSettingsPage(root: HTMLElement): () => void {
 }
 
 function installSettingsStyle(): void {
-  if (document.querySelector('style[data-veriforge-settings]')) return
-  const style = document.createElement('style')
-  style.dataset.veriforgeSettings = ''
-  style.textContent = `
-.vf-settings-card { display: flex; flex-direction: column; gap: 10px; }
-.vf-settings-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.vf-settings-card-head h2 { margin: 0; }
-.vf-settings-meta { margin: 0; font-size: 0.8rem; color: var(--vf-text-secondary); line-height: 1.5; }
-.vf-settings-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 6px; }
-.vf-settings-link-btn { display: inline-flex; align-items: center; text-decoration: none; }
-.vf-settings-list { margin: 4px 0 0; padding-left: 18px; color: var(--vf-text-secondary); font-size: 0.84rem; line-height: 1.6; }
-.vf-settings-cmd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
-.vf-settings-cmd { border: 1px solid var(--vf-border); border-radius: 10px; padding: 12px; background: var(--vf-surface-muted); }
-.vf-settings-cmd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.vf-settings-cmd-label { font-size: 0.78rem; font-weight: 700; color: var(--vf-text-secondary); }
-.vf-settings-copy-btn { padding: 4px 10px !important; font-size: 0.74rem !important; }
-.vf-settings-pre { margin: 0 !important; padding: 9px 11px !important; background: var(--vf-surface) !important; font-size: 0.78rem !important; }
-.vf-settings-page .table-scroll { margin-top: 14px; }
-.vf-settings-page table { min-width: 620px; width: 100%; border-collapse: collapse; }
-.vf-settings-page th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 10px 12px; }
-.vf-settings-page td { padding: 12px; font-size: 0.84rem; vertical-align: top; }
-`
-  document.head.appendChild(style)
+  // Settings styles are loaded statically via src/styles/settings.css in src/main.ts.
 }

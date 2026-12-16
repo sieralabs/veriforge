@@ -1,0 +1,235 @@
+/* Triage & Open PR Review (/review, /dashboard) */
+
+.open-review-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.open-review-form input {
+  min-width: 0;
+  height: 42px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.open-mode-select {
+  height: 42px;
+  min-width: 148px;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.open-review-form .primary-button {
+  height: 42px;
+  padding: 0 20px;
+  white-space: nowrap;
+}
+
+.open-form-footnote {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+  line-height: 1.5;
+}
+
+.open-notice-banner {
+  margin-top: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-border);
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  font-size: 0.825rem;
+  line-height: 1.5;
+}
+
+.open-review-output:empty {
+  display: none;
+}
+
+.open-result-summary {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.open-result-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.open-result-title-row h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.open-coverage {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent-bright);
+  overflow-wrap: anywhere;
+}
+
+.open-pr-link {
+  justify-self: start;
+  color: var(--accent-bright);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid var(--accent-border);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.open-pr-link:hover {
+  color: var(--text-primary);
+  border-bottom-color: var(--text-primary);
+}
+
+.open-warnings {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--status-warn-border);
+  border-left: 2px solid var(--status-warn);
+  background: var(--status-warn-bg);
+  color: #fde047;
+  font-size: 0.84rem;
+}
+
+.open-warnings p {
+  margin: 4px 0;
+}
+
+.open-no-findings {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--status-ok-border);
+  background: var(--status-ok-bg);
+  color: var(--status-ok);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.open-pending-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.open-pending-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+/* Session Triage Queue */
+.open-triage-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.open-triage-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.open-triage-head p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.open-triage-list {
+  display: grid;
+  gap: 8px;
+}
+
+.open-triage-card {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  cursor: pointer;
+  display: grid;
+  gap: 7px;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.open-triage-card:hover {
+  border-color: var(--border-hover);
+  background: var(--bg-interactive);
+  transform: translateY(-1px);
+}
+
+.open-triage-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.open-triage-repo {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.open-triage-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.open-triage-jobid {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+}
+
+.open-empty-link {
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .open-review-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .open-review-form input,
+  .open-mode-select,
+  .open-review-form .primary-button {
+    width: 100%;
+  }
+}

@@ -5,6 +5,7 @@ import {
   upsertSessionReview,
   type SessionReviewEntry,
 } from './session-reviews'
+import { showToast } from './toast'
 
 const severityOrder = ['critical', 'high', 'medium', 'low', 'info'] as const
 const terminalStatuses = new Set(['completed', 'failed', 'cancelled'])
@@ -208,20 +209,38 @@ type ProgressView = Readonly<{
   update: (result: OpenReviewResult) => void
 }>
 
+function createPendingSkeleton(): HTMLElement {
+  const stack = el('div', undefined, 'vf-skeleton-stack')
+  stack.setAttribute('aria-hidden', 'true')
+  stack.append(
+    el('div', undefined, 'vf-skeleton vf-skeleton-line is-medium'),
+    el('div', undefined, 'vf-skeleton vf-skeleton-line is-short'),
+    el('div', undefined, 'vf-skeleton vf-skeleton-card'),
+  )
+  return stack
+}
+
 function mountProgressView(panel: HTMLElement, initial: OpenReviewResult, onStop: () => void): ProgressView {
   panel.replaceChildren()
+  const wrap = el('div', undefined, 'open-pending-stack')
   const top = el('div', undefined, 'open-result-title-row')
-  const statusPill = badge(initial.status, `status-${initial.status}`)
+  const statusPill = el('span', undefined, `badge status-${initial.status}`)
+  const dot = el('span', undefined, 'vf-dot vf-dot-live')
+  const statusText = document.createTextNode(initial.status)
+  statusPill.append(dot, statusText)
   top.append(el('h2', 'Review in progress'), statusPill)
   const detailText = el('p', '', 'muted')
   const jobText = el('p', '', 'code-location')
+  const actions = el('div', undefined, 'open-pending-actions')
   const stopBtn = el('button', 'Stop waiting', 'secondary-button') as HTMLButtonElement
   stopBtn.type = 'button'
   stopBtn.addEventListener('click', onStop)
-  panel.append(top, detailText, jobText, stopBtn)
+  actions.append(stopBtn)
+  wrap.append(top, detailText, jobText, createPendingSkeleton(), actions)
+  panel.append(wrap)
 
   const update = (result: OpenReviewResult): void => {
-    statusPill.textContent = result.status
+    statusText.textContent = result.status
     statusPill.className = `badge status-${result.status}`
     detailText.textContent = `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''} · polling /v1/open/reviews every 3 seconds (client timeout 5 minutes).`
     jobText.textContent = `Job ${result.job_id}`
@@ -325,10 +344,18 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
 
   function mountInitialPendingView(headingText: string, detailCopy: string): void {
     output.hidden = false
+    const wrap = el('div', undefined, 'open-pending-stack')
+    const top = el('div', undefined, 'open-result-title-row')
+    const pill = el('span', undefined, 'badge status-running')
+    pill.append(el('span', undefined, 'vf-dot vf-dot-live'), document.createTextNode('working'))
+    top.append(el('h2', headingText), pill)
+    const actions = el('div', undefined, 'open-pending-actions')
     const stopBtn = el('button', 'Stop waiting', 'secondary-button') as HTMLButtonElement
     stopBtn.type = 'button'
     stopBtn.addEventListener('click', stopActiveRun)
-    output.replaceChildren(el('h2', headingText), el('p', detailCopy, 'muted'), stopBtn)
+    actions.append(stopBtn)
+    wrap.append(top, el('p', detailCopy, 'muted'), createPendingSkeleton(), actions)
+    output.replaceChildren(wrap)
   }
 
   function renderTriageQueue(): void {
@@ -466,6 +493,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     clearSessionReviews()
     sessionEntries = []
     renderTriageQueue()
+    showToast('Session review history cleared', 'neutral')
   })
 
   form.addEventListener('submit', (event) => {
@@ -533,33 +561,5 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
 }
 
 function installOpenReviewStyle(): void {
-  if (document.querySelector('style[data-veriforge-open-review]')) return
-  const style = document.createElement('style')
-  style.dataset.veriforgeOpenReview = ''
-  style.textContent = [
-    '.open-review-form{display:flex;gap:10px;align-items:stretch}',
-    '.open-review-form input{flex:1 1 280px;min-width:0;font:inherit}',
-    '.open-mode-select{flex:0 0 auto;font:inherit;cursor:pointer}',
-    '.open-review-form .primary-button{margin:0;white-space:nowrap}',
-    '.open-form-footnote{margin:10px 0 0}',
-    '.open-review-output:empty{display:none}',
-    '.open-result-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}',
-    '.open-result-title-row h2{margin:0}',
-    '.open-pr-link{display:inline-block;margin-top:8px;font-size:.86rem}',
-    '.open-warnings{margin:14px 0}',
-    '.open-warnings p{margin:4px 0;font-size:.86rem}',
-    '.open-notice-banner{margin-top:12px;padding:10px 14px;border-radius:8px;border:1px solid var(--vf-accent-border,#99f6e4);background:var(--vf-accent-soft,#f0fdfa);color:var(--vf-accent-hover,#0f766e);font-size:.84rem;line-height:1.45}',
-    '.open-triage-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}',
-    '.open-triage-list{display:grid;gap:8px}',
-    '.open-triage-card{width:100%;text-align:left;background:var(--vf-surface-muted,#f8fafc);border:1px solid var(--vf-border,#e2e8f0);border-radius:10px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color 120ms ease,background-color 120ms ease}',
-    '.open-triage-card:hover{border-color:var(--vf-accent,#0d9488);background:var(--vf-surface,#ffffff)}',
-    '.open-triage-card:focus-visible{outline:2px solid var(--vf-accent,#0d9488);outline-offset:2px}',
-    '.open-triage-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-    '.open-triage-repo{font-size:.9rem;color:var(--vf-text,#0f172a)}',
-    '.open-triage-card-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.78rem;color:var(--vf-text-muted,#64748b)}',
-    '.open-triage-jobid{font-family:var(--vf-font-mono,ui-monospace,monospace);font-size:.75rem}',
-    '.open-empty-link{text-decoration:none;display:inline-flex;align-items:center}',
-    '@media(max-width:700px){.open-review-form{flex-direction:column}.open-review-form .primary-button,.open-mode-select{width:100%}}',
-  ].join('')
-  document.head.appendChild(style)
+  // Open review styles are loaded statically via src/styles/open-review.css in src/main.ts.
 }

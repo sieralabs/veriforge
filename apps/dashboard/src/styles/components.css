@@ -519,7 +519,8 @@
   transform: translateY(-1px);
 }
 
-.job-card > div {
+.job-card-kicker {
+  display: block;
   font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -527,21 +528,22 @@
   color: var(--accent-bright);
 }
 
-.job-card h3 {
+.job-card-title {
+  display: block;
   font-size: 1rem;
   font-weight: 600;
   margin: 14px 0 6px;
   color: var(--text-primary);
 }
 
-.job-card p,
-.job-card footer {
+.job-card-repo,
+.job-card-meta {
+  display: block;
   font-size: 0.8125rem;
   color: var(--text-secondary);
-  margin: 0;
 }
 
-.job-card footer {
+.job-card-meta {
   margin-top: 14px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
@@ -741,149 +743,6 @@
 
 .vf-toast-error {
   border-color: var(--status-danger-border);
-}
-
-/*
- * Dark obsidian bridge for inner views not yet refactored in PR2
- * Ensures zero light/dark specificity collisions across /review, /verify, /secure, /workspace, /missed-findings, /settings.
- */
-.vf-app-shell .workspace-nav {
-  display: none;
-}
-
-.vf-app-shell .workspace-page .workspace-editor,
-.vf-app-shell .workspace-page .coding-panel,
-.vf-app-shell .workspace-page .coding-file-list-pane,
-.vf-app-shell .workspace-page .coding-editor-pane,
-.vf-app-shell .workspace-page .coding-chat-pane,
-.vf-app-shell .workspace-page .coding-diff-card,
-.vf-app-shell .workspace-page .coding-sandbox-card {
-  background: var(--bg-surface);
-  border-color: var(--border-subtle);
-}
-
-.vf-app-shell .workspace-page .workspace-textarea,
-.vf-app-shell .workspace-page .workspace-gutter,
-.vf-app-shell .workspace-page .coding-file-editor,
-.vf-app-shell .workspace-page .coding-prompt-input,
-.vf-app-shell .workspace-page .panel pre.workspace-evidence {
-  background: var(--bg-canvas);
-  color: var(--text-primary);
-  border-color: var(--border-subtle);
-}
-
-.vf-app-shell .workspace-page .workspace-gutter {
-  color: var(--text-tertiary);
-}
-
-.vf-app-shell .workspace-page .open-no-findings {
-  color: var(--status-ok);
-  background: var(--status-ok-bg);
-  border-color: var(--status-ok-border);
-}
-
-.vf-app-shell .workspace-page .open-warnings {
-  color: var(--status-warn);
-  background: var(--status-warn-bg);
-  border-color: var(--status-warn-border);
-}
-
-.vf-app-shell .workspace-page .open-coverage {
-  color: var(--accent-bright);
-}
-
-.vf-app-shell .workspace-page .badge.citation-verified {
-  color: var(--status-ok);
-  background: var(--status-ok-bg);
-  border-color: var(--status-ok-border);
-}
-
-.vf-app-shell .workspace-page .badge.source-review-core {
-  color: var(--status-info);
-  background: var(--status-info-bg);
-  border-color: var(--status-info-border);
-}
-
-.vf-app-shell .workspace-page .badge.source-dependency {
-  color: var(--accent-bright);
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-}
-
-.vf-app-shell .workspace-page .badge.source-runtime {
-  color: var(--status-warn);
-  background: var(--status-warn-bg);
-  border-color: var(--status-warn-border);
-}
-
-.vf-app-shell .workspace-page .badge.severity-unknown {
-  color: var(--status-neutral);
-  background: var(--status-neutral-bg);
-  border-color: var(--status-neutral-border);
-}
-
-.vf-app-shell .workspace-page .page-header h1,
-.vf-app-shell .open-review-page .page-header h1 {
-  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
-  line-height: 1.15;
-  letter-spacing: -0.032em;
-}
-
-.vf-app-shell .open-review-form input,
-.vf-app-shell .open-review-form select,
-.vf-app-shell .missed-page .open-review-form input,
-.vf-app-shell .missed-form input,
-.vf-app-shell .missed-form select {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  border-color: var(--border-subtle);
-  min-height: 40px;
-}
-
-@media (max-width: 720px) {
-  .vf-app-shell .open-review-form input {
-    flex: 0 0 auto;
-    width: 100%;
-    height: 42px;
-  }
-}
-
-.vf-app-shell .vf-workbench-tab {
-  color: var(--text-secondary);
-}
-
-.vf-app-shell .vf-workbench-tab.is-active {
-  color: var(--text-primary);
-  border-bottom-color: var(--accent);
-}
-
-.vf-app-shell .vf-execute-mode-btn[aria-pressed='true'],
-.vf-app-shell .vf-source-filter-pill[aria-pressed='true'] {
-  background: var(--cta-bg);
-  color: var(--cta-text);
-  border-color: var(--cta-bg);
-}
-
-.vf-app-shell .vf-quickstart-card {
-  background: var(--bg-surface);
-  border-color: var(--border-subtle);
-  color: var(--text-primary);
-}
-
-.vf-app-shell .vf-quickstart-card:hover {
-  background: var(--bg-elevated);
-  border-color: var(--border-hover);
-}
-
-.vf-app-shell .vf-settings-page .vf-settings-card,
-.vf-app-shell .vf-settings-page .vf-settings-code-wrap {
-  background: var(--bg-surface);
-  border-color: var(--border-subtle);
-  color: var(--text-primary);
-}
-
-.vf-app-shell .vf-settings-page .vf-settings-code-wrap {
-  background: var(--bg-canvas);
 }
 
 @media (max-width: 650px) {
