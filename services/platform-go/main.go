@@ -47,6 +47,10 @@ const (
 	// Enforcing it at admission prevents accepted jobs that the model
 	// adapter would reject before analysis.
 	maxReviewTotalContentChars = 400000
+	maxReviewContextFiles      = 20
+	maxReviewContextFileChars  = 100000
+	maxReviewContextTotalChars = 200000
+	maxReviewDiffContextChars  = 65536
 )
 
 var platformMetrics = NewMetrics()
@@ -85,6 +89,8 @@ type ReviewJob struct {
 	Mode                 string         `json:"mode"`
 	Files                []string       `json:"files,omitempty"`
 	Contents             ReviewContents `json:"contents,omitempty"`
+	ContextFiles         ReviewContents `json:"context_files,omitempty"`
+	DiffContext          string         `json:"diff_context,omitempty"`
 	BugBankHints         []BugBankHint  `json:"bug_bank_hints,omitempty"`
 	contentKind          bugbank.ContentKind
 	contentOriginalPaths []string
@@ -785,6 +791,12 @@ func validateReviewJob(job ReviewJob) error {
 			return errors.New("contents total must be at most 2000000 characters")
 		}
 	}
+	if err := validateReviewContextFiles(job.ContextFiles); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(job.DiffContext) > maxReviewDiffContextChars {
+		return errors.New("diff_context must be at most 65536 characters")
+	}
 	// A single-pass job keeps the exact old forwarded-size check: it is
 	// still forwarded whole, so it must fit the AI service body limit
 	// after JSON encoding. The incoming body size alone does not
@@ -797,8 +809,16 @@ func validateReviewJob(job ReviewJob) error {
 	if isSinglePassContents(job.Contents) {
 		masked := job
 		masked.Contents = maskedReviewContents(job.Contents)
+		masked.ContextFiles = maskedReviewContents(job.ContextFiles)
+		masked.DiffContext = maskMultilineCredentials(job.DiffContext)
 		if _, err := encodeReviewJobForAI(masked); err != nil {
-			return errors.New("review job exceeds the maximum forwarded size")
+			// Optional context_files / diff_context can be shed at dispatch if they
+			// push a near-cap single-pass job past maxAIForwardedBytes.
+			masked.ContextFiles = nil
+			masked.DiffContext = ""
+			if _, err := encodeReviewJobForAI(masked); err != nil {
+				return errors.New("review job exceeds the maximum forwarded size")
+			}
 		}
 		return nil
 	}

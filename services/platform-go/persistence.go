@@ -181,6 +181,8 @@ func (s *fileLifecycleStore) contentsEntryPath(storageID string, admissionID uin
 func jobWithoutContents(job ReviewJob) ReviewJob {
 	out := job
 	out.Contents = nil
+	out.ContextFiles = nil
+	out.DiffContext = ""
 	return out
 }
 
@@ -945,6 +947,10 @@ func reviewJobRetainedBytes(job ReviewJob, openInput *openReviewJobMetadata) int
 	for _, item := range job.Contents {
 		total += int64(len(item.Path) + len(item.Content))
 	}
+	for _, item := range job.ContextFiles {
+		total += int64(len(item.Path) + len(item.Content))
+	}
+	total += int64(len(job.DiffContext))
 	if openInput != nil {
 		for _, warning := range openInput.Warnings {
 			total += int64(len(warning))
