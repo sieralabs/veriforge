@@ -484,10 +484,153 @@ class SystemPromptCoverageTests(unittest.TestCase):
     def test_prompt_stays_within_size_budget(self):
         from model_adapter import _SYSTEM_PROMPT
 
-        # The precision (proven-failure-path) rules and the verbatim
-        # evidence requirement add about 100 words; keep a hard ceiling so
-        # the prompt cannot grow without review.
-        self.assertLess(len(_SYSTEM_PROMPT.split()), 1350)
+        # Keep a hard ceiling so the prompt cannot grow without review
+        # (includes checklist item (k) for frontend/CSS/a11y/WebGL defects).
+        self.assertLess(len(_SYSTEM_PROMPT.split()), 1600)
+
+    def test_prompt_covers_frontend_css_a11y_and_webgl(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        for phrase in (
+            "Frontend, CSS, accessibility, DOM/React, and WebGL/GLSL",
+            "[hidden] { display: none !important; }",
+            ":focus-visible",
+            "WCAG AA contrast",
+            "@media (max-width:",
+            "moving keyboard focus",
+            "smoothstep with edge0 >= edge1",
+            "functional CSS cascade",
+        ):
+            self.assertIn(phrase, _SYSTEM_PROMPT)
+
+    def test_mode_guidance_added_for_security_and_qa(self):
+        sec_msg = _build_messages({**JOB, "mode": "security"}, JOB["contents"])[1]["content"]
+        qa_msg = _build_messages({**JOB, "mode": "qa"}, JOB["contents"])[1]["content"]
+        rev_msg = _build_messages({**JOB, "mode": "review"}, JOB["contents"])[1]["content"]
+        self.assertIn("Mode focus (security):", sec_msg)
+        self.assertIn("Mode focus (qa):", qa_msg)
+        self.assertNotIn("Mode focus (", rev_msg)
+
+    def test_parser_salvages_valid_findings_and_resolves_chunk_alias(self):
+        from model_adapter import _parse_findings
+
+        raw = json.dumps(
+            {
+                "findings": [
+                    {
+                        "severity": "HIGH",
+                        "file": "./src/styles/base.css",
+                        "line": 2,
+                        "title": "Focus ring clobbered",
+                        "evidence": "outline: none;",
+                        "extra_note": "should be ignored",
+                    },
+                    {
+                        "severity": "medium",
+                        "file": "unknown.css",
+                        "line": 1,
+                        "title": "Should be dropped without failing siblings",
+                        "evidence": "x",
+                    },
+                    {
+                        "severity": "low",
+                        "file": "src/styles/base.css",
+                        "line": 999,
+                        "title": "Out-of-bounds line dropped",
+                        "evidence": "x",
+                    },
+                ]
+            }
+        )
+        known = frozenset({"src/styles/base.css#chunk0-seg0-L1-50"})
+        bounds = {"src/styles/base.css#chunk0-seg0-L1-50": 50}
+        parsed = _parse_findings(raw, known, bounds)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["severity"], "high")
+        self.assertEqual(parsed[0]["file"], "src/styles/base.css#chunk0-seg0-L1-50")
+        self.assertEqual(parsed[0]["line"], 2)
+        self.assertEqual(set(parsed[0]), {"severity", "file", "line", "title", "evidence", "validated"})
+
+    def test_parser_does_not_resolve_ambiguous_chunk_alias(self):
+        from model_adapter import _parse_findings
+
+        raw = json.dumps(
+            {
+                "findings": [
+                    {
+                        "severity": "low",
+                        "file": "src/app.ts",
+                        "line": 1,
+                        "title": "Ambiguous bare path",
+                        "evidence": "const x = 1;",
+                    }
+                ]
+            }
+        )
+        known = frozenset({"src/app.ts#chunk0-seg0-L1-50", "src/app.ts#chunk0-seg1-L60-120"})
+        bounds = {k: 50 for k in known}
+        with self.assertRaises(ModelAdapterError) as ctx:
+            _parse_findings(raw, known, bounds)
+        self.assertFalse(ctx.exception.retryable)
+
+    def test_context_files_and_diff_context_are_rendered_and_redacted(self):
+        job = {
+            **JOB,
+            "diff_context": "=== tokens.css ===\n-  --vf-primary: #111827;\n-  api_token = 'secret-diff-val'\n",
+            "context_files": [
+                {
+                    "path": "src/consumer.ts",
+                    "content": "const cls = 'btn';\nconst password = 'secret-ctx-val';\n",
+                }
+            ],
+        }
+        messages = _build_messages(job, JOB["contents"])
+        user_msg = messages[1]["content"]
+        self.assertIn("--- diff context", user_msg)
+        self.assertIn("--vf-primary: #111827;", user_msg)
+        self.assertIn("--- read-only repo context: src/consumer.ts", user_msg)
+        self.assertIn("do not report findings on this file", user_msg)
+        self.assertNotIn("secret-diff-val", user_msg)
+        self.assertNotIn("secret-ctx-val", user_msg)
+
+    def test_finding_targeting_read_only_context_file_is_dropped(self):
+        job = {
+            **JOB,
+            "context_files": [{"path": "readonly.ts", "content": "const x = 1;\n"}],
+        }
+        envelope = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "findings": [
+                                    {
+                                        "severity": "medium",
+                                        "file": "readonly.ts",
+                                        "line": 1,
+                                        "title": "Should not report on read-only context",
+                                        "evidence": "const x = 1;",
+                                    },
+                                    {
+                                        "severity": "high",
+                                        "file": "app.py",
+                                        "line": 2,
+                                        "title": "Command injection",
+                                        "evidence": "os.system('ls')",
+                                    },
+                                ]
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with([], envelope)):
+            findings = adapter.review(job)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["file"], "app.py")
 
 
 class ModelTimeoutConfigTests(unittest.TestCase):

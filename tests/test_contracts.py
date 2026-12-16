@@ -25,6 +25,8 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["mode"]["enum"], ["review", "security", "qa"])
         self.assertEqual(schema["properties"]["pull_request"]["minimum"], 1)
         self.assertEqual(schema["properties"]["commit_sha"]["minLength"], 7)
+        self.assertEqual(schema["properties"]["context_files"]["maxItems"], 20)
+        self.assertEqual(schema["properties"]["diff_context"]["maxLength"], 65536)
 
     def test_review_result_contract_is_closed_and_has_expected_statuses(self):
         schema = self.load("review-result.schema.json")
