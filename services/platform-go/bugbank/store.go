@@ -1,8 +1,6 @@
 package bugbank
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,6 +23,11 @@ const (
 	maxLoadedEntries  = 10000
 )
 
+// ErrEvalDatasetRoot is returned when a production bug-bank operation targets
+// the eval dataset root directory (VERIFORGE_EVAL_DATASET_DIR or its default)
+// rather than a dedicated subdirectory such as <eval-root>/production.
+var ErrEvalDatasetRoot = errors.New("production bug-bank directory cannot be the eval dataset root")
+
 // LoadSkip records a file skipped while loading a production bank directory.
 type LoadSkip struct {
 	File   string
@@ -39,6 +42,26 @@ func ProductionDirFromEnv(getenv func(string) string) string {
 		return filepath.Clean(dir)
 	}
 	return filepath.Join(eval.DatasetDirFromEnv(getenv), DefaultProductionSubdir)
+}
+
+// SameCanonicalDir reports whether a and b resolve to the same canonical
+// directory path, resolving symlinks across the longest existing prefix of each.
+func SameCanonicalDir(a, b string) bool {
+	ta := strings.TrimSpace(a)
+	tb := strings.TrimSpace(b)
+	if ta == "" || tb == "" {
+		return false
+	}
+	return resolveExistingPrefix(ta) == resolveExistingPrefix(tb)
+}
+
+// IsEvalDatasetRoot reports whether dir resolves to the same canonical
+// directory as eval.DatasetDirFromEnv(getenv).
+func IsEvalDatasetRoot(dir string, getenv func(string) string) bool {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	return SameCanonicalDir(dir, eval.DatasetDirFromEnv(getenv))
 }
 
 // isForbiddenBankDir rejects directories whose path clearly points to a
@@ -61,12 +84,16 @@ func isForbiddenBankDir(dir string) bool {
 // eval fixtures, and measurement/held-out entries are skipped and reported in
 // skips.
 func LoadProductionDir(dir string) ([]Entry, []LoadSkip, error) {
-	cleaned := filepath.Clean(strings.TrimSpace(dir))
-	if cleaned == "" || cleaned == "." {
+	trimmedDir := strings.TrimSpace(dir)
+	cleaned := filepath.Clean(trimmedDir)
+	if trimmedDir == "" || cleaned == "." {
 		return nil, nil, errors.New("production bug-bank directory is empty")
 	}
-	if isForbiddenBankDir(cleaned) {
+	if isForbiddenBankDir(cleaned) || isForbiddenBankDir(resolveExistingPrefix(cleaned)) {
 		return nil, nil, fmt.Errorf("refusing to load forbidden measurement/held-out directory %q", cleaned)
+	}
+	if IsEvalDatasetRoot(cleaned, os.Getenv) {
+		return nil, nil, fmt.Errorf("%w: %q", ErrEvalDatasetRoot, cleaned)
 	}
 	dirEntries, err := os.ReadDir(cleaned)
 	if errors.Is(err, os.ErrNotExist) {
@@ -145,18 +172,5 @@ func readProductionEntryFile(path string) (Entry, error) {
 		return Entry{}, fmt.Errorf("file exceeds %d bytes", maxEntryFileBytes)
 	}
 
-	var entry Entry
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&entry); err != nil {
-		return Entry{}, fmt.Errorf("decode: %w", err)
-	}
-	var trailing any
-	if err := dec.Decode(&trailing); err != io.EOF {
-		return Entry{}, errors.New("unexpected trailing JSON data")
-	}
-	if err := entry.Validate(); err != nil {
-		return Entry{}, err
-	}
-	return entry, nil
+	return decodeValidatedProductionEntry(data)
 }

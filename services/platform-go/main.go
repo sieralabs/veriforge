@@ -1240,6 +1240,7 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	// other privileged review endpoints. There is no public mutation path.
 	missed := newMissedService(openReviews.recorder, authorizer, missedEvalStore(comparatorRecorder), missedWriteMu(comparatorRecorder))
 	mux.HandleFunc("GET /v1/missed-findings", missed.listHandler())
+	mux.HandleFunc("GET /v1/missed-findings/queue", missed.queueHandler())
 	mux.HandleFunc("POST /v1/missed-findings/{item_id}/adjudicate", missed.adjudicateHandler())
 	mux.HandleFunc("POST /v1/missed-findings/{item_id}/export", missed.exportHandler())
 	mux.HandleFunc("POST /v1/open/reviews", openReviews.submitHandler())

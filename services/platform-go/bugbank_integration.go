@@ -5,7 +5,9 @@ import (
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -129,6 +131,64 @@ func mergeBugBankMetadata(parts []*BugBankMetadata) *BugBankMetadata {
 	}
 }
 
+// bugBankDirSignature computes a lightweight, deterministic signature over the
+// *.json non-directory entries directly inside dir (sorted name, size, mtime,
+// and mode type). A missing directory has an empty signature with nil error,
+// matching LoadProductionDir's empty-bank semantics.
+func bugBankDirSignature(dir string) (string, error) {
+	trimmed := strings.TrimSpace(dir)
+	cleaned := filepath.Clean(trimmed)
+	if trimmed == "" || cleaned == "." {
+		return "", errors.New("production bug-bank directory is empty")
+	}
+	dirEntries, err := os.ReadDir(cleaned)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	sort.Slice(dirEntries, func(i, j int) bool {
+		return dirEntries[i].Name() < dirEntries[j].Name()
+	})
+	var b strings.Builder
+	for _, de := range dirEntries {
+		name := de.Name()
+		if de.IsDir() || !strings.HasSuffix(strings.ToLower(name), ".json") {
+			continue
+		}
+		info, infoErr := de.Info()
+		if infoErr != nil {
+			if errors.Is(infoErr, os.ErrNotExist) {
+				continue
+			}
+			return "", infoErr
+		}
+		b.WriteString(name)
+		b.WriteByte('\x00')
+		b.WriteString(strconv.FormatInt(info.Size(), 10))
+		b.WriteByte('\x00')
+		b.WriteString(strconv.FormatInt(info.ModTime().UnixNano(), 10))
+		b.WriteByte('\x00')
+		b.WriteString(strconv.FormatUint(uint64(info.Mode().Type()), 16))
+		b.WriteByte('\n')
+	}
+	return b.String(), nil
+}
+
+func loadBugBankRetrieverFromDir(cfg bugbank.Config) (*bugbank.Retriever, string, error) {
+	entries, skips, err := bugbank.LoadProductionDir(cfg.ProductionDir)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(skips) > 0 {
+		log.Printf("veriforge platform: bug-bank loader skipped %d non-production or invalid file(s) in %s", len(skips), sanitizeForLog(cfg.ProductionDir))
+	}
+	embedder := bugbank.NewHashedNGramEmbedder()
+	retriever := bugbank.NewRetriever(embedder, entries, cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+	return retriever, embedder.Name(), nil
+}
+
 // newBugBankRetrieverFromEnv initializes the production bug-bank retriever when
 // VERIFORGE_BUGBANK_ENABLED is true. When the flag is off (the default) or the
 // production directory is empty/missing/unreadable, it returns nil safely so
@@ -138,19 +198,77 @@ func newBugBankRetrieverFromEnv() *bugbank.Retriever {
 	if !cfg.Enabled {
 		return nil
 	}
-	entries, skips, err := bugbank.LoadProductionDir(cfg.ProductionDir)
+	retriever, embedderName, err := loadBugBankRetrieverFromDir(cfg)
 	if err != nil {
 		log.Printf("veriforge platform: bug-bank retrieval disabled after load error (%s): %s", sanitizeForLog(cfg.ProductionDir), sanitizeForLog(err.Error()))
 		return nil
 	}
-	if len(skips) > 0 {
-		log.Printf("veriforge platform: bug-bank loader skipped %d non-production or invalid file(s) in %s", len(skips), sanitizeForLog(cfg.ProductionDir))
-	}
-	embedder := bugbank.NewHashedNGramEmbedder()
-	retriever := bugbank.NewRetriever(embedder, entries, cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
 	log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, entries=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
-		embedder.Name(), retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+		embedderName, retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
 	return retriever
+}
+
+// initBugBankFromEnv initializes the worker's opt-in production bug-bank
+// retriever and records the resolved config and initial directory signature so
+// subsequent reviews can detect newly promoted entries without a restart.
+func (w *reviewWorker) initBugBankFromEnv() {
+	cfg := bugbank.ConfigFromEnv(os.Getenv)
+	w.bugBankMu.Lock()
+	defer w.bugBankMu.Unlock()
+	if !cfg.Enabled {
+		w.bugBank = nil
+		w.bugBankCfg = bugbank.Config{}
+		w.bugBankDirSig = ""
+		w.bugBankDirSigKnown = false
+		return
+	}
+	w.bugBankCfg = cfg
+	sig, sigErr := bugBankDirSignature(cfg.ProductionDir)
+	retriever, embedderName, err := loadBugBankRetrieverFromDir(cfg)
+	if err != nil {
+		log.Printf("veriforge platform: bug-bank retrieval disabled after load error (%s): %s", sanitizeForLog(cfg.ProductionDir), sanitizeForLog(err.Error()))
+		w.bugBank = nil
+		return
+	}
+	w.bugBank = retriever
+	if sigErr == nil {
+		w.bugBankDirSig = sig
+		w.bugBankDirSigKnown = true
+	}
+	log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, entries=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
+		embedderName, retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+}
+
+// currentBugBankRetriever returns the active production bug-bank retriever,
+// refreshing it from disk when the worker was constructed from env with
+// retrieval enabled and the production directory signature changed. Direct
+// test-constructed workers (no env config) and disabled workers return
+// w.bugBank as-is without touching the filesystem. On refresh error, the
+// previously loaded retriever is preserved.
+func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
+	w.bugBankMu.Lock()
+	defer w.bugBankMu.Unlock()
+	if !w.bugBankCfg.Enabled || strings.TrimSpace(w.bugBankCfg.ProductionDir) == "" {
+		return w.bugBank
+	}
+	sig, sigErr := bugBankDirSignature(w.bugBankCfg.ProductionDir)
+	if sigErr != nil {
+		log.Printf("veriforge platform: bug-bank refresh signature error, keeping previous retriever (%s): %s", sanitizeForLog(w.bugBankCfg.ProductionDir), sanitizeForLog(sigErr.Error()))
+		return w.bugBank
+	}
+	if w.bugBankDirSigKnown && sig == w.bugBankDirSig {
+		return w.bugBank
+	}
+	next, _, err := loadBugBankRetrieverFromDir(w.bugBankCfg)
+	if err != nil {
+		log.Printf("veriforge platform: bug-bank refresh failed, keeping previous retriever (%s): %s", sanitizeForLog(w.bugBankCfg.ProductionDir), sanitizeForLog(err.Error()))
+		return w.bugBank
+	}
+	w.bugBank = next
+	w.bugBankDirSig = sig
+	w.bugBankDirSigKnown = true
+	w.bugBankReloadCount++
+	return w.bugBank
 }
 
 // attachBugBankHints runs pre-model retrieval over job.Contents when a
@@ -158,7 +276,11 @@ func newBugBankRetrieverFromEnv() *bugbank.Retriever {
 // similarity floor (or when disabled/empty), it leaves job unchanged and
 // returns nil metadata.
 func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMetadata) {
-	if w.bugBank == nil || w.bugBank.EntryCount() == 0 || len(job.Contents) == 0 {
+	if len(job.Contents) == 0 {
+		return job, nil
+	}
+	retriever := w.currentBugBankRetriever()
+	if retriever == nil || retriever.EntryCount() == 0 {
 		return job, nil
 	}
 	items := make([]bugbank.QueryItem, len(job.Contents))
@@ -169,7 +291,7 @@ func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMet
 		}
 		items[i] = bugbank.QueryItem{Path: path, Content: item.Content, Kind: job.contentKind}
 	}
-	res := w.bugBank.Retrieve(items)
+	res := retriever.Retrieve(items)
 	if len(res.Entries) == 0 {
 		return job, nil
 	}
