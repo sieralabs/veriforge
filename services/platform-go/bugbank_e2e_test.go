@@ -1032,7 +1032,7 @@ func TestBugBankRetrieverDisabledDoesNotRefreshAndDirectWorkerUnchanged(t *testi
 }
 
 func TestValidateBugBankMetadataAcceptsMarkdownAndRejectsInvalid(t *testing.T) {
-	for _, lang := range []string{"Go", "Rust", "TypeScript", "Python", "Gno", "Markdown"} {
+	for _, lang := range []string{"Go", "Rust", "TypeScript", "Python", "Gno", "Markdown", "CSS"} {
 		meta := &BugBankMetadata{
 			Assisted: true,
 			Entries: []BugBankInjectedEntry{{
@@ -1047,7 +1047,7 @@ func TestValidateBugBankMetadataAcceptsMarkdownAndRejectsInvalid(t *testing.T) {
 		}
 	}
 
-	for _, badLang := range []string{"", "Ruby", "Java", "markdown", "MD"} {
+	for _, badLang := range []string{"", "Ruby", "Java", "markdown", "MD", "css", "Css", "SCSS"} {
 		meta := &BugBankMetadata{
 			Assisted: true,
 			Entries: []BugBankInjectedEntry{{

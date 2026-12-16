@@ -1808,6 +1808,12 @@ func TestLifecycleSnapshotSanitizesUnknownBugBankEntries(t *testing.T) {
 		Language:   "Markdown",
 		Similarity: 0.68,
 	}
+	cssEntry := BugBankInjectedEntry{
+		ID:         "pb-css-focus-outline-suppressed",
+		Class:      "css-focus-outline-removed-without-fallback",
+		Language:   "CSS",
+		Similarity: 0.61,
+	}
 	unknownEntry := BugBankInjectedEntry{
 		ID:         "pb-cobol-future-entry",
 		Class:      "cobol-fixed-width-overflow",
@@ -1867,7 +1873,7 @@ func TestLifecycleSnapshotSanitizesUnknownBugBankEntries(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps supported Markdown and Go entries intact", func(t *testing.T) {
+	t.Run("keeps supported Markdown, CSS, and Go entries intact", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "lifecycle.json")
 		job := testJob()
 		writeTestLifecycleSnapshot(t, path, persistedLifecycle{
@@ -1878,7 +1884,7 @@ func TestLifecycleSnapshotSanitizesUnknownBugBankEntries(t *testing.T) {
 					OpenInput: &openReviewJobMetadata{
 						BugBank: &BugBankMetadata{
 							Assisted: true,
-							Entries:  []BugBankInjectedEntry{mdEntry, goEntry},
+							Entries:  []BugBankInjectedEntry{mdEntry, cssEntry, goEntry},
 						},
 					},
 					Findings:    []ReviewFinding{baseFinding},
@@ -1897,14 +1903,14 @@ func TestLifecycleSnapshotSanitizesUnknownBugBankEntries(t *testing.T) {
 
 		recovered, err := NewPersistentOrchestrator(RetryPolicy{MaxAttempts: 2}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
 		if err != nil {
-			t.Fatalf("load snapshot with Markdown+Go bug_bank entries failed: %v", err)
+			t.Fatalf("load snapshot with Markdown+CSS+Go bug_bank entries failed: %v", err)
 		}
 		res, ok := recovered.Get(job.JobID)
-		if !ok || res.BugBank == nil || !res.BugBank.Assisted || len(res.BugBank.Entries) != 2 {
-			t.Fatalf("recovered bug_bank = %#v, ok=%v; want both Markdown and Go kept", res.BugBank, ok)
+		if !ok || res.BugBank == nil || !res.BugBank.Assisted || len(res.BugBank.Entries) != 3 {
+			t.Fatalf("recovered bug_bank = %#v, ok=%v; want Markdown, CSS, and Go kept", res.BugBank, ok)
 		}
-		if res.BugBank.Entries[0] != mdEntry || res.BugBank.Entries[1] != goEntry {
-			t.Fatalf("recovered bug_bank entries = %#v, want [%#v %#v]", res.BugBank.Entries, mdEntry, goEntry)
+		if res.BugBank.Entries[0] != mdEntry || res.BugBank.Entries[1] != cssEntry || res.BugBank.Entries[2] != goEntry {
+			t.Fatalf("recovered bug_bank entries = %#v, want [%#v %#v %#v]", res.BugBank.Entries, mdEntry, cssEntry, goEntry)
 		}
 	})
 

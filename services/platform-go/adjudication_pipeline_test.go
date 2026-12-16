@@ -231,6 +231,44 @@ func TestAdjudicationPipelineCompressionDeterministicAndTokenCapped(t *testing.T
 			t.Fatalf("unsupported language NOTES.txt should have been refused")
 		}
 	})
+
+	t.Run("confirmed CSS comment builds valid production entry", func(t *testing.T) {
+		rawCSS := openComparatorComment{
+			ID:        906,
+			Author:    codeRabbitAuthor,
+			Path:      "apps/dashboard/src/styles/theme.css",
+			Line:      24,
+			Side:      "RIGHT",
+			Body:      "Setting outline: none on :focus removes keyboard focus visibility without a :focus-visible replacement.",
+			CommitSHA: headSHA,
+		}
+		itemCSS := missedItem{
+			ID:             missedCodeRabbitItemID(rawCSS),
+			Classification: missedCodeRabbitOnly,
+			Status:         missedStatusConfirmed,
+			Repository:     record.Repository,
+			PullRequest:    record.PullRequest,
+			File:           rawCSS.Path,
+			Line:           rawCSS.Line,
+			Summary:        missedSummary(rawCSS.Body),
+		}
+		entry, err := buildProductionBankEntry(record, itemCSS, rawCSS, "reviewer-1", adjudicatedAt)
+		if err != nil {
+			t.Fatalf("buildProductionBankEntry(.css) failed: %v", err)
+		}
+		if entry.Language != "CSS" {
+			t.Fatalf("Language = %q, want CSS", entry.Language)
+		}
+		if entry.Bank != bugbank.BankProduction {
+			t.Fatalf("Bank = %q, want %q", entry.Bank, bugbank.BankProduction)
+		}
+		if err := entry.Validate(); err != nil {
+			t.Fatalf("Validate() failed for built CSS entry: %v", err)
+		}
+		if tokens := bugbank.EstimateTokens(entry.ToPromptHint().FormatCompressed()); tokens > bugbank.MaxEntryPromptTokens {
+			t.Fatalf("CSS entry tokens = %d > %d", tokens, bugbank.MaxEntryPromptTokens)
+		}
+	})
 }
 
 func TestAdjudicationPipelineAutoPromoteIdempotentAndNonConfirmed(t *testing.T) {
@@ -763,6 +801,73 @@ func TestAdjudicationPipelineTypeScriptModulePromotesWhileEvalExportUnchanged(t 
 	recExport := do(http.MethodPost, "/v1/missed-findings/coderabbit-811/export", "owner-token", openReviewTenant, exportBody)
 	if recExport.Code != http.StatusConflict {
 		t.Fatalf("eval export of .mts = %d, want 409; body=%s", recExport.Code, recExport.Body.String())
+	}
+}
+
+func TestAdjudicationPipelineCSSPromotesWhileEvalExportUnchanged(t *testing.T) {
+	datasetDir := t.TempDir()
+	prodDir := filepath.Join(datasetDir, bugbank.DefaultProductionSubdir)
+	do, recordingDir, _ := setupMissedExportHandler(t, datasetDir, nil)
+
+	jobID := "open-88889999aaaabbbbccccdddd"
+	headSHA := strings.Repeat("2", 40)
+	record := missedExportTestRecord(jobID, headSHA, 812)
+	lines := make([]string, 0, 30)
+	for i := 1; i <= 30; i++ {
+		lines = append(lines, fmt.Sprintf(".item-%d:focus { outline: none; }", i))
+	}
+	record.Contents = []ReviewContentItem{{Path: "apps/dashboard/src/styles/theme.css", Content: strings.Join(lines, "\n") + "\n"}}
+	record.ComparatorComments = []openComparatorComment{{
+		ID:        812,
+		Author:    codeRabbitAuthor,
+		Path:      "apps/dashboard/src/styles/theme.css",
+		Line:      12,
+		Side:      "RIGHT",
+		Body:      "Removing outline: none on :focus without a :focus-visible fallback breaks keyboard focus visibility.",
+		CommitSHA: headSHA,
+		CreatedAt: time.Now().UTC(),
+	}}
+	if err := writeOpenRecordingAtomic(filepath.Join(recordingDir, jobID+".json"), record); err != nil {
+		t.Fatal(err)
+	}
+	revision := missedRecordingRevision(record)
+
+	// Confirm .css miss -> promotes to production bug bank as CSS.
+	confirmBody := fmt.Sprintf(`{"job_id":%q,"status":"confirmed","recording_revision":%q}`, jobID, revision)
+	rec := do(http.MethodPost, "/v1/missed-findings/coderabbit-812/adjudicate", "owner-token", openReviewTenant, confirmBody)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("confirm .css = %d: %s", rec.Code, rec.Body.String())
+	}
+	var item missedItem
+	if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+		t.Fatal(err)
+	}
+	if !testProductionIDPattern.MatchString(item.ProductionEntryID) || item.ProductionReason != "" {
+		t.Fatalf(".css did not promote cleanly: id=%q reason=%q", item.ProductionEntryID, item.ProductionReason)
+	}
+	if item.ExportEligible {
+		t.Fatalf(".css should remain ineligible for eval export, got export_eligible=true reason=%q", item.ExportReason)
+	}
+	if item.ExportReason != "Unsupported file type for export" {
+		t.Fatalf(".css export_reason = %q, want %q", item.ExportReason, "Unsupported file type for export")
+	}
+
+	entries, skips, err := bugbank.LoadProductionDir(prodDir)
+	if err != nil {
+		t.Fatalf("LoadProductionDir failed: %v", err)
+	}
+	if len(skips) != 0 || len(entries) != 1 {
+		t.Fatalf("loaded = %d skips = %d, want 1 entry", len(entries), len(skips))
+	}
+	if entries[0].Language != "CSS" || entries[0].ID != item.ProductionEntryID {
+		t.Fatalf("promoted .css entry = %+v, want Language=CSS ID=%q", entries[0], item.ProductionEntryID)
+	}
+
+	// Eval export of .css must remain unchanged (refused as unsupported).
+	exportBody := fmt.Sprintf(`{"job_id":%q,"recording_revision":%q}`, jobID, revision)
+	recExport := do(http.MethodPost, "/v1/missed-findings/coderabbit-812/export", "owner-token", openReviewTenant, exportBody)
+	if recExport.Code != http.StatusConflict {
+		t.Fatalf("eval export of .css = %d, want 409; body=%s", recExport.Code, recExport.Body.String())
 	}
 }
 

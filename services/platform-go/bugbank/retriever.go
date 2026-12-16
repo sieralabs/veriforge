@@ -331,6 +331,8 @@ func LanguageFromPath(path string) (string, bool) {
 		return "Gno", true
 	case "md", "markdown":
 		return "Markdown", true
+	case "css":
+		return "CSS", true
 	default:
 		return "", false
 	}
