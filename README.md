@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/veriforgeai/veriforge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/veriforgeai/veriforge/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&logoColor=white" alt="Go 1.27.4">
+  <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white" alt="Go 1.27.5">
   <img src="https://img.shields.io/badge/Rust-2021%20edition-DEA584?logo=rust&logoColor=black" alt="Rust 2021 edition">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/TypeScript-dashboard-3178C6?logo=typescript&logoColor=white" alt="TypeScript dashboard">
@@ -148,7 +148,7 @@ Design rules enforced in code:
 
 ### Local development (four terminals)
 
-Prerequisites: Go 1.27.4 (`services/platform-go/go.mod`), a Rust toolchain
+Prerequisites: Go 1.27.5 (`services/platform-go/go.mod`), a Rust toolchain
 (edition 2021; Docker uses `rust:1-bookworm`), Python 3.12 (Docker and CI;
 `pyproject.toml` requires ≥ 3.11), and Node 22 (`apps/dashboard/Dockerfile`).
 
