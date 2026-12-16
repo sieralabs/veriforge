@@ -108,11 +108,6 @@
   padding: 12px 16px 16px;
 }
 
-.vf-landing-mobile-menu.is-open {
-  display: grid;
-  gap: 4px;
-}
-
 .vf-landing-mobile-menu a {
   display: flex;
   align-items: center;
@@ -1033,6 +1028,11 @@
 
   .vf-landing-menu-btn {
     display: inline-flex;
+  }
+
+  .vf-landing-mobile-menu.is-open {
+    display: grid;
+    gap: 4px;
   }
 
   .vf-landing-hero {

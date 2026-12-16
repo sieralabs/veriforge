@@ -857,8 +857,8 @@
   border-bottom-color: var(--accent);
 }
 
-.vf-app-shell .vf-exec-mode-btn.is-active,
-.vf-app-shell .vf-exec-mode-btn[aria-pressed='true'] {
+.vf-app-shell .vf-execute-mode-btn[aria-pressed='true'],
+.vf-app-shell .vf-source-filter-pill[aria-pressed='true'] {
   background: var(--cta-bg);
   color: var(--cta-text);
   border-color: var(--cta-bg);

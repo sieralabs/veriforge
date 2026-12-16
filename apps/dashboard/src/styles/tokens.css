@@ -24,8 +24,8 @@
   /* Text hierarchy */
   --text-primary: #f4f4f5;
   --text-secondary: #a1a1aa;
-  --text-tertiary: #71717a;
-  --text-disabled: #45454d;
+  --text-tertiary: #8a8a96;
+  --text-disabled: #52525b;
 
   /* Single restrained accent (Forge Copper) + monochrome high-contrast CTAs */
   --accent: #e88b48;

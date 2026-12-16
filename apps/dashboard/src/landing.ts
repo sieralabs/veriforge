@@ -616,13 +616,17 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-function scrollToSection(sectionId: string, smooth: boolean): void {
+function scrollToSection(sectionId: string, smooth: boolean, moveFocus = false): void {
   const target = document.getElementById(sectionId)
   if (!target) return
   target.scrollIntoView({
     block: 'start',
     behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto',
   })
+  if (moveFocus) {
+    if (!target.hasAttribute('tabindex')) target.tabIndex = -1
+    target.focus({ preventScroll: true })
+  }
 }
 
 function buildCopyButton(textToCopy: string, label: string): HTMLButtonElement {
@@ -893,6 +897,18 @@ function buildNav(
   }
 
   menuBtn.addEventListener('click', () => setMobileMenu(!mobileMenuOpen), { signal: mountSignal })
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const mobileQuery = window.matchMedia('(max-width: 767px)')
+    mobileQuery.addEventListener(
+      'change',
+      (event) => {
+        if (!event.matches && mobileMenuOpen) {
+          setMobileMenu(false)
+        }
+      },
+      { signal: mountSignal },
+    )
+  }
   window.addEventListener(
     'keydown',
     (event) => {
@@ -1574,7 +1590,7 @@ export function mountLandingPage(
     }
     updateNotFoundBanner(false, targetPath)
     if (section) {
-      scrollToSection(section, true)
+      scrollToSection(section, true, true)
     } else {
       window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     }
