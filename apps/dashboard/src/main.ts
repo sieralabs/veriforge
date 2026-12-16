@@ -1,3 +1,12 @@
+import '@fontsource-variable/inter'
+import '@fontsource-variable/jetbrains-mono'
+import './styles/tokens.css'
+import './styles/base.css'
+import './styles/motion.css'
+import './styles/components.css'
+import './styles/shell.css'
+import './styles/landing.css'
+
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
 import { installAppShellStyles, mountAppShell } from './app-shell'
 import { mountLandingPage, routeForPath, type LandingRoute } from './landing'
@@ -547,16 +556,7 @@ function mountCurrentRoute(): void {
 }
 
 installAppShellStyles()
-installBaseLegacyLayoutStyles()
 window.addEventListener('popstate', () => {
   mountCurrentRoute()
 })
 mountCurrentRoute()
-
-function installBaseLegacyLayoutStyles(): void {
-  if (document.getElementById('vf-base-layout-style')) return
-  const style = document.createElement('style')
-  style.id = 'vf-base-layout-style'
-  style.textContent = `.section-heading{margin-bottom:16px}.section-heading .eyebrow{color:var(--vf-accent-hover,#0f766e);letter-spacing:.08em;font-size:.7rem;font-weight:700;text-transform:uppercase;margin:0 0 4px}.job-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.job-card{text-align:left;border-radius:12px;padding:18px;cursor:pointer}.job-card>div{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700}.job-card h3{font-size:1.05rem;margin:16px 0 6px}.job-card p,.job-card footer{font-size:.8rem;margin:0}.job-card footer{margin-top:16px}.job-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.metric span{display:block;color:var(--vf-text-muted,#64748b);text-transform:uppercase;font-size:.68rem;font-weight:700}.metric strong{display:block;margin-top:6px;font-size:.98rem}.finding-list,.log-list{display:grid;gap:10px}.finding-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.finding h3{margin:0;line-height:1.45}.finding-tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}.log-list{font:.78rem var(--vf-font-mono,ui-monospace,monospace)}.log-error{color:var(--vf-danger-text,#b91c1c)}.log-warn{color:var(--vf-warn-text,#b45309)}.table-scroll{overflow-x:auto}.panel table{border-collapse:collapse;width:100%;min-width:620px}.panel th{text-align:left;font-size:.68rem;text-transform:uppercase}.panel td,.panel th{padding:11px 10px}.panel td{font-size:.82rem}.centered-state{min-height:55vh;display:grid;place-items:center}.state-card{max-width:540px;padding:32px;border-radius:14px}.state-card h1{margin:0 0 10px}.back-button{background:none;border:0;padding:0;cursor:pointer;margin-bottom:24px;font-size:.88rem}.detail-header{position:relative}.detail-header>.badge{position:absolute;right:0;top:0}@media(max-width:650px){.job-summary{grid-template-columns:1fr 1fr}.detail-header>.badge{position:static;margin-top:14px}.finding-header{align-items:flex-start;flex-direction:column}.finding-tags{justify-content:flex-start}}`
-  document.head.appendChild(style)
-}
