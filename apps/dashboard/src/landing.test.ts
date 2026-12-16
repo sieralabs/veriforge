@@ -3,9 +3,11 @@ import {
   buildDemoReviewRequest,
   DEMO_MAX_DIFF_CHARS,
   DEMO_SAMPLE_DIFF,
+  DEMO_STALE_RESULT_MESSAGE,
   demoEmptyFindingsMessage,
   GITHUB_REPO_URL,
   INSTALL_COMMANDS,
+  isDemoResultStale,
   mergeDemoReviewResults,
   normalizeDemoReviewPayload,
   PRICING_FACTS,
@@ -626,5 +628,39 @@ describe('truncateNotFoundPath', () => {
     expect(truncatedBoundary).toBe(`/${'a'.repeat(156)}…`)
     expect(Array.from(truncatedBoundary).length).toBe(158)
     expect(() => encodeURIComponent(truncatedBoundary)).not.toThrow()
+  })
+})
+
+describe('isDemoResultStale', () => {
+  it('returns false when no result is displayed yet', () => {
+    expect(isDemoResultStale(null, DEMO_SAMPLE_DIFF)).toBe(false)
+    expect(isDemoResultStale(undefined, DEMO_SAMPLE_DIFF)).toBe(false)
+    expect(isDemoResultStale(null, '')).toBe(false)
+    expect(isDemoResultStale(undefined, 'diff --git a/x b/x\n')).toBe(false)
+  })
+
+  it('returns false when the current diff matches the submitted snapshot', () => {
+    expect(isDemoResultStale(DEMO_SAMPLE_DIFF, DEMO_SAMPLE_DIFF)).toBe(false)
+    const bomDiff = `\uFEFF${DEMO_SAMPLE_DIFF}`
+    expect(isDemoResultStale(bomDiff, bomDiff)).toBe(false)
+  })
+
+  it('returns true when the current diff diverges from the submitted snapshot', () => {
+    expect(isDemoResultStale(DEMO_SAMPLE_DIFF, `${DEMO_SAMPLE_DIFF}\n`)).toBe(true)
+    expect(isDemoResultStale(DEMO_SAMPLE_DIFF, DEMO_SAMPLE_DIFF.replace('email', 'userEmail'))).toBe(true)
+    expect(isDemoResultStale(DEMO_SAMPLE_DIFF, '')).toBe(true)
+  })
+
+  it('returns false again when the textarea is reverted to the exact submitted snapshot', () => {
+    const submitted = DEMO_SAMPLE_DIFF
+    const edited = `${submitted}\n+// temporary edit\n`
+    expect(isDemoResultStale(submitted, edited)).toBe(true)
+    const reverted = edited.slice(0, submitted.length)
+    expect(isDemoResultStale(submitted, reverted)).toBe(false)
+  })
+
+  it('exports a clear stale notice message for the results panel', () => {
+    expect(DEMO_STALE_RESULT_MESSAGE).toContain('previous diff')
+    expect(DEMO_STALE_RESULT_MESSAGE).toContain('current diff')
   })
 })

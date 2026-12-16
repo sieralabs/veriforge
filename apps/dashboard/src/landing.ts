@@ -12,6 +12,8 @@ export const GITHUB_REPO_URL = 'https://github.com/sieralabs/veriforge'
 export const DEMO_MAX_DIFF_CHARS = 500_000
 export const DEMO_POLL_INTERVAL_MS = 3_000
 export const DEMO_TIMEOUT_MS = 300_000
+export const DEMO_STALE_RESULT_MESSAGE =
+  'The diff changed since this review ran — results below describe the previous diff. Run the review again for the current diff.'
 
 const VALID_STATUSES: ReadonlySet<string> = new Set<OpenReviewStatus>([
   'queued',
@@ -337,6 +339,15 @@ export function demoEmptyFindingsMessage(modelStatus: string | undefined): strin
   if (modelStatus === 'reviewed') return 'No findings were returned for this diff.'
   if (modelStatus) return `No findings were returned (model status: ${modelStatus}).`
   return 'No findings were returned; model analysis status was not reported.'
+}
+
+/** Returns whether a displayed demo review result is stale relative to the current textarea diff. */
+export function isDemoResultStale(
+  submittedDiff: string | null | undefined,
+  currentDiff: string,
+): boolean {
+  if (submittedDiff === null || submittedDiff === undefined) return false
+  return submittedDiff !== currentDiff
 }
 
 export type DemoReviewClientOptions = Readonly<{
@@ -848,6 +859,8 @@ function installLandingStyle(): void {
 .vf-landing-callout p{margin:6px 0 0;overflow-wrap:anywhere}
 .vf-landing-callout-warn{background:#241e12;border:1px solid #6b5426;color:#f6cd74}
 .vf-landing-callout-error{background:#2d161a;border:1px solid #6e2d34;color:#ffabab}
+.vf-landing-demo-stale strong{display:block;margin-bottom:4px;color:#ffe09c}
+.vf-landing-demo-results-stale{border-left:2px solid #6b5426;padding-left:14px}
 .vf-landing-finding-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .vf-landing-finding{background:#0c1320;border:1px solid #26374e;border-radius:12px;padding:16px;min-width:0}
 .vf-landing-finding-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
@@ -1114,11 +1127,49 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
   output.setAttribute('role', 'region')
   output.setAttribute('aria-label', 'Live review output')
 
+  const staleNotice = el(
+    'div',
+    undefined,
+    'vf-landing-callout vf-landing-callout-warn vf-landing-demo-stale',
+  )
+  const resultsBody = el('div', undefined, 'vf-landing-demo-results')
+
   let running = false
+  let displayedResultDiff: string | null = null
+  let displayedStale = false
+
+  function updateStaleNotice(attachIfConnected = true): void {
+    const nextStale = isDemoResultStale(displayedResultDiff, textarea.value)
+    if (nextStale === displayedStale) return
+    displayedStale = nextStale
+    resultsBody.classList.toggle('vf-landing-demo-results-stale', nextStale)
+    if (nextStale) {
+      staleNotice.replaceChildren(
+        el('strong', 'Diff changed since this review'),
+        el('p', DEMO_STALE_RESULT_MESSAGE),
+      )
+      if (attachIfConnected && resultsBody.isConnected && !staleNotice.isConnected) {
+        output.prepend(staleNotice)
+      }
+    } else {
+      staleNotice.remove()
+      staleNotice.replaceChildren()
+    }
+  }
+
+  textarea.addEventListener(
+    'input',
+    () => {
+      updateStaleNotice()
+    },
+    { signal: mountSignal },
+  )
 
   resetButton.addEventListener('click', () => {
     if (running) return
     textarea.value = DEMO_SAMPLE_DIFF
+    displayedResultDiff = null
+    updateStaleNotice(false)
     output.replaceChildren()
   })
 
@@ -1126,8 +1177,11 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
     event.preventDefault()
     if (running) return
 
-    const validated = buildDemoReviewRequest(textarea.value)
+    const submittedDiff = textarea.value
+    const validated = buildDemoReviewRequest(submittedDiff)
     if (!validated.ok) {
+      displayedResultDiff = null
+      updateStaleNotice(false)
       renderDemoError(output, 'Check the diff input', validated.error)
       textarea.focus()
       return
@@ -1137,6 +1191,8 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
     runButton.disabled = true
     resetButton.disabled = true
     runButton.textContent = 'Running review…'
+    displayedResultDiff = null
+    updateStaleNotice(false)
     output.replaceChildren()
     const statusHead = el('div', undefined, 'vf-landing-demo-status-row')
     statusHead.append(
@@ -1158,9 +1214,19 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
             }
           },
         })
-        renderDemoResult(output, finalResult)
+        if (mountSignal.aborted) return
+        displayedResultDiff = submittedDiff
+        renderDemoResult(resultsBody, finalResult)
+        updateStaleNotice(false)
+        if (displayedStale) {
+          output.replaceChildren(staleNotice, resultsBody)
+        } else {
+          output.replaceChildren(resultsBody)
+        }
       } catch (error) {
         if (mountSignal.aborted) return
+        displayedResultDiff = null
+        updateStaleNotice(false)
         renderDemoError(
           output,
           'Review could not complete',
