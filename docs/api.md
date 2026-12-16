@@ -137,7 +137,7 @@ Example:
 ```bash
 curl -s -X POST http://127.0.0.1:8080/v1/open/reviews \
   -H 'Content-Type: application/json' \
-  -d '{"pull_request_url":"https://github.com/sieralabs/veriforge/pull/58","wait_seconds":600}'
+  -d '{"pull_request_url":"https://github.com/veriforgeai/veriforge/pull/58","wait_seconds":600}'
 ```
 
 In the staging Compose topology the dashboard nginx service proxies only

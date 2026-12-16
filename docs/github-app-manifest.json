@@ -1,0 +1,19 @@
+{
+  "name": "Veriforge",
+  "url": "https://veriforge.sieralabs.com",
+  "redirect_url": "https://veriforge.sieralabs.com/",
+  "hook_attributes": {
+    "url": "https://veriforge.sieralabs.com/v1/webhooks/github-app",
+    "active": true
+  },
+  "public": true,
+  "default_permissions": {
+    "pull_requests": "write",
+    "issues": "write",
+    "contents": "read",
+    "metadata": "read"
+  },
+  "default_events": [
+    "pull_request"
+  ]
+}
