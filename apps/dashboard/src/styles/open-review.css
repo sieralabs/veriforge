@@ -40,7 +40,8 @@
   font-size: 0.875rem;
   line-height: 1.5;
   color: var(--text-secondary);
-  max-width: 72ch;
+  max-width: none;
+  text-wrap: balance;
 }
 
 .open-notice-banner {
@@ -55,10 +56,12 @@
   line-height: 1.5;
 }
 
-/* Primary Review Form — Front and Center */
+/* Primary Review Form — Cohesive Workbench Bar */
 .open-review-page .open-review-form-card {
-  border-top: 0;
-  padding-top: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 14px 16px;
   display: grid;
   gap: 12px;
 }
@@ -69,6 +72,8 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 /* Segmented Input Switch (GitHub PR URL | Unified Diff) */
@@ -76,16 +81,16 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background: var(--bg-canvas);
 }
 
 .open-segmented-btn {
   appearance: none;
-  height: 30px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 11px;
   border: 1px solid transparent;
   border-radius: var(--radius-xs);
   background: transparent;
@@ -117,25 +122,43 @@
   outline-offset: 1px;
 }
 
-/* Slim Inline Focus Mode Selector (Code Review | Security | QA) */
+/* Harmoniously Aligned Focus Mode Selector (Code Review | Security | QA) */
+.open-mode-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.open-mode-label {
+  font-size: 0.72rem;
+  font-weight: 560;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
 .open-mode-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
 }
 
 .open-mode-pill {
   appearance: none;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border-subtle);
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 0.76rem;
-  font-weight: 540;
+  font-weight: 550;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -145,8 +168,6 @@
 }
 
 .open-mode-pill:hover {
-  border-color: var(--border-hover);
-  background: var(--bg-interactive);
   color: var(--text-primary);
 }
 
@@ -182,7 +203,7 @@
   padding: 0 14px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hover);
-  background: var(--bg-surface);
+  background: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.84rem;
@@ -216,7 +237,7 @@
   padding: 12px 14px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hover);
-  background: var(--bg-surface);
+  background: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.8rem;

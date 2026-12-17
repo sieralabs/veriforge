@@ -173,7 +173,7 @@ const LANE_META: Record<SurfaceLane, Readonly<{ label: string; description: stri
   },
   auth_controls: {
     label: 'Access Controls',
-    description: 'Authentication middleware, session guards, and tenant authorization checks.',
+    description: 'Authentication middleware, session guards, and workspace authorization checks.',
   },
   data_sinks: {
     label: 'Data Sinks',
@@ -713,6 +713,10 @@ function buildExportLinksGroup(prefix: string): HTMLElement {
   group.setAttribute('aria-label', 'Export security report')
   group.dataset.role = 'export-links'
 
+  const label = el('span', 'Export', 'vf-sec-export-label')
+  label.setAttribute('aria-hidden', 'true')
+  group.append(label)
+
   for (const item of SECURITY_EXPORT_LINKS) {
     const shortLabel = item.format.toUpperCase()
     const link = el('a', shortLabel, 'vf-sec-export-link') as HTMLAnchorElement
@@ -728,6 +732,43 @@ function buildExportLinksGroup(prefix: string): HTMLElement {
   }
 
   return group
+}
+
+function buildCsvExportLink(prefix: string): HTMLAnchorElement {
+  const csv = SECURITY_EXPORT_LINKS.find((item) => item.format === 'csv') ?? {
+    format: 'csv' as const,
+    label: 'Export CSV',
+    href: '/v1/me/security/export?format=csv',
+    filename: 'veriforge-security.csv',
+  }
+  const link = el('a', 'Export CSV', 'vf-sec-btn vf-sec-export-single') as HTMLAnchorElement
+  link.href = csv.href
+  link.setAttribute('href', csv.href)
+  link.download = csv.filename
+  link.setAttribute('download', csv.filename)
+  link.setAttribute('aria-label', csv.label)
+  link.title = csv.label
+  link.dataset.exportFormat = csv.format
+  link.dataset.focusKey = `${prefix}-export-csv`
+  return link
+}
+
+export function formatSurfacePointLocation(point: Pick<SurfacePoint, 'path' | 'source'>): string {
+  const raw = point.path.trim()
+  if (/^triage(?:\/|$)/i.test(raw) || /^trg_[a-zA-Z0-9_-]+$/i.test(raw)) {
+    return 'Linked to issue'
+  }
+  if (/^reviews(?:\/|$)/i.test(raw) || /^open-[a-zA-Z0-9_-]+$/i.test(raw)) {
+    return 'Linked to review'
+  }
+  if (/^srf_[a-zA-Z0-9_-]+$/i.test(raw)) {
+    return point.source === 'custom' ? 'Manual' : 'Unmapped'
+  }
+  const prMatch = /^pull\/(\d+)(?:\/|$)/i.exec(raw)
+  if (prMatch) {
+    return `PR #${prMatch[1]}`
+  }
+  return raw || (point.source === 'custom' ? 'Manual' : 'Unmapped')
 }
 
 function buildLiveRegion(
@@ -749,14 +790,6 @@ function buildLiveRegion(
     banner.setAttribute('hidden', '')
   }
   return banner
-}
-
-function buildLiveBadge(): HTMLElement {
-  const badge = el('span', undefined, 'vf-sec-badge-live')
-  const dot = el('span', undefined, 'vf-sec-live-dot')
-  dot.setAttribute('aria-hidden', 'true')
-  badge.append(dot, 'Live · Tenant Isolated')
-  return badge
 }
 
 /* -------------------------------------------------------------------------- */
@@ -808,7 +841,6 @@ export function mountAttackSurfacePage(
 
   let loaded = false
   let loading = false
-  let refreshing = false
   let loadEpoch = 0
   let inFlightLoadEpoch: number | null = null
   let loadError: string | null = null
@@ -839,7 +871,6 @@ export function mountAttackSurfacePage(
     loadEpoch += 1
     inFlightLoadEpoch = null
     loading = false
-    refreshing = false
   }
 
   function resetRenderListeners(): AbortSignal {
@@ -856,57 +887,17 @@ export function mountAttackSurfacePage(
     heading.tabIndex = -1
     heading.setAttribute('tabindex', '-1')
     heading.dataset.focusKey = 'attack-surface-heading'
-    titleRow.append(heading, buildLiveBadge())
+    titleRow.append(heading)
 
     const subtitle = el(
       'p',
-      'Live tenant-isolated map of entry points, access controls, data sinks, and secrets across your repositories.',
+      'Map of entry points, access controls, data sinks, and secrets across your repositories.',
       'vf-sec-subtitle',
     )
     copy.append(titleRow, subtitle)
 
     const actions = el('div', undefined, 'vf-sec-header-actions')
-
-    const focusBtn = el(
-      'button',
-      focusMode ? 'Focus Mode: High & Critical (On)' : 'Focus Mode: High & Critical',
-      'vf-sec-btn vf-sec-btn-focus',
-    ) as HTMLButtonElement
-    focusBtn.type = 'button'
-    focusBtn.setAttribute('aria-pressed', focusMode ? 'true' : 'false')
-    focusBtn.dataset.action = 'toggle-focus-mode'
-    focusBtn.dataset.focusKey = 'surface-focus-mode'
-    focusBtn.addEventListener(
-      'click',
-      () => {
-        focusMode = !focusMode
-        statusMessage = focusMode
-          ? 'Focus Mode enabled: prioritizing High & Critical attack surface risks.'
-          : 'Focus Mode disabled: showing all mapped attack surface points.'
-        errorMessage = null
-        render()
-      },
-      { signal: rSignal },
-    )
-
     const exportGroup = buildExportLinksGroup('surface')
-
-    const refreshBtn = el(
-      'button',
-      refreshing || loading ? 'Refreshing…' : 'Refresh',
-      'vf-sec-btn',
-    ) as HTMLButtonElement
-    refreshBtn.type = 'button'
-    refreshBtn.disabled = loading || refreshing
-    refreshBtn.dataset.action = 'refresh'
-    refreshBtn.dataset.focusKey = 'surface-refresh'
-    refreshBtn.addEventListener(
-      'click',
-      () => {
-        void loadSurface(loaded)
-      },
-      { signal: rSignal },
-    )
 
     const addToggleBtn = el(
       'button',
@@ -927,9 +918,42 @@ export function mountAttackSurfacePage(
       { signal: rSignal },
     )
 
-    actions.append(focusBtn, exportGroup, refreshBtn, addToggleBtn)
+    actions.append(exportGroup, addToggleBtn)
     header.append(copy, actions)
     return header
+  }
+
+  function buildSurfaceFilterRow(rSignal: AbortSignal): HTMLElement | null {
+    const totalMapped = SURFACE_LANES.reduce((acc, key) => acc + lanes[key].length, 0)
+    if (totalMapped === 0 && !focusMode) return null
+
+    const row = el('div', undefined, 'vf-sec-filter-row')
+    row.dataset.role = 'surface-filter-row'
+
+    const focusBtn = el(
+      'button',
+      focusMode ? 'High & Critical only' : 'Focus: High & Critical',
+      'vf-sec-btn vf-sec-btn-sm vf-sec-btn-focus',
+    ) as HTMLButtonElement
+    focusBtn.type = 'button'
+    focusBtn.setAttribute('aria-pressed', focusMode ? 'true' : 'false')
+    focusBtn.dataset.action = 'toggle-focus-mode'
+    focusBtn.dataset.focusKey = 'surface-focus-mode'
+    focusBtn.addEventListener(
+      'click',
+      () => {
+        focusMode = !focusMode
+        statusMessage = focusMode
+          ? 'Focus Mode enabled: prioritizing High & Critical attack surface risks.'
+          : 'Focus Mode disabled: showing all mapped attack surface points.'
+        errorMessage = null
+        render()
+      },
+      { signal: rSignal },
+    )
+
+    row.append(focusBtn)
+    return row
   }
 
   function buildKpiGrid(): HTMLElement {
@@ -980,7 +1004,7 @@ export function mountAttackSurfacePage(
     reposCard.append(
       el('span', 'Monitored Repos', 'vf-sec-kpi-label'),
       el('strong', String(kpis.monitored_repos), 'vf-sec-kpi-value'),
-      el('span', 'Isolated tenant inventory', 'vf-sec-kpi-meta'),
+      el('span', 'Across your workspace', 'vf-sec-kpi-meta'),
     )
 
     grid.append(verifiedCard, mappedCard, highCritCard, reposCard)
@@ -1230,19 +1254,27 @@ export function mountAttackSurfacePage(
 
     const main = el('div', undefined, 'vf-sec-point-main')
     const headline = el('div', undefined, 'vf-sec-point-headline')
+    const riskIndicator = el('span', undefined, `vf-sec-risk-indicator is-${point.risk}`)
     const riskDot = el('span', undefined, `vf-sec-risk-dot is-${point.risk}`)
     riskDot.setAttribute('aria-hidden', 'true')
+    const riskText = el('span', RISK_LABELS[point.risk], 'vf-sec-risk-label')
+    riskIndicator.append(riskDot, riskText)
     const title = el('h3', truncateWithEllipsis(point.title, 140), 'vf-sec-point-title')
-    headline.append(riskDot, title)
+    headline.append(riskIndicator, title)
 
     const meta = el('div', undefined, 'vf-sec-point-meta')
+    const locationLabel = formatSurfacePointLocation(point)
     meta.append(
-      el('code', point.path, 'vf-sec-code'),
-      el('code', point.repository, 'vf-sec-code vf-sec-code-repo'),
+      el('span', locationLabel, 'vf-sec-meta-path'),
+      el('span', '·', 'vf-sec-meta-sep'),
+      el('span', point.repository, 'vf-sec-meta-repo'),
     )
+    if (point.source === 'custom') {
+      meta.append(el('span', '·', 'vf-sec-meta-sep'), el('span', 'Manual', 'vf-sec-meta-origin'))
+    }
     const timeEl = el('time', `Updated ${formatDate(point.updated_at)}`, 'vf-sec-time')
     timeEl.setAttribute('datetime', point.updated_at)
-    meta.append(timeEl)
+    meta.append(el('span', '·', 'vf-sec-meta-sep'), timeEl)
 
     main.append(headline, meta)
 
@@ -1251,20 +1283,12 @@ export function mountAttackSurfacePage(
     }
 
     const aside = el('div', undefined, 'vf-sec-point-aside')
-    const badges = el('div', undefined, 'vf-sec-badges')
-    const riskPill = el('span', RISK_LABELS[point.risk], `vf-sec-pill vf-sec-risk-${point.risk}`)
-    const verifiedPill = el(
+    const statusPill = el(
       'span',
       point.verified ? 'Verified' : 'Unverified',
       point.verified ? 'vf-sec-pill vf-sec-status-verified' : 'vf-sec-pill vf-sec-status-unverified',
     )
-    const sourcePill = el(
-      'span',
-      point.source === 'custom' ? 'Custom' : 'Auto',
-      'vf-sec-pill vf-sec-source-pill',
-    )
-    badges.append(riskPill, verifiedPill, sourcePill)
-    aside.append(badges)
+    aside.append(statusPill)
 
     if (point.source === 'custom') {
       const isDeleting = deletingIds.has(point.id)
@@ -1372,7 +1396,7 @@ export function mountAttackSurfacePage(
       const copy = el('div')
       copy.append(
         el('h2', 'Loading attack surface map…'),
-        el('p', 'Fetching your isolated repositories, endpoints, and verification coverage.'),
+        el('p', 'Fetching your repositories, entry points, and verification coverage.'),
       )
       head.append(copy)
       loadingPanel.append(head)
@@ -1400,7 +1424,7 @@ export function mountAttackSurfacePage(
       retryBtn.addEventListener(
         'click',
         () => {
-          void loadSurface(false)
+          void loadSurface()
         },
         { signal: rSignal },
       )
@@ -1451,6 +1475,10 @@ export function mountAttackSurfacePage(
     }
 
     root.append(buildCreateFormPanel(rSignal))
+    const filterRow = buildSurfaceFilterRow(rSignal)
+    if (filterRow) {
+      root.append(filterRow)
+    }
     root.append(buildSwimlanes(rSignal))
 
     mountedRoot = root
@@ -1458,19 +1486,12 @@ export function mountAttackSurfacePage(
     restoreActiveFocus(root, focusSnapshot)
   }
 
-  async function loadSurface(silent: boolean): Promise<void> {
+  async function loadSurface(): Promise<void> {
     if (signal.aborted) return
     const requestEpoch = ++loadEpoch
     inFlightLoadEpoch = requestEpoch
     loadError = null
-
-    if (silent && loaded) {
-      refreshing = true
-      loading = false
-    } else {
-      loading = true
-      refreshing = false
-    }
+    loading = true
     render()
 
     try {
@@ -1484,14 +1505,12 @@ export function mountAttackSurfacePage(
       if (requestEpoch !== loadEpoch) {
         if (inFlightLoadEpoch === null) {
           loading = false
-          refreshing = false
         }
         return
       }
       const payload = parseAttackSurfacePayload(raw)
       inFlightLoadEpoch = null
       loading = false
-      refreshing = false
       kpis = payload.kpis
       lanes = {
         entry_points: [...payload.lanes.entry_points],
@@ -1508,13 +1527,11 @@ export function mountAttackSurfacePage(
       if (requestEpoch !== loadEpoch) {
         if (inFlightLoadEpoch === null) {
           loading = false
-          refreshing = false
         }
         return
       }
       inFlightLoadEpoch = null
       loading = false
-      refreshing = false
       const message =
         error instanceof SecurityIntelApiError
           ? error.message
@@ -1529,7 +1546,6 @@ export function mountAttackSurfacePage(
       if (inFlightLoadEpoch === requestEpoch) {
         inFlightLoadEpoch = null
         loading = false
-        refreshing = false
       }
     }
   }
@@ -1647,7 +1663,7 @@ export function mountAttackSurfacePage(
     }
   }
 
-  void loadSurface(false)
+  void loadSurface()
 
   return () => {
     options.signal?.removeEventListener('abort', onExternalAbort)
@@ -1706,7 +1722,6 @@ export function mountSupplyChainPage(
 
   let loaded = false
   let loading = false
-  let refreshing = false
   let loadEpoch = 0
   let inFlightLoadEpoch: number | null = null
   let loadError: string | null = null
@@ -1732,7 +1747,6 @@ export function mountSupplyChainPage(
     loadEpoch += 1
     inFlightLoadEpoch = null
     loading = false
-    refreshing = false
   }
 
   function resetRenderListeners(): AbortSignal {
@@ -1749,58 +1763,17 @@ export function mountSupplyChainPage(
     heading.tabIndex = -1
     heading.setAttribute('tabindex', '-1')
     heading.dataset.focusKey = 'supply-chain-heading'
-    titleRow.append(heading, buildLiveBadge())
+    titleRow.append(heading)
 
     const subtitle = el(
       'p',
-      'Live vulnerability and malicious package screening across npm, Go, PyPI, and Cargo dependencies.',
+      'Vulnerability and malicious package screening across npm, Go, PyPI, and Cargo dependencies.',
       'vf-sec-subtitle',
     )
     copy.append(titleRow, subtitle)
 
     const actions = el('div', undefined, 'vf-sec-header-actions')
-
-    const focusBtn = el(
-      'button',
-      focusFlaggedOnly ? 'Focus Mode: Flagged Only' : 'Focus Mode: All',
-      'vf-sec-btn vf-sec-btn-focus',
-    ) as HTMLButtonElement
-    focusBtn.type = 'button'
-    focusBtn.setAttribute('aria-pressed', focusFlaggedOnly ? 'true' : 'false')
-    focusBtn.setAttribute('aria-label', 'Toggle Focus Mode between Flagged Only and All packages')
-    focusBtn.dataset.action = 'toggle-focus-mode'
-    focusBtn.dataset.focusKey = 'sc-focus-mode'
-    focusBtn.addEventListener(
-      'click',
-      () => {
-        focusFlaggedOnly = !focusFlaggedOnly
-        statusMessage = focusFlaggedOnly
-          ? 'Focus Mode enabled: showing flagged supply chain risks only.'
-          : 'Focus Mode disabled: showing all tracked packages.'
-        errorMessage = null
-        render()
-      },
-      { signal: rSignal },
-    )
-
-    const exportGroup = buildExportLinksGroup('sc')
-
-    const refreshBtn = el(
-      'button',
-      refreshing || loading ? 'Refreshing…' : 'Refresh',
-      'vf-sec-btn',
-    ) as HTMLButtonElement
-    refreshBtn.type = 'button'
-    refreshBtn.disabled = loading || refreshing
-    refreshBtn.dataset.action = 'refresh'
-    refreshBtn.dataset.focusKey = 'sc-refresh'
-    refreshBtn.addEventListener(
-      'click',
-      () => {
-        void loadSupplyChain(loaded)
-      },
-      { signal: rSignal },
-    )
+    const exportCsvLink = buildCsvExportLink('sc')
 
     const trackToggleBtn = el(
       'button',
@@ -1821,7 +1794,7 @@ export function mountSupplyChainPage(
       { signal: rSignal },
     )
 
-    actions.append(focusBtn, exportGroup, refreshBtn, trackToggleBtn)
+    actions.append(exportCsvLink, trackToggleBtn)
     header.append(copy, actions)
     return header
   }
@@ -2044,6 +2017,33 @@ export function mountSupplyChainPage(
       : `${items.length} tracked package${items.length === 1 ? '' : 's'} monitored in your workspace.`
     headCopy.append(title, el('p', subtitleText))
     head.append(headCopy)
+
+    if (items.length > 0) {
+      const focusBtn = el(
+        'button',
+        focusFlaggedOnly ? 'Flagged only' : 'Filter: Flagged only',
+        'vf-sec-btn vf-sec-btn-sm vf-sec-btn-focus',
+      ) as HTMLButtonElement
+      focusBtn.type = 'button'
+      focusBtn.setAttribute('aria-pressed', focusFlaggedOnly ? 'true' : 'false')
+      focusBtn.setAttribute('aria-label', 'Toggle Focus Mode between Flagged Only and All packages')
+      focusBtn.dataset.action = 'toggle-focus-mode'
+      focusBtn.dataset.focusKey = 'sc-focus-mode'
+      focusBtn.addEventListener(
+        'click',
+        () => {
+          focusFlaggedOnly = !focusFlaggedOnly
+          statusMessage = focusFlaggedOnly
+            ? 'Focus Mode enabled: showing flagged supply chain risks only.'
+            : 'Focus Mode disabled: showing all tracked packages.'
+          errorMessage = null
+          render()
+        },
+        { signal: rSignal },
+      )
+      head.append(focusBtn)
+    }
+
     panel.append(head)
 
     if (visibleItems.length === 0) {
@@ -2076,23 +2076,9 @@ export function mountSupplyChainPage(
         empty.append(
           el(
             'span',
-            'No packages tracked yet. Click "+ Track Package" to run an instant vulnerability & malware check.',
+            'No packages tracked yet. Use "+ Track Package" above to run an instant vulnerability & malware check.',
           ),
         )
-        const trackBtn = el('button', '+ Track Package', 'vf-sec-btn vf-sec-btn-sm vf-sec-btn-primary') as HTMLButtonElement
-        trackBtn.type = 'button'
-        trackBtn.dataset.action = 'empty-track-package'
-        trackBtn.dataset.focusKey = 'sc-empty-track'
-        trackBtn.addEventListener(
-          'click',
-          () => {
-            isCheckFormOpen = true
-            formError = null
-            render()
-          },
-          { signal: rSignal },
-        )
-        empty.append(trackBtn)
       }
       panel.append(empty)
       return panel
@@ -2250,7 +2236,7 @@ export function mountSupplyChainPage(
       retryBtn.addEventListener(
         'click',
         () => {
-          void loadSupplyChain(false)
+          void loadSupplyChain()
         },
         { signal: rSignal },
       )
@@ -2263,7 +2249,9 @@ export function mountSupplyChainPage(
       return
     }
 
-    root.append(buildKpiGrid())
+    if (items.length > 0 || summary.total_packages > 0) {
+      root.append(buildKpiGrid())
+    }
     root.append(buildLiveRegion('error', errorMessage, 'sc-error-banner'))
     root.append(buildLiveRegion('status', statusMessage, 'sc-status-banner'))
 
@@ -2304,19 +2292,12 @@ export function mountSupplyChainPage(
     restoreActiveFocus(root, focusSnapshot)
   }
 
-  async function loadSupplyChain(silent: boolean): Promise<void> {
+  async function loadSupplyChain(): Promise<void> {
     if (signal.aborted) return
     const requestEpoch = ++loadEpoch
     inFlightLoadEpoch = requestEpoch
     loadError = null
-
-    if (silent && loaded) {
-      refreshing = true
-      loading = false
-    } else {
-      loading = true
-      refreshing = false
-    }
+    loading = true
     render()
 
     try {
@@ -2330,14 +2311,12 @@ export function mountSupplyChainPage(
       if (requestEpoch !== loadEpoch) {
         if (inFlightLoadEpoch === null) {
           loading = false
-          refreshing = false
         }
         return
       }
       const payload = parseSupplyChainPayload(raw)
       inFlightLoadEpoch = null
       loading = false
-      refreshing = false
       items = [...payload.items]
       summary = payload.summary
       loaded = true
@@ -2349,13 +2328,11 @@ export function mountSupplyChainPage(
       if (requestEpoch !== loadEpoch) {
         if (inFlightLoadEpoch === null) {
           loading = false
-          refreshing = false
         }
         return
       }
       inFlightLoadEpoch = null
       loading = false
-      refreshing = false
       const message =
         error instanceof SecurityIntelApiError
           ? error.message
@@ -2370,7 +2347,6 @@ export function mountSupplyChainPage(
       if (inFlightLoadEpoch === requestEpoch) {
         inFlightLoadEpoch = null
         loading = false
-        refreshing = false
       }
     }
   }
@@ -2487,7 +2463,7 @@ export function mountSupplyChainPage(
     }
   }
 
-  void loadSupplyChain(false)
+  void loadSupplyChain()
 
   return () => {
     options.signal?.removeEventListener('abort', onExternalAbort)

@@ -659,8 +659,11 @@ describe('mountOpenReviewPage streamlined UI & flows', () => {
     expect(header.tagName).toBe('HEADER')
     expect(header.textContent).toContain('PR Reviews')
     expect(header.textContent).toContain(
-      'Paste a public GitHub pull request URL or unified diff — every finding is verified against the real code.',
+      'Paste any GitHub pull request URL or unified diff — every finding is verified against your code.',
     )
+    expect(shell.textContent).not.toContain('No account required')
+    expect(shell.textContent).not.toContain('per IP')
+    expect(shell.textContent).not.toContain('/v1/open/reviews')
 
     expect(formCard.className).toContain('open-review-form-card')
     expect(output.hidden).toBe(true)
@@ -933,6 +936,7 @@ describe('mountOpenReviewPage streamlined UI & flows', () => {
 
   it('ships streamlined flat-hairline CSS primitives', () => {
     expect(openReviewCss).toContain('.open-segmented')
+    expect(openReviewCss).toContain('.open-mode-wrap')
     expect(openReviewCss).toContain('.open-mode-group')
     expect(openReviewCss).toContain('.open-automation-details')
     expect(openReviewCss).toContain('.open-pr-row:not([hidden])')
