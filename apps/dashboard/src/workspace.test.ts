@@ -831,11 +831,17 @@ describe('decodeUtf8FileBytes', () => {
     expect(() => decodeUtf8FileBytes(oversized)).toThrow('exceeding')
   })
 
-  it('uses grammatically accurate copy for browser security checks in workspace.ts', async () => {
+  it('uses clean human copy without eyebrows, quick-start bloat, or wrong-page OSV disclaimers', async () => {
     const { readFileSync } = await import('node:fs')
     const src = readFileSync(new URL('./workspace.ts', import.meta.url), 'utf8')
-    expect(src).toContain('Security checks run deterministic runtime rules')
+    expect(src).toContain('Security checks to run deterministic runtime rules')
     expect(src).not.toContain('Security checks runs deterministic')
+    expect(src).not.toContain('VERIFORGE / SECURITY AUDIT')
+    expect(src).not.toContain('VERIFORGE / VERIFY CODE')
+    expect(src).not.toContain('VERIFORGE / WORKSPACE')
+    expect(src).not.toContain('vf-quickstart-grid')
+    expect(src).not.toContain('(mode: security)')
+    expect(src).not.toContain('api.osv.dev')
   })
 
   it('preserves or safely restores focus when findingsPanel.replaceChildren() re-renders', async () => {
@@ -1056,6 +1062,26 @@ describe('decodeUtf8FileBytes', () => {
       }
 
       cleanup()
+
+      // Verify /verify omits OSV security disclaimer, eyebrows, and quick-start cards
+      const verifyCleanup = mountWorkspacePage(root as unknown as HTMLElement, { focus: 'verify' })
+      const verifyText = root.findAll(() => true).map((el) => el.textContent).join(' ')
+      expect(verifyText).toContain('Verify Code')
+      expect(verifyText).not.toContain('OSV.dev')
+      expect(verifyText).not.toContain('VERIFORGE /')
+      expect(root.findAll((el) => el.classList.contains('vf-quickstart-card'))).toHaveLength(0)
+      verifyCleanup()
+
+      // Verify /workspace Coding Agent sanitizes infra jargon and removes quick-start cards
+      const agentCleanup = mountWorkspacePage(root as unknown as HTMLElement, { focus: 'all' })
+      const agentText = root.findAll(() => true).map((el) => el.textContent).join(' ')
+      expect(agentText).toContain('Coding Agent')
+      expect(agentText).toContain('Isolated Sandbox')
+      expect(agentText).not.toContain('/v1/open/coding/turns')
+      expect(agentText).not.toContain('browser memory')
+      expect(agentText).not.toContain('E2B')
+      expect(root.findAll((el) => el.classList.contains('vf-quickstart-card'))).toHaveLength(0)
+      agentCleanup()
     } finally {
       ;(globalThis as unknown as { document: unknown }).document = origDocument
       ;(globalThis as unknown as { window: unknown }).window = origWindow

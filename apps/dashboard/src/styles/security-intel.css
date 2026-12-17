@@ -63,29 +63,6 @@
   color: var(--text-secondary, #a1a1aa);
 }
 
-.vf-sec-badge-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 9px;
-  border-radius: var(--radius-full, 9999px);
-  background: rgba(52, 211, 153, 0.08);
-  border: 1px solid rgba(52, 211, 153, 0.24);
-  color: #6ee7b7;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.vf-sec-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-full, 9999px);
-  background: #34d399;
-  flex-shrink: 0;
-}
-
 .vf-sec-header-actions {
   display: flex;
   align-items: center;
@@ -93,15 +70,34 @@
   flex-wrap: wrap;
 }
 
-/* Compact Hairline Export Links Group */
+.vf-sec-export-single {
+  text-decoration: none;
+}
+
+/* Compact Hairline Export Segmented Pill Group */
 .vf-sec-export-group {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
+  padding: 2px 3px 2px 10px;
   border-radius: var(--radius-sm, 6px);
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vf-sec-export-label {
+  font-size: 0.7rem;
+  font-weight: 560;
+  color: var(--text-tertiary, #8a8a96);
+  margin-right: 4px;
+  user-select: none;
+}
+
+.vf-sec-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .vf-sec-export-link {
@@ -569,9 +565,24 @@
   flex-wrap: wrap;
 }
 
+.vf-sec-risk-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.vf-sec-risk-label {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary, #8a8a96);
+}
+
 .vf-sec-risk-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: var(--radius-full, 9999px);
   flex-shrink: 0;
   background: #6ca6ff;
@@ -662,9 +673,9 @@
 }
 
 .vf-sec-status-unverified {
-  background: rgba(234, 179, 8, 0.09);
-  border: 1px solid rgba(234, 179, 8, 0.26);
-  color: #fde047;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: var(--text-secondary, #a1a1aa);
 }
 
 .vf-sec-status-flagged {
@@ -690,12 +701,30 @@
 .vf-sec-point-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
   padding-left: 17px;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.73rem;
   color: var(--text-tertiary, #8a8a96);
+}
+
+.vf-sec-meta-path {
+  color: var(--text-secondary, #a1a1aa);
+  word-break: break-word;
+}
+
+.vf-sec-meta-repo {
+  color: var(--text-tertiary, #8a8a96);
+}
+
+.vf-sec-meta-origin {
+  color: var(--text-tertiary, #8a8a96);
+}
+
+.vf-sec-meta-sep {
+  color: rgba(255, 255, 255, 0.18);
+  user-select: none;
 }
 
 .vf-sec-code {

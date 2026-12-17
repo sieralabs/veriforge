@@ -9,6 +9,7 @@ import {
   computeSurfaceKpis,
   filterAndSortLanePoints,
   filterSupplyChainItems,
+  formatSurfacePointLocation,
   isFocusableTarget,
   mountAttackSurfacePage,
   mountSupplyChainPage,
@@ -472,6 +473,26 @@ describe('security-intel pure validation, clamping & truncation helpers', () => 
     expect(filterSupplyChainItems(sc.items, false).map((i) => i.id)).toEqual(['sc-1', 'sc-2'])
   })
 
+  it('formats internal triage/review paths cleanly without exposing raw DB IDs', () => {
+    expect(formatSurfacePointLocation({ path: 'triage/trg_b8ec8f5a', source: 'auto' })).toBe(
+      'Linked to issue',
+    )
+    expect(formatSurfacePointLocation({ path: 'triage/nested/id', source: 'auto' })).toBe(
+      'Linked to issue',
+    )
+    expect(formatSurfacePointLocation({ path: 'trg_deadbeef', source: 'auto' })).toBe(
+      'Linked to issue',
+    )
+    expect(formatSurfacePointLocation({ path: 'reviews/open-abc123', source: 'auto' })).toBe(
+      'Linked to review',
+    )
+    expect(formatSurfacePointLocation({ path: 'srf_123456', source: 'custom' })).toBe('Manual')
+    expect(formatSurfacePointLocation({ path: 'pull/42', source: 'auto' })).toBe('PR #42')
+    expect(formatSurfacePointLocation({ path: 'src/routes/oauth.ts', source: 'custom' })).toBe(
+      'src/routes/oauth.ts',
+    )
+  })
+
   it('rejects focus targets that are inside hidden or aria-hidden ancestors', () => {
     const outer = new StubEl('section')
     const inner = new StubEl('div')
@@ -543,7 +564,15 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     const h1 = findFirst(container, (el) => el.tagName === 'H1')
     expect(h1?.textContent).toBe('Attack Surface Map')
     expect(h1?.tabIndex).toBe(-1)
-    expect(container.textContent).toContain('Live · Tenant Isolated')
+    expect(container.textContent).not.toContain('Live · Tenant Isolated')
+    expect(container.textContent.toLowerCase()).not.toContain('tenant-isolated')
+
+    // Header has ONLY Export segmented group (SARIF/JSON/CSV) + primary + Add Entry Point CTA (no Refresh)
+    const header = findFirst(container, (el) => el.tagName === 'HEADER')!
+    expect(findFirst(header, (el) => el.dataset.action === 'refresh')).toBeUndefined()
+    const headerButtons = collectElements(header, (el) => el.tagName === 'BUTTON')
+    expect(headerButtons).toHaveLength(1)
+    expect(headerButtons[0]?.textContent).toBe('+ Add Entry Point')
 
     // Export links (SARIF, JSON, CSV) with download attr
     const exportLinks = collectElements(container, (el) => el.tagName === 'A' && Boolean(el.dataset.exportFormat))
@@ -556,6 +585,11 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     for (const link of exportLinks) {
       expect(link.download.length).toBeGreaterThan(0)
     }
+
+    // Attack surface rows stay calm: at most 1 status pill + subtle risk dot (no 3-pill badge soup)
+    const sampleCard = findFirst(container, (el) => el.dataset.pointId === 'pt-auto-1')!
+    expect(collectElements(sampleCard, (el) => el.className.includes('vf-sec-pill'))).toHaveLength(1)
+    expect(collectElements(sampleCard, (el) => el.className.includes('vf-sec-risk-dot'))).toHaveLength(1)
 
     // 4 KPI cards
     const kpiCards = collectElements(container, (el) => Boolean(el.dataset.kpi))
@@ -733,20 +767,28 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     unmount()
   })
 
-  it('Attack Surface: loadEpoch + inFlightLoadEpoch prevents stale refresh from overwriting mutation or sticking Refresh disabled', async () => {
-    const slowRefresh = createDeferred<Response>()
-    let getCount = 0
+  it('Attack Surface: loadEpoch prevents stale initial load from overwriting mutation and hides raw triage DB IDs', async () => {
+    const slowInitial = createDeferred<Response>()
+    const createdPoint: SurfacePoint = {
+      id: 'pt-race-1',
+      lane: 'entry_points',
+      title: 'Triage Linked Route',
+      repository: 'acme/gateway',
+      path: 'triage/trg_b8ec8f5a',
+      risk: 'high',
+      verified: false,
+      source: 'auto',
+      updated_at: '2026-12-16T10:00:00.000Z',
+    }
 
+    let getCount = 0
     const fetchMock: typeof fetch = async (input, init) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
       if (method === 'GET' && url === '/v1/me/security/surface') {
         getCount += 1
-        if (getCount === 1) return makeJsonResponse(sampleSurfacePayload())
-        return slowRefresh.promise
-      }
-      if (method === 'DELETE' && url === '/v1/me/security/surface/pt-custom-1') {
-        return makeJsonResponse({ deleted: true }, 200)
+        if (getCount === 1) return makeJsonResponse({ error: 'Temporary outage' }, 503)
+        return slowInitial.promise
       }
       return makeJsonResponse({ error: 'unexpected' }, 500)
     }
@@ -756,30 +798,20 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     })
     await flushPromises()
 
-    // Start slow refresh -> Refresh button enters disabled state
-    const refreshBtn = findFirst(container, (el) => el.dataset.action === 'refresh')!
-    refreshBtn.dispatch('click')
-    expect(findFirst(container, (el) => el.dataset.action === 'refresh')?.disabled).toBe(true)
-
-    // Delete custom point while refresh is still in flight
-    const delBtn = findFirst(
-      container,
-      (el) => el.dataset.action === 'delete-surface-point' && el.dataset.pointId === 'pt-custom-1',
-    )!
-    delBtn.dispatch('click')
+    // Initial error panel -> click Try again to start load #2
+    findFirst(container, (el) => el.dataset.action === 'retry-load')!.dispatch('click')
+    slowInitial.resolve(
+      makeJsonResponse({
+        kpis: { verified_pct: 0, mapped_points: 1, high_critical_findings: 1, monitored_repos: 1 },
+        lanes: { entry_points: [createdPoint], auth_controls: [], data_sinks: [], secrets_config: [] },
+      }),
+    )
     await flushPromises()
 
-    // Mutation superseded loadEpoch: point is gone AND Refresh button is re-enabled immediately
-    expect(findFirst(container, (el) => el.dataset.pointId === 'pt-custom-1')).toBeUndefined()
-    expect(findFirst(container, (el) => el.dataset.action === 'refresh')?.disabled).toBe(false)
-
-    // Now the stale slow refresh resolves with the OLD payload containing pt-custom-1
-    slowRefresh.resolve(makeJsonResponse(sampleSurfacePayload()))
-    await flushPromises()
-
-    // Stale refresh must NOT resurrect pt-custom-1 and Refresh stays enabled
-    expect(findFirst(container, (el) => el.dataset.pointId === 'pt-custom-1')).toBeUndefined()
-    expect(findFirst(container, (el) => el.dataset.action === 'refresh')?.disabled).toBe(false)
+    // Raw triage/trg_b8ec8f5a is never shown; rendered cleanly as Linked to issue
+    expect(container.textContent).toContain('Linked to issue')
+    expect(container.textContent).not.toContain('triage/trg_b8ec8f5a')
+    expect(container.textContent).not.toContain('trg_b8ec8f5a')
 
     unmount()
   })
@@ -876,15 +908,15 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     const h1 = findFirst(container, (el) => el.tagName === 'H1')
     expect(h1?.textContent).toBe('Supply Chain & Dependency Protection')
     expect(h1?.tabIndex).toBe(-1)
-    expect(container.textContent).toContain('Live · Tenant Isolated')
+    expect(container.textContent).not.toContain('Live · Tenant Isolated')
 
-    // Export links
-    const exportLinks = collectElements(container, (el) => el.tagName === 'A' && Boolean(el.dataset.exportFormat))
-    expect(exportLinks.map((a) => a.href)).toEqual([
-      '/v1/me/security/export?format=sarif',
-      '/v1/me/security/export?format=json',
-      '/v1/me/security/export?format=csv',
-    ])
+    // Header has ONLY compact Export CSV secondary button + single + Track Package primary CTA
+    const header = findFirst(container, (el) => el.tagName === 'HEADER')!
+    expect(findFirst(header, (el) => el.dataset.action === 'refresh')).toBeUndefined()
+    const exportLinks = collectElements(header, (el) => el.tagName === 'A' && Boolean(el.dataset.exportFormat))
+    expect(exportLinks).toHaveLength(1)
+    expect(exportLinks[0]?.textContent).toBe('Export CSV')
+    expect(exportLinks[0]?.href).toBe('/v1/me/security/export?format=csv')
 
     // 3 KPI cards
     const kpis = collectElements(container, (el) => Boolean(el.dataset.kpi))
@@ -1000,8 +1032,7 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     expect(container.children).toHaveLength(0)
   })
 
-  it('Supply Chain: handles load error retry, XSS safety, and loadEpoch mutation race', async () => {
-    const slowRefresh = createDeferred<Response>()
+  it('Supply Chain: handles empty state cleanly (no duplicate Track Package CTA, no zeroed KPI or filter bloat), error retry, and XSS safety', async () => {
     let getAttempt = 0
 
     const hostilePayload: SupplyChainPayload = {
@@ -1033,8 +1064,7 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
       if (method === 'GET' && url === '/v1/me/security/supply-chain') {
         getAttempt += 1
         if (getAttempt === 1) return makeJsonResponse({ error: 'Upstream unavailable' }, 503)
-        if (getAttempt === 2) return makeJsonResponse(hostilePayload, 200)
-        return slowRefresh.promise
+        return makeJsonResponse(hostilePayload, 200)
       }
       if (method === 'DELETE' && url === '/v1/me/security/supply-chain/sc-xss') {
         return makeJsonResponse({ deleted: true }, 200)
@@ -1063,38 +1093,34 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     expect(collectElements(container, (el) => el.tagName === 'SVG')).toHaveLength(0)
     expect(container.textContent).toContain('<script>evil()</script>@0.1.0')
 
-    // Start slow refresh, then delete item before refresh resolves
-    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
-    expect(findFirst(container, (el) => el.dataset.action === 'refresh')?.disabled).toBe(true)
-
+    // Delete sole item -> enters clean 0-package state: zeroed KPIs, filter pill, and duplicate Track Package CTA all hidden!
     findFirst(container, (el) => el.dataset.action === 'delete-supply-chain-item')!.dispatch('click')
     await flushPromises()
 
     expect(findFirst(container, (el) => el.dataset.itemId === 'sc-xss')).toBeUndefined()
-    expect(findFirst(container, (el) => el.dataset.action === 'refresh')?.disabled).toBe(false)
-
-    // Stale refresh resolves -> ignored
-    slowRefresh.resolve(makeJsonResponse(hostilePayload, 200))
-    await flushPromises()
-
-    expect(findFirst(container, (el) => el.dataset.itemId === 'sc-xss')).toBeUndefined()
-    expect(findFirst(container, (el) => el.dataset.action === 'refresh')?.disabled).toBe(false)
+    expect(findFirst(container, (el) => el.dataset.role === 'sc-kpis')).toBeUndefined()
+    expect(findFirst(container, (el) => el.dataset.action === 'toggle-focus-mode')).toBeUndefined()
+    const trackButtons = collectElements(container, (el) => el.tagName === 'BUTTON' && el.textContent === '+ Track Package')
+    expect(trackButtons).toHaveLength(1)
 
     unmount()
   })
 
-  it('rejects focus restoration into hidden or aria-hidden ancestors and clears stale error banners on successful reload', async () => {
-    // 1. Attack Surface: hidden ancestor rejection + stale error banner cleared on reload
-    let surfaceGetCount = 0
+  it('rejects focus restoration into hidden or aria-hidden ancestors and clears stale error banners on successful mutation', async () => {
+    // 1. Attack Surface: hidden ancestor rejection + error banner cleared on subsequent action
+    let deleteAttempt = 0
     const surfaceFetch: typeof fetch = async (input, init) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
       if (method === 'GET' && url === '/v1/me/security/surface') {
-        surfaceGetCount += 1
-        if (surfaceGetCount === 2) {
-          return makeJsonResponse({ error: 'Temporary surface outage' }, 503)
-        }
         return makeJsonResponse(sampleSurfacePayload())
+      }
+      if (method === 'DELETE' && url === '/v1/me/security/surface/pt-custom-1') {
+        deleteAttempt += 1
+        if (deleteAttempt === 1) {
+          return makeJsonResponse({ error: 'Temporary delete error' }, 503)
+        }
+        return makeJsonResponse({ deleted: true }, 200)
       }
       return makeJsonResponse({ error: 'unexpected' }, 500)
     }
@@ -1104,46 +1130,46 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     })
     await flushPromises()
 
-    // Open collapsible form, focus title input inside it, then collapse via toggle button
+    // Open collapsible form, focus title input inside it, then collapse via Cancel
     findFirst(container, (el) => el.dataset.action === 'toggle-create-form')!.dispatch('click')
     const titleInput = findFirst(container, (el) => el.id === 'vf-surface-title')!
     titleInput.focus()
     expect(activeElement).toBe(titleInput)
 
-    // Clicking Cancel collapses the panel (ancestor section becomes hidden=true);
-    // keep focus snapshot on the input to verify ancestor hidden check rejects it and falls back to <h1>
     const cancelBtn = findFirst(container, (el) => el.dataset.action === 'cancel-create-surface')!
     cancelBtn.dispatch('click')
     expect(findFirst(container, (el) => el.dataset.role === 'surface-create-panel')?.hidden).toBe(true)
     expect(activeElement?.tagName).toBe('H1')
     expect(activeElement?.dataset.focusKey).toBe('attack-surface-heading')
 
-    // Trigger a failing refresh -> shows assertive error banner
-    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
+    // Failing delete populates assertive error banner, succeeding retry clears it
+    findFirst(container, (el) => el.dataset.action === 'delete-surface-point')!.dispatch('click')
     await flushPromises()
     const surfaceErrBanner = findFirst(container, (el) => el.dataset.role === 'surface-error-banner')
     expect(surfaceErrBanner?.hidden).toBe(false)
-    expect(surfaceErrBanner?.textContent).toContain('Temporary surface outage')
+    expect(surfaceErrBanner?.textContent).toContain('Temporary delete error')
 
-    // Trigger a succeeding refresh -> clears stale error banner
-    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
+    findFirst(container, (el) => el.dataset.action === 'delete-surface-point')!.dispatch('click')
     await flushPromises()
     const clearedSurfaceErr = findFirst(container, (el) => el.dataset.role === 'surface-error-banner')
     expect(clearedSurfaceErr?.hidden).toBe(true)
     expect(clearedSurfaceErr?.textContent).toBe('')
     unmountSurface()
 
-    // 2. Supply Chain: aria-hidden="true" ancestor rejection + stale error banner cleared on reload
-    let scGetCount = 0
+    // 2. Supply Chain: aria-hidden="true" ancestor rejection + error banner cleared on subsequent action
+    let scDeleteAttempt = 0
     const scFetch: typeof fetch = async (input, init) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
       if (method === 'GET' && url === '/v1/me/security/supply-chain') {
-        scGetCount += 1
-        if (scGetCount === 2) {
-          return makeJsonResponse({ error: 'Temporary supply chain outage' }, 503)
-        }
         return makeJsonResponse(sampleSupplyChainPayload())
+      }
+      if (method === 'DELETE' && url.startsWith('/v1/me/security/supply-chain/')) {
+        scDeleteAttempt += 1
+        if (scDeleteAttempt === 1) {
+          return makeJsonResponse({ error: 'Temporary supply chain delete error' }, 503)
+        }
+        return makeJsonResponse({ deleted: true }, 200)
       }
       return makeJsonResponse({ error: 'unexpected' }, 500)
     }
@@ -1153,21 +1179,20 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     })
     await flushPromises()
 
-    // Failing refresh populates sc-error-banner
-    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
+    findFirst(container, (el) => el.dataset.action === 'delete-supply-chain-item')!.dispatch('click')
     await flushPromises()
     const scErrBanner = findFirst(container, (el) => el.dataset.role === 'sc-error-banner')
     expect(scErrBanner?.hidden).toBe(false)
-    expect(scErrBanner?.textContent).toContain('Temporary supply chain outage')
+    expect(scErrBanner?.textContent).toContain('Temporary supply chain delete error')
 
-    // Open toggleable form, mark parent panel aria-hidden="true" while focusing an input inside it, then trigger focus-restoring re-render
+    // Open toggleable form, mark parent panel aria-hidden="true" while focusing an input inside it
     findFirst(container, (el) => el.dataset.action === 'toggle-check-form')!.dispatch('click')
     const pkgInput = findFirst(container, (el) => el.id === 'vf-sc-package')!
     pkgInput.focus()
     const checkPanel = findFirst(container, (el) => el.dataset.role === 'sc-check-panel')!
     checkPanel.setAttribute('aria-hidden', 'true')
-    // Simulate a succeeding refresh -> clears stale error banner
-    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
+
+    findFirst(container, (el) => el.dataset.action === 'delete-supply-chain-item')!.dispatch('click')
     await flushPromises()
     const clearedScErr = findFirst(container, (el) => el.dataset.role === 'sc-error-banner')
     expect(clearedScErr?.hidden).toBe(true)

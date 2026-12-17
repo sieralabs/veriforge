@@ -697,7 +697,7 @@ function mountProgressView(panel: HTMLElement, initial: OpenReviewResult, onStop
   const update = (result: OpenReviewResult): void => {
     statusText.textContent = result.status
     statusPill.className = `badge status-${result.status}`
-    detailText.textContent = `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''} · polling /v1/open/reviews every 3 seconds (client timeout 5 minutes).`
+    detailText.textContent = `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''} · checking review progress every 3 seconds…`
     jobText.textContent = `Job ${result.job_id}`
   }
   update(initial)
@@ -720,7 +720,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     el('h1', 'PR Reviews'),
     el(
       'p',
-      'Paste a public GitHub pull request URL or unified diff — every finding is verified against the real code.',
+      'Paste any GitHub pull request URL or unified diff — every finding is verified against your code.',
       'open-review-subtitle',
     ),
   )
@@ -763,10 +763,13 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     inputSwitch.append(btn)
   }
 
-  // Slim inline focus mode selector: Code Review | Security | QA
+  // Cohesive focus mode selector: Code Review | Security | QA
+  const modeWrap = el('div', undefined, 'open-mode-wrap')
+  const modeLabel = el('span', 'Focus', 'open-mode-label')
+  modeLabel.id = 'open-review-mode-label'
   const modeSwitch = el('div', undefined, 'open-mode-group')
   modeSwitch.setAttribute('role', 'group')
-  modeSwitch.setAttribute('aria-label', 'Review focus mode')
+  modeSwitch.setAttribute('aria-labelledby', modeLabel.id)
   const modeButtons: HTMLButtonElement[] = []
   for (const [mode, label] of [
     ['review', 'Code Review'],
@@ -786,8 +789,9 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     modeButtons.push(btn)
     modeSwitch.append(btn)
   }
+  modeWrap.append(modeLabel, modeSwitch)
 
-  toolbar.append(inputSwitch, modeSwitch)
+  toolbar.append(inputSwitch, modeWrap)
 
   const form = el('form', undefined, 'open-review-form') as HTMLFormElement
   form.noValidate = true
@@ -854,7 +858,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   })
   const footnote = el(
     'span',
-    'No account required · 30 reviews/hr per IP · up to 50 files / 2M chars',
+    'Up to 50 files or 2M chars per review · Results save to your session history',
     'open-form-footnote',
   )
   utilityRow.append(samplePrBtn, footnote)
@@ -1090,19 +1094,19 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     list.append(
       makeStep(
         state.edgeVerified,
-        'Confirm live edge reachability',
-        'Verified automatically when GET /healthz returns 200 OK.',
+        'Confirm live service reachability',
+        'Verified automatically when the review service responds.',
         statusAction,
       ),
       makeStep(
         state.reviewCompleted,
-        'Complete a PR or diff review job',
-        'Checked automatically once a /v1/open/reviews job reaches status completed.',
+        'Complete a PR or diff review',
+        'Checked automatically once a pull request or diff review finishes.',
       ),
       makeStep(
         state.securityOrSandboxRun,
-        'Run a security audit or sandbox execution',
-        'Checked automatically after an OSV/runtime scan in /secure or a sandbox run in /workspace.',
+        'Run a security scan or sandbox execution',
+        'Checked automatically after a Deep Scan or Coding Agent sandbox run.',
         secAction,
       ),
       makeStep(
@@ -1275,7 +1279,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     }, OPEN_REVIEW_TIMEOUT_MS)
     const onMountAbort = (): void => runController.abort()
     mountController.signal.addEventListener('abort', onMountAbort, { once: true })
-    mountInitialPendingView('Loading review', `Fetching live status for ${entry.job_id} from /v1/open/reviews…`)
+    mountInitialPendingView('Loading review', 'Fetching live status for this review…')
     try {
       const current = await getOpenReview(entry.job_id, runController.signal)
       const finalResult = await pollUntilTerminal(current, entry.kind, runController.signal, runEpoch)
