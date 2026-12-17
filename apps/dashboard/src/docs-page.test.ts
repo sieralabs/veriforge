@@ -17,11 +17,13 @@ import {
   DOCS_QUICKSTART_TABS,
   DOCS_ROADMAP_NAV_ITEM,
   DOCS_RUNTIME_RULES,
+  DOCS_SECTION_ANCHORS,
   DOCS_SECTION_IDS,
   DOCS_TOC_ITEMS,
   buildDocsPageMarkdown,
   filterDocsNavGroups,
   filterDocsSections,
+  getDocsContextualToc,
   getDocsPagination,
   mountDocsPage,
   resolveDocsSectionSlug,
@@ -453,11 +455,16 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
     expect(DOCS_FAQS.length).toBeGreaterThanOrEqual(6)
 
     const limText = JSON.stringify(DOCS_LIMITATIONS)
-    expect(limText).toContain('2664 seed entries (2 adjudicated Markdown + 2662 promoted public PR-review patterns')
+    expect(limText).toContain('2,664 seed entries (2 adjudicated Markdown + 2,662 promoted public PR-review patterns')
+    expect(limText).not.toContain('2664')
     expect(limText).toContain('384-dimensional HashedNGramEmbedder')
     expect(limText).toContain('allow_internet_access=False')
     expect(limText).not.toContain('stateless with no login')
     expect(limText).toContain('vf_live_')
+
+    const docsSource = readFileSync(new URL('./docs-page.ts', import.meta.url), 'utf8')
+    expect(docsSource).not.toMatch(/\b2664\+?\b/)
+    expect(docsSource).toContain('2,664')
 
     const faqText = JSON.stringify(DOCS_FAQS)
     expect(faqText).toContain('.veriforge.yml')
@@ -615,15 +622,30 @@ describe('mountDocsPage interactive DOM behavior', () => {
     expect(searchInput.value).toBe('')
     expect(apiSection.hidden).toBe(false)
 
-    // 5. Right "On this page" TOC renders & includes Dashboard Capabilities [Live] badge
-    const tocLinks = dom.root.querySelectorAll('.vf-docs-toc-link')
-    expect(tocLinks.length).toBe(DOCS_ALL_NAV_ITEMS.length)
-    const roadmapTocLink = tocLinks.find((l) => l.dataset.tocSectionId === 'roadmap-mockups')!
-    expect(roadmapTocLink.textContent).toContain('Dashboard Capabilities')
-    expect(roadmapTocLink.textContent).toContain('Live')
+    // 5. Right "On this page" TOC shows contextual sub-anchors (de-duplicated from left sidebar)
+    const rightToc = dom.root.querySelector('.vf-docs-toc')!
+    const sidebar = dom.root.querySelector('.vf-docs-sidebar')!
+    // Step 4 left activeSection on roadmap-mockups; right TOC shows only its contextual anchor
+    expect(rightToc.dataset.activeSection).toBe('roadmap-mockups')
+    const roadmapSidebarLink = sidebar.querySelector('[data-section-id="roadmap-mockups"]')!
+    expect(roadmapSidebarLink.textContent).toContain('Dashboard Capabilities')
+    expect(roadmapSidebarLink.textContent).toContain('Live')
+    expect(roadmapSidebarLink.classList.contains('is-active')).toBe(true)
+    const roadmapTocLinks = rightToc.querySelectorAll('.vf-docs-toc-link')
+    expect(roadmapTocLinks.map((l) => l.dataset.tocAnchorId)).toEqual(['capabilities-matrix'])
+    expect(roadmapTocLinks[0]?.classList.contains('is-active')).toBe(true)
 
-    roadmapTocLink.click()
-    expect(roadmapTocLink.classList.contains('is-active')).toBe(true)
+    // Clicking Overview in left sidebar switches contextual right TOC to Overview's sub-anchors
+    const overviewSidebarLink = sidebar.querySelector('[data-section-id="overview"]')!
+    overviewSidebarLink.click()
+    expect(overviewSidebarLink.classList.contains('is-active')).toBe(true)
+    expect(rightToc.dataset.activeSection).toBe('overview')
+    const overviewTocLinks = rightToc.querySelectorAll('.vf-docs-toc-link')
+    expect(overviewTocLinks.length).toBe(DOCS_SECTION_ANCHORS.overview!.length)
+    expect(overviewTocLinks.length).toBeLessThan(DOCS_ALL_NAV_ITEMS.length)
+    expect(overviewTocLinks.map((l) => l.dataset.tocAnchorId)).toEqual(
+      getDocsContextualToc('overview').map((a) => a.id),
+    )
 
     // 6. Zero stale mockup pills remain; live pills render for Dashboard Capabilities
     const mockupPills = dom.root.querySelectorAll('.is-mockup')
@@ -692,16 +714,18 @@ describe('PR review regressions: CSS [hidden]/content, pagination edge cases, sl
       sectionId: 'quickstart',
       probeHealth: false,
     })
-    const gsToc = dom.root.querySelector('[data-toc-section-id="getting-started"]')!
-    expect(gsToc.classList.contains('is-active')).toBe(true)
+    const gsNav = dom.root.querySelector('.vf-docs-sidebar')!.querySelector('[data-section-id="getting-started"]')!
+    expect(gsNav.classList.contains('is-active')).toBe(true)
+    expect(dom.root.querySelector('.vf-docs-toc')!.dataset.activeSection).toBe('getting-started')
     disposeAlias()
 
     const disposeInvalid = mountDocsPage(dom.root as unknown as HTMLElement, {
       sectionId: '__proto__',
       probeHealth: false,
     })
-    const overviewToc = dom.root.querySelector('[data-toc-section-id="overview"]')!
-    expect(overviewToc.classList.contains('is-active')).toBe(true)
+    const overviewNav = dom.root.querySelector('.vf-docs-sidebar')!.querySelector('[data-section-id="overview"]')!
+    expect(overviewNav.classList.contains('is-active')).toBe(true)
+    expect(dom.root.querySelector('.vf-docs-toc')!.dataset.activeSection).toBe('overview')
     disposeInvalid()
   })
 
@@ -743,10 +767,12 @@ describe('PR review regressions: CSS [hidden]/content, pagination edge cases, sl
     searchInput.dispatchEvent(createMockEvent('input', { target: searchInput }))
 
     allTab.click()
-    const overviewToc = dom.root.querySelector('[data-toc-section-id="overview"]')!
-    const roadmapToc = dom.root.querySelector('[data-toc-section-id="roadmap-mockups"]')!
-    expect(overviewToc.classList.contains('is-active')).toBe(false)
-    expect(roadmapToc.classList.contains('is-active')).toBe(true)
+    const sidebarEl = dom.root.querySelector('.vf-docs-sidebar')!
+    const overviewNav = sidebarEl.querySelector('[data-section-id="overview"]')!
+    const roadmapNav = sidebarEl.querySelector('[data-section-id="roadmap-mockups"]')!
+    expect(overviewNav.classList.contains('is-active')).toBe(false)
+    expect(roadmapNav.classList.contains('is-active')).toBe(true)
+    expect(dom.root.querySelector('.vf-docs-toc')!.dataset.activeSection).toBe('roadmap-mockups')
 
     // Mobile toggle aria-controls + focus transfer out of hidden mobile drawer on link activation
     const mobileToggle = dom.root.querySelector('.vf-docs-mobile-toggle')!
@@ -770,8 +796,10 @@ describe('PR review regressions: CSS [hidden]/content, pagination edge cases, sl
     dispose()
   })
 
-  it('enforces non-occluded docs subbar, scrollable tablist & tables, sidebar bottom padding, and mobile search polish in docs.css', () => {
+  it('enforces non-occluded docs subbar, emerald accent unification, scrollable tablist & tables, sidebar bottom padding, and mobile search polish in docs.css', () => {
     const css = readFileSync(new URL('./styles/docs.css', import.meta.url), 'utf8')
+    expect(css).toContain('#34d399')
+    expect(css).not.toContain('232, 139, 72')
     expect(css).toMatch(/\.vf-docs-subbar\s*\{[^}]*position:\s*relative;/s)
     expect(css).toMatch(/\.vf-docs-section\s*\{[^}]*scroll-margin-top:\s*132px;/s)
     expect(css).toMatch(/\.vf-docs-category-tabs\s*\{[^}]*overflow-x:\s*auto;/s)

@@ -9,6 +9,7 @@ export type PricingTier = Readonly<{
   name: string
   price: string
   priceNote: string
+  availabilityNote: string
   badge: string
   highlighted?: boolean
   summary: string
@@ -19,6 +20,13 @@ export type PricingTier = Readonly<{
   secondaryCtaLabel?: string
   secondaryCtaHref?: string
 }>
+
+export const PRICING_HERO_GUARANTEES: readonly string[] = [
+  'Verified code citations',
+  '2,664 curated Bug Bank patterns',
+  'Isolated per-user dashboard',
+  'Cancel anytime via Dodo Portal',
+] as const
 
 export type PricingComparisonRow = Readonly<{
   capability: string
@@ -38,8 +46,9 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     kicker: 'OPEN ACCESS · PUBLIC REPOS',
     name: 'Free',
     price: '$0',
-    priceNote: 'Forever · Free sign-up',
-    badge: 'Live now',
+    priceNote: 'Forever · Free account',
+    availabilityNote: 'Available now · Free GitHub/Email account, no credit card',
+    badge: 'Available now',
     summary:
       'Review public GitHub pull requests, verify citations against real diffs, and run browser-local security scans.',
     bullets: [
@@ -60,7 +69,8 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     kicker: 'PRIVATE REPOS · MANAGED STACK',
     name: 'Pro',
     price: '$15',
-    priceNote: 'per seat / month · Early Access',
+    priceNote: 'per seat / month',
+    availabilityNote: 'Available now · Instant checkout via Dodo Payments',
     badge: 'Most Popular',
     highlighted: true,
     summary:
@@ -69,7 +79,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       `Automatic GitHub App reviews on private repos (${PRICING_FACTS.githubAppReviewsPerHour} reviews / hr / installation)`,
       'Managed LLM inference with priority review queue (4 workers, depth 32)',
       `E2B Cloud Sandbox execution for Coding Agent turns (${PRICING_FACTS.sandboxTimeoutSeconds}s isolated runs)`,
-      'Team Self-Learning Bug Bank (2664+ patterns) + custom defect adjudications',
+      'Team Self-Learning Bug Bank (2,664 curated patterns) + custom defect adjudications',
       'Private repo protection: omits public review links & skips public comparators',
       'Live usage meters, spend alerts & Personal API Keys (/settings/billing)',
     ],
@@ -83,13 +93,14 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     kicker: 'DEDICATED CLOUD OR SELF-HOSTED',
     name: 'Team / Self-Hosted',
     price: '$49',
-    priceNote: 'per team / month · or Custom BYOK',
+    priceNote: 'per team / month · or BYOK',
+    availabilityNote: 'Available now · Instant checkout via Dodo Payments',
     badge: 'BYOK & Dedicated',
     summary:
       'Dedicated VPS/cluster deployment or self-hosted Docker stack (Go + Rust + Python + E2B) with your own model keys and custom limits.',
     bullets: [
       'Dedicated deployment or full self-hosted stack from GitHub (Docker Compose ready)',
-      'Bring Your Own Model Keys (BYOK) & private isolated Self-Learning Bug Bank',
+      'Bring Your Own Model Keys (BYOK) & private isolated Self-Learning Bug Bank (2,664 curated patterns)',
       'Configurable rate limits, IP allowlists, and enforced tenant bearer auth',
       'Rust Security Gateway policies + full operator /v1/missed-findings access',
       'Live Triage, Automations, Slack Bot & Analytics included',
@@ -104,10 +115,10 @@ export const PRICING_TIERS: readonly PricingTier[] = [
 
 export const PRICING_COMPARISON_ROWS: readonly PricingComparisonRow[] = [
   {
-    capability: 'Account or API key required',
-    openAccess: 'No',
-    githubApp: 'GitHub install only',
-    selfHosted: 'Configurable (Bearer + Tenant)',
+    capability: 'Account & checkout',
+    openAccess: 'Free GitHub/Email account (no credit card)',
+    githubApp: 'Instant checkout via Dodo Payments',
+    selfHosted: 'Instant checkout via Dodo Payments or BYOK',
   },
   {
     capability: 'Default rate limit',
@@ -166,9 +177,9 @@ export const PRICING_FAQS: readonly PricingFaqItem[] = [
       'Free ($0) covers public pull requests with zero credit card required. Pro ($15/seat/mo) and Team ($49/team/mo) unlock private repositories, managed LLM inference, and E2B cloud sandboxes via secure Dodo Payments checkout in /settings/billing, alongside live usage meters, spend alerts, invoices, and Personal API Keys.',
   },
   {
-    question: 'Do I need to create an account or supply an API key?',
+    question: 'How do accounts, API keys, and checkout work?',
     answer:
-      'No. Public PR reviews, diff reviews, Coding Agent turns, E2B sandbox runs, browser security scans, CLI, SDK, and MCP all work without an account or API key. Only operator adjudication endpoints (/v1/missed-findings) require an operator bearer token and tenant header.',
+      'Interactive dashboard routes (/dashboard, /review, /verify, /secure, /workspace, /settings) require a free GitHub or email account (no credit card) so your workspace stays isolated. Once signed in, you can mint Personal API Keys (vf_live_...) in /settings/billing for CLI, SDK, and CI automation, or upgrade instantly to Pro or Team via Dodo Payments.',
   },
   {
     question: 'What counts toward the 30 requests/hour/IP open-access limit?',
@@ -268,16 +279,17 @@ export function mountPricingPage(
 
   const main = el('main', undefined, 'vf-landing-main vf-pricing-main')
 
-  // 1. Pricing Hero
+  // 1. Pricing Hero (Balanced 2-Column Desktop Grid)
   const hero = el('section', undefined, 'vf-pricing-hero')
   const heroContainer = el('div', undefined, 'vf-landing-container')
+  const heroGrid = el('div', undefined, 'vf-pricing-hero-grid')
   const heroInner = el('div', undefined, 'vf-pricing-hero-inner')
   heroInner.append(
     el('p', 'PRICING & ACCESS', 'vf-landing-eyebrow'),
     el('h1', 'Transparent access. Real limits.'),
     el(
       'p',
-      'Start free ($0) on public repositories, or upgrade to Pro ($15/mo) and Team ($49/mo) with instant Dodo Payments checkout. Every quota, payload cap, and timeout listed below comes directly from the running Veriforge backend.',
+      'Start free ($0) on public repositories, or upgrade to Pro ($15/seat/mo) and Team ($49/team/mo) with instant Dodo Payments checkout. Every quota, payload cap, and timeout listed below comes directly from the running Veriforge backend.',
       'vf-landing-lead',
     ),
   )
@@ -288,11 +300,28 @@ export function mountPricingPage(
     el('span', 'BILLING STATUS', 'vf-pricing-status-badge'),
     el(
       'p',
-      'Free ($0) is live today, and Pro ($15/mo) and Team ($49/mo) subscriptions are powered by Dodo Payments checkout & self-serve billing portal in /settings/billing — alongside live usage meters, spend alerts, invoices, and Personal API Keys.',
+      'Available now: Free ($0) requires a free GitHub or email account with zero credit card, while Pro ($15/seat/mo) and Team ($49/team/mo) unlock instant checkout and self-serve portal management via Dodo Payments in /settings/billing.',
     ),
   )
   heroInner.append(billingBanner)
-  heroContainer.append(heroInner)
+
+  const includedCard = el('aside', undefined, 'vf-pricing-included-card')
+  includedCard.dataset.pricingIncludedCard = 'true'
+  includedCard.append(
+    el('p', 'STANDARD ACROSS TIERS', 'vf-pricing-included-kicker'),
+    el('h2', 'Included in every plan', 'vf-pricing-included-title'),
+  )
+  const includedList = el('ul', undefined, 'vf-pricing-included-list')
+  for (const guarantee of PRICING_HERO_GUARANTEES) {
+    includedList.append(el('li', guarantee))
+  }
+  includedCard.append(
+    includedList,
+    el('p', 'Every backend cap enforced transparently in Go & Python.', 'vf-pricing-included-note'),
+  )
+
+  heroGrid.append(heroInner, includedCard)
+  heroContainer.append(heroGrid)
   hero.append(heroContainer)
 
   // 2. Tier Cards
@@ -344,6 +373,10 @@ export function mountPricingPage(
       attachInternalLink(primary, resolvedCta.href, options.onNavigate, signal)
     }
     actions.append(primary)
+
+    const availabilityEl = el('p', tier.availabilityNote, 'vf-pricing-cta-sublabel')
+    availabilityEl.dataset.pricingTierAvailability = tier.id
+    actions.append(availabilityEl)
 
     if (tier.secondaryCtaLabel && tier.secondaryCtaHref) {
       const secondary = el('a', tier.secondaryCtaLabel, 'vf-landing-btn vf-landing-btn-secondary')
@@ -437,7 +470,10 @@ export function mountPricingPage(
   ctaCopy.append(
     el('p', 'READY TO VERIFY', 'vf-landing-eyebrow'),
     el('h2', 'Run a citation-verified review in under a minute'),
-    el('p', 'Paste a public GitHub PR URL or unified diff — no signup wall, no credit card, no mockups.'),
+    el(
+      'p',
+      'Create a free GitHub or email account with zero credit card, or upgrade instantly via Dodo Payments for private repositories.',
+    ),
   )
   const ctaActions = el('div', undefined, 'vf-pricing-cta-actions')
   const startReview = el('a', 'Start a PR review', 'vf-landing-btn vf-landing-btn-primary')

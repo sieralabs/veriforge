@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import evalResultsRaw from './eval-results.json?raw'
 import {
   buildEvalHeadlineStats,
+  buildRound4TableRows,
   computeStrictPrecision,
   EVAL_RESULTS,
+  formatCount,
   formatPercent,
   formatRatio,
   formatRound4Note,
@@ -164,18 +167,46 @@ describe('eval-results.json verified snapshot and invariants', () => {
     expect(bank.max_hints_injected_per_review).toBe(5)
   })
 
-  it('derives headline stat cards directly from JSON numbers', () => {
+  it('derives headline stat cards directly from JSON numbers without wrapping primary stats', () => {
     const stats = buildEvalHeadlineStats(EVAL_RESULTS)
     expect(stats).toHaveLength(4)
     expect(stats[0]?.value).toBe('6/6')
     expect(stats[0]?.sub).toContain('100%')
-    expect(stats[1]?.value).toBe('7/12 → 10/12 / 8/12')
+    expect(stats[1]?.value).toBe('7/12 → 10/12')
+    expect(stats[1]?.sub).toContain('8/12')
     expect(stats[1]?.sub).toContain('58.3%')
     expect(stats[1]?.sub).toContain('83.3%')
     expect(stats[1]?.sub).toContain('66.7%')
     expect(stats[2]?.value).toBe('8/8')
     expect(stats[2]?.sub).toContain('88.9%')
     expect(stats[3]?.value).toBe('58')
+  })
+
+  it('includes an honest Python scope row in Round 4 table and comma-formats 2,664 without +', () => {
+    const rows = buildRound4TableRows(EVAL_RESULTS)
+    expect(rows).toHaveLength(4)
+    expect(rows.map((r) => r.cells[0])).toEqual(['TypeScript', 'Go', 'Rust', 'Python'])
+
+    const pythonRow = rows[3]!
+    expect(pythonRow.className).toBe('is-scope-note')
+    expect(pythonRow.cells[1]).toBe('Held-out suite')
+    expect(pythonRow.cells[2]).toBe('Held-out suite')
+    expect(pythonRow.cells[3]).toContain('Section 02')
+    expect(pythonRow.cells[3]).toContain('held-out replay')
+    expect(pythonRow.cells[3]).toContain('3 Python entries')
+
+    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.indexed_entries)).toBe('2,664')
+    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.promoted_public_pr_review)).toBe('2,662')
+  })
+
+  it('enforces unified emerald accents and non-wrapping metric & table cells in eval.css', () => {
+    const css = readFileSync(new URL('./styles/eval.css', import.meta.url), 'utf8')
+    expect(css).toContain('#34d399')
+    expect(css).not.toContain('232, 139, 72')
+    expect(css).toMatch(/\.vf-eval-stat-value\s*\{[^}]*white-space:\s*nowrap;/s)
+    expect(css).toMatch(/\.vf-eval-table-wrap\s*\{[^}]*overflow-x:\s*auto;[^}]*max-width:\s*100%;/s)
+    expect(css).toMatch(/\.vf-eval-table thead th\s*\{[^}]*white-space:\s*nowrap;/s)
+    expect(css).toMatch(/\.vf-eval-table td\.vf-eval-td-nowrap\s*\{[^}]*white-space:\s*nowrap;/s)
   })
 })
 

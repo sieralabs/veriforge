@@ -6,6 +6,7 @@ import {
   mountPricingPage,
   PRICING_COMPARISON_ROWS,
   PRICING_FAQS,
+  PRICING_HERO_GUARANTEES,
   PRICING_TIERS,
   resolvePricingTierCta,
 } from './pricing-page'
@@ -64,8 +65,29 @@ describe('pricing-page data and commercial tier guarantees', () => {
     expect(firstAnswer).toContain('Dodo Payments')
 
     const pricingSource = readFileSync(new URL('./pricing-page.ts', import.meta.url), 'utf8')
-    expect(pricingSource).not.toContain('no fake checkout buttons')
+    expect(pricingSource).not.toContain('no fake checkout')
+    expect(pricingSource).not.toContain('no signup wall')
+    expect(pricingSource).not.toContain('Early Access')
+    expect(pricingSource).not.toContain('2664+')
+    expect(pricingSource).toContain('2,664 curated patterns')
     expect(pricingSource).toContain('Dodo Payments')
+
+    // Explicit Available now billing status on every tier
+    expect(PRICING_TIERS[0]?.availabilityNote).toBe(
+      'Available now · Free GitHub/Email account, no credit card',
+    )
+    expect(PRICING_TIERS[1]?.availabilityNote).toBe(
+      'Available now · Instant checkout via Dodo Payments',
+    )
+    expect(PRICING_TIERS[2]?.availabilityNote).toBe(
+      'Available now · Instant checkout via Dodo Payments',
+    )
+    expect(PRICING_HERO_GUARANTEES).toEqual([
+      'Verified code citations',
+      '2,664 curated Bug Bank patterns',
+      'Isolated per-user dashboard',
+      'Cancel anytime via Dodo Portal',
+    ])
   })
 
   it('routes authenticated users directly to /settings/billing?upgrade=pro|team and keeps /signup for anonymous visitors', () => {
@@ -99,8 +121,11 @@ describe('pricing-page data and commercial tier guarantees', () => {
     })
   })
 
-  it('prevents mobile comparison table clipping and tier pill wrapping in pricing.css', () => {
+  it('prevents mobile comparison table clipping, tier pill wrapping, and uses unified emerald accents in pricing.css', () => {
     const css = readFileSync(new URL('./styles/pricing.css', import.meta.url), 'utf8')
+    expect(css).toContain('#34d399')
+    expect(css).not.toContain('232, 139, 72')
+    expect(css).toMatch(/\.vf-pricing-hero-grid\s*\{[^}]*display:\s*grid;/s)
     expect(css).toMatch(/\.vf-pricing-tier-pill\s*\{[^}]*white-space:\s*nowrap;[^}]*flex-shrink:\s*0;/s)
     expect(css).toMatch(/\.vf-pricing-table-wrap\s*\{[^}]*overflow-x:\s*auto;[^}]*max-width:\s*100%;/s)
     expect(css).toMatch(/\.vf-pricing-table\s*\{[^}]*min-width:\s*640px;/s)
@@ -225,6 +250,22 @@ describe('pricing-page data and commercial tier guarantees', () => {
         onNavigate: (path) => navigated.push(path),
         probeHealth: false,
       })
+      const includedCard = root.findAll((el) => el.dataset.pricingIncludedCard === 'true')[0]!
+      expect(includedCard).toBeDefined()
+      const includedText = includedCard
+        .findAll(() => true)
+        .map((n) => n.textContent)
+        .join(' ')
+      expect(includedText).toContain('Included in every plan')
+      expect(includedText).toContain('2,664 curated Bug Bank patterns')
+
+      const proAvailability = root.findAll((el) => el.dataset.pricingTierAvailability === 'pro')[0]!
+      const teamAvailability = root.findAll(
+        (el) => el.dataset.pricingTierAvailability === 'team-self-hosted',
+      )[0]!
+      expect(proAvailability.textContent).toBe('Available now · Instant checkout via Dodo Payments')
+      expect(teamAvailability.textContent).toBe('Available now · Instant checkout via Dodo Payments')
+
       const reviewCta = root.findAll((el) => el.tagName === 'A' && el.href === '/review')[0]!
       expect(reviewCta).toBeDefined()
 

@@ -97,6 +97,11 @@ export type DocsTocItem = Readonly<{
   badge?: 'Live' | 'Mockup'
 }>
 
+export type DocsSubAnchor = Readonly<{
+  id: string
+  label: string
+}>
+
 export type DocsIconKind =
   | 'rocket'
   | 'review'
@@ -220,6 +225,56 @@ export const DOCS_TOC_ITEMS: readonly DocsTocItem[] = DOCS_ALL_NAV_ITEMS.map((it
   ...(item.badge ? { badge: item.badge } : {}),
 }))
 
+export const DOCS_SECTION_ANCHORS: Readonly<Record<string, readonly DocsSubAnchor[]>> = {
+  overview: [
+    { id: 'overview-surfaces', label: 'Core platform surfaces' },
+    { id: 'overview-guarantees', label: 'Verification guarantees' },
+    { id: 'overview-architecture', label: '5-service architecture' },
+  ],
+  'getting-started': [
+    { id: 'getting-started-workflow', label: '4-step setup workflow' },
+    { id: 'getting-started-modes', label: 'Integration modes' },
+  ],
+  'how-review-works': [
+    { id: 'how-review-pipeline', label: 'Chunking & citations' },
+    { id: 'how-review-eval', label: 'CLI recall & provenance' },
+  ],
+  'workspace-security': [
+    { id: 'workspace-sandbox', label: 'E2B sandbox & OSV scan' },
+    { id: 'workspace-runtime-rules', label: '9 static runtime rules' },
+  ],
+  'cli-sdk-mcp': [
+    { id: 'pkg-cli', label: 'CLI (@sieralabsveriforge/cli)' },
+    { id: 'pkg-sdk', label: 'TypeScript SDK' },
+    { id: 'pkg-mcp', label: 'Stdio MCP server' },
+  ],
+  'api-reference': [
+    { id: 'api-endpoints', label: 'Endpoints & rate limits' },
+    { id: 'api-payloads', label: 'Request & response JSON' },
+  ],
+  'github-app': [
+    { id: 'github-app-events', label: 'Webhook events & privacy' },
+    { id: 'github-app-install', label: 'Install & repository docs' },
+  ],
+  configuration: [
+    { id: 'config-env-vars', label: 'Environment variables' },
+    { id: 'config-self-hosting', label: 'Deployment references' },
+  ],
+  limitations: [
+    { id: 'limitations-scope', label: 'Known system boundaries' },
+  ],
+  faq: [
+    { id: 'faq-answers', label: 'Common technical questions' },
+  ],
+  'roadmap-mockups': [
+    { id: 'capabilities-matrix', label: 'Live production matrix' },
+  ],
+} as const
+
+export function getDocsContextualToc(sectionId: string): readonly DocsSubAnchor[] {
+  return DOCS_SECTION_ANCHORS[sectionId] ?? DOCS_SECTION_ANCHORS.overview ?? []
+}
+
 export const DOCS_PRODUCT_TABS: readonly DocsProductTab[] = [
   {
     id: 'all',
@@ -287,7 +342,7 @@ export const DOCS_OVERVIEW_CARDS: readonly DocsOverviewCard[] = [
   {
     title: 'Open PR Review',
     description:
-      'Submit any public GitHub PR URL or unified diff for deterministic citation-verified code review. Explicit chunk & file coverage disclosed on every run — $0 open access with zero signup or API key.',
+      'Submit any public GitHub PR URL or unified diff for deterministic citation-verified code review. Explicit chunk & file coverage disclosed on every run — $0 Free tier with a free GitHub or email account, no credit card required.',
     href: '/review',
     routeLabel: '/review',
     badge: 'Live',
@@ -327,7 +382,7 @@ export const DOCS_OVERVIEW_CARDS: readonly DocsOverviewCard[] = [
   {
     title: 'Self-Learning Bug Bank',
     description:
-      '2664 embedded seed patterns retrieved via 384-dim HashedNGramEmbedder, plus operator missed-finding adjudication & promotion.',
+      '2,664 curated seed patterns retrieved via 384-dim HashedNGramEmbedder, plus operator missed-finding adjudication & promotion.',
     href: '/missed-findings',
     routeLabel: '/missed-findings',
     badge: 'Live',
@@ -408,14 +463,14 @@ export const DOCS_QUICKSTART_TABS: readonly DocsQuickstartTab[] = [
 export const DOCS_INTEGRATION_MODES: readonly DocsIntegrationModeRow[] = [
   {
     mode: 'Web UI (/review)',
-    auth: 'None ($0 open access)',
+    auth: 'Free GitHub or Email account ($0, no card)',
     limits: '30 req/hr/IP · 50 files · 2M chars',
-    bestFor: 'Instant public PR inspection, citation audit, and sharing links without installing anything.',
+    bestFor: 'Isolated per-user PR inspection, citation audit, and workspace history without installing anything.',
     status: 'Live',
   },
   {
     mode: 'Local CLI',
-    auth: 'None (defaults to hosted HTTPS)',
+    auth: 'Open default or Personal API Key (vf_live_...)',
     limits: '30 req/hr/IP · 1 MiB/file · 4 MiB total',
     bestFor: 'Pre-commit checks, local branch diffs with full repo context, and CI exit-code gating (--fail-on).',
     status: 'Live',
@@ -429,16 +484,16 @@ export const DOCS_INTEGRATION_MODES: readonly DocsIntegrationModeRow[] = [
   },
   {
     mode: 'Open HTTP API',
-    auth: 'None on /v1/open/* (Bearer on operator routes)',
+    auth: 'Open /v1/open/* or Personal API Key / Bearer',
     limits: '30 POST/hr/IP · 8 MiB body · 0 quota GET polls',
     bestFor: 'Custom bots, CI scripts, and internal tooling submitting PR URLs, diffs, or sandbox runs.',
     status: 'Live',
   },
   {
     mode: 'MCP Server',
-    auth: 'None (local stdio transport)',
+    auth: 'Local stdio transport (optional API key)',
     limits: 'Shares 30 req/hr/IP · wait_seconds 1..900',
-    bestFor: 'Giving AI coding agents (Claude Code, Cursor, Antigravity) citation-verified review tools.',
+    bestFor: 'Giving AI coding agents citation-verified review tools over stdio.',
     status: 'Live',
   },
 ] as const
@@ -472,7 +527,7 @@ export const DOCS_FEATURE_STATUS_ROWS: readonly DocsFeatureStatusRow[] = [
     feature: 'Self-Learning Bug Bank & Adjudication',
     surface: '/missed-findings · /v1/missed-findings',
     status: 'Live',
-    notes: '2664 embedded seed patterns + 384-dim HashedNGramEmbedder + operator verdict/export workflow.',
+    notes: '2,664 curated seed patterns + 384-dim HashedNGramEmbedder + operator verdict/export workflow.',
   },
   {
     feature: 'Eval Benchmarks Snapshot',
@@ -771,7 +826,7 @@ export const DOCS_API_ENDPOINTS: readonly DocsApiRow[] = [
     method: 'GET',
     path: '/v1/missed-findings',
     access: 'Bearer + X-Veriforge-Tenant',
-    summary: 'Operator comparison of recorded Veriforge findings vs CodeRabbit bot comments for a job or PR.',
+    summary: 'Operator comparison of recorded Veriforge findings vs external bot review comments for a job or PR.',
   },
   {
     method: 'POST',
@@ -813,8 +868,8 @@ export const DOCS_LIMITATIONS: readonly DocsLimitation[] = [
     body: 'Veriforge provides per-user isolated dashboards with GitHub OAuth or email/password sign-in and personal API keys (vf_live_...) for CLI, SDK, and HTTP API access. Browser session reviews are scoped per signed-in user and cleared on sign-out, while multi-seat organization switchers and cross-user analytics are not yet available.',
   },
   {
-    title: 'Production Bug Bank v1 uses non-neural hashed n-grams and ships with 2664 seed entries',
-    body: 'Retrieval uses a deterministic 384-dimensional HashedNGramEmbedder (not a neural embedding model) with a 0.25 similarity floor and 5-entry / 750-token cap. The repository embeds 2664 seed entries (2 adjudicated Markdown + 2662 promoted public PR-review patterns across TypeScript, Python, Go, and Rust); no public API exposes the live production bank entry count today.',
+    title: 'Production Bug Bank v1 uses non-neural hashed n-grams and ships with 2,664 seed entries',
+    body: 'Retrieval uses a deterministic 384-dimensional HashedNGramEmbedder (not a neural embedding model) with a 0.25 similarity floor and 5-entry / 750-token cap. The repository embeds 2,664 seed entries (2 adjudicated Markdown + 2,662 promoted public PR-review patterns across TypeScript, Python, Go, and Rust); no public API exposes the live production bank entry count today.',
   },
   {
     title: 'Browser runtime checks and Rust /v1/scan are heuristic',
@@ -1088,11 +1143,15 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   let closeMobileDrawer: (() => void) | undefined
 
   const sidebarLinks = new Map<string, HTMLAnchorElement[]>()
-  const tocLinks = new Map<string, HTMLAnchorElement>()
   const sectionNodes = new Map<string, HTMLElement>()
   const categoryTabButtons = new Map<string, HTMLButtonElement>()
   const searchInputs: HTMLInputElement[] = []
   const navListsContainers: HTMLElement[] = []
+
+  let rightTocAside: HTMLElement | undefined
+  let tocGuideLabel: HTMLElement | undefined
+  let tocListEl: HTMLUListElement | undefined
+  let tocAnchorLinks: HTMLAnchorElement[] = []
 
   const isTypingElement = (target: EventTarget | null): boolean => {
     if (!target || typeof target !== 'object') return false
@@ -1101,7 +1160,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(node.isContentEditable)
   }
 
-  // Top CodeRabbit / Mintlify-style Utility Bar (Product Category Tabs + Search docs Ctrl K)
+  // Top Documentation Utility Bar (Product Category Tabs + Search docs Ctrl K)
   const subbar = el('div', undefined, 'vf-docs-subbar')
   const subbarInner = el('div', undefined, 'vf-docs-container vf-docs-subbar-inner')
 
@@ -1186,6 +1245,66 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     }
   }
 
+  const setActiveTocAnchor = (anchorId: string): void => {
+    for (const link of tocAnchorLinks) {
+      const isActive = link.dataset.tocAnchorId === anchorId
+      link.classList.toggle('is-active', isActive)
+      if (isActive) {
+        link.setAttribute('aria-current', 'location')
+      } else {
+        link.removeAttribute('aria-current')
+      }
+    }
+  }
+
+  const renderContextualToc = (sectionId: string): void => {
+    if (!tocListEl) return
+    const activeItem = DOCS_ALL_NAV_ITEMS.find((item) => item.id === sectionId)
+    if (rightTocAside) {
+      rightTocAside.dataset.activeSection = sectionId
+    }
+    if (tocGuideLabel) {
+      tocGuideLabel.textContent = activeItem ? `${activeItem.num} · ${activeItem.label}` : sectionId
+    }
+    const anchors = getDocsContextualToc(sectionId)
+    tocAnchorLinks = []
+    const items: HTMLLIElement[] = []
+    anchors.forEach((anchor, idx) => {
+      const li = el('li')
+      const a = el('a', undefined, `vf-docs-toc-link${idx === 0 ? ' is-active' : ''}`) as HTMLAnchorElement
+      a.href = `/docs#${anchor.id}`
+      a.dataset.tocAnchorId = anchor.id
+      a.dataset.tocParentSection = sectionId
+      if (idx === 0) {
+        a.setAttribute('aria-current', 'location')
+      }
+      a.append(el('span', anchor.label, 'vf-docs-toc-label'))
+      a.addEventListener(
+        'click',
+        (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+          event.preventDefault()
+          setActiveTocAnchor(anchor.id)
+          const target = document.getElementById(anchor.id) ?? sectionNodes.get(sectionId)
+          if (target && typeof target.scrollIntoView === 'function') {
+            target.scrollIntoView({
+              behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+              block: 'start',
+            })
+          }
+          if (typeof window !== 'undefined' && window.history?.replaceState) {
+            window.history.replaceState(null, '', `/docs#${anchor.id}`)
+          }
+        },
+        { signal },
+      )
+      tocAnchorLinks.push(a)
+      li.append(a)
+      items.push(li)
+    })
+    tocListEl.replaceChildren(...items)
+  }
+
   const setActiveSection = (id: string): void => {
     activeSectionId = id
     for (const [secId, links] of sidebarLinks.entries()) {
@@ -1198,14 +1317,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
         }
       }
     }
-    for (const [secId, link] of tocLinks.entries()) {
-      link.classList.toggle('is-active', secId === id)
-      if (secId === id) {
-        link.setAttribute('aria-current', 'location')
-      } else {
-        link.removeAttribute('aria-current')
-      }
-    }
+    renderContextualToc(id)
     updatePagination(id)
   }
 
@@ -1215,11 +1327,6 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
 
     for (const [id, node] of sectionNodes.entries()) {
       node.hidden = !visibleSet.has(id)
-    }
-
-    for (const [id, link] of tocLinks.entries()) {
-      const parentLi = link.parentElement
-      if (parentLi) parentLi.hidden = !visibleSet.has(id)
     }
 
     // Update sidebar visibility: search filters sidebar items; category tab keeps full nav reachable while marking category scope
@@ -1451,7 +1558,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   const buildNavContent = (isMobile: boolean): HTMLElement => {
     const box = el('div', undefined, 'vf-docs-nav-inner')
 
-    // Pinned Quick Links at top of sidebar (CodeRabbit / Mintlify style)
+    // Pinned Quick Links at top of sidebar
     const pinnedWrap = el('div', undefined, 'vf-docs-pinned-links')
     const pinnedItems: ReadonlyArray<{
       label: string
@@ -1666,17 +1773,18 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
 
   content.append(heroCard, filterStatusStrip, emptyResultsCard)
 
-  // 01 / Overview (with CodeRabbit/Mintlify Product Cards Grid + KPIs + Architecture Table)
+  // 01 / Overview (Product Cards Grid + KPIs + Architecture Table)
   const s01 = createSection(
     'overview',
     '01',
     'Overview',
     'What Veriforge verifies',
-    'Veriforge is an open code verification platform built around three concrete guarantees: every finding is checked against submitted code lines, every response discloses exact chunk and file coverage, and public access requires zero account or API key.',
+    'Veriforge is an open code verification platform built around three concrete guarantees: every finding is checked against submitted code lines, every response discloses exact chunk and file coverage, and Free ($0) workspaces start with a free GitHub or email account (no credit card).',
   )
 
   // Featured Full-Width Card + 2-Column Product Cards Grid
   const productGridWrap = el('div', undefined, 'vf-docs-product-grid-wrap')
+  productGridWrap.id = 'overview-surfaces'
   const featuredCardData = DOCS_OVERVIEW_CARDS.find((c) => c.featured)
   if (featuredCardData) {
     const featCard = el('article', undefined, 'vf-docs-product-card is-featured')
@@ -1748,6 +1856,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   s01.append(productGridWrap)
 
   const kpiGrid = el('div', undefined, 'vf-docs-kpis')
+  kpiGrid.id = 'overview-guarantees'
   const kpis: ReadonlyArray<{ title: string; body: string }> = [
     {
       title: 'Citation-Verified Findings',
@@ -1758,8 +1867,8 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
       body: 'Every response reports chunks_reviewed, files_reviewed, truncated, and model_status so partial or skipped runs never look like a clean pass.',
     },
     {
-      title: 'Zero-Account Open Access ($0)',
-      body: `${PRICING_FACTS.reviewsPerHourPerIp} requests/hour/IP across open review, coding turns, and E2B sandbox runs. Browser OSV security checks consume 0 server quota.`,
+      title: 'Free Plan ($0, No Credit Card)',
+      body: `${PRICING_FACTS.reviewsPerHourPerIp} requests/hour/IP across public PR reviews, coding turns, and E2B sandbox runs. Browser OSV security checks consume 0 server quota.`,
     },
   ]
   for (const kpi of kpis) {
@@ -1770,6 +1879,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   s01.append(kpiGrid)
 
   const archWrap = el('div', undefined, 'vf-docs-table-wrap')
+  archWrap.id = 'overview-architecture'
   const archTable = el('table', undefined, 'vf-docs-table')
   const archHead = el('thead')
   const archHeadRow = el('tr')
@@ -1804,10 +1914,11 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     '02',
     'Getting Started',
     'Run your first citation-verified review in 60 seconds',
-    'Follow the 4-step workflow below using the hosted web UI, local CLI, Open HTTP API, TypeScript SDK, or stdio MCP server — no signup or API key required.',
+    'Follow the 4-step workflow below using the hosted web dashboard (free GitHub/Email account, no credit card), local CLI, Open HTTP API, TypeScript SDK, or stdio MCP server.',
   )
 
   const stepper = el('ol', undefined, 'vf-docs-stepper')
+  stepper.id = 'getting-started-workflow'
 
   // Step 1
   const st1 = el('li', undefined, 'vf-docs-step-item')
@@ -1817,7 +1928,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     el('h3', 'Pick your entry surface'),
     el(
       'p',
-      'Start immediately in the browser at /review (public GitHub PR URLs) or /verify (raw unified diffs), or run directly from your terminal and CI with zero authentication.',
+      'Sign in free at /review (public GitHub PR URLs) or /verify (raw unified diffs) for an isolated browser workspace, or run directly from your terminal and CI with the CLI or Personal API Key.',
     ),
   )
   const st1Actions = el('div', undefined, 'vf-docs-inline-actions')
@@ -1951,6 +2062,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
 
   // Comparison Table 1: Integration Modes
   const modeHeading = el('h3', 'Comparison: Integration Modes', 'vf-docs-subheading')
+  modeHeading.id = 'getting-started-modes'
   const modeWrap = el('div', undefined, 'vf-docs-table-wrap')
   const modeTable = el('table', undefined, 'vf-docs-table')
   const modeHead = el('thead')
@@ -1992,6 +2104,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'Every line of the review pipeline is bounded by deterministic caps in services/platform-go so results stay auditable even on large pull requests.',
   )
   const methodGrid = el('div', undefined, 'vf-docs-method-grid')
+  methodGrid.id = 'how-review-pipeline'
   const methodCards: ReadonlyArray<{ heading: string; body: string }> = [
     {
       heading: 'Large-Diff Chunking',
@@ -2007,7 +2120,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     },
     {
       heading: 'Production Bug Bank & Missed Findings',
-      body: 'Enabled via VERIFORGE_BUGBANK_ENABLED (true on staging, false locally). Ships with 2664 embedded seed entries in the repository (2 adjudicated Markdown + 2662 promoted public PR-review patterns) and learns from confirmed misses adjudicated at /missed-findings. Retrieval uses a local 384-dim deterministic HashedNGramEmbedder (0.25 similarity floor, max 5 entries / 750 tokens). No public endpoint exposes live production bank counts today.',
+      body: 'Enabled via VERIFORGE_BUGBANK_ENABLED (true on staging, false locally). Ships with 2,664 curated seed entries in the repository (2 adjudicated Markdown + 2,662 promoted public PR-review patterns) and learns from confirmed misses adjudicated at /missed-findings. Retrieval uses a local 384-dim deterministic HashedNGramEmbedder (0.25 similarity floor, max 5 entries / 750 tokens). No public endpoint exposes live production bank counts today.',
     },
   ]
   for (const m of methodCards) {
@@ -2021,6 +2134,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'Maximize recall with local CLI repository context',
     'In our dated benchmark audit (/eval), supplying local repository context via @sieralabsveriforge/cli improved PR #92 first-catch recall from 5/6 (raw diff) to 6/6 (100%) with 17 verified citations and 0 dropped citations.',
   )
+  evalCallout.id = 'how-review-eval'
   const evalLinkRow = el('div', undefined, 'vf-docs-inline-actions')
   const evalLinkBtn = el('a', 'Inspect Eval Benchmarks (/eval) →', 'vf-landing-btn vf-landing-btn-secondary')
   attachInternalLink(evalLinkBtn, '/eval', options.onNavigate, signal)
@@ -2044,6 +2158,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'The unified /workspace, /verify, and /secure surfaces combine stateless Coding Agent edits, ephemeral E2B code execution, and browser-local security scanning.',
   )
   const sandboxGrid = el('div', undefined, 'vf-docs-method-grid')
+  sandboxGrid.id = 'workspace-sandbox'
   const sandboxCards: ReadonlyArray<{ heading: string; body: string }> = [
     {
       heading: 'E2B Cloud Sandbox Isolation',
@@ -2070,6 +2185,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   s04.append(sandboxGrid)
 
   const rulesWrap = el('div', undefined, 'vf-docs-table-wrap')
+  rulesWrap.id = 'workspace-runtime-rules'
   const rulesTable = el('table', undefined, 'vf-docs-table')
   const rulesHead = el('thead')
   const rulesHeadRow = el('tr')
@@ -2117,6 +2233,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   const pkgSteps = el('div', undefined, 'vf-docs-pkg-stack')
 
   const cliRow = el('div', undefined, 'vf-docs-pkg-row')
+  cliRow.id = 'pkg-cli'
   const cliInfo = el('div', undefined, 'vf-docs-pkg-info')
   cliInfo.append(
     el('span', 'PACKAGE 01 · CLI (@sieralabsveriforge/cli@0.1.0)', 'vf-card-kicker'),
@@ -2141,6 +2258,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   )
 
   const sdkRow = el('div', undefined, 'vf-docs-pkg-row')
+  sdkRow.id = 'pkg-sdk'
   const sdkInfo = el('div', undefined, 'vf-docs-pkg-info')
   sdkInfo.append(
     el('span', 'PACKAGE 02 · TYPESCRIPT SDK (@sieralabsveriforge/sdk@0.1.0)', 'vf-card-kicker'),
@@ -2168,6 +2286,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   )
 
   const mcpRow = el('div', undefined, 'vf-docs-pkg-row')
+  mcpRow.id = 'pkg-mcp'
   const mcpInfo = el('div', undefined, 'vf-docs-pkg-info')
   mcpInfo.append(
     el('span', 'PACKAGE 03 · STDIO MCP SERVER (@sieralabsveriforge/mcp@0.1.0)', 'vf-card-kicker'),
@@ -2212,6 +2331,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'Public open endpoints are proxied at https://veriforge.sieralabs.com without authentication. Public Cloudflare ingress always returns non-waiting 202 Accepted after preparation so long model runs never hit edge timeouts — poll GET /v1/open/reviews/{job_id} until terminal status.',
   )
   const apiWrap = el('div', undefined, 'vf-docs-table-wrap')
+  apiWrap.id = 'api-endpoints'
   const apiTable = el('table', undefined, 'vf-docs-table')
   const apiHead = el('thead')
   const apiHeadRow = el('tr')
@@ -2243,33 +2363,32 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   }
   apiTable.append(apiHead, apiBody)
   apiWrap.append(apiTable)
-  s06.append(
-    apiWrap,
-    createCodeCard(
-      'json · POST /v1/open/reviews request & response shape',
-      [
-        '// Request (provide exactly one of pull_request_url or diff)',
-        '{ "pull_request_url": "https://github.com/owner/repo/pull/123", "mode": "review", "wait": false }',
-        '',
-        '// Terminal GET /v1/open/reviews/{job_id} response (abbreviated)',
-        '{',
-        '  "job_id": "open-0123456789abcdef01234567",',
-        '  "status": "completed",',
-        '  "model_status": "reviewed",',
-        '  "truncated": false,',
-        '  "rate_limit": { "limit": 30, "remaining": 29, "reset_at": "2026-12-16T16:00:00Z" },',
-        '  "coverage": {',
-        '    "chunks_total": 1, "chunks_reviewed": 1, "chunks_failed": 0,',
-        '    "files_total": 4, "files_reviewed": 4, "complete": true,',
-        '    "citations_verified": 2, "citations_dropped": 0',
-        '  },',
-        '  "findings": []',
-        '}',
-      ].join('\n'),
-      'Copy Open Review JSON payload example',
-      signal,
-    ),
+  const apiPayloadCard = createCodeCard(
+    'json · POST /v1/open/reviews request & response shape',
+    [
+      '// Request (provide exactly one of pull_request_url or diff)',
+      '{ "pull_request_url": "https://github.com/owner/repo/pull/123", "mode": "review", "wait": false }',
+      '',
+      '// Terminal GET /v1/open/reviews/{job_id} response (abbreviated)',
+      '{',
+      '  "job_id": "open-0123456789abcdef01234567",',
+      '  "status": "completed",',
+      '  "model_status": "reviewed",',
+      '  "truncated": false,',
+      '  "rate_limit": { "limit": 30, "remaining": 29, "reset_at": "2026-12-16T16:00:00Z" },',
+      '  "coverage": {',
+      '    "chunks_total": 1, "chunks_reviewed": 1, "chunks_failed": 0,',
+      '    "files_total": 4, "files_reviewed": 4, "complete": true,',
+      '    "citations_verified": 2, "citations_dropped": 0',
+      '  },',
+      '  "findings": []',
+      '}',
+    ].join('\n'),
+    'Copy Open Review JSON payload example',
+    signal,
   )
+  apiPayloadCard.id = 'api-payloads'
+  s06.append(apiWrap, apiPayloadCard)
   sectionNodes.set('api-reference', s06)
   content.append(s06)
 
@@ -2282,6 +2401,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'Install veriforge-code-review on GitHub to receive citation-verified PR reviews automatically without configuring CI tokens or secrets.',
   )
   const ghCard = el('div', undefined, 'vf-docs-callout-grid')
+  ghCard.id = 'github-app-events'
   const ghFacts: ReadonlyArray<{ title: string; body: string }> = [
     {
       title: 'Events & Idempotent Comments',
@@ -2298,6 +2418,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     ghCard.append(item)
   }
   const ghActionRow = el('div', undefined, 'vf-docs-inline-actions')
+  ghActionRow.id = 'github-app-install'
   const ghInstall = el('a', 'Install veriforge-code-review ↗', 'vf-landing-btn vf-landing-btn-primary')
   ghInstall.href = GITHUB_APP_INSTALL_URL
   ghInstall.target = '_blank'
@@ -2320,6 +2441,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'Veriforge has no .veriforge.yml repository config file. Every runtime knob, auth requirement, and rate limit is configured fail-closed through host environment variables.',
   )
   const cfgWrap = el('div', undefined, 'vf-docs-table-wrap')
+  cfgWrap.id = 'config-env-vars'
   const cfgTable = el('table', undefined, 'vf-docs-table')
   const cfgHead = el('thead')
   const cfgHeadRow = el('tr')
@@ -2335,7 +2457,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     ['VERIFORGE_RATE_LIMIT_ALLOWLIST', 'localhost (staging IP)', 'Comma-separated IPs/CIDRs exempt from per-IP rate limiting.'],
     ['VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR', '20 / hour', 'Per-installation hourly cap for GitHub App PR webhook reviews.'],
     ['VERIFORGE_BUGBANK_ENABLED', 'false (true in staging)', 'Enables local 384-dim HashedNGramEmbedder retrieval of adjudicated Bug Bank patterns.'],
-    ['VERIFORGE_BUGBANK_PRODUCTION_DIR', '(optional dir)', 'Directory containing exported production Bug Bank entries alongside the 2664 embedded seeds.'],
+    ['VERIFORGE_BUGBANK_PRODUCTION_DIR', '(optional dir)', 'Directory containing exported production Bug Bank entries alongside the 2,664 curated seeds.'],
     ['VERIFORGE_PLATFORM_AUTH_MODE', 'enforced (staging)', 'Requires Bearer token + X-Veriforge-Tenant on authenticated and operator endpoints.'],
     ['E2B_API_KEY', '(sandbox-runner only)', 'Held exclusively by sandbox-runner over Unix socket for ephemeral E2B execution.'],
     ['VERIFORGE_BASE_URL', 'https://veriforge.sieralabs.com', 'Target base URL used by @sieralabsveriforge/cli, sdk, and mcp.'],
@@ -2355,6 +2477,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   cfgTable.append(cfgHead, cfgBody)
   cfgWrap.append(cfgTable)
   const cfgNote = el('p', undefined, 'vf-docs-footnote')
+  cfgNote.id = 'config-self-hosting'
   cfgNote.append(document.createTextNode('Full deployment reference: '))
   const cfgLink = el('a', 'docs/configuration.md on GitHub ↗', 'vf-landing-inline-link')
   cfgLink.href = `${GITHUB_REPO_URL}/blob/main/docs/configuration.md`
@@ -2374,6 +2497,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'Every engineering tool has boundaries. These are the concrete limitations of Veriforge as deployed today.',
   )
   const limList = el('div', undefined, 'vf-docs-list')
+  limList.id = 'limitations-scope'
   for (const lim of DOCS_LIMITATIONS) {
     const card = el('article', undefined, 'vf-docs-list-card')
     card.append(el('strong', lim.title), el('p', lim.body))
@@ -2392,6 +2516,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'Direct answers about accounts, citation drops, large PRs, privacy, and configuration.',
   )
   const faqGrid = el('div', undefined, 'vf-faq-grid')
+  faqGrid.id = 'faq-answers'
   DOCS_FAQS.forEach((item, index) => {
     const details = el('details', undefined, 'vf-faq-item')
     if (index < 2) details.open = true
@@ -2421,6 +2546,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   )
 
   const statusHeading = el('h3', 'Feature Status: Complete Live Production Matrix', 'vf-docs-subheading')
+  statusHeading.id = 'capabilities-matrix'
   const statusWrap = el('div', undefined, 'vf-docs-table-wrap')
   const statusTable = el('table', undefined, 'vf-docs-table')
   const statusHead = el('thead')
@@ -2521,36 +2647,19 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   articleFooter.append(feedbackBox, paginationNav)
   content.append(articleFooter)
 
-  // Right Sticky "On this page" TOC (visible on wide desktop >= 1200px)
+  // Right Sticky "On this page" TOC — contextual sub-headings for the active guide section (never duplicates left nav)
   const rightToc = el('aside', undefined, 'vf-docs-toc')
   rightToc.setAttribute('aria-label', 'On this page')
+  rightTocAside = rightToc
 
   const tocHeader = el('div', undefined, 'vf-docs-toc-head')
   tocHeader.append(createSvgIcon('list', 'vf-docs-icon vf-docs-icon-xs'), el('span', 'On this page'))
 
+  const tocGuide = el('p', '', 'vf-docs-toc-guide')
+  tocGuideLabel = tocGuide
+
   const tocList = el('ul', undefined, 'vf-docs-toc-list')
-  for (const item of DOCS_TOC_ITEMS) {
-    const li = el('li')
-    const a = el('a', undefined, 'vf-docs-toc-link')
-    a.href = `/docs#${item.id}`
-    a.dataset.tocSectionId = item.id
-    a.append(el('span', item.label, 'vf-docs-toc-label'))
-    if (item.badge) {
-      a.append(createStatusPill(item.badge))
-    }
-    a.addEventListener(
-      'click',
-      (event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-        event.preventDefault()
-        scrollToSection(item.id, true)
-      },
-      { signal },
-    )
-    tocLinks.set(item.id, a)
-    li.append(a)
-    tocList.append(li)
-  }
+  tocListEl = tocList
 
   const tocActions = el('div', undefined, 'vf-docs-toc-actions')
   const tocCopyBtn = createCopyButton(
@@ -2568,7 +2677,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   tocGhLink.rel = 'noopener noreferrer'
   tocActions.append(tocCopyBtn, tocGhLink)
 
-  rightToc.append(tocHeader, tocList, tocActions)
+  rightToc.append(tocHeader, tocGuide, tocList, tocActions)
 
   shell.append(mobileToc, sidebar, content, rightToc)
   container.append(shell)
