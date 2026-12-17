@@ -328,20 +328,21 @@ describe('app-shell navigation model', () => {
     expect(GITHUB_APP_INSTALL_URL).toBe('https://github.com/apps/veriforge-code-review')
   })
 
-  it('exposes the complete Veriforge sidebar menu order with 100% live routes and zero mockups', () => {
-    const items = SHELL_NAV_GROUPS.flatMap((group) => group.items)
-    expect(items.map((item) => ({ id: item.id, label: item.label, href: item.href }))).toEqual([
-      { id: 'dashboard', label: 'Dashboard', href: '/dashboard' },
-      { id: 'triage', label: 'Triage', href: '/triage' },
-      { id: 'review', label: 'Review', href: '/review' },
-      { id: 'verify', label: 'Verify', href: '/verify' },
-      { id: 'secure', label: 'Secure', href: '/secure' },
+  it('exposes the streamlined 6-item primary sidebar + Settings utility group with 100% live routes', () => {
+    const primaryGroup = SHELL_NAV_GROUPS.find((group) => group.section === 'primary')
+    const secondaryGroup = SHELL_NAV_GROUPS.find((group) => group.section === 'secondary')
+
+    expect(primaryGroup?.items.map((item) => ({ id: item.id, label: item.label, href: item.href }))).toEqual([
+      { id: 'dashboard', label: 'Overview', href: '/dashboard' },
+      { id: 'review', label: 'PR Reviews', href: '/review' },
+      { id: 'triage', label: 'Issues', href: '/triage' },
+      { id: 'secure', label: 'Security', href: '/secure' },
       { id: 'workspace', label: 'Coding Agent', href: '/workspace' },
-      { id: 'automations', label: 'Automations', href: '/automations' },
-      { id: 'slack', label: 'Slack Bot', href: '/slack' },
       { id: 'analytics', label: 'Analytics', href: '/analytics' },
-      { id: 'scopes', label: 'Scopes', href: '/scopes' },
-      { id: 'settings', label: 'Organization Settings', href: '/settings' },
+    ])
+
+    expect(secondaryGroup?.items.map((item) => ({ id: item.id, label: item.label, href: item.href }))).toEqual([
+      { id: 'settings', label: 'Settings', href: '/settings' },
     ])
   })
 
@@ -362,58 +363,164 @@ describe('app-shell navigation model', () => {
     }
   })
 
-  it('maps all live routes, sub-routes, and landing routes to expected active nav ids', () => {
+  it('maps all live routes, sub-routes, and landing routes to expected parent active nav ids', () => {
     expect(resolveActiveNavId({ page: 'dashboard' })).toBe('dashboard')
-    expect(resolveActiveNavId({ page: 'login' })).toBeUndefined()
-    expect(resolveActiveNavId({ page: 'signup' })).toBeUndefined()
     expect(resolveActiveNavId({ page: 'review' })).toBe('review')
-    expect(resolveActiveNavId({ page: 'verify' })).toBe('verify')
+    expect(resolveActiveNavId({ page: 'missed-findings' })).toBe('review')
+    expect(resolveActiveNavId({ page: 'triage' })).toBe('triage')
     expect(resolveActiveNavId({ page: 'secure' })).toBe('secure')
+    expect(resolveActiveNavId({ page: 'verify' })).toBe('secure')
     expect(resolveActiveNavId({ page: 'secure-attack-surface' })).toBe('secure')
     expect(resolveActiveNavId({ page: 'secure-supply-chain' })).toBe('secure')
     expect(resolveActiveNavId({ page: 'workspace' })).toBe('workspace')
-    expect(resolveActiveNavId({ page: 'missed-findings' })).toBe('missed-findings')
-    expect(resolveActiveNavId({ page: 'settings' })).toBe('settings')
-    expect(resolveActiveNavId({ page: 'settings-billing' })).toBe('settings')
-    expect(resolveActiveNavId({ page: 'triage' })).toBe('triage')
-    expect(resolveActiveNavId({ page: 'automations' })).toBe('automations')
-    expect(resolveActiveNavId({ page: 'slack' })).toBe('slack')
     expect(resolveActiveNavId({ page: 'analytics' })).toBe('analytics')
-    expect(resolveActiveNavId({ page: 'scopes' })).toBe('scopes')
+    expect(resolveActiveNavId({ page: 'settings' })).toBe('settings')
+    expect(resolveActiveNavId({ page: 'scopes' })).toBe('settings')
+    expect(resolveActiveNavId({ page: 'automations' })).toBe('settings')
+    expect(resolveActiveNavId({ page: 'slack' })).toBe('settings')
+    expect(resolveActiveNavId({ page: 'settings-billing' })).toBe('settings')
+    expect(resolveActiveNavId({ page: 'login' })).toBeUndefined()
+    expect(resolveActiveNavId({ page: 'signup' })).toBeUndefined()
     expect(resolveActiveNavId({ page: 'landing', notFound: false, pathname: '/' })).toBeUndefined()
   })
 
-  it('provides 100% live horizontal sub-tabs on Secure and Organization Settings routes', () => {
-    const secureTabs = resolveSubTabs({ page: 'secure' })
-    expect(secureTabs.map((t) => ({ label: t.label, href: t.href, isActive: t.isActive }))).toEqual([
-      { label: 'Repositories & Findings', href: '/secure', isActive: true },
-      { label: 'Attack Surface', href: '/secure/attack-surface', isActive: false },
-      { label: 'Supply Chain', href: '/secure/supply-chain', isActive: false },
-    ])
+  it('provides unified 4-tab Security subbar and 5-tab Settings subbar across all hub routes', () => {
+    const expectedSecurityTabs = [
+      { label: 'Deep Scan', href: '/secure' },
+      { label: 'Verify Code', href: '/verify' },
+      { label: 'Attack Surface', href: '/secure/attack-surface' },
+      { label: 'Supply Chain', href: '/secure/supply-chain' },
+    ]
+    const securityRoutes = [
+      { page: 'secure' as const, activeHref: '/secure' },
+      { page: 'verify' as const, activeHref: '/verify' },
+      { page: 'secure-attack-surface' as const, activeHref: '/secure/attack-surface' },
+      { page: 'secure-supply-chain' as const, activeHref: '/secure/supply-chain' },
+    ]
+    for (const { page, activeHref } of securityRoutes) {
+      const tabs = resolveSubTabs({ page })
+      expect(tabs.map((t) => ({ label: t.label, href: t.href }))).toEqual(expectedSecurityTabs)
+      expect(tabs.filter((t) => t.isActive).map((t) => t.href)).toEqual([activeHref])
+    }
 
-    const attackTabs = resolveSubTabs({ page: 'secure-attack-surface' })
-    expect(attackTabs.find((t) => t.isActive)?.href).toBe('/secure/attack-surface')
+    const expectedSettingsTabs = [
+      { label: 'General', href: '/settings' },
+      { label: 'Review Rules', href: '/scopes' },
+      { label: 'Automations', href: '/automations' },
+      { label: 'Slack Bot', href: '/slack' },
+      { label: 'Billing & API Keys', href: '/settings/billing' },
+    ]
+    const settingsRoutes = [
+      { page: 'settings' as const, activeHref: '/settings' },
+      { page: 'scopes' as const, activeHref: '/scopes' },
+      { page: 'automations' as const, activeHref: '/automations' },
+      { page: 'slack' as const, activeHref: '/slack' },
+      { page: 'settings-billing' as const, activeHref: '/settings/billing' },
+    ]
+    for (const { page, activeHref } of settingsRoutes) {
+      const tabs = resolveSubTabs({ page })
+      expect(tabs.map((t) => ({ label: t.label, href: t.href }))).toEqual(expectedSettingsTabs)
+      expect(tabs.filter((t) => t.isActive).map((t) => t.href)).toEqual([activeHref])
+    }
 
-    const supplyTabs = resolveSubTabs({ page: 'secure-supply-chain' })
-    expect(supplyTabs.find((t) => t.isActive)?.href).toBe('/secure/supply-chain')
-
-    const settingsTabs = resolveSubTabs({ page: 'settings' })
-    expect(settingsTabs.map((t) => ({ label: t.label, href: t.href, isActive: t.isActive }))).toEqual([
-      { label: 'General & Security', href: '/settings', isActive: true },
-      { label: 'Billing & API Keys', href: '/settings/billing', isActive: false },
-    ])
-
-    const billingTabs = resolveSubTabs({ page: 'settings-billing' })
-    expect(billingTabs.map((t) => ({ label: t.label, href: t.href, isActive: t.isActive }))).toEqual([
-      { label: 'General & Security', href: '/settings', isActive: false },
-      { label: 'Billing & API Keys', href: '/settings/billing', isActive: true },
-    ])
-
+    expect(resolveSubTabs({ page: 'dashboard' })).toEqual([])
     expect(resolveSubTabs({ page: 'review' })).toEqual([])
+    expect(resolveSubTabs({ page: 'missed-findings' })).toEqual([])
+    expect(resolveSubTabs({ page: 'triage' })).toEqual([])
     expect(resolveSubTabs({ page: 'workspace' })).toEqual([])
+    expect(resolveSubTabs({ page: 'analytics' })).toEqual([])
   })
 
-  it('returns distinct titles and real CTAs for every live app shell route', () => {
+  it('mounts 6 main sidebar items + 2 utility items with active parent highlighting and hub sub-tabs', () => {
+    withInteractiveFakeDom(({ root }) => {
+      const navigated: string[] = []
+
+      // 1. Security hub child route (/verify) highlights Security parent & renders 4 Security sub-tabs
+      const disposeVerify = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'verify' },
+        onNavigate: (path) => navigated.push(path),
+        mountContent: () => {},
+      })
+
+      const groups = root.findAll((el) => el.classList.contains('vf-nav-group'))
+      expect(groups).toHaveLength(2)
+      const primaryItems = groups[0]!.findAll((el) => el.classList.contains('vf-nav-item'))
+      const utilityItems = groups[1]!.findAll((el) => el.classList.contains('vf-nav-item'))
+      expect(primaryItems.map((el) => el.textContent)).toEqual([
+        'Overview',
+        'PR Reviews',
+        'Issues',
+        'Security',
+        'Coding Agent',
+        'Analytics',
+      ])
+      expect(groups[1]!.classList.contains('is-secondary')).toBe(true)
+      expect(utilityItems.map((el) => el.textContent)).toEqual(['Settings', 'Quick Docs'])
+
+      const activeNav = root.findAll((el) => el.classList.contains('vf-nav-item') && el.classList.contains('is-active'))
+      expect(activeNav).toHaveLength(1)
+      expect(activeNav[0]!.dataset.navId).toBe('secure')
+      expect(activeNav[0]!.getAttribute('aria-current')).toBe('page')
+
+      const secSubTabs = root.findAll((el) => el.classList.contains('vf-subtab'))
+      expect(secSubTabs.map((el) => el.textContent)).toEqual([
+        'Deep Scan',
+        'Verify Code',
+        'Attack Surface',
+        'Supply Chain',
+      ])
+      expect(secSubTabs.filter((el) => el.classList.contains('is-active')).map((el) => el.textContent)).toEqual([
+        'Verify Code',
+      ])
+      secSubTabs[2]!.dispatchEvent(makeEvent('click'))
+      expect(navigated).toEqual(['/secure/attack-surface'])
+      disposeVerify()
+
+      // 2. Settings hub child route (/scopes) highlights Settings parent & renders 5 Settings sub-tabs
+      const disposeScopes = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'scopes' },
+        onNavigate: (path) => navigated.push(path),
+        mountContent: () => {},
+      })
+
+      const settingsActiveNav = root.findAll(
+        (el) => el.classList.contains('vf-nav-item') && el.classList.contains('is-active'),
+      )
+      expect(settingsActiveNav).toHaveLength(1)
+      expect(settingsActiveNav[0]!.dataset.navId).toBe('settings')
+
+      const settingsSubTabs = root.findAll((el) => el.classList.contains('vf-subtab'))
+      expect(settingsSubTabs.map((el) => el.textContent)).toEqual([
+        'General',
+        'Review Rules',
+        'Automations',
+        'Slack Bot',
+        'Billing & API Keys',
+      ])
+      expect(settingsSubTabs.filter((el) => el.classList.contains('is-active')).map((el) => el.textContent)).toEqual([
+        'Review Rules',
+      ])
+      settingsSubTabs[3]!.dispatchEvent(makeEvent('click'))
+      expect(navigated).toEqual(['/secure/attack-surface', '/slack'])
+      disposeScopes()
+
+      // 3. Missed Findings highlights PR Reviews parent cleanly without sub-tabs
+      const disposeMissed = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'missed-findings' },
+        onNavigate: (path) => navigated.push(path),
+        mountContent: () => {},
+      })
+      const reviewActiveNav = root.findAll(
+        (el) => el.classList.contains('vf-nav-item') && el.classList.contains('is-active'),
+      )
+      expect(reviewActiveNav).toHaveLength(1)
+      expect(reviewActiveNav[0]!.dataset.navId).toBe('review')
+      expect(root.findAll((el) => el.classList.contains('vf-subtab'))).toHaveLength(0)
+      disposeMissed()
+    })
+  })
+
+  it('returns clean hierarchical breadcrumbs, titles, and real CTAs for every live app shell route', () => {
     const liveRoutes = [
       routeForPath('/review'),
       routeForPath('/dashboard'),
@@ -443,9 +550,29 @@ describe('app-shell navigation model', () => {
       }
     }
 
-    const settingsMeta = pageMetaForRoute(routeForPath('/settings'))
-    expect(settingsMeta.ctaExternal).toBe(true)
-    expect(settingsMeta.ctaHref).toBe(GITHUB_APP_INSTALL_URL)
+    expect(pageMetaForRoute({ page: 'secure' })).toMatchObject({ eyebrow: 'Security', title: 'Deep Scan' })
+    expect(pageMetaForRoute({ page: 'verify' })).toMatchObject({ eyebrow: 'Security', title: 'Verify Code' })
+    expect(pageMetaForRoute({ page: 'secure-attack-surface' })).toMatchObject({
+      eyebrow: 'Security',
+      title: 'Attack Surface',
+    })
+    expect(pageMetaForRoute({ page: 'secure-supply-chain' })).toMatchObject({
+      eyebrow: 'Security',
+      title: 'Supply Chain',
+    })
+    expect(pageMetaForRoute({ page: 'settings' })).toMatchObject({
+      eyebrow: 'Settings',
+      title: 'General',
+      ctaExternal: true,
+      ctaHref: GITHUB_APP_INSTALL_URL,
+    })
+    expect(pageMetaForRoute({ page: 'scopes' })).toMatchObject({ eyebrow: 'Settings', title: 'Review Rules' })
+    expect(pageMetaForRoute({ page: 'automations' })).toMatchObject({ eyebrow: 'Settings', title: 'Automations' })
+    expect(pageMetaForRoute({ page: 'slack' })).toMatchObject({ eyebrow: 'Settings', title: 'Slack Bot' })
+    expect(pageMetaForRoute({ page: 'settings-billing' })).toMatchObject({
+      eyebrow: 'Settings',
+      title: 'Billing & API Keys',
+    })
   })
 
   it('exposes real Docs, Pricing, and Eval links in sidebar resources', () => {
@@ -456,19 +583,35 @@ describe('app-shell navigation model', () => {
     }
   })
 
-  it('builds and filters Ctrl+K command palette items with 100% live routes, resources, and sidebar toggle', () => {
+  it('builds and filters Ctrl+K command palette items with 100% reachability for every sub-route and action', () => {
     const items = buildCommandPaletteItems(false)
-    expect(items.some((item) => item.href === '/review')).toBe(true)
-    expect(items.some((item) => item.href === '/triage' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
-    expect(items.some((item) => item.href === '/automations' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
-    expect(items.some((item) => item.href === '/slack' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
-    expect(items.some((item) => item.href === '/analytics' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
-    expect(items.some((item) => item.href === '/scopes' && item.label === 'Scopes')).toBe(true)
-    expect(items.some((item) => item.href === '/missed-findings' && item.label === 'Learnings & Bug Bank')).toBe(true)
-    expect(items.some((item) => item.href === '/secure/attack-surface')).toBe(true)
-    expect(items.some((item) => item.href === '/secure/supply-chain')).toBe(true)
-    expect(items.some((item) => item.href === '/settings/billing' && item.label === 'Billing & API Keys')).toBe(true)
-    expect(items.some((item) => item.action === 'open-quick-docs')).toBe(true)
+    const requiredRouteTargets: ReadonlyArray<Readonly<{ query: string; href: string }>> = [
+      { query: 'overview', href: '/dashboard' },
+      { query: 'pr reviews', href: '/review' },
+      { query: 'issues', href: '/triage' },
+      { query: 'triage', href: '/triage' },
+      { query: 'deep scan', href: '/secure' },
+      { query: 'verify code', href: '/verify' },
+      { query: 'attack surface', href: '/secure/attack-surface' },
+      { query: 'supply chain', href: '/secure/supply-chain' },
+      { query: 'coding agent', href: '/workspace' },
+      { query: 'analytics', href: '/analytics' },
+      { query: 'settings', href: '/settings' },
+      { query: 'review rules', href: '/scopes' },
+      { query: 'scopes', href: '/scopes' },
+      { query: 'automations', href: '/automations' },
+      { query: 'slack bot', href: '/slack' },
+      { query: 'billing', href: '/settings/billing' },
+      { query: 'missed findings', href: '/missed-findings' },
+    ]
+
+    for (const { query, href } of requiredRouteTargets) {
+      const matches = filterCommandPaletteItems(items, query)
+      expect(matches.some((item) => item.href === href)).toBe(true)
+    }
+
+    expect(items.some((item) => item.action === 'open-quick-docs' && item.label === 'Quick Docs')).toBe(true)
+    expect(filterCommandPaletteItems(items, 'quick docs').map((item) => item.action)).toEqual(['open-quick-docs'])
     expect(items.some((item) => item.href === '/docs')).toBe(true)
     expect(items.some((item) => item.href === '/eval')).toBe(true)
     expect(items.some((item) => item.href === '/pricing')).toBe(true)
@@ -547,6 +690,12 @@ describe('app-shell navigation model', () => {
 
     // Nav group label uses accessible --text-secondary contrast
     expect(shellCss).toMatch(/\.vf-nav-group-label\s*\{[^}]*color:\s*var\(--text-secondary\)/s)
+
+    // Horizontal subbar tabs scroll cleanly on narrow viewports with white-space: nowrap & Emerald underline
+    expect(shellCss).toMatch(/\.vf-subtabs-bar\s*\{[^}]*overflow-x:\s*auto;/s)
+    expect(shellCss).toMatch(/\.vf-subtab\s*\{[^}]*white-space:\s*nowrap;/s)
+    expect(shellCss).toMatch(/\.vf-subtab\.is-active::after\s*\{[^}]*background:\s*var\(--accent-bright,\s*#34d399\);/s)
+    expect(shellCss).toContain('.vf-subtabs-bar[hidden]')
   })
 
   it('traps Tab/Shift+Tab inside command palette, scrolls active option into view, and restores focus on toggle & mobile nav', () => {
@@ -595,8 +744,8 @@ describe('app-shell navigation model', () => {
 
       // Opening mobile drawer and clicking a nav link moves focus cleanly to #vf-main-content
       menuBtn.dispatchEvent(makeEvent('click'))
-      const verifyLink = root.findAll((el) => el.dataset.navId === 'verify')[0]!
-      verifyLink.dispatchEvent(makeEvent('click'))
+      const secureLink = root.findAll((el) => el.dataset.navId === 'secure')[0]!
+      secureLink.dispatchEvent(makeEvent('click'))
       expect(getActiveElement()).toBe(mainEl)
 
       dispose()

@@ -777,6 +777,13 @@
   border-bottom: 1px solid var(--border-subtle);
   padding: 0 28px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.vf-subtabs-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .vf-subtabs-list {
@@ -797,6 +804,7 @@
   color: var(--text-secondary);
   text-decoration: none;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: color var(--dur-fast) var(--ease-out);
 }
 
@@ -823,7 +831,7 @@
   bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--accent-bright);
+  background: var(--accent-bright, #34d399);
 }
 
 .vf-icon-button {
@@ -1304,6 +1312,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  .vf-subtabs-bar {
+    padding: 0 12px;
+  }
+
+  .vf-subtab {
+    padding: 10px 8px;
+    font-size: 0.78rem;
+  }
 }
 
 /* Scoped [hidden] !important guards so flex/grid rules never override hidden */
@@ -1346,6 +1363,7 @@
 .vf-topbar-right[hidden],
 .vf-topbar-status[hidden],
 .vf-topbar-cta[hidden],
+.vf-subtabs-bar[hidden],
 .vf-subtabs-list[hidden],
 .vf-subtab[hidden],
 .vf-icon-button[hidden],
