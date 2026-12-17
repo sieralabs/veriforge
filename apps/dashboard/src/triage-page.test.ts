@@ -405,6 +405,8 @@ describe('mountTriagePage live UI and CRUD flows', () => {
 
       const cards = root.findAll((el) => el.dataset.triageId !== undefined && el.tagName === 'ARTICLE')
       expect(cards).toHaveLength(3)
+      const sevDots = root.findAll((el) => el.className.includes('vf-triage-sev-dot'))
+      expect(sevDots).toHaveLength(3)
 
       const runReviewBtn = root.findAll((el) => el.dataset.action === 'run-pr-review')[0]!
       runReviewBtn.click()
@@ -512,7 +514,15 @@ describe('mountTriagePage live UI and CRUD flows', () => {
       const createPanelBefore = root.findAll((el) => el.id === 'vf-triage-create-panel')[0]!
       expect(createPanelBefore.hidden).toBe(true)
 
-      // Open create form
+      // Open create form (+ New Item) and verify Cancel collapses it cleanly
+      const toggleBtn = root.findAll((el) => el.dataset.action === 'toggle-create-form')[0]!
+      expect(toggleBtn.textContent).toBe('+ New Item')
+      toggleBtn.click()
+      expect(root.findAll((el) => el.id === 'vf-triage-create-panel')[0]!.hidden).toBe(false)
+      root.findAll((el) => el.dataset.action === 'cancel-create')[0]!.click()
+      expect(root.findAll((el) => el.id === 'vf-triage-create-panel')[0]!.hidden).toBe(true)
+
+      // Re-open create form
       root.findAll((el) => el.dataset.action === 'toggle-create-form')[0]!.click()
       const createPanelOpen = root.findAll((el) => el.id === 'vf-triage-create-panel')[0]!
       expect(createPanelOpen.hidden).toBe(false)
@@ -888,7 +898,7 @@ describe('mountTriagePage live UI and CRUD flows', () => {
     })
   })
 
-  it('enforces color-scheme: dark, top-level [hidden] display:none !important, :focus-visible outlines, and zero content:; typos in triage.css', () => {
+  it('enforces color-scheme: dark, top-level [hidden] display:none !important, :focus-visible outlines, flat hairline system, and zero content:; typos in triage.css', () => {
     expect(triageCss).toContain('color-scheme: dark;')
     expect(triageCss).toMatch(/^\[hidden\],/m)
     expect(triageCss).toContain('.vf-triage-root [hidden]')
@@ -898,6 +908,8 @@ describe('mountTriagePage live UI and CRUD flows', () => {
     expect(triageCss).toContain('outline: 2px solid #34d399;')
     expect(triageCss).not.toContain('outline: none')
     expect(triageCss).not.toMatch(/content:\s*;/)
+    expect(triageCss).toContain('rgba(255, 255, 255, 0.06)')
+    expect(triageCss).toContain('rgba(255, 255, 255, 0.03)')
   })
 
   it('supports 1-click Saved Views (Action Needed, High / Critical, Resolved, All Items) with aria-pressed state', async () => {

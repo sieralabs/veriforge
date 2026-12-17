@@ -714,11 +714,14 @@ function buildExportLinksGroup(prefix: string): HTMLElement {
   group.dataset.role = 'export-links'
 
   for (const item of SECURITY_EXPORT_LINKS) {
-    const link = el('a', item.label, 'vf-sec-export-link') as HTMLAnchorElement
+    const shortLabel = item.format.toUpperCase()
+    const link = el('a', shortLabel, 'vf-sec-export-link') as HTMLAnchorElement
     link.href = item.href
     link.setAttribute('href', item.href)
     link.download = item.filename
     link.setAttribute('download', item.filename)
+    link.setAttribute('aria-label', item.label)
+    link.title = item.label
     link.dataset.exportFormat = item.format
     link.dataset.focusKey = `${prefix}-export-${item.format}`
     group.append(link)
@@ -907,7 +910,7 @@ export function mountAttackSurfacePage(
 
     const addToggleBtn = el(
       'button',
-      isCreateFormOpen ? 'Close Form' : '+ Map Surface Endpoint',
+      isCreateFormOpen ? 'Close Form' : '+ Add Entry Point',
       'vf-sec-btn vf-sec-btn-primary',
     ) as HTMLButtonElement
     addToggleBtn.type = 'button'
@@ -985,7 +988,7 @@ export function mountAttackSurfacePage(
   }
 
   function buildCreateFormPanel(rSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-sec-panel')
+    const panel = el('section', undefined, 'vf-sec-panel vf-sec-inline-form')
     panel.dataset.role = 'surface-create-panel'
     panel.hidden = !isCreateFormOpen
     if (!isCreateFormOpen) {
@@ -995,7 +998,7 @@ export function mountAttackSurfacePage(
     const head = el('div', undefined, 'vf-sec-panel-head')
     const headCopy = el('div')
     headCopy.append(
-      el('h2', '+ Map Surface Endpoint'),
+      el('h2', 'Add Attack Surface Entry Point'),
       el(
         'p',
         'Register a custom endpoint, guard, data sink, or secret boundary for continuous verification.',
@@ -1194,7 +1197,7 @@ export function mountAttackSurfacePage(
 
     const submitBtn = el(
       'button',
-      creating ? 'Mapping…' : 'Map Endpoint',
+      creating ? 'Adding…' : 'Add Entry Point',
       'vf-sec-btn vf-sec-btn-primary',
     ) as HTMLButtonElement
     submitBtn.type = 'submit'
@@ -1220,14 +1223,34 @@ export function mountAttackSurfacePage(
   }
 
   function buildPointCard(point: SurfacePoint, rSignal: AbortSignal): HTMLElement {
-    const card = el('article', undefined, 'vf-sec-point-card')
-    card.dataset.pointId = point.id
-    card.dataset.risk = point.risk
-    card.dataset.source = point.source
+    const row = el('article', undefined, 'vf-sec-point-card')
+    row.dataset.pointId = point.id
+    row.dataset.risk = point.risk
+    row.dataset.source = point.source
 
-    const top = el('div', undefined, 'vf-sec-point-top')
+    const main = el('div', undefined, 'vf-sec-point-main')
+    const headline = el('div', undefined, 'vf-sec-point-headline')
+    const riskDot = el('span', undefined, `vf-sec-risk-dot is-${point.risk}`)
+    riskDot.setAttribute('aria-hidden', 'true')
     const title = el('h3', truncateWithEllipsis(point.title, 140), 'vf-sec-point-title')
+    headline.append(riskDot, title)
 
+    const meta = el('div', undefined, 'vf-sec-point-meta')
+    meta.append(
+      el('code', point.path, 'vf-sec-code'),
+      el('code', point.repository, 'vf-sec-code vf-sec-code-repo'),
+    )
+    const timeEl = el('time', `Updated ${formatDate(point.updated_at)}`, 'vf-sec-time')
+    timeEl.setAttribute('datetime', point.updated_at)
+    meta.append(timeEl)
+
+    main.append(headline, meta)
+
+    if (point.notes) {
+      main.append(el('p', truncateWithEllipsis(point.notes, 280), 'vf-sec-point-notes'))
+    }
+
+    const aside = el('div', undefined, 'vf-sec-point-aside')
     const badges = el('div', undefined, 'vf-sec-badges')
     const riskPill = el('span', RISK_LABELS[point.risk], `vf-sec-pill vf-sec-risk-${point.risk}`)
     const verifiedPill = el(
@@ -1241,24 +1264,7 @@ export function mountAttackSurfacePage(
       'vf-sec-pill vf-sec-source-pill',
     )
     badges.append(riskPill, verifiedPill, sourcePill)
-    top.append(title, badges)
-
-    const meta = el('div', undefined, 'vf-sec-point-meta')
-    meta.append(
-      el('code', point.repository, 'vf-sec-code'),
-      el('code', point.path, 'vf-sec-code'),
-    )
-
-    card.append(top, meta)
-
-    if (point.notes) {
-      card.append(el('p', truncateWithEllipsis(point.notes, 280), 'vf-sec-point-notes'))
-    }
-
-    const footer = el('div', undefined, 'vf-sec-point-footer')
-    const timeEl = el('time', `Updated ${formatDate(point.updated_at)}`, 'vf-sec-time')
-    timeEl.setAttribute('datetime', point.updated_at)
-    footer.append(timeEl)
+    aside.append(badges)
 
     if (point.source === 'custom') {
       const isDeleting = deletingIds.has(point.id)
@@ -1284,11 +1290,11 @@ export function mountAttackSurfacePage(
         },
         { signal: rSignal },
       )
-      footer.append(removeBtn)
+      aside.append(removeBtn)
     }
 
-    card.append(footer)
-    return card
+    row.append(main, aside)
+    return row
   }
 
   function buildSwimlanes(rSignal: AbortSignal): HTMLElement {
@@ -1708,6 +1714,7 @@ export function mountSupplyChainPage(
   let errorMessage: string | null = null
 
   let focusFlaggedOnly = false
+  let isCheckFormOpen = false
   let checking = false
   let formError: string | null = null
   const deletingIds = new Set<string>()
@@ -1795,7 +1802,26 @@ export function mountSupplyChainPage(
       { signal: rSignal },
     )
 
-    actions.append(focusBtn, exportGroup, refreshBtn)
+    const trackToggleBtn = el(
+      'button',
+      isCheckFormOpen ? 'Close Form' : '+ Track Package',
+      'vf-sec-btn vf-sec-btn-primary',
+    ) as HTMLButtonElement
+    trackToggleBtn.type = 'button'
+    trackToggleBtn.setAttribute('aria-expanded', isCheckFormOpen ? 'true' : 'false')
+    trackToggleBtn.dataset.action = 'toggle-check-form'
+    trackToggleBtn.dataset.focusKey = 'sc-toggle-check'
+    trackToggleBtn.addEventListener(
+      'click',
+      () => {
+        isCheckFormOpen = !isCheckFormOpen
+        formError = null
+        render()
+      },
+      { signal: rSignal },
+    )
+
+    actions.append(focusBtn, exportGroup, refreshBtn, trackToggleBtn)
     header.append(copy, actions)
     return header
   }
@@ -1842,13 +1868,17 @@ export function mountSupplyChainPage(
   }
 
   function buildCheckPackagePanel(rSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-sec-panel')
+    const panel = el('section', undefined, 'vf-sec-panel vf-sec-inline-form')
     panel.dataset.role = 'sc-check-panel'
+    panel.hidden = !isCheckFormOpen
+    if (!isCheckFormOpen) {
+      panel.setAttribute('hidden', '')
+    }
 
     const head = el('div', undefined, 'vf-sec-panel-head')
     const headCopy = el('div')
     headCopy.append(
-      el('h2', '+ Check Package'),
+      el('h2', 'Track & Check Package'),
       el(
         'p',
         'Instant vulnerability & malware check: screen any package version against live advisory feeds and malicious package indicators.',
@@ -1955,16 +1985,33 @@ export function mountSupplyChainPage(
     grid.append(ecoField, pkgField, verField, repoField)
 
     const actions = el('div', undefined, 'vf-sec-form-actions')
+    const cancelBtn = el('button', 'Cancel', 'vf-sec-btn') as HTMLButtonElement
+    cancelBtn.type = 'button'
+    cancelBtn.disabled = checking
+    cancelBtn.dataset.action = 'cancel-check-package'
+    cancelBtn.dataset.focusKey = 'sc-cancel-check'
+    cancelBtn.dataset.focusFallback = 'sc-toggle-check,supply-chain-heading'
+    cancelBtn.addEventListener(
+      'click',
+      () => {
+        isCheckFormOpen = false
+        formError = null
+        render()
+      },
+      { signal: rSignal },
+    )
+
     const submitBtn = el(
       'button',
-      checking ? 'Checking…' : 'Check Package',
+      checking ? 'Checking…' : 'Track & Check',
       'vf-sec-btn vf-sec-btn-primary',
     ) as HTMLButtonElement
     submitBtn.type = 'submit'
     submitBtn.disabled = checking
     submitBtn.dataset.action = 'submit-check-package'
     submitBtn.dataset.focusKey = 'sc-submit-check'
-    actions.append(submitBtn)
+    submitBtn.dataset.focusFallback = 'sc-toggle-check,supply-chain-heading'
+    actions.append(cancelBtn, submitBtn)
 
     form.append(formErrorEl, grid, actions)
     form.addEventListener(
@@ -1981,7 +2028,7 @@ export function mountSupplyChainPage(
   }
 
   function buildPackageTablePanel(rSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-sec-panel')
+    const panel = el('section', undefined, 'vf-sec-panel vf-sec-table-section')
     panel.dataset.role = 'sc-table-panel'
     panel.tabIndex = -1
     panel.setAttribute('tabindex', '-1')
@@ -2029,9 +2076,23 @@ export function mountSupplyChainPage(
         empty.append(
           el(
             'span',
-            'No packages tracked yet. Use "+ Check Package" above to run an instant vulnerability & malware check.',
+            'No packages tracked yet. Click "+ Track Package" to run an instant vulnerability & malware check.',
           ),
         )
+        const trackBtn = el('button', '+ Track Package', 'vf-sec-btn vf-sec-btn-sm vf-sec-btn-primary') as HTMLButtonElement
+        trackBtn.type = 'button'
+        trackBtn.dataset.action = 'empty-track-package'
+        trackBtn.dataset.focusKey = 'sc-empty-track'
+        trackBtn.addEventListener(
+          'click',
+          () => {
+            isCheckFormOpen = true
+            formError = null
+            render()
+          },
+          { signal: rSignal },
+        )
+        empty.append(trackBtn)
       }
       panel.append(empty)
       return panel
@@ -2043,7 +2104,7 @@ export function mountSupplyChainPage(
 
     const thead = el('thead')
     const headRow = el('tr')
-    for (const label of ['Ecosystem', 'Package', 'Repository', 'Status', 'Summary', 'Actions']) {
+    for (const label of ['Package & Version', 'Ecosystem', 'Repository', 'Status / Advisories', 'Actions']) {
       const th = el('th', label)
       th.setAttribute('scope', 'col')
       headRow.append(th)
@@ -2057,20 +2118,26 @@ export function mountSupplyChainPage(
       row.dataset.status = item.status
       row.dataset.ecosystem = item.ecosystem
 
+      // Package & Version + checked timestamp
+      const pkgTd = el('td')
+      const pkgCell = el('div', undefined, 'vf-sec-pkg-cell')
+      pkgCell.append(el('code', `${item.package_name}@${item.version}`, 'vf-sec-code'))
+      const timeEl = el('time', `Checked ${formatDate(item.checked_at)}`, 'vf-sec-time')
+      timeEl.setAttribute('datetime', item.checked_at)
+      pkgCell.append(timeEl)
+      pkgTd.append(pkgCell)
+
       // Ecosystem
       const ecoTd = el('td')
       ecoTd.append(el('span', item.ecosystem, 'vf-sec-pill vf-sec-eco-pill'))
 
-      // Package@Version
-      const pkgTd = el('td')
-      pkgTd.append(el('code', `${item.package_name}@${item.version}`, 'vf-sec-code'))
-
       // Repository
       const repoTd = el('td')
-      repoTd.append(el('code', item.repository, 'vf-sec-code'))
+      repoTd.append(el('code', item.repository, 'vf-sec-code vf-sec-code-repo'))
 
-      // Status + Advisory
+      // Status / Advisories + summary
       const statusTd = el('td')
+      const statusCell = el('div', undefined, 'vf-sec-summary-cell')
       const statusBadges = el('div', undefined, 'vf-sec-badges')
       if (item.status === 'flagged') {
         statusBadges.append(el('span', 'Flagged', 'vf-sec-pill vf-sec-status-flagged'))
@@ -2085,12 +2152,8 @@ export function mountSupplyChainPage(
       } else {
         statusBadges.append(el('span', 'Clean', 'vf-sec-pill vf-sec-status-clean'))
       }
-      statusTd.append(statusBadges)
-
-      // Summary + checked_at
-      const summaryTd = el('td')
-      const summaryBox = el('div', undefined, 'vf-sec-summary-cell')
-      summaryBox.append(
+      statusCell.append(
+        statusBadges,
         el(
           'span',
           item.summary
@@ -2098,15 +2161,13 @@ export function mountSupplyChainPage(
             : item.status === 'clean'
               ? 'No known advisories or malicious indicators detected.'
               : 'Flagged for security review.',
+          'vf-sec-summary-text',
         ),
       )
-      const timeEl = el('time', `Checked ${formatDate(item.checked_at)}`, 'vf-sec-time')
-      timeEl.setAttribute('datetime', item.checked_at)
-      summaryBox.append(timeEl)
-      summaryTd.append(summaryBox)
+      statusTd.append(statusCell)
 
       // Actions
-      const actionsTd = el('td')
+      const actionsTd = el('td', undefined, 'vf-sec-actions-cell')
       const isDeleting = deletingIds.has(item.id)
       const removeBtn = el(
         'button',
@@ -2132,7 +2193,7 @@ export function mountSupplyChainPage(
       )
       actionsTd.append(removeBtn)
 
-      row.append(ecoTd, pkgTd, repoTd, statusTd, summaryTd, actionsTd)
+      row.append(pkgTd, ecoTd, repoTd, statusTd, actionsTd)
       tbody.append(row)
     }
 
@@ -2371,6 +2432,7 @@ export function mountSupplyChainPage(
       loaded = true
       checking = false
       formError = null
+      isCheckFormOpen = false
       draft = createInitialSupplyChainDraft()
       statusMessage =
         created.status === 'flagged'

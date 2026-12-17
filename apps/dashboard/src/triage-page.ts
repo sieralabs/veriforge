@@ -858,7 +858,7 @@ export function mountTriagePage(
 
     const newBtn = el(
       'button',
-      isCreateFormOpen ? 'Close Form' : '+ New Triage Item',
+      isCreateFormOpen ? 'Close Form' : '+ New Item',
       'vf-triage-btn vf-triage-btn-primary',
     ) as HTMLButtonElement
     newBtn.type = 'button'
@@ -1189,7 +1189,7 @@ export function mountTriagePage(
 
     const submitBtn = el(
       'button',
-      creating ? 'Creating…' : 'Create Triage Item',
+      creating ? 'Creating…' : 'Create Item',
       'vf-triage-btn vf-triage-btn-primary',
     ) as HTMLButtonElement
     submitBtn.type = 'submit'
@@ -1267,7 +1267,8 @@ export function mountTriagePage(
     const bar = el('section', undefined, 'vf-triage-saved-views')
     bar.setAttribute('aria-label', 'Saved views')
 
-    const label = el('span', 'Saved Views', 'vf-triage-saved-views-label')
+    const left = el('div', undefined, 'vf-triage-saved-views-left')
+    const label = el('span', 'Views', 'vf-triage-saved-views-label')
     const pills = el('div', undefined, 'vf-triage-saved-views-pills')
     pills.setAttribute('role', 'group')
     pills.setAttribute('aria-label', 'Quick saved views')
@@ -1320,7 +1321,29 @@ export function mountTriagePage(
       pills.append(pill)
     }
 
-    bar.append(label, pills)
+    left.append(label, pills)
+
+    // Compact search input inline on the right of the Saved Views bar
+    const searchWrap = el('div', undefined, 'vf-triage-search-wrap')
+    const searchInput = el('input', undefined, 'vf-triage-input vf-triage-search') as HTMLInputElement
+    searchInput.id = 'vf-triage-search'
+    searchInput.type = 'search'
+    searchInput.name = 'search'
+    searchInput.placeholder = 'Search title, repo, or assignee…'
+    searchInput.value = searchQuery
+    searchInput.setAttribute('aria-label', 'Search triage items')
+    searchInput.dataset.focusKey = 'triage-search'
+    searchInput.addEventListener(
+      'input',
+      () => {
+        searchQuery = searchInput.value
+        render()
+      },
+      { signal: rSignal },
+    )
+    searchWrap.append(searchInput)
+
+    bar.append(left, searchWrap)
     return bar
   }
 
@@ -1405,28 +1428,7 @@ export function mountTriagePage(
     }
 
     filterGroup.append(statusTabs, priorityTabs)
-
-    // Search input
-    const searchWrap = el('div', undefined, 'vf-triage-search-wrap')
-    const searchInput = el('input', undefined, 'vf-triage-input vf-triage-search') as HTMLInputElement
-    searchInput.id = 'vf-triage-search'
-    searchInput.type = 'search'
-    searchInput.name = 'search'
-    searchInput.placeholder = 'Search title, repo, or assignee…'
-    searchInput.value = searchQuery
-    searchInput.setAttribute('aria-label', 'Search triage items')
-    searchInput.dataset.focusKey = 'triage-search'
-    searchInput.addEventListener(
-      'input',
-      () => {
-        searchQuery = searchInput.value
-        render()
-      },
-      { signal: rSignal },
-    )
-    searchWrap.append(searchInput)
-
-    toolbar.append(filterGroup, searchWrap)
+    toolbar.append(filterGroup)
     return toolbar
   }
 
@@ -1496,13 +1498,19 @@ export function mountTriagePage(
 
   function buildItemCard(item: TriageItem, rSignal: AbortSignal): HTMLElement {
     const isBusy = busyItemIds.has(item.id)
-    const card = el('article', undefined, 'vf-triage-item')
-    card.dataset.triageId = item.id
+    const row = el('article', undefined, 'vf-triage-item')
+    row.dataset.triageId = item.id
+    row.dataset.severity = item.severity
+    row.dataset.status = item.status
 
-    const top = el('div', undefined, 'vf-triage-item-top')
     const main = el('div', undefined, 'vf-triage-item-main')
 
-    // Badges row
+    // Flat headline row: subtle severity indicator dot + title + lightweight tags
+    const headline = el('div', undefined, 'vf-triage-item-headline')
+    const sevDot = el('span', undefined, `vf-triage-sev-dot is-${item.severity}`)
+    sevDot.setAttribute('aria-hidden', 'true')
+    const title = el('h3', item.title, 'vf-triage-item-title')
+
     const badges = el('div', undefined, 'vf-triage-badges')
     badges.append(
       el('span', SEVERITY_LABELS[item.severity], `vf-triage-pill vf-triage-severity is-${item.severity}`),
@@ -1510,8 +1518,7 @@ export function mountTriagePage(
       el('span', STATUS_LABELS[item.status], `vf-triage-pill vf-triage-status is-${item.status}`),
       el('span', item.source === 'review' ? 'PR Review' : 'Manual', 'vf-triage-pill vf-triage-source'),
     )
-
-    const title = el('h3', item.title, 'vf-triage-item-title')
+    headline.append(sevDot, title, badges)
 
     // Meta row (repo link, validated PR link, assignee, updated timestamp)
     const meta = el('div', undefined, 'vf-triage-item-meta')
@@ -1548,42 +1555,14 @@ export function mountTriagePage(
 
     meta.append(el('span', `Updated ${formatDate(item.updated_at || item.created_at)}`))
 
-    main.append(badges, title, meta)
-    top.append(main)
-    card.append(top)
+    main.append(headline, meta)
 
     if (item.notes) {
-      card.append(el('p', item.notes, 'vf-triage-item-notes'))
+      main.append(el('p', item.notes, 'vf-triage-item-notes'))
     }
 
-    // Inline quick actions
+    // Inline row actions on right
     const actions = el('div', undefined, 'vf-triage-item-actions')
-
-    for (const act of quickStatusActionsFor(item.status)) {
-      const btn = el(
-        'button',
-        act.label,
-        act.tone ? `vf-triage-btn vf-triage-btn-sm ${act.tone}` : 'vf-triage-btn vf-triage-btn-sm',
-      ) as HTMLButtonElement
-      btn.type = 'button'
-      btn.disabled = isBusy
-      btn.dataset.action = act.action
-      btn.dataset.triageId = item.id
-      btn.dataset.focusKey = `item-${act.action}-${item.id}`
-      btn.setAttribute('aria-label', `${act.label}: ${item.title}`)
-      btn.addEventListener(
-        'click',
-        () => {
-          handlePatchItem(
-            item,
-            { status: act.nextStatus },
-            `Marked "${item.title}" as ${STATUS_LABELS[act.nextStatus]}.`,
-          )
-        },
-        { signal: rSignal },
-      )
-      actions.append(btn)
-    }
 
     // Inline priority select
     const prioSelect = el(
@@ -1618,6 +1597,32 @@ export function mountTriagePage(
     )
     actions.append(prioSelect)
 
+    for (const act of quickStatusActionsFor(item.status)) {
+      const btn = el(
+        'button',
+        act.label,
+        act.tone ? `vf-triage-btn vf-triage-btn-sm ${act.tone}` : 'vf-triage-btn vf-triage-btn-sm',
+      ) as HTMLButtonElement
+      btn.type = 'button'
+      btn.disabled = isBusy
+      btn.dataset.action = act.action
+      btn.dataset.triageId = item.id
+      btn.dataset.focusKey = `item-${act.action}-${item.id}`
+      btn.setAttribute('aria-label', `${act.label}: ${item.title}`)
+      btn.addEventListener(
+        'click',
+        () => {
+          handlePatchItem(
+            item,
+            { status: act.nextStatus },
+            `Marked "${item.title}" as ${STATUS_LABELS[act.nextStatus]}.`,
+          )
+        },
+        { signal: rSignal },
+      )
+      actions.append(btn)
+    }
+
     // Delete button
     const delBtn = el(
       'button',
@@ -1639,8 +1644,8 @@ export function mountTriagePage(
     )
     actions.append(delBtn)
 
-    card.append(actions)
-    return card
+    row.append(main, actions)
+    return row
   }
 
   function buildEmptyState(hasItems: boolean, rSignal: AbortSignal): HTMLElement {
@@ -1667,7 +1672,7 @@ export function mountTriagePage(
         { signal: rSignal },
       )
 
-      const addBtn = el('button', '+ New Triage Item', 'vf-triage-btn') as HTMLButtonElement
+      const addBtn = el('button', '+ New Item', 'vf-triage-btn') as HTMLButtonElement
       addBtn.type = 'button'
       addBtn.dataset.action = 'empty-add-item'
       addBtn.dataset.focusKey = 'empty-add-item'
