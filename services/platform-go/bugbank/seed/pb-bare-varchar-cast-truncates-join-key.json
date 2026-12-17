@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-varchar-cast-truncates-join-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "bare-varchar-cast-truncates-join-key",
+  "category": "data-integrity",
+  "trigger": "A SQL renderer casts join key expressions to bare VARCHAR without length.",
+  "guard_missing": "No dialect-specific unbounded text type or native null-safe equality is used.",
+  "root_cause": "Casting join keys to bare VARCHAR truncates strings on dialects with small default lengths.",
+  "example": "Dialects defaulting VARCHAR to 80 bytes truncate long keys, causing false join matches.",
+  "fix_example": "Use an unbounded dialect-specific string type or native null-safe equality for join keys.",
+  "trap": "Not a bug on engines where bare VARCHAR is unbounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbt-labs/metricflow",
+    "pr_number": 2150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dbt-labs/metricflow/pull/2150#discussion_r4411796063 at metricflow/sql/render/expr_renderer.py:500.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

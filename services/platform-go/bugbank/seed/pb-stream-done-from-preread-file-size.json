@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stream-done-from-preread-file-size",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stream-done-from-preread-file-size",
+  "category": "data-integrity",
+  "trigger": "File shrinks or grows between initial metadata stat and streaming read loop.",
+  "guard_missing": "Stream completion flag is not driven by actual EOF zero-byte read.",
+  "root_cause": "Deriving stream completion from pre-read file size hangs on shrink and truncates on growth.",
+  "example": "Deriving chunked transfer completion from initial file size hangs on shrink or truncates on growth.",
+  "fix_example": "Drive stream completion from actual EOF zero-byte read rather than pre-read file metadata size.",
+  "trap": "Not a bug if the file is exclusively locked or immutable during transfer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rayfish/rayfish",
+    "pr_number": 117,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ifdario (MPL-2.0); verbatim comment not stored. Source: https://github.com/rayfish/rayfish/pull/117#discussion_r3770666140 at src/cli/files.rs:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

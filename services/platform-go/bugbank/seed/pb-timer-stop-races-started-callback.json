@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timer-stop-races-started-callback",
+  "bank": "production",
+  "language": "Go",
+  "class": "timer-stop-races-started-callback",
+  "category": "concurrency",
+  "trigger": "Timer.Stop() is called after an AfterFunc callback has started but before it acquires the lock",
+  "guard_missing": "Validate a per-timer generation token under the mutex inside the timer callback",
+  "root_cause": "Stopping a timer does not cancel an already-started callback that later passes a stale generation check.",
+  "example": "A delayed AfterFunc callback passes a stale generation check and closes the active turn channel",
+  "fix_example": "Validate a per-timer generation token under the mutex inside the callback and invalidate it on stop.",
+  "trap": "Not a bug if the callback is idempotent or guarded by a bumped generation token.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multica-ai/multica",
+    "pr_number": 12818,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ADanMan (NOASSERTION); verbatim comment not stored. Source: https://github.com/multica-ai/multica/pull/12818#discussion_r4933745691 at server/pkg/agent/claude.go:764.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

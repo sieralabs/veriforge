@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-options-read-bypasses-normalized-props",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raw-options-read-bypasses-normalized-props",
+  "category": "api-contract",
+  "trigger": "Configuration values are read from raw options instead of decrypted normalized map.",
+  "guard_missing": "Read configuration keys from processed properties map after decryption and normalization.",
+  "root_cause": "Reading timeout options from raw server.options bypasses vault decryption and key normalization applied to props.",
+  "example": "Timeout options read from raw input ignore decrypted vault values in normalized map.",
+  "fix_example": "Read request_timeout_ms and connect_timeout_ms from decrypted, normalized props map instead of server.options.",
+  "trap": "Read keys are never encrypted or normalized in processed map.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "supabase/wrappers",
+    "pr_number": 617,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/supabase/wrappers/pull/617#discussion_r3627241658 at wrappers/src/fdw/iceberg_fdw/iceberg_fdw.rs:468.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

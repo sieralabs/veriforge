@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-refresh-overwrites-unrefreshed-fields",
+  "bank": "production",
+  "language": "Python",
+  "class": "partial-refresh-overwrites-unrefreshed-fields",
+  "category": "data-integrity",
+  "trigger": "refresh_from_db updates only a subset of fields before a full-model save.",
+  "guard_missing": "Refresh all concurrently modified fields or restrict save using update_fields.",
+  "root_cause": "Partial refresh_from_db updates a subset of fields, so full-model save overwrites unrefreshed concurrently modified columns.",
+  "example": "Refreshing only revision leaves stale review fields that overwrite a completed background review.",
+  "fix_example": "Refresh all concurrently modified fields or pass update_fields to save excluding untouched fields.",
+  "trap": "save() specifies update_fields excluding the unrefreshed columns.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GhostManager/Ghostwriter",
+    "pr_number": 1027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/GhostManager/Ghostwriter/pull/1027#discussion_r4949194479 at ghostwriter/shepherd/admin.py:209.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

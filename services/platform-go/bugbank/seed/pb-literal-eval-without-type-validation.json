@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-literal-eval-without-type-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "literal-eval-without-type-validation",
+  "category": "api-contract",
+  "trigger": "ast.literal_eval parses untrusted string into non-list iterable or raises unhandled SyntaxError.",
+  "guard_missing": "Catch SyntaxError and validate evaluated result is an instance of list.",
+  "root_cause": "ast.literal_eval raises SyntaxError on malformed input or returns non-list iterable like str without validation.",
+  "example": "Malformed or string-literal field causes ast.literal_eval to iterate characters or crash.",
+  "fix_example": "Wrap ast.literal_eval in try/except (ValueError, SyntaxError) and check isinstance(val, list).",
+  "trap": "Input is already schema-validated as a JSON array before parsing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/lighteval",
+    "pr_number": 1325,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/huggingface/lighteval/pull/1325#discussion_r3744144929 at src/lighteval/tasks/multilingual/tasks/arabic.py:605.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

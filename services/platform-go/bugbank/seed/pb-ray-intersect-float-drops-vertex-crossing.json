@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ray-intersect-float-drops-vertex-crossing",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ray-intersect-float-drops-vertex-crossing",
+  "category": "data-integrity",
+  "trigger": "Point-in-polygon ray-cast uses parametric float intersection after a half-open y-bounds check.",
+  "guard_missing": "Direct x-intercept comparison using verified half-open y-bounds instead of parametric intersection.",
+  "root_cause": "Float division in parametric ray intersection yields u > 1 at vertices, dropping crossings.",
+  "example": "Float division yields u = 1.0000000000000002 at a vertex, skipping the edge and flipping parity.",
+  "fix_example": "if ((a.y>p.y)!==(b.y>p.y) && p.x < a.x + (p.y-a.y)*(b.x-a.x)/(b.y-a.y))",
+  "trap": "Not a bug if exact arithmetic is used or vertices are handled separately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "excaliburjs/Excalibur",
+    "pr_number": 3977,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/excaliburjs/Excalibur/pull/3977#discussion_r4943685334 at src/engine/collision/colliders/polygon-collider.ts:595.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

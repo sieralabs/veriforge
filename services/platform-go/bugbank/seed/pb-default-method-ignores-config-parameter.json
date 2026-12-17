@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-method-ignores-config-parameter",
+  "bank": "production",
+  "language": "Rust",
+  "class": "default-method-ignores-config-parameter",
+  "category": "api-contract",
+  "trigger": "A new trait method accepts a config parameter but delegates to legacy method",
+  "guard_missing": "Require implementing the configured method or fail when non-default config is passed",
+  "root_cause": "Default trait method ignores the config parameter and delegates to the legacy permissive method.",
+  "example": "decode_with_config ignores _config and calls decode, silently bypassing strict validation settings",
+  "fix_example": "Make the configured method required and have the legacy method delegate with default config.",
+  "trap": "The config parameter is only a hint and never affects correctness.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/core",
+    "pr_number": 1180,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/core/pull/1180#discussion_r3908006298 at crates/sol-types/src/types/interface/event.rs:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

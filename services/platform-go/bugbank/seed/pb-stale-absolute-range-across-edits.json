@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-absolute-range-across-edits",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-absolute-range-across-edits",
+  "category": "data-integrity",
+  "trigger": "Async or collaborative edits shift document offsets while an absolute range is stored.",
+  "guard_missing": "Map stored range offsets through intervening transactions or cancel on target change.",
+  "root_cause": "Storing absolute from/to offsets across an open modal lets remote edits shift text and corrupt targets.",
+  "example": "Modal saves selection indices; remote edits insert text before it, corrupting replacement.",
+  "fix_example": "Map stored from/to offsets through editor transactions or close the modal when target text changes.",
+  "trap": "Editor is read-only or locked against concurrent edits while range is pending.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GhostManager/Ghostwriter",
+    "pr_number": 1026,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/GhostManager/Ghostwriter/pull/1026#discussion_r4894065980 at javascript/src/frontend/collab_forms/rich_text_editor/index.tsx:568.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-swallowed-import-error-leaves-name-unbound",
+  "bank": "production",
+  "language": "Python",
+  "class": "swallowed-import-error-leaves-name-unbound",
+  "category": "error-handling",
+  "trigger": "Catching ImportError with pass leaves the imported module name undefined at runtime",
+  "guard_missing": "Fallback assignment, re-raising, or unconditional import without swallowing ImportError",
+  "root_cause": "Catching ImportError with pass leaves the imported module name unbound at runtime.",
+  "example": "try: import queue except ImportError: pass leaves queue unbound when import fails",
+  "fix_example": "Import the module unconditionally or define a fallback in the except block.",
+  "trap": "Not a bug when the except block defines a fallback or sets a sentinel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "owtf/owtf",
+    "pr_number": 1453,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/owtf/owtf/pull/1453#discussion_r3835359755 at owtf/managers/worker.py:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

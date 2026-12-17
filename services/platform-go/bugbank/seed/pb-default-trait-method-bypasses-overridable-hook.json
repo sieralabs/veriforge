@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-trait-method-bypasses-overridable-hook",
+  "bank": "production",
+  "language": "Rust",
+  "class": "default-trait-method-bypasses-overridable-hook",
+  "category": "api-contract",
+  "trigger": "Refactoring a trait method to call a configurable helper bypasses old hook overrides.",
+  "guard_missing": "Route the default-config path through the existing overridable hook method.",
+  "root_cause": "Calling a configurable helper from a default trait method bypasses downstream overrides of the original hook.",
+  "example": "Changing decode_log to call decode_log_with_config skips decode_log_data overrides.",
+  "fix_example": "Route the default-config path through the existing overridable hook, or deprecate the old hook.",
+  "trap": "Old hook is deprecated and no downstream implementations override it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/core",
+    "pr_number": 1180,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/core/pull/1180#discussion_r3908006322 at crates/sol-types/src/types/event/mod.rs:273.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

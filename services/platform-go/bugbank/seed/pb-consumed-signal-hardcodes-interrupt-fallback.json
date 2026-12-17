@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-consumed-signal-hardcodes-interrupt-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "consumed-signal-hardcodes-interrupt-fallback",
+  "category": "error-handling",
+  "trigger": "A helper consumes an OS signal from a channel and returns a generic error",
+  "guard_missing": "Preserve and return the received signal so the caller forwards it",
+  "root_cause": "A readiness waiter consumes an OS signal and returns a generic error, forcing the caller to hardcode `os.Interrupt`.",
+  "example": "A readiness waiter receives SIGTERM, returns a generic error, and the caller sends SIGINT with exit code 1",
+  "fix_example": "Return the received `os.Signal` alongside the error so the caller forwards it with `128+sig` exit code.",
+  "trap": "Waiter never reads from the signal channel or only SIGINT is ever handled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/thruster",
+    "pr_number": 130,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/thruster/pull/130#discussion_r3330362641 at internal/service.go:122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

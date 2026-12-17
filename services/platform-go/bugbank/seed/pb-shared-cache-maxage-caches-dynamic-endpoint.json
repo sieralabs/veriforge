@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-cache-maxage-caches-dynamic-endpoint",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-cache-maxage-caches-dynamic-endpoint",
+  "category": "api-contract",
+  "trigger": "Browser requests dynamic or mutable-content route served through shared file-sending middleware.",
+  "guard_missing": "Per-route Cache-Control override disabling caching for dynamic or mutable endpoints.",
+  "root_cause": "Shared file-sending middleware applies a seven-day maxAge to dynamic and mutable-content routes.",
+  "example": "Shared sendFile middleware applies seven-day maxAge to random-photo and transcoded-video routes.",
+  "fix_example": "Pass per-route Cache-Control (e.g. no-store or no-cache) to sendFile for dynamic endpoints.",
+  "trap": "Long maxAge is safe for immutable content-addressed or versioned static assets.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bpatrik/pigallery2",
+    "pr_number": 1211,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bpatrik (MIT); verbatim comment not stored. Source: https://github.com/bpatrik/pigallery2/pull/1211#discussion_r4394082997 at src/backend/middlewares/RenderingMWs.ts:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

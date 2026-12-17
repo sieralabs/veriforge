@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-status-flag-set-without-clearing-exclusive",
+  "bank": "production",
+  "language": "Go",
+  "class": "status-flag-set-without-clearing-exclusive",
+  "category": "data-integrity",
+  "trigger": "Setting a secondary outcome flag like Skipped while leaving Passed true",
+  "guard_missing": "Exclusive status flags are not cleared when transitioning to another outcome",
+  "root_cause": "Setting Skipped = true when all assertions skip leaves Passed = true, causing skipped jobs to report as passed.",
+  "example": "Marking result.Skipped = true after all assertions skip leaves result.Passed = true",
+  "fix_example": "Clear the exclusive flag (e.g., result.Passed = false) whenever setting result.Skipped = true.",
+  "trap": "When Skipped and Passed are orthogonal flags designed to be true together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helm-unittest/helm-unittest",
+    "pr_number": 838,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/helm-unittest/helm-unittest/pull/838#discussion_r3141728242 at pkg/unittest/test_job.go:308.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

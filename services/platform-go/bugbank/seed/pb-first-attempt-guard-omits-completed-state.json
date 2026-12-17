@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-attempt-guard-omits-completed-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "first-attempt-guard-omits-completed-state",
+  "category": "data-integrity",
+  "trigger": "A rescan after a successful first pass still has retry count zero",
+  "guard_missing": "Exclude items with prior completed passes from the first-attempt shortcut",
+  "root_cause": "Checking only retry count zero lets a post-completion rescan take the first-attempt shortcut using prior output.",
+  "example": "Checking retries == 0 lets a post-completion rescan skip header checks using prior output",
+  "fix_example": "Exclude items with prior completed extractions from the first-attempt shortcut condition.",
+  "trap": "When retry count is incremented or cleared before any rescan can occur.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Unpackerr/unpackerr",
+    "pr_number": 887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Unpackerr/unpackerr/pull/887#discussion_r4661502423 at pkg/unpackerr/syncgate.go:228.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

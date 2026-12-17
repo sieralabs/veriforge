@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-deadline-ages-while-suppressed",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-deadline-ages-while-suppressed",
+  "category": "concurrency",
+  "trigger": "Retries are paused due to rate-limit budget or disabled state while start timestamp ages.",
+  "guard_missing": "Track active attempt age separately or pause deadline while suppressed.",
+  "root_cause": "Tracking retry deadline from creation ages timeout during budget suppression or disabled periods without attempts.",
+  "example": "First transient failure after a long budget hold immediately expires the retry deadline.",
+  "fix_example": "Track active attempt duration separately or pause the retry deadline while suppressed or disabled.",
+  "trap": "Wall-clock TTL from initial creation is intentionally enforced regardless of suppression.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepcoldy/botmux",
+    "pr_number": 5003,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deepcoldy (MIT); verbatim comment not stored. Source: https://github.com/deepcoldy/botmux/pull/5003#discussion_r4870466370 at src/services/bugfix-bot/watcher.ts:464.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

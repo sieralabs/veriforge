@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-borrowed-ffi-pointer-wrapped-as-owned",
+  "bank": "production",
+  "language": "Rust",
+  "class": "borrowed-ffi-pointer-wrapped-as-owned",
+  "category": "resource-lifecycle",
+  "trigger": "C API returns a borrowed internal pointer wrapped in an owning RAII handle",
+  "guard_missing": "Clone or wrap as a borrowed reference instead of calling destructor on drop",
+  "root_cause": "Wrapping a borrowed FFI pointer in an owned handle with a destructor frees C-owned memory, causing double-free corruption.",
+  "example": "Wrapping a borrowed C pointer in a handle whose Drop frees it causes double-free.",
+  "fix_example": "Return a borrowed wrapper without a destructor or clone an owned copy via the C API.",
+  "trap": "Not a bug when the C function allocates a new owned object for the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "duckdb/duckdb-rs",
+    "pr_number": 657,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mlafeldt (MIT); verbatim comment not stored. Source: https://github.com/duckdb/duckdb-rs/pull/657#discussion_r2707729764 at crates/duckdb/src/vtab/value.rs:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

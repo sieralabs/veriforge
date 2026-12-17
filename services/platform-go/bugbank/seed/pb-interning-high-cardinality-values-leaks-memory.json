@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interning-high-cardinality-values-leaks-memory",
+  "bank": "production",
+  "language": "Rust",
+  "class": "interning-high-cardinality-values-leaks-memory",
+  "category": "resource-lifecycle",
+  "trigger": "Storing unique per-object strings like ETags in an un-evicted string interner table",
+  "guard_missing": "No eviction policy or cardinality bound on the interner side table",
+  "root_cause": "Interning high-cardinality per-object strings like ETags in an un-evicted map leaks memory.",
+  "example": "An object scanner interns every file ETag into a static HashMap, growing memory without bound",
+  "fix_example": "Store high-cardinality fields directly or bound the interner instead of interning unbounded values.",
+  "trap": "Not a bug when the interned domain has small bounded cardinality",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pathwaycom/pathway",
+    "pr_number": 259,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zxqfd555 (NOASSERTION); verbatim comment not stored. Source: https://github.com/pathwaycom/pathway/pull/259#discussion_r3631082045 at src/connectors/metadata/file_like.rs:185.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-autofix-adds-unintended-optional-chaining",
+  "bank": "production",
+  "language": "Go",
+  "class": "autofix-adds-unintended-optional-chaining",
+  "category": "api-contract",
+  "trigger": "Optional-chaining autofix converts non-optional tail property access into optional chaining.",
+  "guard_missing": "Preserve non-optional member accesses in tail when rewriting to optional chaining.",
+  "root_cause": "Allowing plain tails in optional-chaining autofix rewrites non-optional tail accesses, returning undefined instead of throwing.",
+  "example": "Rewriting a && a.b?.[0].c to a?.b?.[0]?.c returns undefined instead of throwing.",
+  "fix_example": "Preserve non-optional tail member accesses when rewriting chain to optional chaining.",
+  "trap": "Tail access was already optional or guarded against undefined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oxc-project/tsgolint",
+    "pr_number": 1554,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/oxc-project/tsgolint/pull/1554#discussion_r4753878038 at internal/rules/prefer_optional_chain/prefer_optional_chain.go:2178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

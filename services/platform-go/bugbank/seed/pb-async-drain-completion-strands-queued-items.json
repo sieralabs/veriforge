@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-drain-completion-strands-queued-items",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-drain-completion-strands-queued-items",
+  "category": "concurrency",
+  "trigger": "Item enqueued after drain sees empty queue but before finally clears active flag.",
+  "guard_missing": "Recheck queue after clearing active flag and restart draining if non-empty.",
+  "root_cause": "Enqueueing an item after drain sees an empty queue but before `finally` clears the flag strands it.",
+  "example": "Producer sees active drain promise and skips scheduling while finishing worker clears it.",
+  "fix_example": "Clear the active flag and recheck the queue in one serialized path, restarting if non-empty.",
+  "trap": "Enqueueing and drain-state transitions are serialized or queue is rechecked on completion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepcoldy/botmux",
+    "pr_number": 5003,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deepcoldy (MIT); verbatim comment not stored. Source: https://github.com/deepcoldy/botmux/pull/5003#discussion_r4870466913 at src/services/bugfix-bot/daemon-handler.ts:153.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-enum-membership-in-data-lookup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unvalidated-enum-membership-in-data-lookup",
+  "category": "api-contract",
+  "trigger": "External string matches a data list entry without belonging to known enum values.",
+  "guard_missing": "Check that the string is in the known enum value set before lookup.",
+  "root_cause": "Matching an external string against a data list without enum validation treats unknown loaders as supported.",
+  "example": "Support check matches data array by string key without validating against the Loader enum.",
+  "fix_example": "Validate `game.packageLoader` against `new Set(Object.values(Loader))` before looking it up in `modloaderPackages`.",
+  "trap": "Not a bug when the data list is statically constrained to valid enum values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ebkr/r2modmanPlus",
+    "pr_number": 2128,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ebkr/r2modmanPlus/pull/2128#discussion_r3110625519 at src/model/game/GameSupportStatus.ts:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

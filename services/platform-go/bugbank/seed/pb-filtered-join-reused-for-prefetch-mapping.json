@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-join-reused-for-prefetch-mapping",
+  "bank": "production",
+  "language": "Python",
+  "class": "filtered-join-reused-for-prefetch-mapping",
+  "category": "data-integrity",
+  "trigger": "Prefetch query skips joining through-table because it already appears in table map.",
+  "guard_missing": "Distinct join alias for prefetch mapping instead of reusing a filtered join.",
+  "root_cause": "Skipping the prefetch join when already joined reuses filter constraints and mislabels shared children.",
+  "example": "Skipping a prefetch join reuses existing filter constraints and mislabels shared child rows.",
+  "fix_example": "Use a distinct join alias for prefetch mapping instead of reusing an existing filtered join.",
+  "trap": "Not a bug when the existing join has no filter constraints affecting prefetch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "allegro/ralph",
+    "pr_number": 3976,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/allegro/ralph/pull/3976#discussion_r4599570885 at src/ralph/lib/polymorphic/models.py:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

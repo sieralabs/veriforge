@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-done-branch-returns-nil-pointer",
+  "bank": "production",
+  "language": "Go",
+  "class": "select-done-branch-returns-nil-pointer",
+  "category": "concurrency",
+  "trigger": "Select statement's cancellation branch completes without assigning the pointer return variable.",
+  "guard_missing": "Return a non-nil default struct pointer when the cancellation branch is taken.",
+  "root_cause": "Selecting the done cancellation branch leaves the pointer return variable nil instead of non-nil.",
+  "example": "Go function selects on result or done channel and returns nil when done fires.",
+  "fix_example": "Return a non-nil default struct pointer when the cancellation branch is selected.",
+  "trap": "Callers handle nil pointer returns or the contract permits nil on cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "etcd-io/raft",
+    "pr_number": 432,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/etcd-io/raft/pull/432#discussion_r3280349437 at node.go:573.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

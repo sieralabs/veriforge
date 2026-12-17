@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-suffix-append-exceeds-max-length",
+  "bank": "production",
+  "language": "Rust",
+  "class": "suffix-append-exceeds-max-length",
+  "category": "api-contract",
+  "trigger": "Collision resolution appends a numeric suffix to a maximum-length identifier",
+  "guard_missing": "Truncate the base identifier to reserve room for the suffix within the length limit",
+  "root_cause": "Appending a collision suffix to a max-length name exceeds the 63-character limit, failing validation.",
+  "example": "Appending -1 to a 63-character name produces 65 characters and fails downstream validation",
+  "fix_example": "Truncate the base name to leave room for the suffix and trim trailing hyphens.",
+  "trap": "When downstream consumers do not enforce a strict maximum length on identifiers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rayfish/rayfish",
+    "pr_number": 235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ifdario (MPL-2.0); verbatim comment not stored. Source: https://github.com/rayfish/rayfish/pull/235#discussion_r4240092048 at src/daemon/network_registry.rs:847.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

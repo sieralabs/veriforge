@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-write-lock-on-cond-broadcast-delays-cancel",
+  "bank": "production",
+  "language": "Go",
+  "class": "write-lock-on-cond-broadcast-delays-cancel",
+  "category": "concurrency",
+  "trigger": "Cancellation callback acquires a write lock to broadcast on a condition variable.",
+  "guard_missing": "Broadcast without the exclusive write lock when waiters use RLocker.",
+  "root_cause": "Cancellation callback acquires exclusive write lock before broadcasting, blocking behind active readers and delaying wakeup.",
+  "example": "context.AfterFunc calls rwmu.Lock() before cond.Broadcast(), blocking behind active readers.",
+  "fix_example": "Broadcast on the condition variable without acquiring the exclusive write lock, or use the reader lock.",
+  "trap": "Shared state protected by the write lock must be mutated before broadcasting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kerberos-io/agent",
+    "pr_number": 325,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kerberos-io/agent/pull/325#discussion_r3941596174 at machinery/src/packets/queue.go:217.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-noop-transform-return-drops-sourcemap",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "noop-transform-return-drops-sourcemap",
+  "category": "api-contract",
+  "trigger": "A transformer hook returns an object with code but no map when no changes occurred",
+  "guard_missing": "Return undefined on no-op transforms instead of an object without a source map",
+  "root_cause": "Returning an object with code but no map on a no-op transform causes Rollup to discard source maps.",
+  "example": "Returning { code: original } without map makes Rollup discard existing source mappings and warn",
+  "fix_example": "Return undefined when no transformation occurred instead of returning { code: original } without a map.",
+  "trap": "The bundler treats a missing map property as an identity pass-through.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unocss/unocss",
+    "pr_number": 4629,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hannoeru (NOASSERTION); verbatim comment not stored. Source: https://github.com/unocss/unocss/pull/4629#discussion_r4339770920 at virtual-shared/integration/src/transformers.ts:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

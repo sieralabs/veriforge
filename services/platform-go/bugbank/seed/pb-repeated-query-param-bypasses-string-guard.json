@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-repeated-query-param-bypasses-string-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "repeated-query-param-bypasses-string-guard",
+  "category": "security",
+  "trigger": "Security guard reads a query parameter with a helper returning undefined for arrays.",
+  "guard_missing": "Reject or handle repeated query parameters that yield an array.",
+  "root_cause": "Query helper returns undefined for repeated-parameter arrays, causing the string-based guard to skip validation.",
+  "example": "?param=a&param=a makes Express produce an array; getQuery returns undefined, skipping validation.",
+  "fix_example": "Inspect all raw query parameter values or reject duplicate keys before checking the guard.",
+  "trap": "Framework normalizes repeated parameters to a single string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/Azurite",
+    "pr_number": 2895,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/Azurite/pull/2895#discussion_r4770738204 at src/blob/utils/utils.ts:550.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

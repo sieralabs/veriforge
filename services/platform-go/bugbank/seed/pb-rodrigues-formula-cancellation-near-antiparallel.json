@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rodrigues-formula-cancellation-near-antiparallel",
+  "bank": "production",
+  "language": "Python",
+  "class": "rodrigues-formula-cancellation-near-antiparallel",
+  "category": "data-integrity",
+  "trigger": "Rodrigues rotation formula divides by 1 plus dot product in float32 near anti-parallel vectors",
+  "guard_missing": "Switching to a cancellation-free rotation formulation when 1 plus c is small",
+  "root_cause": "Rodrigues formula divides by one plus dot product in float32, losing precision near anti-parallel vectors.",
+  "example": "Float32 vectors tilted 0.0015 radians from anti-parallel lose precision in 1+c, scaling geometry",
+  "fix_example": "Switch to a cancellation-free rotation formulation such as a pi-flip when one plus dot is small.",
+  "trap": "Not a bug when inputs are guaranteed to stay far from anti-parallel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nv-tlabs/3dgrut",
+    "pr_number": 281,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by moennen (Apache-2.0); verbatim comment not stored. Source: https://github.com/nv-tlabs/3dgrut/pull/281#discussion_r4891110648 at threedgrut/export/transforms.py:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

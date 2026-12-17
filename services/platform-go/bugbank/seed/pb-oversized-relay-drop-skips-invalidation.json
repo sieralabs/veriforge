@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-oversized-relay-drop-skips-invalidation",
+  "bank": "production",
+  "language": "Go",
+  "class": "oversized-relay-drop-skips-invalidation",
+  "category": "data-integrity",
+  "trigger": "Valid write produces a serialized event exceeding cross-node relay frame size limit.",
+  "guard_missing": "Fall back to a compact invalidation payload instead of dropping oversized events.",
+  "root_cause": "Relay drops valid events exceeding frame size limit without sending an invalidation signal to peer replicas.",
+  "example": "Redis relay drops frames over 64 KiB, leaving remote replicas without any cache-refresh signal.",
+  "fix_example": "Send a compact invalidation or refetch payload when an event exceeds the relay frame size limit.",
+  "trap": "Dropped events are ephemeral telemetry or peer replicas maintain no cached state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multica-ai/multica",
+    "pr_number": 12583,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ADanMan (NOASSERTION); verbatim comment not stored. Source: https://github.com/multica-ai/multica/pull/12583#discussion_r4920851665 at server/internal/realtime/frame_guard.go:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

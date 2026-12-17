@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interrupted-flag-misclassifies-failure-as-cancelled",
+  "bank": "production",
+  "language": "Python",
+  "class": "interrupted-flag-misclassifies-failure-as-cancelled",
+  "category": "error-handling",
+  "trigger": "Code maps interrupted, non-timeout results to cancelled without checking exception type",
+  "guard_missing": "Verify exception type is cancellation before classifying interrupted as cancelled",
+  "root_cause": "Unconditionally mapping interrupted, non-timeout results to cancelled misclassifies crashes and startup failures",
+  "example": "Worker crash sets interrupted=True, recording status as cancelled instead of failed",
+  "fix_example": "Classify interrupted, non-timeout as cancelled only when exception is absent or InterruptedError",
+  "trap": "Interrupted is set exclusively by explicit cancellation paths",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RLinf/RPent",
+    "pr_number": 478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by QuanluZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/RLinf/RPent/pull/478#discussion_r4962382553 at rpent/tools/toolkit.py:553.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

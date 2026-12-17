@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reverseproxy-rewrite-leaves-director-nonnil",
+  "bank": "production",
+  "language": "Go",
+  "class": "reverseproxy-rewrite-leaves-director-nonnil",
+  "category": "api-contract",
+  "trigger": "Assigning Rewrite on NewSingleHostReverseProxy leaves Director non-nil, causing 502",
+  "guard_missing": "Clear inherited Director to nil or construct ReverseProxy directly with Rewrite",
+  "root_cause": "Assigning Rewrite on a NewSingleHostReverseProxy leaves Director non-nil, causing ServeHTTP to reject requests with 502.",
+  "example": "Setting reverseProxy.Rewrite after NewSingleHostReverseProxy fails ServeHTTP with both hooks set",
+  "fix_example": "Set reverseProxy.Director = nil before assigning reverseProxy.Rewrite.",
+  "trap": "ReverseProxy is constructed as a struct literal without NewSingleHostReverseProxy",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openGemini/openGemini",
+    "pr_number": 998,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openGemini/openGemini/pull/998#discussion_r4463788922 at lib/proxy/proxy.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

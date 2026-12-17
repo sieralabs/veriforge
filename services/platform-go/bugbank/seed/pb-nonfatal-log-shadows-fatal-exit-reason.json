@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonfatal-log-shadows-fatal-exit-reason",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonfatal-log-shadows-fatal-exit-reason",
+  "category": "error-handling",
+  "trigger": "Exit-reason classifier scans nonfatal debug log lines before final crash output.",
+  "guard_missing": "Classify crash sink first and exclude debug-level lines from fallback matching.",
+  "root_cause": "Scanning nonfatal debug log lines before final crash output lets earlier warnings shadow fatal exit reason.",
+  "example": "Startup failure classifier matches earlier debug warning, hiding actual 503 exit.",
+  "fix_example": "Classify final crash sink first and exclude debug-level lines from fallback matching.",
+  "trap": "Debug lines are already filtered out or only fatal crash records are scanned.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multica-ai/multica",
+    "pr_number": 10301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ADanMan (NOASSERTION); verbatim comment not stored. Source: https://github.com/multica-ai/multica/pull/10301#discussion_r4919798517 at server/cmd/multica/cmd_daemon.go:805.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-iterator-check-misses-async-iterable",
+  "bank": "production",
+  "language": "Python",
+  "class": "async-iterator-check-misses-async-iterable",
+  "category": "api-contract",
+  "trigger": "An AsyncIterable whose __aiter__ returns a separate iterator hits a sync-boundary guard.",
+  "guard_missing": "Checking for AsyncIterable (or __aiter__) in addition to AsyncIterator.",
+  "root_cause": "Checking only AsyncIterator lets an AsyncIterable with __aiter__ slip past the sync guard.",
+  "example": "isinstance(x, AsyncIterator) lets an AsyncIterable class slip past the sync wrapper.",
+  "fix_example": "if isinstance(obj, (AsyncIterator, AsyncIterable)): raise UnsupportedError()",
+  "trap": "Not a bug when API intentionally only rejects already-started AsyncIterator instances.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentic-os-org/ANOLISA",
+    "pr_number": 12194,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ikunkun-sys (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentic-os-org/ANOLISA/pull/12194#discussion_r4942030033 at src/aw/sdk/python/src/aw_sdk/session_carrier.py:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

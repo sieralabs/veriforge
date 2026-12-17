@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-searchparams-get-accepts-duplicate-auth-param",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "searchparams-get-accepts-duplicate-auth-param",
+  "category": "security",
+  "trigger": "URLSearchParams.get for auth params silently picks first value when duplicated",
+  "guard_missing": "Check getAll length and reject duplicate security or auth query params",
+  "root_cause": "URLSearchParams.get returns first duplicate key, letting duplicate auth params pass instead of failing",
+  "example": "Request with sig=valid&sig=invalid passes authentication instead of being rejected",
+  "fix_example": "Check getAll(key).length and reject requests when security or auth params appear repeatedly",
+  "trap": "Duplicate query params intentionally use first-wins semantics for non-security fields",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/Azurite",
+    "pr_number": 2929,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/Azurite/pull/2929#discussion_r4866163973 at src/blob/handlers/BlobBatchSubRequest.ts:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-file-read-oom",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-file-read-oom",
+  "category": "resource-lifecycle",
+  "trigger": "Reading and parsing an arbitrarily large or corrupted file into memory without size bounds",
+  "guard_missing": "Enforce a maximum file size before reading and parsing",
+  "root_cause": "Reading and parsing an unbounded or corrupted shadow config file into memory can crash the process with OOM.",
+  "example": "A shadow config reader loads and parses a multi-hundred-megabyte corrupted file, crashing the process with OOM",
+  "fix_example": "Check `stat.size` against a maximum bound before reading, or stream with a bounded reader.",
+  "trap": "The file size is strictly bounded by an earlier check or streamed in fixed chunks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caprover/caprover",
+    "pr_number": 2576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by githubsaturn (NOASSERTION); verbatim comment not stored. Source: https://github.com/caprover/caprover/pull/2576#discussion_r4779044244 at src/datastore/JsonFileStore.ts:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

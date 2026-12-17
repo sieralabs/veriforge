@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-query-stripped-before-module-dedup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "query-stripped-before-module-dedup",
+  "category": "api-contract",
+  "trigger": "Module resolution strips query parameters before matching, colliding distinct query variants.",
+  "guard_missing": "Preserve query-specific module identity when deduplicating or caching resolved module IDs.",
+  "root_cause": "Stripping query parameters before matching causes distinct query variants to collide during deduplication.",
+  "example": "Stripping ?inline makes normal and inline virtual CSS imports share one module.",
+  "fix_example": "Key module deduplication by full module ID including query string.",
+  "trap": "Query parameters have no effect on module output or export format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unocss/unocss",
+    "pr_number": 5362,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hannoeru (NOASSERTION); verbatim comment not stored. Source: https://github.com/unocss/unocss/pull/5362#discussion_r4339765289 at virtual-shared/integration/src/layers.ts:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

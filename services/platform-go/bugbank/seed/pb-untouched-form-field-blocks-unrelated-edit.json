@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untouched-form-field-blocks-unrelated-edit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "untouched-form-field-blocks-unrelated-edit",
+  "category": "ui-state",
+  "trigger": "Submitting a form validates pre-populated untouched fields against stricter new rules.",
+  "guard_missing": "Validate only dirty fields or normalize legacy values when loading the form.",
+  "root_cause": "Validating untouched form fields against stricter delimiter rules blocks unrelated edits on existing records.",
+  "example": "Updating price fails because an untouched pre-populated options list violates new delimiter rules.",
+  "fix_example": "Validate only dirty fields on submit, or normalize legacy values when loading the form.",
+  "trap": "All form fields are intentionally re-validated on save to enforce schema migration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "astaxie/TokenHub",
+    "pr_number": 452,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by astaxie (Apache-2.0); verbatim comment not stored. Source: https://github.com/astaxie/TokenHub/pull/452#discussion_r4924978052 at frontend/features/admin/resources/payloads.tsx:309.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

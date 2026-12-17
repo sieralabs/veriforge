@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-map-access-deserializer-breaks-newtype-option",
+  "bank": "production",
+  "language": "Rust",
+  "class": "map-access-deserializer-breaks-newtype-option",
+  "category": "api-contract",
+  "trigger": "Passing generic T to MapAccessDeserializer routes newtype and Option to visit_map.",
+  "guard_missing": "Flattening adapter delegating newtype and Option deserialization properly.",
+  "root_cause": "MapAccessDeserializer dispatches newtype and Option deserialization to visit_map, failing on both.",
+  "example": "Replacing serde(flatten) with MapAccessDeserializer breaks Log<Wrapped> newtypes and Log<Option<T>>.",
+  "fix_example": "Use a flattening deserializer adapter that delegates newtype and Option methods instead of MapAccessDeserializer.",
+  "trap": "Safe when T is constrained to structs implementing visit_map.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/core",
+    "pr_number": 1228,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/core/pull/1228#discussion_r4379401156 at crates/primitives/src/log/serde.rs:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

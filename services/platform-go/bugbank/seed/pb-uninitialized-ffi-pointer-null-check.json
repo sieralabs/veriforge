@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uninitialized-ffi-pointer-null-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "uninitialized-ffi-pointer-null-check",
+  "category": "resource-lifecycle",
+  "trigger": "Rust FFI destructor checks is_null() on an uninitialized pointer field in C-allocated memory",
+  "guard_missing": "Zero-initialization of C-allocated struct fields before passing across FFI boundary",
+  "root_cause": "FFI destructor checks is_null() on an uninitialized C-allocated pointer, freeing garbage memory.",
+  "example": "A C-allocated bind struct leaves a pointer uninitialized, so is_null() returns false and frees garbage",
+  "fix_example": "Zero-initialize C-allocated structs before passing them across the FFI boundary.",
+  "trap": "When the C allocator explicitly zero-initializes the struct before passing it to Rust.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "duckdb/duckdb-rs",
+    "pr_number": 381,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 0xcaff (MIT); verbatim comment not stored. Source: https://github.com/duckdb/duckdb-rs/pull/381#discussion_r1761112522 at crates/duckdb/examples/hello-ext-capi/main.rs:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

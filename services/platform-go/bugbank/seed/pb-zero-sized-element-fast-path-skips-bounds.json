@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-sized-element-fast-path-skips-bounds",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-sized-element-fast-path-skips-bounds",
+  "category": "security",
+  "trigger": "Early return for zero-sized elements runs before strict-mode and limit checks.",
+  "guard_missing": "Enforce element count limits and strict-mode checks before zero-sized early return.",
+  "root_cause": "Strict-head and memory-limit checks run after zero-sized element early return, allowing unbounded allocation.",
+  "example": "Decoding uint256[0][] returns early on MINIMUM_WORDS == 0, allowing unbounded element counts.",
+  "fix_example": "Enforce element count limits and strict-mode checks before zero-sized element early return.",
+  "trap": "Zero-sized element arrays are rejected earlier at schema or type-check time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/core",
+    "pr_number": 1180,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/core/pull/1180#discussion_r3908006291 at crates/sol-types/src/abi/token.rs:457.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

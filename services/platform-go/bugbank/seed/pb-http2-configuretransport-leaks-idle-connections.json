@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http2-configuretransport-leaks-idle-connections",
+  "bank": "production",
+  "language": "Go",
+  "class": "http2-configuretransport-leaks-idle-connections",
+  "category": "resource-lifecycle",
+  "trigger": "Code closes idle connections on client using http2.ConfigureTransport",
+  "guard_missing": "Private *http2.Transport is not retained for CloseIdleConnections",
+  "root_cause": "ConfigureTransport hides *http2.Transport, so client CloseIdleConnections leaks HTTP/2 pools",
+  "example": "client.CloseIdleConnections leaves x/net HTTP/2 pooled connections open",
+  "fix_example": "h2, _ := http2.ConfigureTransports(tr); h2.CloseIdleConnections()",
+  "trap": "Using ConfigureTransports and calling CloseIdleConnections on returned transport",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uniqush/uniqush-push",
+    "pr_number": 285,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/uniqush/uniqush-push/pull/285#discussion_r3916151116 at srv/apns/http_api/processor.go:157.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

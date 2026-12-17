@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schedule-window-ignores-configured-timezone",
+  "bank": "production",
+  "language": "Go",
+  "class": "schedule-window-ignores-configured-timezone",
+  "category": "api-contract",
+  "trigger": "Cron schedule specifies a timezone, but active window check uses process local time.",
+  "guard_missing": "Convert current time to the schedule timezone before evaluating the active window.",
+  "root_cause": "Evaluating a yearly window with `time.Now()` uses process local time instead of the cron's configured timezone.",
+  "example": "Yearly active-window gate calls time.Now() in local timezone instead of cron CRON_TZ.",
+  "fix_example": "Convert `time.Now()` to the schedule's configured timezone before calling `InWindow`.",
+  "trap": "Not a bug when schedules have no timezone or always run in local time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "edgexfoundry/edgex-go",
+    "pr_number": 5450,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/edgexfoundry/edgex-go/pull/5450#discussion_r3518849364 at internal/support/scheduler/infrastructure/manager.go:286.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

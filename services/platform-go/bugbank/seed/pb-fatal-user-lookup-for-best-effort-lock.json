@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fatal-user-lookup-for-best-effort-lock",
+  "bank": "production",
+  "language": "Go",
+  "class": "fatal-user-lookup-for-best-effort-lock",
+  "category": "error-handling",
+  "trigger": "Best-effort lockfile creation aborts when OS user lookup fails in minimal containers.",
+  "guard_missing": "Fallback to a safe lock path instead of returning an error on lookup failure.",
+  "root_cause": "user.Current() fails in minimal containers or static builds, aborting best-effort lockfile creation.",
+  "example": "user.Current() for a lockfile path fails install in CGO_ENABLED=0 or minimal containers.",
+  "fix_example": "currentUser, err := user.Current(); uid := \"default\"; if err == nil { uid = currentUser.Uid }",
+  "trap": "User identity is required for security or ownership enforcement rather than best-effort locking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "warrensbox/terraform-switcher",
+    "pr_number": 777,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/warrensbox/terraform-switcher/pull/777#discussion_r3368235325 at lib/install.go:130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

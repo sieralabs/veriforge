@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-buffered-message-checked-against-read-epoch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "buffered-message-checked-against-read-epoch",
+  "category": "concurrency",
+  "trigger": "Buffered control message gets post-pairing epoch when read from demux",
+  "guard_missing": "Tag messages with sender epoch or drain streams before re-pairing",
+  "root_cause": "Reading epoch at demux time lets old unpair notices drop new pairings",
+  "example": "Capturing pairing counter at demux read lets old unpair drop new pairing",
+  "fix_example": "Carry sender generation in notices and reject ones not matching stored generation",
+  "trap": "Transport stream is closed and drained before re-pairing begins",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rayfish/rayfish",
+    "pr_number": 239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ifdario (MPL-2.0); verbatim comment not stored. Source: https://github.com/rayfish/rayfish/pull/239#discussion_r4302169437 at src/daemon/mesh_connection.rs:261.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

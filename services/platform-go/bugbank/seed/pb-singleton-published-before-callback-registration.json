@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-singleton-published-before-callback-registration",
+  "bank": "production",
+  "language": "Rust",
+  "class": "singleton-published-before-callback-registration",
+  "category": "concurrency",
+  "trigger": "Concurrent callers read published OnceLock before dependent callback registration.",
+  "guard_missing": "Lock serializing singleton publication with dependent callback registration.",
+  "root_cause": "Publishing OnceLock before registering callback lets concurrent callers observe unconfigured state.",
+  "example": "Setting global OnceLock before calling callback setter lets concurrent callers run unconfigured.",
+  "fix_example": "Serialize singleton publication and callback registration under a lock so callers wait for setup.",
+  "trap": "Safe when callback is already registered or no concurrent reads occur.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algesten/str0m",
+    "pr_number": 1170,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by algesten (MIT); verbatim comment not stored. Source: https://github.com/algesten/str0m/pull/1170#discussion_r4730778389 at src/sctp/random.rs:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

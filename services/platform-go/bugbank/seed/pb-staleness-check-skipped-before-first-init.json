@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-staleness-check-skipped-before-first-init",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "staleness-check-skipped-before-first-init",
+  "category": "data-integrity",
+  "trigger": "A config file is modified after initial load before first lazy initialization.",
+  "guard_missing": "The mtime staleness check only runs when the instance already exists.",
+  "root_cause": "Staleness check only runs in the already-initialized branch, so first initialization uses stale config.",
+  "example": "First stylesheet build initializes generator from stale config because mtime is only checked later.",
+  "fix_example": "Check config mtime and reload before creating the instance on first initialization.",
+  "trap": "Config is loaded and the instance is initialized atomically together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unocss/unocss",
+    "pr_number": 5451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/unocss/unocss/pull/5451#discussion_r4513332729 at packages-integrations/postcss/src/esm.ts:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

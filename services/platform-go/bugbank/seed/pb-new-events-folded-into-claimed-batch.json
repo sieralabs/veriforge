@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-events-folded-into-claimed-batch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "new-events-folded-into-claimed-batch",
+  "category": "data-integrity",
+  "trigger": "New events are merged into an already-claimed batch that retries with the same ID",
+  "guard_missing": "Freeze the claimed payload and accumulate new events in a separate window",
+  "root_cause": "Folding new events into an already-claimed batch reusing the same idempotency key drops new events on duplicate retry responses.",
+  "example": "Retry returns duplicate for the original ID and clears newly folded events undelivered",
+  "fix_example": "Freeze the claimed payload and buffer new events in a separate next window.",
+  "trap": "Each retry generates a new idempotency key covering the updated payload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepcoldy/botmux",
+    "pr_number": 5003,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deepcoldy (MIT); verbatim comment not stored. Source: https://github.com/deepcoldy/botmux/pull/5003#discussion_r4870465771 at src/services/bugfix-bot/watcher.ts:384.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

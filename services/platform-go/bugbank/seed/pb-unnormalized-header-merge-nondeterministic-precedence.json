@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-header-merge-nondeterministic-precedence",
+  "bank": "production",
+  "language": "Go",
+  "class": "unnormalized-header-merge-nondeterministic-precedence",
+  "category": "api-contract",
+  "trigger": "Merging HTTP headers into a plain map without canonicalizing keys preserves duplicate casings.",
+  "guard_missing": "Canonicalize header names with http.CanonicalHeaderKey during the merge.",
+  "root_cause": "Merging HTTP headers without canonicalizing keys keeps duplicate casings, causing random map iteration to overwrite.",
+  "example": "Merging X-Secret and x-secret keeps both keys; iteration applies Header.Set in random order.",
+  "fix_example": "Canonicalize header keys with `http.CanonicalHeaderKey(name)` before inserting into the merged map.",
+  "trap": "All header maps are already canonicalized before the merge.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "astaxie/TokenHub",
+    "pr_number": 427,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by astaxie (Apache-2.0); verbatim comment not stored. Source: https://github.com/astaxie/TokenHub/pull/427#discussion_r4578014563 at backend/internal/server/provider_allowance_query.go:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-invalid-draft-skips-state-reset",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "invalid-draft-skips-state-reset",
+  "category": "ui-state",
+  "trigger": "Key changes while draft input is unparseable, making the parsed-object guard false",
+  "guard_missing": "Reset bound child state unconditionally on key change even when draft is invalid",
+  "root_cause": "Gating state reset on a valid parsed declaration skips clearing child state when a path changes during an invalid draft.",
+  "example": "Invalid draft skips reset on path change, so fixing it resurrects stale state",
+  "fix_example": "Reset bound child state whenever the path changes regardless of whether the current draft parses.",
+  "trap": "Child state is derived purely from the valid parsed object.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepcoldy/botmux",
+    "pr_number": 4008,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deepcoldy (MIT); verbatim comment not stored. Source: https://github.com/deepcoldy/botmux/pull/4008#discussion_r4733501519 at src/dashboard/web/bytedcli-command-rule-editor.tsx:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

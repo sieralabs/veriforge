@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-local-filesystem-base-url",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-local-filesystem-base-url",
+  "category": "api-contract",
+  "trigger": "Development asset loader uses a hardcoded Windows-specific local filesystem path.",
+  "guard_missing": "Use environment configuration or bundler-native relative imports instead of hardcoded paths.",
+  "root_cause": "Hardcoding a machine-specific absolute filesystem path as dev baseUrl breaks builds on other OSes or checkouts.",
+  "example": "Using '/@fs/e:/project/' as dev baseUrl fails on other OSes and checkout locations.",
+  "fix_example": "Derive dev baseUrl from Vite glob imports or a configurable environment variable.",
+  "trap": "Path is dynamically derived from environment variables or build config.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "donnemartin/system-design-primer",
+    "pr_number": 1361,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/donnemartin/system-design-primer/pull/1361#discussion_r3724568731 at web-app/src/App.jsx:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

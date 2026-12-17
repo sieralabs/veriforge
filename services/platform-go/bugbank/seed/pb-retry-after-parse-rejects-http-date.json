@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-after-parse-rejects-http-date",
+  "bank": "production",
+  "language": "Python",
+  "class": "retry-after-parse-rejects-http-date",
+  "category": "api-contract",
+  "trigger": "Retry-After header is parsed only with float() or int(), crashing on HTTP-date values",
+  "guard_missing": "Parse both numeric seconds and HTTP-date formats with a fallback for unparseable values",
+  "root_cause": "Parsing Retry-After only with float() raises ValueError when a 429 response returns an HTTP-date string.",
+  "example": "A 429 response with an RFC HTTP-date Retry-After raises ValueError instead of backing off",
+  "fix_example": "Parse numeric seconds first, then fall back to HTTP-date parsing and a default delay on invalid values.",
+  "trap": "When the upstream API is guaranteed to only emit integer Retry-After delays",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "airbytehq/airbyte",
+    "pr_number": 94526,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/airbytehq/airbyte/pull/94526#discussion_r4966652088 at airbyte-integrations/connectors/source-commcare/source_commcare/source.py:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
