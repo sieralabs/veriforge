@@ -1,4 +1,7 @@
+/// <reference types="node" />
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+const landingCss = readFileSync(new URL('./styles/landing.css', import.meta.url), 'utf-8')
 import {
   ARCHITECTURE_TABS,
   buildDemoReviewRequest,
@@ -853,8 +856,18 @@ class StubElement extends StubNode {
     }
   }
 
+  submit(): void {
+    const event = { preventDefault: () => {} }
+    for (const l of [...this.listeners]) {
+      if (l.type === 'submit') l.handler(event)
+    }
+  }
+
   focus(): void {
     this.focused = true
+    if (typeof document !== 'undefined') {
+      ;(document as unknown as { activeElement: unknown }).activeElement = this
+    }
   }
 }
 
@@ -877,6 +890,7 @@ function withLandingDom<T>(fn: (root: StubElement) => T): T {
   const root = new StubElement('div')
   const stubDocument = {
     title: '',
+    activeElement: null as unknown,
     createElement: (tag: string) => new StubElement(tag),
     createElementNS: (_ns: string, tag: string) => new StubElement(tag),
     createTextNode: (text: string) => new StubNode(text),
@@ -1057,5 +1071,82 @@ describe('commercial landing showcase, proof metrics, pillars, and architecture 
 
       cleanup()
     })
+  })
+
+  it('strips trailing slashes on /docs/<slug>/ subpaths while rejecting empty /docs//', () => {
+    expect(routeForPath('/docs/api-reference/')).toEqual({ page: 'docs', sectionId: 'api-reference' })
+    expect(routeForPath('/docs/quickstart/')).toEqual({ page: 'docs', sectionId: 'getting-started' })
+    expect(routeForPath('/docs//')).toEqual({ page: 'landing', notFound: true, pathname: '/docs//' })
+  })
+
+  it('guards stale cleanup so calling an older unmount never aborts a newer mount controller', () => {
+    withLandingDom((root) => {
+      const cleanupA = mountLandingPage(
+        root as unknown as HTMLElement,
+        { page: 'landing', notFound: false, pathname: '/' },
+      )
+      const cleanupB = mountLandingPage(
+        root as unknown as HTMLElement,
+        { page: 'landing', notFound: false, pathname: '/' },
+      )
+
+      // Calling stale cleanupA must NOT break mount B's tab listeners
+      cleanupA()
+
+      const showcaseTabs = findStubElements(
+        root,
+        (el) => el.getAttribute('role') === 'tab' && el.id.startsWith('vf-showcase-tab-'),
+      )
+      const showcasePanel = findStubElements(root, (el) => el.id === 'vf-showcase-panel')[0]!
+      expect(showcaseTabs).toHaveLength(5)
+      showcaseTabs[2]!.click()
+      expect(showcasePanel.dataset.activeTab).toBe('secure')
+
+      cleanupB()
+    })
+  })
+
+  it('moves focus from the submit button to the live output region before disabling the button', () => {
+    const origFetch = globalThis.fetch
+    globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
+    try {
+      withLandingDom((root) => {
+        const cleanup = mountLandingPage(
+          root as unknown as HTMLElement,
+          { page: 'landing', notFound: false, pathname: '/' },
+        )
+
+        const demoSection = findStubElements(root, (el) => el.id === 'demo')[0]!
+        const form = findStubElements(demoSection, (el) => el.tagName === 'FORM')[0]!
+        const submitBtn = findStubElements(
+          demoSection,
+          (el) => el.tagName === 'BUTTON' && el.type === 'submit',
+        )[0]!
+        const output = findStubElements(
+          demoSection,
+          (el) => el.className.includes('vf-landing-demo-output'),
+        )[0]!
+
+        submitBtn.focus()
+        expect((document as unknown as { activeElement: unknown }).activeElement).toBe(submitBtn)
+
+        form.submit()
+        expect(submitBtn.disabled).toBe(true)
+        expect(output.focused).toBe(true)
+        expect((document as unknown as { activeElement: unknown }).activeElement).toBe(output)
+
+        cleanup()
+      })
+    } finally {
+      globalThis.fetch = origFetch
+    }
+  })
+
+  it('uses real focus-visible outlines (never outline: none) and explicit [hidden] rules in landing.css', () => {
+    expect(landingCss).not.toContain('outline: none')
+    expect(landingCss).toContain('.vf-arch-tab.is-active:focus-visible')
+    expect(landingCss).toContain('outline: 2px solid')
+    expect(landingCss).toContain('.vf-landing-root .vf-landing-btn[hidden]')
+    expect(landingCss).toContain('.vf-showcase-panel[hidden]')
   })
 })

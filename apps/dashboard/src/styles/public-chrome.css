@@ -414,3 +414,32 @@
     gap: 28px;
   }
 }
+
+/* Real keyboard focus outlines (never suppressed by active box-shadow styles) */
+.vf-announcement-link:focus-visible,
+.vf-announcement-dismiss:focus-visible,
+.vf-landing-nav a:focus-visible,
+.vf-landing-nav a.is-active:focus-visible,
+.vf-landing-nav-github:focus-visible,
+.vf-landing-nav-cta:focus-visible,
+.vf-landing-mobile-menu a:focus-visible,
+.vf-footer-status-pill:focus-visible,
+.vf-site-footer-link:focus-visible {
+  outline: 2px solid var(--accent-primary, var(--accent));
+  outline-offset: 2px;
+}
+
+/* Ensure HTML [hidden] always wins over author display rules */
+.vf-announcement-bar[hidden],
+.vf-announcement-inner[hidden],
+.vf-announcement-link[hidden],
+.vf-announcement-dismiss[hidden],
+.vf-landing-nav-github[hidden],
+.vf-landing-nav-cta[hidden],
+.vf-landing-menu-btn[hidden],
+.vf-landing-mobile-menu[hidden],
+.vf-landing-mobile-menu.is-open[hidden],
+.vf-footer-status-pill[hidden],
+.vf-site-footer [hidden] {
+  display: none;
+}

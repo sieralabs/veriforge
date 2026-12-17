@@ -437,9 +437,17 @@
 }
 
 .vf-showcase-tab:focus-visible,
-.vf-arch-tab:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+.vf-showcase-tab.is-active:focus-visible,
+.vf-arch-tab:focus-visible,
+.vf-arch-tab.is-active:focus-visible,
+.vf-showcase-panel:focus-visible,
+.vf-arch-panel:focus-visible,
+.vf-landing-demo-output:focus-visible,
+.vf-landing-root .vf-landing-btn:focus-visible,
+.vf-landing-root .vf-landing-copy-btn:focus-visible,
+.vf-landing-inline-link:focus-visible {
+  outline: 2px solid var(--accent-primary, var(--accent));
+  outline-offset: 2px;
 }
 
 .vf-showcase-tab-top {
@@ -1395,9 +1403,13 @@
 }
 
 .vf-landing-textarea:focus {
-  outline: none;
   border-color: var(--accent-border);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.vf-landing-textarea:focus-visible {
+  outline: 2px solid var(--accent-primary, var(--accent));
+  outline-offset: 2px;
 }
 
 .vf-landing-demo-controls {
@@ -2013,4 +2025,20 @@
   .vf-arch-panel > * {
     animation: none;
   }
+}
+
+/* Ensure HTML [hidden] always wins over author display rules */
+.vf-landing-root [hidden],
+.vf-landing-root .vf-landing-btn[hidden],
+.vf-landing-root .vf-landing-copy-btn[hidden],
+.vf-landing-nav-cta[hidden],
+.vf-landing-mobile-menu[hidden],
+.vf-landing-notfound[hidden],
+.vf-showcase-tab[hidden],
+.vf-showcase-panel[hidden],
+.vf-arch-tab[hidden],
+.vf-arch-panel[hidden],
+.vf-landing-demo-output[hidden],
+.vf-landing-callout[hidden] {
+  display: none;
 }

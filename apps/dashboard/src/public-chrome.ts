@@ -268,6 +268,7 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
       'click',
       () => {
         dismissAnnouncement()
+        brand.focus()
         announcement.remove()
       },
       { signal: options.signal },
@@ -306,6 +307,7 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
   const mobileMenu = el('nav', undefined, 'vf-landing-mobile-menu')
   mobileMenu.id = 'vf-public-mobile-nav'
   mobileMenu.setAttribute('aria-label', 'Mobile navigation')
+  mobileMenu.hidden = true
 
   const menuBtn = el('button', undefined, 'vf-icon-button vf-landing-menu-btn') as HTMLButtonElement
   menuBtn.type = 'button'
@@ -315,14 +317,27 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
   menuBtn.append(createMenuIcon(false))
 
   let mobileMenuOpen = false
-  function setMobileMenu(open: boolean): void {
+  function isFocusInsideMobileMenu(): boolean {
+    if (typeof document === 'undefined') return false
+    const active = document.activeElement
+    if (!active) return false
+    return typeof mobileMenu.contains === 'function' ? mobileMenu.contains(active) : active === mobileMenu
+  }
+  function setMobileMenu(open: boolean, focusTarget?: HTMLElement | null): void {
+    const hadMenuFocus = !open && isFocusInsideMobileMenu()
     mobileMenuOpen = open
     mobileMenu.classList.toggle('is-open', open)
+    mobileMenu.hidden = !open
     menuBtn.setAttribute('aria-expanded', String(open))
     menuBtn.replaceChildren(createMenuIcon(open))
+    if (!open && (focusTarget || hadMenuFocus)) {
+      ;(focusTarget ?? menuBtn).focus()
+    }
   }
   function closeMobileMenu(): void {
-    if (mobileMenuOpen) setMobileMenu(false)
+    if (mobileMenuOpen) {
+      setMobileMenu(false, isFocusInsideMobileMenu() ? menuBtn : undefined)
+    }
   }
 
   menuBtn.addEventListener('click', () => setMobileMenu(!mobileMenuOpen), { signal: options.signal })
@@ -332,7 +347,7 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
       'change',
       (event) => {
         if (!event.matches && mobileMenuOpen) {
-          setMobileMenu(false)
+          setMobileMenu(false, isFocusInsideMobileMenu() ? brand : undefined)
         }
       },
       { signal: options.signal },
@@ -343,8 +358,7 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
       'keydown',
       (event) => {
         if (event.key === 'Escape' && mobileMenuOpen) {
-          setMobileMenu(false)
-          menuBtn.focus()
+          setMobileMenu(false, menuBtn)
         }
       },
       { signal: options.signal },

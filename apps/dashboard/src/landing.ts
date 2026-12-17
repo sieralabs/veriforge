@@ -94,7 +94,7 @@ export function routeForPath(pathname: string): AppRoute {
     return { page: 'docs' }
   }
   if (pathname.startsWith('/docs/')) {
-    const slug = pathname.slice('/docs/'.length)
+    const slug = pathname.slice('/docs/'.length).replace(/\/+$/, '')
     const sectionId = resolveDocsSectionSlug(slug)
     if (sectionId) {
       return { page: 'docs', sectionId }
@@ -1908,6 +1908,7 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
   output.setAttribute('aria-live', 'polite')
   output.setAttribute('role', 'region')
   output.setAttribute('aria-label', 'Live review output')
+  output.tabIndex = -1
 
   const staleNotice = el(
     'div',
@@ -1975,9 +1976,9 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
         return
       }
 
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null
+      const hadButtonFocus = activeEl === runButton || activeEl === resetButton
       running = true
-      runButton.disabled = true
-      resetButton.disabled = true
       runButton.textContent = 'Running review…'
       displayedResultDiff = null
       updateStaleNotice(false)
@@ -1991,6 +1992,11 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
         el('p', 'Sending diff to /v1/open/reviews…', 'vf-landing-muted'),
         createSkeletonStack(),
       )
+      if (hadButtonFocus) {
+        output.focus({ preventScroll: true })
+      }
+      runButton.disabled = true
+      resetButton.disabled = true
 
       void (async () => {
         try {
@@ -2342,8 +2348,9 @@ export function mountLandingPage(
   if (activeMountController) {
     activeMountController.abort()
   }
-  activeMountController = new AbortController()
-  const mountSignal = activeMountController.signal
+  const controller = new AbortController()
+  activeMountController = controller
+  const mountSignal = controller.signal
 
   if (activePopstateHandler) {
     window.removeEventListener('popstate', activePopstateHandler)
@@ -2424,8 +2431,9 @@ export function mountLandingPage(
     options.onRegisterRouteUpdater(applyLandingRouteUpdate)
   }
 
+  let popstateHandler: (() => void) | undefined
   if (!options.onNavigate) {
-    activePopstateHandler = () => {
+    popstateHandler = () => {
       const nextRoute = routeForPath(window.location.pathname)
       if (nextRoute.page !== 'landing') {
         window.location.reload()
@@ -2433,7 +2441,8 @@ export function mountLandingPage(
       }
       applyLandingRouteUpdate(nextRoute)
     }
-    window.addEventListener('popstate', activePopstateHandler)
+    activePopstateHandler = popstateHandler
+    window.addEventListener('popstate', popstateHandler)
   }
 
   if (route.section) {
@@ -2442,13 +2451,15 @@ export function mountLandingPage(
   }
 
   return () => {
-    if (activeMountController) {
-      activeMountController.abort()
+    controller.abort()
+    if (activeMountController === controller) {
       activeMountController = undefined
     }
-    if (activePopstateHandler) {
-      window.removeEventListener('popstate', activePopstateHandler)
-      activePopstateHandler = undefined
+    if (popstateHandler) {
+      window.removeEventListener('popstate', popstateHandler)
+      if (activePopstateHandler === popstateHandler) {
+        activePopstateHandler = undefined
+      }
     }
   }
 }

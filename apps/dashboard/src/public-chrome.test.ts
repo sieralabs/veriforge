@@ -1,4 +1,7 @@
+/// <reference types="node" />
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+const publicChromeCss = readFileSync(new URL('./styles/public-chrome.css', import.meta.url), 'utf-8')
 import { routeForPath } from './landing'
 import {
   ANNOUNCEMENT_BAR,
@@ -42,6 +45,7 @@ class StubElement extends StubNode {
   target = ''
   rel = ''
   type = ''
+  hidden = false
   tabIndex = 0
   children: StubNode[] = []
   attrs = new Map<string, string>()
@@ -153,8 +157,20 @@ class StubElement extends StubNode {
     }
   }
 
+  contains(target: unknown): boolean {
+    if (target === this) return true
+    for (const child of this.children) {
+      if (child === target) return true
+      if (child instanceof StubElement && child.contains(target)) return true
+    }
+    return false
+  }
+
   focus(): void {
     this.focused = true
+    if (typeof document !== 'undefined') {
+      ;(document as unknown as { activeElement: unknown }).activeElement = this
+    }
   }
 }
 
@@ -169,12 +185,22 @@ function findElements(root: StubElement, predicate: (el: StubElement) => boolean
   return out
 }
 
-function withStubDom<T>(fn: (store: Map<string, string>) => T): T {
+type StubDomContext = {
+  store: Map<string, string>
+  doc: { activeElement: unknown }
+  dispatchWindowKeydown: (key: string) => void
+  triggerMediaChange: (matches: boolean) => void
+}
+
+function withStubDom<T>(fn: (store: Map<string, string>, ctx: StubDomContext) => T): T {
   const origDocument = globalThis.document
   const origWindow = globalThis.window
   const store = new Map<string, string>()
+  const windowListeners: Array<{ type: string; handler: (e: Record<string, unknown>) => void }> = []
+  const mediaListeners: Array<(e: { matches: boolean }) => void> = []
 
   const stubDocument = {
+    activeElement: null as unknown,
     createElement: (tag: string) => new StubElement(tag),
     createElementNS: (_ns: string, tag: string) => new StubElement(tag),
     createTextNode: (text: string) => new StubNode(text),
@@ -186,14 +212,44 @@ function withStubDom<T>(fn: (store: Map<string, string>) => T): T {
         store.set(key, value)
       },
     },
-    addEventListener: () => {},
+    matchMedia: () => ({
+      matches: true,
+      addEventListener: (_type: string, handler: (e: { matches: boolean }) => void, opts?: { signal?: AbortSignal }) => {
+        if (opts?.signal?.aborted) return
+        mediaListeners.push(handler)
+        opts?.signal?.addEventListener('abort', () => {
+          const i = mediaListeners.indexOf(handler)
+          if (i >= 0) mediaListeners.splice(i, 1)
+        }, { once: true })
+      },
+    }),
+    addEventListener: (type: string, handler: (e: Record<string, unknown>) => void, opts?: { signal?: AbortSignal }) => {
+      if (opts?.signal?.aborted) return
+      const entry = { type, handler }
+      windowListeners.push(entry)
+      opts?.signal?.addEventListener('abort', () => {
+        const i = windowListeners.indexOf(entry)
+        if (i >= 0) windowListeners.splice(i, 1)
+      }, { once: true })
+    },
     removeEventListener: () => {},
   }
 
   ;(globalThis as unknown as { document: unknown }).document = stubDocument
   ;(globalThis as unknown as { window: unknown }).window = stubWindow
   try {
-    return fn(store)
+    return fn(store, {
+      store,
+      doc: stubDocument,
+      dispatchWindowKeydown: (key: string) => {
+        for (const l of [...windowListeners]) {
+          if (l.type === 'keydown') l.handler({ key })
+        }
+      },
+      triggerMediaChange: (matches: boolean) => {
+        for (const h of [...mediaListeners]) h({ matches })
+      },
+    })
   } finally {
     ;(globalThis as unknown as { document: unknown }).document = origDocument
     ;(globalThis as unknown as { window: unknown }).window = origWindow
@@ -353,5 +409,76 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
 
       controller.abort()
     })
+  })
+
+  it('moves focus to brand link when dismissing the announcement bar', () => {
+    withStubDom((_store, ctx) => {
+      const controller = new AbortController()
+      const header = createPublicHeader({
+        activePath: '/',
+        signal: controller.signal,
+      }) as unknown as StubElement
+
+      const brand = findElements(header, (node) => node.className.includes('vf-landing-brand'))[0]!
+      const dismissBtn = findElements(header, (node) => node.className.includes('vf-announcement-dismiss'))[0]!
+      dismissBtn.focus()
+      expect(ctx.doc.activeElement).toBe(dismissBtn)
+
+      dismissBtn.click()
+      expect(brand.focused).toBe(true)
+      expect(ctx.doc.activeElement).toBe(brand)
+      controller.abort()
+    })
+  })
+
+  it('restores keyboard focus when closing mobile menu via Escape, menu link click, or desktop resize', () => {
+    withStubDom((_store, ctx) => {
+      const controller = new AbortController()
+      const navigated: string[] = []
+      const header = createPublicHeader({
+        activePath: '/',
+        signal: controller.signal,
+        onNavigate: (path) => navigated.push(path),
+      }) as unknown as StubElement
+
+      const brand = findElements(header, (node) => node.className.includes('vf-landing-brand'))[0]!
+      const menuBtn = findElements(header, (node) => node.className.includes('vf-landing-menu-btn'))[0]!
+      const mobileMenu = findElements(header, (node) => node.id === 'vf-public-mobile-nav')[0]!
+      const mobileLinks = findElements(mobileMenu, (node) => node.tagName === 'A')
+      expect(mobileMenu.hidden).toBe(true)
+
+      // Open menu, focus a link inside it, press Escape -> focus restores to menuBtn
+      menuBtn.click()
+      expect(mobileMenu.hidden).toBe(false)
+      mobileLinks[0]!.focus()
+      ctx.dispatchWindowKeydown('Escape')
+      expect(mobileMenu.hidden).toBe(true)
+      expect(ctx.doc.activeElement).toBe(menuBtn)
+
+      // Open menu, focus a link inside it, click the link -> closes menu and restores focus to menuBtn
+      menuBtn.click()
+      mobileLinks[0]!.focus()
+      mobileLinks[0]!.click()
+      expect(navigated).toEqual(['/review'])
+      expect(mobileMenu.hidden).toBe(true)
+      expect(ctx.doc.activeElement).toBe(menuBtn)
+
+      // Open menu, focus a link inside it, resize to desktop (!matches) -> moves focus to brand
+      menuBtn.click()
+      mobileLinks[1]!.focus()
+      ctx.triggerMediaChange(false)
+      expect(mobileMenu.hidden).toBe(true)
+      expect(ctx.doc.activeElement).toBe(brand)
+
+      controller.abort()
+    })
+  })
+
+  it('enforces real focus-visible outlines and [hidden] display:none overrides in public-chrome.css', () => {
+    expect(publicChromeCss).not.toContain('outline: none')
+    expect(publicChromeCss).toContain(':focus-visible')
+    expect(publicChromeCss).toContain('outline: 2px solid')
+    expect(publicChromeCss).toContain('.vf-announcement-bar[hidden]')
+    expect(publicChromeCss).toContain('.vf-landing-mobile-menu[hidden]')
   })
 })
