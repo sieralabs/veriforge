@@ -1277,7 +1277,7 @@ describe('user-dashboard personal isolated tenant UI', () => {
     })
   })
 
-  it('enforces dark color-scheme, [hidden] display:none !important, AA placeholders, and :focus-visible in user-dashboard.css', () => {
+  it('enforces dark color-scheme, [hidden] display:none !important, AA placeholders, flat hairlines, and :focus-visible in user-dashboard.css', () => {
     const userDashCss = readFileSync(
       new URL('./styles/user-dashboard.css', import.meta.url),
       'utf-8',
@@ -1286,5 +1286,57 @@ describe('user-dashboard personal isolated tenant UI', () => {
     expect(userDashCss).toMatch(/\.vf-ud-picker\[hidden\][\s\S]*?display:\s*none\s*!important/)
     expect(userDashCss).toContain('#9ca3af')
     expect(userDashCss).toContain(':focus-visible')
+    expect(userDashCss).toContain('rgba(255, 255, 255, 0.06)')
+    expect(userDashCss).toContain('rgba(255, 255, 255, 0.03)')
+  })
+
+  it('renders horizontal hairline KPI strip and collapsible/dismissible Quick Start onboarding strip', async () => {
+    await withFakeDom(async ({ root }) => {
+      const emptyPayload: UserDashboardPayload = {
+        ...sampleDashboard(),
+        reviews: [],
+        repositories: [],
+        summary: {
+          total_reviews: 0,
+          completed_reviews: 0,
+          total_findings: 0,
+          high_critical_findings: 0,
+          repositories_count: 0,
+        },
+      }
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(emptyPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flush()
+
+      // Single hairline KPI strip with unified 4 metrics
+      const kpiStrip = root.findAll((el) => el.dataset.kpiStrip === 'true')[0]!
+      expect(kpiStrip).toBeDefined()
+      expect(kpiStrip.textContent).toContain('Reviews Run')
+      expect(kpiStrip.textContent).toContain('Open Findings')
+      expect(kpiStrip.textContent).toContain('Repositories')
+      expect(kpiStrip.textContent).toContain('Current Plan')
+      expect(kpiStrip.textContent).toContain('Pro')
+
+      // Collapse & expand Quick Start onboarding strip
+      const toggleBtn = root.findAll((el) => el.dataset.action === 'toggle-quickstart')[0]!
+      expect(toggleBtn.textContent).toBe('Hide steps')
+      toggleBtn.click()
+      const collapsedList = root.findAll((el) => el.className.includes('vf-ud-quickstart-list'))[0]!
+      expect(collapsedList.hidden).toBe(true)
+      expect(root.findAll((el) => el.dataset.action === 'toggle-quickstart')[0]?.textContent).toBe(
+        'Show steps',
+      )
+
+      // Dismiss Quick Start strip cleanly
+      root.findAll((el) => el.dataset.action === 'dismiss-quickstart')[0]!.click()
+      expect(root.findAll((el) => el.dataset.section === 'quick-start')).toHaveLength(0)
+
+      cleanup()
+    })
   })
 })

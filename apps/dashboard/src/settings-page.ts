@@ -15,7 +15,7 @@ import {
   type AuthUser,
 } from './auth-client'
 import { HEALTH_PROBE_TIMEOUT_MS, probeServiceHealth, type HealthCheckState } from './health'
-import { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './landing'
+import { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './site-config'
 import { showToast } from './toast'
 
 export { HEALTH_PROBE_TIMEOUT_MS, probeServiceHealth, type HealthCheckState }
@@ -260,25 +260,33 @@ export function mountSettingsPage(
 
   const header = el('header', undefined, 'page-header')
   header.append(
-    el('p', 'VERIFORGE / ACCOUNT SECURITY & INTEGRATIONS'),
-    el('h1', 'Settings & Integrations'),
+    el('p', 'ORGANIZATION / GENERAL & SECURITY'),
+    el('h1', 'General & Security'),
     el(
       'p',
-      'Manage your account security, workspace data exports, GitHub App installation, CLI/SDK/MCP setup, and live service health.',
+      'Manage your identity, password security, GitHub App and CLI/MCP setup, workspace exports, and account lifecycle.',
     ),
   )
 
-  // --- Account Security & Data Controls Section ---
+  // --- Account Security & Data Controls Rows (horizontal hairline-divided console) ---
   const accountSection = el('div', undefined, 'vf-settings-account-section')
 
-  // Card A: Identity & Connected Accounts
-  const identityCard = el('section', undefined, 'panel vf-settings-card')
-  identityCard.dataset.settingsSection = 'identity'
+  // Row 1: Identity & Connected Accounts
+  const identityRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  identityRow.dataset.settingsSection = 'identity'
+  const identityLabelCol = el('div', undefined, 'vf-settings-row-label')
   const identityHead = el('div', undefined, 'vf-settings-card-head')
   const identityTitle = el('h2', 'Identity & Connected Accounts')
   const planBadge = el('span', 'Free', 'badge status-completed')
   identityHead.append(identityTitle, planBadge)
+  const identityNote = el(
+    'p',
+    'Your Veriforge workspace is isolated to this account. Review history, tracked repositories, and preferences stay scoped to your personal tenant.',
+    'muted',
+  )
+  identityLabelCol.append(identityHead, identityNote)
 
+  const identityControlCol = el('div', undefined, 'vf-settings-row-control')
   const identityProfile = el('div', undefined, 'vf-settings-identity-row')
   const avatarBadge = el('span', 'VF', 'vf-settings-avatar')
   avatarBadge.setAttribute('aria-hidden', 'true')
@@ -296,22 +304,21 @@ export function mountSettingsPage(
   passwordStatusBadge.dataset.badgeKind = 'password-status'
   identityBadges.append(providerBadge, passwordStatusBadge)
 
-  const identityNote = el(
-    'p',
-    'Your Veriforge workspace is isolated to this account. Review history, tracked repositories, and preferences stay scoped to your personal tenant.',
-    'muted',
-  )
-  identityCard.append(identityHead, identityProfile, identityBadges, identityNote)
+  identityControlCol.append(identityProfile, identityBadges)
+  identityRow.append(identityLabelCol, identityControlCol)
 
-  // Card B: Password Security
-  const passwordCard = el('section', undefined, 'panel vf-settings-card')
-  passwordCard.dataset.settingsSection = 'password'
+  // Row 2: Password Security
+  const passwordRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  passwordRow.dataset.settingsSection = 'password'
+  const passwordLabelCol = el('div', undefined, 'vf-settings-row-label')
   const passwordHead = el('div', undefined, 'vf-settings-card-head')
   const passwordHeading = el('h2', 'Password Security')
   const passwordModeBadge = el('span', 'Protected', 'badge status-completed')
   passwordHead.append(passwordHeading, passwordModeBadge)
   const passwordSubtitle = el('p', '', 'muted')
+  passwordLabelCol.append(passwordHead, passwordSubtitle)
 
+  const passwordControlCol = el('div', undefined, 'vf-settings-row-control')
   const passwordFeedback = el('div', undefined, 'vf-settings-banner')
   passwordFeedback.hidden = true
 
@@ -362,21 +369,23 @@ export function mountSettingsPage(
   passwordActions.append(passwordSubmitBtn)
 
   passwordForm.append(currentPwField, newPwField, confirmPwField, passwordActions)
-  passwordCard.append(passwordHead, passwordSubtitle, passwordFeedback, passwordForm)
+  passwordControlCol.append(passwordFeedback, passwordForm)
+  passwordRow.append(passwordLabelCol, passwordControlCol)
 
-  const accountTopGrid = el('div', undefined, 'vf-card-grid')
-  accountTopGrid.append(identityCard, passwordCard)
-
-  // Card C: Export My Data
-  const exportCard = el('section', undefined, 'panel vf-settings-card')
-  exportCard.dataset.settingsSection = 'export'
+  // Row 3: Export Data
+  const exportRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  exportRow.dataset.settingsSection = 'export'
+  const exportLabelCol = el('div', undefined, 'vf-settings-row-label')
   const exportHead = el('div', undefined, 'vf-settings-card-head')
-  exportHead.append(el('h2', 'Export My Data'), el('span', 'JSON Snapshot', 'badge severity-info'))
+  exportHead.append(el('h2', 'Export Data'), el('span', 'JSON Snapshot', 'badge severity-info'))
   const exportCopy = el(
     'p',
     'Download a portable JSON archive of your Veriforge account profile, preferences, tracked repositories, review history, and isolated workspace records.',
     'muted',
   )
+  exportLabelCol.append(exportHead, exportCopy)
+
+  const exportControlCol = el('div', undefined, 'vf-settings-row-control')
   const exportMeta = el(
     'p',
     'Endpoint: GET /v1/me/account/export · Output file: veriforge-account-export.json',
@@ -394,11 +403,13 @@ export function mountSettingsPage(
   exportBtn.type = 'button'
   exportBtn.dataset.action = 'export-account'
   exportActions.append(exportBtn)
-  exportCard.append(exportHead, exportCopy, exportMeta, exportFeedback, exportActions)
+  exportControlCol.append(exportMeta, exportFeedback, exportActions)
+  exportRow.append(exportLabelCol, exportControlCol)
 
-  // Card D: Danger Zone — Delete Account
-  const dangerCard = el('section', undefined, 'panel vf-settings-card vf-settings-danger-card')
-  dangerCard.dataset.settingsSection = 'danger-zone'
+  // Row 4: Danger Zone — Delete Account
+  const dangerRow = el('section', undefined, 'vf-settings-row vf-settings-card vf-settings-danger-card')
+  dangerRow.dataset.settingsSection = 'danger-zone'
+  const dangerLabelCol = el('div', undefined, 'vf-settings-row-label')
   const dangerHead = el('div', undefined, 'vf-settings-card-head')
   dangerHead.append(
     el('h2', 'Danger Zone — Delete Account'),
@@ -409,6 +420,9 @@ export function mountSettingsPage(
     'Permanently delete your Veriforge account, revoke all active sessions and personal API keys, and erase your isolated personal workspace data. This action cannot be undone.',
     'muted',
   )
+  dangerLabelCol.append(dangerHead, dangerCopy)
+
+  const dangerControlCol = el('div', undefined, 'vf-settings-row-control')
   const dangerFeedback = el('div', undefined, 'vf-settings-banner')
   dangerFeedback.hidden = true
 
@@ -441,11 +455,10 @@ export function mountSettingsPage(
   dangerActions.append(deleteBtn)
 
   deleteForm.append(deleteField, dangerActions)
-  dangerCard.append(dangerHead, dangerCopy, dangerFeedback, deleteForm)
+  dangerControlCol.append(dangerFeedback, deleteForm)
+  dangerRow.append(dangerLabelCol, dangerControlCol)
 
-  const accountBottomGrid = el('div', undefined, 'vf-card-grid')
-  accountBottomGrid.append(exportCard, dangerCard)
-  accountSection.append(accountTopGrid, accountBottomGrid)
+  accountSection.append(identityRow, passwordRow, exportRow, dangerRow)
 
   function setBanner(
     node: HTMLElement,
@@ -731,26 +744,30 @@ export function mountSettingsPage(
     { signal },
   )
 
-  // --- Existing Integrations, Service Health, CLI/SDK/MCP, Capabilities ---
-  const topGrid = el('div', undefined, 'vf-card-grid')
+  // --- Unified Integrations, CLI/MCP, Service Health & Capabilities Rows ---
+  const workspaceRows = el('div', undefined, 'vf-settings-rows')
 
-  // Card 1: GitHub App
-  const ghCard = el('section', undefined, 'panel vf-settings-card')
+  // Row 5: GitHub App & CLI/MCP
+  const integrationsRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  integrationsRow.dataset.settingsSection = 'integrations'
+  const integrationsLabelCol = el('div', undefined, 'vf-settings-row-label')
   const ghTop = el('div', undefined, 'vf-settings-card-head')
-  ghTop.append(el('h2', 'GitHub App (veriforge-code-review)'), el('span', 'Live', 'badge status-completed'))
-  ghCard.append(
+  ghTop.append(el('h2', 'GitHub App & CLI / MCP'), el('span', 'Live', 'badge status-completed'))
+  integrationsLabelCol.append(
     ghTop,
     el(
       'p',
-      'Automatically reviews opened, reopened, synchronized, and ready pull requests and posts a single idempotent review comment with verified citations.',
+      'Install veriforge-code-review for automatic PR reviews, or run @sieralabsveriforge/* CLI, MCP, and SDK tools directly from your terminal.',
       'muted',
     ),
     el(
       'p',
-      'Stateless webhook receiver at POST /v1/webhooks/github-app · limit 20 reviews/hour per installation · skips drafts and bot PRs.',
+      'Webhook: POST /v1/webhooks/github-app · 20 reviews/hr per installation · skips drafts & bots.',
       'vf-settings-meta',
     ),
   )
+
+  const integrationsControlCol = el('div', undefined, 'vf-settings-row-control')
   const ghActions = el('div', undefined, 'vf-settings-actions')
   const installLink = el('a', 'Install GitHub App', 'primary-button vf-settings-link-btn')
   installLink.href = GITHUB_APP_INSTALL_URL
@@ -761,10 +778,21 @@ export function mountSettingsPage(
   repoLink.target = '_blank'
   repoLink.rel = 'noopener noreferrer'
   ghActions.append(installLink, repoLink)
-  ghCard.append(ghActions)
 
-  // Card 2: Live Service Health & Limits
-  const healthCard = el('section', undefined, 'panel vf-settings-card')
+  const cmdList = el('div', undefined, 'vf-settings-cmd-grid')
+  cmdList.append(
+    copyableCommandRow('CLI (npx)', INSTALL_COMMANDS.cliNpx, signal),
+    copyableCommandRow('CLI (global)', INSTALL_COMMANDS.cliGlobal, signal),
+    copyableCommandRow('MCP Server (stdio)', INSTALL_COMMANDS.mcpNpx, signal),
+    copyableCommandRow('TypeScript SDK', INSTALL_COMMANDS.sdk, signal),
+  )
+  integrationsControlCol.append(ghActions, cmdList)
+  integrationsRow.append(integrationsLabelCol, integrationsControlCol)
+
+  // Row 6: Service Health & Quotas
+  const healthRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  healthRow.dataset.settingsSection = 'health'
+  const healthLabelCol = el('div', undefined, 'vf-settings-row-label')
   const healthTop = el('div', undefined, 'vf-settings-card-head')
   const healthBadge = el('span', undefined, 'badge status-queued')
   const setHealthBadge = (label: string, className: string, pulse = false): void => {
@@ -778,6 +806,9 @@ export function mountSettingsPage(
   healthTop.append(el('h2', 'Service Health & Quotas'), healthBadge)
 
   const healthMessage = el('p', 'Probing GET /healthz on the current origin…', 'muted')
+  healthLabelCol.append(healthTop, healthMessage)
+
+  const healthControlCol = el('div', undefined, 'vf-settings-row-control')
   const quotaList = el('ul', undefined, 'vf-settings-list')
   for (const line of [
     `Open access pricing: ${PRICING_FACTS.priceLabel} (${PRICING_FACTS.accessModel})`,
@@ -790,36 +821,18 @@ export function mountSettingsPage(
   const checkNowBtn = el('button', 'Re-check health', 'secondary-button') as HTMLButtonElement
   checkNowBtn.type = 'button'
   healthActions.append(checkNowBtn)
-  healthCard.append(healthTop, healthMessage, quotaList, healthActions)
+  healthControlCol.append(quotaList, healthActions)
+  healthRow.append(healthLabelCol, healthControlCol)
 
-  topGrid.append(ghCard, healthCard)
-
-  // Card 3: CLI / SDK / MCP
-  const toolsPanel = el('section', undefined, 'panel')
-  toolsPanel.append(
-    el('h2', 'CLI, TypeScript SDK, MCP & Open API'),
-    el(
-      'p',
-      'All @sieralabsveriforge/* packages (v0.1.0) point at https://veriforge.sieralabs.com by default and require no API key.',
-      'muted',
-    ),
-  )
-  const cmdGrid = el('div', undefined, 'vf-settings-cmd-grid')
-  cmdGrid.append(
-    copyableCommandRow('CLI (npx)', INSTALL_COMMANDS.cliNpx, signal),
-    copyableCommandRow('CLI (global)', INSTALL_COMMANDS.cliGlobal, signal),
-    copyableCommandRow('MCP Server (stdio)', INSTALL_COMMANDS.mcpNpx, signal),
-    copyableCommandRow('TypeScript SDK', INSTALL_COMMANDS.sdk, signal),
-  )
-  toolsPanel.append(cmdGrid)
-
-  // Card 4: Honest Capabilities Matrix
-  const capPanel = el('section', undefined, 'panel')
-  capPanel.append(
+  // Row 7: Honest Capabilities Matrix (flat hairline table)
+  const capSection = el('section', undefined, 'vf-settings-capabilities')
+  capSection.dataset.settingsSection = 'capabilities'
+  const capHead = el('div', undefined, 'vf-settings-capabilities-head')
+  capHead.append(
     el('h2', 'Live Capabilities & Scope'),
     el(
       'p',
-      'Every screen in Veriforge maps directly to a real backend endpoint or browser engine. Unimplemented account/billing/Slack features are intentionally omitted.',
+      'Every screen in Veriforge maps directly to a real backend endpoint or browser engine.',
       'muted',
     ),
   )
@@ -848,9 +861,10 @@ export function mountSettingsPage(
   }
   table.append(thead, tbody)
   tableWrap.append(table)
-  capPanel.append(tableWrap)
+  capSection.append(capHead, tableWrap)
 
-  wrapper.append(header, accountSection, topGrid, toolsPanel, capPanel)
+  workspaceRows.append(integrationsRow, healthRow, capSection)
+  wrapper.append(header, accountSection, workspaceRows)
   syncAccountUi()
   root.replaceChildren(wrapper)
 

@@ -331,7 +331,7 @@ describe('app-shell navigation model', () => {
   it('exposes the complete Veriforge sidebar menu order with 100% live routes and zero mockups', () => {
     const items = SHELL_NAV_GROUPS.flatMap((group) => group.items)
     expect(items.map((item) => ({ id: item.id, label: item.label, href: item.href }))).toEqual([
-      { id: 'dashboard', label: 'My Dashboard', href: '/dashboard' },
+      { id: 'dashboard', label: 'Dashboard', href: '/dashboard' },
       { id: 'triage', label: 'Triage', href: '/triage' },
       { id: 'review', label: 'Review', href: '/review' },
       { id: 'verify', label: 'Verify', href: '/verify' },
@@ -339,9 +339,8 @@ describe('app-shell navigation model', () => {
       { id: 'workspace', label: 'Coding Agent', href: '/workspace' },
       { id: 'automations', label: 'Automations', href: '/automations' },
       { id: 'slack', label: 'Slack Bot', href: '/slack' },
-      { id: 'missed-findings', label: 'Learnings & Bug Bank', href: '/missed-findings' },
       { id: 'analytics', label: 'Analytics', href: '/analytics' },
-      { id: 'scopes', label: 'Review Rules', href: '/scopes' },
+      { id: 'scopes', label: 'Scopes', href: '/scopes' },
       { id: 'settings', label: 'Organization Settings', href: '/settings' },
     ])
   })
@@ -400,12 +399,15 @@ describe('app-shell navigation model', () => {
 
     const settingsTabs = resolveSubTabs({ page: 'settings' })
     expect(settingsTabs.map((t) => ({ label: t.label, href: t.href, isActive: t.isActive }))).toEqual([
-      { label: 'Workspace Settings', href: '/settings', isActive: true },
-      { label: 'Plan, Usage & API Keys', href: '/settings/billing', isActive: false },
+      { label: 'General & Security', href: '/settings', isActive: true },
+      { label: 'Billing & API Keys', href: '/settings/billing', isActive: false },
     ])
 
     const billingTabs = resolveSubTabs({ page: 'settings-billing' })
-    expect(billingTabs.find((t) => t.isActive)?.href).toBe('/settings/billing')
+    expect(billingTabs.map((t) => ({ label: t.label, href: t.href, isActive: t.isActive }))).toEqual([
+      { label: 'General & Security', href: '/settings', isActive: false },
+      { label: 'Billing & API Keys', href: '/settings/billing', isActive: true },
+    ])
 
     expect(resolveSubTabs({ page: 'review' })).toEqual([])
     expect(resolveSubTabs({ page: 'workspace' })).toEqual([])
@@ -461,10 +463,12 @@ describe('app-shell navigation model', () => {
     expect(items.some((item) => item.href === '/automations' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
     expect(items.some((item) => item.href === '/slack' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
     expect(items.some((item) => item.href === '/analytics' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
-    expect(items.some((item) => item.href === '/scopes' && item.label === 'Review Rules')).toBe(true)
+    expect(items.some((item) => item.href === '/scopes' && item.label === 'Scopes')).toBe(true)
+    expect(items.some((item) => item.href === '/missed-findings' && item.label === 'Learnings & Bug Bank')).toBe(true)
     expect(items.some((item) => item.href === '/secure/attack-surface')).toBe(true)
     expect(items.some((item) => item.href === '/secure/supply-chain')).toBe(true)
-    expect(items.some((item) => item.href === '/settings/billing' && item.label === 'Plan, Usage & API Keys')).toBe(true)
+    expect(items.some((item) => item.href === '/settings/billing' && item.label === 'Billing & API Keys')).toBe(true)
+    expect(items.some((item) => item.action === 'open-quick-docs')).toBe(true)
     expect(items.some((item) => item.href === '/docs')).toBe(true)
     expect(items.some((item) => item.href === '/eval')).toBe(true)
     expect(items.some((item) => item.href === '/pricing')).toBe(true)
@@ -517,12 +521,22 @@ describe('app-shell navigation model', () => {
   it('explicitly enforces [hidden] display:none guards, accessible focus styles, and zero mockup pills in shell.css', () => {
     const shellCss = readFileSync(fileURLToPath(new URL('./styles/shell.css', import.meta.url)), 'utf8')
 
-    // [hidden] guards for modal backdrop, org popover, route status, and buttons
+    // [hidden] guards for modal backdrop, quick docs drawer, org popover, route status, and buttons
     expect(shellCss).toMatch(/\.vf-cmdk-backdrop\[hidden\]\s*\{[^}]*display:\s*none;/s)
+    expect(shellCss).toMatch(/\.vf-docs-drawer-backdrop\[hidden\]\s*\{[^}]*display:\s*none;/s)
     expect(shellCss).toMatch(/\.vf-org-popover\[hidden\]\s*\{[^}]*display:\s*none;/s)
     expect(shellCss).toMatch(/\.vf-sidebar-search-btn\[hidden\]\s*\{[^}]*display:\s*none;/s)
     expect(shellCss).toContain('.vf-icon-button[hidden]')
     expect(shellCss).toContain('.vf-route-status[hidden]')
+
+    // Unified Veriforge Emerald tokens & flat hairline canvas (zero stray orange accent)
+    const tokensCss = readFileSync(fileURLToPath(new URL('./styles/tokens.css', import.meta.url)), 'utf8')
+    expect(tokensCss).toContain('--bg-canvas: #09090b;')
+    expect(tokensCss).toContain('--border-subtle: rgba(255, 255, 255, 0.06);')
+    expect(tokensCss).toContain('--accent: #10b981;')
+    expect(tokensCss).toContain('--accent-bright: #34d399;')
+    expect(tokensCss).toContain('--sidebar-width: 240px;')
+    expect(tokensCss).not.toContain('#e88b48')
 
     // Zero outline: none suppression without visible focus indicator
     expect(shellCss).not.toMatch(/outline\s*:\s*none/i)
@@ -848,6 +862,71 @@ describe('app-shell navigation model', () => {
       },
       { initialMobileViewport: true },
     )
+  })
+
+  it('opens and closes the in-dashboard Quick Docs slide-over drawer with Escape without navigating away', () => {
+    withInteractiveFakeDom(({ root, getActiveElement, dispatchWindowKey }) => {
+      const navigated: string[] = []
+      const dispose = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'dashboard' },
+        onNavigate: (path) => navigated.push(path),
+        mountContent: () => {},
+      })
+
+      const quickDocsBtn = root.findAll((el) => el.dataset.action === 'open-quick-docs')[0]!
+      const docsBackdrop = root.findAll((el) => el.dataset.quickDocsBackdrop === 'true')[0]!
+      const docsDrawer = root.findAll((el) => el.dataset.quickDocsDrawer === 'true')[0]!
+      const docsCloseBtn = root.findAll((el) => el.dataset.action === 'close-quick-docs')[0]!
+      const fullDocsLink = root.findAll((el) => el.dataset.action === 'open-full-docs')[0]!
+
+      expect(quickDocsBtn).toBeDefined()
+      expect(docsBackdrop.hidden).toBe(true)
+      expect(docsDrawer.getAttribute('role')).toBe('dialog')
+
+      // Clicking Quick Docs opens the slide-over drawer inside the shell without ejecting user to /docs
+      quickDocsBtn.focus()
+      quickDocsBtn.dispatchEvent(makeEvent('click'))
+      expect(navigated).toEqual([])
+      expect(docsBackdrop.hidden).toBe(false)
+      expect(quickDocsBtn.getAttribute('aria-expanded')).toBe('true')
+      expect(getActiveElement()).toBe(docsCloseBtn)
+      expect(docsDrawer.textContent).toContain('Quick Reference & CLI')
+      expect(docsDrawer.textContent).toContain('Open full Docs')
+
+      // Shift+Tab wraps cleanly inside the modal Quick Docs drawer
+      const shiftTabEvt = dispatchWindowKey({ key: 'Tab', shiftKey: true })
+      expect(shiftTabEvt.defaultPrevented).toBe(true)
+      expect(getActiveElement()).toBe(fullDocsLink)
+
+      // Pressing Escape closes the drawer cleanly and restores focus to the trigger button
+      const escEvt = dispatchWindowKey({ key: 'Escape' })
+      expect(escEvt.defaultPrevented).toBe(true)
+      expect(docsBackdrop.hidden).toBe(true)
+      expect(quickDocsBtn.getAttribute('aria-expanded')).toBe('false')
+      expect(getActiveElement()).toBe(quickDocsBtn)
+      expect(navigated).toEqual([])
+
+      // Re-open and test Ctrl+K <-> Quick Docs focus handoff (never focuses hidden overlay controls)
+      quickDocsBtn.focus()
+      quickDocsBtn.dispatchEvent(makeEvent('click'))
+      expect(docsBackdrop.hidden).toBe(false)
+      dispatchWindowKey({ key: 'k', ctrlKey: true })
+      expect(docsBackdrop.hidden).toBe(true)
+      dispatchWindowKey({ key: 'Escape' })
+      expect(getActiveElement()).toBe(quickDocsBtn)
+
+      // Re-open and click "Open full Docs ↗" -> closes drawer, moves focus off hidden link, and navigates to /docs
+      const mainEl = root.findAll((el) => el.id === 'vf-main-content')[0]!
+      quickDocsBtn.dispatchEvent(makeEvent('click'))
+      expect(docsBackdrop.hidden).toBe(false)
+      fullDocsLink.focus()
+      fullDocsLink.dispatchEvent(makeEvent('click'))
+      expect(docsBackdrop.hidden).toBe(true)
+      expect(getActiveElement()).toBe(mainEl)
+      expect(navigated).toEqual(['/docs'])
+
+      dispose()
+    })
   })
 })
 

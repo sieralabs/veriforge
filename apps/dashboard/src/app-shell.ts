@@ -13,7 +13,8 @@ import { createBrandMark } from './brand-mark'
 import { probeServiceHealth } from './health'
 import type { AppRoute } from './landing'
 import { markOnboardingMilestone } from './onboarding'
-import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL } from './site-config'
+import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL, INSTALL_COMMANDS } from './site-config'
+import { showToast } from './toast'
 
 export { GITHUB_APP_INSTALL_URL }
 
@@ -99,8 +100,48 @@ export type CommandPaletteItem = Readonly<{
   section: 'Workspace' | 'Security & Settings' | 'Resources' | 'Actions'
   keywords: readonly string[]
   href?: string
-  action?: 'toggle-sidebar'
+  action?: 'toggle-sidebar' | 'open-quick-docs'
 }>
+
+export type QuickDocSnippet = Readonly<{
+  id: string
+  title: string
+  description: string
+  command: string
+}>
+
+export const QUICK_DOCS_SNIPPETS: readonly QuickDocSnippet[] = [
+  {
+    id: 'cli-npx',
+    title: 'Run PR & Diff Review (npx)',
+    description: 'Zero-install CLI review against staged or branch diffs.',
+    command: INSTALL_COMMANDS.cliNpx,
+  },
+  {
+    id: 'cli-global',
+    title: 'Install Global CLI',
+    description: 'Install the `veriforge` binary globally via npm.',
+    command: INSTALL_COMMANDS.cliGlobal,
+  },
+  {
+    id: 'mcp-stdio',
+    title: 'MCP Server (stdio)',
+    description: 'Attach citation-verified code review to any MCP-compatible IDE.',
+    command: INSTALL_COMMANDS.mcpNpx,
+  },
+  {
+    id: 'sdk-ts',
+    title: 'TypeScript SDK',
+    description: 'Embed Veriforge reviews directly inside CI pipelines or services.',
+    command: INSTALL_COMMANDS.sdk,
+  },
+  {
+    id: 'open-api',
+    title: 'Open Review API (curl)',
+    description: 'Submit unified diffs directly to POST /v1/open/reviews with no API key.',
+    command: INSTALL_COMMANDS.apiSubmitCurl,
+  },
+] as const
 
 export const SHELL_RESOURCE_LINKS: readonly ShellResourceLink[] = [
   { label: 'Documentation', href: '/docs', icon: 'docs' },
@@ -116,7 +157,7 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
     items: [
       {
         id: 'dashboard',
-        label: 'My Dashboard',
+        label: 'Dashboard',
         href: '/dashboard',
         description: 'Personal isolated dashboard, review history, and tracked repositories',
         icon: 'dashboard',
@@ -170,21 +211,6 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
         description: 'Slack webhook integration, alert routing, and live delivery logs',
         icon: 'slack',
       },
-    ],
-  },
-  {
-    label: 'Insights',
-    section: 'primary',
-    dividerBefore: true,
-    hideLabel: true,
-    items: [
-      {
-        id: 'missed-findings',
-        label: 'Learnings & Bug Bank',
-        href: '/missed-findings',
-        description: 'Compare recorded reviews and adjudicate production bug bank entries',
-        icon: 'bugbank',
-      },
       {
         id: 'analytics',
         label: 'Analytics',
@@ -195,21 +221,22 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
     ],
   },
   {
-    label: 'General',
+    label: 'Utility',
     section: 'secondary',
+    hideLabel: true,
     items: [
       {
         id: 'scopes',
-        label: 'Review Rules',
+        label: 'Scopes',
         href: '/scopes',
-        description: 'Repository review rules, path allowlists, language presets, and YAML policies',
+        description: 'Repository review scopes, path allowlists, language presets, and YAML policies',
         icon: 'scopes',
       },
       {
         id: 'settings',
         label: 'Organization Settings',
         href: '/settings',
-        description: 'GitHub App install, CLI/MCP/SDK setup, and live service status',
+        description: 'Account security, GitHub App, CLI/MCP setup, billing, and API keys',
         icon: 'settings',
       },
     ],
@@ -298,14 +325,14 @@ export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
   if (route.page === 'settings' || route.page === 'settings-billing') {
     return [
       {
-        id: 'settings-integrations',
-        label: 'Workspace Settings',
+        id: 'settings-general',
+        label: 'General & Security',
         href: '/settings',
         isActive: route.page === 'settings',
       },
       {
         id: 'settings-billing',
-        label: 'Plan, Usage & API Keys',
+        label: 'Billing & API Keys',
         href: '/settings/billing',
         isActive: route.page === 'settings-billing',
       },
@@ -328,10 +355,10 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
       }
     case 'dashboard':
       return {
-        eyebrow: 'Personal Tenant',
-        title: 'My Dashboard',
+        eyebrow: 'Workspace',
+        title: 'Dashboard',
         subtitle: 'Your isolated personal workspace, review history, and tracked repositories.',
-        documentTitle: 'My Dashboard — Veriforge',
+        documentTitle: 'Dashboard — Veriforge',
         ctaLabel: 'New PR Review',
         ctaHref: '/review',
       }
@@ -364,7 +391,7 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
       }
     case 'analytics':
       return {
-        eyebrow: 'Insights',
+        eyebrow: 'Workspace',
         title: 'Review Analytics',
         subtitle: 'Track review throughput, finding resolution rates, and security trends across windows.',
         documentTitle: 'Analytics — Veriforge',
@@ -427,18 +454,18 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
       }
     case 'scopes':
       return {
-        eyebrow: 'General',
-        title: 'Review Rules',
-        subtitle: 'Configure repository review rules, glob filters, language presets, and YAML verification policies.',
-        documentTitle: 'Review Rules — Veriforge',
+        eyebrow: 'Organization',
+        title: 'Scopes',
+        subtitle: 'Configure repository review scopes, glob filters, language presets, and YAML verification policies.',
+        documentTitle: 'Scopes — Veriforge',
         ctaLabel: 'Open PR Review',
         ctaHref: '/review',
       }
     case 'settings':
       return {
-        eyebrow: 'General',
+        eyebrow: 'Organization',
         title: 'Organization Settings',
-        subtitle: 'GitHub App installation, CLI/MCP/SDK commands, and live endpoint status.',
+        subtitle: 'Manage account security, GitHub App integration, CLI/MCP setup, exports, and live service health.',
         documentTitle: 'Organization Settings — Veriforge',
         ctaLabel: 'Install GitHub App',
         ctaHref: GITHUB_APP_INSTALL_URL,
@@ -446,11 +473,11 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
       }
     case 'settings-billing':
       return {
-        eyebrow: 'General',
-        title: 'Plan, Usage & API Keys',
+        eyebrow: 'Organization',
+        title: 'Billing & API Keys',
         subtitle: 'Manage your workspace plan, monthly review usage, spend alerts, and scoped API keys.',
-        documentTitle: 'Plan, Usage & API Keys — Veriforge',
-        ctaLabel: 'Workspace Settings',
+        documentTitle: 'Billing & API Keys — Veriforge',
+        ctaLabel: 'General & Security',
         ctaHref: '/settings',
       }
     case 'pricing':
@@ -523,7 +550,8 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
         item.id,
         item.label,
         item.href,
-        ...(item.id === 'scopes' ? ['scopes', 'rules', 'policies', 'yaml'] : []),
+        ...(item.id === 'scopes' ? ['scopes', 'rules', 'review rules', 'policies', 'yaml'] : []),
+        ...(item.id === 'settings' ? ['general', 'security', 'password', 'export', 'organization'] : []),
         'live',
       ],
       href: item.href,
@@ -531,6 +559,14 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
   )
 
   const subViewItems: CommandPaletteItem[] = [
+    {
+      id: 'nav-missed-findings',
+      label: 'Learnings & Bug Bank',
+      description: 'Compare recorded reviews and adjudicate production bug bank entries',
+      section: 'Workspace',
+      keywords: ['missed', 'findings', 'bug', 'bank', 'learnings', 'adjudicate', 'live'],
+      href: '/missed-findings',
+    },
     {
       id: 'sub-attack-surface',
       label: 'Attack Surface',
@@ -549,7 +585,7 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
     },
     {
       id: 'sub-billing',
-      label: 'Plan, Usage & API Keys',
+      label: 'Billing & API Keys',
       description: 'Manage your workspace plan, monthly review usage, spend alerts, and scoped API keys',
       section: 'Security & Settings',
       keywords: ['billing', 'usage', 'invoices', 'quota', 'plan', 'api', 'keys', 'settings', 'live'],
@@ -559,8 +595,16 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
 
   const resourceItems: CommandPaletteItem[] = [
     {
+      id: 'action-quick-docs',
+      label: 'Quick Docs (In-Dashboard)',
+      description: 'Open the Quick Reference & CLI slide-over drawer without leaving the dashboard',
+      section: 'Resources',
+      keywords: ['quick', 'docs', 'cli', 'mcp', 'sdk', 'api', 'drawer', 'reference'],
+      action: 'open-quick-docs',
+    },
+    {
       id: 'res-docs',
-      label: 'Documentation',
+      label: 'Full Documentation',
       description: 'Review methodology, API reference, CLI, SDK, and MCP guides',
       section: 'Resources',
       keywords: ['docs', 'documentation', 'handbook', 'api', 'cli', 'mcp'],
@@ -804,12 +848,12 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const backdrop = el('div', undefined, 'vf-sidebar-backdrop')
   backdrop.hidden = true
 
-  // Left sidebar (CodeRabbit-parity navigation)
+  // Left sidebar — calm, flat, unified developer navigation
   const sidebar = el('aside', undefined, 'vf-sidebar')
   sidebar.id = 'vf-sidebar-nav'
   sidebar.setAttribute('aria-label', 'Workspace navigation')
 
-  // Top header row: Workspace/Org switcher pill + Collapse sidebar toggle
+  // Compact workspace identity row at top + Collapse toggle
   const sidebarHeader = el('div', undefined, 'vf-sidebar-header')
 
   const orgWrap = el('div', undefined, 'vf-org-switcher-wrap')
@@ -835,20 +879,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const orgActiveSub = el('span', 'Open Workspace · Active', 'vf-org-popover-sub')
   const orgActiveRow = el('div', undefined, 'vf-org-popover-active')
   orgActiveRow.append(orgActiveName, orgActiveSub)
-  const orgHomeItem = el('a', 'Landing Page', 'vf-org-popover-item')
-  orgHomeItem.href = '/'
-  orgHomeItem.setAttribute('role', 'menuitem')
-  orgHomeItem.addEventListener(
-    'click',
-    (event) => {
-      if (!isPlainPrimaryClick(event)) return
-      event.preventDefault()
-      closeOrgPopover()
-      closeMobileNav('main')
-      options.onNavigate('/')
-    },
-    { signal },
-  )
+
   const orgSettingsItem = el('a', 'Organization Settings', 'vf-org-popover-item')
   orgSettingsItem.href = '/settings'
   orgSettingsItem.setAttribute('role', 'menuitem')
@@ -863,14 +894,52 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     },
     { signal },
   )
+
+  const orgBillingItem = el('a', 'Billing & API Keys', 'vf-org-popover-item')
+  orgBillingItem.href = '/settings/billing'
+  orgBillingItem.setAttribute('role', 'menuitem')
+  orgBillingItem.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeOrgPopover()
+      closeMobileNav('main')
+      options.onNavigate('/settings/billing')
+    },
+    { signal },
+  )
+
+  const orgHomeItem = el('a', 'Landing Page', 'vf-org-popover-item')
+  orgHomeItem.href = '/'
+  orgHomeItem.setAttribute('role', 'menuitem')
+  orgHomeItem.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeOrgPopover()
+      closeMobileNav('main')
+      options.onNavigate('/')
+    },
+    { signal },
+  )
+
   const orgGhItem = el('a', 'Install GitHub App', 'vf-org-popover-item')
   orgGhItem.href = GITHUB_APP_INSTALL_URL
   orgGhItem.target = '_blank'
   orgGhItem.rel = 'noopener noreferrer'
   orgGhItem.setAttribute('role', 'menuitem')
+  orgGhItem.addEventListener(
+    'click',
+    () => {
+      markOnboardingMilestone('githubAppOrCliOpened')
+    },
+    { signal },
+  )
   orgGhItem.append(createIcon('external'))
 
-  orgPopover.append(orgActiveRow, orgHomeItem, orgSettingsItem, orgGhItem)
+  orgPopover.append(orgActiveRow, orgSettingsItem, orgBillingItem, orgHomeItem, orgGhItem)
   orgWrap.append(orgButton, orgPopover)
 
   let orgOpen = false
@@ -911,7 +980,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   sidebarHeader.append(orgWrap, collapseBtn, closeNavBtn)
 
-  // Search trigger button with right-aligned Ctrl K kbd badge
+  // Slim Search Ctrl K pill button
   const searchWrap = el('div', undefined, 'vf-sidebar-search-wrap')
   const searchTrigger = el('button', undefined, 'vf-sidebar-search-btn') as HTMLButtonElement
   searchTrigger.type = 'button'
@@ -927,6 +996,16 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   const nav = el('nav', undefined, 'vf-sidebar-nav')
   nav.setAttribute('aria-label', 'Primary')
+
+  // Quick Docs button (injected into compact bottom utility group)
+  const quickDocsBtn = el('button', undefined, 'vf-nav-item vf-nav-action') as HTMLButtonElement
+  quickDocsBtn.type = 'button'
+  quickDocsBtn.dataset.action = 'open-quick-docs'
+  quickDocsBtn.title = 'Quick Docs'
+  quickDocsBtn.setAttribute('aria-haspopup', 'dialog')
+  quickDocsBtn.setAttribute('aria-expanded', 'false')
+  quickDocsBtn.setAttribute('aria-controls', 'vf-quick-docs-drawer')
+  quickDocsBtn.append(createIcon('docs'), el('span', 'Quick Docs', 'vf-nav-item-label'))
 
   for (const group of SHELL_NAV_GROUPS) {
     const groupWrap = el('div', undefined, 'vf-nav-group')
@@ -965,86 +1044,17 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       list.append(li)
     }
 
+    if (group.section === 'secondary') {
+      const docsLi = el('li')
+      docsLi.append(quickDocsBtn)
+      list.append(docsLi)
+    }
+
     groupWrap.append(list)
     nav.append(groupWrap)
   }
 
-  const resourcesGroup = el('div', undefined, 'vf-nav-group is-resources')
-  resourcesGroup.append(el('p', 'Resources', 'vf-nav-group-label'))
-  const resourcesList = el('ul', undefined, 'vf-nav-list')
-  resourcesList.setAttribute('aria-label', 'Resources')
-  for (const res of SHELL_RESOURCE_LINKS) {
-    const li = el('li')
-    const link = el('a', undefined, 'vf-nav-item')
-    link.href = res.href
-    link.title = res.label
-    link.append(createIcon(res.icon), el('span', res.label, 'vf-nav-item-label'))
-    link.addEventListener(
-      'click',
-      (event) => {
-        if (!isPlainPrimaryClick(event)) return
-        event.preventDefault()
-        closeMobileNav('main')
-        options.onNavigate(res.href)
-      },
-      { signal },
-    )
-    li.append(link)
-    resourcesList.append(li)
-  }
-  resourcesGroup.append(resourcesList)
-  nav.append(resourcesGroup)
-
   const sidebarFooter = el('div', undefined, 'vf-sidebar-footer')
-  const ghAppLink = el('a', undefined, 'vf-sidebar-cta')
-  ghAppLink.href = GITHUB_APP_INSTALL_URL
-  ghAppLink.target = '_blank'
-  ghAppLink.rel = 'noopener noreferrer'
-  ghAppLink.title = 'Install GitHub App'
-  ghAppLink.addEventListener(
-    'click',
-    () => {
-      markOnboardingMilestone('githubAppOrCliOpened')
-    },
-    { signal },
-  )
-  ghAppLink.append(
-    createIcon('github'),
-    el('span', 'Install GitHub App', 'vf-sidebar-cta-label'),
-    createIcon('external'),
-  )
-
-  const footerLinks = el('div', undefined, 'vf-sidebar-footer-links')
-  const homeLink = el('a', 'Home', 'vf-sidebar-sublink')
-  homeLink.href = '/'
-  homeLink.addEventListener(
-    'click',
-    (event) => {
-      if (!isPlainPrimaryClick(event)) return
-      event.preventDefault()
-      closeMobileNav('main')
-      options.onNavigate('/')
-    },
-    { signal },
-  )
-  const docsSublink = el('a', 'Docs', 'vf-sidebar-sublink')
-  docsSublink.href = '/docs'
-  docsSublink.addEventListener(
-    'click',
-    (event) => {
-      if (!isPlainPrimaryClick(event)) return
-      event.preventDefault()
-      closeMobileNav('main')
-      options.onNavigate('/docs')
-    },
-    { signal },
-  )
-  const repoLink = el('a', 'GitHub', 'vf-sidebar-sublink')
-  repoLink.href = GITHUB_REPO_URL
-  repoLink.target = '_blank'
-  repoLink.rel = 'noopener noreferrer'
-  footerLinks.append(homeLink, docsSublink, repoLink)
-
   const userCardSlot = el('div', undefined, 'vf-sidebar-account-slot')
   let signingOut = false
   let accountRenderController: AbortController | null = null
@@ -1209,7 +1219,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     signal.addEventListener('abort', unsubAuth, { once: true })
   }
 
-  sidebarFooter.append(userCardSlot, ghAppLink, footerLinks)
+  sidebarFooter.append(userCardSlot)
   sidebar.append(sidebarHeader, searchWrap, nav, sidebarFooter)
 
   function syncSidebarCollapseUi(): void {
@@ -1356,6 +1366,249 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   workspaceCol.append(main)
 
+  // In-Dashboard Quick Reference & CLI Slide-Over Drawer
+  const docsBackdrop = el('div', undefined, 'vf-docs-drawer-backdrop')
+  docsBackdrop.dataset.quickDocsBackdrop = 'true'
+  docsBackdrop.hidden = true
+
+  const docsDrawer = el('aside', undefined, 'vf-docs-drawer')
+  docsDrawer.id = 'vf-quick-docs-drawer'
+  docsDrawer.dataset.quickDocsDrawer = 'true'
+  docsDrawer.setAttribute('role', 'dialog')
+  docsDrawer.setAttribute('aria-modal', 'true')
+  docsDrawer.setAttribute('aria-label', 'Quick Reference & CLI')
+
+  const docsHeader = el('div', undefined, 'vf-docs-drawer-head')
+  const docsTitleWrap = el('div', undefined, 'vf-docs-drawer-title-wrap')
+  docsTitleWrap.append(
+    el('h2', 'Quick Reference & CLI', 'vf-docs-drawer-title'),
+    el('p', 'Copy CLI, MCP, SDK, and Open API commands without leaving your workspace.', 'vf-docs-drawer-subtitle'),
+  )
+  const docsCloseBtn = el('button', undefined, 'vf-icon-button vf-docs-drawer-close') as HTMLButtonElement
+  docsCloseBtn.type = 'button'
+  docsCloseBtn.dataset.action = 'close-quick-docs'
+  docsCloseBtn.setAttribute('aria-label', 'Close Quick Docs drawer')
+  docsCloseBtn.append(createIcon('close'))
+  docsHeader.append(docsTitleWrap, docsCloseBtn)
+
+  const docsBody = el('div', undefined, 'vf-docs-drawer-body')
+  const docsFocusableControls: HTMLElement[] = [docsCloseBtn]
+  for (const snippet of QUICK_DOCS_SNIPPETS) {
+    const section = el('div', undefined, 'vf-docs-drawer-item')
+    const rowHead = el('div', undefined, 'vf-docs-drawer-item-head')
+    rowHead.append(el('span', snippet.title, 'vf-docs-drawer-item-title'))
+
+    const copyBtn = el('button', 'Copy', 'vf-docs-copy-btn') as HTMLButtonElement
+    copyBtn.type = 'button'
+    copyBtn.dataset.copySnippet = snippet.id
+    copyBtn.setAttribute('aria-label', `Copy ${snippet.title}`)
+    docsFocusableControls.push(copyBtn)
+    let resetTimer: ReturnType<typeof setTimeout> | undefined
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (resetTimer !== undefined) {
+          clearTimeout(resetTimer)
+          resetTimer = undefined
+        }
+      },
+      { once: true },
+    )
+    copyBtn.addEventListener(
+      'click',
+      () => {
+        void (async () => {
+          try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(snippet.command)
+              if (signal.aborted) return
+              copyBtn.textContent = 'Copied'
+              markOnboardingMilestone('githubAppOrCliOpened')
+              showToast(`${snippet.title} copied`, 'ok')
+              if (resetTimer !== undefined) clearTimeout(resetTimer)
+              resetTimer = setTimeout(() => {
+                resetTimer = undefined
+                if (!signal.aborted) copyBtn.textContent = 'Copy'
+              }, 1600)
+              return
+            }
+          } catch {
+            // Fall through to feedback message
+          }
+          if (signal.aborted) return
+          copyBtn.textContent = 'Select'
+          showToast('Clipboard unavailable — select command to copy', 'error')
+          if (resetTimer !== undefined) clearTimeout(resetTimer)
+          resetTimer = setTimeout(() => {
+            resetTimer = undefined
+            if (!signal.aborted) copyBtn.textContent = 'Copy'
+          }, 1600)
+        })()
+      },
+      { signal },
+    )
+    rowHead.append(copyBtn)
+
+    const desc = el('p', snippet.description, 'vf-docs-drawer-item-desc')
+    const codeBlock = el('pre', snippet.command, 'vf-docs-drawer-pre')
+    section.append(rowHead, desc, codeBlock)
+    docsBody.append(section)
+  }
+
+  const docsShortcutsSection = el('div', undefined, 'vf-docs-drawer-item')
+  docsShortcutsSection.append(
+    el('span', 'Shortcuts & Integrations', 'vf-docs-drawer-item-title'),
+    el('p', 'Press Ctrl+K anywhere to jump between views, scopes, billing, or Bug Bank.', 'vf-docs-drawer-item-desc'),
+  )
+  const docsQuickLinks = el('div', undefined, 'vf-docs-drawer-quicklinks')
+  const drawerGhLink = el('a', 'Install GitHub App ↗', 'vf-docs-drawer-inline-link')
+  drawerGhLink.href = GITHUB_APP_INSTALL_URL
+  drawerGhLink.target = '_blank'
+  drawerGhLink.rel = 'noopener noreferrer'
+  drawerGhLink.addEventListener(
+    'click',
+    () => {
+      markOnboardingMilestone('githubAppOrCliOpened')
+    },
+    { signal },
+  )
+  const drawerRepoLink = el('a', 'GitHub Repo ↗', 'vf-docs-drawer-inline-link')
+  drawerRepoLink.href = GITHUB_REPO_URL
+  drawerRepoLink.target = '_blank'
+  drawerRepoLink.rel = 'noopener noreferrer'
+  const drawerPricingLink = el('a', 'Pricing & Limits', 'vf-docs-drawer-inline-link')
+  drawerPricingLink.href = '/pricing'
+  drawerPricingLink.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeQuickDocs('main')
+      options.onNavigate('/pricing')
+    },
+    { signal },
+  )
+  const drawerEvalLink = el('a', 'Eval Benchmarks', 'vf-docs-drawer-inline-link')
+  drawerEvalLink.href = '/eval'
+  drawerEvalLink.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeQuickDocs('main')
+      options.onNavigate('/eval')
+    },
+    { signal },
+  )
+  docsQuickLinks.append(drawerGhLink, drawerRepoLink, drawerPricingLink, drawerEvalLink)
+  docsShortcutsSection.append(docsQuickLinks)
+  docsBody.append(docsShortcutsSection)
+
+  const docsFooter = el('div', undefined, 'vf-docs-drawer-footer')
+  const fullDocsLink = el('a', 'Open full Docs ↗', 'vf-docs-drawer-full-link')
+  fullDocsLink.href = '/docs'
+  fullDocsLink.dataset.action = 'open-full-docs'
+  fullDocsLink.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeQuickDocs('main')
+      options.onNavigate('/docs')
+    },
+    { signal },
+  )
+  docsFooter.append(fullDocsLink, el('span', 'Esc to close', 'vf-docs-drawer-hint'))
+  docsFocusableControls.push(drawerGhLink, drawerRepoLink, drawerPricingLink, drawerEvalLink, fullDocsLink)
+
+  docsDrawer.append(docsHeader, docsBody, docsFooter)
+  docsBackdrop.append(docsDrawer)
+
+  let quickDocsOpen = false
+  let docsPreviouslyFocused: HTMLElement | null = null
+
+  function resolveSafeFocusReturn(candidate: HTMLElement | null): HTMLElement | null {
+    if (!candidate || candidate.hidden) return null
+    if (
+      typeof document !== 'undefined' &&
+      (candidate === document.body || candidate === document.documentElement)
+    ) {
+      return null
+    }
+    if ('isConnected' in candidate && candidate.isConnected === false) return null
+    if ((candidate as HTMLElement & { disabled?: boolean }).disabled) return null
+    if (
+      (typeof docsBackdrop.contains === 'function' && docsBackdrop.contains(candidate)) ||
+      (typeof paletteBackdrop.contains === 'function' && paletteBackdrop.contains(candidate)) ||
+      (typeof orgPopover.contains === 'function' && orgPopover.contains(candidate)) ||
+      (sidebar.inert && typeof sidebar.contains === 'function' && sidebar.contains(candidate))
+    ) {
+      return null
+    }
+    let ancestor: HTMLElement | null = candidate.parentElement ?? null
+    while (ancestor) {
+      if (ancestor.hidden || ancestor.inert || ancestor.getAttribute?.('aria-hidden') === 'true') {
+        return null
+      }
+      ancestor = ancestor.parentElement ?? null
+    }
+    return candidate
+  }
+
+  function openQuickDocs(priorFocusOverride?: HTMLElement | null): void {
+    if (quickDocsOpen) return
+    const capturedFocus = resolveSafeFocusReturn(
+      priorFocusOverride ??
+        (paletteOpen ? previouslyFocused : null) ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+    )
+    closeOrgPopover()
+    closePalette(false)
+    closeMobileNav('none')
+    docsPreviouslyFocused = capturedFocus
+    quickDocsOpen = true
+    docsBackdrop.hidden = false
+    quickDocsBtn.setAttribute('aria-expanded', 'true')
+    quickDocsBtn.classList.add('is-active')
+    docsCloseBtn.focus()
+  }
+
+  function closeQuickDocs(focusMode: 'restore' | 'main' | 'none' = 'restore'): void {
+    if (!quickDocsOpen) return
+    quickDocsOpen = false
+    docsBackdrop.hidden = true
+    quickDocsBtn.setAttribute('aria-expanded', 'false')
+    quickDocsBtn.classList.remove('is-active')
+    if (focusMode === 'restore') {
+      const target =
+        resolveSafeFocusReturn(docsPreviouslyFocused) ??
+        (sidebar.inert ? menuBtn : quickDocsBtn)
+      target.focus()
+    } else if (focusMode === 'main') {
+      main.focus()
+    }
+    docsPreviouslyFocused = null
+  }
+
+  quickDocsBtn.addEventListener(
+    'click',
+    () => {
+      if (quickDocsOpen) closeQuickDocs('restore')
+      else openQuickDocs()
+    },
+    { signal },
+  )
+  docsCloseBtn.addEventListener('click', () => closeQuickDocs('restore'), { signal })
+  docsBackdrop.addEventListener(
+    'click',
+    (event) => {
+      if (event.target === docsBackdrop) {
+        closeQuickDocs('restore')
+      }
+    },
+    { signal },
+  )
+
   // Command Palette Modal (Ctrl+K / Cmd+K)
   const paletteBackdrop = el('div', undefined, 'vf-cmdk-backdrop')
   paletteBackdrop.hidden = true
@@ -1368,7 +1621,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const paletteHeader = el('div', undefined, 'vf-cmdk-input-row')
   const paletteInput = el('input', undefined, 'vf-cmdk-input') as HTMLInputElement
   paletteInput.type = 'search'
-  paletteInput.placeholder = 'Jump to a page, review rule, docs, or action…'
+  paletteInput.placeholder = 'Jump to a page, scope, docs, or action…'
   paletteInput.setAttribute('role', 'combobox')
   paletteInput.setAttribute('aria-expanded', 'true')
   paletteInput.setAttribute('aria-controls', 'vf-cmdk-list')
@@ -1408,6 +1661,12 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       } else {
         collapseBtn.focus()
       }
+      return
+    }
+    if (item.action === 'open-quick-docs') {
+      const handoffFocus = resolveSafeFocusReturn(previouslyFocused)
+      closePalette(false)
+      openQuickDocs(handoffFocus)
       return
     }
     closePalette(false)
@@ -1495,8 +1754,13 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   function openPalette(): void {
     if (paletteOpen) return
+    const capturedFocus = resolveSafeFocusReturn(
+      (quickDocsOpen ? docsPreviouslyFocused : null) ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+    )
     closeOrgPopover()
-    previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    closeQuickDocs('none')
+    previouslyFocused = capturedFocus
     paletteOpen = true
     paletteBackdrop.hidden = false
     paletteInput.value = ''
@@ -1509,8 +1773,13 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     if (!paletteOpen) return
     paletteOpen = false
     paletteBackdrop.hidden = true
-    if (restoreFocus && previouslyFocused) {
-      previouslyFocused.focus()
+    if (restoreFocus) {
+      const target = resolveSafeFocusReturn(previouslyFocused)
+      if (target) {
+        target.focus()
+      } else {
+        main.focus()
+      }
     }
     previouslyFocused = null
   }
@@ -1557,7 +1826,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     { signal },
   )
 
-  shell.append(skipLink, backdrop, sidebar, workspaceCol, paletteBackdrop)
+  shell.append(skipLink, backdrop, sidebar, workspaceCol, docsBackdrop, paletteBackdrop)
   root.replaceChildren(shell)
 
   let mobileOpen = false
@@ -1663,10 +1932,26 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
         }
         return
       }
+      if (quickDocsOpen && event.key === 'Tab') {
+        event.preventDefault()
+        const focusables = docsFocusableControls.filter((node) => !node.hidden)
+        const currentIdx = focusables.indexOf(document.activeElement as HTMLElement)
+        if (event.shiftKey) {
+          const prevIdx = currentIdx <= 0 ? focusables.length - 1 : currentIdx - 1
+          focusables[prevIdx]?.focus()
+        } else {
+          const nextIdx = currentIdx < 0 || currentIdx >= focusables.length - 1 ? 0 : currentIdx + 1
+          focusables[nextIdx]?.focus()
+        }
+        return
+      }
       if (event.key === 'Escape') {
         if (paletteOpen) {
           event.preventDefault()
           closePalette(true)
+        } else if (quickDocsOpen) {
+          event.preventDefault()
+          closeQuickDocs('restore')
         } else if (orgOpen) {
           closeOrgPopover()
           orgButton.focus()
