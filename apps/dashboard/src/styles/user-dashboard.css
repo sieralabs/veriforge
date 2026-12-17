@@ -538,7 +538,7 @@
   color: #ecfdf5;
 }
 
-.vf-ud-picker {
+.vf-ud-picker:not([hidden]) {
   color-scheme: dark;
   display: grid;
   gap: 12px;

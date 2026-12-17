@@ -1476,7 +1476,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     (event) => {
       if (!isPlainPrimaryClick(event)) return
       event.preventDefault()
-      closeQuickDocs(false)
+      closeQuickDocs('main')
       options.onNavigate('/pricing')
     },
     { signal },
@@ -1488,7 +1488,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     (event) => {
       if (!isPlainPrimaryClick(event)) return
       event.preventDefault()
-      closeQuickDocs(false)
+      closeQuickDocs('main')
       options.onNavigate('/eval')
     },
     { signal },
@@ -1506,7 +1506,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     (event) => {
       if (!isPlainPrimaryClick(event)) return
       event.preventDefault()
-      closeQuickDocs(false)
+      closeQuickDocs('main')
       options.onNavigate('/docs')
     },
     { signal },
@@ -1548,15 +1548,17 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     docsCloseBtn.focus()
   }
 
-  function closeQuickDocs(restoreFocus = true): void {
+  function closeQuickDocs(focusMode: 'restore' | 'main' | 'none' = 'restore'): void {
     if (!quickDocsOpen) return
     quickDocsOpen = false
     docsBackdrop.hidden = true
     quickDocsBtn.setAttribute('aria-expanded', 'false')
     quickDocsBtn.classList.remove('is-active')
-    if (restoreFocus) {
+    if (focusMode === 'restore') {
       const target = resolveSafeFocusReturn(docsPreviouslyFocused) ?? quickDocsBtn
       target.focus()
+    } else if (focusMode === 'main') {
+      main.focus()
     }
     docsPreviouslyFocused = null
   }
@@ -1564,17 +1566,17 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   quickDocsBtn.addEventListener(
     'click',
     () => {
-      if (quickDocsOpen) closeQuickDocs(true)
+      if (quickDocsOpen) closeQuickDocs('restore')
       else openQuickDocs()
     },
     { signal },
   )
-  docsCloseBtn.addEventListener('click', () => closeQuickDocs(true), { signal })
+  docsCloseBtn.addEventListener('click', () => closeQuickDocs('restore'), { signal })
   docsBackdrop.addEventListener(
     'click',
     (event) => {
       if (event.target === docsBackdrop) {
-        closeQuickDocs(true)
+        closeQuickDocs('restore')
       }
     },
     { signal },
@@ -1730,7 +1732,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
         (document.activeElement instanceof HTMLElement ? document.activeElement : null),
     )
     closeOrgPopover()
-    closeQuickDocs(false)
+    closeQuickDocs('none')
     previouslyFocused = capturedFocus
     paletteOpen = true
     paletteBackdrop.hidden = false
@@ -1909,7 +1911,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
           closePalette(true)
         } else if (quickDocsOpen) {
           event.preventDefault()
-          closeQuickDocs(true)
+          closeQuickDocs('restore')
         } else if (orgOpen) {
           closeOrgPopover()
           orgButton.focus()

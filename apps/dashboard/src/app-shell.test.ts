@@ -910,11 +910,14 @@ describe('app-shell navigation model', () => {
       dispatchWindowKey({ key: 'Escape' })
       expect(getActiveElement()).toBe(quickDocsBtn)
 
-      // Re-open and click "Open full Docs ↗" -> closes drawer and navigates to /docs
+      // Re-open and click "Open full Docs ↗" -> closes drawer, moves focus off hidden link, and navigates to /docs
+      const mainEl = root.findAll((el) => el.id === 'vf-main-content')[0]!
       quickDocsBtn.dispatchEvent(makeEvent('click'))
       expect(docsBackdrop.hidden).toBe(false)
+      fullDocsLink.focus()
       fullDocsLink.dispatchEvent(makeEvent('click'))
       expect(docsBackdrop.hidden).toBe(true)
+      expect(getActiveElement()).toBe(mainEl)
       expect(navigated).toEqual(['/docs'])
 
       dispose()
