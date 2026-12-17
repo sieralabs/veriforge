@@ -36,6 +36,7 @@ const (
 	mailerHTTPTimeout        = 10 * time.Second
 	mailerMaxResponseBytes   = int64(64 << 10)
 	maxInMemoryOutboxEntries = 200
+	maxAsyncMailInFlight     = 16
 	maxMailOutboxBytes       = int64(2 << 20) // 2 MiB
 )
 
@@ -146,7 +147,6 @@ type transactionalMailer struct {
 	asyncMu       sync.Mutex
 	asyncCond     *sync.Cond
 	asyncInFlight int
-	asyncSem      chan struct{}
 }
 
 func newTransactionalMailer(cfg mailerConfig) *transactionalMailer {
@@ -163,9 +163,8 @@ func newTransactionalMailer(cfg mailerConfig) *transactionalMailer {
 		cfg.PublicBaseURL = defaultPublicBaseURL
 	}
 	m := &transactionalMailer{
-		cfg:      cfg,
-		now:      func() time.Time { return time.Now().UTC() },
-		asyncSem: make(chan struct{}, 16),
+		cfg: cfg,
+		now: func() time.Time { return time.Now().UTC() },
 	}
 	m.asyncCond = sync.NewCond(&m.asyncMu)
 	return m
@@ -263,18 +262,16 @@ func (m *transactionalMailer) SendAsync(msg transactionalEmail) {
 	if m == nil {
 		return
 	}
-	select {
-	case m.asyncSem <- struct{}{}:
-	default:
+	m.asyncMu.Lock()
+	if m.asyncInFlight >= maxAsyncMailInFlight {
+		m.asyncMu.Unlock()
 		log.Printf("veriforge platform: mailer async queue full, dropping non-blocking %q notification", sanitizeForLog(msg.Template))
 		return
 	}
-	m.asyncMu.Lock()
 	m.asyncInFlight++
 	m.asyncMu.Unlock()
 	go func() {
 		defer func() {
-			<-m.asyncSem
 			m.asyncMu.Lock()
 			m.asyncInFlight--
 			if m.asyncInFlight == 0 {
@@ -478,43 +475,49 @@ func (m *transactionalMailer) writeToOutbox(to, subject, template string) error 
 	m.outboxMu.Lock()
 	defer m.outboxMu.Unlock()
 
+	dataDir := strings.TrimSpace(m.cfg.DataDir)
+	if dataDir != "" {
+		if err := os.MkdirAll(dataDir, 0o700); err != nil {
+			return fmt.Errorf("create mail outbox dir: %w", err)
+		}
+		outboxPath := filepath.Join(dataDir, mailOutboxFileName)
+		encoded, err := json.Marshal(entry)
+		if err != nil {
+			return fmt.Errorf("marshal mail outbox entry: %w", err)
+		}
+		encoded = append(encoded, '\n')
+
+		// Bound audit outbox size by atomically rotating when reaching maxMailOutboxBytes.
+		if info, statErr := os.Stat(outboxPath); statErr == nil && info.Size()+int64(len(encoded)) > maxMailOutboxBytes {
+			if err := writeFileAtomic0600(outboxPath, encoded); err != nil {
+				return err
+			}
+		} else {
+			f, err := os.OpenFile(outboxPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+			if err != nil {
+				return fmt.Errorf("open mail outbox: %w", err)
+			}
+			if err := f.Chmod(0o600); err != nil {
+				_ = f.Close()
+				return fmt.Errorf("chmod mail outbox: %w", err)
+			}
+			if _, err := f.Write(encoded); err != nil {
+				_ = f.Close()
+				return fmt.Errorf("write mail outbox: %w", err)
+			}
+			if err := f.Sync(); err != nil {
+				_ = f.Close()
+				return fmt.Errorf("sync mail outbox: %w", err)
+			}
+			if err := f.Close(); err != nil {
+				return fmt.Errorf("close mail outbox: %w", err)
+			}
+		}
+	}
+
 	m.inMemOutbox = append(m.inMemOutbox, entry)
 	if len(m.inMemOutbox) > maxInMemoryOutboxEntries {
 		m.inMemOutbox = m.inMemOutbox[len(m.inMemOutbox)-maxInMemoryOutboxEntries:]
-	}
-
-	dataDir := strings.TrimSpace(m.cfg.DataDir)
-	if dataDir == "" {
-		return nil
-	}
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
-		return fmt.Errorf("create mail outbox dir: %w", err)
-	}
-	outboxPath := filepath.Join(dataDir, mailOutboxFileName)
-	encoded, err := json.Marshal(entry)
-	if err != nil {
-		return fmt.Errorf("marshal mail outbox entry: %w", err)
-	}
-	encoded = append(encoded, '\n')
-
-	// Bound audit outbox size by atomically rotating when reaching maxMailOutboxBytes.
-	if info, statErr := os.Stat(outboxPath); statErr == nil && info.Size()+int64(len(encoded)) > maxMailOutboxBytes {
-		return writeFileAtomic0600(outboxPath, encoded)
-	}
-
-	f, err := os.OpenFile(outboxPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return fmt.Errorf("open mail outbox: %w", err)
-	}
-	defer f.Close()
-	if err := f.Chmod(0o600); err != nil {
-		return fmt.Errorf("chmod mail outbox: %w", err)
-	}
-	if _, err := f.Write(encoded); err != nil {
-		return fmt.Errorf("write mail outbox: %w", err)
-	}
-	if err := f.Sync(); err != nil {
-		return fmt.Errorf("sync mail outbox: %w", err)
 	}
 	return nil
 }

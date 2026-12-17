@@ -1528,8 +1528,13 @@ type openReviewService struct {
 	userAccountsMu   sync.RWMutex
 	userAccounts     *userAccountService
 	ownersMu         sync.Mutex
-	jobOwners        map[string][]string
-	jobOwnerOrder    []string
+	jobOwners        map[string]jobOwnerEntry
+	nextOwnerSeq     uint64
+}
+
+type jobOwnerEntry struct {
+	owners []string
+	seq    uint64
 }
 
 var openReviewJobIDPattern = regexp.MustCompile(`^open-[0-9a-f]{24}$`)
@@ -1571,7 +1576,7 @@ func openWaitTimeoutFromEnv() time.Duration {
 func newOpenReviewService(o *Orchestrator) *openReviewService {
 	limit, window := openRateConfigFromEnv()
 	github := newGitHubOpenClient()
-	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv()), jobOwners: make(map[string][]string)}
+	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv()), jobOwners: make(map[string]jobOwnerEntry)}
 	if service.recorder != nil {
 		service.recorder.orchestrator = o
 		o.openArchiveAcked = service.recorder.archiveAckedFor
@@ -1653,23 +1658,35 @@ func (s *openReviewService) addJobOwner(jobID, userID string) {
 	s.ownersMu.Lock()
 	defer s.ownersMu.Unlock()
 	if s.jobOwners == nil {
-		s.jobOwners = make(map[string][]string)
+		s.jobOwners = make(map[string]jobOwnerEntry)
 	}
-	existing, exists := s.jobOwners[jobID]
+	entry, exists := s.jobOwners[jobID]
 	if !exists {
-		for len(s.jobOwners) >= 10000 && len(s.jobOwnerOrder) > 0 {
-			oldest := s.jobOwnerOrder[0]
-			s.jobOwnerOrder = s.jobOwnerOrder[1:]
-			delete(s.jobOwners, oldest)
+		if len(s.jobOwners) >= 10000 {
+			var oldestKey string
+			var oldestSeq uint64
+			first := true
+			for k, v := range s.jobOwners {
+				if first || v.seq < oldestSeq {
+					oldestKey = k
+					oldestSeq = v.seq
+					first = false
+				}
+			}
+			if oldestKey != "" {
+				delete(s.jobOwners, oldestKey)
+			}
 		}
-		s.jobOwnerOrder = append(s.jobOwnerOrder, jobID)
+		s.nextOwnerSeq++
+		entry.seq = s.nextOwnerSeq
 	}
-	for _, id := range existing {
+	for _, id := range entry.owners {
 		if id == userID {
 			return
 		}
 	}
-	s.jobOwners[jobID] = append(existing, userID)
+	entry.owners = append(entry.owners, userID)
+	s.jobOwners[jobID] = entry
 }
 
 func (s *openReviewService) removeJobOwner(jobID, userID string) {
@@ -1678,12 +1695,12 @@ func (s *openReviewService) removeJobOwner(jobID, userID string) {
 	}
 	s.ownersMu.Lock()
 	defer s.ownersMu.Unlock()
-	existing := s.jobOwners[jobID]
-	if len(existing) == 0 {
+	entry, exists := s.jobOwners[jobID]
+	if !exists || len(entry.owners) == 0 {
 		return
 	}
-	kept := existing[:0]
-	for _, id := range existing {
+	kept := entry.owners[:0]
+	for _, id := range entry.owners {
 		if id != userID {
 			kept = append(kept, id)
 		}
@@ -1691,16 +1708,17 @@ func (s *openReviewService) removeJobOwner(jobID, userID string) {
 	if len(kept) == 0 {
 		delete(s.jobOwners, jobID)
 	} else {
-		s.jobOwners[jobID] = kept
+		entry.owners = kept
+		s.jobOwners[jobID] = entry
 	}
 }
 
 func (s *openReviewService) takeJobOwners(jobID string) []string {
 	s.ownersMu.Lock()
 	defer s.ownersMu.Unlock()
-	owners := s.jobOwners[jobID]
+	entry := s.jobOwners[jobID]
 	delete(s.jobOwners, jobID)
-	return owners
+	return entry.owners
 }
 
 func buildUserReviewRecordFromOpenResult(job ReviewJob, result ReviewResult, finishedAt time.Time) UserReviewRecord {

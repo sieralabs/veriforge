@@ -22,7 +22,7 @@ func TestTenantWALAppendReplayAndCrashRecovery(t *testing.T) {
 
 	tenantID := "usr_0123456789abcdef"
 	payload1 := []byte(`{"version":1,"user_id":"usr_0123456789abcdef","reviews":[{"job_id":"open-1"}]}`)
-	payload2 := []byte(`{"version":1,"user_id":"usr_0123456789abcdef","reviews":[{"job_id":"open-1"},{"job_id":"open-2"}]}`)
+	payload2 := []byte(`{"version":1,"user_id":"usr_0123456789abcdef","reviews":[{"job_id":"open-1"},{"job_id":"open-2","repository":"org/a&b<c>"}]}`)
 
 	seq1, err := wal.Append(tenantID, "dashboard.json", payload1)
 	if err != nil {

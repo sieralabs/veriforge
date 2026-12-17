@@ -90,7 +90,7 @@ func (svc *userAccountService) resolvedGitHubReposToken() string {
 	return strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
 }
 
-func (svc *userAccountService) buildGitHubReposHTTPClient(allowedHost string) *http.Client {
+func (svc *userAccountService) buildGitHubReposHTTPClient(allowedScheme, allowedHost string) *http.Client {
 	if svc.githubReposHTTPClient != nil {
 		return svc.githubReposHTTPClient
 	}
@@ -100,8 +100,8 @@ func (svc *userAccountService) buildGitHubReposHTTPClient(allowedHost string) *h
 			if len(via) >= 2 {
 				return errors.New("too many redirects")
 			}
-			if !strings.EqualFold(req.URL.Hostname(), allowedHost) {
-				return errors.New("cross-host redirect blocked")
+			if !strings.EqualFold(req.URL.Scheme, allowedScheme) || !strings.EqualFold(req.URL.Hostname(), allowedHost) {
+				return errors.New("cross-host or scheme-downgrade redirect blocked")
 			}
 			return nil
 		},
@@ -160,18 +160,16 @@ func (svc *userAccountService) handleListGitHubRepos(w http.ResponseWriter, r *h
 	}
 
 	baseURL := strings.TrimRight(strings.TrimSpace(svc.githubReposAPIBaseURL), "/")
-	usingDefaultHost := false
 	if baseURL == "" {
 		baseURL = defaultGitHubReposAPIBaseURL
-		usingDefaultHost = true
 	}
 	parsedBase, err := url.Parse(baseURL)
 	if err != nil || (parsedBase.Scheme != "https" && parsedBase.Scheme != "http") || parsedBase.Host == "" {
 		writeUserError(w, http.StatusInternalServerError, "invalid github api configuration")
 		return
 	}
-	if usingDefaultHost && (parsedBase.Scheme != "https" || !strings.EqualFold(parsedBase.Hostname(), "api.github.com")) {
-		writeUserError(w, http.StatusInternalServerError, "invalid github api host")
+	if strings.EqualFold(parsedBase.Hostname(), "api.github.com") && parsedBase.Scheme != "https" {
+		writeUserError(w, http.StatusInternalServerError, "invalid github api scheme")
 		return
 	}
 
@@ -204,7 +202,7 @@ func (svc *userAccountService) handleListGitHubRepos(w http.ResponseWriter, r *h
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 
-	client := svc.buildGitHubReposHTTPClient(parsedBase.Hostname())
+	client := svc.buildGitHubReposHTTPClient(parsedBase.Scheme, parsedBase.Hostname())
 	resp, err := client.Do(req)
 	if err != nil {
 		writeUserError(w, http.StatusBadGateway, "failed to fetch repositories from github")
@@ -232,7 +230,7 @@ func (svc *userAccountService) handleListGitHubRepos(w http.ResponseWriter, r *h
 	}
 
 	var apiRepos []githubAPIRepoEntry
-	if err := json.Unmarshal(body, &apiRepos); err != nil {
+	if err := json.Unmarshal(stripUTF8BOM(body), &apiRepos); err != nil {
 		writeUserError(w, http.StatusBadGateway, "invalid repository payload from github")
 		return
 	}

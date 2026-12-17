@@ -525,6 +525,7 @@ func (s *userAccountStore) AuthenticateAPIKey(rawKey string) (*UserAccount, *API
 	}
 	rec, err := s.ensureCompleteLocked(idxEntry.UserID)
 	if err != nil {
+		log.Printf("veriforge platform: failed to load complete record during api key auth for %s: %v", sanitizeForLog(idxEntry.UserID), err)
 		return nil, nil, errInvalidAPIKey
 	}
 

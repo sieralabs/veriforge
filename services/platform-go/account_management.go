@@ -598,6 +598,9 @@ func (svc *userAccountService) handleChangePassword(w http.ResponseWriter, r *ht
 	if !svc.enforceCSRF(w, r, false) {
 		return
 	}
+	if !svc.checkAuthRateLimit(w, r) {
+		return
+	}
 	user, ok := svc.requireSession(w, r)
 	if !ok {
 		return

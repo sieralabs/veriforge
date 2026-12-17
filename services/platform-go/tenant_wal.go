@@ -175,11 +175,13 @@ func (w *tenantWAL) appendRecordLocked(tenantID, file, op string, compactPayload
 	if len(compactPayload) > 0 {
 		rec.Payload = json.RawMessage(compactPayload)
 	}
-	line, err := json.Marshal(rec)
-	if err != nil {
+	var lineBuf bytes.Buffer
+	enc := json.NewEncoder(&lineBuf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(rec); err != nil {
 		return 0, fmt.Errorf("marshal tenant WAL record: %w", err)
 	}
-	line = append(line, '\n')
+	line := lineBuf.Bytes()
 	if len(line) > maxWALLineBytes {
 		return 0, errWALRecordTooLarge
 	}
@@ -187,19 +189,22 @@ func (w *tenantWAL) appendRecordLocked(tenantID, file, op string, compactPayload
 	if info, statErr := w.file.Stat(); statErr == nil {
 		startOffset = info.Size()
 	}
-	if _, err := w.file.Write(line); err != nil {
-		_ = w.file.Truncate(startOffset)
+	cleanupPartial := func() {
+		if truncErr := w.file.Truncate(startOffset); truncErr != nil {
+			log.Printf("veriforge platform: tenant WAL truncate after failed write failed: %v", truncErr)
+			_, _ = w.file.Write([]byte("\n"))
+		}
 		_ = w.file.Sync()
 		_ = w.file.Close()
 		w.file = nil
 		w.seq = nextSeq
+	}
+	if _, err := w.file.Write(line); err != nil {
+		cleanupPartial()
 		return 0, fmt.Errorf("write tenant WAL record: %w", err)
 	}
 	if err := w.file.Sync(); err != nil {
-		_ = w.file.Truncate(startOffset)
-		_ = w.file.Close()
-		w.file = nil
-		w.seq = nextSeq
+		cleanupPartial()
 		return 0, fmt.Errorf("sync tenant WAL: %w", err)
 	}
 	w.seq = nextSeq
