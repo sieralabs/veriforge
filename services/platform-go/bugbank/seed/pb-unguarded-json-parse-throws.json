@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-json-parse-throws",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-json-parse-throws",
+  "category": "error-handling",
+  "trigger": "A string field from a database or external store contains malformed JSON.",
+  "guard_missing": "No try/catch around JSON.parse to handle invalid JSON gracefully.",
+  "root_cause": "JSON.parse() runs outside try/catch on an unvalidated DB string, crashing the handler on corrupt JSON.",
+  "example": "Calling JSON.parse(record.config) directly without try/catch crashes the handler on corrupt data.",
+  "fix_example": "try { cfg = JSON.parse(raw); } catch { cfg = undefined; }",
+  "trap": "Not a bug if the caller intentionally lets parse errors propagate to a top-level boundary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Crosstalk-Solutions/project-nomad",
+    "pr_number": 562,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Crosstalk-Solutions/project-nomad/pull/562#discussion_r2997183977 at admin/app/services/zim_service.ts:404.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

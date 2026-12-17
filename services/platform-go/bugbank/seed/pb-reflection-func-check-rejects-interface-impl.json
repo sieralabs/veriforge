@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflection-func-check-rejects-interface-impl",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflection-func-check-rejects-interface-impl",
+  "category": "api-contract",
+  "trigger": "Routing a typed interface value like error through a reflection helper that rejects",
+  "guard_missing": "Handle typed interface values directly or exempt interface implementations from func rejection",
+  "root_cause": "Routing typed error values through a reflection helper that rejects reflect.Func silently drops",
+  "example": "type fnErr func() string; log.WithError(fnErr(...)) // dropped by addField",
+  "fix_example": "Handle typed error values directly without reflection, or exempt interface implementations from func",
+  "trap": "The helper explicitly intends to reject all function-kinded values regardless of interfaces",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sirupsen/logrus",
+    "pr_number": 1577,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sirupsen/logrus/pull/1577#discussion_r3799339160 at entry.go:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-sql-in-clause-parameters",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-sql-in-clause-parameters",
+  "category": "api-contract",
+  "trigger": "An unbounded slice of IDs is passed directly to an SQL IN clause",
+  "guard_missing": "Batch the IN query into bounded chunks or fetch without the IN filter",
+  "root_cause": "Passing an unbounded ID slice to an SQL IN clause exceeds database bind parameter limits like SQLite's 32k.",
+  "example": "Passing >32k IDs to Where(MachineIdIn(ids...)) exceeds SQLite's bind parameter limit",
+  "fix_example": "Batch the IN query into bounded chunks or fetch all rows without the IN filter.",
+  "trap": "The input slice is bounded below the database parameter limit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "crowdsecurity/crowdsec",
+    "pr_number": 4712,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by blotus (MIT); verbatim comment not stored. Source: https://github.com/crowdsecurity/crowdsec/pull/4712#discussion_r4122797880 at pkg/database/flush.go:312.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

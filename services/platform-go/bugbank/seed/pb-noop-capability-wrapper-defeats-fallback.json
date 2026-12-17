@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-noop-capability-wrapper-defeats-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "noop-capability-wrapper-defeats-fallback",
+  "category": "resource-lifecycle",
+  "trigger": "Wrapper unconditionally implements an optional interface with a no-op",
+  "guard_missing": "Missing capability check or returning an unsupported error for callers",
+  "root_cause": "Wrapper unconditionally implements an optional close interface as a no-op, defeating callers' full-close fallback.",
+  "example": "Wrapper implements CloseWrite() returning nil when inner stream lacks it, skipping full Close() fallback",
+  "fix_example": "Return an unsupported error when inner stream lacks capability, or only expose interface conditionally.",
+  "trap": "Callers do not use interface assertion for fallback or the no-op is intentional",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jpillora/chisel",
+    "pr_number": 609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jpillora/chisel/pull/609#discussion_r3596935712 at share/cnet/conn_rwc.go:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

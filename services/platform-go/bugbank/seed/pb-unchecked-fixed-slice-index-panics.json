@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-fixed-slice-index-panics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-fixed-slice-index-panics",
+  "category": "error-handling",
+  "trigger": "Fixed-length slice `[..N]` indexes an external or environment string shorter than N bytes",
+  "guard_missing": "Bounds-checked slicing like `.get(..N)` or length check before indexing",
+  "root_cause": "Slicing an external string with [..8] panics at runtime if the string is shorter than 8 bytes.",
+  "example": "Slicing `&env!(\"COMMIT_HASH\")[..8]` panics at runtime if the build provides a shorter hash",
+  "fix_example": "hash.get(..8).unwrap_or(hash)",
+  "trap": "Input string is statically guaranteed to be at least N bytes long",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sxyazi/yazi",
+    "pr_number": 4011,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sxyazi/yazi/pull/4011#discussion_r3329736319 at yazi-version/src/lib.rs:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

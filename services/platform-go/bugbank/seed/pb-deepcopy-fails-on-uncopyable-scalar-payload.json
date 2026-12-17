@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deepcopy-fails-on-uncopyable-scalar-payload",
+  "bank": "production",
+  "language": "Python",
+  "class": "deepcopy-fails-on-uncopyable-scalar-payload",
+  "category": "api-contract",
+  "trigger": "deepcopy is called on a container holding a 0-d object array with uncopyable",
+  "guard_missing": "Shallow-copy container or handle TypeError instead of recursively deepcopying arbitrary scalar payloads",
+  "root_cause": "Calling deepcopy on data dict recursively copies 0-d object arrays containing uncopyable payloads",
+  "example": "deepcopy(first.data) recurses into a 0-d object array holding a lock and raises TypeError",
+  "fix_example": "Shallow-copy data containers or handle TypeError instead of recursively deepcopying arbitrary scalar payloads.",
+  "trap": "All values in the data dictionary are guaranteed to be deepcopy-safe",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/supervision",
+    "pr_number": 3316,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/roboflow/supervision/pull/3316#discussion_r4927135030 at src/supervision/detection/core.py:2793.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

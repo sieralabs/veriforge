@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-base64-length-check-counts-line-breaks",
+  "bank": "production",
+  "language": "Go",
+  "class": "base64-length-check-counts-line-breaks",
+  "category": "api-contract",
+  "trigger": "Checking encoded base64 string length before stripping CR/LF line breaks",
+  "guard_missing": "Missing whitespace or newline stripping before comparing encoded length to limit",
+  "root_cause": "Length check counts CR/LF line breaks against the limit even though the base64 decoder accepts them.",
+  "example": "Line-wrapped base64 from a CLI utility exceeds max encoded length despite valid decoded size.",
+  "fix_example": "cleaned := strings.NewReplacer(\"\\r\", \"\", \"\\n\", \"\").Replace(encoded); checkLen(cleaned)",
+  "trap": "Not a bug if the decoder strictly rejects line breaks in base64 input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/github-mcp-server",
+    "pr_number": 4012,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/github-mcp-server/pull/4012#discussion_r4773054890 at pkg/github/attachments.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

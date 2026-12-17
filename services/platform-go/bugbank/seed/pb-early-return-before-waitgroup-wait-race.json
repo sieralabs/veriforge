@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-before-waitgroup-wait-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-return-before-waitgroup-wait-race",
+  "category": "concurrency",
+  "trigger": "A worker pool function returns the first error before closing work and waiting on WaitGroup",
+  "guard_missing": "Close the work channel and call wg.Wait() before returning the error",
+  "root_cause": "Function returns the first error before closing the work channel and waiting for active workers to finish.",
+  "example": "if hasErr { return firstErr }  // workers still running and writing",
+  "fix_example": "if hasErr { close(work); wg.Wait(); return firstErr }",
+  "trap": "When workers are detached by design and share no state with the caller",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "samber/lo",
+    "pr_number": 858,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by d-enk (MIT); verbatim comment not stored. Source: https://github.com/samber/lo/pull/858#discussion_r3032064336 at parallel/slice.go:201.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

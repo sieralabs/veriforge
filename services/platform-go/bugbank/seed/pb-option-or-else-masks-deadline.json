@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-option-or-else-masks-deadline",
+  "bank": "production",
+  "language": "Rust",
+  "class": "option-or-else-masks-deadline",
+  "category": "concurrency",
+  "trigger": "Two independent optional deadlines are combined with or_else instead of min",
+  "guard_missing": "No minimum comparison across both optional deadlines when scheduling next wakeup",
+  "root_cause": "Combining independent optional deadlines with or_else short-circuits, delaying an earlier deadline behind a later one.",
+  "example": "retry_deadline.or_else(|| breaker_deadline) sleeps 300s for retry, delaying a 10s probe",
+  "fix_example": "Take the minimum of both optional deadlines instead of short-circuiting with or_else.",
+  "trap": "When the second deadline is strictly dependent on the first completing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linera-io/linera-protocol",
+    "pr_number": 6695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma2bd (Apache-2.0); verbatim comment not stored. Source: https://github.com/linera-io/linera-protocol/pull/6695#discussion_r3991437662 at linera-core/src/client/chain_client/mod.rs:3302.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

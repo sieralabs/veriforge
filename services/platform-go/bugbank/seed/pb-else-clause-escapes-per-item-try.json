@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-else-clause-escapes-per-item-try",
+  "bank": "production",
+  "language": "Python",
+  "class": "else-clause-escapes-per-item-try",
+  "category": "error-handling",
+  "trigger": "A post-success check runs in try-except-else and raises a transient error",
+  "guard_missing": "Wrap the else-clause check in its own try-except to isolate per-item failures",
+  "root_cause": "Post-success check in try-except-else sits outside the try block, so transient errors escape and abort the loop.",
+  "example": "for item in items: try: build(item) except Exception: log() else: verify(item)  # uncaught error aborts loop",
+  "fix_example": "else: try: verify(item) except Exception as e: log(e)",
+  "trap": "When any failure in the post-success check is intentionally fatal to the entire batch",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hindsightai/hindsight",
+    "pr_number": 3662,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sanderhoff-alt (MIT); verbatim comment not stored. Source: https://github.com/hindsightai/hindsight/pull/3662#discussion_r3879879706 at hindsight-api-slim/hindsight_api/engine/vector_index_health.py:415.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

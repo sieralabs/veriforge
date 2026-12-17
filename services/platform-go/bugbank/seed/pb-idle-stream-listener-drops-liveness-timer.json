@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-idle-stream-listener-drops-liveness-timer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "idle-stream-listener-drops-liveness-timer",
+  "category": "concurrency",
+  "trigger": "All notification streams are healthy and the connection is silently black-holed without FIN/RST",
+  "guard_missing": "Periodic liveness timer or transport keepalive when no recovery breakers are active",
+  "root_cause": "Removing all recovery timers in steady state leaves the listener without a wake-up on half-open connections.",
+  "example": "Clearing all probe timers in steady state leaves an idle stream listener deaf on a half-open",
+  "fix_example": "Re-arm a periodic liveness timer at the initial interval instead of removing all timers.",
+  "trap": "Transport-level HTTP/2 or TCP keepalives are enabled on the underlying channel",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linera-io/linera-protocol",
+    "pr_number": 6695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma2bd (Apache-2.0); verbatim comment not stored. Source: https://github.com/linera-io/linera-protocol/pull/6695#discussion_r4011468119 at linera-core/src/client/chain_client/mod.rs:3398.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-default-url-panics-downstream",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-default-url-panics-downstream",
+  "category": "api-contract",
+  "trigger": "Defaulting a missing or non-string URL field to an empty string during parsing",
+  "guard_missing": "Validate and parse the URL at the boundary, returning an error on missing or",
+  "root_cause": "Missing or non-string URL fields default to empty strings at parse boundary, causing downstream",
+  "example": "Parsing JSON with unwrap_or(\"\") for a URL field succeeds and later panics on Url::parse().unwrap().",
+  "fix_example": "let url = obj[\"url\"].as_str().filter(|s| Url::parse(s).is_ok()).ok_or(Error::InvalidInput)?; — validate URL at boundary.",
+  "trap": "Not a bug when downstream consumers handle empty or invalid URLs without panicking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Y2Z/monolith",
+    "pr_number": 573,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (0BSD); verbatim comment not stored. Source: https://github.com/Y2Z/monolith/pull/573#discussion_r4862937406 at src/replay.rs:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

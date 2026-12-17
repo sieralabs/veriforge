@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-try-suppresses-primary-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-try-suppresses-primary-check",
+  "category": "error-handling",
+  "trigger": "Secondary fallible file parse inside same try block masks primary staleness check",
+  "guard_missing": "Evaluate and return on the primary check before attempting the secondary parse",
+  "root_cause": "Secondary JSON parse inside the same try block throws on invalid files, masking the primary commit mismatch.",
+  "example": "Commit mismatch check and large JSON parse share one try/catch, returning false on JSON error",
+  "fix_example": "if metaCommit != headCommit { return true }; try { return isPartial(graphPath) } catch { return false }",
+  "trap": "Primary check cannot be evaluated independently of the secondary parse",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KnowifyLab/Understand-Anything",
+    "pr_number": 854,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/KnowifyLab/Understand-Anything/pull/854#discussion_r4929548469 at understand-anything-plugin/hooks/session-start-stale-check.mjs:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

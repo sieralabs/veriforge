@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-platform-specific-retry-runs-unconditionally",
+  "bank": "production",
+  "language": "Go",
+  "class": "platform-specific-retry-runs-unconditionally",
+  "category": "error-handling",
+  "trigger": "Retry/backoff loop for a platform-specific transient error runs on all OSes",
+  "guard_missing": "Gate the retry loop on the target platform or retryable error",
+  "root_cause": "Retry backoff loop for Windows file-sharing locks runs on all platforms, delaying persistent Unix write errors.",
+  "example": "Windows file-lock retry loop runs on Linux, delaying permission-denied failures by seconds",
+  "fix_example": "if runtime.GOOS == \"windows\" { retryWithBackoff(writeFn) } else { writeFn() }",
+  "trap": "Transient write errors are equally expected and retryable on all platforms",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JanDeDobbeleer/oh-my-posh",
+    "pr_number": 7642,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JanDeDobbeleer/oh-my-posh/pull/7642#discussion_r3543286417 at src/shell/filesystem.go:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

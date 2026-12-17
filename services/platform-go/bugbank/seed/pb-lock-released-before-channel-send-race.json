@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-released-before-channel-send-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "lock-released-before-channel-send-race",
+  "category": "concurrency",
+  "trigger": "Goroutine checks closed flag under mutex, unlocks, then sends on channel",
+  "guard_missing": "Hold lock across send or coordinate pending sends before closing channel",
+  "root_cause": "Unlocking the mutex after checking closed creates a TOCTOU race where concurrent close panics channel send.",
+  "example": "Unlocking mutex after checking closed flag allows concurrent close to panic channel send",
+  "fix_example": "Hold the mutex across the send or coordinate pending sends with a WaitGroup before closing.",
+  "trap": "Channel is never closed while any sender can still be active",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MetaCubeX/mihomo",
+    "pr_number": 2519,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/MetaCubeX/mihomo/pull/2519#discussion_r2702082304 at transport/sudoku/multiplex/session.go:389.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

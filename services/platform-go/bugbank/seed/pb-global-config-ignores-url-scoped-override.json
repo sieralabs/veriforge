@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-config-ignores-url-scoped-override",
+  "bank": "production",
+  "language": "Rust",
+  "class": "global-config-ignores-url-scoped-override",
+  "category": "api-contract",
+  "trigger": "Proxy helper reads only global config key while underlying client resolves URL-scoped entries first",
+  "guard_missing": "Resolve URL-scoped config overrides before falling back to the global key",
+  "root_cause": "Proxy helper reads only the global config key while the underlying client resolves URL-scoped overrides first.",
+  "example": "proxy_for(url, config.get_string(\"http.proxy\").ok())",
+  "fix_example": "Resolve URL-scoped config keys before falling back to the global key.",
+  "trap": "Not a bug when the config system does not support URL-scoped overrides.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FuelLabs/sway",
+    "pr_number": 7765,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pixelcircuits (Apache-2.0); verbatim comment not stored. Source: https://github.com/FuelLabs/sway/pull/7765#discussion_r4775798218 at forc-pkg/src/source/git/mod.rs:401.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

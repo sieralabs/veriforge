@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefetch-env-diverges-from-build-env",
+  "bank": "production",
+  "language": "Go",
+  "class": "prefetch-env-diverges-from-build-env",
+  "category": "api-contract",
+  "trigger": "A prefetch step uses a different cache environment configuration than the main build step",
+  "guard_missing": "Reuse the resolved build environment when invoking the prefetch command",
+  "root_cause": "Prefetch uses a different environment and incomplete template rendering than the actual build step, warming the wrong cache.",
+  "example": "Prefetch warms GOMODCACHE from proxy env while the build reads from its own env",
+  "fix_example": "Reuse the resolved builder environment when invoking the prefetch command.",
+  "trap": "Prefetch and build share the exact same environment resolver",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goreleaser/goreleaser",
+    "pr_number": 7395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/goreleaser/goreleaser/pull/7395#discussion_r4850917374 at internal/pipe/gomod/gomod_proxy.go:224. Merged near-duplicate pattern: Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/goreleaser/goreleaser/pull/7395#discussion_r4850756157 at internal/pipe/gomod/gomod_proxy.go:212.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

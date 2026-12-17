@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-response-spread-overwrites-measured-metrics",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "response-spread-overwrites-measured-metrics",
+  "category": "data-integrity",
+  "trigger": "Transformed response object contains a field matching an internally measured metric",
+  "guard_missing": "Omit or re-apply internal measurement fields after spreading transformed response data",
+  "root_cause": "Spreading transformed response fields after internal metrics lets an untrusted response payload",
+  "example": "Returning `{ streamingMetrics, ...transformedOutput }` lets a response payload spoof `streamingMetrics`",
+  "fix_example": "Omit internal metric keys from transformed output or re-apply measured metrics after spreading.",
+  "trap": "Transformed output is sanitized to strip reserved internal keys before spreading",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "promptfoo/promptfoo",
+    "pr_number": 5680,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jameshiester-oai (MIT); verbatim comment not stored. Source: https://github.com/promptfoo/promptfoo/pull/5680#discussion_r4948861582 at src/providers/http.ts:2983.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

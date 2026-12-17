@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-release-desyncs-refcount",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-release-desyncs-refcount",
+  "category": "resource-lifecycle",
+  "trigger": "finally block releases refcount unconditionally when early-return acquire path skipped increment",
+  "guard_missing": "Match release condition to acquire path so skipped increments are not decremented",
+  "root_cause": "finally block decrements refcount unconditionally even when early-return session reuse skipped incrementing it.",
+  "example": "Cleanup finally decrements context refcount even when session-reuse path returned before incrementing",
+  "fix_example": "if not use_managed and not config.session_id: await release_context(sig)",
+  "trap": "Every acquire path increments refcount or release is keyed by an acquired flag",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unclecode/crawl4ai",
+    "pr_number": 1640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/unclecode/crawl4ai/pull/1640#discussion_r2656549856 at crawl4ai/async_crawler_strategy.py:1062.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-approximate-row-count-used-for-limit",
+  "bank": "production",
+  "language": "Go",
+  "class": "approximate-row-count-used-for-limit",
+  "category": "data-integrity",
+  "trigger": "Exact COUNT(*) replaced with Postgres reltuples estimate in shared count query",
+  "guard_missing": "Use exact COUNT(*) for limit checks or when reltuples is negative",
+  "root_cause": "Using Postgres reltuples estimate for exact license limits returns stale counts or -1 before ANALYZE.",
+  "example": "Using pg_class.reltuples instead of COUNT(*) for a license or quota check returns stale estimates or -1",
+  "fix_example": "Use exact COUNT(*) for limit checks and when reltuples < 0; use reltuples only for stats.",
+  "trap": "Using reltuples is acceptable for approximate UI stats or monitoring gauges where exactness is not required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harness/harness",
+    "pr_number": 3719,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sapa96 (Apache-2.0); verbatim comment not stored. Source: https://github.com/harness/harness/pull/3719#discussion_r4466321627 at store/build/build.go:470.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

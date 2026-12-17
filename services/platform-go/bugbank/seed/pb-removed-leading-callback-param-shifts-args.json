@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-leading-callback-param-shifts-args",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "removed-leading-callback-param-shifts-args",
+  "category": "api-contract",
+  "trigger": "Unused leading parameter is removed from a callback signature",
+  "guard_missing": "Keep unused leading parameters or prefix with underscore to preserve positions",
+  "root_cause": "Removing an unused leading parameter from a callback shifts subsequent arguments into the wrong parameters.",
+  "example": "Removing unused first param (el, idx) -> (idx) binds idx to the element instead of index.",
+  "fix_example": "function onSlide(_slideEl, slideIndex) { ... }",
+  "trap": "All callers were updated to pass only the remaining arguments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nolimits4web/swiper",
+    "pr_number": 4022,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nolimits4web (MIT); verbatim comment not stored. Source: https://github.com/nolimits4web/swiper/pull/4022#discussion_r539303516 at src/components/core/update/updateSlides.js:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

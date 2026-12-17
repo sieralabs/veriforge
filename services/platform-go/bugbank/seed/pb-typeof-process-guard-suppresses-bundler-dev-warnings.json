@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typeof-process-guard-suppresses-bundler-dev-warnings",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "typeof-process-guard-suppresses-bundler-dev-warnings",
+  "category": "api-contract",
+  "trigger": "A dev warning checks typeof process !== 'undefined' before process.env.NODE_ENV",
+  "guard_missing": "Use bare process.env.NODE_ENV so Vite/esbuild static replacement works in browser bundles",
+  "root_cause": "Checking typeof process !== 'undefined' prevents Vite/esbuild static replacement of process.env.NODE_ENV",
+  "example": "In Vite browser dev builds typeof process is 'undefined', silently suppressing the",
+  "fix_example": "if (process.env.NODE_ENV !== 'production') — use bare process.env.NODE_ENV for bundler static replacement.",
+  "trap": "When running in Node.js or a bundler that polyfills the global process",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TanStack/table",
+    "pr_number": 6602,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jamalkamaladdin (MIT); verbatim comment not stored. Source: https://github.com/TanStack/table/pull/6602#discussion_r4138860800 at packages/table-core/src/features/column-filtering/filterFns.ts:499.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

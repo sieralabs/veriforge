@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rebuild-omits-mutable-derived-pointer",
+  "bank": "production",
+  "language": "Python",
+  "class": "rebuild-omits-mutable-derived-pointer",
+  "category": "data-integrity",
+  "trigger": "Projection rebuild runs while a derived pointer is stale, followed by incremental update",
+  "guard_missing": "Rebuilding all mutable derived pointers from immutable events in the same transaction",
+  "root_cause": "Projection rebuild restores primary state but leaves a mutable derived pointer stale, corrupting",
+  "example": "Rebuilding primary state without resetting current_revision causes incremental updates to copy stale references.",
+  "fix_example": "Rebuild all mutable derived pointers from immutable events within the same transaction.",
+  "trap": "Derived pointer is immutable or rebuilt elsewhere before any incremental write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/QwenPaw",
+    "pr_number": 8532,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rayrayraykk (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/QwenPaw/pull/8532#discussion_r4439925937 at src/qwenpaw/app/chats/projection_rebuild.py:329.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

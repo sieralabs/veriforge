@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json5-float64-corrupts-large-integers",
+  "bank": "production",
+  "language": "Go",
+  "class": "json5-float64-corrupts-large-integers",
+  "category": "api-contract",
+  "trigger": "Parsing standard JSON through a JSON5 loader that represents numbers as float64",
+  "guard_missing": "Keep standard JSON on a lossless integer-preserving parser or preserve integer lexemes",
+  "root_cause": "Routing .json files through a float64-based JSON5 parser rounds integers above 2^53 and breaks int64/uint64",
+  "example": "Routing .json config files to LoadFromJson5Bytes rounds integers above 2^53 via float64",
+  "fix_example": "Keep .json mapped to the lossless JSON loader, or preserve integer lexemes/json.Number in JSON5.",
+  "trap": "When the JSON5 parser preserves integer lexemes or json.Number without float64 conversion",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zeromicro/go-zero",
+    "pr_number": 5433,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zeromicro/go-zero/pull/5433#discussion_r2867453599 at core/conf/config.go:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

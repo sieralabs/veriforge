@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-response-parsing-outside-retry-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "response-parsing-outside-retry-loop",
+  "category": "error-handling",
+  "trigger": "HTTP 200 response has malformed or missing body fields",
+  "guard_missing": "Parsing and validating the response inside the retry loop",
+  "root_cause": "Response parsing runs after the retry loop ends, so retryable parse/validation errors are never retried.",
+  "example": "Parsing response after retry loop ends means retryable parse errors are never retried.",
+  "fix_example": "Move response parsing and validation inside the retried request call.",
+  "trap": "Parse errors are non-retryable client bugs that should fail immediately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agno-agi/agno",
+    "pr_number": 10875,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kausmeows (Apache-2.0); verbatim comment not stored. Source: https://github.com/agno-agi/agno/pull/10875#discussion_r4929107960 at libs/agno/agno/models/decision/base.py:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

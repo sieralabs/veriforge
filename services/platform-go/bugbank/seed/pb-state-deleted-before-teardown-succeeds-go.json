@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-deleted-before-teardown-succeeds-go",
+  "bank": "production",
+  "language": "Go",
+  "class": "state-deleted-before-teardown-succeeds",
+  "category": "resource-lifecycle",
+  "trigger": "Deleting tracking map entry before resource cancellation succeeds",
+  "guard_missing": "Missing deferral of state removal until teardown returns without error",
+  "root_cause": "Deleting tracking state before cancellation succeeds loses ownership, leaving resources uncleaned if cancellation fails.",
+  "example": "Removing active forward entry before canceling listener loses track if cancel fails",
+  "fix_example": "if err := cancelResource(id); err == nil { delete(active, id) }",
+  "trap": "Cancellation is idempotent and untracked resources are cleaned up by another mechanism",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lima-vm/lima",
+    "pr_number": 5960,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lima-vm/lima/pull/5960#discussion_r4908852856 at pkg/hostagent/port.go:149. Merged near-duplicate pattern: Generalized pattern from public PR review comment by iluv7 (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/agentscope/pull/4469#discussion_r4766003454 at src/agentscope/realtime/_openai/_model.py:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

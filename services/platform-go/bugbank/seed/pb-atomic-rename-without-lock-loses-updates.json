@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-atomic-rename-without-lock-loses-updates",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "atomic-rename-without-lock-loses-updates",
+  "category": "data-integrity",
+  "trigger": "Concurrent processes read-modify-write a shared file using only temp-file atomic rename",
+  "guard_missing": "Acquire a file lock around the entire read-modify-write cycle",
+  "root_cause": "Concurrent processes read the same file snapshot, append locally, and atomically rename, overwriting each other's updates.",
+  "example": "Parallel CLI invocations read a JSON list, append their entry, and rename over each other",
+  "fix_example": "withFileLock(path, () => { data := read(path); data.push(item); writeAtomic(path, data) })",
+  "trap": "Invocations are strictly serialized by an external orchestrator",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KnowifyLab/Understand-Anything",
+    "pr_number": 854,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/KnowifyLab/Understand-Anything/pull/854#discussion_r4930028024 at understand-anything-plugin/skills/understand/record-incremental-failure.mjs:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

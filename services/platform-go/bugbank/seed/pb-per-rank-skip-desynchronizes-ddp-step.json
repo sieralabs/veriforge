@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-rank-skip-desynchronizes-ddp-step",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-rank-skip-desynchronizes-ddp-step",
+  "category": "concurrency",
+  "trigger": "A distributed training loop skips an optimizer step locally on a per-rank condition",
+  "guard_missing": "All-reduce the skip flag across ranks so every rank skips or steps together",
+  "root_cause": "Skipping optimizer.step() on a per-rank NaN/Inf check desynchronizes DDP ranks and hangs collective operations.",
+  "example": "Rank 0 sees NaN grad norm and continues, while Rank 1 calls optimizer.step(), hanging DDP",
+  "fix_example": "skip = all_reduce(is_nan_or_inf, MAX); if not skip: optimizer.step()",
+  "trap": "When training runs on a single rank without distributed collective synchronization",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "karpathy/nanochat",
+    "pr_number": 587,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/karpathy/nanochat/pull/587#discussion_r2887663595 at scripts/chat_sft.py:445.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

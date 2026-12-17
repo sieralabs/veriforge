@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-task-map-keyed-without-subscope-id",
+  "bank": "production",
+  "language": "Python",
+  "class": "task-map-keyed-without-subscope-id",
+  "category": "concurrency",
+  "trigger": "Task tracking map keyed only by parent ID cancels concurrent tasks in sibling sub-scopes",
+  "guard_missing": "Key task ownership by (parent_id, subscope_id) across start and stop paths",
+  "root_cause": "Task map keyed only by parent ID causes concurrent sub-scopes to overwrite and cancel sibling tasks.",
+  "example": "self._stop_typing(chat_id); self._typing_tasks[chat_id] = create_task(...)",
+  "fix_example": "Key task map by (parent_id, subscope_id) across both start and stop paths.",
+  "trap": "Not a bug if at most one sub-scope can be active per parent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HKUDS/nanobot",
+    "pr_number": 5803,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chengyongru (MIT); verbatim comment not stored. Source: https://github.com/HKUDS/nanobot/pull/5803#discussion_r4073821754 at nanobot/channels/telegram/runtime.py:2108.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

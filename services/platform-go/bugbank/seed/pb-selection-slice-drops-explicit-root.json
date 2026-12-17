@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-selection-slice-drops-explicit-root",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "selection-slice-drops-explicit-root",
+  "category": "api-contract",
+  "trigger": "A selection slicing helper constructs a child selection without forwarding the parent root",
+  "guard_missing": "Missing preservation of the original selection's explicit root on the new frame",
+  "root_cause": "Slicing helper constructs a new selection without forwarding the parent's explicit root, resetting it to default.",
+  "example": "Slicing a selection with _make([el]) resets root to the default document, breaking subsequent positional filters",
+  "fix_example": "Forward the parent selection's explicit root when constructing the sliced child selection.",
+  "trap": "Selection has no explicit root and defaults to the loaded document.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cheeriojs/cheerio",
+    "pr_number": 5669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/cheeriojs/cheerio/pull/5669#discussion_r4869518708 at src/api/traversing.ts:963.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

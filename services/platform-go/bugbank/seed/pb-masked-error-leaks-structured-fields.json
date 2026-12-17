@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-masked-error-leaks-structured-fields",
+  "bank": "production",
+  "language": "Go",
+  "class": "masked-error-leaks-structured-fields",
+  "category": "security",
+  "trigger": "Error response masks message string but still merges custom structured fields from error",
+  "guard_missing": "Omit or redact custom structured fields when internal error masking is active",
+  "root_cause": "Masking err.Error() while still merging custom structured error fields into the JSON response leaks internal details.",
+  "example": "Error handler replaces err.Error() with generic text then copies err.Details() into JSON",
+  "fix_example": "if errhide.Hides(err) { return map[string]any{\"message\": errhide.Apply(err)} }",
+  "trap": "When custom fields are explicitly sanitized or safe for external clients",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gofr-dev/gofr",
+    "pr_number": 4519,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Umang01-hash (Apache-2.0); verbatim comment not stored. Source: https://github.com/gofr-dev/gofr/pull/4519#discussion_r4737689582 at pkg/gofr/http/responder.go:396.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

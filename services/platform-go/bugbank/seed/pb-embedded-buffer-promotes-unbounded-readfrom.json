@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-embedded-buffer-promotes-unbounded-readfrom",
+  "bank": "production",
+  "language": "Go",
+  "class": "embedded-buffer-promotes-unbounded-readfrom",
+  "category": "resource-lifecycle",
+  "trigger": "A bounded writer embeds bytes.Buffer and is passed to io.Copy or os/exec",
+  "guard_missing": "Store bytes.Buffer in a named field or implement a bounded ReadFrom",
+  "root_cause": "Embedding `bytes.Buffer` promotes `ReadFrom`, which `io.Copy` prefers over custom `Write`, bypassing size limits.",
+  "example": "io.Copy prefers promoted bytes.Buffer.ReadFrom over custom Write, bypassing the size limit.",
+  "fix_example": "Store `bytes.Buffer` in a named field instead of embedding, or implement a bounded `ReadFrom`.",
+  "trap": "Wrapper is only ever invoked via direct Write calls.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "henrygd/beszel",
+    "pr_number": 2440,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/henrygd/beszel/pull/2440#discussion_r4116207318 at agent/systemd.go:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

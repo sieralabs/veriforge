@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-map-merged-to-empty-map",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-map-merged-to-empty-map",
+  "category": "api-contract",
+  "trigger": "Merging multiple nil maps allocates an empty non-nil map before downstream nil checks",
+  "guard_missing": "Keep the merged map nil when all input maps are nil",
+  "root_cause": "Merging all-nil maps allocates an empty non-nil map, causing downstream == nil template checks to fail.",
+  "example": "Allocating make(map[string]any) before merging causes downstream `== nil` template checks to fail.",
+  "fix_example": "Keep merged map nil when all inputs are nil; initialize empty map only after template expansion.",
+  "trap": "Not a bug if downstream consumers treat nil and empty maps identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lima-vm/lima",
+    "pr_number": 5937,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lima-vm/lima/pull/5937#discussion_r4927732375 at pkg/limayaml/defaults.go:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-mutual-recursion-in-parser",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-mutual-recursion-in-parser",
+  "category": "resource-lifecycle",
+  "trigger": "Parsing deeply nested template literals via mutually recursive string and bracket skippers",
+  "guard_missing": "No recursion depth limit or explicit stack bounds the mutual recursion",
+  "root_cause": "Mutually recursive string and bracket skippers lack a depth bound, causing RecursionError on deeply nested templates.",
+  "example": "A template literal with thousands of nested ${...} expressions triggers RecursionError",
+  "fix_example": "Use an explicit stack or enforce a recursion depth limit with an incomplete result.",
+  "trap": "Input is trusted or recursion depth is bounded by a prior lexer pass",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/SkillSpector",
+    "pr_number": 1233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rng1995 (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA/SkillSpector/pull/1233#discussion_r4960103813 at src/skillspector/nodes/analyzers/static_patterns_data_exfiltration.py:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

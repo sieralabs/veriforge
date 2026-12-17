@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overflow-hidden-clips-focus-ring",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "overflow-hidden-clips-focus-ring",
+  "category": "ui-state",
+  "trigger": "Focusable button has overflow-hidden and a box-shadow focus-visible ring",
+  "guard_missing": "Apply overflow-hidden/truncate to inner label span instead of focusable element",
+  "root_cause": "Applying overflow-hidden to a focusable button clips its outer box-shadow focus-visible ring, hiding keyboard focus.",
+  "example": "<Button className=\"overflow-hidden focus-visible:ring-2\"> clips the outer focus ring",
+  "fix_example": "<Button className=\"focus-visible:ring-2\"><span className=\"truncate\">{label}</span></Button>",
+  "trap": "Focus indicator uses inset ring or inner border inside the element box",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DayuanJiang/next-ai-draw-io",
+    "pr_number": 910,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/DayuanJiang/next-ai-draw-io/pull/910#discussion_r3739581431 at components/model-selector.tsx:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-openprocess-access-denied-treated-as-dead",
+  "bank": "production",
+  "language": "Python",
+  "class": "openprocess-access-denied-treated-as-dead",
+  "category": "error-handling",
+  "trigger": "Checking Windows process liveness with OpenProcess and returning false whenever handle is null",
+  "guard_missing": "Check GetLastError for ERROR_ACCESS_DENIED and treat it as a live process",
+  "root_cause": "Treating a null OpenProcess handle as dead ignores ERROR_ACCESS_DENIED, misclassifying privileged live processes as stale.",
+  "example": "A PID-file liveness check calls OpenProcess and treats ERROR_ACCESS_DENIED as a stale PID",
+  "fix_example": "if not handle: return ctypes.get_last_error() == ERROR_ACCESS_DENIED",
+  "trap": "When the caller requires process handle access rather than mere existence",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zylon-ai/private-gpt",
+    "pr_number": 2462,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zylon-ai/private-gpt/pull/2462#discussion_r4565551712 at private_gpt/cli/commands/serve.py:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

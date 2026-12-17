@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-plain-object-check-rejects-null-prototype",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "plain-object-check-rejects-null-prototype",
+  "category": "api-contract",
+  "trigger": "A null-prototype object created with Object.create(null) is passed to isPlainObject",
+  "guard_missing": "Allow Object.getPrototypeOf(obj) === null as a valid plain object",
+  "root_cause": "Boolean(proto && ...) rejects objects whose prototype is null, such as Object.create(null).",
+  "example": "Returning Boolean(proto && !Object.getPrototypeOf(proto)) instead of checking proto === null",
+  "fix_example": "const proto = Object.getPrototypeOf(obj); if (proto === null) return true; return Object.getPrototypeOf(proto) === null;",
+  "trap": "Null-prototype objects are intentionally excluded from plain-object handling",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reduxjs/redux",
+    "pr_number": 4510,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by phryneas (MIT); verbatim comment not stored. Source: https://github.com/reduxjs/redux/pull/4510#discussion_r1155079745 at src/utils/isPlainObject.ts:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

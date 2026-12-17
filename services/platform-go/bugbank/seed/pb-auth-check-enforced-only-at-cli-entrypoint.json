@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auth-check-enforced-only-at-cli-entrypoint",
+  "bank": "production",
+  "language": "Python",
+  "class": "auth-check-enforced-only-at-cli-entrypoint",
+  "category": "security",
+  "trigger": "Caller invokes exported server factory directly instead of CLI entrypoint",
+  "guard_missing": "Server factory or middleware does not enforce non-empty API key requirement itself",
+  "root_cause": "Enforcing non-empty API key only in the CLI entrypoint leaves the exported server factory unauthenticated.",
+  "example": "CLI serve() rejects empty api_key, but create_app() defaults api_key=\"\" and skips auth middleware",
+  "fix_example": "Enforce non-empty api_key inside create_app() or auth middleware rather than CLI only",
+  "trap": "Not a bug if the server factory is intentionally unauthenticated for internal/test callers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HKUDS/nanobot",
+    "pr_number": 4669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chengyongru (MIT); verbatim comment not stored. Source: https://github.com/HKUDS/nanobot/pull/4669#discussion_r3515441086 at nanobot/cli/commands.py:854.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

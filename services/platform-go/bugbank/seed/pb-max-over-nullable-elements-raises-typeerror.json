@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-max-over-nullable-elements-raises-typeerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "max-over-nullable-elements-raises-typeerror",
+  "category": "error-handling",
+  "trigger": "max() or min() iterates over a mix of numbers and None values",
+  "guard_missing": "Missing None filter in generator passed to max(..., default=None)",
+  "root_cause": "Calling max(..., default=None) over an iterable containing None raises TypeError when comparing float and NoneType.",
+  "example": "max((x.delay for x in items), default=None) raises TypeError on mixed None and float",
+  "fix_example": "max((x.val for x in items if x.val is not None), default=None)",
+  "trap": "If all elements are non-None or filtered with if x.val is not None.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HKUDS/DeepTutor",
+    "pr_number": 1430,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AmirF194 (Apache-2.0); verbatim comment not stored. Source: https://github.com/HKUDS/DeepTutor/pull/1430#discussion_r4125808439 at deeptutor/services/web_source/crawler.py:319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

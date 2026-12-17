@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-retry-exhaustion-proceeds-without-ownership",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lock-retry-exhaustion-proceeds-without-ownership",
+  "category": "concurrency",
+  "trigger": "A lock-acquisition retry loop exhausts retries and proceeds to initialize shared state anyway",
+  "guard_missing": "Abort or fail without mutating when lock ownership was not acquired",
+  "root_cause": "Lock retry loop falls through to initialize shared state after exhausting retries without acquiring lock ownership.",
+  "example": "for (let i = 0; i < 50 && !locked; i++) { locked = tryLock(); } initSharedResource();",
+  "fix_example": "if (!acquireLockWithRetries()) throw new Error('lock timeout'); initSharedResource();",
+  "trap": "When the initialization is idempotent and safe under concurrent execution",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/open-design",
+    "pr_number": 9849,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by PerishCode (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/open-design/pull/9849#discussion_r4850844814 at apps/daemon/src/runtimes/macos-isolated-keychain.ts:202.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

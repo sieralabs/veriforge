@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interface-fast-path-skips-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "interface-fast-path-skips-validation",
+  "category": "api-contract",
+  "trigger": "Unmarshaling json.Number into an interface{} field hits fast-path with range or options",
+  "guard_missing": "Validate options and strip incompatible range checks before interface fast-path assignment",
+  "root_cause": "The reflect.Interface fast-path skips option validation and fails range checks on json.Number via",
+  "example": "A struct mapper fast-path for reflect.Interface calls fillWithSameType directly, skipping option checks and",
+  "fix_example": "Validate options explicitly for interface targets, and clear Range in opts copy for",
+  "trap": "When the interface fast-path explicitly runs all applicable validators or range tags are",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zeromicro/go-zero",
+    "pr_number": 5749,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zeromicro/go-zero/pull/5749#discussion_r3885272661 at core/mapping/unmarshaler.go:663.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

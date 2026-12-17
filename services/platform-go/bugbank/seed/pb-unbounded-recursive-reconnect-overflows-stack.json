@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-recursive-reconnect-overflows-stack",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-recursive-reconnect-overflows-stack",
+  "category": "concurrency",
+  "trigger": "Async/sync reconnect handler calls itself recursively on failure without bound",
+  "guard_missing": "Iterative retry loop with backoff, max attempts, and cancellation handling",
+  "root_cause": "Unbounded recursive reconnect calls grow the stack without limit and ignore cancellation during persistent failures.",
+  "example": "async def reconnect(): ... await self.reconnect() overflows stack on persistent failure",
+  "fix_example": "for attempt in range(max_retries): try: ... except CancelledError: raise; except Exception: await asyncio.sleep(delay)",
+  "trap": "Tail-call or bounded recursion depth with explicit max_retries guard",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/qlib",
+    "pr_number": 2178,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/qlib/pull/2178#discussion_r3008612382 at backend/app/utils/remote_client.py:184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-flags-added-after-parse",
+  "bank": "production",
+  "language": "Python",
+  "class": "cli-flags-added-after-parse",
+  "category": "api-contract",
+  "trigger": "CLI flags registered on argument parser after parse_args or parse_known_args executes",
+  "guard_missing": "Register all CLI arguments before invoking parser.parse_known_args",
+  "root_cause": "Adding arguments to the parser after parse_known_args() runs means those flags are never parsed.",
+  "example": "Call parser.parse_known_args(argv) first, then call parser.add_argument('--flag') afterward.",
+  "fix_example": "Register all parser.add_argument(...) calls before invoking parser.parse_known_args(argv)",
+  "trap": "Not a bug if parser is intentionally re-parsed in a second pass after adding dynamic flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Aider-AI/aider",
+    "pr_number": 4726,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by diffray-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Aider-AI/aider/pull/4726#discussion_r2658263487 at aider/main.py:497.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

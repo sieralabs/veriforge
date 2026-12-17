@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reconcile-loop-aborts-on-first-error-rust",
+  "bank": "production",
+  "language": "Rust",
+  "class": "reconcile-loop-aborts-on-first-error",
+  "category": "error-handling",
+  "trigger": "A reconciliation loop returns immediately on the first invalid item, skipping remaining items",
+  "guard_missing": "Record or warn on the failing item and continue reconciling the remaining items",
+  "root_cause": "Returning immediately on one mismatched network aborts reconciliation, skipping cleanup of other unused network daemons.",
+  "example": "Returning on one mismatched resource skips cleanup of other unused resources in the loop.",
+  "fix_example": "Warn on mismatched running network and continue reconciling remaining networks.",
+  "trap": "Not a bug if failing fast on the first invalid item is required for safety.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linera-io/linera-protocol",
+    "pr_number": 6639,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma2bd (Apache-2.0); verbatim comment not stored. Source: https://github.com/linera-io/linera-protocol/pull/6639#discussion_r3761211870 at linera-core/src/chain_worker/export.rs:394.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

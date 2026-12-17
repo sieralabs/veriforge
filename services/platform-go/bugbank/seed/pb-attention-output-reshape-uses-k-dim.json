@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-attention-output-reshape-uses-k-dim",
+  "bank": "production",
+  "language": "Rust",
+  "class": "attention-output-reshape-uses-k-dim",
+  "category": "data-integrity",
+  "trigger": "Attention output (att @ v) reshaped using k_dim instead of v_dim",
+  "guard_missing": "Use value dimension (n_head * v_dim) when reshaping attention output",
+  "root_cause": "Reshaping attention output (att @ v) with k_dim instead of v_dim fails or mis-shapes when k_dim != v_dim.",
+  "example": "Reshaping att.matmul(v) to [b_sz, seq_len, n_head * k_dim] fails or mis-shapes when k_dim != v_dim.",
+  "fix_example": "y.transpose(1, 2)?.reshape(&[b_sz, seq_len, self.n_head * self.v_dim])?",
+  "trap": "Not a bug if the model architecture guarantees k_dim == v_dim.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/candle",
+    "pr_number": 3602,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mangeshraut712 (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/candle/pull/3602#discussion_r4524039871 at candle-transformers/src/models/quantized_llama.rs:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

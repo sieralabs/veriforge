@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-capacity-reserved-from-unbounded-config-limit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "capacity-reserved-from-unbounded-config-limit",
+  "category": "resource-lifecycle",
+  "trigger": "Buffer pre-allocated using large configured upper bound instead of actual item count",
+  "guard_missing": "Size allocation from actual input length or clamp configured capacity",
+  "root_cause": "Pre-allocating Vec::with_capacity from an unbounded config limit panics on capacity overflow or wastes memory.",
+  "example": "Vec::with_capacity(head_max_len + 2) panics with capacity overflow on huge config values",
+  "fix_example": "Reserve capacity from actual input lengths (header.len() + body.len()) instead of config upper bounds.",
+  "trap": "Config upper bound is validated against maximum safe allocation size at startup",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NandhaKishorM/laya",
+    "pr_number": 1292,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/NandhaKishorM/laya/pull/1292#discussion_r4320156005 at laya-rust/src/sequence_builder.rs:205.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

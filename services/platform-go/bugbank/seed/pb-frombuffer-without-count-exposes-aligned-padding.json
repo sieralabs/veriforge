@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-frombuffer-without-count-exposes-aligned-padding",
+  "bank": "production",
+  "language": "Python",
+  "class": "frombuffer-without-count-exposes-aligned-padding",
+  "category": "data-integrity",
+  "trigger": "Host-mapped buffer allocation is larger than requested size due to alignment",
+  "guard_missing": "np.frombuffer omits count=size, exposing trailing alignment bytes",
+  "root_cause": "np.frombuffer without count=size exposes trailing alignment bytes, breaking reshape and zeroing memory past size.",
+  "example": "np.frombuffer(host_mv, dtype=np.uint8).reshape(...) fails on aligned buffer",
+  "fix_example": "np.frombuffer(host.mv, dtype=np.uint8, count=size)",
+  "trap": "Buffer allocation is guaranteed to equal exact requested size",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "commaai/openpilot",
+    "pr_number": 39630,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/commaai/openpilot/pull/39630#discussion_r4901688714 at openpilot/selfdrive/modeld/modeld.py:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

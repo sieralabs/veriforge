@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-html-unescape-decodes-semicolonless-entities",
+  "bank": "production",
+  "language": "Python",
+  "class": "html-unescape-decodes-semicolonless-entities",
+  "category": "api-contract",
+  "trigger": "Input URL or filename contains bare ampersand followed by legacy entity prefix",
+  "guard_missing": "Match only semicolon-terminated character references before unescaping",
+  "root_cause": "html.unescape decodes semicolonless legacy entities, corrupting bare ampersands in XHTML URLs or filenames.",
+  "example": "Calling html.unescape on an attribute value turns terms&notes.png into terms¬es.png.",
+  "fix_example": "re.sub(r\"&(?:#\\d+|#x[0-9a-fA-F]+|[A-Za-z]\\w*);\", lambda m: html.unescape(m.group(0)), s)",
+  "trap": "Input is HTML5 where semicolonless legacy entities are intentionally decoded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docling-project/docling",
+    "pr_number": 5920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (MIT); verbatim comment not stored. Source: https://github.com/docling-project/docling/pull/5920#discussion_r4926613148 at docling/backend/epub_backend.py:337.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

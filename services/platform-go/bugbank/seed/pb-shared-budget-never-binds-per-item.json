@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-budget-never-binds-per-item",
+  "bank": "production",
+  "language": "Python",
+  "class": "shared-budget-never-binds-per-item",
+  "category": "resource-lifecycle",
+  "trigger": "min(per_item_max, total_budget // count) is used to cap per-item resource usage across",
+  "guard_missing": "Missing check that total_budget // max_count < per_item_max so the shared budget actually",
+  "root_cause": "min(per_item_max, total_budget // count) never binds when total_budget // max_count >= per_item_max, causing",
+  "example": "max_pixels = min(2048*2048, (4096*4096) // count) with count <= 4 always evaluates to",
+  "fix_example": "Set total_budget below per_item_max * max_count or fail fast before loading when budget",
+  "trap": "When per_item_max is intentionally smaller than total_budget // max_count and total memory is",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "invoke-ai/InvokeAI",
+    "pr_number": 10576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshistoast (Apache-2.0); verbatim comment not stored. Source: https://github.com/invoke-ai/InvokeAI/pull/10576#discussion_r4916286419 at invokeai/backend/sensenova/reference_images.py:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

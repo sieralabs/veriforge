@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unhandled-cleanup-rejection-skips-remaining-teardown",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unhandled-cleanup-rejection-skips-remaining-teardown",
+  "category": "error-handling",
+  "trigger": "First async teardown step rejects without try/catch before subsequent cleanup steps run",
+  "guard_missing": "Independent cleanup steps wrapped in try/catch or Promise.allSettled so one failure cannot abort",
+  "root_cause": "Awaiting the first cleanup step without try/catch aborts remaining teardown steps if it rejects.",
+  "example": "Awaiting oauth.logout() without catch skips deleteSecret() and settings reset when logout rejects",
+  "fix_example": "await Promise.allSettled([step1(), step2()]); resetState(); surfaceErrorIfAny();",
+  "trap": "Not a bug if subsequent cleanup steps depend on the first step succeeding",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kong/insomnia",
+    "pr_number": 10863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yaoweiprc (Apache-2.0); verbatim comment not stored. Source: https://github.com/Kong/insomnia/pull/10863#discussion_r4885450677 at packages/insomnia/src/ui/components/modals/konnect-settings-modal.tsx:207.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

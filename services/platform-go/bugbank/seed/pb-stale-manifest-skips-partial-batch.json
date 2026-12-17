@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-manifest-skips-partial-batch",
+  "bank": "production",
+  "language": "Python",
+  "class": "stale-manifest-skips-partial-batch",
+  "category": "data-integrity",
+  "trigger": "A store is recreated while its completion manifest survives, and a batched sync is",
+  "guard_missing": "Manifest entries are not invalidated before writing batches, and skip checks only verify positive",
+  "root_cause": "Manifest entries survive store recreation and positive-count skip checks treat cancelled partial batches as",
+  "example": "Cancel after writing 500 of 600 rows; retry sees old manifest and positive count",
+  "fix_example": "Atomically remove old completion manifest entries before writing batches and abort if invalidation fails.",
+  "trap": "Batch writes and manifest updates are committed in a single atomic transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/QwenPaw",
+    "pr_number": 8541,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/QwenPaw/pull/8541#discussion_r4439648219 at src/qwenpaw/agents/context/scroll/sync.py:713.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

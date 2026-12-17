@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-root-command-spawn-uses-path-lookup",
+  "bank": "production",
+  "language": "Rust",
+  "class": "root-command-spawn-uses-path-lookup",
+  "category": "security",
+  "trigger": "privileged root process spawns sudo or open via PATH lookup",
+  "guard_missing": "use absolute binary paths like /usr/bin/sudo instead of bare names",
+  "root_cause": "Privileged root process spawns sudo or open via bare names, enabling PATH hijacking if PATH is user-controlled.",
+  "example": "Command::new(\"sudo\").arg(\"open\") // hijacked if PATH is user-controlled",
+  "fix_example": "Command::new(\"/usr/bin/sudo\").arg(\"/usr/bin/open\")",
+  "trap": "not a bug if PATH is sanitized to trusted system directories",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GyulyVGC/sniffnet",
+    "pr_number": 1097,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/GyulyVGC/sniffnet/pull/1097#discussion_r2900847799 at src/gui/sniffer.rs:924.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

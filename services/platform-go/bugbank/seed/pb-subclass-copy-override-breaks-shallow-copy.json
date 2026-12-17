@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subclass-copy-override-breaks-shallow-copy",
+  "bank": "production",
+  "language": "Python",
+  "class": "subclass-copy-override-breaks-shallow-copy",
+  "category": "error-handling",
+  "trigger": "Fallback shallow copy calls .copy() on a list or array subclass with uncopyable items",
+  "guard_missing": "Call built-in copy.copy or base class copy instead of dispatching to subclass .copy()",
+  "root_cause": "Fallback shallow copy calls value.copy(), dispatching to a subclass override that raises on uncopyable items.",
+  "example": "On deepcopy TypeError, calling value.copy() invokes subclass override that fails on uncopyable items",
+  "fix_example": "copied[key] = list.copy(value) if isinstance(value, list) else np.ndarray.copy(value)",
+  "trap": "The container is an exact built-in list or ndarray with no .copy() override",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/supervision",
+    "pr_number": 3340,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/roboflow/supervision/pull/3340#discussion_r4942158112 at src/supervision/detection/_keypoints.py:220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

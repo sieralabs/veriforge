@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-http-get-omits-timeout-and-status",
+  "bank": "production",
+  "language": "Go",
+  "class": "default-http-get-omits-timeout-and-status",
+  "category": "error-handling",
+  "trigger": "Calling http.Get with the default client and reading the body without checking StatusCode",
+  "guard_missing": "Use an http.Client with a Timeout and return an error on non-200 StatusCode",
+  "root_cause": "Using http.Get with the default client omits timeouts (risking hangs) and ignores non-200 StatusCode responses.",
+  "example": "resp, err := http.Get(url); body, _ := io.ReadAll(resp.Body)",
+  "fix_example": "client := &http.Client{Timeout: 5 * time.Second}; resp, err := client.Get(url); if resp.StatusCode != http.StatusOK { return err }",
+  "trap": "A custom client with timeout is used and non-200 responses are handled",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "schollz/croc",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/schollz/croc/pull/1076#discussion_r2914069738 at src/utils/utils.go:259. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/schollz/croc/pull/1076#discussion_r2914069653 at src/utils/utils.go:277.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float-version-parse-corrupts-multidigit-minor",
+  "bank": "production",
+  "language": "Rust",
+  "class": "float-version-parse-corrupts-multidigit-minor",
+  "category": "api-contract",
+  "trigger": "Parsing major.minor version strings as float and multiplying fractional part by 10",
+  "guard_missing": "Split version string on '.' and parse major and minor integers separately",
+  "root_cause": "Parsing major.minor as f64 and multiplying the fraction by 10 corrupts multi-digit minor versions like 7.14.",
+  "example": "Parsing '7.14' as f64 and computing ((v - v.floor()) * 10.0).round() yields minor=1",
+  "fix_example": "let (maj, min) = s.split_once('.'); (maj.parse(), min.parse()) — parse major and minor integers separately.",
+  "trap": "When version numbers are guaranteed single-digit minor or represent decimal numbers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vosen/ZLUDA",
+    "pr_number": 576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vosen/ZLUDA/pull/576#discussion_r2615134907 at ptx_parser/src/lib.rs:502.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

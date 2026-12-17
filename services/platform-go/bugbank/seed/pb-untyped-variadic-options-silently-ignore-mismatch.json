@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untyped-variadic-options-silently-ignore-mismatch",
+  "bank": "production",
+  "language": "Go",
+  "class": "untyped-variadic-options-silently-ignore-mismatch",
+  "category": "api-contract",
+  "trigger": "Function accepts ...any options and silently skips elements failing type assertion",
+  "guard_missing": "Use strongly typed variadic option parameters or return an error on unknown types",
+  "root_cause": "Accepting ...interface{} and skipping failed type assertions silently drops mistyped caller options.",
+  "example": "RunWithOptions(opts ...interface{}) skips non-matching opt.(OptionFunc) values, silently dropping mistyped caller options.",
+  "fix_example": "func RunWithOptions(host, port, pass string, opts ...OptionFunc) error",
+  "trap": "Unrecognized option types return an explicit error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "schollz/croc",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/schollz/croc/pull/1076#discussion_r2899060445 at src/tcp/tcp.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

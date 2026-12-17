@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-animationend-listener-fires-for-pseudo-elements",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "animationend-listener-fires-for-pseudo-elements",
+  "category": "ui-state",
+  "trigger": "animationend or transitionend listener checks event.target without filtering non-empty event.pseudoElement",
+  "guard_missing": "Ignore events with non-empty event.pseudoElement unless explicitly handled",
+  "root_cause": "Pseudo-element animationend events target the host, so unfiltered listeners fire extra times.",
+  "example": "Host animationend handler fires twice when ::after pseudo-element animates, double-applying state.",
+  "fix_example": "if (event.target !== el || event.pseudoElement) return; onAnimationEnd(payload)",
+  "trap": "When pseudo-element animations are intentionally handled by the host element listener.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "styled-components/styled-components",
+    "pr_number": 5839,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by quantizor (MIT); verbatim comment not stored. Source: https://github.com/styled-components/styled-components/pull/5839#discussion_r4309502199 at packages/styled-components/src/native/web-bridge/endEvents.ts:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

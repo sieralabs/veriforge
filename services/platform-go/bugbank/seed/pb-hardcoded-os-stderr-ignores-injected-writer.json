@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-os-stderr-ignores-injected-writer",
+  "bank": "production",
+  "language": "Go",
+  "class": "hardcoded-os-stderr-ignores-injected-writer",
+  "category": "api-contract",
+  "trigger": "Caller redirects stderr via an injected io.Writer parameter",
+  "guard_missing": "forwarding the injected stderr writer instead of hardcoding os.Stderr",
+  "root_cause": "Function receives an injected stderr writer but passes hardcoded os.Stderr to callee, bypassing output redirection.",
+  "example": "Function accepts stderr io.Writer but passes os.Stderr to a callee",
+  "fix_example": "resolved, err := versions.Latest(plugin, val, stderr)",
+  "trap": "os.Stderr is intentionally used for process-level fatal diagnostics outside command output",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asdf-vm/asdf",
+    "pr_number": 2154,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/asdf-vm/asdf/pull/2154#discussion_r3575485130 at internal/cli/set/set.go:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

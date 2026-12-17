@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-status-poll-extends-idle-expiry",
+  "bank": "production",
+  "language": "Go",
+  "class": "status-poll-extends-idle-expiry",
+  "category": "security",
+  "trigger": "Periodic status polling runs a query command that implicitly refreshes the target's idle expiry",
+  "guard_missing": "Avoid automatic polling of timer-resetting status commands or use a non-mutating query.",
+  "root_cause": "Periodic status polling runs a command that refreshes the target's idle TTL, preventing security",
+  "example": "Prompt segment polls `gpg-agent keyinfo --list` every 10s, resetting passphrase TTL and preventing idle",
+  "fix_example": "Avoid automatic polling of timer-resetting commands, or use a non-mutating status query.",
+  "trap": "Polling a read-only status endpoint that does not reset idle or session expiration timers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JanDeDobbeleer/oh-my-posh",
+    "pr_number": 7946,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JanDeDobbeleer (MIT); verbatim comment not stored. Source: https://github.com/JanDeDobbeleer/oh-my-posh/pull/7946#discussion_r4582905574 at src/segments/gpg_agent.go:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

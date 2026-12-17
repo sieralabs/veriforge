@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-commit-failure-returns-uncommitted-result",
+  "bank": "production",
+  "language": "Go",
+  "class": "commit-failure-returns-uncommitted-result",
+  "category": "data-integrity",
+  "trigger": "Database transaction commit fails after the query function already produced a result.",
+  "guard_missing": "Return the zero value instead of the query result when Commit fails.",
+  "root_cause": "Returning query results when tx.Commit() fails exposes uncommitted, invalid data to callers.",
+  "example": "t, err := f(tx); if err := tx.Commit(); err != nil { return t, err }",
+  "fix_example": "if err := tx.Commit(); err != nil { var zero T; return zero, err }",
+  "trap": "Not a bug if callers strictly check err != nil before reading t.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "binwiederhier/ntfy",
+    "pr_number": 1619,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by huronbikes (Apache-2.0); verbatim comment not stored. Source: https://github.com/binwiederhier/ntfy/pull/1619#discussion_r2901846676 at db/db.go:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

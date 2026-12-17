@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rendered-output-stored-in-raw-buffer",
+  "bank": "production",
+  "language": "Python",
+  "class": "rendered-output-stored-in-raw-buffer",
+  "category": "data-integrity",
+  "trigger": "Streaming buffer flushes an intermediate chunk and stores rendered output back into raw buffer",
+  "guard_missing": "Buffer retains raw unrendered tail instead of storing already-escaped or rendered output",
+  "root_cause": "Storing already-rendered HTML back into a raw markdown buffer causes later deltas to be double-escaped.",
+  "example": "Overflow flush sets buf.text to rendered HTML tail, causing later markdown deltas to be double-escaped",
+  "fix_example": "Send rendered html_chunks[-1] but store raw chunks[-1] back into buf.text",
+  "trap": "Not a bug if the buffer is finalized and no further raw deltas are appended",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HKUDS/nanobot",
+    "pr_number": 4839,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chengyongru (MIT); verbatim comment not stored. Source: https://github.com/HKUDS/nanobot/pull/4839#discussion_r3538218980 at nanobot/channels/telegram.py:1080.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

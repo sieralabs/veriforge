@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inplace-state-sync-retains-removed-keys",
+  "bank": "production",
+  "language": "Python",
+  "class": "inplace-state-sync-retains-removed-keys",
+  "category": "data-integrity",
+  "trigger": "Replacement state dictionary omits keys that existed in the previous state",
+  "guard_missing": "Delete keys from old_state that are absent in new_state",
+  "root_cause": "Recursive in-place dictionary update copies new keys without deleting keys absent from replacement, leaving stale data.",
+  "example": "for k in new_state: old_state[k] = new_state[k] leaves stale keys in old_state",
+  "fix_example": "for k in list(old_state): if k not in new_state: del old_state[k] alongside recursive updates.",
+  "trap": "Intentional when performing a partial patch rather than a full state replacement",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lightning-AI/pytorch-lightning",
+    "pr_number": 20210,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Lightning-AI/pytorch-lightning/pull/20210#discussion_r4765622379 at src/lightning/fabric/fabric.py:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

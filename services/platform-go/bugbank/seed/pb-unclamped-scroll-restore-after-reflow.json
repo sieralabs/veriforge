@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclamped-scroll-restore-after-reflow",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unclamped-scroll-restore-after-reflow",
+  "category": "ui-state",
+  "trigger": "Saving a scroll offset before a resize reflow and assigning it back directly.",
+  "guard_missing": "Clamping the saved offset to the new buffer bounds or using the scroll API.",
+  "root_cause": "Restoring a pre-resize scroll offset directly after reflow can exceed the new buffer bounds or break invariants.",
+  "example": "const y = buf.ydisp; fit(); buf.ydisp = y;",
+  "fix_example": "const clamped = Math.max(0, Math.min(savedOffset, maxOffset)); target.scrollToLine(clamped);",
+  "trap": "When the buffer cannot reflow or bounds are unchanged.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Eugeny/tabby",
+    "pr_number": 11145,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Eugeny/tabby/pull/11145#discussion_r3061806270 at tabby-terminal/src/frontends/xtermFrontend.ts:225.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

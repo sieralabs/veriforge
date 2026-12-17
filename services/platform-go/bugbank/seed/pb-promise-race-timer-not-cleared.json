@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-race-timer-not-cleared",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-race-timer-not-cleared",
+  "category": "resource-lifecycle",
+  "trigger": "Promise.race completes via the non-timeout branch before the setTimeout deadline expires",
+  "guard_missing": "Store the timeout handle and call clearTimeout in a finally block after Promise.race",
+  "root_cause": "setTimeout inside Promise.race is not cleared when the work branch wins, leaking a pending timer.",
+  "example": "Awaiting Promise.race([work(), new Promise(r => setTimeout(r, 5000))]) without clearing the timer",
+  "fix_example": "Store the timer ID and call clearTimeout(timerId) in a finally block after Promise.race.",
+  "trap": "The timeout handle is cleared on completion or uses AbortSignal.timeout with cleanup",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Crosstalk-Solutions/project-nomad",
+    "pr_number": 562,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Crosstalk-Solutions/project-nomad/pull/562#discussion_r2997184104 at admin/app/services/zim_service.ts:433.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

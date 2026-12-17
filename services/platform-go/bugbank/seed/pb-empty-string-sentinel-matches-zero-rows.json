@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-sentinel-matches-zero-rows",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-string-sentinel-matches-zero-rows",
+  "category": "api-contract",
+  "trigger": "Caller passes an empty string sentinel to omit a filter key in a scoped delete.",
+  "guard_missing": "The delete query binds the empty string literally in WHERE user_id = ? instead of skipping it.",
+  "root_cause": "Passing an empty string sentinel to a scoped delete binds user_id = '', matching zero rows.",
+  "example": "store.RemoveToken(\"\", token) executes DELETE FROM tokens WHERE user_id = '' AND token = ?.",
+  "fix_example": "if userID == \"\" { exec(deleteWithoutUserQuery, token) } else { exec(deleteWithUserQuery, userID, token) }",
+  "trap": "Not a bug if the callee treats empty string as a wildcard or omits that predicate.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "binwiederhier/ntfy",
+    "pr_number": 1614,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/binwiederhier/ntfy/pull/1614#discussion_r2825223593 at user/manager.go:766.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

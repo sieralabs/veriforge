@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-heuristic-overrides-known-states",
+  "bank": "production",
+  "language": "Go",
+  "class": "broad-heuristic-overrides-known-states",
+  "category": "api-contract",
+  "trigger": "Input has a known non-matching state that also satisfies a fallback heuristic",
+  "guard_missing": "Fallback heuristic runs before checking known explicit state values",
+  "root_cause": "Running a broad fallback heuristic before checking known states misclassifies states like BOUND and CLOSED.",
+  "example": "Checking remoteAddr ends with :0 before known TCP states misclassifies BOUND and CLOSED as LISTENING",
+  "fix_example": "Match all known explicit states first and apply the fallback heuristic only for unrecognized values.",
+  "trap": "All states satisfying the heuristic genuinely map to the target state",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pranshuparmar/witr",
+    "pr_number": 231,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pranshuparmar (Apache-2.0); verbatim comment not stored. Source: https://github.com/pranshuparmar/witr/pull/231#discussion_r3790463441 at internal/proc/net_windows.go:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

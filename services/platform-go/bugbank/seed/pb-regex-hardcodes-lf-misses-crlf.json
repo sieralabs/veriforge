@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-hardcodes-lf-misses-crlf",
+  "bank": "production",
+  "language": "Go",
+  "class": "regex-hardcodes-lf-misses-crlf",
+  "category": "api-contract",
+  "trigger": "Multiline regex matches literal \\n line endings against files checked out with CRLF",
+  "guard_missing": "Using \\r?\\n in multiline regexes or normalizing line endings before matching",
+  "root_cause": "Multiline regex hardcodes \\n line endings, failing to match files checked out with CRLF.",
+  "example": "regexp.MustCompile(`^const x = \"\" \\+\\n`) fails to match Windows CRLF-encoded source files",
+  "fix_example": "Use \\r?\\n in multiline regexes or normalize CRLF to LF before matching",
+  "trap": "Input is normalized to LF before regex matching",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-kratos/kratos",
+    "pr_number": 3805,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-kratos/kratos/pull/3805#discussion_r2981014852 at cmd/kratos/internal/base/path.go:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

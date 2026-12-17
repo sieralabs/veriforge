@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mtime-after-check-skips-rollback",
+  "bank": "production",
+  "language": "Go",
+  "class": "mtime-after-check-skips-rollback",
+  "category": "data-integrity",
+  "trigger": "File polling compares mtime with strictly-after and advances lastSeen before reload",
+  "guard_missing": "Check !mtime.Equal or content hash and update lastSeen only after reload",
+  "root_cause": "Checking mtime.After(lastSeen) and updating lastSeen before reload succeeds skips rollbacks and transient-error",
+  "example": "Polling watcher checks mtime.After(lastSeen); restoring an older backup file never triggers a",
+  "fix_example": "Trigger reload on !mtime.Equal(lastSeen) and update lastSeen only after reload succeeds.",
+  "trap": "File modifications always advance mtime monotonically and reload operations cannot fail transiently",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "googleapis/mcp-toolbox",
+    "pr_number": 4818,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wangauone (Apache-2.0); verbatim comment not stored. Source: https://github.com/googleapis/mcp-toolbox/pull/4818#discussion_r4939545012 at cmd/root.go:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

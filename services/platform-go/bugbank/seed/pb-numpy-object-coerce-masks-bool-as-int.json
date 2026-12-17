@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numpy-object-coerce-masks-bool-as-int",
+  "bank": "production",
+  "language": "Python",
+  "class": "numpy-object-coerce-masks-bool-as-int",
+  "category": "api-contract",
+  "trigger": "converting a mixed bool/int object array via np.array(x.tolist())",
+  "guard_missing": "check elements for bool/np.bool_ before NumPy dtype inference",
+  "root_cause": "np.array(obj_list) infers int64 for mixed bool/int lists, bypassing dtype.kind not in 'iuf' boolean rejection.",
+  "example": "np.array([[False, 2]], dtype=object).tolist() infers int64, bypassing dtype.kind not in 'iuf'",
+  "fix_example": "Check elements for isinstance(x, (bool, np.bool_)) before calling np.array(...).",
+  "trap": "booleans are already rejected element-wise before calling np.array",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/supervision",
+    "pr_number": 3326,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/roboflow/supervision/pull/3326#discussion_r4934578210 at src/supervision/detection/_keypoints.py:374.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

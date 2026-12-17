@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-adjacent-fancy-indexing-transposes-dims",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-adjacent-fancy-indexing-transposes-dims",
+  "category": "data-integrity",
+  "trigger": "Indexing a tensor with two index arrays separated by a slice",
+  "guard_missing": "Index sequentially or transpose axes because non-adjacent fancy indices move to front",
+  "root_cause": "Indexing a tensor with non-adjacent index arrays moves indexed dimensions to the front, silently transposing axes.",
+  "example": "Evaluating `tensor[batch_idx, :, feat_idx]` yields `(batch, feat, time)` instead of `(batch, time, feat)`",
+  "fix_example": "Index sequentially or transpose the resulting tensor axes to the expected order.",
+  "trap": "The indexed dimensions are adjacent or the result is explicitly transposed afterward",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Genesis-Embodied-AI/genesis-world",
+    "pr_number": 3478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Milotrince (Apache-2.0); verbatim comment not stored. Source: https://github.com/Genesis-Embodied-AI/genesis-world/pull/3478#discussion_r4953902186 at genesis/engine/sensors/base_sensor.py:913.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

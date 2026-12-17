@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trailing-backslash-escapes-appended-regex-anchor",
+  "bank": "production",
+  "language": "Go",
+  "class": "trailing-backslash-escapes-appended-regex-anchor",
+  "category": "api-contract",
+  "trigger": "User pattern ends with a literal backslash and is wrapped with a trailing $ anchor",
+  "guard_missing": "Escape literal backslashes in the pattern before appending regex anchors",
+  "root_cause": "Converting a wildcard pattern ending in an unescaped backslash escapes the appended $ anchor into a literal dollar sign.",
+  "example": "Converting wildcard pattern \"*\\\\\" to \"^.*\\\\$\" so \"$\" matches a literal dollar sign",
+  "fix_example": "escape_backslashes(pattern) before wrapping with ^...$",
+  "trap": "The pattern-to-regex converter already escapes all backslashes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qax-os/excelize",
+    "pr_number": 2418,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xuri (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/qax-os/excelize/pull/2418#discussion_r4227510664 at calc.go:15240.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

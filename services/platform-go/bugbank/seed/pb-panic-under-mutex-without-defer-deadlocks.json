@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-panic-under-mutex-without-defer-deadlocks",
+  "bank": "production",
+  "language": "Go",
+  "class": "panic-under-mutex-without-defer-deadlocks",
+  "category": "concurrency",
+  "trigger": "A panicking call like regexp.MustCompile runs between mu.Lock and mu.Unlock without defer",
+  "guard_missing": "Use defer mu.Unlock() and perform fallible compilation before mutating shared maps",
+  "root_cause": "Calling panicking regexp.MustCompile under mu.Lock() without defer mu.Unlock() deadlocks if recovered, leaving",
+  "example": "mu.Lock(); m[k] = v; patterns[k] = regexp.MustCompile(k); mu.Unlock() deadlocks if recovered",
+  "fix_example": "Compile before locking, use defer mu.Unlock(), and mutate shared maps only after success.",
+  "trap": "mu.Unlock is deferred and shared state is mutated only after fallible work succeeds",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goharbor/harbor",
+    "pr_number": 24476,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/goharbor/harbor/pull/24476#discussion_r4675055834 at src/controller/event/metadata/commonevent/model.go:42. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jpillora/chisel/pull/586#discussion_r3171131671 at share/tunnel/wg.go:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

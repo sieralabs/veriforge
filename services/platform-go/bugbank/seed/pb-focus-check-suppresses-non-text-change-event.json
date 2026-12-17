@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-focus-check-suppresses-non-text-change-event",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "focus-check-suppresses-non-text-change-event",
+  "category": "ui-state",
+  "trigger": "Replaying deferred change events skips dispatching when the control currently has focus.",
+  "guard_missing": "Restrict focus-based change suppression to text-entry controls that defer native change until",
+  "root_cause": "Focus-based change-event suppression skips replaying change for focused non-text controls that commit",
+  "example": "A focused range slider edited before hydration never fires its replayed change",
+  "fix_example": "if (isDeferredTextInput(el) && el.ownerDocument.activeElement === el) return; el.dispatchEvent(new Event('change'))",
+  "trap": "When the focused element is a text input whose native change fires on",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "remix-run/remix",
+    "pr_number": 12294,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by brophdawg11 (MIT); verbatim comment not stored. Source: https://github.com/remix-run/remix/pull/12294#discussion_r4604902446 at packages/component/src/runtime/reconcile.ts:1161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

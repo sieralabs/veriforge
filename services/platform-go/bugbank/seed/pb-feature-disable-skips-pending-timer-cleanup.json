@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-feature-disable-skips-pending-timer-cleanup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "feature-disable-skips-pending-timer-cleanup",
+  "category": "ui-state",
+  "trigger": "User disables a feature flag while its timer is pending or its side effect is active",
+  "guard_missing": "cancelling pending timers and reverting applied side effects when the flag becomes false",
+  "root_cause": "Early return on disabled flag skips clearing pending timers and reverting applied UI side effects.",
+  "example": "Handler returns early when hideOnHover is false, leaving pending hide timer and opacity active",
+  "fix_example": "watch(flag, (on) => { if (!on) { clearTimeout(timer); resetState(); } })",
+  "trap": "A watcher on the flag already clears timers and resets state on change",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ayangweb/BongoCat",
+    "pr_number": 935,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ayangweb/BongoCat/pull/935#discussion_r3105076465 at src/composables/useDevice.ts:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

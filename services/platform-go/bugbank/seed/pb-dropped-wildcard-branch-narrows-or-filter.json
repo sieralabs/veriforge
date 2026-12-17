@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dropped-wildcard-branch-narrows-or-filter",
+  "bank": "production",
+  "language": "Python",
+  "class": "dropped-wildcard-branch-narrows-or-filter",
+  "category": "data-integrity",
+  "trigger": "Unconstrained wildcard branch inside $or evaluates to None and is filtered out",
+  "guard_missing": "No short-circuit making entire $or unconstrained when any branch is wildcard",
+  "root_cause": "Filtering out None wildcard branches inside $or narrows the query instead of matching all records.",
+  "example": "{\"$or\": [{\"a\": \"*\"}, {\"b\": \"x\"}]} drops None and becomes just b=\"x\"",
+  "fix_example": "Short-circuit the $or clause to unconstrained when any non-negated branch evaluates to None.",
+  "trap": "When the branch is inside $and, where dropping an unconstrained branch is valid",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mem0ai/mem0",
+    "pr_number": 8317,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/mem0ai/mem0/pull/8317#discussion_r4929546381 at mem0/vector_stores/chroma.py:342.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

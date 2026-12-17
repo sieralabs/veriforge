@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-buffered-body-retries-non-idempotent-method",
+  "bank": "production",
+  "language": "Rust",
+  "class": "buffered-body-retries-non-idempotent-method",
+  "category": "api-contract",
+  "trigger": "Connection closes after origin reads buffered POST request, triggering automatic retry",
+  "guard_missing": "Restrict automatic retries to idempotent HTTP methods even when body is buffered",
+  "root_cause": "Allowing retries whenever the request body is buffered causes non-idempotent POST requests to be re-executed.",
+  "example": "Proxy retries POST because body is buffered, re-executing non-idempotent request on origin",
+  "fix_example": "let retryable = method.is_idempotent() && !retry_buffer_truncated;",
+  "trap": "When caller explicitly opts into retrying non-idempotent requests",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudflare/pingora",
+    "pr_number": 816,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zaidoon1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudflare/pingora/pull/816#discussion_r4018447668 at pingora-proxy/src/proxy_trait.rs:710.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

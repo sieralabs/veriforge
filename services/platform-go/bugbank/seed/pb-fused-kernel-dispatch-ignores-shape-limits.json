@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fused-kernel-dispatch-ignores-shape-limits",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fused-kernel-dispatch-ignores-shape-limits",
+  "category": "api-contract",
+  "trigger": "Fused GPU kernel is selected solely by device type for unsupported tensor dimensions",
+  "guard_missing": "Check kernel head_dim and dtype constraints before dispatching, falling back to naive path",
+  "root_cause": "Fused Metal SDPA kernel is dispatched by device type alone without checking supported head_dim and dtype limits.",
+  "example": "use_fused = q.device().is_metal() dispatches SDPA for unsupported head_dim and hard-fails",
+  "fix_example": "let use_fused = device.is_metal() && is_supported_head_dim(head_dim) && dtype != F32;",
+  "trap": "Not a bug if model config guarantees supported dimensions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/candle",
+    "pr_number": 3918,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/candle/pull/3918#discussion_r3875955771 at candle-transformers/src/models/nomic_bert.rs:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

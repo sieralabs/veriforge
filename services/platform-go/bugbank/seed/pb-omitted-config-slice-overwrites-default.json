@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-config-slice-overwrites-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "omitted-config-slice-overwrites-default",
+  "category": "api-contract",
+  "trigger": "Config struct omits optional slice field, leaving it nil when unmarshaled",
+  "guard_missing": "Check that the slice field is non-nil before overwriting the default",
+  "root_cause": "Unmarshaling an omitted optional slice leaves it nil, and unconditional assignment overwrites the existing default slice.",
+  "example": "Assigning `defaults = cfg.Items` unconditionally clears defaults when `items` is omitted",
+  "fix_example": "if cfg.Items != nil { defaults = cfg.Items }",
+  "trap": "Nil slice is intentionally used to clear defaults rather than an empty slice",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JanDeDobbeleer/oh-my-posh",
+    "pr_number": 7542,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JanDeDobbeleer/oh-my-posh/pull/7542#discussion_r3563944322 at src/terminal/features.go:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-elementwise-bound-ignores-reduction-overflow",
+  "bank": "production",
+  "language": "Rust",
+  "class": "elementwise-bound-ignores-reduction-overflow",
+  "category": "data-integrity",
+  "trigger": "Validating per-element scale bounds against float max without accounting for N-element reduction.",
+  "guard_missing": "Scaling the minimum divisor or maximum magnitude bound by the reduction dimension.",
+  "root_cause": "Per-element scale bound budgets full `f32` range to one division, overflowing to NaN during",
+  "example": "Setting MIN_SCALE = 1e-22 for single division overflows f32 when summed over 1792 dimensions.",
+  "fix_example": "Scale the minimum divisor bound by `dim` (or use higher-precision accumulation) to prevent reduction",
+  "trap": "Reduction uses higher-precision accumulators or inputs are normalized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RyanCodrai/turbovec",
+    "pr_number": 518,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tq-bot (MIT); verbatim comment not stored. Source: https://github.com/RyanCodrai/turbovec/pull/518#discussion_r3749201001 at turbovec/src/io.rs:1783.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

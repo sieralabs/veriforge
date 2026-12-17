@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ref-sibling-strip-drops-root-defs",
+  "bank": "production",
+  "language": "Python",
+  "class": "ref-sibling-strip-drops-root-defs",
+  "category": "api-contract",
+  "trigger": "JSON Schema sanitizer drops all sibling keys of $ref including root $defs",
+  "guard_missing": "Preserve $defs or resolve root-level $ref before stripping sibling keywords",
+  "root_cause": "Stripping all sibling keys of any $ref dict removes root-level $defs, leaving the root $ref dangling.",
+  "example": "Returning {\"$ref\": node[\"$ref\"]} for any dict with \"$ref\" drops \"$defs\" at the schema root, making the reference dangling.",
+  "fix_example": "Resolve root-level $ref into its $defs entry or only strip $ref siblings below the root.",
+  "trap": "Not a bug if the sanitizer only strips siblings below the schema root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hindsightai/hindsight",
+    "pr_number": 3944,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ebarkhordar (MIT); verbatim comment not stored. Source: https://github.com/hindsightai/hindsight/pull/3944#discussion_r3902663665 at hindsight-api-slim/hindsight_api/engine/structured_output.py:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

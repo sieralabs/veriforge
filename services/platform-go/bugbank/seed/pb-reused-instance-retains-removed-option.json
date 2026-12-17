@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reused-instance-retains-removed-option",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reused-instance-retains-removed-option",
+  "category": "ui-state",
+  "trigger": "Reused object updates a property only when the new config value is non-null",
+  "guard_missing": "Resetting or clearing the property when the updated config omits it",
+  "root_cause": "Reused element updates state rotation only when configured, retaining stale rotation after the option is removed.",
+  "example": "A reused UI element sets state rotation only if configured, retaining stale rotation after removal",
+  "fix_example": "if stateRotate != nil { setRotation(stateRotate) } else { clearRotation(state) }",
+  "trap": "Instances are freshly created on every update rather than reused across config changes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/echarts",
+    "pr_number": 21597,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/echarts/pull/21597#discussion_r3176193119 at src/chart/chord/ChordPiece.ts:193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dict-get-default-misses-explicit-none",
+  "bank": "production",
+  "language": "Python",
+  "class": "dict-get-default-misses-explicit-none",
+  "category": "api-contract",
+  "trigger": "Iterating over dict.get(key, []) when parsed config has key explicitly set to null",
+  "guard_missing": "Fallback to empty list when value is None, e.g. dict.get(key) or []",
+  "root_cause": "dict.get(key, []) returns None when the key is explicitly null, raising TypeError on iteration.",
+  "example": "for item in cfg.get('aliases', []): raises TypeError when YAML/JSON has aliases: null",
+  "fix_example": "for item in (cfg.get(\"aliases\") or []):",
+  "trap": "Schema guarantees the key is either absent or a non-null list",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/spec-kit",
+    "pr_number": 5678,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/spec-kit/pull/5678#discussion_r4900149705 at src/specify_cli/presets/_manager_skills.py:876.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

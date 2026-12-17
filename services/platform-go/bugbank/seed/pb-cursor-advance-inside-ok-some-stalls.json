@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cursor-advance-inside-ok-some-stalls",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cursor-advance-inside-ok-some-stalls",
+  "category": "error-handling",
+  "trigger": "Forward scan advances epoch cursor only inside Ok(Some(_)) match arm",
+  "guard_missing": "No cursor advancement on missing entry or error distinction",
+  "root_cause": "Advancing the scan cursor only on Ok(Some(_)) stalls forever on any missing entry or transient error.",
+  "example": "while let Ok(Some(x)) = load(cursor) { cursor += 1; } stalls forever if one entry is missing",
+  "fix_example": "Advance the cursor past missing entries and handle errors explicitly instead of halting the loop.",
+  "trap": "When entries are strictly contiguous and a missing entry always means end of stream",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linera-io/linera-protocol",
+    "pr_number": 6639,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma2bd (Apache-2.0); verbatim comment not stored. Source: https://github.com/linera-io/linera-protocol/pull/6639#discussion_r3761211851 at linera-service/src/proxy/grpc.rs:316.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

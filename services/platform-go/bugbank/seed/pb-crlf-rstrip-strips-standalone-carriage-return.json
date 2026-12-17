@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-crlf-rstrip-strips-standalone-carriage-return",
+  "bank": "production",
+  "language": "Python",
+  "class": "crlf-rstrip-strips-standalone-carriage-return",
+  "category": "api-contract",
+  "trigger": "Using rstrip(\"\\r\\n\") to normalize CRLF line endings on text that may contain standalone \\r.",
+  "guard_missing": "Stripping only an actual \\r\\n pair or trailing \\n while preserving standalone \\r.",
+  "root_cause": "rstrip(\"\\r\\n\") removes standalone trailing \\r characters, bypassing downstream carriage-return line-overwrite handling.",
+  "example": "rstrip(\"\\r\\n\") removes trailing \\r from \"progress\\r\", bypassing carriage-return line-overwrite handling.",
+  "fix_example": "decode_line(line.removesuffix(\"\\r\\n\").removesuffix(\"\\n\"))",
+  "trap": "Not a bug when standalone carriage returns are not meaningful in the input format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Textualize/rich",
+    "pr_number": 4143,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by OKAN-SOFTWARE (MIT); verbatim comment not stored. Source: https://github.com/Textualize/rich/pull/4143#discussion_r4395677772 at rich/ansi.py:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

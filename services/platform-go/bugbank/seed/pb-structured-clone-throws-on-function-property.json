@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-structured-clone-throws-on-function-property",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "structured-clone-throws-on-function-property",
+  "category": "api-contract",
+  "trigger": "structuredClone is called on an object that may contain function properties",
+  "guard_missing": "Strip or handle non-cloneable function properties before calling structuredClone",
+  "root_cause": "structuredClone throws DataCloneError when the input object contains non-cloneable function properties.",
+  "example": "Replacing cloneDeep with structuredClone on CLI options throws DataCloneError on callback functions",
+  "fix_example": "Strip or omit function properties before calling structuredClone, or use a clone helper that handles functions.",
+  "trap": "Input object is guaranteed to contain only structured-cloneable data",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lerna/lerna",
+    "pr_number": 4216,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by outslept (MIT); verbatim comment not stored. Source: https://github.com/lerna/lerna/pull/4216#discussion_r2262544610 at libs/core/src/lib/command/index.ts:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-finally-leaves-loading-state-stuck",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-finally-leaves-loading-state-stuck",
+  "category": "ui-state",
+  "trigger": "Async submit handler sets loading state before awaiting an operation that can reject",
+  "guard_missing": "try/finally block to reset loading or validating state when the awaited call throws",
+  "root_cause": "Setting loading state before an awaited call without try/finally leaves the UI stuck if it rejects.",
+  "example": "Setting patStatus=\"validating\" before awaiting setSecret() leaves UI spinner stuck if encryption throws",
+  "fix_example": "setLoading(true); try { await op(); } catch (e) { setError(e); } finally { setLoading(false); }",
+  "trap": "Not a bug if the awaited function catches all errors internally and never rejects",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kong/insomnia",
+    "pr_number": 10863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yaoweiprc (Apache-2.0); verbatim comment not stored. Source: https://github.com/Kong/insomnia/pull/10863#discussion_r4885450670 at packages/insomnia/src/ui/components/modals/konnect-settings-modal.tsx:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

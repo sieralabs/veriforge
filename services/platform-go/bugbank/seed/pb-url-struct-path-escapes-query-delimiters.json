@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-struct-path-escapes-query-delimiters",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-struct-path-escapes-query-delimiters",
+  "category": "api-contract",
+  "trigger": "Assigning a path string containing ? or # directly to url.URL.Path",
+  "guard_missing": "Parsing the path with url.Parse to populate Path, RawQuery, and Fragment separately",
+  "root_cause": "Assigning a path containing ? or # to url.URL.Path percent-encodes query and fragment delimiters.",
+  "example": "url.URL{Scheme: s, Host: h, Path: '/items?a=1'} percent-encodes ? into %3F",
+  "fix_example": "parsed, err := url.Parse(path); u := url.URL{Scheme: s, Host: h, Path: parsed.Path, RawQuery: parsed.RawQuery}",
+  "trap": "Caller guarantees path is a raw path segment without query or fragment",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-kratos/kratos",
+    "pr_number": 3678,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-kratos/kratos/pull/3678#discussion_r2203785961 at transport/http/client.go:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

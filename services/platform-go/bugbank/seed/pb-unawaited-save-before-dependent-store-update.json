@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unawaited-save-before-dependent-store-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unawaited-save-before-dependent-store-update",
+  "category": "data-integrity",
+  "trigger": "async save() is called without await before updating dependent credential store",
+  "guard_missing": "await primary save() before updating secondary credential storage",
+  "root_cause": "Calling async save() without await before updating secondary credential storage risks out-of-order writes and inconsistent state on failure.",
+  "example": "this.vault.save(contents, pass); await this.platform.storePass(pass);",
+  "fix_example": "await this.vault.save(contents, pass); await this.platform.storePass(pass);",
+  "trap": "not a bug if save() is synchronous or failure is handled",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Eugeny/tabby",
+    "pr_number": 10973,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Eugeny/tabby/pull/10973#discussion_r2701278412 at tabby-settings/src/components/vaultSettingsTab.component.ts:176.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

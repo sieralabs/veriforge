@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-marker-suffix-collides-with-sibling-namespace",
+  "bank": "production",
+  "language": "Go",
+  "class": "marker-suffix-collides-with-sibling-namespace",
+  "category": "data-integrity",
+  "trigger": "A sibling entry name ends with the same suffix used for sidecar marker files",
+  "guard_missing": "dedicated metadata directory or reserved namespace separate from user-controlled entry names",
+  "root_cause": "Sidecar marker suffix shares the same directory namespace as valid version names, causing collisions with versions.",
+  "example": "Storing version 1's marker at 1.incomplete in the same directory as version 1.incomplete",
+  "fix_example": "markerPath := filepath.Join(metadataDir, plugin, version)",
+  "trap": "Entry names are validated to forbid the marker suffix or characters used in it",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asdf-vm/asdf",
+    "pr_number": 2303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/asdf-vm/asdf/pull/2303#discussion_r3904815686 at internal/installs/installs.go:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

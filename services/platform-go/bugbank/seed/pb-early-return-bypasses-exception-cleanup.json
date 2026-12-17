@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-bypasses-exception-cleanup",
+  "bank": "production",
+  "language": "Python",
+  "class": "early-return-bypasses-exception-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "Returning normally from inside an exception-only cleanup context manager on an error condition",
+  "guard_missing": "Unlink the partial file before returning or raise an exception to trigger cleanup",
+  "root_cause": "Returning normally inside an exception-only cleanup context manager skips cleanup and leaves the",
+  "example": "Returning an overflow count inside with _remove_on_error([path]): leaves the partial file behind",
+  "fix_example": "sink.close(); path.unlink(missing_ok=True); return count # or raise error to trigger cleanup",
+  "trap": "Not a bug if every caller unconditionally deletes the file on overflow return",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HKUDS/DeepTutor",
+    "pr_number": 2243,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by auditbenchai (Apache-2.0); verbatim comment not stored. Source: https://github.com/HKUDS/DeepTutor/pull/2243#discussion_r4431543640 at deeptutor/utils/archive_extractor.py:226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
