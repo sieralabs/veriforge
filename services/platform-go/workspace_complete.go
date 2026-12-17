@@ -23,21 +23,21 @@ import (
 )
 
 const (
-	userCompleteStorageVersion  = 1
-	maxUserAPIKeys              = 25
-	maxAPIKeyNameRunes          = 80
-	apiKeySecretRandomBytes     = 24 // 48 lowercase hex characters
-	maxSpendAlertMonthlyCapUSD  = 100000
-	defaultSpendAlertMonthlyCap = 50
-	maxWorkspaceScopes          = 30
-	maxScopeNameRunes           = 80
-	maxScopeDescriptionRunes    = 240
-	maxScopeInstructionsRunes   = 1000
-	maxScopePathEntries         = 50
-	maxScopePathRunes           = 160
-	maxCustomSurfacePoints      = 150
-	maxSurfaceTitleRunes        = 120
-	maxSurfacePathRunes         = 240
+	userCompleteStorageVersion    = 1
+	maxUserAPIKeys                = 25
+	maxAPIKeyNameRunes            = 80
+	apiKeySecretRandomBytes       = 24 // 48 lowercase hex characters
+	maxSpendAlertMonthlyCapUSD    = 100000
+	defaultSpendAlertMonthlyCap   = 50
+	maxWorkspaceScopes            = 30
+	maxScopeNameRunes             = 80
+	maxScopeDescriptionRunes      = 240
+	maxScopeInstructionsRunes     = 1000
+	maxScopePathEntries           = 50
+	maxScopePathRunes             = 160
+	maxCustomSurfacePoints        = 150
+	maxSurfaceTitleRunes          = 120
+	maxSurfacePathRunes           = 240
 	maxSupplyChainItems           = 200
 	maxSupplyChainPkgRunes        = 160
 	maxSupplyChainVersionRunes    = 64
