@@ -327,6 +327,7 @@ type userAccountStore struct {
 	githubIDToID map[int64]string
 	sessions     map[string]userSessionRecord // token SHA-256 hex -> session
 	dashboards   map[string]*userTenantDashboard
+	features     map[string]*userFeaturesRecord
 	now          func() time.Time
 }
 
@@ -342,6 +343,7 @@ func newUserAccountStore(dir string) (*userAccountStore, error) {
 		githubIDToID: make(map[int64]string),
 		sessions:     make(map[string]userSessionRecord),
 		dashboards:   make(map[string]*userTenantDashboard),
+		features:     make(map[string]*userFeaturesRecord),
 		now:          func() time.Time { return time.Now().UTC() },
 	}
 	if store.dir == "" {
@@ -1202,11 +1204,13 @@ func computeDashboardSummary(reviews []UserReviewRecord, repositories []UserRepo
 }
 
 type userAccountService struct {
-	store       *userAccountStore
-	limiter     *authRateLimiter
-	githubOAuth *githubOAuthService
-	now         func() time.Time
-	initErr     error
+	store             *userAccountStore
+	limiter           *authRateLimiter
+	githubOAuth       *githubOAuthService
+	now               func() time.Time
+	initErr           error
+	slackHTTPClient   *http.Client
+	slackAllowedHosts []string
 }
 
 func newUserAccountService(store *userAccountStore) *userAccountService {
@@ -1252,6 +1256,7 @@ func (svc *userAccountService) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/me/repositories", svc.withNoStore(svc.handleAddRepository))
 	mux.HandleFunc("DELETE /v1/me/repositories/{repo_id}", svc.withNoStore(svc.handleDeleteRepository))
 	mux.HandleFunc("PATCH /v1/me/preferences", svc.withNoStore(svc.handleUpdatePreferences))
+	svc.registerWorkspaceFeatureRoutes(mux)
 }
 
 func (svc *userAccountService) withNoStore(next http.HandlerFunc) http.HandlerFunc {
