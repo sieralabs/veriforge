@@ -1,0 +1,883 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  getCachedAuthUser,
+  resetAuthClientState,
+  setCachedAuthUser,
+} from './auth-client'
+import {
+  BillingApiError,
+  computeUsagePercent,
+  formatMaskedKeyPrefix,
+  mountBillingPage,
+  parseApiKeysListResponse,
+  parseBillingPayload,
+  parseCreateApiKeyResponse,
+  parseDeleteApiKeyResponse,
+  truncateCodePoints,
+  type ApiKeyRecord,
+  type BillingPayload,
+} from './billing-page'
+
+const billingCss = readFileSync(new URL('./styles/billing.css', import.meta.url), 'utf-8')
+const billingPageSource = readFileSync(new URL('./billing-page.ts', import.meta.url), 'utf-8')
+
+type FakeEvent = {
+  type: string
+  defaultPrevented: boolean
+  preventDefault: () => void
+}
+type Listener = (event: FakeEvent) => void
+
+class StubText {
+  textValue: string
+  constructor(text: string) {
+    this.textValue = text
+  }
+  get textContent(): string {
+    return this.textValue
+  }
+}
+
+class StubEl {
+  readonly tagName: string
+  className = ''
+  id = ''
+  name = ''
+  type = ''
+  value = ''
+  placeholder = ''
+  htmlFor = ''
+  autocomplete = ''
+  hidden = false
+  disabled = false
+  checked = false
+  noValidate = false
+  tabIndex = 0
+  style: Record<string, string> = {}
+  dataset: Record<string, string> = {}
+  attributes = new Map<string, string>()
+  children: Array<StubEl | StubText> = []
+  private _text = ''
+  private listeners = new Map<string, Set<Listener>>()
+  private readonly onFocus?: (el: StubEl) => void
+
+  constructor(tag: string, onFocus?: (el: StubEl) => void) {
+    this.tagName = tag.toUpperCase()
+    this.onFocus = onFocus
+  }
+
+  get textContent(): string {
+    if (this.children.length === 0) return this._text
+    return this._text + this.children.map((c) => c.textContent).join('')
+  }
+
+  set textContent(val: string) {
+    this._text = val
+    this.children = []
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value)
+    if (name === 'id') this.id = value
+    if (name === 'tabindex') this.tabIndex = Number(value)
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null
+  }
+
+  removeAttribute(name: string): void {
+    this.attributes.delete(name)
+  }
+
+  append(...nodes: Array<StubEl | StubText | string>): void {
+    for (const n of nodes) {
+      if (typeof n === 'string') this.children.push(new StubText(n))
+      else this.children.push(n)
+    }
+  }
+
+  replaceChildren(...nodes: Array<StubEl | StubText | string>): void {
+    this.children = []
+    this._text = ''
+    this.append(...nodes)
+  }
+
+  contains(target: unknown): boolean {
+    if (target === this) return true
+    for (const child of this.children) {
+      if (child instanceof StubEl && child.contains(target)) return true
+    }
+    return false
+  }
+
+  focus(): void {
+    this.onFocus?.(this)
+  }
+
+  addEventListener(type: string, listener: Listener, opts?: { signal?: AbortSignal }): void {
+    if (opts?.signal?.aborted) return
+    let set = this.listeners.get(type)
+    if (!set) {
+      set = new Set()
+      this.listeners.set(type, set)
+    }
+    set.add(listener)
+    opts?.signal?.addEventListener(
+      'abort',
+      () => {
+        set?.delete(listener)
+      },
+      { once: true },
+    )
+  }
+
+  dispatch(type: string): FakeEvent {
+    const event: FakeEvent = {
+      type,
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true
+      },
+    }
+    const set = this.listeners.get(type)
+    if (set) {
+      for (const fn of [...set]) fn(event)
+    }
+    return event
+  }
+
+  click(): void {
+    if (this.disabled) return
+    this.dispatch('click')
+  }
+}
+
+function createFakeDom(): {
+  container: StubEl
+  getActiveElement: () => StubEl | null
+  setActiveElement: (el: StubEl | null) => void
+  restore: () => void
+} {
+  let activeElement: StubEl | null = null
+  const onFocus = (el: StubEl): void => {
+    activeElement = el
+  }
+  const prevDocument = (globalThis as Record<string, unknown>).document
+  const fakeDoc = {
+    createElement(tag: string): StubEl {
+      return new StubEl(tag, onFocus)
+    },
+    get activeElement(): StubEl | null {
+      return activeElement
+    },
+  }
+  ;(globalThis as Record<string, unknown>).document = fakeDoc
+  const container = new StubEl('div', onFocus)
+
+  return {
+    container,
+    getActiveElement: () => activeElement,
+    setActiveElement: (el: StubEl | null) => {
+      activeElement = el
+    },
+    restore: () => {
+      ;(globalThis as Record<string, unknown>).document = prevDocument
+    },
+  }
+}
+
+function walkElements(root: StubEl, predicate: (el: StubEl) => boolean): StubEl[] {
+  const results: StubEl[] = []
+  const visit = (node: StubEl): void => {
+    if (predicate(node)) results.push(node)
+    for (const child of node.children) {
+      if (child instanceof StubEl) visit(child)
+    }
+  }
+  visit(root)
+  return results
+}
+
+function findFirst(root: StubEl, predicate: (el: StubEl) => boolean): StubEl | undefined {
+  return walkElements(root, predicate)[0]
+}
+
+async function flushMicrotasks(rounds = 8): Promise<void> {
+  for (let i = 0; i < rounds; i += 1) {
+    await Promise.resolve()
+  }
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function makeBillingPayload(overrides: Partial<BillingPayload> = {}): BillingPayload {
+  return {
+    plan: 'free',
+    plan_label: 'Free',
+    monthly_price_usd: 0,
+    usage: {
+      reviews_used: 18,
+      reviews_limit: 50,
+      security_scans_used: 9,
+      security_scans_limit: 10,
+      api_keys_count: 1,
+      api_keys_limit: 5,
+      repositories_count: 2,
+      repositories_limit: 3,
+    },
+    spend_alert: {
+      enabled: true,
+      monthly_cap_usd: 75,
+      alert_at_80_pct: true,
+      alert_email: 'ops@acme.dev',
+    },
+    invoices: [],
+    ...overrides,
+  }
+}
+
+function makeApiKey(overrides: Partial<ApiKeyRecord> = {}): ApiKeyRecord {
+  return {
+    id: 'key_01',
+    name: 'Local CLI · MacBook',
+    prefix: 'vf_live_9a2c',
+    scopes: ['review', 'read'],
+    created_at: '2026-12-01T10:00:00Z',
+    ...overrides,
+  }
+}
+
+type Deferred<T> = {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (err: unknown) => void
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void
+  let reject!: (err: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+const cleanups: Array<() => void> = []
+
+afterEach(() => {
+  while (cleanups.length > 0) {
+    cleanups.pop()?.()
+  }
+  resetAuthClientState()
+  vi.restoreAllMocks()
+})
+
+describe('billing-page pure helpers and runtime parsers', () => {
+  it('clamps usage percentages safely to 0..100 with Number.isFinite guards', () => {
+    expect(computeUsagePercent(0, 50)).toBe(0)
+    expect(computeUsagePercent(18, 50)).toBe(36)
+    expect(computeUsagePercent(40, 50)).toBe(80)
+    expect(computeUsagePercent(120, 50)).toBe(100)
+    expect(computeUsagePercent(-5, 50)).toBe(0)
+    expect(computeUsagePercent(10, 0)).toBe(0)
+    expect(computeUsagePercent(Number.NaN, 50)).toBe(0)
+    expect(computeUsagePercent(Number.POSITIVE_INFINITY, 50)).toBe(0)
+    expect(computeUsagePercent(10, Number.POSITIVE_INFINITY)).toBe(0)
+  })
+
+  it('formats masked API key prefixes without duplicating mask bullets', () => {
+    expect(formatMaskedKeyPrefix('vf_live_abcd')).toBe('vf_live_abcd••••')
+    expect(formatMaskedKeyPrefix('vf_live_abcd••••')).toBe('vf_live_abcd••••')
+    expect(formatMaskedKeyPrefix('   ')).toBe('vf_••••')
+  })
+
+  it('truncates error messages by Unicode code points without splitting surrogate pairs', () => {
+    const longEmoji = '🔥'.repeat(260)
+    const truncated = truncateCodePoints(longEmoji, 240)
+    expect(Array.from(truncated)).toHaveLength(240)
+    expect(truncated).toBe('🔥'.repeat(240))
+    expect(truncateCodePoints('hello', 0)).toBe('')
+  })
+
+  it('validates BillingPayload strictly and rejects malformed server payloads', () => {
+    const valid = parseBillingPayload(
+      makeBillingPayload({
+        invoices: [
+          {
+            id: 'inv_1',
+            period: 'Nov 2026',
+            amount_usd: 15,
+            status: 'paid',
+          },
+        ],
+      }),
+    )
+    expect(valid.plan).toBe('free')
+    expect(valid.invoices).toHaveLength(1)
+
+    expect(() => parseBillingPayload(null)).toThrow(BillingApiError)
+    expect(() =>
+      parseBillingPayload({ ...makeBillingPayload(), plan: 'enterprise_invalid' }),
+    ).toThrow(BillingApiError)
+    expect(() =>
+      parseBillingPayload({
+        ...makeBillingPayload(),
+        usage: { ...makeBillingPayload().usage, reviews_used: Number.NaN },
+      }),
+    ).toThrow(BillingApiError)
+    expect(() =>
+      parseBillingPayload({ ...makeBillingPayload(), invoices: 'not-an-array' }),
+    ).toThrow(BillingApiError)
+  })
+
+  it('validates API key list, create, and delete responses strictly', () => {
+    const keys = parseApiKeysListResponse({ keys: [makeApiKey()] })
+    expect(keys).toHaveLength(1)
+    expect(keys[0]?.prefix).toBe('vf_live_9a2c')
+
+    const created = parseCreateApiKeyResponse({
+      key: makeApiKey({ id: 'key_new' }),
+      secret: 'vf_live_9a2c_secret_value_123',
+    })
+    expect(created.secret).toBe('vf_live_9a2c_secret_value_123')
+
+    expect(parseDeleteApiKeyResponse({ deleted: true })).toEqual({ deleted: true })
+    expect(() => parseApiKeysListResponse({ keys: 'bad' })).toThrow(BillingApiError)
+    expect(() => parseCreateApiKeyResponse({ key: makeApiKey(), secret: '' })).toThrow(
+      BillingApiError,
+    )
+    expect(() => parseDeleteApiKeyResponse({ deleted: false })).toThrow(BillingApiError)
+  })
+})
+
+describe('mountBillingPage interactive flows', () => {
+  it('loads live billing + API keys with same-origin JSON credentials and renders 4 usage meters', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      calls.push({ url, init })
+      if (url === '/v1/me/billing') return jsonResponse(makeBillingPayload())
+      if (url === '/v1/me/api-keys') return jsonResponse({ keys: [makeApiKey()] })
+      return jsonResponse({ error: 'Not found' }, 404)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+
+    await flushMicrotasks()
+
+    expect(calls.map((c) => c.url)).toEqual(['/v1/me/billing', '/v1/me/api-keys'])
+    for (const call of calls) {
+      expect(call.init?.credentials).toBe('same-origin')
+      expect((call.init?.headers as Record<string, string>)['Content-Type']).toBe(
+        'application/json',
+      )
+    }
+
+    const h1 = findFirst(dom.container, (el) => el.tagName === 'H1')
+    expect(h1?.textContent).toBe('Plan, Usage & Personal API Keys')
+    expect(h1?.getAttribute('tabindex')).toBe('-1')
+    expect(dom.container.textContent).toContain('Live · Transparent USD Limits')
+
+    const meters = walkElements(dom.container, (el) => Boolean(el.dataset.usageMeter))
+    expect(meters).toHaveLength(4)
+
+    // PR Reviews: 18 / 50 -> 36% emerald
+    const reviewsMeter = findFirst(dom.container, (el) => el.dataset.usageMeter === 'reviews')
+    expect(reviewsMeter?.textContent).toContain('18')
+    expect(reviewsMeter?.textContent).toContain('/ 50')
+    expect(reviewsMeter?.textContent).toContain('36%')
+    const reviewsBar = findFirst(reviewsMeter!, (el) => el.getAttribute('role') === 'progressbar')
+    expect(reviewsBar?.getAttribute('aria-valuenow')).toBe('36')
+
+    // Security Scans: 9 / 10 -> 90% amber
+    const scansMeter = findFirst(dom.container, (el) => el.dataset.usageMeter === 'security_scans')
+    expect(scansMeter?.className).toContain('is-amber')
+    expect(scansMeter?.textContent).toContain('90%')
+  })
+
+  it('switches plans via PATCH /v1/me/billing and syncs cached auth user plan', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    setCachedAuthUser(
+      {
+        id: 'usr_1',
+        email: 'dev@acme.dev',
+        display_name: 'Dev User',
+        workspace_slug: 'acme',
+        plan: 'free',
+        created_at: '2026-01-01T00:00:00Z',
+      },
+      true,
+    )
+
+    const patchBodies: unknown[] = []
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') {
+        return jsonResponse(makeBillingPayload({ plan: 'free', plan_label: 'Free', monthly_price_usd: 0 }))
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') {
+        return jsonResponse({ keys: [] })
+      }
+      if (url === '/v1/me/billing' && method === 'PATCH') {
+        patchBodies.push(JSON.parse(String(init?.body)))
+        return jsonResponse(
+          makeBillingPayload({
+            plan: 'pro',
+            plan_label: 'Pro',
+            monthly_price_usd: 15,
+            usage: {
+              reviews_used: 18,
+              reviews_limit: 500,
+              security_scans_used: 9,
+              security_scans_limit: 200,
+              api_keys_count: 0,
+              api_keys_limit: 25,
+              repositories_count: 2,
+              repositories_limit: 20,
+            },
+          }),
+        )
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    const proBtn = findFirst(dom.container, (el) => el.dataset.planSwitch === 'pro')
+    expect(proBtn).toBeDefined()
+    expect(proBtn?.disabled).toBe(false)
+    proBtn!.click()
+    await flushMicrotasks()
+
+    expect(patchBodies).toEqual([{ plan: 'pro' }])
+    expect(getCachedAuthUser()?.plan).toBe('pro')
+
+    const proCard = findFirst(dom.container, (el) => el.dataset.planCard === 'pro')
+    expect(proCard?.className).toContain('is-active')
+    const updatedProBtn = findFirst(dom.container, (el) => el.dataset.planSwitch === 'pro')
+    expect(updatedProBtn?.disabled).toBe(true)
+    expect(updatedProBtn?.textContent).toBe('Current Plan')
+
+    const globalStatus = findFirst(dom.container, (el) => el.dataset.billingFeedback === 'global')
+    expect(globalStatus?.hidden).toBe(false)
+    expect(globalStatus?.getAttribute('aria-live')).toBe('polite')
+    expect(globalStatus?.textContent).toContain('Switched to Pro ($15/mo).')
+  })
+
+  it('preserves unsaved spend alert draft edits across background refreshes and saves via PATCH', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    let billingGetCount = 0
+    const patchBodies: unknown[] = []
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') {
+        billingGetCount += 1
+        return jsonResponse(
+          makeBillingPayload({
+            usage: {
+              ...makeBillingPayload().usage,
+              reviews_used: billingGetCount === 1 ? 18 : 24,
+            },
+            spend_alert: {
+              enabled: true,
+              monthly_cap_usd: 75,
+              alert_at_80_pct: true,
+              alert_email: 'ops@acme.dev',
+            },
+          }),
+        )
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') {
+        return jsonResponse({ keys: [] })
+      }
+      if (url === '/v1/me/billing' && method === 'PATCH') {
+        const body = JSON.parse(String(init?.body)) as {
+          spend_alert: {
+            enabled: boolean
+            monthly_cap_usd: number
+            alert_at_80_pct: boolean
+            alert_email: string
+          }
+        }
+        patchBodies.push(body)
+        return jsonResponse(
+          makeBillingPayload({
+            spend_alert: body.spend_alert,
+          }),
+        )
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    // Edit spend alert cap and email (marking draft dirty)
+    const capInput = findFirst(dom.container, (el) => el.id === 'vf-billing-cap-usd')!
+    const emailInput = findFirst(dom.container, (el) => el.id === 'vf-billing-alert-email')!
+    capInput.value = '120'
+    capInput.dispatch('input')
+    emailInput.value = 'finance@acme.dev'
+    emailInput.dispatch('input')
+
+    const dirtyBadge = findFirst(dom.container, (el) => el.dataset.spendDirtyBadge === 'true')
+    expect(dirtyBadge?.hidden).toBe(false)
+
+    // Trigger background Refresh — server still returns cap 75 & ops@acme.dev, but draft MUST survive
+    const refreshBtn = findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')!
+    refreshBtn.click()
+    await flushMicrotasks()
+
+    expect(billingGetCount).toBe(2)
+    // Usage meter refreshed to 24
+    const reviewsMeter = findFirst(dom.container, (el) => el.dataset.usageMeter === 'reviews')
+    expect(reviewsMeter?.textContent).toContain('24')
+    // Unsaved draft values preserved
+    expect(findFirst(dom.container, (el) => el.id === 'vf-billing-cap-usd')?.value).toBe('120')
+    expect(findFirst(dom.container, (el) => el.id === 'vf-billing-alert-email')?.value).toBe(
+      'finance@acme.dev',
+    )
+
+    // Submit Spend Alert form
+    const form = findFirst(dom.container, (el) => el.dataset.spendAlertForm === 'true')!
+    form.dispatch('submit')
+    await flushMicrotasks()
+
+    expect(patchBodies).toEqual([
+      {
+        spend_alert: {
+          enabled: true,
+          monthly_cap_usd: 120,
+          alert_at_80_pct: true,
+          alert_email: 'finance@acme.dev',
+        },
+      },
+    ])
+    expect(
+      findFirst(dom.container, (el) => el.dataset.spendDirtyBadge === 'true')?.hidden,
+    ).toBe(true)
+    const spendStatus = findFirst(dom.container, (el) => el.dataset.billingFeedback === 'spend-alert')
+    expect(spendStatus?.hidden).toBe(false)
+    expect(spendStatus?.getAttribute('aria-live')).toBe('polite')
+  })
+
+  it('creates an API key, displays one-time secret banner with copy + dismiss, and revokes with per-key lock', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const copiedTexts: string[] = []
+    const prevNavigator = (globalThis as Record<string, unknown>).navigator
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        clipboard: {
+          writeText: async (text: string) => {
+            copiedTexts.push(text)
+          },
+        },
+      },
+    })
+    cleanups.push(() => {
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: prevNavigator,
+      })
+    })
+
+    const deleteDeferred = createDeferred<Response>()
+    let deleteCallCount = 0
+    const postBodies: unknown[] = []
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') {
+        return jsonResponse(makeBillingPayload())
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') {
+        return jsonResponse({ keys: [makeApiKey()] })
+      }
+      if (url === '/v1/me/api-keys' && method === 'POST') {
+        postBodies.push(JSON.parse(String(init?.body)))
+        return jsonResponse(
+          {
+            key: makeApiKey({
+              id: 'key_cli_2',
+              name: 'CI Runner Key',
+              prefix: 'vf_live_7f31',
+              scopes: ['review', 'security'],
+            }),
+            secret: 'vf_live_7f31_super_secret_token_once',
+          },
+          201,
+        )
+      }
+      if (url === '/v1/me/api-keys/key_cli_2' && method === 'DELETE') {
+        deleteCallCount += 1
+        return deleteDeferred.promise
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    // Uncheck 'read' scope and submit Create Key form
+    const nameInput = findFirst(dom.container, (el) => el.id === 'vf-billing-key-name')!
+    nameInput.value = 'CI Runner Key'
+    nameInput.dispatch('input')
+
+    const readScope = findFirst(dom.container, (el) => el.dataset.keyScope === 'read')!
+    readScope.checked = false
+    readScope.dispatch('change')
+
+    const createForm = findFirst(dom.container, (el) => el.dataset.createKeyForm === 'true')!
+    createForm.dispatch('submit')
+    await flushMicrotasks()
+
+    expect(postBodies).toEqual([{ name: 'CI Runner Key', scopes: ['review', 'security'] }])
+
+    // One-time secret banner shown
+    const secretBanner = findFirst(
+      dom.container,
+      (el) => el.dataset.oneTimeSecretBanner === 'true',
+    )
+    expect(secretBanner?.hidden).toBe(false)
+    expect(secretBanner?.textContent).toContain('Shown once — save it now.')
+    expect(secretBanner?.textContent).toContain('vf_live_7f31_super_secret_token_once')
+
+    // Copy Key works
+    const copyBtn = findFirst(dom.container, (el) => el.dataset.copySecret === 'true')!
+    copyBtn.click()
+    await flushMicrotasks()
+    expect(copiedTexts).toEqual(['vf_live_7f31_super_secret_token_once'])
+    expect(findFirst(dom.container, (el) => el.dataset.copySecret === 'true')?.textContent).toBe(
+      'Copied!',
+    )
+
+    // Dismiss hides banner and clears secret from DOM
+    const dismissBtn = findFirst(dom.container, (el) => el.dataset.dismissSecret === 'true')!
+    dismissBtn.click()
+    await flushMicrotasks()
+    const dismissedBanner = findFirst(
+      dom.container,
+      (el) => el.dataset.oneTimeSecretBanner === 'true',
+    )
+    expect(dismissedBanner?.hidden).toBe(true)
+    expect(dom.container.textContent).not.toContain('vf_live_7f31_super_secret_token_once')
+
+    // Active key row has masked prefix and accessible aria-label on Revoke button
+    const revokeBtn = findFirst(dom.container, (el) => el.dataset.revokeKeyId === 'key_cli_2')!
+    expect(revokeBtn.getAttribute('aria-label')).toBe('Revoke API key: CI Runner Key')
+    expect(dom.container.textContent).toContain('vf_live_7f31••••')
+
+    // Focus Revoke button, click it -> disables button, prevents duplicate concurrent DELETE, and falls back focus to H1!
+    dom.setActiveElement(revokeBtn)
+    revokeBtn.click()
+    // Second click on disabled button should do nothing
+    const revokingBtn = findFirst(dom.container, (el) => el.dataset.revokeKeyId === 'key_cli_2')!
+    expect(revokingBtn.disabled).toBe(true)
+    expect(revokingBtn.textContent).toBe('Revoking…')
+    revokingBtn.click()
+    expect(deleteCallCount).toBe(1)
+
+    // Focus fell back safely to <h1 tabindex="-1"> because Revoke button became disabled
+    expect(dom.getActiveElement()?.tagName).toBe('H1')
+
+    // Complete revocation
+    deleteDeferred.resolve(jsonResponse({ deleted: true }, 200))
+    await flushMicrotasks()
+
+    expect(findFirst(dom.container, (el) => el.dataset.apiKeyRow === 'key_cli_2')).toBeUndefined()
+    // Focus remains safely on H1 after the row is removed
+    expect(dom.getActiveElement()?.tagName).toBe('H1')
+  })
+
+  it('guards against stale in-flight refresh via loadEpoch + inFlightLoadEpoch without sticking refreshing state', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    let billingGetCalls = 0
+    const staleBillingRefresh = createDeferred<Response>()
+    const staleKeysRefresh = createDeferred<Response>()
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') {
+        billingGetCalls += 1
+        if (billingGetCalls === 1) {
+          return jsonResponse(makeBillingPayload({ plan: 'free', plan_label: 'Free', monthly_price_usd: 0 }))
+        }
+        return staleBillingRefresh.promise
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') {
+        if (billingGetCalls === 1) return jsonResponse({ keys: [makeApiKey()] })
+        return staleKeysRefresh.promise
+      }
+      if (url === '/v1/me/billing' && method === 'PATCH') {
+        return jsonResponse(makeBillingPayload({ plan: 'team', plan_label: 'Team', monthly_price_usd: 49 }))
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    // Start background refresh (pending)
+    const refreshBtn = findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')!
+    refreshBtn.click()
+    expect(
+      findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')?.disabled,
+    ).toBe(true)
+
+    // While refresh is pending, switch plan to Team
+    const teamBtn = findFirst(dom.container, (el) => el.dataset.planSwitch === 'team')!
+    teamBtn.click()
+    await flushMicrotasks()
+
+    // Refreshing must NOT be stuck after mutation superseded the load
+    expect(
+      findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')?.disabled,
+    ).toBe(false)
+    expect(findFirst(dom.container, (el) => el.dataset.planCard === 'team')?.className).toContain(
+      'is-active',
+    )
+
+    // Now resolve the stale refresh with old 'free' plan — must be ignored!
+    staleBillingRefresh.resolve(
+      jsonResponse(makeBillingPayload({ plan: 'free', plan_label: 'Free', monthly_price_usd: 0 })),
+    )
+    staleKeysRefresh.resolve(jsonResponse({ keys: [] }))
+    await flushMicrotasks()
+
+    expect(findFirst(dom.container, (el) => el.dataset.planCard === 'team')?.className).toContain(
+      'is-active',
+    )
+    expect(
+      findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')?.disabled,
+    ).toBe(false)
+  })
+
+  it('renders XSS payloads safely as literal text, truncates long Unicode errors, and cleans up on unmount', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const xssName = '<img src=x onerror=alert(1)>'
+    const longUnicodeErr = `💥`.repeat(260)
+    const externalController = new AbortController()
+    let seenSignal: AbortSignal | undefined
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      seenSignal = init?.signal ?? undefined
+      if (url === '/v1/me/billing' && method === 'GET') {
+        return jsonResponse(makeBillingPayload())
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') {
+        return jsonResponse({ keys: [makeApiKey({ name: xssName })] })
+      }
+      if (url === '/v1/me/billing' && method === 'PATCH') {
+        return jsonResponse({ error: longUnicodeErr }, 400)
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+      signal: externalController.signal,
+    })
+    await flushMicrotasks()
+
+    // Zero injected <img> tags; XSS payload rendered purely as textContent
+    expect(walkElements(dom.container, (el) => el.tagName === 'IMG')).toHaveLength(0)
+    expect(dom.container.textContent).toContain(xssName)
+
+    // Trigger error with > 240 emoji code points -> truncated cleanly & aria-live="assertive"
+    const proBtn = findFirst(dom.container, (el) => el.dataset.planSwitch === 'pro')!
+    proBtn.click()
+    await flushMicrotasks()
+
+    const globalErr = findFirst(dom.container, (el) => el.dataset.billingFeedback === 'global')
+    expect(globalErr?.hidden).toBe(false)
+    expect(globalErr?.getAttribute('aria-live')).toBe('assertive')
+    expect(globalErr?.getAttribute('role')).toBe('alert')
+    expect(Array.from(globalErr?.textContent ?? '')).toHaveLength(240)
+
+    // Unmount aborts signal and removes DOM children
+    unmount()
+    expect(seenSignal?.aborted).toBe(true)
+    expect(dom.container.children).toHaveLength(0)
+  })
+
+  it('handles 401 load errors with Sign In navigation CTA', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const navigated: string[] = []
+    const fetchMock: typeof fetch = async () => jsonResponse({ error: 'Unauthorized' }, 401)
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+      onNavigate: (path) => navigated.push(path),
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    const errorPanel = findFirst(dom.container, (el) => el.dataset.billingState === 'error')
+    expect(errorPanel?.getAttribute('aria-live')).toBe('assertive')
+    const signInBtn = findFirst(dom.container, (el) => el.dataset.focusKey === 'billing-signin')
+    expect(signInBtn).toBeDefined()
+    signInBtn!.click()
+    expect(navigated).toEqual(['/login?next=%2Fsettings%2Fbilling'])
+  })
+})
+
+describe('billing-page static security, accessibility, and CSS audits', () => {
+  it('never uses innerHTML, outerHTML, insertAdjacentHTML, web storage, or direct CSS imports', () => {
+    expect(billingPageSource).not.toMatch(/\binnerHTML\b|\bouterHTML\b|\binsertAdjacentHTML\b/)
+    expect(billingPageSource).not.toMatch(/\blocalStorage\b|\bsessionStorage\b/)
+    expect(billingPageSource).not.toMatch(/import\s+['"][^'"]+\.css['"]/)
+  })
+
+  it('enforces top-level [hidden], color-scheme: dark, AA placeholders, and :focus-visible in billing.css', () => {
+    expect(billingCss).toMatch(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/s)
+    expect(billingCss).toContain('color-scheme: dark;')
+    expect(billingCss).toContain('#9ca3af')
+    expect(billingCss).toContain(':focus-visible')
+  })
+})
