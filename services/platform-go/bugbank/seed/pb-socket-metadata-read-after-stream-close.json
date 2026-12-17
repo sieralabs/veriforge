@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "socket-metadata-read-after-stream-close",
+  "category": "resource-lifecycle",
   "trigger": "request metadata read lazily from socket after the underlying stream has closed",
   "guard_missing": "snapshot remote address and TLS flag from session socket at construction time",
+  "root_cause": "Request metadata is read lazily from a closed stream's socket instead of snapshotting at construction.",
   "example": "HTTP/2 finish handler reads req.ip after stream close, falling back to the dead stream instead of session socket",
+  "fix_example": "this.remoteAddress = socket.remoteAddress; this.isTLS = Boolean(socket.encrypted);",
   "trap": "when the property is only read while the stream is still open",
   "provenance": {
     "source": "public-github-pr-review-comment",

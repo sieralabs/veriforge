@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "textcontent-drops-contenteditable-line-breaks",
+  "category": "ui-state",
   "trigger": "Using DOM textContent to count characters in a contenteditable editor",
   "guard_missing": "Use serialized editor value or adapter-supplied length instead of textContent",
+  "root_cause": "DOM textContent omits <br> line breaks in contenteditable elements, undercounting characters.",
   "example": "Counting textContent on a contenteditable div drops <br> line breaks, undercounting a\nb as 2.",
+  "fix_example": "const len = editor.getSerializedValue().length; // use serialized value instead of textContent",
   "trap": "The input is a plain textarea or single-line input without line breaks",
   "provenance": {
     "source": "public-github-pr-review-comment",

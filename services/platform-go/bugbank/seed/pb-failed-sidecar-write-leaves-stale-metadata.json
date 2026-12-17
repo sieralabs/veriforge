@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "failed-sidecar-write-leaves-stale-metadata",
+  "category": "data-integrity",
   "trigger": "Atomic write of sidecar metadata fails and is logged without removing old sidecar",
   "guard_missing": "Remove existing sidecar on write failure or abort primary update",
+  "root_cause": "Logging a failed atomic sidecar write without removing the old sidecar leaves stale metadata paired with new data.",
   "example": "if err := writeAtomic(sidecar, data); err != nil { warn(err) } leaves previous sidecar paired with new token",
+  "fix_example": "if err := writeAtomic(sidecar, data); err != nil { _ = os.Remove(sidecar); return err }",
   "trap": "Sidecar write failure aborts the operation or old sidecar is removed first",
   "provenance": {
     "source": "public-github-pr-review-comment",

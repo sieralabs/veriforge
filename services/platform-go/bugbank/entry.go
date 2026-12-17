@@ -102,7 +102,7 @@ type Entry struct {
 	// Curation fields (wave-3+): category is one fixed-taxonomy label,
 	// root_cause is the mechanism-complete reason, fix_example is the
 	// correct generalized patch shape. All three are present together or
-	// all absent (legacy entries pending backfill); partial curation is
+	// all absent (uncurated legacy entries); partial curation is
 	// rejected by Validate.
 	Category     string      `json:"category,omitempty"`
 	Trigger      string      `json:"trigger"`
@@ -307,7 +307,7 @@ func (e Entry) Validate() error {
 
 // validateCuration enforces the curation gate: category, root_cause, and
 // fix_example are either all present (curated entry) or all absent (legacy
-// entry pending backfill). Partial curation and free-text categories are
+// uncurated entry). Partial curation and free-text categories are
 // rejected.
 func (e Entry) validateCuration() error {
 	category := collapseWhitespace(e.Category)

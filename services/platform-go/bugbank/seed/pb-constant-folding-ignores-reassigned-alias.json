@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "constant-folding-ignores-reassigned-alias",
+  "category": "data-integrity",
   "trigger": "A built-in function alias is constant-folded after the variable is reassigned",
   "guard_missing": "Restrict built-in call folding to unbound or unreassigned identifiers",
+  "root_cause": "Constant folding evaluates an aliased built-in call without checking whether the alias was reassigned.",
   "example": "let fnAlias = Boolean; fnAlias = () => true; fnAlias(0); // folded as Boolean(0)",
+  "fix_example": "if (isBuiltin(id) && !isReassignedInScope(id)) { return foldBuiltin(id, args); }",
   "trap": "When the alias is immutable or proven never reassigned in scope",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "close-error-skips-resource-cleanup",
+  "category": "resource-lifecycle",
   "trigger": "writer Close fails after data written",
   "guard_missing": "no delete/rollback of written object on close error",
+  "root_cause": "Writer Close fails after data is written without deleting or rolling back the orphan object.",
   "example": "blob written but close fails; orphan object left in storage backend",
+  "fix_example": "Delete or rollback on close error: `if err := w.Close(); err != nil { deleteObject(id) }`",
   "trap": "when close error implies nothing was persisted server-side",
   "provenance": {
     "source": "public-github-pr-review-comment",

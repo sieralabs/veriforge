@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "fallback-missing-on-cache-refresh-path",
+  "category": "error-handling",
   "trigger": "Error fallback on cold path, missing on warm/cached path same failure",
   "guard_missing": "Apply same fallback when cached data exists and upgrade fails",
+  "root_cause": "The cold install path handles errors with a fallback, but the warm cache-refresh path lacks it and hard-fails.",
   "example": "Registry 404: first install falls back, cached-path loads hard-fail 'not found'",
+  "fix_example": "Apply the same fallback handler on cache-refresh failure as on cold-path failure.",
   "trap": "cached path can never hit failing request",
   "provenance": {
     "source": "public-github-pr-review-comment",

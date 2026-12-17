@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "cyclic-import-tdz-let-binding",
+  "category": "api-contract",
   "trigger": "Hoisted function references module-level let binding before module body executes",
   "guard_missing": "Hoist function declaration or initialize fallback before cyclic callers run",
+  "root_cause": "A hoisted export calls a module-level let binding during a cyclic import before initialization.",
   "example": "let fn = () => {}; // called by hoisted export during cyclic import",
+  "fix_example": "export function fn() { ... } // use hoisted function declaration instead of let",
   "trap": "Binding is only called after module initialization completes",
   "provenance": {
     "source": "public-github-pr-review-comment",

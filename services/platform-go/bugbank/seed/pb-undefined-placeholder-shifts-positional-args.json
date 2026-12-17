@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "undefined-placeholder-shifts-positional-args",
+  "category": "api-contract",
   "trigger": "Optional parameter is omitted from signature while undefined is still passed in args",
   "guard_missing": "Omit the argument from the call array when the parameter is omitted",
+  "root_cause": "Passing undefined placeholder for an omitted optional parameter shifts subsequent positional arguments.",
   "example": "Passing [undefined, Math] to fn(Math) binds Math to undefined and shifts remaining args",
+  "fix_example": "const args = hasOpt ? [opt, arg] : [arg]; fn(...args);",
   "trap": "Function signature always includes the optional leading parameter",
   "provenance": {
     "source": "public-github-pr-review-comment",

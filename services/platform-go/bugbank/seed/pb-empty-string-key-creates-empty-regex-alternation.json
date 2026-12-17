@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "empty-string-key-creates-empty-regex-alternation",
+  "category": "api-contract",
   "trigger": "A key map contains an empty-string key alongside non-empty keys",
   "guard_missing": "Filter out empty-string keys before building the regex alternation",
+  "root_cause": "Including an empty-string key in a regex alternation produces /(a|)/, matching bare prefixes.",
   "example": "Checking keys.length > 0 allows {\"\": 1, \"a\": 2} to build /(a|)/, matching bare prefixes",
+  "fix_example": "const nonEmpty = keys.filter((k) => k.length > 0); before building regex alternation.",
   "trap": "When empty-string keys are filtered out or escaped/rejected before alternation",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "response-header-set-after-commit",
+  "category": "api-contract",
   "trigger": "Setting an HTTP response header after the response has already been flushed/committed",
   "guard_missing": "Checking whether the response is already committed before setting headers",
+  "root_cause": "Setting an HTTP response header after the response is already committed/flushed has no effect.",
   "example": "Timeout handler sets Connection: close after an early flush, which has no effect",
+  "fix_example": "if !w.Committed() { w.Header().Set(k, v) }",
   "trap": "When headers are always set before any body bytes or flush occur",
   "provenance": {
     "source": "public-github-pr-review-comment",

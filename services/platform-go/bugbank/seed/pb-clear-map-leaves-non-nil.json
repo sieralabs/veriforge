@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "clear-map-leaves-non-nil",
+  "category": "api-contract",
   "trigger": "Switching from nil assignment to clear(m) leaves map non-nil while callers check m != nil",
   "guard_missing": "Update callers to check len(m) > 0 instead of m != nil",
+  "root_cause": "Switching from nil assignment to clear(m) leaves the map non-nil while callers still check m != nil.",
   "example": "clear(m); ... if len(m) > 0 { emitRecord(m) }",
+  "fix_example": "Update callers from `if m != nil` to `if len(m) > 0`.",
   "trap": "All readers already check len(m) > 0 rather than m != nil",
   "provenance": {
     "source": "public-github-pr-review-comment",

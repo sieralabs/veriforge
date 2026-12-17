@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "wrapper-omits-flush-method-bypass",
+  "category": "api-contract",
   "trigger": "HTTP ResponseWriter wrapper omits Flush/FlushError so ResponseController unwraps past it",
   "guard_missing": "Implementing Flush or FlushError on the wrapper to intercept flushes",
+  "root_cause": "ResponseWriter wrapper omits Flush/FlushError, causing ResponseController to unwrap past it and skip wrapper logic.",
   "example": "ResponseController.Flush() unwraps to the underlying writer, skipping wrapper header logic",
+  "fix_example": "func (w *wrapper) Flush() error { w.writeHeaders(); return w.rw.Flush() }",
   "trap": "When the wrapper is never used with ResponseController or Flush",
   "provenance": {
     "source": "public-github-pr-review-comment",

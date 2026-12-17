@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "per-request-buffered-reader-discards-pipelined-bytes",
+  "category": "api-contract",
   "trigger": "New buffered codec is constructed on every iteration of a connection loop",
   "guard_missing": "Construct the buffered codec once before the connection loop",
+  "root_cause": "Constructing buffered reader per loop iteration discards over-read bytes from pipelined requests, hanging next read.",
   "example": "A bufio.Reader inside the loop reads ahead into the next RPC request, then gets discarded, hanging the second",
+  "fix_example": "reader := bufio.NewReader(conn); for { req, err := decode(reader); ... }",
   "trap": "The codec does not buffer ahead or the connection handles only one request.",
   "provenance": {
     "source": "public-github-pr-review-comment",

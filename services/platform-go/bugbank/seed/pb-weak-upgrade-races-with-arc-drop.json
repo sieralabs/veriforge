@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "weak-upgrade-races-with-arc-drop",
+  "category": "concurrency",
   "trigger": "Finalizer calls Weak::upgrade after last Arc strong count hits zero before Drop runs",
   "guard_missing": "Keep lifecycle state alive independently and synchronize finalization with Drop under one lock",
+  "root_cause": "Finalizer calls Weak::upgrade after last Arc strong count hits zero, so upgrade returns None while Drop awaits.",
   "example": "if let Some(state) = weak.upgrade() { state.mark_freed(); } // skipped while Drop awaits",
+  "fix_example": "let _g = lock.lock(); state.mark_freed(); // synchronize finalization and Drop under one lock",
   "trap": "When the finalizer cannot run concurrently with the handle destructor",
   "provenance": {
     "source": "public-github-pr-review-comment",

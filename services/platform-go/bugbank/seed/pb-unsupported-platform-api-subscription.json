@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "unsupported-platform-api-subscription",
+  "category": "api-contract",
   "trigger": "subscribing to an API one platform/browser does not expose",
   "guard_missing": "feature-detect API presence before subscribing per platform",
+  "root_cause": "Subscribing to a platform-specific API without feature detection throws on unsupported browsers.",
   "example": "extension throws on Firefox where the event API is unsupported",
+  "fix_example": "if (api?.onEvent) { api.onEvent.addListener(handler); }",
   "trap": "API is polyfilled or guarded by capability check",
   "provenance": {
     "source": "public-github-pr-review-comment",

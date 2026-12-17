@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "external-prop-reset-clobbers-internal-state",
+  "category": "ui-state",
   "trigger": "External prop becomes falsy/removed and triggers a full state reset",
   "guard_missing": "Track or preserve internal/client-side state separately from external prop",
+  "root_cause": "When an external prop becomes falsy or removed, resetting state clobbers independent internal client-side state.",
   "example": "if (props.errors) setErrors(props.errors); else if (hadErrors) setErrors({});",
+  "fix_example": "if (props.errors) setExternalErrors(props.errors); // keep internal errors separate",
   "trap": "External prop is the sole source of truth with no local state",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "required-companion-option-not-validated",
+  "category": "api-contract",
   "trigger": "option documented as requiring a companion option but unvalidated",
   "guard_missing": "no validation rejecting the lone option",
+  "root_cause": "Option documented as requiring a companion option is accepted alone, causing invalid generated code.",
   "example": "custom blob type without scanner produces generated code failing to compile",
+  "fix_example": "if opt != \"\" && companion == \"\" { return err }",
   "trap": "when a sensible default handles the missing companion",
   "provenance": {
     "source": "public-github-pr-review-comment",

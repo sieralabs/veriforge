@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "csp-default-src-blocks-inline-script",
+  "category": "security",
   "trigger": "A strict CSP with default-src 'self' and no script-src is served for",
   "guard_missing": "No script-src hash, nonce, or external script migration for required inline scripts",
+  "root_cause": "Setting default-src 'self' without script-src blocks required inline scripts, breaking page functionality.",
   "example": "Adding default-src 'self' without script-src blocks inline OIDC callback scripts and breaks login",
+  "fix_example": "Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-<random>'",
   "trap": "All scripts are served from external same-origin files with no inline script tags",
   "provenance": {
     "source": "public-github-pr-review-comment",

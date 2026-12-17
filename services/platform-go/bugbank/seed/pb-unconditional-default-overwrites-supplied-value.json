@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "unconditional-default-overwrites-supplied-value",
+  "category": "data-integrity",
   "trigger": "Wrapper unconditionally assigns a default field on an object returned by user handler",
   "guard_missing": "Only set the default when the field is unset or None",
+  "root_cause": "Wrapper unconditionally assigns a default field on returned objects, overwriting custom handler-supplied values.",
   "example": "A mock transport sets response.elapsed = timedelta() unconditionally, wiping out a handler's custom elapsed timing.",
+  "fix_example": "if response.elapsed is None: response.elapsed = timedelta()",
   "trap": "The field is internal-only and must always be reset by the wrapper.",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "float-modulo-fallback-rejects-valid-decimal",
+  "category": "api-contract",
   "trigger": "Repeated float multiple_of constraint falls back to binary float modulo operator",
   "guard_missing": "Preserve decimal-aware or native float multiple_of check for repeated constraints",
+  "root_cause": "Repeated float multiple_of validation falls back to binary float modulo, rejecting valid decimals due to IEEE 754 precision loss.",
   "example": "Validating 0.6 with 0.6 % 0.2 == 0 fails due to IEEE 754 precision loss (0.19999999999999996)",
+  "fix_example": "Use Decimal(str(val)) % Decimal(str(step)) == 0 for multiple_of validation.",
   "trap": "Not a bug when operands are exact binary powers of two",
   "provenance": {
     "source": "public-github-pr-review-comment",

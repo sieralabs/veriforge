@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "consent-check-not-propagated-to-retry",
+  "category": "security",
   "trigger": "permission/consent checked before request; retry resends without rechecking or cancellation",
   "guard_missing": "pass cancellation signal and recheck consent before every retry send",
+  "root_cause": "Consent is checked only before the initial request, so retries resend data after consent is revoked.",
   "example": "telemetry turned off mid-upload; fallback retry posts the same data anyway",
+  "fix_example": "if (!signal.aborted && hasConsent()) { await retrySend(payload, { signal }); }",
   "trap": "retry only happens for idempotent reads with no consent scope",
   "provenance": {
     "source": "public-github-pr-review-comment",

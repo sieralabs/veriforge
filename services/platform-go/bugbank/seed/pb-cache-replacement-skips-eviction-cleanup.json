@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "cache-replacement-skips-eviction-cleanup",
+  "category": "resource-lifecycle",
   "trigger": "cache overwrite of existing key bypasses eviction callback that releases resources",
   "guard_missing": "no close/evict of replaced value before publishing replacement",
+  "root_cause": "Overwriting an existing cache key bypasses the eviction callback, leaking resources like unclosed prepared statements.",
   "example": "LRU Add replacing expired prepared statement never closes it, leaking statements on churn",
+  "fix_example": "if old, ok := c.items[k]; ok { c.onEvict(k, old) }; c.items[k] = val",
   "trap": "cached values need no cleanup or replacements cannot occur",
   "provenance": {
     "source": "public-github-pr-review-comment",

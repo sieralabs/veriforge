@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "stream-handover-clears-state-before-queued-callbacks",
+  "category": "concurrency",
   "trigger": "Stream handover deletes pending stream state while async callbacks are still",
   "guard_missing": "Flush or cancel queued callbacks before deleting stream state",
+  "root_cause": "Deleting pending stream state during handover leaves queued async callbacks running without state, misinterpreting messages.",
   "example": "Deleting pending_diff_streams on handover causes queued setTimeout messages to be misinterpreted as",
+  "fix_example": "flushQueuedCallbacks(); clearTimers(); pending_diff_streams.delete(id); on stream handover.",
   "trap": "Message delivery is synchronous or queued callbacks are cancelled on handover.",
   "provenance": {
     "source": "public-github-pr-review-comment",

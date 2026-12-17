@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "unbounded-unwrap-hits-dynamic-wrapped-proxy",
+  "category": "resource-lifecycle",
   "trigger": "Calling inspect.unwrap on a proxy object whose __wrapped__ dynamically returns a fresh object.",
   "guard_missing": "Cap the unwrap traversal depth in the stop predicate instead of special-casing known",
+  "root_cause": "Calling inspect.unwrap on a proxy whose __wrapped__ returns fresh objects loops until recursion limit.",
   "example": "Unwrapping a dynamic proxy object loops until hitting the recursion limit.",
+  "fix_example": "inspect.unwrap(obj, stop=lambda o, depth=0: depth >= MAX_DEPTH)",
   "trap": "The unwrap stop callback already enforces a maximum traversal step count.",
   "provenance": {
     "source": "public-github-pr-review-comment",

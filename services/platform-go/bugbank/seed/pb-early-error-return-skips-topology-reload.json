@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "early-error-return-skips-topology-reload",
+  "category": "error-handling",
   "trigger": "Early return on transport error in a prefix-read branch exits before",
   "guard_missing": "Invoke reloadOnTransportError(err) in the early-return error branch as well.",
+  "root_cause": "Returning early on a transport error skips reloadOnTransportError(err), leaving topology state stale.",
   "example": "Reading CLIENT CACHING ack returns on transport error before reloadOnTransportError, leaving stale",
+  "fix_example": "if err != nil { reloadOnTransportError(err); return err } in the early-return branch.",
   "trap": "When the early-return branch only handles non-transport protocol errors.",
   "provenance": {
     "source": "public-github-pr-review-comment",

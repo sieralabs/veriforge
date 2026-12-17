@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "stale-identity-token-skips-rollback",
+  "category": "data-integrity",
   "trigger": "Cached identity token compared after rollback/replace silently advances real identity",
   "guard_missing": "Capture comparison token at operation start, not stale cached field",
+  "root_cause": "Comparing against a stale cached identity token after replace-rollbacks causes rollback to be skipped.",
   "example": "Rollback compares entry id to cached id replace-rollbacks never update; rollback skipped",
+  "fix_example": "const startId = entry.id; await op(); if (entry.id === startId) rollback();",
   "trap": "cached identity updated on every mutation path",
   "provenance": {
     "source": "public-github-pr-review-comment",

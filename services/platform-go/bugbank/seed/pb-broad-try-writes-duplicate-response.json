@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "broad-try-writes-duplicate-response",
+  "category": "error-handling",
   "trigger": "An exception occurs after response writing starts inside a try block with an",
   "guard_missing": "A response-sent flag or moving response writes outside the error-handling try block",
+  "root_cause": "An exception raised after writing headers and body inside try triggers except to write a second response.",
   "example": "A handler writes headers and body inside try, then raises; except writes a second",
+  "fix_example": "try: data = build() except Err: return err_resp(); write_response(data)",
   "trap": "The except block checks whether a response was already sent and aborts/closes instead.",
   "provenance": {
     "source": "public-github-pr-review-comment",

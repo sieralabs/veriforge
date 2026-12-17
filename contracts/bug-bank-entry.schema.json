@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://veriforge.dev/contracts/bug-bank-entry.schema.json",
   "title": "Veriforge production bug-bank entry",
-  "description": "One compressed defect-pattern record in the production bug bank used for embedding retrieval. Only hint fields (class, optional category/root_cause/fix_example curation fields, trigger, guard_missing, example, trap) are ever injected into model prompts; provenance never is. Curation fields are present together (curated entries) or all absent (legacy entries pending backfill).",
+  "description": "One compressed defect-pattern record in the production bug bank used for embedding retrieval. Only hint fields (class, optional category/root_cause/fix_example curation fields, trigger, guard_missing, example, trap) are ever injected into model prompts; provenance never is. Curation fields are present together (curated entries) or all absent (uncurated legacy entries).",
   "type": "object",
   "required": [
     "version",

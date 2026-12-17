@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "accumulated-length-overflows-before-bounds-check",
+  "category": "api-contract",
   "trigger": "lengths summed into an int before comparing the total against a maximum",
   "guard_missing": "no per-element check of len(v) > max-total before adding",
+  "root_cause": "Summing element lengths into an int before bounds checking can overflow negative on 32-bit builds, bypassing the limit.",
   "example": "on 32-bit builds the sum wraps negative, passes the upper-bound check, and panics in Grow",
+  "fix_example": "if len(v) > maxTotal - total { return ErrTooLarge }; total += len(v)",
   "trap": "when element count and sizes are bounded small enough that overflow is impossible",
   "provenance": {
     "source": "public-github-pr-review-comment",

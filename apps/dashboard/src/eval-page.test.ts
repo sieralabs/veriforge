@@ -155,10 +155,10 @@ describe('eval-results.json verified snapshot and invariants', () => {
       { language: 'Python', count: 10 },
     ])
 
-    expect(bank.indexed_entries).toBe(1043)
-    expect(bank.embedded_seed).toBe(1037)
-    expect(bank.promoted_public_pr_review).toBe(1035)
-    expect(bank.adjudicated_pr92_misses).toBe(6)
+    expect(bank.indexed_entries).toBe(1034)
+    expect(bank.embedded_seed).toBe(1034)
+    expect(bank.promoted_public_pr_review).toBe(1032)
+    expect(bank.adjudicated_pr92_misses).toBe(0)
     expect(bank.embedded_seed - bank.promoted_public_pr_review).toBe(2)
     expect(bank.embedded_seed + bank.adjudicated_pr92_misses).toBe(bank.indexed_entries)
     expect(bank.max_hints_injected_per_review).toBe(5)

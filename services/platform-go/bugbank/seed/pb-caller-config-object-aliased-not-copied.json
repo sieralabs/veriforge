@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "caller-config-object-aliased-not-copied",
+  "category": "data-integrity",
   "trigger": "component stores reference to caller's mutable options object instead of copying",
   "guard_missing": "shallow-copy the options object at initialization",
+  "root_cause": "Storing a reference to caller's mutable options object lets external mutations silently alter internal state.",
   "example": "caller mutates opts after init; later update() silently picks up the mutated values",
+  "fix_example": "Shallow-copy options at init: `this.opts = { ...opts };`",
   "trap": "when live-read of caller mutations is documented intended behavior",
   "provenance": {
     "source": "public-github-pr-review-comment",

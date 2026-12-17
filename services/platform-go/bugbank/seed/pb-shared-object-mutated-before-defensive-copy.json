@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "shared-object-mutated-before-defensive-copy",
+  "category": "concurrency",
   "trigger": "Consumers share struct/config reference, one mutates before copying while others read",
   "guard_missing": "Deep-copy at common point before updates, or synchronize readers/writers",
+  "root_cause": "Consumers share a struct reference; mutating before copying races concurrent readers and misses updates.",
   "example": "Shared status/config mutated in place races readers; late copy misses other writers",
+  "fix_example": "cfgCopy := cfg.DeepCopy(); mutate(cfgCopy)",
   "trap": "exclusive copies or external synchronization",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "duplicate-timeout-join-in-error-and-finally",
+  "category": "concurrency",
   "trigger": "Child process inherits stdin pipe and times out, leaving writer thread blocked",
   "guard_missing": "Use a single cleanup path with one shared timeout budget",
+  "root_cause": "Calling join(timeout) in both timeout handler and finally doubles the hang on a blocked thread.",
   "example": "Joining stdin_writer.join(timeout=1) in both handle_timeout() and finally doubles the hang duration",
+  "fix_example": "Remove join(timeout) from handle_timeout() and run a single thread.join(timeout) in finally.",
   "trap": "Not a bug if the thread is guaranteed to exit before finally runs",
   "provenance": {
     "source": "public-github-pr-review-comment",

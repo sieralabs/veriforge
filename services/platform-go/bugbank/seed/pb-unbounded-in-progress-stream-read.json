@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "unbounded-in-progress-stream-read",
+  "category": "resource-lifecycle",
   "trigger": "Removing a socket read deadline for idle streams leaves in-progress reads without a",
   "guard_missing": "Set a bounded read deadline once request bytes arrive and clear it after",
+  "root_cause": "Removing socket read deadlines for idle streams leaves in-progress reads unbounded, letting stalled clients block.",
   "example": "An RPC handler removes SetReadDeadline for idle connections, allowing a stalled client to block",
+  "fix_example": "conn.SetReadDeadline(time.Now().Add(readTimeout)); defer conn.SetReadDeadline(time.Time{})",
   "trap": "An independent per-request read timeout or context deadline already bounds the read",
   "provenance": {
     "source": "public-github-pr-review-comment",

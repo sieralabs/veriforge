@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "variant-copies-incomplete-dependency-tracking",
+  "category": "data-integrity",
   "trigger": "multiple variants share one source but only canonical copy registers dependencies",
   "guard_missing": "no aggregation of dependencies across all copies sharing the file",
+  "root_cause": "Only canonical variant registers source dependencies, leaving non-canonical variants stale on rebuild.",
   "example": "editing base template rebuilds atom variant but leaves rss variant stale in dev server",
+  "fix_example": "for _, v := range variants { v.RegisterDep(src) }",
   "trap": "variants are independent copies each with full dependency registration",
   "provenance": {
     "source": "public-github-pr-review-comment",

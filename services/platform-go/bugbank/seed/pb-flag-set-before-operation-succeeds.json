@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "flag-set-before-operation-succeeds",
+  "category": "concurrency",
   "trigger": "done/reconciled flag set before async work completes; cancel leaves flag set",
   "guard_missing": "set completion flag only on success; roll back on cancel/failure",
+  "root_cause": "Setting a completion flag before async work finishes leaves the flag true if the operation is cancelled or fails.",
   "example": "cancelled sync leaves reconciled=true, next delete skips listing, reports empty",
+  "fix_example": "try { await sync(); reconciled = true; } catch (e) { reconciled = false; throw e; }",
   "trap": "flag means attempted, and consumers re-verify actual state",
   "provenance": {
     "source": "public-github-pr-review-comment",

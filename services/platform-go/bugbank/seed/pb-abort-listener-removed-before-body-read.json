@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "abort-listener-removed-before-body-read",
+  "category": "concurrency",
   "trigger": "Removing AbortSignal listener in finally block right after await fetch() resolves",
   "guard_missing": "Keep abort listener attached until the response body stream is consumed or closed",
+  "root_cause": "Removing the abort listener in finally after fetch() resolves detaches cancellation before the body is read.",
   "example": "try { return await fetch(url, opts); } finally { signal.removeEventListener('abort', onAbort); }",
+  "fix_example": "try { const res = await fetch(url, opts); return await res.text(); } finally { signal.removeEventListener('abort', onAbort); }",
   "trap": "Response has no body or abort is handled separately by the body stream",
   "provenance": {
     "source": "public-github-pr-review-comment",

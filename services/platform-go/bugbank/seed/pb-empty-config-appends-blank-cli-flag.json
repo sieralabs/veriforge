@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "empty-config-appends-blank-cli-flag",
+  "category": "api-contract",
   "trigger": "Config field is uninitialized empty string instead of the excluded sentinel value",
   "guard_missing": "Check for non-empty string before appending --flag=value CLI argument",
+  "root_cause": "Checking only against a sentinel value appends --flag= when the config field is an empty string.",
   "example": "Checking cfg.Mode != \"default\" passes \"--mode=\" to subprocess when cfg.Mode is \"\"",
+  "fix_example": "if cfg.Mode != \"\" && cfg.Mode != \"default\" { args = append(args, \"--mode=\"+cfg.Mode) }",
   "trap": "CLI tool treats --flag= as a valid no-op or default",
   "provenance": {
     "source": "public-github-pr-review-comment",

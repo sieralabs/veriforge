@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "rollback-discards-cleanup-error",
+  "category": "error-handling",
   "trigger": "Error-rollback path invokes a fallible release or cleanup function and discards its error",
   "guard_missing": "Logging or surfacing the cleanup error while preserving the original failure return",
+  "root_cause": "Error-rollback path invokes a fallible cleanup function and silently discards its returned error.",
   "example": "if err != nil { _, _ = store.Release(ref); return err } hides graphdriver removal",
+  "fix_example": "if err != nil { if cerr := store.Release(ref); cerr != nil { log(cerr) }; return err }",
   "trap": "Not a bug if the cleanup operation is infallible or its error is logged internally",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "discarded-registration-error-desyncs-refcount",
+  "category": "error-handling",
   "trigger": "error from resource registration discarded while rollback paths assume success",
   "guard_missing": "no propagation of the metadata failure through acquisition and restoration paths",
+  "root_cause": "Discarding a resource registration error while rollback paths assume success desynchronizes reference counts.",
   "example": "lease acquisition ignoring a failing metadata store leaves reference counts inconsistent for",
+  "fix_example": "if err := registerLease(id); err != nil { return err }",
   "trap": "when the registration cannot partially fail or callers never roll back",
   "provenance": {
     "source": "public-github-pr-review-comment",

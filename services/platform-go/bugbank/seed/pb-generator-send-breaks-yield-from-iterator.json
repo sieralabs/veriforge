@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "generator-send-breaks-yield-from-iterator",
+  "category": "api-contract",
   "trigger": "Caller calls .send(value) on a generator delegating via yield from to a plain iterator",
   "guard_missing": "Fall back to next() or check for .send() support when delegating",
+  "root_cause": "Calling .send(value) on a generator delegating via yield from to a plain iterator raises AttributeError.",
   "example": "Calling gen.send(x) on `def g(): yield from [1, 2]` raises AttributeError on list_iterator",
+  "fix_example": "if hasattr(it, \"send\"): it.send(val) else: next(it)",
   "trap": "Generators are explicitly documented to require coroutine/send protocol",
   "provenance": {
     "source": "public-github-pr-review-comment",

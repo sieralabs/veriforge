@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "empty-response-returns-nil-without-error",
+  "category": "error-handling",
   "trigger": "API response containing empty array or null falls through to (nil, nil)",
   "guard_missing": "Return an explicit error when expected response payload is missing",
+  "root_cause": "Returning (nil, nil) on an empty or null API response causes callers to dereference nil.",
   "example": "Parser returns (nil, nil) on [] response; caller dereferences result.Size and panics.",
+  "fix_example": "if len(resp) == 0 { return nil, errors.New(\"empty response\") }",
   "trap": "Caller explicitly checks for nil result before dereferencing",
   "provenance": {
     "source": "public-github-pr-review-comment",
