@@ -2,6 +2,7 @@
 
 .vf-auto-root {
   position: relative;
+  color-scheme: dark;
   max-width: var(--container-app, 1240px);
   margin: 0 auto;
   padding: 24px 24px 56px;
@@ -11,7 +12,7 @@
   background:
     radial-gradient(640px 260px at 12% 0%, rgba(52, 211, 153, 0.1), transparent 70%),
     radial-gradient(480px 240px at 88% 8%, rgba(245, 158, 11, 0.08), transparent 72%),
-    #050608;
+    var(--bg-canvas, #050608);
   border-radius: var(--radius-xl, 18px);
 }
 
@@ -304,7 +305,7 @@
 }
 
 .vf-auto-input::placeholder {
-  color: var(--text-disabled, #52525b);
+  color: var(--text-tertiary, #9ca3af);
 }
 
 .vf-auto-input:focus-visible,
@@ -735,18 +736,24 @@
   line-height: 1.5;
 }
 
-/* Focus-visible outlines for every interactive control */
+/* Focus-visible outlines for every interactive control and fallback containers */
 .vf-auto-btn:focus-visible,
 .vf-auto-toggle-btn:focus-visible,
 .vf-auto-input:focus-visible,
-.vf-auto-select:focus-visible {
+.vf-auto-select:focus-visible,
+.vf-auto-root:focus-visible,
+.vf-auto-panel:focus-visible,
+.vf-auto-rule-card:focus-visible {
   outline: 2px solid #34d399;
   outline-offset: 2px;
 }
 
-/* Ensure HTML [hidden] always overrides author display rules */
+/* Ensure HTML [hidden] always overrides author display rules (including inline-flex buttons) */
+[hidden],
 .vf-auto-root [hidden],
 .vf-auto-root[hidden],
+.vf-auto-btn[hidden],
+.vf-auto-toggle-btn[hidden],
 .vf-auto-feedback[hidden],
 .vf-auto-test-result[hidden],
 .vf-auto-panel[hidden],

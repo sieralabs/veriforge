@@ -250,14 +250,15 @@ export function parseAutomationRule(raw: unknown): AutomationRule | null {
   if (!isRecord(raw)) return null
   const id = nonEmptyString(raw.id)
   const name = nonEmptyString(raw.name)
+  const repoPattern = nonEmptyString(raw.repo_pattern)
   const createdAt = nonEmptyString(raw.created_at)
-  if (!id || !name || !createdAt) return null
+  // Fail closed: reject rules missing required fields including repo_pattern (never coerce to '*').
+  if (!id || !name || !repoPattern || !createdAt) return null
   if (!isValidTrigger(raw.trigger)) return null
   if (!isValidAction(raw.action)) return null
   if (!isValidSeverity(raw.severity_min)) return null
   if (typeof raw.enabled !== 'boolean') return null
 
-  const repoPattern = nonEmptyString(raw.repo_pattern) ?? '*'
   const runCount =
     typeof raw.run_count === 'number' && Number.isFinite(raw.run_count) && raw.run_count >= 0
       ? Math.floor(raw.run_count)
@@ -328,7 +329,7 @@ export function parseAutomationsPayload(raw: unknown): AutomationsPayload {
 function formatDate(iso: string | undefined): string {
   if (!iso) return 'Never'
   const parsed = new Date(iso)
-  if (Number.isNaN(parsed.valueOf())) return 'Just now'
+  if (Number.isNaN(parsed.valueOf())) return 'Unknown'
   return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(parsed)
 }
 
@@ -343,9 +344,16 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
+function markFocusContainer(node: HTMLElement, focusKey: string): void {
+  node.tabIndex = -1
+  node.setAttribute('tabindex', '-1')
+  node.dataset.focusKey = focusKey
+}
+
 type FocusSnapshot = Readonly<{
   focusKey?: string
   id?: string
+  fallbackKeys: readonly string[]
 }>
 
 function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
@@ -359,32 +367,54 @@ function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
   if (!isInside) return null
   const focusKey = active.dataset?.focusKey?.trim() || undefined
   const id = typeof active.id === 'string' && active.id.trim() ? active.id.trim() : undefined
-  if (!focusKey && !id) return null
-  return { focusKey, id }
+  const fallbackRaw = active.dataset?.focusFallback?.trim() || ''
+  const fallbackKeys = fallbackRaw
+    ? fallbackRaw
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean)
+    : []
+  if (!focusKey && !id && fallbackKeys.length === 0) return null
+  return {
+    focusKey,
+    id,
+    fallbackKeys: [...fallbackKeys, 'automations-loading', 'automations-root'],
+  }
 }
 
-function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HTMLElement | null {
+function findFocusableByKeyOrId(
+  root: HTMLElement,
+  lookup: { focusKey?: string; id?: string },
+): HTMLElement | null {
   if (typeof root.querySelector === 'function') {
     const escapeCss = (val: string): string =>
       typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
         ? CSS.escape(val)
         : val.replace(/["\\]/g, '\\$&')
-    if (snapshot.focusKey) {
-      const byKey = root.querySelector<HTMLElement>(
-        `[data-focus-key="${escapeCss(snapshot.focusKey)}"]`,
-      )
-      if (byKey) return byKey
+    if (lookup.focusKey) {
+      try {
+        const byKey = root.querySelector<HTMLElement>(
+          `[data-focus-key="${escapeCss(lookup.focusKey)}"]`,
+        )
+        if (byKey) return byKey
+      } catch {
+        // Fall through to safe tree walk when selector evaluation fails.
+      }
     }
-    if (snapshot.id) {
-      const byId = root.querySelector<HTMLElement>(`#${escapeCss(snapshot.id)}`)
-      if (byId) return byId
+    if (lookup.id) {
+      try {
+        const byId = root.querySelector<HTMLElement>(`#${escapeCss(lookup.id)}`)
+        if (byId) return byId
+      } catch {
+        // Fall through to safe tree walk when selector evaluation fails.
+      }
     }
   }
   const walk = (node: unknown): HTMLElement | null => {
     if (!node || typeof node !== 'object') return null
     const candidate = node as HTMLElement & { children?: ArrayLike<unknown> }
-    if (snapshot.focusKey && candidate.dataset?.focusKey === snapshot.focusKey) return candidate
-    if (snapshot.id && candidate.id === snapshot.id) return candidate
+    if (lookup.focusKey && candidate.dataset?.focusKey === lookup.focusKey) return candidate
+    if (lookup.id && candidate.id === lookup.id) return candidate
     if (candidate.children) {
       for (let i = 0; i < candidate.children.length; i += 1) {
         const hit = walk(candidate.children[i])
@@ -396,11 +426,31 @@ function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HT
   return walk(root)
 }
 
+function isFocusableTarget(target: HTMLElement | null): target is HTMLElement {
+  if (!target) return false
+  if (typeof target.hasAttribute === 'function' && target.hasAttribute('disabled')) return false
+  if ((target as HTMLButtonElement).disabled === true) return false
+  if (target.hidden === true) return false
+  if (typeof target.hasAttribute === 'function' && target.hasAttribute('hidden')) return false
+  return typeof target.focus === 'function'
+}
+
 function restoreActiveFocus(root: HTMLElement, snapshot: FocusSnapshot | null): void {
   if (!snapshot) return
-  const target = findFocusableBySnapshot(root, snapshot)
-  if (target && typeof target.focus === 'function') {
-    target.focus({ preventScroll: true })
+  const primary = findFocusableByKeyOrId(root, {
+    focusKey: snapshot.focusKey,
+    id: snapshot.id,
+  })
+  if (isFocusableTarget(primary)) {
+    primary.focus({ preventScroll: true })
+    return
+  }
+  for (const fallbackKey of snapshot.fallbackKeys) {
+    const fallback = findFocusableByKeyOrId(root, { focusKey: fallbackKey })
+    if (isFocusableTarget(fallback)) {
+      fallback.focus({ preventScroll: true })
+      return
+    }
   }
 }
 
@@ -414,6 +464,10 @@ async function readJsonSafe(response: Response): Promise<unknown> {
   }
 }
 
+function truncateCodePoints(value: string, maxLength: number): string {
+  return Array.from(value).slice(0, maxLength).join('')
+}
+
 function extractApiError(response: Response, body: unknown, fallback: string): AutomationsApiError {
   if (isRecord(body)) {
     const rawMsg =
@@ -423,7 +477,7 @@ function extractApiError(response: Response, body: unknown, fallback: string): A
           ? body.message
           : ''
     const code = typeof body.code === 'string' ? body.code : undefined
-    const cleaned = rawMsg.trim().slice(0, 240)
+    const cleaned = truncateCodePoints(rawMsg.trim(), 240)
     if (cleaned) {
       return new AutomationsApiError(cleaned, response.status, code)
     }
@@ -484,6 +538,7 @@ function buildSelect<T extends string>(
   id: string,
   name: string,
   focusKey: string,
+  focusFallback: string,
   options: readonly T[],
   labels: Readonly<Record<T, string>>,
   selectedValue: T,
@@ -494,6 +549,7 @@ function buildSelect<T extends string>(
   select.id = id
   select.name = name
   select.dataset.focusKey = focusKey
+  select.dataset.focusFallback = focusFallback
   for (const optValue of options) {
     const option = el('option', labels[optValue]) as HTMLOptionElement
     option.value = optValue
@@ -559,8 +615,10 @@ export function mountAutomationsPage(
   options.signal?.addEventListener('abort', handleExternalAbort, { once: true })
 
   let loaded = false
+  let loading = false
   let refreshing = false
   let loadEpoch = 0
+  let inFlightLoadEpoch: number | null = null
   let rules: AutomationRule[] = []
   let runs: AutomationRun[] = []
   let templateFeedback: FeedbackMessage | null = null
@@ -581,6 +639,19 @@ export function mountAutomationsPage(
     severity_min: 'high',
   }
 
+  function isRuleBusy(ruleId: string): boolean {
+    return (
+      togglingRuleIds.has(ruleId) || testingRuleIds.has(ruleId) || deletingRuleIds.has(ruleId)
+    )
+  }
+
+  function supersedeActiveLoads(): void {
+    loadEpoch += 1
+    inFlightLoadEpoch = null
+    loading = false
+    refreshing = false
+  }
+
   function resetRenderListeners(): AbortSignal {
     renderController?.abort()
     renderController = new AbortController()
@@ -589,11 +660,15 @@ export function mountAutomationsPage(
 
   function renderLoading(): void {
     if (signal.aborted) return
+    const focusSnapshot = captureActiveFocus(container)
     resetRenderListeners()
     const root = el('div', undefined, 'vf-auto-root')
     root.dataset.page = 'automations'
+    markFocusContainer(root, 'automations-root')
 
     const panel = el('section', undefined, 'vf-auto-panel')
+    markFocusContainer(panel, 'automations-loading')
+    panel.setAttribute('aria-busy', 'true')
     const head = el('div', undefined, 'vf-auto-panel-head')
     const copy = el('div')
     copy.append(
@@ -604,6 +679,7 @@ export function mountAutomationsPage(
     panel.append(head)
     root.append(panel)
     container.replaceChildren(root)
+    restoreActiveFocus(container, focusSnapshot)
   }
 
   function renderLoadError(error: unknown): void {
@@ -612,8 +688,10 @@ export function mountAutomationsPage(
     const rSignal = resetRenderListeners()
     const root = el('div', undefined, 'vf-auto-root')
     root.dataset.page = 'automations'
+    markFocusContainer(root, 'automations-root')
 
     const panel = el('section', undefined, 'vf-auto-panel')
+    markFocusContainer(panel, 'automations-error')
     const head = el('div', undefined, 'vf-auto-panel-head')
     const copy = el('div')
     const message =
@@ -625,6 +703,7 @@ export function mountAutomationsPage(
     const retryBtn = el('button', 'Try again', 'vf-auto-btn vf-auto-btn-primary') as HTMLButtonElement
     retryBtn.type = 'button'
     retryBtn.dataset.focusKey = 'automations-retry'
+    retryBtn.dataset.focusFallback = 'automations-loading,automations-root'
     retryBtn.addEventListener('click', () => void loadAutomations(false), { signal: rSignal })
 
     head.append(copy, retryBtn)
@@ -679,8 +758,8 @@ export function mountAutomationsPage(
       if (!created) {
         throw new AutomationsApiError('Server returned an invalid automation rule.', 502)
       }
-      // Invalidate any older in-flight GET refresh so it cannot overwrite the new rule.
-      loadEpoch += 1
+      // Invalidate any older in-flight GET refresh and clear its refreshing flag so UI never sticks.
+      supersedeActiveLoads()
       rules = [created, ...rules.filter((item) => item.id !== created.id)]
       if (source.kind === 'form') {
         creatingRule = false
@@ -716,7 +795,7 @@ export function mountAutomationsPage(
   }
 
   async function handleToggleRule(rule: AutomationRule): Promise<void> {
-    if (signal.aborted || togglingRuleIds.has(rule.id) || deletingRuleIds.has(rule.id)) return
+    if (signal.aborted || isRuleBusy(rule.id)) return
     togglingRuleIds.add(rule.id)
     rulesFeedback = null
     renderPage()
@@ -737,7 +816,7 @@ export function mountAutomationsPage(
       if (!updated) {
         throw new AutomationsApiError('Server returned an invalid updated rule.', 502)
       }
-      loadEpoch += 1
+      supersedeActiveLoads()
       togglingRuleIds.delete(rule.id)
       rules = rules.map((item) => (item.id === updated.id ? updated : item))
       rulesFeedback = {
@@ -760,7 +839,7 @@ export function mountAutomationsPage(
   }
 
   async function handleTestRule(rule: AutomationRule): Promise<void> {
-    if (signal.aborted || testingRuleIds.has(rule.id) || deletingRuleIds.has(rule.id)) return
+    if (signal.aborted || isRuleBusy(rule.id)) return
     testingRuleIds.add(rule.id)
     rulesFeedback = null
     renderPage()
@@ -782,7 +861,7 @@ export function mountAutomationsPage(
       if (!updatedRule || !testRun) {
         throw new AutomationsApiError('Server returned an invalid dry-run test payload.', 502)
       }
-      loadEpoch += 1
+      supersedeActiveLoads()
       testingRuleIds.delete(rule.id)
       rules = rules.map((item) => (item.id === updatedRule.id ? updatedRule : item))
       runs = [testRun, ...runs.filter((item) => item.id !== testRun.id)]
@@ -805,7 +884,7 @@ export function mountAutomationsPage(
   }
 
   async function handleDeleteRule(rule: AutomationRule): Promise<void> {
-    if (signal.aborted || deletingRuleIds.has(rule.id)) return
+    if (signal.aborted || isRuleBusy(rule.id)) return
     deletingRuleIds.add(rule.id)
     rulesFeedback = null
     renderPage()
@@ -824,7 +903,7 @@ export function mountAutomationsPage(
       if (!isRecord(parsed) || parsed.deleted !== true) {
         throw new AutomationsApiError('Server did not confirm automation deletion.', 502)
       }
-      loadEpoch += 1
+      supersedeActiveLoads()
       deletingRuleIds.delete(rule.id)
       togglingRuleIds.delete(rule.id)
       testingRuleIds.delete(rule.id)
@@ -855,7 +934,10 @@ export function mountAutomationsPage(
       undefined,
       `vf-auto-rule-card ${rule.enabled ? 'is-enabled' : 'is-paused'}`,
     )
+    const cardFocusKey = `rule-card-${rule.id}`
     card.dataset.ruleId = rule.id
+    markFocusContainer(card, cardFocusKey)
+    card.dataset.focusFallback = 'rules-section'
 
     const top = el('div', undefined, 'vf-auto-rule-top')
     const heading = el('div', undefined, 'vf-auto-rule-heading')
@@ -872,21 +954,23 @@ export function mountAutomationsPage(
     const isToggling = togglingRuleIds.has(rule.id)
     const isTesting = testingRuleIds.has(rule.id)
     const isDeleting = deletingRuleIds.has(rule.id)
+    const isBusy = isToggling || isTesting || isDeleting
+    const btnFallback = `${cardFocusKey},rules-section`
 
+    // WCAG 2.5.3 Label in Name: aria-label begins with the exact visible button text.
+    const toggleVisibleLabel = isToggling ? 'Updating…' : rule.enabled ? 'Enabled' : 'Disabled'
     const toggleBtn = el(
       'button',
-      isToggling ? 'Updating…' : rule.enabled ? 'Enabled' : 'Disabled',
+      toggleVisibleLabel,
       'vf-auto-btn vf-auto-toggle-btn',
     ) as HTMLButtonElement
     toggleBtn.type = 'button'
     toggleBtn.setAttribute('aria-pressed', rule.enabled ? 'true' : 'false')
-    toggleBtn.setAttribute(
-      'aria-label',
-      `${rule.enabled ? 'Disable' : 'Enable'} ${rule.name}`,
-    )
+    toggleBtn.setAttribute('aria-label', `${toggleVisibleLabel}: ${rule.name}`)
     toggleBtn.dataset.toggleRule = rule.id
     toggleBtn.dataset.focusKey = `toggle-rule-${rule.id}`
-    toggleBtn.disabled = isToggling || isDeleting
+    toggleBtn.dataset.focusFallback = btnFallback
+    toggleBtn.disabled = isBusy
     toggleBtn.addEventListener('click', () => void handleToggleRule(rule), { signal: rSignal })
 
     const testBtn = el(
@@ -897,7 +981,8 @@ export function mountAutomationsPage(
     testBtn.type = 'button'
     testBtn.dataset.testRule = rule.id
     testBtn.dataset.focusKey = `test-rule-${rule.id}`
-    testBtn.disabled = isTesting || isDeleting
+    testBtn.dataset.focusFallback = btnFallback
+    testBtn.disabled = isBusy
     testBtn.addEventListener('click', () => void handleTestRule(rule), { signal: rSignal })
 
     const deleteBtn = el(
@@ -908,7 +993,8 @@ export function mountAutomationsPage(
     deleteBtn.type = 'button'
     deleteBtn.dataset.deleteRule = rule.id
     deleteBtn.dataset.focusKey = `delete-rule-${rule.id}`
-    deleteBtn.disabled = isDeleting
+    deleteBtn.dataset.focusFallback = btnFallback
+    deleteBtn.disabled = isBusy
     deleteBtn.addEventListener('click', () => void handleDeleteRule(rule), { signal: rSignal })
 
     actions.append(toggleBtn, testBtn, deleteBtn)
@@ -959,6 +1045,7 @@ export function mountAutomationsPage(
 
     const root = el('div', undefined, 'vf-auto-root')
     root.dataset.page = 'automations'
+    markFocusContainer(root, 'automations-root')
 
     // 1. Header with emerald Live · Tenant Isolated badge
     const header = el('header', undefined, 'vf-auto-header')
@@ -981,12 +1068,13 @@ export function mountAutomationsPage(
     const headerActions = el('div', undefined, 'vf-auto-header-actions')
     const refreshBtn = el(
       'button',
-      refreshing ? 'Refreshing…' : 'Refresh',
+      refreshing || loading ? 'Refreshing…' : 'Refresh',
       'vf-auto-btn',
     ) as HTMLButtonElement
     refreshBtn.type = 'button'
     refreshBtn.dataset.focusKey = 'auto-refresh'
-    refreshBtn.disabled = refreshing
+    refreshBtn.dataset.focusFallback = 'automations-root'
+    refreshBtn.disabled = refreshing || loading
     refreshBtn.addEventListener('click', () => void loadAutomations(true), { signal: rSignal })
     headerActions.append(refreshBtn)
 
@@ -994,6 +1082,7 @@ export function mountAutomationsPage(
       const backBtn = el('button', 'Dashboard', 'vf-auto-btn') as HTMLButtonElement
       backBtn.type = 'button'
       backBtn.dataset.focusKey = 'auto-nav-dashboard'
+      backBtn.dataset.focusFallback = 'automations-root'
       backBtn.addEventListener(
         'click',
         () => {
@@ -1046,6 +1135,7 @@ export function mountAutomationsPage(
     // 3. 1-Click Starter Templates
     const templatesPanel = el('section', undefined, 'vf-auto-panel')
     templatesPanel.setAttribute('aria-label', 'Starter automation templates')
+    markFocusContainer(templatesPanel, 'templates-section')
     const templatesHead = el('div', undefined, 'vf-auto-panel-head')
     const templatesHeadCopy = el('div')
     templatesHeadCopy.append(
@@ -1080,6 +1170,7 @@ export function mountAutomationsPage(
       createBtn.type = 'button'
       createBtn.dataset.templateCreate = tpl.id
       createBtn.dataset.focusKey = `template-create-${tpl.id}`
+      createBtn.dataset.focusFallback = 'templates-section'
       createBtn.disabled = creatingTemplateId !== null
       createBtn.addEventListener(
         'click',
@@ -1107,6 +1198,7 @@ export function mountAutomationsPage(
       prefillBtn.type = 'button'
       prefillBtn.dataset.templatePrefill = tpl.id
       prefillBtn.dataset.focusKey = `template-prefill-${tpl.id}`
+      prefillBtn.dataset.focusFallback = 'templates-section'
       prefillBtn.addEventListener(
         'click',
         () => {
@@ -1141,6 +1233,7 @@ export function mountAutomationsPage(
     // 4A. Active Rules List
     const rulesPanel = el('section', undefined, 'vf-auto-panel')
     rulesPanel.setAttribute('aria-label', 'Active automation rules')
+    markFocusContainer(rulesPanel, 'rules-section')
     const rulesHead = el('div', undefined, 'vf-auto-panel-head')
     const rulesHeadCopy = el('div')
     rulesHeadCopy.append(
@@ -1176,6 +1269,7 @@ export function mountAutomationsPage(
     // 4B. Create Automation Rule Form
     const createPanel = el('section', undefined, 'vf-auto-panel')
     createPanel.setAttribute('aria-label', 'Create automation rule')
+    markFocusContainer(createPanel, 'create-section')
     const createHead = el('div', undefined, 'vf-auto-panel-head')
     const createHeadCopy = el('div')
     createHeadCopy.append(
@@ -1200,6 +1294,7 @@ export function mountAutomationsPage(
     nameInput.placeholder = 'e.g. Block merge on critical secrets'
     nameInput.value = formDraft.name
     nameInput.dataset.focusKey = 'create-name'
+    nameInput.dataset.focusFallback = 'create-section'
     nameInput.addEventListener(
       'input',
       () => {
@@ -1217,6 +1312,7 @@ export function mountAutomationsPage(
       'vf-auto-trigger',
       'trigger',
       'create-trigger',
+      'create-section',
       TRIGGER_OPTIONS,
       TRIGGER_LABELS,
       formDraft.trigger,
@@ -1235,6 +1331,7 @@ export function mountAutomationsPage(
       'vf-auto-action',
       'action',
       'create-action',
+      'create-section',
       ACTION_OPTIONS,
       ACTION_LABELS,
       formDraft.action,
@@ -1256,6 +1353,7 @@ export function mountAutomationsPage(
     repoInput.placeholder = '* or veriforgeai/*'
     repoInput.value = formDraft.repo_pattern
     repoInput.dataset.focusKey = 'create-repo-pattern'
+    repoInput.dataset.focusFallback = 'create-section'
     repoInput.addEventListener(
       'input',
       () => {
@@ -1273,6 +1371,7 @@ export function mountAutomationsPage(
       'vf-auto-severity',
       'severity_min',
       'create-severity',
+      'create-section',
       SEVERITY_OPTIONS,
       SEVERITY_LABELS,
       formDraft.severity_min,
@@ -1293,6 +1392,7 @@ export function mountAutomationsPage(
     ) as HTMLButtonElement
     submitBtn.type = 'submit'
     submitBtn.dataset.focusKey = 'create-submit'
+    submitBtn.dataset.focusFallback = 'create-section'
     submitBtn.disabled = creatingRule
     formActions.append(
       el('span', 'Rules execute in your isolated tenant only.', 'vf-auto-form-hint'),
@@ -1428,10 +1528,14 @@ export function mountAutomationsPage(
   async function loadAutomations(silent: boolean): Promise<void> {
     if (signal.aborted) return
     const requestEpoch = ++loadEpoch
+    inFlightLoadEpoch = requestEpoch
     if (silent && loaded) {
       refreshing = true
+      loading = false
       renderPage()
     } else {
+      loading = true
+      refreshing = false
       renderLoading()
     }
 
@@ -1442,15 +1546,37 @@ export function mountAutomationsPage(
         { method: 'GET', signal },
         'Could not load workflow automations.',
       )
-      if (signal.aborted || requestEpoch !== loadEpoch) return
+      if (signal.aborted) return
+      if (requestEpoch !== loadEpoch) {
+        if (inFlightLoadEpoch === null) {
+          loading = false
+          refreshing = false
+        }
+        return
+      }
       const payload = parseAutomationsPayload(raw)
+      inFlightLoadEpoch = null
+      loading = false
+      refreshing = false
       rules = [...payload.rules]
       runs = [...payload.runs]
+      const validIds = new Set(rules.map((r) => r.id))
+      for (const ruleId of latestTestByRuleId.keys()) {
+        if (!validIds.has(ruleId)) latestTestByRuleId.delete(ruleId)
+      }
       loaded = true
-      refreshing = false
       renderPage()
     } catch (error) {
-      if (signal.aborted || requestEpoch !== loadEpoch) return
+      if (signal.aborted) return
+      if (requestEpoch !== loadEpoch) {
+        if (inFlightLoadEpoch === null) {
+          loading = false
+          refreshing = false
+        }
+        return
+      }
+      inFlightLoadEpoch = null
+      loading = false
       refreshing = false
       if (!loaded) {
         renderLoadError(error)
@@ -1463,6 +1589,12 @@ export function mountAutomationsPage(
               : 'Could not refresh workflow automations.',
         }
         renderPage()
+      }
+    } finally {
+      if (inFlightLoadEpoch === requestEpoch) {
+        inFlightLoadEpoch = null
+        loading = false
+        refreshing = false
       }
     }
   }

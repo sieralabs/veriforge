@@ -40,6 +40,7 @@ class StubEl {
   value = ''
   placeholder = ''
   htmlFor = ''
+  tabIndex = 0
   hidden = false
   disabled = false
   selected = false
@@ -73,6 +74,12 @@ class StubEl {
 
   getAttribute(name: string): string | null {
     return this.attributes.get(name) ?? null
+  }
+
+  hasAttribute(name: string): boolean {
+    if (name === 'disabled') return this.disabled || this.attributes.has('disabled')
+    if (name === 'hidden') return this.hidden || this.attributes.has('hidden')
+    return this.attributes.has(name)
   }
 
   append(...nodes: Array<StubEl | StubText | string>): void {
@@ -258,11 +265,14 @@ describe('automations-page runtime validators', () => {
     expect(isValidRepoPattern('owner/repo name')).toBe(false)
   })
 
-  it('parses valid rules and runs while rejecting malformed records', () => {
+  it('parses valid rules and runs while failing closed on missing repo_pattern or malformed records', () => {
     const validRule = parseAutomationRule(sampleRules()[0])
     expect(validRule).toEqual(sampleRules()[0])
 
     expect(parseAutomationRule(null)).toBeNull()
+    expect(parseAutomationRule({ ...sampleRules()[0], repo_pattern: '' })).toBeNull()
+    expect(parseAutomationRule({ ...sampleRules()[0], repo_pattern: '   ' })).toBeNull()
+    expect(parseAutomationRule({ ...sampleRules()[0], repo_pattern: undefined })).toBeNull()
     expect(parseAutomationRule({ ...sampleRules()[0], trigger: 'invalid_trigger' })).toBeNull()
     expect(parseAutomationRule({ ...sampleRules()[0], action: 'rm_rf' })).toBeNull()
     expect(parseAutomationRule({ ...sampleRules()[0], severity_min: 'extreme' })).toBeNull()
@@ -273,7 +283,11 @@ describe('automations-page runtime validators', () => {
     expect(parseAutomationRun({ ...sampleRuns()[0], status: 'exploded' })).toBeNull()
 
     const payload = parseAutomationsPayload({
-      rules: [sampleRules()[0], { id: 'bad', name: 'Bad', trigger: 'nope' }],
+      rules: [
+        sampleRules()[0],
+        { ...sampleRules()[0], id: 'missing-repo', repo_pattern: '' },
+        { id: 'bad', name: 'Bad', trigger: 'nope' },
+      ],
       runs: [sampleRuns()[0], { id: 'bad-run', status: 'nope' }],
     })
     expect(payload.rules).toHaveLength(1)
@@ -286,12 +300,16 @@ describe('automations-page runtime validators', () => {
 })
 
 describe('mountAutomationsPage', () => {
-  it('loads rules and runs with same-origin JSON credentials and renders KPIs + history statuses', async () => {
+  it('loads rules and runs with same-origin JSON credentials and renders KPIs + history statuses + Unknown dates', async () => {
     await withFakeDom(async ({ root }) => {
       const calls: Array<{ url: string; init?: RequestInit }> = []
+      const rulesWithBadDate: AutomationRule[] = [
+        { ...sampleRules()[0]!, last_run_at: 'not-a-valid-date' },
+        sampleRules()[1]!,
+      ]
       const fetchMock: typeof fetch = async (input, init) => {
         calls.push({ url: String(input), init })
-        return jsonResponse({ rules: sampleRules(), runs: sampleRuns() })
+        return jsonResponse({ rules: rulesWithBadDate, runs: sampleRuns() })
       }
 
       const cleanup = mountAutomationsPage(root as unknown as HTMLElement, {
@@ -311,6 +329,9 @@ describe('mountAutomationsPage', () => {
         'Workflow Automations',
       )
       expect(root.textContent).toContain('Live · Tenant Isolated')
+      // Invalid dates render "Unknown" instead of misleading "Just now"
+      expect(root.textContent).toContain('Last run: Unknown')
+      expect(root.textContent).not.toContain('Last run: Just now')
 
       const activeKpi = root.findAll((el) => el.dataset.kpi === 'active-rules')[0]!
       const execKpi = root.findAll((el) => el.dataset.kpi === 'total-executions')[0]!
@@ -318,6 +339,14 @@ describe('mountAutomationsPage', () => {
       expect(activeKpi.findAll((el) => el.tagName === 'STRONG')[0]!.textContent).toBe('1')
       expect(execKpi.findAll((el) => el.tagName === 'STRONG')[0]!.textContent).toBe('17')
       expect(matchKpi.findAll((el) => el.tagName === 'STRONG')[0]!.textContent).toBe('1')
+
+      // WCAG 2.5.3 Label in Name: toggle aria-label starts with visible text
+      const toggle1 = root.findAll((el) => el.dataset.toggleRule === 'rule_1')[0]!
+      const toggle2 = root.findAll((el) => el.dataset.toggleRule === 'rule_2')[0]!
+      expect(toggle1.textContent).toBe('Enabled')
+      expect(toggle1.getAttribute('aria-label')!.startsWith('Enabled')).toBe(true)
+      expect(toggle2.textContent).toBe('Disabled')
+      expect(toggle2.getAttribute('aria-label')!.startsWith('Disabled')).toBe(true)
 
       // All 3 starter templates rendered
       for (const tpl of AUTOMATION_STARTER_TEMPLATES) {
@@ -413,7 +442,7 @@ describe('mountAutomationsPage', () => {
     })
   })
 
-  it('validates custom rule form inputs and executes full CRUD + toggle + dry-run test lifecycle', async () => {
+  it('validates custom rule form inputs, executes full CRUD + toggle + dry-run test, and restores focus safely', async () => {
     await withFakeDom(async ({ root, getActiveElement }) => {
       let rulesState = [...sampleRules()]
       let runsState = [...sampleRuns()]
@@ -484,12 +513,15 @@ describe('mountAutomationsPage', () => {
       })
       await flush()
 
-      // 1. Client validation rejects short name and bad repo_pattern
-      root.findAll((el) => el.id === 'vf-auto-name')[0]!.value = 'X'
+      // 1. Client validation rejects short name and bad repo_pattern, preserving focus on enabled input
+      const nameInputEl = root.findAll((el) => el.id === 'vf-auto-name')[0]!
+      nameInputEl.focus()
+      nameInputEl.value = 'X'
       root.findAll((el) => el.tagName === 'FORM')[0]!.submit()
       let feedback = root.findAll((el) => el.dataset.feedbackSlot === 'create-form')[0]!
       expect(feedback.hidden).toBe(false)
       expect(feedback.textContent).toContain('between 2 and 100')
+      expect(getActiveElement()?.dataset.focusKey).toBe('create-name')
       expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0)
 
       root.findAll((el) => el.id === 'vf-auto-name')[0]!.value = 'Block Critical Leaks'
@@ -511,17 +543,19 @@ describe('mountAutomationsPage', () => {
 
       expect(root.findAll((el) => el.dataset.ruleId === 'rule_custom_99')).toHaveLength(1)
 
-      // 3. Toggle enabled -> disabled with focus preservation & aria-pressed
+      // 3. Toggle enabled -> disabled: while disabled mid-flight, focus falls back to rule card (tabindex="-1")
       const toggleBtn = root.findAll((el) => el.dataset.toggleRule === 'rule_custom_99')[0]!
       expect(toggleBtn.getAttribute('aria-pressed')).toBe('true')
       toggleBtn.focus()
       toggleBtn.click()
+      expect(getActiveElement()?.dataset.focusKey).toBe('rule-card-rule_custom_99')
+      expect(getActiveElement()?.getAttribute('tabindex')).toBe('-1')
       await flush()
 
       const updatedToggle = root.findAll((el) => el.dataset.toggleRule === 'rule_custom_99')[0]!
       expect(updatedToggle.getAttribute('aria-pressed')).toBe('false')
       expect(updatedToggle.textContent).toBe('Disabled')
-      expect(getActiveElement()?.dataset.focusKey).toBe('toggle-rule-rule_custom_99')
+      expect(updatedToggle.getAttribute('aria-label')).toBe('Disabled: Block Critical Leaks')
 
       // 4. Run dry-run test -> shows inline live match summary & prepends run to Execution History
       const testBtn = root.findAll((el) => el.dataset.testRule === 'rule_custom_99')[0]!
@@ -534,28 +568,97 @@ describe('mountAutomationsPage', () => {
       expect(testBox.textContent).toContain('3 matched')
       expect(testBox.textContent).toContain('Dry-run matched 3 PRs containing critical findings.')
       expect(root.findAll((el) => el.dataset.runId === 'run_dry_99')).toHaveLength(1)
-      expect(getActiveElement()?.dataset.focusKey).toBe('test-rule-rule_custom_99')
 
-      // 5. Delete rule -> removed cleanly from Active Rules
+      // 5. Delete rule -> removed cleanly and focus falls back to rules section container (tabindex="-1")
       const deleteBtn = root.findAll((el) => el.dataset.deleteRule === 'rule_custom_99')[0]!
+      deleteBtn.focus()
       deleteBtn.click()
       await flush()
 
       expect(root.findAll((el) => el.dataset.ruleId === 'rule_custom_99')).toHaveLength(0)
+      expect(getActiveElement()?.dataset.focusKey).toBe('rules-section')
+      expect(getActiveElement()?.getAttribute('tabindex')).toBe('-1')
 
       cleanup()
     })
   })
 
-  it('shows load error state with working retry button when initial GET fails', async () => {
+  it('prevents concurrent per-rule mutations by disabling toggle, test, and delete together', async () => {
     await withFakeDom(async ({ root }) => {
+      let resolveTest!: (res: Response) => void
+      const mutationCalls: Array<{ method: string; url: string }> = []
+
+      const fetchMock: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/v1/me/automations' && method === 'GET') {
+          return jsonResponse({ rules: sampleRules(), runs: [] })
+        }
+        mutationCalls.push({ method, url })
+        if (url === '/v1/me/automations/rule_1/test' && method === 'POST') {
+          return new Promise<Response>((resolve) => {
+            resolveTest = resolve
+          })
+        }
+        return jsonResponse({ error: 'Unexpected concurrent call' }, 500)
+      }
+
+      const cleanup = mountAutomationsPage(root as unknown as HTMLElement, {
+        fetchImpl: fetchMock,
+      })
+      await flush()
+
+      // Trigger Run Test on rule_1 (stays in flight)
+      root.findAll((el) => el.dataset.testRule === 'rule_1')[0]!.click()
+
+      // All three buttons on rule_1 MUST be disabled while test is in flight
+      const rule1Toggle = root.findAll((el) => el.dataset.toggleRule === 'rule_1')[0]!
+      const rule1Test = root.findAll((el) => el.dataset.testRule === 'rule_1')[0]!
+      const rule1Delete = root.findAll((el) => el.dataset.deleteRule === 'rule_1')[0]!
+      expect(rule1Toggle.disabled).toBe(true)
+      expect(rule1Test.disabled).toBe(true)
+      expect(rule1Delete.disabled).toBe(true)
+
+      // rule_2 remains completely interactive
+      const rule2Toggle = root.findAll((el) => el.dataset.toggleRule === 'rule_2')[0]!
+      expect(rule2Toggle.disabled).toBe(false)
+
+      // Clicking disabled buttons on rule_1 must NOT dispatch concurrent requests
+      rule1Toggle.click()
+      rule1Delete.click()
+      expect(mutationCalls).toHaveLength(1)
+
+      // Complete rule_1 test -> all buttons re-enable
+      resolveTest(
+        jsonResponse({
+          rule: { ...sampleRules()[0]!, run_count: 15, last_run_at: '2026-12-17T12:00:00Z' },
+          run: sampleRuns()[0]!,
+        }),
+      )
+      await flush()
+
+      expect(root.findAll((el) => el.dataset.toggleRule === 'rule_1')[0]!.disabled).toBe(false)
+      expect(root.findAll((el) => el.dataset.testRule === 'rule_1')[0]!.disabled).toBe(false)
+      expect(root.findAll((el) => el.dataset.deleteRule === 'rule_1')[0]!.disabled).toBe(false)
+
+      cleanup()
+    })
+  })
+
+  it('shows load error state, truncates surrogate-pair error messages safely, and preserves focus into loading on retry', async () => {
+    await withFakeDom(async ({ root, getActiveElement }) => {
       let attempt = 0
+      let resolveRetry!: (res: Response) => void
+      const longEmojiError = `${'A'.repeat(239)}🚀${'B'.repeat(30)}`
+
       const fetchMock: typeof fetch = async () => {
         attempt += 1
         if (attempt === 1) {
-          return jsonResponse({ error: 'Tenant storage temporarily unavailable' }, 503)
+          return jsonResponse({ error: longEmojiError }, 503)
         }
-        return jsonResponse({ rules: sampleRules(), runs: sampleRuns() })
+        return new Promise<Response>((resolve) => {
+          resolveRetry = resolve
+        })
       }
 
       const cleanup = mountAutomationsPage(root as unknown as HTMLElement, {
@@ -564,16 +667,52 @@ describe('mountAutomationsPage', () => {
       await flush()
 
       expect(root.textContent).toContain('Unable to load workflow automations')
-      expect(root.textContent).toContain('Tenant storage temporarily unavailable')
+      // Truncated by Unicode code points (239 'A' + 1 '🚀' = 240 code points, no lone surrogate)
+      expect(root.textContent).toContain(`${'A'.repeat(239)}🚀`)
+      expect(root.textContent).not.toContain('B')
+      expect(root.textContent).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/)
 
+      // Focus retry button and click -> transitions into loading state while preserving focus cleanly
       const retryBtn = root.findAll((el) => el.dataset.focusKey === 'automations-retry')[0]!
+      retryBtn.focus()
       retryBtn.click()
+      expect(root.textContent).toContain('Loading workflow automations')
+      expect(getActiveElement()?.dataset.focusKey).toBe('automations-loading')
+      expect(getActiveElement()?.getAttribute('tabindex')).toBe('-1')
+
+      resolveRetry(jsonResponse({ rules: sampleRules(), runs: sampleRuns() }))
       await flush()
 
       expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe(
         'Workflow Automations',
       )
       expect(root.findAll((el) => el.dataset.ruleId === 'rule_1')).toHaveLength(1)
+
+      cleanup()
+    })
+  })
+
+  it('handles throwing querySelector gracefully during focus restore', async () => {
+    await withFakeDom(async ({ root, getActiveElement }) => {
+      ;(root as unknown as { querySelector?: () => never }).querySelector = () => {
+        throw new Error('Malformed selector')
+      }
+
+      const fetchMock: typeof fetch = async () =>
+        jsonResponse({ rules: sampleRules(), runs: sampleRuns() })
+
+      const cleanup = mountAutomationsPage(root as unknown as HTMLElement, {
+        fetchImpl: fetchMock,
+      })
+      await flush()
+
+      const nameInput = root.findAll((el) => el.id === 'vf-auto-name')[0]!
+      nameInput.focus()
+      // Trigger re-render via prefill while querySelector throws -> tree walk recovers without throwing
+      expect(() =>
+        root.findAll((el) => el.dataset.templatePrefill === 'auto-review-every-pr')[0]!.click(),
+      ).not.toThrow()
+      expect(getActiveElement()?.dataset.focusKey).toBe('create-name')
 
       cleanup()
     })
@@ -624,7 +763,7 @@ describe('mountAutomationsPage', () => {
     })
   })
 
-  it('guards against stale concurrent GET responses using loadEpoch', async () => {
+  it('guards against stale concurrent GET responses using loadEpoch without leaving Refresh stuck', async () => {
     await withFakeDom(async ({ root }) => {
       let getCount = 0
       let resolveStaleRefresh!: (res: Response) => void
@@ -679,16 +818,24 @@ describe('mountAutomationsPage', () => {
       })
       await flush()
 
-      // Start refresh #2 (hangs)
+      // Start refresh #2 (hangs) -> Refresh button shows "Refreshing…" and is disabled
       root.findAll((el) => el.dataset.focusKey === 'auto-refresh')[0]!.click()
       await flush()
+      const refreshingBtn = root.findAll((el) => el.dataset.focusKey === 'auto-refresh')[0]!
+      expect(refreshingBtn.disabled).toBe(true)
+      expect(refreshingBtn.textContent).toBe('Refreshing…')
 
-      // Meanwhile complete a newer mutation (POST template) which advances loadEpoch
+      // Complete a newer mutation (POST template) which supersedes the stale refresh
       root.findAll((el) => el.dataset.templateCreate === 'auto-review-every-pr')[0]!.click()
       await flush()
       expect(root.textContent).toContain('Fresh Newer Rule')
 
-      // Now resolve older refresh #2 with stale rule name: MUST be discarded!
+      // Refresh button MUST immediately clear back to enabled "Refresh" (never stuck!)
+      const unstuckBtn = root.findAll((el) => el.dataset.focusKey === 'auto-refresh')[0]!
+      expect(unstuckBtn.disabled).toBe(false)
+      expect(unstuckBtn.textContent).toBe('Refresh')
+
+      // Now resolve older refresh #2 with stale rule name: MUST be discarded and Refresh stays unstuck!
       resolveStaleRefresh(
         jsonResponse({
           rules: [
@@ -705,6 +852,9 @@ describe('mountAutomationsPage', () => {
 
       expect(root.textContent).toContain('Fresh Newer Rule')
       expect(root.textContent).not.toContain('Stale Older Rule')
+      const finalRefreshBtn = root.findAll((el) => el.dataset.focusKey === 'auto-refresh')[0]!
+      expect(finalRefreshBtn.disabled).toBe(false)
+      expect(finalRefreshBtn.textContent).toBe('Refresh')
 
       cleanup()
     })
@@ -742,7 +892,12 @@ describe('mountAutomationsPage', () => {
     })
   })
 
-  it('enforces [hidden] display:none !important, :focus-visible outlines, and valid CSS in automations.css', () => {
+  it('enforces dark color-scheme, accessible placeholder contrast, top-level [hidden], and :focus-visible outlines in automations.css', () => {
+    expect(automationsCss).toContain('color-scheme: dark;')
+    expect(automationsCss).toContain('var(--bg-canvas, #050608)')
+    expect(automationsCss).toContain('color: var(--text-tertiary, #9ca3af);')
+    expect(automationsCss).not.toContain('#52525b')
+    expect(automationsCss).toMatch(/^\[hidden\],/m)
     expect(automationsCss).toContain('.vf-auto-root [hidden]')
     expect(automationsCss).toContain('display: none !important;')
     expect(automationsCss).toContain(':focus-visible')
