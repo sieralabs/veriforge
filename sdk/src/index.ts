@@ -5,10 +5,16 @@ const MAX_NATIVE_FETCH_WAIT_SECONDS = 180;
 const POLL_INTERVAL_MS = 3_000;
 const pullRequestUrlPattern = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/[1-9][0-9]*\/?$/;
 const openJobPattern = /^open-[0-9a-f]{24}$/;
+const bugReportIdPattern = /^bug-[0-9a-f]{24}$/;
+const BUG_REPORT_REQUEST_TIMEOUT_MS = 30_000;
+const MAX_BUG_REPORT_TITLE_CHARS = 200;
+const MAX_BUG_REPORT_DESCRIPTION_CHARS = 10_000;
+const BUG_REPORT_CATEGORIES: readonly BugReportCategory[] = ["missed-bug", "false-positive", "product-bug", "other"];
 
 export type ReviewMode = "review" | "security" | "qa";
 export type ReviewStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 export type ReviewSeverity = "critical" | "high" | "medium" | "low" | "info";
+export type BugReportCategory = "missed-bug" | "false-positive" | "product-bug" | "other";
 
 export interface VeriforgeClientOptions {
   baseUrl?: string;
@@ -54,6 +60,29 @@ export interface SubmitReviewOptions {
   mode?: ReviewMode;
   wait?: boolean;
   waitSeconds?: number;
+}
+
+export interface BugReportInput {
+  title: string;
+  description: string;
+  category?: BugReportCategory;
+  reviewId?: string;
+  repo?: string;
+  url?: string;
+  contact?: string;
+}
+
+export interface BugReportResult {
+  id: string;
+  status: "received";
+  title: string;
+  description: string;
+  category: BugReportCategory;
+  review_id?: string;
+  repo?: string;
+  url?: string;
+  created_at: string;
+  rate_limit: OpenRateLimit;
 }
 
 export interface VeriforgeApiErrorBody {
@@ -123,6 +152,56 @@ export class VeriforgeClient {
       throw new TypeError("jobId must be an open review job id");
     }
     return this.request<OpenReviewResult>(`/v1/open/reviews/${encodeURIComponent(jobId)}`);
+  }
+
+  async reportBug(input: BugReportInput): Promise<BugReportResult> {
+    const title = typeof input?.title === "string" ? input.title.trim() : "";
+    if (!title) {
+      throw new TypeError("title must not be empty");
+    }
+    if (title.length > MAX_BUG_REPORT_TITLE_CHARS) {
+      throw new TypeError(`title must be at most ${MAX_BUG_REPORT_TITLE_CHARS} characters`);
+    }
+    const description = typeof input?.description === "string" ? input.description.trim() : "";
+    if (!description) {
+      throw new TypeError("description must not be empty");
+    }
+    if (description.length > MAX_BUG_REPORT_DESCRIPTION_CHARS) {
+      throw new TypeError(`description must be at most ${MAX_BUG_REPORT_DESCRIPTION_CHARS} characters`);
+    }
+    const body: Record<string, unknown> = { title, description };
+    if (input.category !== undefined) {
+      if (!BUG_REPORT_CATEGORIES.includes(input.category)) {
+        throw new TypeError("category must be missed-bug, false-positive, product-bug, or other");
+      }
+      body.category = input.category;
+    }
+    if (input.reviewId !== undefined && input.reviewId.trim() !== "") {
+      body.review_id = input.reviewId.trim();
+    }
+    if (input.repo !== undefined && input.repo.trim() !== "") {
+      body.repo = input.repo.trim();
+    }
+    if (input.url !== undefined && input.url.trim() !== "") {
+      body.url = input.url.trim();
+    }
+    if (input.contact !== undefined && input.contact.trim() !== "") {
+      body.contact = input.contact.trim();
+    }
+    return this.request<BugReportResult>("/v1/open/bug-reports", {
+      method: "POST",
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(BUG_REPORT_REQUEST_TIMEOUT_MS),
+    });
+  }
+
+  async getBugReport(id: string): Promise<BugReportResult> {
+    if (!bugReportIdPattern.test(id)) {
+      throw new TypeError("id must be a bug report id");
+    }
+    return this.request<BugReportResult>(`/v1/open/bug-reports/${encodeURIComponent(id)}`, {
+      signal: AbortSignal.timeout(BUG_REPORT_REQUEST_TIMEOUT_MS),
+    });
   }
 
   private async submitReview(body: Record<string, unknown>, options: SubmitReviewOptions): Promise<OpenReviewResult> {

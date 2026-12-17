@@ -1183,3 +1183,224 @@ test("--json emits compact JSON without indentation amplification", async (t) =>
   assert.equal(parsed.cli_summary.exit_code, 0);
   assert.ok(parsed.extra !== undefined);
 });
+
+test("report-bug --help prints subcommand usage and exits 0", async () => {
+  const { code, stdout } = await runCliCaptured(["report-bug", "--help"]);
+  assert.equal(code, 0);
+  assert.match(stdout, /veriforge report-bug/);
+  assert.match(stdout, /--title/);
+  assert.match(stdout, /--description/);
+  assert.match(stdout, /--category/);
+  assert.match(stdout, /--review-id/);
+});
+
+test("report-bug submits to POST /v1/open/bug-reports without git repo and prints human summary", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "veriforge-cli-bug-nogit-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fake = await startServer((req, res) => {
+    assert.equal(req.method, "POST");
+    assert.equal(req.url, "/v1/open/bug-reports");
+    assert.equal(req.headers.authorization, undefined);
+    respond(res, 201, {
+      id: "bug-0123456789abcdef01234567",
+      status: "received",
+      title: "Missed race condition",
+      description: "Shared map accessed without lock",
+      category: "missed-bug",
+      review_id: "open-0123456789abcdef01234567",
+      created_at: "2026-12-17T08:00:00Z",
+      rate_limit: { limit: 30, remaining: 29, reset_at: "2026-12-17T09:00:00Z" },
+    });
+  });
+  t.after(() => fake.close());
+
+  const { code, stdout, stderr } = await runCliCaptured(
+    [
+      "report-bug",
+      "--title",
+      "Missed race condition",
+      "--description",
+      "Shared map accessed without lock",
+      "--category",
+      "missed-bug",
+      "--review-id",
+      "open-0123456789abcdef01234567",
+      "--base-url",
+      fake.url,
+    ],
+    { cwd: dir },
+  );
+
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  assert.equal(fake.requests.length, 1);
+  assert.deepEqual(fake.requests[0]?.body, {
+    title: "Missed race condition",
+    description: "Shared map accessed without lock",
+    category: "missed-bug",
+    review_id: "open-0123456789abcdef01234567",
+  });
+  assert.match(stdout, /Bug report submitted\./);
+  assert.match(stdout, /ID: bug-0123456789abcdef01234567/);
+  assert.match(stdout, /Status: received/);
+  assert.match(stdout, /Category: missed-bug/);
+});
+
+test("report-bug --json prints server JSON and supports optional fields and leading-dash descriptions", async (t) => {
+  const payload = {
+    id: "bug-fedcba9876543210fedcba98",
+    status: "received",
+    title: "False positive on lock",
+    description: "- step 1\n- step 2",
+    category: "false-positive",
+    review_id: "open-fedcba9876543210fedcba98",
+    repo: "octo/repo",
+    url: "https://github.com/octo/repo/pull/9",
+    created_at: "2026-12-17T08:00:00Z",
+    rate_limit: { limit: 30, remaining: 28, reset_at: "2026-12-17T09:00:00Z" },
+  };
+  const fake = await startServer((_req, res) => {
+    respond(res, 201, payload);
+  });
+  t.after(() => fake.close());
+
+  const { code, stdout, stderr } = await runCliCaptured([
+    "report-bug",
+    "--title=False positive on lock",
+    "--description",
+    "- step 1\n- step 2",
+    "--category",
+    "false-positive",
+    "--review-id",
+    "open-fedcba9876543210fedcba98",
+    "--repo",
+    "octo/repo",
+    "--url",
+    "https://github.com/octo/repo/pull/9",
+    "--contact",
+    "dev@example.com",
+    "--json",
+    "--base-url",
+    fake.url,
+  ]);
+
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  assert.deepEqual(JSON.parse(stdout), payload);
+  assert.deepEqual(fake.requests[0]?.body, {
+    title: "False positive on lock",
+    description: "- step 1\n- step 2",
+    category: "false-positive",
+    review_id: "open-fedcba9876543210fedcba98",
+    repo: "octo/repo",
+    url: "https://github.com/octo/repo/pull/9",
+    contact: "dev@example.com",
+  });
+});
+
+test("report-bug validates required options and category before calling the server", async () => {
+  let called = false;
+  const fetchImpl = (async () => {
+    called = true;
+    return new Response("{}");
+  }) as typeof fetch;
+
+  const missingTitle = await runCliCaptured(["report-bug", "--description", "desc"], { fetchImpl });
+  assert.equal(missingTitle.code, 2);
+  assert.match(missingTitle.stderr, /--title is required/);
+  assert.match(missingTitle.stderr, /veriforge report-bug --help/);
+
+  const missingDesc = await runCliCaptured(["report-bug", "--title", "bug"], { fetchImpl });
+  assert.equal(missingDesc.code, 2);
+  assert.match(missingDesc.stderr, /--description is required/);
+
+  const badCategory = await runCliCaptured(
+    ["report-bug", "--title", "bug", "--description", "desc", "--category", "nope"],
+    { fetchImpl },
+  );
+  assert.equal(badCategory.code, 2);
+  assert.match(badCategory.stderr, /invalid --category value/);
+
+  const missingFlagValue = await runCliCaptured(["report-bug", "--title", "--description", "desc"], { fetchImpl });
+  assert.equal(missingFlagValue.code, 2);
+  assert.match(missingFlagValue.stderr, /option --title requires a value/);
+
+  const longTitle = await runCliCaptured(
+    ["report-bug", "--title", "a".repeat(201), "--description", "desc"],
+    { fetchImpl },
+  );
+  assert.equal(longTitle.code, 2);
+  assert.match(longTitle.stderr, /--title must be at most 200 characters/);
+  assert.match(longTitle.stderr, /veriforge report-bug --help/);
+
+  const longDesc = await runCliCaptured(
+    ["report-bug", "--title", "bug", "--description", "a".repeat(10_001)],
+    { fetchImpl },
+  );
+  assert.equal(longDesc.code, 2);
+  assert.match(longDesc.stderr, /--description must be at most 10000 characters/);
+  assert.match(longDesc.stderr, /veriforge report-bug --help/);
+
+  assert.equal(called, false);
+});
+
+test("report-bug accepts trimmed title and description at maximum length", async (t) => {
+  const maxTitle = "a".repeat(200);
+  const maxDescription = "b".repeat(10_000);
+  const fake = await startServer((_req, res) => {
+    respond(res, 201, {
+      id: "bug-0123456789abcdef01234567",
+      status: "received",
+      title: maxTitle,
+      description: maxDescription,
+      category: "other",
+      created_at: "2026-12-17T08:00:00Z",
+      rate_limit: { limit: 30, remaining: 29, reset_at: "2026-12-17T09:00:00Z" },
+    });
+  });
+  t.after(() => fake.close());
+
+  const { code, stderr } = await runCliCaptured([
+    "report-bug",
+    "--title",
+    ` ${maxTitle} `,
+    "--description",
+    ` ${maxDescription} `,
+    "--base-url",
+    fake.url,
+  ]);
+
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  assert.equal(fake.requests.length, 1);
+  assert.deepEqual(fake.requests[0]?.body, {
+    title: maxTitle,
+    description: maxDescription,
+  });
+});
+
+test("report-bug returns exit 2 on HTTP errors and malformed responses", async () => {
+  const rateLimited = await runCliCaptured(
+    ["report-bug", "--title", "bug", "--description", "desc"],
+    {
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ error: { code: "rate_limited", message: "rate limit exceeded" } }), {
+          status: 429,
+          headers: { "content-type": "application/json" },
+        }),
+    },
+  );
+  assert.equal(rateLimited.code, 2);
+  assert.match(rateLimited.stderr, /Veriforge API error 429: rate limit exceeded/);
+
+  const malformed = await runCliCaptured(
+    ["report-bug", "--title", "bug", "--description", "desc"],
+    {
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ ok: true }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        }),
+    },
+  );
+  assert.equal(malformed.code, 2);
+  assert.match(malformed.stderr, /missing id or status/);
+});

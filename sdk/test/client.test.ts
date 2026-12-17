@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { VeriforgeApiError, VeriforgeClient } from "../src/index.js";
-import type { OpenReviewResult } from "../src/index.js";
+import type { BugReportResult, OpenReviewResult } from "../src/index.js";
 
 type FetchCall = {
   url: string;
@@ -246,4 +246,81 @@ test("the initial server wait is capped for native fetch headers", async () => {
   await client.submitDiffReview("diff", { waitSeconds: 900 });
 
   assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { diff: "diff", wait: true, wait_seconds: 180 });
+});
+
+function bugReportPayload(): BugReportResult {
+  return {
+    id: "bug-0123456789abcdef01234567",
+    status: "received",
+    title: "Missed null check",
+    description: "Parser crashed on empty header",
+    category: "missed-bug",
+    review_id: "open-0123456789abcdef01234567",
+    repo: "octo/repo",
+    url: "https://github.com/octo/repo/pull/7",
+    created_at: "2026-12-17T08:00:00Z",
+    rate_limit: { limit: 30, remaining: 29, reset_at: "2026-12-17T09:00:00Z" },
+  };
+}
+
+test("reportBug posts to /v1/open/bug-reports without credentials", async () => {
+  const { fetchMock, calls } = mockFetch(bugReportPayload(), 201);
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test/prefix/", fetch: fetchMock });
+
+  const result = await client.reportBug({
+    title: " Missed null check ",
+    description: " Parser crashed on empty header ",
+    category: "missed-bug",
+    reviewId: "open-0123456789abcdef01234567",
+    repo: "octo/repo",
+    url: "https://github.com/octo/repo/pull/7",
+    contact: "dev@example.com",
+  });
+
+  assert.deepEqual(result, bugReportPayload());
+  assert.equal(calls[0]?.url, "https://platform.example.test/prefix/v1/open/bug-reports");
+  assert.equal(calls[0]?.init?.method, "POST");
+  assert.ok(calls[0]?.init?.signal instanceof AbortSignal);
+  assert.equal(calls[0]?.init?.signal?.aborted, false);
+  const headers = calls[0]?.init?.headers as Headers;
+  assert.equal(headers.get("authorization"), null);
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    title: "Missed null check",
+    description: "Parser crashed on empty header",
+    category: "missed-bug",
+    review_id: "open-0123456789abcdef01234567",
+    repo: "octo/repo",
+    url: "https://github.com/octo/repo/pull/7",
+    contact: "dev@example.com",
+  });
+});
+
+test("reportBug and getBugReport validate input before sending requests", async () => {
+  const { fetchMock, calls } = mockFetch(bugReportPayload());
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
+
+  await assert.rejects(client.reportBug({ title: "   ", description: "desc" }), /title/);
+  await assert.rejects(client.reportBug({ title: "a".repeat(201), description: "desc" }), /at most 200 characters/);
+  await assert.rejects(client.reportBug({ title: "bug", description: "" }), /description/);
+  await assert.rejects(client.reportBug({ title: "bug", description: "a".repeat(10_001) }), /at most 10000 characters/);
+  await assert.rejects(
+    client.reportBug({ title: "bug", description: "desc", category: "invalid" as never }),
+    /category/,
+  );
+  await assert.rejects(client.getBugReport("not-a-bug-id"), /bug report id/);
+  assert.equal(calls.length, 0);
+
+  const maxTitle = "a".repeat(200);
+  const maxDescription = "b".repeat(10_000);
+  await client.reportBug({ title: ` ${maxTitle} `, description: ` ${maxDescription} ` });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    title: maxTitle,
+    description: maxDescription,
+  });
+
+  const fetched = await client.getBugReport("bug-0123456789abcdef01234567");
+  assert.equal(fetched.id, "bug-0123456789abcdef01234567");
+  assert.equal(calls[1]?.url, "https://platform.example.test/v1/open/bug-reports/bug-0123456789abcdef01234567");
+  assert.ok(calls[1]?.init?.signal instanceof AbortSignal);
+  assert.equal(calls[1]?.init?.signal?.aborted, false);
 });
