@@ -487,7 +487,7 @@
 }
 
 .vf-hero-preview-shell::before {
-  content: ;
+  content: '';
   position: absolute;
   inset: -24px -18px -28px;
   z-index: 0;
@@ -1225,7 +1225,7 @@
 }
 
 .vf-pricing-bullets li::before {
-  content: ✓;
+  content: '✓';
   color: #34d399;
   font-weight: 700;
   flex-shrink: 0;
