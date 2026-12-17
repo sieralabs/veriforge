@@ -85,6 +85,17 @@
   color: var(--text-secondary);
 }
 
+.vf-auth-notice {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  color: #a7f3d0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
 .vf-auth-next-hint {
   display: inline-flex;
   align-items: center;
@@ -96,6 +107,17 @@
   color: #fbbf24;
   font-size: 0.78rem;
   font-family: var(--font-mono);
+}
+
+.vf-auth-checking-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 20px;
+  background:
+    radial-gradient(640px 320px at 50% 0%, rgba(52, 211, 153, 0.09), transparent 70%),
+    #050608;
 }
 
 .vf-auth-tabs {
@@ -1138,6 +1160,7 @@
 .vf-auth-token-pill[hidden],
 .vf-auth-recovery-actions[hidden],
 .vf-auth-forgot-link[hidden],
+.vf-auth-notice[hidden],
 .vf-auth-next-hint[hidden],
 .vf-plan-selector[hidden],
 .vf-auth-gate-wrap[hidden],

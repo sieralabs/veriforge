@@ -14,32 +14,29 @@ import './styles/workspace.css'
 import {
   createAsyncRouteLoader,
   installAppShellStyles,
-  mountAppShell,
-  pageMetaForRoute,
   resolveAppRoute,
   type AsyncRouteCleanup,
   type ShellRoute,
 } from './app-shell'
 import {
+  clearBrowserWorkspaceState,
   fetchAuthMe,
   getCachedAuthUser,
   isAuthBootstrapped,
-  logoutAccount,
   sanitizeNextPath,
   setCachedAuthUser,
 } from './auth-client'
 import type { LandingRoute } from './landing'
+import {
+  mountProtectedShellRoute,
+  performSignOut,
+  shouldRemountAfterAuthBootstrap,
+} from './route-gate'
 import { showToast } from './toast'
 
 const rootElement = document.querySelector<HTMLDivElement>('#app')
 if (!rootElement) throw new Error('Dashboard root is missing')
 const root: HTMLDivElement = rootElement
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag)
-  if (text !== undefined) node.textContent = text
-  return node
-}
 
 const routeLoader = createAsyncRouteLoader()
 let activeLandingUpdater: ((nextRoute: LandingRoute) => void) | undefined
@@ -79,47 +76,13 @@ function navigateTo(targetPath: string): void {
   }
 }
 
-function mountSessionCheckingState(container: HTMLElement): void {
-  const wrap = el('div')
-  wrap.className = 'vf-auth-gate-wrap'
-  const card = el('section')
-  card.className = 'vf-auth-gate-card'
-  card.append(
-    el('h1', 'Checking your workspace session…'),
-    el('p', 'Verifying your isolated tenant session with Veriforge.'),
-  )
-  container.replaceChildren(wrap)
-  wrap.append(card)
-}
-
 async function handleSignOut(): Promise<void> {
-  try {
-    await logoutAccount()
-  } catch {
-    setCachedAuthUser(null, true)
-  }
-  showToast('Signed out of your personal workspace.', 'neutral')
-  navigateTo('/login')
-}
-
-function isProtectedPathname(pathname: string): boolean {
-  const route = resolveAppRoute(pathname)
-  return (
-    route.page === 'dashboard' ||
-    route.page === 'triage' ||
-    route.page === 'automations' ||
-    route.page === 'slack' ||
-    route.page === 'analytics' ||
-    route.page === 'verify' ||
-    route.page === 'secure' ||
-    route.page === 'secure-attack-surface' ||
-    route.page === 'secure-supply-chain' ||
-    route.page === 'workspace' ||
-    route.page === 'missed-findings' ||
-    route.page === 'scopes' ||
-    route.page === 'settings' ||
-    route.page === 'settings-billing'
-  )
+  await performSignOut({
+    onNavigate: navigateTo,
+    onSignedOut: () => {
+      showToast('Signed out of your personal workspace.', 'neutral')
+    },
+  })
 }
 
 function loadShellRouteModule(
@@ -171,6 +134,7 @@ function loadShellRouteModule(
           mod.mountSettingsPage(container, {
             onNavigate: navigateTo,
             onAccountDeleted: () => {
+              clearBrowserWorkspaceState()
               showToast('Your account and isolated workspace have been permanently deleted.', 'neutral')
               navigateTo('/')
             },
@@ -203,6 +167,7 @@ function loadShellRouteModule(
           mod.mountUserDashboardPage(container, {
             onNavigate: navigateTo,
             onUnauthorized: () => {
+              clearBrowserWorkspaceState()
               setCachedAuthUser(null, true)
               mountCurrentRoute()
             },
@@ -359,43 +324,21 @@ function mountCurrentRoute(): void {
     return
   }
 
-  const routeMeta = pageMetaForRoute(route)
-  const requiresAuth = route.page !== 'review'
-
-  const shellCleanup = mountAppShell(root, {
+  mountProtectedShellRoute({
+    root,
     route,
+    currentTarget,
+    token,
+    routeLoader,
     onNavigate: navigateTo,
     onSignOut: handleSignOut,
-    mountContent: (container) => {
-      if (requiresAuth && !isAuthBootstrapped()) {
-        mountSessionCheckingState(container)
-        return undefined
-      }
-      if (requiresAuth && !getCachedAuthUser()) {
-        void routeLoader.loadInto(token, {
-          container,
-          label: routeMeta.title,
-          load: () =>
-            import('./auth-page').then((mod) => () =>
-              mod.mountAuthGate(container, {
-                targetPath: currentTarget,
-                routeTitle: routeMeta.title,
-                onNavigate: navigateTo,
-              }),
-            ),
-        })
-        return undefined
-      }
-      void routeLoader.loadInto(token, {
-        container,
-        label: routeMeta.title,
-        load: () => loadShellRouteModule(route, container),
-        onMounted: scrollToCurrentHash,
-      })
-      return undefined
+    onAuthenticated: (user, nextPath) => {
+      showToast(`Welcome, ${user.display_name || user.email}!`, 'ok')
+      navigateTo(nextPath)
     },
+    onMounted: scrollToCurrentHash,
+    loadShellRouteModule,
   })
-  routeLoader.registerCleanup(token, shellCleanup)
 }
 
 installAppShellStyles()
@@ -410,12 +353,7 @@ void fetchAuthMe()
     return { authenticated: false, user: null }
   })
   .then(() => {
-    const pathname = window.location.pathname
-    const route = resolveAppRoute(pathname)
-    if (
-      isProtectedPathname(pathname) ||
-      ((route.page === 'login' || route.page === 'signup') && getCachedAuthUser())
-    ) {
+    if (shouldRemountAfterAuthBootstrap(window.location.pathname, getCachedAuthUser())) {
       mountCurrentRoute()
     }
   })

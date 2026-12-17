@@ -32,10 +32,10 @@ export const ANNOUNCEMENT_STORAGE_KEY = 'veriforge.announcement.bugbank108.dismi
 export const ANNOUNCEMENT_BAR = {
   prefix: 'New:',
   body: '2470-pattern Self-Learning Bug Bank + citation-verified PR reviews — ',
-  cta: 'Try any public PR free →',
+  cta: 'Start reviewing free →',
   fullText:
-    'New: 2470-pattern Self-Learning Bug Bank + citation-verified PR reviews — Try any public PR free →',
-  href: '/review',
+    'New: 2470-pattern Self-Learning Bug Bank + citation-verified PR reviews — Start reviewing free →',
+  href: '/signup?next=/review',
 } as const
 
 export const PUBLIC_NAV_ITEMS: readonly PublicNavItem[] = [
@@ -408,6 +408,8 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
 
   const authLink = el('a', undefined, 'vf-landing-nav-auth')
   const mobileAuthLink = el('a', undefined, 'vf-landing-mobile-auth')
+  const openAppCta = el('a', undefined, 'vf-landing-nav-cta')
+  const mobileCta = el('a', undefined, 'is-primary')
 
   function syncAuthLinks(user: AuthUser | null): void {
     currentAuthUser = user
@@ -425,9 +427,21 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
     mobileAuthLink.href = targetHref
     mobileAuthLink.textContent = label
     mobileAuthLink.classList.toggle('is-authenticated', Boolean(user))
+
+    const ctaHref = user ? '/review' : '/signup'
+    const ctaLabel = user ? 'Open Review →' : 'Start Free →'
+    openAppCta.href = ctaHref
+    openAppCta.textContent = ctaLabel
+    openAppCta.setAttribute('data-auth-state', user ? 'authenticated' : 'anonymous')
+    mobileCta.href = ctaHref
+    mobileCta.textContent = ctaLabel
+    mobileCta.setAttribute('data-auth-state', user ? 'authenticated' : 'anonymous')
   }
 
-  function bindDynamicAuthLink(link: HTMLAnchorElement): void {
+  function bindDynamicNavTarget(
+    link: HTMLAnchorElement,
+    resolveHref: () => string,
+  ): void {
     link.addEventListener(
       'click',
       (event) => {
@@ -435,15 +449,17 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
         if (!options.onNavigate) return
         event.preventDefault()
         closeMobileMenu()
-        options.onNavigate(currentAuthUser ? '/dashboard' : '/login')
+        options.onNavigate(resolveHref())
       },
       { signal: options.signal },
     )
   }
 
   syncAuthLinks(currentAuthUser)
-  bindDynamicAuthLink(authLink)
-  bindDynamicAuthLink(mobileAuthLink)
+  bindDynamicNavTarget(authLink, () => (currentAuthUser ? '/dashboard' : '/login'))
+  bindDynamicNavTarget(mobileAuthLink, () => (currentAuthUser ? '/dashboard' : '/login'))
+  bindDynamicNavTarget(openAppCta, () => (currentAuthUser ? '/review' : '/signup'))
+  bindDynamicNavTarget(mobileCta, () => (currentAuthUser ? '/review' : '/signup'))
 
   if (options.authUser === undefined) {
     const unsub = subscribeAuthState((nextUser) => {
@@ -452,11 +468,6 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
     options.signal.addEventListener('abort', unsub, { once: true })
   }
 
-  const openAppCta = el('a', 'Try Free Review →', 'vf-landing-nav-cta')
-  bindLink(openAppCta, { href: '/review' }, options.onNavigate, closeMobileMenu, undefined, options.signal)
-
-  const mobileCta = el('a', 'Try Free Review →', 'is-primary')
-  bindLink(mobileCta, { href: '/review' }, options.onNavigate, closeMobileMenu, undefined, options.signal)
   mobileMenu.append(mobileAuthLink, mobileCta)
 
   actions.append(githubLink, authLink, openAppCta, menuBtn)

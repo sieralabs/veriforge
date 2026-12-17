@@ -225,3 +225,47 @@ export function clearSessionReviews(
     markAuthoritativeMemory(storage, storageKey)
   }
 }
+export function clearAllSessionReviews(
+  storage: StorageLike | undefined = defaultStorage(),
+): void {
+  const keys = new Set<string>([SESSION_REVIEWS_STORAGE_KEY])
+  if (activeReviewStorageUserId) {
+    keys.add(getSessionReviewsStorageKey(activeReviewStorageUserId))
+  }
+  for (const key of memoryFallbackByKey.keys()) {
+    keys.add(key)
+  }
+  if (storage) {
+    const maybeFullStorage = storage as Partial<Storage>
+    try {
+      if (typeof maybeFullStorage.length === 'number' && typeof maybeFullStorage.key === 'function') {
+        for (let i = 0; i < maybeFullStorage.length; i += 1) {
+          const key = maybeFullStorage.key(i)
+          if (
+            key &&
+            (key === SESSION_REVIEWS_STORAGE_KEY || key.startsWith(`${SESSION_REVIEWS_STORAGE_KEY}.`))
+          ) {
+            keys.add(key)
+          }
+        }
+      }
+    } catch {
+      // Ignore storage enumeration errors; explicit keys above are still cleared.
+    }
+  }
+
+  for (const key of keys) {
+    if (!storage) {
+      memoryFallbackByKey.delete(key)
+      continue
+    }
+    try {
+      storage.removeItem(key)
+      memoryFallbackByKey.delete(key)
+      unmarkAuthoritativeMemory(storage, key)
+    } catch {
+      memoryFallbackByKey.set(key, [])
+      markAuthoritativeMemory(storage, key)
+    }
+  }
+}

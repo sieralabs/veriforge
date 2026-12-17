@@ -456,10 +456,13 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
     expect(limText).toContain('2470 seed entries (2 adjudicated Markdown + 2468 promoted public PR-review patterns')
     expect(limText).toContain('384-dimensional HashedNGramEmbedder')
     expect(limText).toContain('allow_internet_access=False')
+    expect(limText).not.toContain('stateless with no login')
+    expect(limText).toContain('vf_live_')
 
     const faqText = JSON.stringify(DOCS_FAQS)
     expect(faqText).toContain('.veriforge.yml')
     expect(faqText).toContain('2,000,000')
+    expect(faqText).toContain('vf_live_')
   })
 })
 

@@ -338,6 +338,73 @@ describe('auth-page validation, rendering, and submission', () => {
     })
   })
 
+  it('supports explicit next (preserving query params like /review?pr=...) and notice banner on full-page mountAuthPage', async () => {
+    await withFakeDom(async (root) => {
+      const target = '/review?pr=https%3A%2F%2Fgithub.com%2Fveriforgeai%2Fveriforge%2Fpull%2F107'
+      let authedTarget = ''
+      const mockFetch: typeof fetch = async (input) => {
+        if (String(input) === '/v1/auth/providers') {
+          return new Response(JSON.stringify({ github: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(
+          JSON.stringify({
+            user: {
+              id: 'usr_next_1',
+              email: 'ada@veriforge.dev',
+              display_name: 'Ada Lovelace',
+              workspace_slug: 'ada',
+              plan: 'free',
+              created_at: '2026-12-17T10:00:00Z',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+
+      const cleanup = mountAuthPage(root as unknown as HTMLElement, {
+        mode: 'login',
+        next: target,
+        notice: 'Sign in to open PR Review.',
+        probeHealth: false,
+        fetchImpl: mockFetch,
+        onAuthenticated: (_user, nextPath) => {
+          authedTarget = nextPath
+        },
+      })
+
+      const noticeEl = root.findAll((el) => el.className.includes('vf-auth-notice'))[0]!
+      expect(noticeEl.hidden).toBe(false)
+      expect(noticeEl.textContent).toBe('Sign in to open PR Review.')
+
+      const nextHint = root.findAll((el) => el.className.includes('vf-auth-next-hint'))[0]!
+      expect(nextHint.hidden).toBe(false)
+      expect(nextHint.textContent).toContain(target)
+
+      const ghLink = root.findAll((el) => el.dataset.authProvider === 'github')[0]!
+      expect(ghLink.href).toBe(`/v1/auth/github/start?plan=free&next=${encodeURIComponent(target)}`)
+
+      // Card footer links to /docs instead of a circular /review link
+      const footerLinks = root
+        .findAll((el) => el.className.includes('vf-auth-card-footer'))[0]!
+        .findAll((el) => el.tagName === 'A')
+      expect(footerLinks.map((a) => a.href)).toEqual(['/docs', '/'])
+
+      const emailInput = root.findAll((el) => el.id === 'vf-auth-email')[0]!
+      const pwInput = root.findAll((el) => el.id === 'vf-auth-password')[0]!
+      const form = root.findAll((el) => el.tagName === 'FORM')[0]!
+      emailInput.value = 'ada@veriforge.dev'
+      pwInput.value = 'supersecret123'
+      form.submit()
+      await flushMicrotasks()
+
+      expect(authedTarget).toBe(target)
+      cleanup()
+    })
+  })
+
   it('renders protected route Auth Gate with safe login/signup ?next= links and public PLG link', async () => {
     await withFakeDom((root) => {
       const navigated: string[] = []

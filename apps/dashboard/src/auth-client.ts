@@ -1,4 +1,6 @@
+import { resetOnboardingState } from './onboarding'
 import {
+  clearAllSessionReviews,
   normalizeSessionReviewEntry,
   setActiveReviewStorageUser,
   type SessionReviewEntry,
@@ -481,6 +483,11 @@ export function subscribeAuthState(listener: AuthListener): () => void {
   }
 }
 
+export function clearBrowserWorkspaceState(): void {
+  clearAllSessionReviews()
+  resetOnboardingState()
+}
+
 export function resetAuthClientState(): void {
   cachedAuthUser = null
   cachedHasPassword = undefined
@@ -735,10 +742,12 @@ export async function logoutAccount(
     if (!isRecord(data)) {
       throw new AuthApiError('Invalid logout response.', status, 'invalid_response')
     }
+    clearBrowserWorkspaceState()
     setCachedAuthUser(null, true)
     return { ok: data.ok !== false }
   } catch (error) {
     if (error instanceof AuthApiError && error.status === 401) {
+      clearBrowserWorkspaceState()
       setCachedAuthUser(null, true)
       return { ok: true }
     }
@@ -912,6 +921,7 @@ export async function confirmPasswordReset(
       'invalid_response',
     )
   }
+  clearBrowserWorkspaceState()
   setCachedAuthUser(null, true)
   return { ok: true }
 }
@@ -1001,6 +1011,7 @@ export async function deleteAccount(
   if (!isRecord(data) || data.deleted !== true) {
     throw new AuthApiError('Invalid account deletion response.', status, 'invalid_response')
   }
+  clearBrowserWorkspaceState()
   setCachedAuthUser(null, true)
   return { deleted: true }
 }
