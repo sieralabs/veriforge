@@ -297,7 +297,7 @@ async function readErrorMessage(response: Response): Promise<{ message: string; 
   }
   if (response.status === 401) {
     return {
-      message: 'Sign in to configure your isolated Slack alert routing.',
+      message: 'Sign in to configure your Slack alert routing.',
       code: 'unauthorized',
     }
   }
@@ -536,7 +536,13 @@ function severityThresholdBadge(severity: SlackSeverity): string {
 function buildBlockKitPreviewContent(draft: DraftState, connected: boolean): HTMLElement {
   const sample = previewSampleForSeverity(draft.minSeverity)
   const displayChannel = normalizeSlackChannelName(draft.channelName) || '#security-alerts'
-  const activeCount = SLACK_EVENT_DEFINITIONS.filter((def) => draft.events[def.key]).length
+  const enabledEvents = SLACK_EVENT_DEFINITIONS.filter((def) => draft.events[def.key])
+  const routingSummary =
+    enabledEvents.length === 0
+      ? 'No alerts enabled'
+      : enabledEvents.length === 1
+        ? `1 alert active (${enabledEvents[0]!.shortLabel})`
+        : `${enabledEvents.length} of ${SLACK_EVENT_DEFINITIONS.length} alerts active`
 
   const surface = el('div', undefined, 'vf-slack-preview-surface')
   surface.dataset.slackPreview = 'true'
@@ -573,49 +579,49 @@ function buildBlockKitPreviewContent(draft: DraftState, connected: boolean): HTM
   const summary = el('p', sample.summary, 'vf-slack-bk-summary')
 
   const fields = el('div', undefined, 'vf-slack-bk-fields')
-  const fieldItems: readonly Readonly<[string, string]>[] = [
-    ['Repository', sample.repository],
-    ['Location', sample.location],
-    ['Verification', 'Sandbox Verified'],
-    ['Routing', `${activeCount} of ${SLACK_EVENT_DEFINITIONS.length} events active`],
+  const fieldItems: readonly Readonly<{
+    label: string
+    value: string
+    fullWidth?: boolean
+    isPath?: boolean
+  }>[] = [
+    { label: 'Repository', value: sample.repository },
+    { label: 'Verification', value: 'Sandbox Verified' },
+    { label: 'Location', value: sample.location, fullWidth: true, isPath: true },
   ]
-  for (const [label, value] of fieldItems) {
-    const field = el('div', undefined, 'vf-slack-bk-field')
+  for (const item of fieldItems) {
+    const field = el(
+      'div',
+      undefined,
+      item.fullWidth ? 'vf-slack-bk-field is-full' : 'vf-slack-bk-field',
+    )
     field.append(
-      el('span', label, 'vf-slack-bk-field-label'),
-      el('span', value, 'vf-slack-bk-field-value'),
+      el('span', item.label, 'vf-slack-bk-field-label'),
+      el(
+        'span',
+        item.value,
+        item.isPath ? 'vf-slack-bk-field-value is-path' : 'vf-slack-bk-field-value',
+      ),
     )
     fields.append(field)
   }
 
   const actions = el('div', undefined, 'vf-slack-bk-actions')
   actions.append(
-    el('span', 'Inspect Finding', 'vf-slack-bk-chip is-emerald'),
+    el('span', 'View Finding', 'vf-slack-bk-chip is-emerald'),
     el('span', 'Acknowledge', 'vf-slack-bk-chip'),
-    el('span', 'Assign Triage', 'vf-slack-bk-chip'),
   )
 
   const footer = el(
     'div',
-    `Veriforge Alert Engine · Routing to ${displayChannel}`,
+    `Veriforge · ${displayChannel} · ${routingSummary}`,
     'vf-slack-bk-footer',
   )
+  footer.dataset.slackPreviewFooter = 'true'
 
   card.append(titleRow, summary, fields, actions, footer)
 
-  const subs = el('div', undefined, 'vf-slack-preview-subs')
-  for (const def of SLACK_EVENT_DEFINITIONS) {
-    const enabled = draft.events[def.key]
-    subs.append(
-      el(
-        'span',
-        enabled ? `${def.shortLabel} · ON` : `${def.shortLabel} · OFF`,
-        `vf-slack-sub-pill ${enabled ? 'is-active' : 'is-muted'}`,
-      ),
-    )
-  }
-
-  body.append(botHead, card, subs)
+  body.append(botHead, card)
   surface.append(chrome, body)
   return surface
 }
@@ -738,7 +744,7 @@ export function mountSlackPage(
     const copy = el('div', undefined, 'vf-slack-card-head-copy')
     copy.append(
       el('h2', 'Loading Slack Bot & Alert Routing…'),
-      el('p', 'Fetching your isolated Slack webhook configuration and recent delivery telemetry.'),
+      el('p', 'Fetching your Slack webhook configuration and recent delivery telemetry.'),
     )
     head.append(copy)
     card.append(head)
@@ -805,22 +811,9 @@ export function mountSlackPage(
     const root = el('div', undefined, 'vf-slack-root')
     const isMutating = busyAction !== null
 
-    // 1. Header with live status badge
+    // 1. Clean Header with crisp H1, 1-line subtitle, and live connection status
     const header = el('header', undefined, 'vf-slack-header')
     const headerCopy = el('div', undefined, 'vf-slack-header-copy')
-
-    const kickerRow = el('div', undefined, 'vf-slack-kicker-row')
-    const kicker = el('span', undefined, 'vf-slack-kicker')
-    kicker.append(
-      el('span', undefined, 'vf-slack-kicker-dot'),
-      el('span', 'Isolated Per-User Routing'),
-    )
-    kickerRow.append(kicker)
-    if (currentConfig.updated_at) {
-      kickerRow.append(
-        el('span', `Updated ${formatTimestamp(currentConfig.updated_at)}`, 'vf-slack-updated-meta'),
-      )
-    }
 
     const pageHeading = el('h1', 'Slack Bot & Alert Routing')
     pageHeading.tabIndex = -1
@@ -828,16 +821,20 @@ export function mountSlackPage(
     pageHeading.dataset.focusKey = 'slack-page-title'
 
     headerCopy.append(
-      kickerRow,
       pageHeading,
       el(
         'p',
-        'Route verified security findings, pull request reviews, and triage escalations directly to your Slack workspace with real-time delivery telemetry.',
+        'Deliver high-severity findings and daily digests directly to your Slack channel.',
         'vf-slack-subtitle',
       ),
     )
 
     const headerStatus = el('div', undefined, 'vf-slack-header-status')
+    if (currentConfig.updated_at) {
+      headerStatus.append(
+        el('span', `Updated ${formatTimestamp(currentConfig.updated_at)}`, 'vf-slack-updated-meta'),
+      )
+    }
     const channelBadgeName = currentConfig.channel_name.trim() || '#security-alerts'
     const statusBadge = el(
       'span',

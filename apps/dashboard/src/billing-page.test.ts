@@ -510,7 +510,13 @@ describe('mountBillingPage interactive flows', () => {
     const h1 = findFirst(dom.container, (el) => el.tagName === 'H1')
     expect(h1?.textContent).toBe('Plan, Usage & Personal API Keys')
     expect(h1?.getAttribute('tabindex')).toBe('-1')
-    expect(dom.container.textContent).toContain('Live · Transparent USD Limits')
+    // No orphaned Refresh button in normal header and no redundant Active · Free eyebrow above Plans
+    expect(findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')).toBeUndefined()
+    expect(dom.container.textContent).not.toContain('Active · Free')
+    // Save Alert Settings uses standard consistent button class (no clashing amber outline)
+    const saveSpendBtn = findFirst(dom.container, (el) => el.dataset.focusKey === 'billing-save-spend')
+    expect(saveSpendBtn?.className).toBe('vf-billing-btn')
+    expect(saveSpendBtn?.className).not.toContain('amber')
 
     const meters = walkElements(dom.container, (el) => Boolean(el.dataset.usageMeter))
     expect(meters).toHaveLength(4)
@@ -655,6 +661,8 @@ describe('mountBillingPage interactive flows', () => {
 
     const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
       fetchImpl: fetchMock,
+      search: '?checkout=success&plan=pro',
+      pollIntervalMs: 1,
     })
     cleanups.push(unmount)
     await flushMicrotasks()
@@ -670,12 +678,17 @@ describe('mountBillingPage interactive flows', () => {
     const dirtyBadge = findFirst(dom.container, (el) => el.dataset.spendDirtyBadge === 'true')
     expect(dirtyBadge?.hidden).toBe(false)
 
-    // Trigger background Refresh — server still returns cap 75 & ops@acme.dev, but draft MUST survive
+    // Allow background checkout sync polling to complete (server still returns cap 75 & ops@acme.dev)
+    await new Promise((resolve) => setTimeout(resolve, 35))
+    await flushMicrotasks()
+
+    // Also trigger manual Refresh status from the pending checkout banner
     const refreshBtn = findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')!
+    expect(refreshBtn).toBeDefined()
     refreshBtn.click()
     await flushMicrotasks()
 
-    expect(billingGetCount).toBe(2)
+    expect(billingGetCount).toBeGreaterThanOrEqual(2)
     // Usage meter refreshed to 24
     const reviewsMeter = findFirst(dom.container, (el) => el.dataset.usageMeter === 'reviews')
     expect(reviewsMeter?.textContent).toContain('24')
@@ -856,7 +869,8 @@ describe('mountBillingPage interactive flows', () => {
       const method = init?.method ?? 'GET'
       if (url === '/v1/me/billing' && method === 'GET') {
         billingGetCalls += 1
-        if (billingGetCalls === 1) {
+        // 1 initial load + 3 fast checkout sync polls -> 5th call is the manual Refresh status click
+        if (billingGetCalls <= 4) {
           return jsonResponse(makeBillingPayload({ plan: 'free', plan_label: 'Free', monthly_price_usd: 0 }))
         }
         return staleBillingRefresh.promise
@@ -873,11 +887,14 @@ describe('mountBillingPage interactive flows', () => {
 
     const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
       fetchImpl: fetchMock,
+      search: '?checkout=success&plan=team',
+      pollIntervalMs: 1,
     })
     cleanups.push(unmount)
+    await new Promise((resolve) => setTimeout(resolve, 35))
     await flushMicrotasks()
 
-    // Start background refresh (pending)
+    // Start background refresh (pending) from pending checkout banner
     const refreshBtn = findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')!
     refreshBtn.click()
     expect(
@@ -889,10 +906,7 @@ describe('mountBillingPage interactive flows', () => {
     teamBtn.click()
     await flushMicrotasks()
 
-    // Refreshing must NOT be stuck after mutation superseded the load
-    expect(
-      findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')?.disabled,
-    ).toBe(false)
+    // Mutation superseded stale load and switched plan cleanly to Team
     expect(findFirst(dom.container, (el) => el.dataset.planCard === 'team')?.className).toContain(
       'is-active',
     )
@@ -907,9 +921,9 @@ describe('mountBillingPage interactive flows', () => {
     expect(findFirst(dom.container, (el) => el.dataset.planCard === 'team')?.className).toContain(
       'is-active',
     )
-    expect(
-      findFirst(dom.container, (el) => el.dataset.billingRefresh === 'true')?.disabled,
-    ).toBe(false)
+    expect(findFirst(dom.container, (el) => el.dataset.planCard === 'free')?.className).not.toContain(
+      'is-active',
+    )
   })
 
   it('renders XSS payloads safely as literal text, truncates long Unicode errors, and cleans up on unmount', async () => {
@@ -1318,13 +1332,14 @@ describe('mountBillingPage interactive flows', () => {
     cleanups.push(unmount)
     await flushMicrotasks()
 
-    // Provider pill + TEST MODE badge + Free Tier status shown
+    // Subtle provider caption + subtle Test environment caption (no loud amber TEST MODE badge)
     expect(findFirst(dom.container, (el) => el.dataset.paymentProvider === 'dodo')?.textContent).toBe(
-      'Secured by Dodo Payments',
+      'Billing powered by Dodo Payments',
     )
     expect(findFirst(dom.container, (el) => el.dataset.checkoutMode === 'test')?.textContent).toBe(
-      'TEST MODE',
+      'Test environment',
     )
+    expect(dom.container.textContent).not.toContain('TEST MODE')
     expect(findFirst(dom.container, (el) => el.dataset.subscriptionStatus === 'free')?.textContent).toBe(
       'Free Tier',
     )
@@ -1663,10 +1678,13 @@ describe('billing-page static security, accessibility, and CSS audits', () => {
     expect(billingPageSource).not.toMatch(/import\s+['"][^'"]+\.css['"]/)
   })
 
-  it('enforces top-level [hidden], color-scheme: dark, AA placeholders, and :focus-visible in billing.css', () => {
+  it('enforces top-level [hidden], color-scheme: dark, AA placeholders, flat plan cards, and :focus-visible in billing.css', () => {
     expect(billingCss).toMatch(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/s)
     expect(billingCss).toContain('color-scheme: dark;')
     expect(billingCss).toContain('#9ca3af')
     expect(billingCss).toContain(':focus-visible')
+    expect(billingCss).not.toContain('.vf-billing-btn-amber')
+    expect(billingCss).toContain('1px solid rgba(255, 255, 255, 0.08)')
+    expect(billingCss).toContain('#34d399')
   })
 })

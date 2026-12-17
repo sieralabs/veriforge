@@ -429,6 +429,13 @@ describe('slack-page interactive integration UI', () => {
       const statusBadge = root.findAll((el) => el.dataset.slackStatus !== undefined)[0]!
       expect(statusBadge.dataset.slackStatus).toBe('disconnected')
       expect(statusBadge.textContent).toContain('Not Connected')
+      expect(root.textContent).not.toContain('Isolated Per-User Routing')
+      expect(root.textContent).toContain(
+        'Deliver high-severity findings and daily digests directly to your Slack channel.',
+      )
+      expect(root.findAll((el) => el.className.includes('vf-slack-sub-pill'))).toHaveLength(0)
+      expect(root.textContent).not.toContain('High/Critical · ON')
+      expect(root.textContent).not.toContain('Daily Digest · OFF')
 
       const maskedHint = root.findAll((el) => el.dataset.slackMaskedHint === 'true')[0]!
       expect(maskedHint.hidden).toBe(true)
@@ -470,11 +477,15 @@ describe('slack-page interactive integration UI', () => {
       digestBox.checked = true
       digestBox.dispatch('change')
 
-      // Live Block Kit Preview updates dynamically without raw code blocks
+      // Live Block Kit Preview updates dynamically without raw code blocks or redundant status chips
       const previewChannel = root.findAll((el) => el.dataset.slackPreviewChannel === 'true')[0]!
       expect(previewChannel.textContent).toBe('#sec-war-room')
       const previewSeverity = root.findAll((el) => el.dataset.slackPreviewSeverity !== undefined)[0]!
       expect(previewSeverity.dataset.slackPreviewSeverity).toBe('critical')
+      const previewFooter = root.findAll((el) => el.dataset.slackPreviewFooter === 'true')[0]!
+      expect(previewFooter.textContent).toContain('#sec-war-room')
+      expect(previewFooter.textContent).toContain('4 of 4 alerts active')
+      expect(root.findAll((el) => el.className.includes('vf-slack-sub-pill'))).toHaveLength(0)
       expect(root.findAll((el) => el.tagName === 'PRE' || el.tagName === 'CODE')).toHaveLength(0)
 
       const form2 = root.findAll((el) => el.dataset.slackForm === 'config')[0]!
@@ -626,6 +637,13 @@ describe('slack-page interactive integration UI', () => {
       const statusBadge = root.findAll((el) => el.dataset.slackStatus !== undefined)[0]!
       expect(statusBadge.dataset.slackStatus).toBe('disconnected')
       expect(statusBadge.textContent).toContain('Not Connected')
+      expect(root.textContent).not.toContain('Isolated Per-User Routing')
+      expect(root.textContent).toContain(
+        'Deliver high-severity findings and daily digests directly to your Slack channel.',
+      )
+      expect(root.findAll((el) => el.className.includes('vf-slack-sub-pill'))).toHaveLength(0)
+      expect(root.textContent).not.toContain('High/Critical · ON')
+      expect(root.textContent).not.toContain('Daily Digest · OFF')
       expect(root.findAll((el) => el.dataset.slackAction === 'test')[0]!.disabled).toBe(true)
       expect(root.findAll((el) => el.dataset.slackAction === 'disconnect')).toHaveLength(0)
 
@@ -789,6 +807,10 @@ describe('slack-page interactive integration UI', () => {
     expect(slackCss).toContain('.vf-slack-event-checkbox:focus-visible')
     expect(slackCss).not.toContain('outline: none')
     expect(slackCss).not.toMatch(/content\s*:\s*;/)
+    // File path field values must never truncate mid-word with nowrap/ellipsis
+    const fieldValBlock = slackCss.match(/\.vf-slack-bk-field-value\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(fieldValBlock).not.toContain('text-overflow: ellipsis')
+    expect(fieldValBlock).not.toContain('white-space: nowrap')
   })
 })
 

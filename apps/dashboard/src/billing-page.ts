@@ -1235,6 +1235,26 @@ export function mountBillingPage(
     banner.append(copy)
 
     if (checkoutBanner.state !== 'syncing' && renderSignal) {
+      const bannerActions = el('div', undefined, 'vf-billing-checkout-banner-actions')
+      if (checkoutBanner.state === 'pending') {
+        const refreshStatusBtn = el(
+          'button',
+          refreshing ? 'Refreshing…' : 'Refresh status',
+          'vf-billing-btn vf-billing-btn-compact',
+        )
+        refreshStatusBtn.type = 'button'
+        refreshStatusBtn.dataset.focusKey = 'billing-refresh'
+        refreshStatusBtn.dataset.billingRefresh = 'true'
+        refreshStatusBtn.disabled = loading || refreshing
+        refreshStatusBtn.addEventListener(
+          'click',
+          () => {
+            void loadBillingData(true)
+          },
+          { signal: renderSignal },
+        )
+        bannerActions.append(refreshStatusBtn)
+      }
       const dismissBtn = el('button', 'Dismiss', 'vf-billing-btn vf-billing-btn-compact')
       dismissBtn.type = 'button'
       dismissBtn.dataset.focusKey = 'billing-dismiss-checkout-banner'
@@ -1248,7 +1268,8 @@ export function mountBillingPage(
         },
         { signal: renderSignal },
       )
-      banner.append(dismissBtn)
+      bannerActions.append(dismissBtn)
+      banner.append(bannerActions)
     }
     return banner
   }
@@ -1395,15 +1416,23 @@ export function mountBillingPage(
     }
 
     if (current.checkout_enabled === true) {
-      const providerPill = el('span', 'Secured by Dodo Payments', 'vf-billing-pill is-dodo')
-      providerPill.dataset.paymentProvider = 'dodo'
-      statusMeta.append(providerPill)
+      const providerMeta = el('div', undefined, 'vf-billing-provider-meta')
+      const providerLabel = el(
+        'span',
+        'Billing powered by Dodo Payments',
+        'vf-billing-provider-caption',
+      )
+      providerLabel.dataset.paymentProvider = 'dodo'
+      providerMeta.append(providerLabel)
 
       if (current.checkout_mode === 'test') {
-        const testModeBadge = el('span', 'TEST MODE', 'vf-billing-pill is-test-mode')
-        testModeBadge.dataset.checkoutMode = 'test'
-        statusMeta.append(testModeBadge)
+        const sep = el('span', '·', 'vf-billing-provider-sep')
+        sep.setAttribute('aria-hidden', 'true')
+        const testCaption = el('span', 'Test environment', 'vf-billing-env-caption')
+        testCaption.dataset.checkoutMode = 'test'
+        providerMeta.append(sep, testCaption)
       }
+      statusMeta.append(providerMeta)
     }
 
     statusBar.append(statusMeta)
@@ -1531,19 +1560,14 @@ export function mountBillingPage(
     const head = el('div', undefined, 'vf-billing-panel-head')
     const headCopy = el('div')
     headCopy.append(
-      el('h2', 'Transparent Plan Tiers', 'vf-billing-panel-title'),
+      el('h2', 'Plans', 'vf-billing-panel-title'),
       el(
         'p',
         `Current plan: ${current.plan_label} (${formatUsd(current.monthly_price_usd)}/mo) — predictable USD pricing with clear monthly allowances.`,
         'vf-billing-panel-desc',
       ),
     )
-    const activeSummary = el(
-      'span',
-      `Active · ${current.plan_label}`,
-      'vf-billing-pill is-emerald',
-    )
-    head.append(headCopy, activeSummary)
+    head.append(headCopy)
 
     const checkoutEnabled = current.checkout_enabled === true
     const portalEnabled = current.portal_enabled === true
@@ -1574,7 +1598,7 @@ export function mountBillingPage(
       if (isActive) {
         cardHead.append(el('span', 'Active Plan', 'vf-billing-pill is-emerald'))
       } else if (isUpgradeTarget) {
-        cardHead.append(el('span', 'Selected Upgrade', 'vf-billing-pill is-amber'))
+        cardHead.append(el('span', 'Selected Upgrade', 'vf-billing-pill is-emerald'))
       }
 
       const priceRow = el('div', undefined, 'vf-billing-plan-price-row')
@@ -1831,7 +1855,7 @@ export function mountBillingPage(
     const saveBtn = el(
       'button',
       savingSpendAlert ? 'Saving…' : 'Save Alert Settings',
-      'vf-billing-btn vf-billing-btn-amber',
+      'vf-billing-btn',
     )
     saveBtn.type = 'submit'
     saveBtn.dataset.focusKey = 'billing-save-spend'
@@ -2220,38 +2244,17 @@ export function mountBillingPage(
     const root = el('div', undefined, 'vf-billing-root')
     root.dataset.page = 'billing'
 
-    // Header
+    // Clean, calm header (no floating Refresh button or loud badge)
     const header = el('header', undefined, 'vf-billing-header')
     const headerCopy = el('div', undefined, 'vf-billing-header-copy')
-    const titleRow = el('div', undefined, 'vf-billing-title-row')
     const heading = createPrimaryHeading('Plan, Usage & Personal API Keys')
-
-    const liveBadge = el('span', undefined, 'vf-billing-badge-live')
-    liveBadge.append(el('span', undefined, 'vf-billing-live-dot'), 'Live · Transparent USD Limits')
-    titleRow.append(heading, liveBadge)
-
     const subtitle = el(
       'p',
-      'Monitor monthly Veriforge usage in plain numbers, switch plans in one click, cap monthly spend in USD, and manage scoped personal API keys for CLI & MCP.',
+      'Manage your plan, monthly usage limits, spend alerts, and personal API keys.',
       'vf-billing-subtitle',
     )
-    headerCopy.append(titleRow, subtitle)
-
-    const headerActions = el('div', undefined, 'vf-billing-header-actions')
-    const refreshBtn = el('button', refreshing ? 'Refreshing…' : 'Refresh', 'vf-billing-btn')
-    refreshBtn.type = 'button'
-    refreshBtn.dataset.focusKey = 'billing-refresh'
-    refreshBtn.dataset.billingRefresh = 'true'
-    refreshBtn.disabled = loading || refreshing
-    refreshBtn.addEventListener(
-      'click',
-      () => {
-        void loadBillingData(true)
-      },
-      { signal: renderSignal },
-    )
-    headerActions.append(refreshBtn)
-    header.append(headerCopy, headerActions)
+    headerCopy.append(heading, subtitle)
+    header.append(headerCopy)
 
     const checkoutConfirmation = buildCheckoutBanner(renderSignal)
     const globalBanner = createFeedbackBanner(globalFeedback, 'global')

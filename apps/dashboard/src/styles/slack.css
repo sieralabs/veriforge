@@ -38,39 +38,9 @@
 
 .vf-slack-header-copy {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   max-width: 680px;
   min-width: 0;
-}
-
-.vf-slack-kicker-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.vf-slack-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 9px;
-  border-radius: var(--radius-full, 9999px);
-  background: rgba(52, 211, 153, 0.09);
-  border: 1px solid rgba(52, 211, 153, 0.26);
-  color: #34d399;
-  font-family: var(--font-mono, monospace);
-  font-size: 0.69rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.vf-slack-kicker-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-full, 9999px);
-  background: #34d399;
-  flex-shrink: 0;
 }
 
 .vf-slack-updated-meta {
@@ -665,6 +635,10 @@
   min-width: 0;
 }
 
+.vf-slack-bk-field.is-full {
+  grid-column: 1 / -1;
+}
+
 .vf-slack-bk-field-label {
   font-family: var(--font-mono, monospace);
   font-size: 0.65rem;
@@ -677,9 +651,16 @@
   font-size: 0.78rem;
   font-weight: 560;
   color: var(--text-primary, #f4f4f5);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.vf-slack-bk-field-value.is-path {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .vf-slack-bk-actions {
@@ -708,39 +689,10 @@
 }
 
 .vf-slack-bk-footer {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
   font-size: 0.72rem;
   color: var(--text-tertiary, #8a8a96);
-}
-
-.vf-slack-preview-subs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
-}
-
-.vf-slack-sub-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius-full, 9999px);
-  font-family: var(--font-mono, monospace);
-  font-size: 0.67rem;
-  font-weight: 600;
-}
-
-.vf-slack-sub-pill.is-active {
-  background: rgba(52, 211, 153, 0.09);
-  border: 1px solid rgba(52, 211, 153, 0.26);
-  color: #6ee7b7;
-}
-
-.vf-slack-sub-pill.is-muted {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text-secondary, #a1a1aa);
 }
 
 /* Recent Delivery History (Flat Hairline Rows) */

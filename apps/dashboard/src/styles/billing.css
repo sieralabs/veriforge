@@ -28,10 +28,9 @@
 /* Flat Hairline Header */
 .vf-billing-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
   padding: 0 0 20px;
   border: 0;
   border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
@@ -42,16 +41,9 @@
 
 .vf-billing-header-copy {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   max-width: 720px;
   min-width: 0;
-}
-
-.vf-billing-title-row {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  flex-wrap: wrap;
 }
 
 .vf-billing-heading {
@@ -65,23 +57,8 @@
 .vf-billing-subtitle {
   margin: 0;
   font-size: 0.85rem;
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--text-secondary, #a1a1aa);
-}
-
-.vf-billing-badge-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 3px 10px;
-  border-radius: var(--radius-full, 9999px);
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.28);
-  color: #34d399;
-  font-family: var(--font-mono, monospace);
-  font-size: 0.7rem;
-  font-weight: 620;
-  letter-spacing: 0.02em;
 }
 
 .vf-billing-live-dot {
@@ -90,13 +67,6 @@
   border-radius: 9999px;
   background: #34d399;
   flex-shrink: 0;
-}
-
-.vf-billing-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 /* Feedback & Checkout Banners */
@@ -153,6 +123,13 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+}
+
+.vf-billing-checkout-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* Hairline-Divided Full-Width Sections */
@@ -237,19 +214,29 @@
   color: #fca5a5;
 }
 
-.vf-billing-pill.is-dodo {
-  background: rgba(52, 211, 153, 0.08);
-  border-color: rgba(52, 211, 153, 0.24);
-  color: #a7f3d0;
+/* Subtle Provider & Environment Captions */
+.vf-billing-provider-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: var(--text-tertiary, #8a8a96);
 }
 
-.vf-billing-pill.is-test-mode {
-  background: rgba(245, 158, 11, 0.11);
-  border-color: rgba(245, 158, 11, 0.34);
-  color: #fcd34d;
-  font-size: 0.67rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.vf-billing-provider-caption {
+  color: var(--text-secondary, #a1a1aa);
+  font-weight: 500;
+}
+
+.vf-billing-provider-sep {
+  color: var(--text-disabled, #52525b);
+}
+
+.vf-billing-env-caption {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.72rem;
+  color: var(--text-tertiary, #8a8a96);
 }
 
 /* Subscription Status & Dodo Payments Portal Row (Flat Hairline) */
@@ -427,11 +414,12 @@
   color: var(--text-tertiary, #8a8a96);
 }
 
-/* Minimal Flat 3-Column Plan Grid (Zero Nested Inner Boxes) */
+/* Minimal Flat 3-Column Equal-Height Plan Grid (Zero Drop Shadows or Nested Boxes) */
 .vf-billing-plan-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+  align-items: stretch;
 }
 
 .vf-billing-plan-card {
@@ -439,10 +427,12 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 18px;
+  height: 100%;
+  box-sizing: border-box;
   padding: 20px;
   border-radius: var(--radius-md, 8px);
   background: var(--bg-surface, #0d0d10);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: none;
   transition: border-color 150ms ease, background-color 150ms ease;
 }
@@ -452,13 +442,13 @@
 }
 
 .vf-billing-plan-card.is-active {
-  background: rgba(52, 211, 153, 0.035);
-  border-color: rgba(52, 211, 153, 0.42);
+  background: var(--bg-surface, #0d0d10);
+  border-color: rgba(52, 211, 153, 0.45);
 }
 
 .vf-billing-plan-card.is-upgrade-target {
-  background: rgba(245, 158, 11, 0.04);
-  border-color: rgba(245, 158, 11, 0.46);
+  background: var(--bg-surface, #0d0d10);
+  border-color: #34d399;
 }
 
 .vf-billing-plan-top {
@@ -802,17 +792,6 @@
 .vf-billing-btn-primary:hover:not(:disabled) {
   background: #6ee7b7;
   border-color: #6ee7b7;
-}
-
-.vf-billing-btn-amber {
-  background: rgba(245, 158, 11, 0.14);
-  border-color: rgba(245, 158, 11, 0.36);
-  color: #fcd34d;
-}
-
-.vf-billing-btn-amber:hover:not(:disabled) {
-  background: rgba(245, 158, 11, 0.22);
-  border-color: rgba(245, 158, 11, 0.54);
 }
 
 .vf-billing-btn-danger {

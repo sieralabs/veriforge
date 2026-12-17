@@ -1,4 +1,4 @@
-/* Live Tenant-Isolated Engineering & Security Analytics (/analytics)
+/* Engineering & Security Analytics (/analytics)
  * Sleek Flat Hairline Obsidian (#09090b) + Emerald (#34d399) — unified with /dashboard & /settings
  */
 
@@ -19,14 +19,13 @@
   background: transparent;
 }
 
-/* Flat Hairline Header Bar */
+/* Clean 1-Row Flat Hairline Header */
 .vf-an-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
-  padding: 0 0 20px;
+  padding: 0 0 16px;
   border: 0;
   border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: 0;
@@ -36,16 +35,9 @@
 
 .vf-an-header-copy {
   display: grid;
-  gap: 6px;
-  max-width: 640px;
+  gap: 5px;
+  max-width: 720px;
   min-width: 0;
-}
-
-.vf-an-title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .vf-an-header h1 {
@@ -56,38 +48,26 @@
   color: var(--text-primary, #f4f4f5);
 }
 
-.vf-an-live-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 10px;
-  border-radius: var(--radius-full, 9999px);
-  background: rgba(52, 211, 153, 0.09);
-  border: 1px solid rgba(52, 211, 153, 0.26);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: #34d399;
-}
-
-.vf-an-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-full, 9999px);
-  background: #34d399;
-  flex-shrink: 0;
-}
-
 .vf-an-subtitle {
   margin: 0;
   font-size: 0.85rem;
-  line-height: 1.52;
+  line-height: 1.5;
   color: var(--text-secondary, #a1a1aa);
 }
 
-.vf-an-controls {
+/* Clean 1-Row Toolbar (7d | 30d | 90d on left; compact Export CSV / JSON on right) */
+.vf-an-toolbar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+}
+
+.vf-an-toolbar-actions {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
@@ -183,15 +163,34 @@
   border-color: #6ee7b7;
 }
 
+.vf-an-btn-compact {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+}
+
+.vf-an-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary, #a1a1aa);
+}
+
+.vf-an-btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary, #f4f4f5);
+}
+
 .vf-an-export-btn {
-  border-color: rgba(52, 211, 153, 0.24);
-  background: rgba(52, 211, 153, 0.06);
-  color: #a7f3d0;
+  border-color: rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary, #a1a1aa);
 }
 
 .vf-an-export-btn:hover:not(:disabled) {
-  border-color: rgba(52, 211, 153, 0.46);
-  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-primary, #f4f4f5);
 }
 
 /* Status & Error Banners */
@@ -277,6 +276,10 @@
 
 .vf-an-kpi-value.is-crimson {
   color: #f87171;
+}
+
+.vf-an-kpi-value.is-muted {
+  color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-an-kpi-hint {
@@ -487,11 +490,9 @@
 }
 
 .vf-an-empty-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
   padding: 18px 2px;
   border: 0;
   border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
@@ -510,6 +511,31 @@
   margin: 4px 0 0;
   font-size: 0.81rem;
   color: var(--text-secondary, #a1a1aa);
+}
+
+.vf-an-breakdown-empty {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.vf-an-inline-cta,
+.vf-an-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 580;
+  color: #34d399;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-fast, 150ms) var(--ease-out, ease-out);
+}
+
+.vf-an-inline-cta:hover,
+.vf-an-section-link:hover {
+  color: #6ee7b7;
+  text-decoration: underline;
 }
 
 /* Flat Hairline Breakdown Split (Zero Nested Card Boxes) */
@@ -740,6 +766,8 @@
 .vf-an-window-btn:focus-visible,
 .vf-an-btn:focus-visible,
 .vf-an-action-link:focus-visible,
+.vf-an-inline-cta:focus-visible,
+.vf-an-section-link:focus-visible,
 .vf-an-chart-hit:focus-visible {
   outline: 2px solid #34d399;
   outline-offset: 2px;
