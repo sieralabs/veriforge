@@ -1267,13 +1267,17 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
   const badge = el('div', undefined, 'vf-hero-badge')
   const badgeDot = el('span', undefined, 'vf-hero-badge-dot')
   badgeDot.setAttribute('aria-hidden', 'true')
-  badge.append(badgeDot, document.createTextNode('AI Code Review That Proves Every Finding'))
+  const badgeText = el('span', 'AI Code Review That Proves Every Finding', 'vf-hero-badge-text')
+  badge.append(badgeDot, badgeText)
 
   const h1 = el('h1')
+  const rotatingAccent = el('span', 'Never ship the same bug twice.', 'vf-hero-h1-accent vf-hero-h1-rotator')
+  rotatingAccent.dataset.heroRotateIndex = '0'
+  rotatingAccent.dataset.heroCapability = 'bug-bank'
   h1.append(
     document.createTextNode('Merge faster.'),
     document.createElement('br'),
-    el('span', 'Never ship the same bug twice.', 'vf-hero-h1-accent'),
+    rotatingAccent,
   )
 
   const subtitle = el(

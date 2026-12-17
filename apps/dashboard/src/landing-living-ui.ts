@@ -145,6 +145,186 @@ function runHeroMotionEntrance(root: ParentNode, signal: AbortSignal): void {
   )
 }
 
+
+export type HeroHeadlineSlide = Readonly<{
+  headline: string
+  badge: string
+  capability: string
+}>
+
+export const HERO_HEADLINE_SLIDES: readonly HeroHeadlineSlide[] = [
+  {
+    headline: 'Never ship the same bug twice.',
+    badge: 'AI Code Review That Proves Every Finding',
+    capability: 'bug-bank',
+  },
+  {
+    headline: 'Catch security leaks before merge.',
+    badge: 'Real-Time Security & Secret Scanning',
+    capability: 'security',
+  },
+  {
+    headline: 'Verify every alert against real code.',
+    badge: 'Zero-Noise Citation-Verified Reviews',
+    capability: 'citation-verify',
+  },
+  {
+    headline: 'Give every engineer a private dashboard.',
+    badge: '1 User = 1 Isolated Personal Workspace',
+    capability: 'isolated-dashboard',
+  },
+  {
+    headline: 'Prove fixes before production breaks.',
+    badge: 'Automated Sandbox Verification & Proof',
+    capability: 'sandbox-verify',
+  },
+] as const
+
+/* ---------- 1b. Hero Kinetic Rotating Capability Headline ---------- */
+function mountHeroHeadlineRotator(root: ParentNode, signal: AbortSignal): void {
+  const rotator = root.querySelector<HTMLElement>('.vf-hero-h1-rotator')
+  if (!rotator) return
+
+  const badgeText = root.querySelector<HTMLElement>('.vf-hero-badge-text')
+  const hoverHost = root.querySelector<HTMLElement>('.vf-hero-header') ?? rotator
+
+  const applySlide = (index: number): void => {
+    const safeIndex = ((index % HERO_HEADLINE_SLIDES.length) + HERO_HEADLINE_SLIDES.length) % HERO_HEADLINE_SLIDES.length
+    const slide = HERO_HEADLINE_SLIDES[safeIndex]!
+    rotator.textContent = slide.headline
+    rotator.dataset.heroRotateIndex = String(safeIndex)
+    rotator.dataset.heroCapability = slide.capability
+    if (badgeText) {
+      badgeText.textContent = slide.badge
+    }
+  }
+
+  applySlide(0)
+  if (prefersReducedMotion()) return
+
+  let currentIdx = 0
+  let running = false
+  let pausedByHover = false
+  let holdTimer: ReturnType<typeof globalThis.setTimeout> | undefined
+  let swapTimer: ReturnType<typeof globalThis.setTimeout> | undefined
+  const activeAnims: ActiveAnimation[] = []
+
+  const clearTimersAndAnims = (): void => {
+    if (holdTimer !== undefined) {
+      globalThis.clearTimeout(holdTimer)
+      holdTimer = undefined
+    }
+    if (swapTimer !== undefined) {
+      globalThis.clearTimeout(swapTimer)
+      swapTimer = undefined
+    }
+    while (activeAnims.length) stopAnimation(activeAnims.pop())
+  }
+
+  hoverHost.addEventListener(
+    'pointerenter',
+    () => {
+      pausedByHover = true
+    },
+    { passive: true, signal },
+  )
+  hoverHost.addEventListener(
+    'pointerleave',
+    () => {
+      pausedByHover = false
+    },
+    { passive: true, signal },
+  )
+
+  const scheduleNext = (delayMs: number): void => {
+    if (!running || signal.aborted) return
+    holdTimer = globalThis.setTimeout(() => {
+      holdTimer = undefined
+      if (!running || signal.aborted) return
+      if (pausedByHover) {
+        scheduleNext(900)
+        return
+      }
+
+      const nextIdx = (currentIdx + 1) % HERO_HEADLINE_SLIDES.length
+      const hasDomMotion = canUseDomMotion(rotator)
+
+      if (hasDomMotion) {
+        try {
+          activeAnims.push(
+            animate(
+              rotator,
+              { opacity: [1, 0], y: [0, -14], filter: ['blur(0px)', 'blur(6px)'] },
+              { duration: 0.28, ease: [0.4, 0, 1, 1] },
+            ) as unknown as ActiveAnimation,
+          )
+        } catch {
+          // Fallback to instant text swap
+        }
+      }
+      if (badgeText && canUseDomMotion(badgeText)) {
+        try {
+          activeAnims.push(
+            animate(
+              badgeText,
+              { opacity: [1, 0], y: [0, -5] },
+              { duration: 0.24, ease: 'easeIn' },
+            ) as unknown as ActiveAnimation,
+          )
+        } catch {
+          // Ignore in stub DOM
+        }
+      }
+
+      swapTimer = globalThis.setTimeout(() => {
+        swapTimer = undefined
+        if (!running || signal.aborted) return
+        currentIdx = nextIdx
+        applySlide(currentIdx)
+
+        if (canUseDomMotion(rotator)) {
+          try {
+            activeAnims.push(
+              animate(
+                rotator,
+                { opacity: [0, 1], y: [16, 0], filter: ['blur(6px)', 'blur(0px)'] },
+                { duration: 0.46, ease: [0.16, 1, 0.3, 1] },
+              ) as unknown as ActiveAnimation,
+            )
+          } catch {
+            // Ignore in stub DOM
+          }
+        }
+        if (badgeText && canUseDomMotion(badgeText)) {
+          try {
+            activeAnims.push(
+              animate(
+                badgeText,
+                { opacity: [0, 1], y: [5, 0] },
+                { duration: 0.38, ease: [0.16, 1, 0.3, 1] },
+              ) as unknown as ActiveAnimation,
+            )
+          } catch {
+            // Ignore in stub DOM
+          }
+        }
+
+        scheduleNext(3200)
+      }, hasDomMotion ? 270 : 0)
+    }, delayMs)
+  }
+
+  createViewportLoop(rotator, signal, (visible) => {
+    if (visible && !running) {
+      running = true
+      scheduleNext(2600)
+    } else if (!visible && running) {
+      running = false
+      clearTimersAndAnims()
+    }
+  })
+}
+
 /* ---------- 2. Hero PR #107 Live Verification Pipeline ---------- */
 function mountHeroPreviewLiveEngine(root: ParentNode, signal: AbortSignal): void {
   const card = root.querySelector<HTMLElement>('.vf-hero-preview-card')
@@ -776,6 +956,7 @@ export function mountLandingLivingUi(root: ParentNode, signal: AbortSignal): voi
     return
   }
   runHeroMotionEntrance(root, signal)
+  mountHeroHeadlineRotator(root, signal)
   mountHeroPreviewLiveEngine(root, signal)
   mountNoiseFilterEngine(root, signal)
   mountSecurityRingEngine(root, signal)

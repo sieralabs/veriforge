@@ -372,6 +372,16 @@
   color: transparent;
 }
 
+.vf-hero-h1-rotator {
+  min-height: 2.16em;
+  will-change: transform, opacity, filter;
+}
+
+.vf-hero-badge-text {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
 .vf-hero-subtitle {
   margin: 0 auto 32px;
   max-width: 56ch;
