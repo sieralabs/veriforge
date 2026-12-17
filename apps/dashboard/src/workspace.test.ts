@@ -15,6 +15,7 @@ import {
   lineRangeForLine,
   looksLikeUnifiedDiff,
   MAX_WORKSPACE_CHARS,
+  mountWorkspacePage,
   resolveFindingJumpRange,
   safeSeverityLabel,
   sanitizeWarnings,
@@ -835,5 +836,229 @@ describe('decodeUtf8FileBytes', () => {
     const src = readFileSync(new URL('./workspace.ts', import.meta.url), 'utf8')
     expect(src).toContain('Security checks run deterministic runtime rules')
     expect(src).not.toContain('Security checks runs deterministic')
+  })
+
+  it('preserves or safely restores focus when findingsPanel.replaceChildren() re-renders', async () => {
+    type Listener = (evt: { preventDefault: () => void; key?: string; ctrlKey?: boolean; metaKey?: boolean }) => void
+    let activeEl: MiniEl | null = null
+    class MiniEl {
+      readonly tagName: string
+      className = ''
+      id = ''
+      type = ''
+      value = ''
+      name = ''
+      placeholder = ''
+      title = ''
+      href = ''
+      target = ''
+      rel = ''
+      accept = ''
+      rows = 0
+      tabIndex = 0
+      scrollTop = 0
+      selectionStart = 0
+      selectionEnd = 0
+      spellcheck = false
+      readOnly = false
+      disabled = false
+      hidden = false
+      textContent = ''
+      dataset: Record<string, string> = {}
+      attributes = new Map<string, string>()
+      children: MiniEl[] = []
+      files: unknown[] = []
+      style: Record<string, string> = {}
+      private listeners = new Map<string, Set<Listener>>()
+      constructor(tag: string) {
+        this.tagName = tag.toUpperCase()
+      }
+      readonly classList = {
+        add: (...names: string[]) => {
+          const s = new Set(this.className.split(/\s+/).filter(Boolean))
+          names.forEach((n) => s.add(n))
+          this.className = Array.from(s).join(' ')
+        },
+        remove: (...names: string[]) => {
+          const s = new Set(this.className.split(/\s+/).filter(Boolean))
+          names.forEach((n) => s.delete(n))
+          this.className = Array.from(s).join(' ')
+        },
+        toggle: (name: string, force?: boolean) => {
+          const s = new Set(this.className.split(/\s+/).filter(Boolean))
+          const next = force !== undefined ? force : !s.has(name)
+          if (next) s.add(name)
+          else s.delete(name)
+          this.className = Array.from(s).join(' ')
+          return next
+        },
+        contains: (name: string) => this.className.split(/\s+/).includes(name),
+      }
+      setAttribute(name: string, value: string): void {
+        this.attributes.set(name, value)
+        if (name === 'id') this.id = value
+      }
+      getAttribute(name: string): string | null {
+        return this.attributes.get(name) ?? null
+      }
+      removeAttribute(name: string): void {
+        this.attributes.delete(name)
+      }
+      append(...nodes: unknown[]): void {
+        for (const n of nodes) {
+          if (n instanceof MiniEl) this.children.push(n)
+        }
+      }
+      appendChild(node: unknown): unknown {
+        if (node instanceof MiniEl) this.children.push(node)
+        return node
+      }
+      replaceChildren(...nodes: unknown[]): void {
+        this.children = []
+        this.append(...nodes)
+      }
+      contains(target: unknown): boolean {
+        if (target === this) return true
+        return this.children.some((c) => c.contains(target))
+      }
+      focus(): void {
+        activeEl = this
+      }
+      addEventListener(type: string, fn: Listener): void {
+        let bucket = this.listeners.get(type)
+        if (!bucket) {
+          bucket = new Set()
+          this.listeners.set(type, bucket)
+        }
+        bucket.add(fn)
+      }
+      click(): void {
+        const evt = { preventDefault() {} }
+        for (const fn of this.listeners.get('click') ?? []) fn(evt)
+      }
+      findAll(pred: (el: MiniEl) => boolean): MiniEl[] {
+        const out: MiniEl[] = []
+        const walk = (node: MiniEl): void => {
+          if (pred(node)) out.push(node)
+          for (const child of node.children) walk(child)
+        }
+        walk(this)
+        return out
+      }
+    }
+
+    const origDocument = globalThis.document
+    const origWindow = globalThis.window
+    const head = new MiniEl('head')
+    const body = new MiniEl('body')
+    const root = new MiniEl('div')
+    ;(globalThis as unknown as { document: unknown }).document = {
+      head,
+      body,
+      get activeElement() {
+        return activeEl
+      },
+      getElementById: (id: string) => head.findAll((el) => el.id === id)[0] ?? null,
+      createElement: (tag: string) => new MiniEl(tag),
+      createTextNode: (text: string) => ({ textContent: text }),
+    }
+    ;(globalThis as unknown as { window: unknown }).window = {
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      requestAnimationFrame: (cb: () => void) => {
+        cb()
+        return 1
+      },
+      getComputedStyle: () => ({ lineHeight: '20px', paddingTop: '8px' }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+
+    try {
+      const cleanup = mountWorkspacePage(root as unknown as HTMLElement, { focus: 'secure' })
+      const textarea = root.findAll((el) => el.tagName === 'TEXTAREA')[0]!
+      const filenameInput = root.findAll((el) => el.tagName === 'INPUT' && el.type === 'text')[0]!
+      filenameInput.value = 'handler.js'
+      textarea.value = 'const { execSync } = require("child_process");\nexecSync("ls " + userInput);\n'
+
+      const runSecBtn = root.findAll(
+        (el) => el.tagName === 'BUTTON' && el.textContent === 'Security checks',
+      )[0]!
+      runSecBtn.click()
+      await new Promise((r) => setTimeout(r, 25))
+
+      const findingsPanel = root.findAll((el) => el.classList.contains('workspace-findings-panel'))[0]!
+      const downloadBtnBefore = findingsPanel.findAll(
+        (el) => el.dataset.focusKey === 'workspace-download-report',
+      )[0]!
+      expect(downloadBtnBefore).toBeDefined()
+
+      // 1. Focus a control that persists across renderWorkspaceView (Download report button during in-flight review)
+      const origFetch = globalThis.fetch
+      let resolveReviewSubmit: ((res: Response) => void) | null = null
+      ;(globalThis as unknown as { fetch: typeof fetch }).fetch = async () =>
+        new Promise<Response>((resolve) => {
+          resolveReviewSubmit = resolve
+        })
+      try {
+        const runReviewBtn = root.findAll(
+          (el) => el.tagName === 'BUTTON' && el.classList.contains('primary-button'),
+        )[0]!
+        runReviewBtn.click()
+        await new Promise((r) => setTimeout(r, 25))
+
+        // Security checks finished while review is still running -> both Stop waiting & Download report exist
+        const downloadDuringReview = findingsPanel.findAll(
+          (el) => el.dataset.focusKey === 'workspace-download-report',
+        )[0]!
+        expect(downloadDuringReview).toBeDefined()
+        downloadDuringReview.focus()
+        expect(activeEl).toBe(downloadDuringReview)
+
+        // Complete the review -> triggers renderWorkspaceView -> download button recreated & focus preserved!
+        ;(resolveReviewSubmit as ((res: Response) => void) | null)?.(
+          new Response(
+            JSON.stringify({
+              job_id: 'job_focus_1',
+              status: 'completed',
+              files_reviewed: 1,
+              truncated: false,
+              model_status: 'reviewed',
+              findings: [],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+        await new Promise((r) => setTimeout(r, 25))
+
+        const downloadAfterReview = findingsPanel.findAll(
+          (el) => el.dataset.focusKey === 'workspace-download-report',
+        )[0]!
+        expect(downloadAfterReview).toBeDefined()
+        expect(downloadAfterReview).not.toBe(downloadDuringReview)
+        expect(activeEl).toBe(downloadAfterReview)
+
+        // 2. Start another review, focus Stop waiting, and click it -> Stop waiting disappears,
+        // focus falls back safely to findingsPanel with tabindex=-1
+        runReviewBtn.click()
+        await new Promise((r) => setTimeout(r, 25))
+        const stopBtn = findingsPanel.findAll(
+          (el) => el.dataset.focusKey === 'workspace-stop-waiting',
+        )[0]!
+        expect(stopBtn).toBeDefined()
+        stopBtn.focus()
+        expect(activeEl).toBe(stopBtn)
+        stopBtn.click()
+        expect(activeEl).toBe(findingsPanel)
+        expect(findingsPanel.getAttribute('tabindex')).toBe('-1')
+      } finally {
+        ;(globalThis as unknown as { fetch: typeof fetch }).fetch = origFetch
+      }
+
+      cleanup()
+    } finally {
+      ;(globalThis as unknown as { document: unknown }).document = origDocument
+      ;(globalThis as unknown as { window: unknown }).window = origWindow
+    }
   })
 })

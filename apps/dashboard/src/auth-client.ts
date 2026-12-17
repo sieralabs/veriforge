@@ -226,10 +226,14 @@ export function sanitizeAvatarUrl(raw: unknown): string | undefined {
   }
 }
 
+const GITHUB_LOGIN_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
+const MAX_PLAIN_ERROR_LENGTH = 240
+
 export function sanitizeGitHubLogin(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
   const cleaned = raw.trim().replace(/^@+/, '')
-  return cleaned || undefined
+  if (!cleaned || !GITHUB_LOGIN_PATTERN.test(cleaned)) return undefined
+  return cleaned
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -414,6 +418,25 @@ function resolveFetch(fetchImpl?: typeof fetch): typeof fetch {
   return fn
 }
 
+function sanitizePlainErrorText(text: string): string {
+  const cleaned = text
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return ''
+  if (
+    /^(?:<!doctype\b|<\?xml\b)/i.test(cleaned) ||
+    /<\/?(?:html|head|body|title|h[1-6]|p|div|section|main|script|style)\b[^>]*>/i.test(cleaned)
+  ) {
+    return ''
+  }
+  const chars = Array.from(cleaned)
+  if (chars.length > MAX_PLAIN_ERROR_LENGTH) {
+    return `${chars.slice(0, MAX_PLAIN_ERROR_LENGTH - 1).join('').trimEnd()}…`
+  }
+  return cleaned
+}
+
 async function parseErrorBody(response: Response): Promise<{ message: string; code?: string }> {
   let rawMessage = ''
   let code: string | undefined
@@ -431,7 +454,8 @@ async function parseErrorBody(response: Response): Promise<{ message: string; co
           code = parsed.code.trim()
         }
       } catch {
-        rawMessage = text.trim()
+        const contentType = response.headers?.get?.('content-type')?.toLowerCase() ?? ''
+        rawMessage = contentType.includes('text/html') ? '' : sanitizePlainErrorText(text)
       }
     }
   } catch {
@@ -521,7 +545,13 @@ export async function fetchAuthProviders(
       return { github: false }
     }
     return { github: data.github === true }
-  } catch {
+  } catch (error) {
+    const isAbortError =
+      signal?.aborted ||
+      (typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError')
+    if (isAbortError) {
+      throw error
+    }
     return { github: false }
   }
 }

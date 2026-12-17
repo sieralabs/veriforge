@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetAuthClientState, type UserDashboardPayload } from './auth-client'
 import {
+  formatReviewMode,
   isValidGitBranchName,
   isValidGitHubPrUrl,
   isValidRepoFullName,
@@ -572,8 +573,8 @@ describe('user-dashboard personal isolated tenant UI', () => {
       expect(root.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
       const avatar = root.findAll((el) => el.className.includes('vf-ud-avatar'))[0]!
       expect(avatar.textContent).toBe('AL')
-      const ghBadge = root.findAll((el) => el.className.includes('vf-ud-github-badge'))[0]!
-      expect(ghBadge.textContent).toBe('@<img src=x onerror=alert(1)>')
+      // Invalid github_login is strictly rejected and never rendered as a badge
+      expect(root.findAll((el) => el.className.includes('vf-ud-github-badge'))).toHaveLength(0)
 
       cleanup()
     })
@@ -694,6 +695,203 @@ describe('user-dashboard personal isolated tenant UI', () => {
       expect(root.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
       const avatar = root.findAll((el) => el.className.includes('vf-ud-avatar'))[0]!
       expect(avatar.textContent).toBe('AL')
+      cleanup()
+    })
+  })
+
+  it('rejects trailing/consecutive hyphens in owner names and dot/lock/bare-@ branch segments', () => {
+    expect(isValidRepoFullName('owner-/repo')).toBe(false)
+    expect(isValidRepoFullName('own--er/repo')).toBe(false)
+    expect(isValidRepoFullName('-owner/repo')).toBe(false)
+    expect(isValidRepoFullName(`${'a'.repeat(40)}/repo`)).toBe(false)
+    expect(isValidRepoFullName('valid-owner-1/repo')).toBe(true)
+
+    expect(isValidGitHubPrUrl('https://github.com/owner-/repo/pull/1')).toBe(false)
+    expect(isValidGitHubPrUrl('https://github.com/own--er/repo/pull/1')).toBe(false)
+
+    for (const badBranch of [
+      '@',
+      '.hidden',
+      'feat/.hidden',
+      'feat./sub',
+      'feat.lock/sub',
+      'main.lock',
+      'a..b',
+      'feat@{1}',
+      'a//b',
+      '\nmain',
+      'main\x00',
+    ]) {
+      expect(isValidGitBranchName(badBranch)).toBe(false)
+    }
+    expect(isValidGitBranchName('release/v1.2.3')).toBe(true)
+    expect(isValidGitBranchName('feat/user@handle')).toBe(true)
+  })
+
+  it('handles malformed review.mode gracefully without crashing dashboard rendering', async () => {
+    expect(formatReviewMode(undefined)).toBe('REVIEW')
+    expect(formatReviewMode(null)).toBe('REVIEW')
+    expect(formatReviewMode('')).toBe('REVIEW')
+    expect(formatReviewMode('   ')).toBe('REVIEW')
+    expect(formatReviewMode(42)).toBe('REVIEW')
+    expect(formatReviewMode('a'.repeat(64))).toBe('REVIEW')
+    expect(formatReviewMode('bad mode!')).toBe('REVIEW')
+    expect(formatReviewMode(' security ')).toBe('SECURITY')
+
+    await withFakeDom(async ({ root }) => {
+      const basePayload = sampleDashboard()
+      const payload: UserDashboardPayload = {
+        ...basePayload,
+        reviews: [
+          {
+            ...basePayload.reviews[0]!,
+            mode: '',
+          },
+        ],
+      }
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flush()
+
+      // Malformed review record never crashes dashboard rendering
+      expect(root.textContent).toContain('My Review History')
+      cleanup()
+    })
+  })
+
+  it('preserves repo and preferences drafts across error re-renders and avoids focusing disabled delete buttons', async () => {
+    await withFakeDom(async ({ root, getActiveElement }) => {
+      let allowRepoSuccess = false
+      let allowPrefsSuccess = false
+      let resolveDelete: (() => void) | null = null
+      const payload = sampleDashboard()
+
+      const fetchMock: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = (init?.method ?? 'GET').toUpperCase()
+        if (url === '/v1/me/dashboard' && method === 'GET') {
+          return new Response(JSON.stringify(payload), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url === '/v1/me/repositories' && method === 'POST') {
+          if (!allowRepoSuccess) {
+            return new Response(JSON.stringify({ error: 'Repo already exists' }), {
+              status: 409,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+          return new Response(
+            JSON.stringify({
+              repository: {
+                id: 'repo_new',
+                full_name: 'veriforgeai/new-repo',
+                default_branch: 'develop',
+                auto_review: true,
+                added_at: '2026-12-17T12:00:00Z',
+              },
+            }),
+            {
+              status: 201,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          )
+        }
+        if (url === '/v1/me/preferences' && method === 'PATCH') {
+          if (!allowPrefsSuccess) {
+            return new Response(JSON.stringify({ error: 'Temporary failure' }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+          return new Response(
+            JSON.stringify({
+              user: { ...payload.user, display_name: 'Saved Ada', plan: 'team' },
+              preferences: { severity_threshold: 'critical', auto_review_prs: false, email_digest: true },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.startsWith('/v1/me/reviews/') && method === 'DELETE') {
+          await new Promise<void>((resolve) => {
+            resolveDelete = resolve
+          })
+          return new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response('{}', { status: 200 })
+      }
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flush()
+
+      // 1. Repo form preserves drafts on validation error & API error, clears on success
+      let repoInput = root.findAll((el) => el.id === 'vf-ud-repo-name')[0]!
+      let branchInput = root.findAll((el) => el.id === 'vf-ud-repo-branch')[0]!
+      let repoForm = root.findAll((el) => el.id === 'repo-form')[0]!
+      repoInput.value = 'veriforgeai/new-repo'
+      repoInput.dispatch('input')
+      branchInput.value = 'feat/.invalid'
+      branchInput.dispatch('input')
+      repoForm.submit()
+      expect(root.findAll((el) => el.id === 'vf-ud-repo-name')[0]!.value).toBe('veriforgeai/new-repo')
+      expect(root.findAll((el) => el.id === 'vf-ud-repo-branch')[0]!.value).toBe('feat/.invalid')
+
+      // Fix branch, trigger API error -> still preserved
+      branchInput = root.findAll((el) => el.id === 'vf-ud-repo-branch')[0]!
+      branchInput.value = 'develop'
+      branchInput.dispatch('input')
+      root.findAll((el) => el.id === 'repo-form')[0]!.submit()
+      await flush()
+      expect(root.findAll((el) => el.id === 'vf-ud-repo-name')[0]!.value).toBe('veriforgeai/new-repo')
+      expect(root.findAll((el) => el.id === 'vf-ud-repo-branch')[0]!.value).toBe('develop')
+
+      // 2. Preferences form preserves unsaved edits across unrelated re-renders & failed save
+      const nameInput = root.findAll((el) => el.id === 'vf-ud-display-name')[0]!
+      nameInput.value = 'Draft Ada'
+      nameInput.dispatch('input')
+      const planSelect = root.findAll((el) => el.id === 'vf-ud-plan')[0]!
+      planSelect.value = 'team'
+      planSelect.dispatch('change')
+
+      // Trigger repo success -> reloads dashboard, repo drafts clear, unsaved prefs survive!
+      allowRepoSuccess = true
+      root.findAll((el) => el.id === 'repo-form')[0]!.submit()
+      await flush()
+      expect(root.findAll((el) => el.id === 'vf-ud-repo-name')[0]!.value).toBe('')
+      expect(root.findAll((el) => el.id === 'vf-ud-repo-branch')[0]!.value).toBe('main')
+      expect(root.findAll((el) => el.id === 'vf-ud-display-name')[0]!.value).toBe('Draft Ada')
+      expect(root.findAll((el) => el.id === 'vf-ud-plan')[0]!.value).toBe('team')
+
+      // Failed preferences save preserves unsaved edits
+      root.findAll((el) => el.className.includes('vf-ud-prefs-form'))[0]!.submit()
+      await flush()
+      expect(root.findAll((el) => el.id === 'vf-ud-display-name')[0]!.value).toBe('Draft Ada')
+
+      // Successful preferences save syncs server values
+      allowPrefsSuccess = true
+      root.findAll((el) => el.className.includes('vf-ud-prefs-form'))[0]!.submit()
+      await flush()
+      expect(root.findAll((el) => el.id === 'vf-ud-display-name')[0]!.value).toBe('Saved Ada')
+
+      // 3. Clicking focused Delete button moves focus off the now-disabled delete button
+      const delBtn = root.findAll((el) => el.dataset.deleteReview === 'open-job-1')[0]!
+      delBtn.focus()
+      delBtn.click()
+      const activeAfterClick = getActiveElement()
+      expect(activeAfterClick).not.toBeNull()
+      expect(activeAfterClick!.disabled).toBe(false)
+      expect(activeAfterClick!.dataset.deleteReview).not.toBe('open-job-1')
+
+      ;(resolveDelete as (() => void) | null)?.()
+      await flush()
       cleanup()
     })
   })

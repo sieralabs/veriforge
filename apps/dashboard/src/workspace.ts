@@ -1477,19 +1477,77 @@ export function mountWorkspacePage(
     textarea.focus()
   }
 
+  const captureFindingsFocus = (): { focusKey?: string } | null => {
+    if (typeof document === 'undefined') return null
+    const active = document.activeElement as
+      | (HTMLElement & { dataset?: Record<string, string> })
+      | null
+    if (!active) return null
+    const isInside =
+      active === findingsPanel ||
+      (typeof findingsPanel.contains === 'function' && findingsPanel.contains(active))
+    if (!isInside) return null
+    return { focusKey: active.dataset?.focusKey?.trim() || undefined }
+  }
+
+  const findFindingsFocusTarget = (focusKey: string): HTMLElement | null => {
+    const walk = (node: unknown): HTMLElement | null => {
+      if (!node || typeof node !== 'object') return null
+      const candidate = node as HTMLElement & {
+        children?: ArrayLike<unknown>
+        dataset?: Record<string, string>
+      }
+      if (candidate.dataset?.focusKey === focusKey) return candidate
+      if (candidate.children) {
+        for (let i = 0; i < candidate.children.length; i += 1) {
+          const hit = walk(candidate.children[i])
+          if (hit) return hit
+        }
+      }
+      return null
+    }
+    return walk(findingsPanel)
+  }
+
+  const restoreFindingsFocus = (captured: { focusKey?: string } | null): void => {
+    if (!captured) return
+    if (captured.focusKey) {
+      const target = findFindingsFocusTarget(captured.focusKey)
+      const isDisabled =
+        target !== null &&
+        (Boolean((target as HTMLButtonElement).disabled) ||
+          target.hidden === true ||
+          target.getAttribute?.('aria-disabled') === 'true')
+      if (target && !isDisabled && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true })
+        return
+      }
+    }
+    findingsPanel.tabIndex = -1
+    findingsPanel.setAttribute('tabindex', '-1')
+    if (typeof findingsPanel.focus === 'function') {
+      findingsPanel.focus({ preventScroll: true })
+    }
+  }
+
   const renderEmptyFindings = (): void => {
-    syncJumpAvailability = undefined
-    liveReviewStatusNode = undefined
-    liveReviewJobNode = undefined
-    findingsPanel.replaceChildren(
-      el('h2', 'Findings', 'workspace-panel-heading'),
-      el('p', 'Findings will appear here after you run a review or security checks.', 'workspace-empty-lead'),
-      el(
-        'p',
-        'Run review submits your code (wrapped as a new-file unified diff) or pasted diff to Veriforge and runs client-side security checks in parallel. Security checks run deterministic runtime rules and OSV.dev manifest lookup directly from your browser without using review quota.',
-        'muted',
-      ),
-    )
+    const previousFocus = captureFindingsFocus()
+    try {
+      syncJumpAvailability = undefined
+      liveReviewStatusNode = undefined
+      liveReviewJobNode = undefined
+      findingsPanel.replaceChildren(
+        el('h2', 'Findings', 'workspace-panel-heading'),
+        el('p', 'Findings will appear here after you run a review or security checks.', 'workspace-empty-lead'),
+        el(
+          'p',
+          'Run review submits your code (wrapped as a new-file unified diff) or pasted diff to Veriforge and runs client-side security checks in parallel. Security checks run deterministic runtime rules and OSV.dev manifest lookup directly from your browser without using review quota.',
+          'muted',
+        ),
+      )
+    } finally {
+      restoreFindingsFocus(previousFocus)
+    }
   }
 
   const renderSecurityStatusBox = (securityState: SecurityRunState): HTMLElement | undefined => {
@@ -1528,12 +1586,19 @@ export function mountWorkspacePage(
     return box
   }
 
+  const buildFindingBaseKey = (finding: WorkspaceFinding): string => {
+    const findingSource = isSecurityFinding(finding) ? finding.source : 'review-core'
+    return `${findingSource}|${optionalTrimmedString(finding.file) ?? ''}|${safeLineNumber(finding.line) ?? ''}|${safeFindingTitle(finding.title)}`
+  }
+
   const renderFindingCard = (
     finding: WorkspaceFinding,
     snapshot: WorkspaceSnapshot,
     jumpButtons: HTMLButtonElement[],
+    findingKey: string,
   ): HTMLElement => {
     const article = el('article', undefined, 'finding workspace-finding')
+    article.dataset.findingKey = findingKey
     const top = el('div', undefined, 'finding-header')
     top.append(el('h3', safeFindingTitle(finding.title)))
     const tags = el('div', undefined, 'finding-tags')
@@ -1563,6 +1628,7 @@ export function mountWorkspacePage(
       const locLabel = formatFindingLocation(finding)
       const jumpButton = el('button', locLabel, 'workspace-jump-button') as HTMLButtonElement
       jumpButton.type = 'button'
+      jumpButton.dataset.focusKey = `finding-jump:${findingKey}`
       jumpButton.title = 'Jump to line in editor'
       jumpButton.addEventListener('click', () => jumpToFinding(finding, snapshot))
       jumpButtons.push(jumpButton)
@@ -1586,6 +1652,7 @@ export function mountWorkspacePage(
 
       if (finding.vulnerabilityId) {
         const advisoryLink = el('a', `OSV advisory: ${finding.vulnerabilityId}`, 'workspace-advisory-link')
+        advisoryLink.dataset.focusKey = `finding-advisory:${findingKey}`
         advisoryLink.href = buildOsvAdvisoryUrl(finding.vulnerabilityId)
         advisoryLink.target = '_blank'
         advisoryLink.rel = 'noopener noreferrer'
@@ -1601,6 +1668,7 @@ export function mountWorkspacePage(
     )
     const copyButton = el('button', 'Copy fix prompt', 'secondary-button workspace-compact-button') as HTMLButtonElement
     copyButton.type = 'button'
+    copyButton.dataset.focusKey = `finding-copy:${findingKey}`
 
     const fallbackWrap = el('div', undefined, 'workspace-copy-fallback')
     fallbackWrap.hidden = true
@@ -1665,6 +1733,8 @@ export function mountWorkspacePage(
   }
 
   const renderWorkspaceView = (view: WorkspaceRunViewState): void => {
+    const previousFocus = captureFindingsFocus()
+    try {
     syncJumpAvailability = undefined
     liveReviewStatusNode = undefined
     liveReviewJobNode = undefined
@@ -1702,6 +1772,7 @@ export function mountWorkspacePage(
     if (canSendToAgent) {
       const sendToAgentBtn = el('button', 'Fix in Coding Agent', 'secondary-button workspace-compact-button') as HTMLButtonElement
       sendToAgentBtn.type = 'button'
+      sendToAgentBtn.dataset.focusKey = 'workspace-send-to-agent'
       sendToAgentBtn.addEventListener('click', () => {
         if (!codingAgentBridge) return
         const targetPath = snapshot.mode === 'code' ? (snapshot.filename?.trim() || DEFAULT_WORKSPACE_FILENAME) : 'changes.diff'
@@ -1732,6 +1803,7 @@ export function mountWorkspacePage(
     if (canDownload) {
       const downloadButton = el('button', 'Download report (.md)', 'secondary-button workspace-compact-button') as HTMLButtonElement
       downloadButton.type = 'button'
+      downloadButton.dataset.focusKey = 'workspace-download-report'
       downloadButton.addEventListener('click', () => {
         const reviewNote =
           reviewState.kind === 'running'
@@ -1779,6 +1851,7 @@ export function mountWorkspacePage(
       liveReviewJobNode = jobNode
       const stopButton = el('button', 'Stop waiting', 'secondary-button workspace-compact-button') as HTMLButtonElement
       stopButton.type = 'button'
+      stopButton.dataset.focusKey = 'workspace-stop-waiting'
       stopButton.addEventListener('click', () => {
         if (!reviewRunning) return
         const latestJobId =
@@ -1935,8 +2008,14 @@ export function mountWorkspacePage(
       if (!visibleFindings.length) {
         list.replaceChildren(el('p', 'No findings match the current source and severity filters.', 'muted'))
       } else {
+        const keyCounts = new Map<string, number>()
         list.replaceChildren(
-          ...visibleFindings.map((finding) => renderFindingCard(finding, snapshot, jumpButtons)),
+          ...visibleFindings.map((finding) => {
+            const baseKey = buildFindingBaseKey(finding)
+            const occurrence = keyCounts.get(baseKey) ?? 0
+            keyCounts.set(baseKey, occurrence + 1)
+            return renderFindingCard(finding, snapshot, jumpButtons, `${baseKey}#${occurrence}`)
+          }),
         )
       }
       updateJumpAvailability()
@@ -1947,6 +2026,7 @@ export function mountWorkspacePage(
       if (sourceOpt.id !== 'all' && count === 0) continue
       const btn = el('button', `${sourceOpt.label} (${count})`, 'vf-source-filter-pill') as HTMLButtonElement
       btn.type = 'button'
+      btn.dataset.focusKey = `workspace-source-filter:${sourceOpt.id}`
       btn.setAttribute('aria-pressed', String(activeSourceFilter === sourceOpt.id))
       btn.addEventListener('click', () => {
         if (activeSourceFilter === sourceOpt.id) return
@@ -1960,6 +2040,7 @@ export function mountWorkspacePage(
     const makeFilterButton = (label: string, value: SeverityFilter): HTMLButtonElement => {
       const button = el('button', label, 'workspace-filter-button') as HTMLButtonElement
       button.type = 'button'
+      button.dataset.focusKey = `workspace-severity-filter:${value}`
       button.setAttribute('aria-pressed', String(activeFilter === value))
       button.addEventListener('click', () => {
         if (activeFilter === value) return
@@ -1981,6 +2062,9 @@ export function mountWorkspacePage(
       findingsPanel.append(staleNotice, filterBar, list)
     }
     paintFilteredList()
+    } finally {
+      restoreFindingsFocus(previousFocus)
+    }
   }
 
   // Event listeners

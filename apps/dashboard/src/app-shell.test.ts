@@ -81,10 +81,12 @@ class FakeElement {
   private _text = ''
   private listeners = new Map<string, Set<Listener>>()
   private readonly onFocus: (el: FakeElement) => void
+  private readonly onBlur?: (el: FakeElement) => void
 
-  constructor(tag: string, onFocus: (el: FakeElement) => void) {
+  constructor(tag: string, onFocus: (el: FakeElement) => void, onBlur?: (el: FakeElement) => void) {
     this.tagName = tag.toUpperCase()
     this.onFocus = onFocus
+    this.onBlur = onBlur
   }
 
   get textContent(): string {
@@ -158,6 +160,10 @@ class FakeElement {
     this.onFocus(this)
   }
 
+  blur(): void {
+    this.onBlur?.(this)
+  }
+
   scrollIntoView(opts?: unknown): void {
     this.scrollIntoViewCalls.push(opts)
   }
@@ -198,7 +204,9 @@ function withInteractiveFakeDom<T>(
     root: FakeElement
     getActiveElement: () => FakeElement | null
     dispatchWindowKey: (init: Partial<FakeEvent>) => FakeEvent
+    setMobileViewport: (matches: boolean) => void
   }) => T,
+  options: { initialMobileViewport?: boolean } = {},
 ): T {
   const origDocument = globalThis.document
   const origWindow = globalThis.window
@@ -206,40 +214,66 @@ function withInteractiveFakeDom<T>(
 
   const docListeners = new Map<string, Set<Listener>>()
   const winListeners = new Map<string, Set<Listener>>()
+  const mediaListeners = new Set<Listener>()
+  const mobileMedia = {
+    matches: options.initialMobileViewport ?? false,
+    addEventListener: (type: string, listener: Listener, opts?: { signal?: AbortSignal }) => {
+      if (type !== 'change' || opts?.signal?.aborted) return
+      mediaListeners.add(listener)
+      opts?.signal?.addEventListener('abort', () => mediaListeners.delete(listener))
+    },
+  }
 
   const fakeDoc = {
     title: '',
     activeElement: null as FakeElement | null,
     createElement: (tag: string) =>
-      new FakeElement(tag, (focused) => {
-        fakeDoc.activeElement = focused
-      }),
+      new FakeElement(
+        tag,
+        (focused) => {
+          fakeDoc.activeElement = focused
+        },
+        (blurred) => {
+          if (fakeDoc.activeElement === blurred) {
+            fakeDoc.activeElement = null
+          }
+        },
+      ),
     createElementNS: (_ns: string, tag: string) =>
-      new FakeElement(tag, (focused) => {
-        fakeDoc.activeElement = focused
-      }),
-    addEventListener: (type: string, listener: Listener, options?: { signal?: AbortSignal }) => {
-      if (options?.signal?.aborted) return
+      new FakeElement(
+        tag,
+        (focused) => {
+          fakeDoc.activeElement = focused
+        },
+        (blurred) => {
+          if (fakeDoc.activeElement === blurred) {
+            fakeDoc.activeElement = null
+          }
+        },
+      ),
+    addEventListener: (type: string, listener: Listener, opts?: { signal?: AbortSignal }) => {
+      if (opts?.signal?.aborted) return
       let bucket = docListeners.get(type)
       if (!bucket) {
         bucket = new Set()
         docListeners.set(type, bucket)
       }
       bucket.add(listener)
-      options?.signal?.addEventListener('abort', () => bucket?.delete(listener))
+      opts?.signal?.addEventListener('abort', () => bucket?.delete(listener))
     },
   }
 
   const fakeWin = {
-    addEventListener: (type: string, listener: Listener, options?: { signal?: AbortSignal }) => {
-      if (options?.signal?.aborted) return
+    matchMedia: () => mobileMedia,
+    addEventListener: (type: string, listener: Listener, opts?: { signal?: AbortSignal }) => {
+      if (opts?.signal?.aborted) return
       let bucket = winListeners.get(type)
       if (!bucket) {
         bucket = new Set()
         winListeners.set(type, bucket)
       }
       bucket.add(listener)
-      options?.signal?.addEventListener('abort', () => bucket?.delete(listener))
+      opts?.signal?.addEventListener('abort', () => bucket?.delete(listener))
     },
   }
 
@@ -255,17 +289,35 @@ function withInteractiveFakeDom<T>(
     }
     return evt
   }
+  const setMobileViewport = (matches: boolean): void => {
+    mobileMedia.matches = matches
+    const evt = makeEvent('change')
+    for (const listener of mediaListeners) {
+      listener(evt)
+    }
+  }
 
-  try {
-    return fn({
-      root,
-      getActiveElement: () => fakeDoc.activeElement,
-      dispatchWindowKey,
-    })
-  } finally {
+  const restore = (): void => {
     ;(globalThis as unknown as { document: unknown }).document = origDocument
     ;(globalThis as unknown as { window: unknown }).window = origWindow
     ;(globalThis as unknown as { HTMLElement: unknown }).HTMLElement = origHTMLElement
+  }
+
+  try {
+    const result = fn({
+      root,
+      getActiveElement: () => fakeDoc.activeElement,
+      dispatchWindowKey,
+      setMobileViewport,
+    })
+    if (result && typeof (result as unknown as PromiseLike<unknown>).then === 'function') {
+      return Promise.resolve(result).finally(restore) as unknown as T
+    }
+    restore()
+    return result
+  } catch (error) {
+    restore()
+    throw error
   }
 }
 
@@ -768,5 +820,44 @@ describe('app-shell navigation model', () => {
     expect(topbarMatch![0]).not.toContain('backdrop-filter')
     expect(topbarMatch![0]).not.toContain('var(--bg-glass)')
     expect(shellCss).toContain('.vf-sidebar-auth-loading[hidden]')
+  })
+
+  it('awaits async callbacks in withInteractiveFakeDom before restoring globals', async () => {
+    const beforeDoc = globalThis.document
+    let seenInsideAfterAwait = false
+    await withInteractiveFakeDom(async ({ root }) => {
+      await Promise.resolve()
+      seenInsideAfterAwait = globalThis.document !== beforeDoc && root.tagName === 'DIV'
+    })
+    expect(seenInsideAfterAwait).toBe(true)
+    expect(globalThis.document).toBe(beforeDoc)
+  })
+
+  it('moves focus off the hidden close button when mobile nav auto-closes on viewport widen', () => {
+    withInteractiveFakeDom(
+      ({ root, getActiveElement, setMobileViewport }) => {
+        const dispose = mountAppShell(root as unknown as HTMLElement, {
+          route: { page: 'review' },
+          onNavigate: () => {},
+          mountContent: () => {},
+        })
+
+        const menuBtn = root.findAll((el) => el.classList.contains('vf-mobile-menu-btn'))[0]!
+        const closeNavBtn = root.findAll((el) => el.classList.contains('vf-sidebar-close'))[0]!
+        const main = root.findAll((el) => el.id === 'vf-main-content')[0]!
+
+        // Open mobile nav -> focus moves to closeNavBtn
+        menuBtn.dispatchEvent(makeEvent('click'))
+        expect(getActiveElement()).toBe(closeNavBtn)
+
+        // Widen viewport to desktop -> auto-closes mobile nav without trapping focus on hidden close button
+        setMobileViewport(false)
+        expect(getActiveElement()).not.toBe(closeNavBtn)
+        expect(getActiveElement()).toBe(main)
+
+        dispose()
+      },
+      { initialMobileViewport: true },
+    )
   })
 })

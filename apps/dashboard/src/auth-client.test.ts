@@ -20,6 +20,7 @@ import {
   parseAuthUser,
   planDisplayLabel,
   resetAuthClientState,
+  sanitizeGitHubLogin,
   sanitizeNextPath,
   setCachedAuthUser,
   signupAccount,
@@ -488,5 +489,75 @@ describe('GitHub OAuth helpers, provider discovery, and user parsing', () => {
     expect(states).toEqual([{ hydrated: true, userId: null }])
 
     unsub()
+  })
+
+  it('sanitizeGitHubLogin enforces strict GitHub username rules and rejects invalid inputs', () => {
+    expect(sanitizeGitHubLogin('octocat')).toBe('octocat')
+    expect(sanitizeGitHubLogin('  @octo-cat-1  ')).toBe('octo-cat-1')
+    expect(sanitizeGitHubLogin('a')).toBe('a')
+    expect(sanitizeGitHubLogin('a'.repeat(39))).toBe('a'.repeat(39))
+
+    for (const invalid of [
+      '',
+      '   ',
+      '@',
+      '-leading',
+      'trailing-',
+      'double--hyphen',
+      'has space',
+      'owner/repo',
+      'ctrl\nchar',
+      '<img src=x onerror=alert(1)>',
+      'a'.repeat(40),
+      null,
+      123,
+    ]) {
+      expect(sanitizeGitHubLogin(invalid)).toBeUndefined()
+    }
+  })
+
+  it('sanitizes and bounds non-JSON AuthApiError bodies and ignores HTML error pages', async () => {
+    const htmlFetch: typeof fetch = async () =>
+      new Response('<!DOCTYPE html><html><head><title>502 Bad Gateway</title></head><body><h1>502</h1></body></html>', {
+        status: 502,
+        headers: { 'Content-Type': 'text/html' },
+      })
+
+    await expect(fetchAuthMe({ fetchImpl: htmlFetch })).rejects.toMatchObject({
+      name: 'AuthApiError',
+      status: 502,
+      message: 'Request failed with status 502.',
+    })
+
+    const hugePlainText = ` Gateway\r\n\t  error: ${'x'.repeat(500)}`
+    const plainFetch: typeof fetch = async () =>
+      new Response(hugePlainText, {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain' },
+      })
+
+    try {
+      await fetchAuthMe({ fetchImpl: plainFetch })
+      expect.unreachable('expected fetchAuthMe to reject')
+    } catch (err) {
+      expect(err).toBeInstanceOf(AuthApiError)
+      const apiErr = err as AuthApiError
+      expect(apiErr.status).toBe(503)
+      expect(apiErr.message.length).toBeLessThanOrEqual(240)
+      expect(apiErr.message).not.toMatch(/[\u0000-\u001F\u007F]/)
+      expect(apiErr.message.startsWith('Gateway error: ')).toBe(true)
+      expect(apiErr.message.endsWith('…')).toBe(true)
+    }
+  })
+
+  it('fetchAuthProviders rethrows AbortError instead of returning { github: false }', async () => {
+    const controller = new AbortController()
+    const abortErr = new DOMException('The operation was aborted.', 'AbortError')
+    const abortingFetch: typeof fetch = async (_url, init) => {
+      expect(init?.signal).toBe(controller.signal)
+      controller.abort()
+      throw abortErr
+    }
+    await expect(fetchAuthProviders(abortingFetch, controller.signal)).rejects.toBe(abortErr)
   })
 })

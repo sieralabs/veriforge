@@ -2056,7 +2056,10 @@ export function mountLandingPage(
 
   if (route.section) {
     const initialSection = route.section
-    queueMicrotask(() => scrollToSection(initialSection, false))
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return
+      scrollToSection(initialSection, false)
+    })
   }
 
   return () => {

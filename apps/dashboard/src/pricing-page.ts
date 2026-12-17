@@ -205,15 +205,20 @@ function el<K extends keyof HTMLElementTagNameMap>(
 function attachInternalLink(
   link: HTMLAnchorElement,
   href: string,
-  onNavigate?: (path: string) => void,
+  onNavigate: ((path: string) => void) | undefined,
+  signal: AbortSignal,
 ): void {
   link.href = href
   if (!onNavigate) return
-  link.addEventListener('click', (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-    event.preventDefault()
-    onNavigate(href)
-  })
+  link.addEventListener(
+    'click',
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate(href)
+    },
+    { signal },
+  )
 }
 
 export type MountPricingOptions = Readonly<{
@@ -309,13 +314,13 @@ export function mountPricingPage(
       primary.target = '_blank'
       primary.rel = 'noopener noreferrer'
     } else {
-      attachInternalLink(primary, tier.ctaHref, options.onNavigate)
+      attachInternalLink(primary, tier.ctaHref, options.onNavigate, signal)
     }
     actions.append(primary)
 
     if (tier.secondaryCtaLabel && tier.secondaryCtaHref) {
       const secondary = el('a', tier.secondaryCtaLabel, 'vf-landing-btn vf-landing-btn-secondary')
-      attachInternalLink(secondary, tier.secondaryCtaHref, options.onNavigate)
+      attachInternalLink(secondary, tier.secondaryCtaHref, options.onNavigate, signal)
       actions.append(secondary)
     }
 
@@ -409,9 +414,9 @@ export function mountPricingPage(
   )
   const ctaActions = el('div', undefined, 'vf-pricing-cta-actions')
   const startReview = el('a', 'Start a PR review', 'vf-landing-btn vf-landing-btn-primary')
-  attachInternalLink(startReview, '/review', options.onNavigate)
+  attachInternalLink(startReview, '/review', options.onNavigate, signal)
   const readDocs = el('a', 'Read documentation', 'vf-landing-btn vf-landing-btn-secondary')
-  attachInternalLink(readDocs, '/docs', options.onNavigate)
+  attachInternalLink(readDocs, '/docs', options.onNavigate, signal)
   ctaActions.append(startReview, readDocs)
   ctaBand.append(ctaCopy, ctaActions)
   ctaContainer.append(ctaBand)
