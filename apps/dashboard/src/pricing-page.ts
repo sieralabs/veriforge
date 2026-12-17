@@ -70,11 +70,11 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       `E2B Cloud Sandbox execution for Coding Agent turns (${PRICING_FACTS.sandboxTimeoutSeconds}s isolated runs)`,
       'Team Self-Learning Bug Bank (1703+ patterns) + custom defect adjudications',
       'Private repo protection: omits public review links & skips public comparators',
-      'Early Access: billing checkout UI is currently in mockup (/settings/billing)',
+      'Live usage meters, spend alerts & Personal API Keys (/settings/billing)',
     ],
     ctaLabel: 'Sign Up for Pro →',
     ctaHref: '/signup?plan=pro',
-    secondaryCtaLabel: 'Preview Billing UI',
+    secondaryCtaLabel: 'View usage & API keys →',
     secondaryCtaHref: '/settings/billing',
   },
   {
@@ -91,7 +91,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       'Bring Your Own Model Keys (BYOK) & private isolated Self-Learning Bug Bank',
       'Configurable rate limits, IP allowlists, and enforced tenant bearer auth',
       'Rust Security Gateway policies + full operator /v1/missed-findings access',
-      'Early access to planned Triage, Automations, Slack Bot & Analytics views',
+      'Live Triage, Automations, Slack Bot & Analytics included',
       'Zero vendor lock-in — run on your own compute and model provider',
     ],
     ctaLabel: 'Sign Up for Team →',
@@ -162,7 +162,7 @@ export const PRICING_FAQS: readonly PricingFaqItem[] = [
   {
     question: 'Is Veriforge really free? Is there a paid plan or billing today?',
     answer:
-      'Free ($0) covers public pull requests today. Pro ($15/seat/mo) and Team ($49/team/mo) reflect our managed LLM, E2B sandbox, and private repo stack; billing checkout is currently in Early Access mockup (/settings/billing), and you can start free or install the GitHub App today.',
+      'Free ($0) covers public pull requests today. Pro ($15/seat/mo) and Team ($49/team/mo) reflect our managed LLM, E2B sandbox, and private repo stack; live usage meters, spend alerts, and Personal API Keys are active in /settings/billing, and you can start free or install the GitHub App today.',
   },
   {
     question: 'Do I need to create an account or supply an API key?',
@@ -260,7 +260,7 @@ export function mountPricingPage(
     el('span', 'BILLING STATUS', 'vf-pricing-status-badge'),
     el(
       'p',
-      `Early Access pricing reflects our real compute stack (LLM inference, E2B Cloud Sandboxes, Rust Security Gateway, and private GitHub App reviews). Self-serve Stripe checkout is currently in mockup (/settings/billing) — Free & Early Access GitHub App are live today.`,
+      `Early Access pricing reflects our real compute stack (LLM inference, E2B Cloud Sandboxes, Rust Security Gateway, and private GitHub App reviews). Live usage meters, spend alerts, and Personal API Keys are active in /settings/billing — Free & Early Access GitHub App are live today.`,
     ),
   )
   heroInner.append(billingBanner)

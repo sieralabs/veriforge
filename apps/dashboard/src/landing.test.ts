@@ -1141,5 +1141,13 @@ describe('true zero-code SaaS product homepage', () => {
     expect(landingCss).toContain('.vf-landing-root [hidden]')
     expect(landingCss).toContain('.vf-landing-root .vf-landing-btn[hidden]')
     expect(landingCss).toContain('.vf-roadmap-tag.is-live')
+    expect(landingCss).toMatch(/\.vf-pricing-badge\s*\{[^}]*white-space:\s*nowrap;[^}]*flex-shrink:\s*0;/s)
+    expect(landingCss).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.vf-hero-secondary-sep\s*\{[^}]*display:\s*none;/)
+
+    const pricingCopy = JSON.stringify(LANDING_PRICING_TIERS)
+    expect(pricingCopy.toLowerCase()).not.toContain('mockup')
+    expect(pricingCopy).toContain('Live usage meters, spend alerts & Personal API Keys')
+    expect(pricingCopy).toContain('View usage & API keys →')
+    expect(pricingCopy).toContain('Live Triage, Automations, Slack Bot & Analytics included')
   })
 })
