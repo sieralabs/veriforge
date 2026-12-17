@@ -400,9 +400,8 @@
 }
 
 .vf-sidebar-user {
-  display: grid;
-  gap: 8px;
-  padding: 4px;
+  display: block;
+  padding: 2px;
   border-radius: var(--radius-sm);
   background: transparent;
   border: 0;
@@ -416,8 +415,8 @@
 }
 
 .vf-sidebar-avatar {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-full);
   background: rgba(52, 211, 153, 0.12);
   border: 1px solid rgba(52, 211, 153, 0.28);
@@ -426,7 +425,7 @@
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
   flex-shrink: 0;
   overflow: hidden;
@@ -442,7 +441,7 @@
 
 .vf-sidebar-user-meta {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
@@ -455,6 +454,14 @@
   min-width: 0;
 }
 
+.vf-sidebar-user-identity {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
 .vf-sidebar-user-name {
   font-size: 0.78rem;
   font-weight: 600;
@@ -464,34 +471,25 @@
   white-space: nowrap;
 }
 
+.vf-sidebar-plan-pill {
+  padding: 1px 5px;
+  font-family: var(--font-sans);
+  font-size: 0.64rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.vf-sidebar-plan-pill.is-free {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: var(--text-tertiary);
+}
+
 .vf-sidebar-user-email {
   font-size: 0.69rem;
-  color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.vf-sidebar-user-slug-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.vf-sidebar-user-slug {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  color: var(--accent-bright);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.vf-sidebar-user-github {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
   color: var(--text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -500,26 +498,40 @@
 
 .vf-sidebar-signout {
   appearance: none;
-  width: 100%;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border-radius: var(--radius-xs);
+  border: 0;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-family: var(--font-sans);
-  font-size: 0.74rem;
-  font-weight: 560;
+  font-size: 0.69rem;
+  font-weight: 500;
+  line-height: 1.3;
   cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
   transition:
     color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.vf-sidebar-signout .vf-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
 }
 
 .vf-sidebar-signout:hover:not(:disabled) {
   color: #fda4af;
-  background: rgba(242, 92, 102, 0.1);
-  border-color: rgba(242, 92, 102, 0.28);
+  background: rgba(242, 92, 102, 0.08);
+}
+
+.vf-sidebar-signout:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .vf-sidebar-signout:focus-visible,
@@ -690,83 +702,38 @@
   flex-shrink: 0;
 }
 
-.vf-topbar-status {
+.vf-topbar-cmdk {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 9px;
   border-radius: var(--radius-full);
   border: 1px solid var(--border-subtle);
   background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  text-decoration: none;
+  color: var(--text-tertiary);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  cursor: pointer;
   transition:
     border-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out);
 }
 
-.vf-topbar-status:hover {
+.vf-topbar-cmdk .vf-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.vf-topbar-cmdk:hover {
   border-color: var(--border-hover);
   background: var(--bg-interactive);
   color: var(--text-primary);
 }
 
-.vf-topbar-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: var(--text-tertiary);
-}
-
-.vf-topbar-status-dot.is-checking {
-  background: var(--status-warn);
-}
-
-.vf-topbar-status-dot.is-ok {
-  background: var(--status-ok);
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.5);
-}
-
-.vf-topbar-status-dot.is-error {
-  background: var(--status-danger);
-}
-
-@media (max-width: 640px) {
-  .vf-topbar-status {
-    display: none;
-  }
-}
-
-.vf-topbar-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  font-size: 0.77rem;
-  font-weight: 560;
-  text-decoration: none;
-  white-space: nowrap;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
-}
-
-.vf-topbar-cta:hover {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: var(--border-hover);
-}
-
-.vf-topbar-cta:focus-visible,
-.vf-topbar-status:focus-visible {
+.vf-topbar-cmdk:focus-visible {
   outline: 2px solid var(--accent-bright);
   outline-offset: 2px;
 }
@@ -1304,15 +1271,6 @@
     font-size: 0.82rem;
   }
 
-  .vf-topbar-cta {
-    height: 30px;
-    padding: 0 9px;
-    font-size: 0.72rem;
-    max-width: 140px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   .vf-subtabs-bar {
     padding: 0 12px;
   }
@@ -1351,8 +1309,8 @@
 .vf-sidebar-footer[hidden],
 .vf-sidebar-account-slot[hidden],
 .vf-sidebar-user[hidden],
-.vf-sidebar-user-slug-row[hidden],
-.vf-sidebar-user-github[hidden],
+.vf-sidebar-user-identity[hidden],
+.vf-sidebar-signout[hidden],
 .vf-avatar-img[hidden],
 .vf-sidebar-signin-link[hidden],
 .vf-sidebar-auth-loading[hidden],
@@ -1361,8 +1319,7 @@
 .vf-topbar-left[hidden],
 .vf-topbar-title-group[hidden],
 .vf-topbar-right[hidden],
-.vf-topbar-status[hidden],
-.vf-topbar-cta[hidden],
+.vf-topbar-cmdk[hidden],
 .vf-subtabs-bar[hidden],
 .vf-subtabs-list[hidden],
 .vf-subtab[hidden],

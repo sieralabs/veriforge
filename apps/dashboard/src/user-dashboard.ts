@@ -9,7 +9,6 @@ import {
   normalizePlan,
   planDisplayLabel,
   sanitizeAvatarUrl,
-  sanitizeGitHubLogin,
   userInitials,
   type AuthPlan,
   type UserDashboardPayload,
@@ -613,7 +612,7 @@ export function mountUserDashboardPage(
     const head = el('div', undefined, 'vf-ud-panel-head')
     const copyWrap = el('div')
     copyWrap.append(
-      el('h2', 'Loading your isolated dashboard…'),
+      el('h2', 'Loading your workspace…'),
       el('p', 'Fetching your connected repositories and recent reviews.'),
     )
     head.append(copyWrap)
@@ -813,8 +812,6 @@ export function mountUserDashboardPage(
       return launcherForm
     }
 
-    const safeGithubLogin = sanitizeGitHubLogin(safeUser?.github_login)
-
     // Connected Repositories Panel (shared across First-Run & Active states)
     const reposPanel = el('section', undefined, 'vf-ud-panel')
     reposPanel.dataset.section = 'repos'
@@ -882,7 +879,7 @@ export function mountUserDashboardPage(
     const addRepoBtn = el(
       'button',
       busyRepo ? 'Adding…' : 'Add Repo',
-      'vf-ud-btn vf-ud-btn-primary',
+      'vf-ud-btn vf-ud-btn-secondary',
     ) as HTMLButtonElement
     addRepoBtn.type = 'submit'
     addRepoBtn.dataset.focusKey = 'repo-add-btn'
@@ -968,12 +965,17 @@ export function mountUserDashboardPage(
       )
     }
 
-    // Subtle bottom footer link to Settings
+    // Calm integrated bottom hairline footer row to Settings
     const footer = el('footer', undefined, 'vf-ud-footer')
     footer.dataset.section = 'settings-footer'
+    const footerCopy = el(
+      'span',
+      'Review rules, notifications & workspace preferences',
+      'vf-ud-footer-copy',
+    )
     const settingsLink = el(
       'a',
-      'Configure review rules, notifications & preferences in Settings →',
+      'Manage in Settings →',
       'vf-ud-footer-link',
     ) as HTMLAnchorElement
     settingsLink.href = '/settings'
@@ -998,13 +1000,13 @@ export function mountUserDashboardPage(
       },
       { signal: rSignal },
     )
-    footer.append(settingsLink)
+    footer.append(footerCopy, settingsLink)
 
     const sections = el('div', undefined, 'vf-ud-sections')
     sections.dataset.layout = 'single-column'
 
     if (isFirstRun) {
-      // First-Run Focused Welcome Hero (zero 0/0/0 KPI noise, zero duplicate checklists)
+      // First-Run Focused Welcome Hero (zero 0/0/0 KPI noise, zero debug identity pills, single primary CTA)
       const welcomeHero = el('header', undefined, 'vf-ud-welcome-hero')
       welcomeHero.dataset.section = 'welcome-hero'
       welcomeHero.dataset.focusSection = 'launcher'
@@ -1014,11 +1016,6 @@ export function mountUserDashboardPage(
       const planPill = el('span', planDisplayLabel(safePlan), `vf-plan-pill is-${safePlan}`)
       welcomeTitleRow.append(buildAvatar(), el('h1', `Welcome, ${displayName}`), planPill)
 
-      const welcomeMeta = el('div', undefined, 'vf-ud-meta-row')
-      welcomeMeta.append(el('span', workspaceSlug, 'vf-ud-slug-badge'))
-      if (safeGithubLogin) {
-        welcomeMeta.append(el('span', `@${safeGithubLogin}`, 'vf-ud-github-badge'))
-      }
       welcomeIdentity.append(
         welcomeTitleRow,
         el(
@@ -1026,23 +1023,10 @@ export function mountUserDashboardPage(
           'Connect a GitHub repository or paste a pull request URL to run your first citation-verified review.',
           'vf-ud-welcome-subtitle',
         ),
-        welcomeMeta,
       )
 
       const welcomeActions = el('div', undefined, 'vf-ud-welcome-actions')
-      const heroImportBtn = el(
-        'button',
-        pickerOpen ? 'Hide GitHub Picker' : 'Import from GitHub',
-        pickerOpen ? 'vf-ud-btn is-active' : 'vf-ud-btn vf-ud-btn-github',
-      ) as HTMLButtonElement
-      heroImportBtn.type = 'button'
-      heroImportBtn.dataset.focusKey = 'welcome-github-picker-toggle'
-      heroImportBtn.dataset.welcomeGithubPicker = 'true'
-      heroImportBtn.setAttribute('aria-expanded', pickerOpen ? 'true' : 'false')
-      heroImportBtn.setAttribute('aria-controls', 'vf-ud-github-picker')
-      heroImportBtn.addEventListener('click', toggleGitHubPicker, { signal: rSignal })
-
-      welcomeActions.append(buildLauncherForm(), heroImportBtn)
+      welcomeActions.append(buildLauncherForm())
       welcomeHero.append(welcomeIdentity, welcomeActions)
 
       if (launcherFeedback) {
@@ -1063,19 +1047,7 @@ export function mountUserDashboardPage(
       titleRow.append(buildAvatar(), h1, planPill)
 
       const metaRow = el('div', undefined, 'vf-ud-meta-row')
-      metaRow.append(el('span', workspaceSlug, 'vf-ud-slug-badge'))
-      if (safeGithubLogin) {
-        metaRow.append(el('span', `@${safeGithubLogin}`, 'vf-ud-github-badge'))
-      }
-      const emailText = el('span', rawEmail || 'Personal account')
-      const tenantBadge = el('span', undefined, 'vf-auth-isolation-pill')
-      const tenantDot = el('span', undefined, 'vf-auth-isolation-dot')
-      tenantDot.setAttribute('aria-hidden', 'true')
-      tenantBadge.append(
-        tenantDot,
-        document.createTextNode('Isolated tenant · Only you can see this dashboard'),
-      )
-      metaRow.append(emailText, tenantBadge)
+      metaRow.append(el('span', rawEmail || 'Personal workspace'))
       identity.append(titleRow, metaRow)
       header.append(identity)
 
@@ -1105,7 +1077,7 @@ export function mountUserDashboardPage(
         {
           label: 'Current Plan',
           value: planDisplayLabel(safePlan),
-          hint: 'Isolated personal tenant',
+          hint: 'Active workspace plan',
           tone: 'is-emerald',
         },
       ] as const
@@ -1146,7 +1118,7 @@ export function mountUserDashboardPage(
       const reviewsHeadText = el('div')
       reviewsHeadText.append(
         el('h2', 'Recent Reviews'),
-        el('p', 'Reviews run while signed in are stored privately inside your tenant.'),
+        el('p', 'Your recent pull request reviews and verified findings.'),
       )
       reviewsHead.append(reviewsHeadText)
       reviewsPanel.append(reviewsHead)
@@ -1472,7 +1444,7 @@ export function mountUserDashboardPage(
         const connectBtn = el(
           'button',
           isConnecting ? 'Connecting…' : '+ Connect',
-          'vf-ud-btn vf-ud-btn-primary vf-ud-picker-connect-btn',
+          'vf-ud-btn vf-ud-btn-github vf-ud-picker-connect-btn',
         ) as HTMLButtonElement
         connectBtn.type = 'button'
         connectBtn.disabled = isConnecting
@@ -1570,7 +1542,7 @@ export function mountUserDashboardPage(
     const loadBtn = el(
       'button',
       pickerLoading ? 'Loading…' : 'Load repos',
-      'vf-ud-btn vf-ud-btn-primary',
+      'vf-ud-btn vf-ud-btn-secondary',
     ) as HTMLButtonElement
     loadBtn.type = 'submit'
     loadBtn.disabled = pickerLoading

@@ -13,7 +13,8 @@
 }
 
 .vf-settings-account-section,
-.vf-settings-rows {
+.vf-settings-rows,
+.vf-settings-danger-section {
   display: grid;
   gap: 0;
 }
@@ -127,6 +128,14 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.vf-settings-page .vf-settings-status-pill {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 2px 9px;
 }
 
 /* Clean Settings Forms */
@@ -363,11 +372,16 @@
   color: #fda4af;
 }
 
-/* Danger Zone Row — Flat Hairline with Subtle Red Left Accent */
+/* Danger Zone Row — Calm Flat Hairline Section (red accent on Delete button only) */
+.vf-settings-integrations-row {
+  border-bottom: 0;
+}
+
 .vf-settings-danger-card {
-  border-bottom: 1px solid var(--status-danger-border);
-  padding-left: 14px;
-  border-left: 2px solid rgba(242, 92, 102, 0.52);
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 0;
+  padding-left: 0;
   background: transparent;
 }
 
@@ -379,12 +393,12 @@
   min-height: 35px;
   padding: 0 15px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(242, 92, 102, 0.45);
-  background: rgba(242, 92, 102, 0.14);
-  color: #fecdd3;
+  border: 1px solid rgba(242, 92, 102, 0.36);
+  background: rgba(242, 92, 102, 0.08);
+  color: #fda4af;
   font-family: var(--font-sans);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 580;
   cursor: pointer;
   transition:
     background-color var(--dur-fast) var(--ease-out),
@@ -393,8 +407,8 @@
 }
 
 .vf-settings-danger-btn:hover:not(:disabled) {
-  border-color: rgba(242, 92, 102, 0.75);
-  background: rgba(242, 92, 102, 0.24);
+  border-color: rgba(242, 92, 102, 0.65);
+  background: rgba(242, 92, 102, 0.16);
 }
 
 .vf-settings-danger-btn:focus-visible {
@@ -431,14 +445,6 @@
   display: inline-flex;
   align-items: center;
   text-decoration: none;
-}
-
-.vf-settings-list {
-  margin: 0;
-  padding-left: 16px;
-  color: var(--text-secondary);
-  font-size: 0.83rem;
-  line-height: 1.65;
 }
 
 /* Flat Hairline Command List (zero nested box cards) */
@@ -493,42 +499,10 @@
   white-space: pre;
 }
 
-/* Capabilities Matrix Section */
-.vf-settings-capabilities {
-  padding: 26px 0 8px;
-  display: grid;
-  gap: 14px;
-}
-
-.vf-settings-capabilities-head {
-  display: grid;
-  gap: 4px;
-}
-
-.vf-settings-capabilities-head h2 {
-  margin: 0;
-  font-size: 0.96rem;
-  font-weight: 600;
-  letter-spacing: -0.018em;
-  color: var(--text-primary);
-}
-
-.vf-settings-capabilities-head p {
-  margin: 0;
-  font-size: 0.82rem;
-}
-
-.vf-settings-page .table-scroll {
-  margin-top: 2px;
-}
-
-.vf-settings-page td {
-  vertical-align: top;
-}
-
 /* Ensure HTML [hidden] always wins over author display rules */
 .vf-settings-page [hidden],
 .vf-settings-account-section[hidden],
+.vf-settings-danger-section[hidden],
 .vf-settings-card[hidden],
 .vf-settings-row[hidden],
 .vf-settings-field[hidden],
