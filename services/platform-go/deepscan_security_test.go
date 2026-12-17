@@ -13,10 +13,11 @@ import (
 
 func TestOpenReviewStatusDeniesAnonymousReadsOfPrivateJobs(t *testing.T) {
 	orch := NewOrchestrator(RetryPolicy{})
-	recorder, err := newOpenReviewRecorder(t.TempDir(), nil)
+	recorder, err := newOpenReviewRecorder(recordingsTempDir(t), nil)
 	if err != nil {
 		t.Fatalf("newOpenReviewRecorder: %v", err)
 	}
+	t.Cleanup(recorder.close)
 	svc := &openReviewService{
 		orchestrator: orch,
 		recorder:     recorder,
