@@ -227,6 +227,11 @@ export function mountSettingsPage(
       : currentUser
         ? getCachedHasPassword()
         : undefined
+  let hydratingPasswordStatus =
+    options.initialHasPassword === undefined &&
+    currentUser !== null &&
+    hasPassword === undefined &&
+    Boolean(fetchFn)
   let passwordSubmitting = false
   let exportingData = false
   let deletingAccount = false
@@ -435,20 +440,22 @@ export function mountSettingsPage(
       node.removeAttribute('aria-live')
       return
     }
-    node.hidden = false
-    node.textContent = message
+    node.setAttribute('role', tone === 'error' ? 'alert' : 'status')
+    node.setAttribute('aria-live', tone === 'error' ? 'assertive' : 'polite')
     node.className =
       tone === 'ok'
         ? 'vf-settings-banner vf-settings-banner-ok'
         : 'vf-settings-banner vf-settings-banner-error'
-    node.setAttribute('role', tone === 'error' ? 'alert' : 'status')
-    node.setAttribute('aria-live', tone === 'error' ? 'assertive' : 'polite')
+    node.hidden = false
+    node.textContent = message
   }
 
-  function effectiveHasPassword(): boolean {
+  function effectiveHasPassword(): boolean | undefined {
     if (typeof hasPassword === 'boolean') return hasPassword
+    if (hydratingPasswordStatus) return undefined
     if (currentUser?.auth_provider === 'github') return false
-    return true
+    if (currentUser?.auth_provider === 'password') return true
+    return undefined
   }
 
   function syncDeleteButtonState(): void {
@@ -484,39 +491,44 @@ export function mountSettingsPage(
       providerBadge.className = 'badge severity-info vf-settings-provider-badge'
     }
 
-    if (hasPassword === true) {
+    if (pwConfigured === true) {
       passwordStatusBadge.textContent = 'Password configured'
       passwordStatusBadge.className = 'badge status-completed vf-settings-password-badge'
-    } else if (hasPassword === false) {
+    } else if (pwConfigured === false) {
       passwordStatusBadge.textContent = 'GitHub-only (no password set)'
       passwordStatusBadge.className = 'badge status-running vf-settings-password-badge'
-    } else if (currentUser.auth_provider === 'github') {
+    } else {
       passwordStatusBadge.textContent = 'Checking password status…'
       passwordStatusBadge.className = 'badge status-queued vf-settings-password-badge'
-    } else {
-      passwordStatusBadge.textContent = 'Password configured'
-      passwordStatusBadge.className = 'badge status-completed vf-settings-password-badge'
     }
 
-    currentPwField.hidden = !pwConfigured
-    currentPwInput.required = pwConfigured
-    currentPwInput.disabled = passwordSubmitting
-    newPwInput.disabled = passwordSubmitting
-    confirmPwInput.disabled = passwordSubmitting
-    passwordSubmitBtn.disabled = passwordSubmitting
+    const pwStatusPending = pwConfigured === undefined
+    const requiresCurrentPw = pwConfigured === true
+    currentPwField.hidden = !requiresCurrentPw
+    currentPwInput.required = requiresCurrentPw
+    currentPwInput.disabled = passwordSubmitting || pwStatusPending
+    newPwInput.disabled = passwordSubmitting || pwStatusPending
+    confirmPwInput.disabled = passwordSubmitting || pwStatusPending
+    passwordSubmitBtn.disabled = passwordSubmitting || pwStatusPending
 
-    if (pwConfigured) {
+    if (pwConfigured === true) {
       passwordModeBadge.textContent = 'Password Configured'
       passwordModeBadge.className = 'badge status-completed'
       passwordSubtitle.textContent =
         'Change your password at any time. Updating your password signs out all other active sessions.'
       passwordSubmitBtn.textContent = passwordSubmitting ? 'Updating password…' : 'Update Password'
-    } else {
+    } else if (pwConfigured === false) {
       passwordModeBadge.textContent = 'No Password Set'
       passwordModeBadge.className = 'badge status-running'
       passwordSubtitle.textContent =
         'Your account currently uses GitHub OAuth only. Set a password to also sign in with your email address.'
       passwordSubmitBtn.textContent = passwordSubmitting ? 'Setting password…' : 'Set Password'
+    } else {
+      passwordModeBadge.textContent = 'Checking…'
+      passwordModeBadge.className = 'badge status-queued'
+      passwordSubtitle.textContent =
+        'Checking whether a password is already configured for this account…'
+      passwordSubmitBtn.textContent = 'Checking account status…'
     }
 
     exportBtn.disabled = exportingData
@@ -536,7 +548,12 @@ export function mountSettingsPage(
       if (passwordSubmitting || !currentUser) return
       setBanner(passwordFeedback, 'none')
 
-      const requiresCurrent = effectiveHasPassword()
+      const pwState = effectiveHasPassword()
+      if (pwState === undefined) {
+        setBanner(passwordFeedback, 'error', 'Still checking your account password status. Please wait a moment.')
+        return
+      }
+      const requiresCurrent = pwState
       if (requiresCurrent && !currentPwInput.value) {
         setBanner(passwordFeedback, 'error', 'Enter your current password.')
         return
@@ -823,25 +840,23 @@ export function mountSettingsPage(
     syncAccountUi()
   })
 
-  if (
-    options.initialHasPassword === undefined &&
-    currentUser &&
-    hasPassword === undefined &&
-    fetchFn
-  ) {
+  if (hydratingPasswordStatus && fetchFn) {
     void fetchAuthMe({ fetchImpl: fetchFn, signal })
       .then((session) => {
         if (signal.aborted) return
+        hydratingPasswordStatus = false
         if (session.authenticated && session.user) {
           currentUser = session.user
           if (typeof session.has_password === 'boolean') {
             hasPassword = session.has_password
           }
-          syncAccountUi()
         }
+        syncAccountUi()
       })
       .catch(() => {
-        // Keep current cached state if session metadata refresh fails.
+        if (signal.aborted) return
+        hydratingPasswordStatus = false
+        syncAccountUi()
       })
   }
 

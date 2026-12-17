@@ -172,7 +172,7 @@
     var(--bg-surface);
 }
 
-.vf-settings-danger-btn {
+.vf-settings-danger-btn:not([hidden]) {
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -225,7 +225,7 @@
   padding-top: 6px;
 }
 
-.vf-settings-link-btn {
+.vf-settings-link-btn:not([hidden]) {
   display: inline-flex;
   align-items: center;
   text-decoration: none;

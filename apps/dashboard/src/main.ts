@@ -326,6 +326,21 @@ function mountCurrentRoute(): void {
 
   if (route.page === 'forgot-password' || route.page === 'reset-password') {
     const recoveryPage = route.page
+    let scrubbedResetToken: string | undefined
+    if (recoveryPage === 'reset-password' && window.location.search) {
+      const resetParams = new URLSearchParams(window.location.search)
+      if (resetParams.has('token')) {
+        scrubbedResetToken = (resetParams.get('token') ?? '').trim()
+        resetParams.delete('token')
+        const remaining = resetParams.toString()
+        const cleanedUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`
+        try {
+          window.history.replaceState(null, '', cleanedUrl)
+        } catch {
+          // Ignore SecurityError in restricted history environments.
+        }
+      }
+    }
     void routeLoader.loadInto(token, {
       container: root,
       label: recoveryPage === 'forgot-password' ? 'Reset Password' : 'Choose New Password',
@@ -334,7 +349,10 @@ function mountCurrentRoute(): void {
         import('./auth-page').then((mod) => () =>
           recoveryPage === 'forgot-password'
             ? mod.mountForgotPasswordPage(root, { onNavigate: navigateTo })
-            : mod.mountResetPasswordPage(root, { onNavigate: navigateTo }),
+            : mod.mountResetPasswordPage(root, {
+                initialToken: scrubbedResetToken,
+                onNavigate: navigateTo,
+              }),
         ),
       onMounted: scrollToCurrentHash,
     })

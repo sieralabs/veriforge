@@ -619,6 +619,7 @@ export function mountAuthGate(
 
 export type MountPasswordRecoveryOptions = Readonly<{
   search?: string
+  initialToken?: string
   onNavigate?: (path: string) => void
   fetchImpl?: typeof fetch
   probeHealth?: boolean
@@ -865,7 +866,7 @@ export function mountResetPasswordPage(
         ? window.location.search
         : ''
   const initialParams = new URLSearchParams(rawSearch)
-  let memoryToken = (initialParams.get('token') ?? '').trim()
+  let memoryToken = (options.initialToken ?? initialParams.get('token') ?? '').trim()
 
   // Strip ?token= from the address bar immediately so reset tokens never linger in history/Referer.
   scrubResetTokenFromBrowserUrl()
@@ -899,9 +900,9 @@ export function mountResetPasswordPage(
   const tokenInput = el('input', undefined, 'vf-auth-input') as HTMLInputElement
   tokenInput.id = 'vf-reset-token'
   tokenInput.name = 'token'
-  tokenInput.type = 'text'
+  tokenInput.type = 'password'
   tokenInput.placeholder = 'Paste the reset token from your email'
-  tokenInput.autocomplete = 'off'
+  tokenInput.autocomplete = 'one-time-code'
   tokenInput.required = !memoryToken
   tokenField.append(tokenLabel, tokenInput)
   tokenField.hidden = Boolean(memoryToken)
