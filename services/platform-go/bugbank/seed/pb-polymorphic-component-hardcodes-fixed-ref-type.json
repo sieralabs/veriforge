@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-polymorphic-component-hardcodes-fixed-ref-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "polymorphic-component-hardcodes-fixed-ref-type",
+  "trigger": "Polymorphic component fixes forwardRef to HTMLDivElement even though as changes the",
+  "guard_missing": "Infer the forwarded ref type from the as prop, defaulting to",
+  "example": "forwardRef<HTMLDivElement, Props> rejects Ref<HTMLElement> when as=\"section\" and accepts incompatible div refs.",
+  "trap": "When the component does not accept an as prop and always renders",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "primer/react",
+    "pr_number": 9141,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/primer/react/pull/9141#discussion_r4932160463 at packages/react/src/experimental/UnderlinePanels/UnderlinePanels.tsx:139. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/primer/react/pull/9139#discussion_r4932168023 at packages/react/src/PageLayout/PageLayout.tsx:531. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/primer/react/pull/9139#discussion_r4932167915 at packages/react/src/PageHeader/PageHeader.tsx:510.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

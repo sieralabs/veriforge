@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-in-place-op-on-expanded-view",
+  "bank": "production",
+  "language": "Python",
+  "class": "in-place-op-on-expanded-view",
+  "trigger": "Performing an in-place tensor operation on an expanded view with aliased memory",
+  "guard_missing": "Clone or materialize the expanded tensor before applying an in-place operation",
+  "example": "Using &= on an expand()ed mask tensor raises RuntimeError when batch size exceeds one",
+  "trap": "The tensor is cloned, contiguous, or has size 1 along all expanded dimensions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/transformers",
+    "pr_number": 52013,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by IlyasMoutawwakil (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/transformers/pull/52013#discussion_r4949993590 at src/transformers/masking_utils.py:684.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

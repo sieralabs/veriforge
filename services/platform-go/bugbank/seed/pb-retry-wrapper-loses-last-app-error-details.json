@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-retry-wrapper-loses-last-app-error-details",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-wrapper-loses-last-app-error-details",
+  "trigger": "Resiliency wrapper returns circuit-breaker or timeout error after earlier attempts failed",
+  "guard_missing": "Record last application error details inside the retry callback",
+  "example": "Retries fail with app errors, then the breaker opens and dead-lettering reads empty details from",
+  "trap": "No prior attempt reached the application or returned error details.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/dapr",
+    "pr_number": 11003,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JoshVanL (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/dapr/pull/11003#discussion_r4952567249 at pkg/runtime/subscription/subscription.go:437.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

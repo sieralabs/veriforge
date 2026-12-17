@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-private-symbol-brand-fails-across-dual-packages",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "private-symbol-brand-fails-across-dual-packages",
+  "trigger": "Helper and caller load separate ESM/CJS module copies and pass a Symbol-branded object",
+  "guard_missing": "Using Symbol.for or a public plain representation instead of a module-private Symbol",
+  "example": "Module A brands a wrapper with Symbol(); Module B CJS copy misses it and falls",
+  "trap": "Both caller and callee are guaranteed to share a single module instance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openai/openai-node",
+    "pr_number": 3233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jbeckwith-oai (Apache-2.0); verbatim comment not stored. Source: https://github.com/openai/openai-node/pull/3233#discussion_r4803588664 at src/lib/beta/agents/turn-usage.ts:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

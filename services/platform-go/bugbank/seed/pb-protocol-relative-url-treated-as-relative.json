@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-protocol-relative-url-treated-as-relative",
+  "bank": "production",
+  "language": "Go",
+  "class": "protocol-relative-url-treated-as-relative",
+  "trigger": "Code checks for \"://\" to detect absolute URLs, treating protocol-relative URLs as relative paths.",
+  "guard_missing": "Also check for \"//\" prefix before prepending base URL to a URL.",
+  "example": "if !strings.Contains(u, \"://\") { u = base + u } corrupts \"//cdn.example.com/a.js\".",
+  "trap": "Not a bug if input URLs are guaranteed to be path-only or always include scheme.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gohugoio/hugo",
+    "pr_number": 15175,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gohugoio/hugo/pull/15175#discussion_r3741048788 at resources/resource_transformers/js/build.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-repeated-param-name-collides-in-capture-map",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "repeated-param-name-collides-in-capture-map",
+  "trigger": "A route path repeats the same parameter name with different regexes or values",
+  "guard_missing": "Track or look up matched spans per parameter occurrence rather than by parameter name",
+  "example": "Prefix length loop looks up :id in a name-keyed capture map, miscounting the second",
+  "trap": "When parameter names are unique per route or captures are indexed by occurrence",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "honojs/hono",
+    "pr_number": 5553,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeonjw85 (MIT); verbatim comment not stored. Source: https://github.com/honojs/hono/pull/5553#discussion_r4282716925 at src/middleware/mount/index.ts:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

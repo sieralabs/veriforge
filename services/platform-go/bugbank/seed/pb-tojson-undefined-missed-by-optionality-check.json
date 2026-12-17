@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-tojson-undefined-missed-by-optionality-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "tojson-undefined-missed-by-optionality-check",
+  "trigger": "A class defines toJSON() returning T | undefined and is used as",
+  "guard_missing": "Optionality check inspects the class type instead of its resolved toJSON() return type",
+  "example": "Schema marks { v: MaybeUndefined } as required even though JSON.stringify omits v",
+  "trap": "toJSON() never returns undefined, or the target format preserves explicit null/undefined values",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc/trpc",
+    "pr_number": 8269,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Nick-Lucas (MIT); verbatim comment not stored. Source: https://github.com/trpc/trpc/pull/8269#discussion_r4818076248 at packages/openapi/src/generate.ts:902.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

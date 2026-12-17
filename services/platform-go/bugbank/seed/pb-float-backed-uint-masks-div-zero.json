@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-float-backed-uint-masks-div-zero",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "float-backed-uint-masks-div-zero",
+  "trigger": "Unsigned integer column stored in float vector undergoes floor division or modulo by zero",
+  "guard_missing": "Explicit zero-divisor validity check for float-backed unsigned integer kernels",
+  "example": "Dividing a Uint32 column stored in f64 by zero yields Infinity/NaN coerced to 0 instead of null.",
+  "trap": "When division by zero is documented to return 0 or IEEE-754 Infinity/NaN",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Effect-TS/effect",
+    "pr_number": 10641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by effect-bot (MIT); verbatim comment not stored. Source: https://github.com/Effect-TS/effect/pull/10641#discussion_r4574989695 at packages/effect/src/dataframe/internal/kernels.ts:391.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

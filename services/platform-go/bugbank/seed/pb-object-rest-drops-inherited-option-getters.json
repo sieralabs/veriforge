@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-object-rest-drops-inherited-option-getters",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "object-rest-drops-inherited-option-getters",
+  "trigger": "Object rest destructuring ({ flag, ...rest }) is used on an options object that",
+  "guard_missing": "Read supported properties explicitly or preserve the prototype and getters instead of using object",
+  "example": "{ async, ...options } drops get jsx() { return true; } on an options",
+  "trap": "When the options parameter is guaranteed to be a plain object literal with only own",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rollup/rollup",
+    "pr_number": 6722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/rollup/rollup/pull/6722#discussion_r4830141661 at src/utils/PluginContext.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

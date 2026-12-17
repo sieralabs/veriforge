@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-textcontent-drops-contenteditable-line-breaks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "textcontent-drops-contenteditable-line-breaks",
+  "trigger": "Using DOM textContent to count characters in a contenteditable editor",
+  "guard_missing": "Use serialized editor value or adapter-supplied length instead of textContent",
+  "example": "Counting textContent on a contenteditable div drops <br> line breaks, undercounting a\nb as 2.",
+  "trap": "The input is a plain textarea or single-line input without line breaks",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "primer/react",
+    "pr_number": 9106,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/primer/react/pull/9106#discussion_r4954874224 at packages/react/src/experimental/TextInput/textInputUtils.ts:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

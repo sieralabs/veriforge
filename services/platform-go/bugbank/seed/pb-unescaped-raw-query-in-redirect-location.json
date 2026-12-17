@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-raw-query-in-redirect-location",
+  "bank": "production",
+  "language": "Go",
+  "class": "unescaped-raw-query-in-redirect-location",
+  "trigger": "Request has a query string containing characters invalid in a URI reference",
+  "guard_missing": "Percent-encode the raw query string before appending it to the redirect Location",
+  "example": "Redirect handler appends raw request query bytes directly to Location without URI percent-encoding",
+  "trap": "When the query string was already percent-encoded or validated as a valid URI",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gofiber/fiber",
+    "pr_number": 5059,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gaby (MIT); verbatim comment not stored. Source: https://github.com/gofiber/fiber/pull/5059#discussion_r4957122007 at middleware/expvar/expvar.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

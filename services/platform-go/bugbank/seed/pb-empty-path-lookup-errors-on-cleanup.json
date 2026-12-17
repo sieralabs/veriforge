@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-empty-path-lookup-errors-on-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-path-lookup-errors-on-cleanup",
+  "trigger": "Deferred cleanup calls a direct path lookup with an uninitialized empty string path",
+  "guard_missing": "Early return when the target path is empty before calling the lookup function",
+  "example": "defer cleanup(); ... MountOf(d.root) returns ENOENT when d.root is \"\" after early init failure",
+  "trap": "Not a bug if the lookup function explicitly treats an empty path as a no-op",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "moby/moby",
+    "pr_number": 54416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/moby/moby/pull/54416#discussion_r4870699377 at daemon/daemon_linux.go:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

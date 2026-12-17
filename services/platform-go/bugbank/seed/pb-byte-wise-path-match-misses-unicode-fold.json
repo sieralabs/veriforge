@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-byte-wise-path-match-misses-unicode-fold",
+  "bank": "production",
+  "language": "Go",
+  "class": "byte-wise-path-match-misses-unicode-fold",
+  "trigger": "Escaped-path matcher walks bytes instead of runes when folding case",
+  "guard_missing": "Use rune-aware Unicode case folding when matching percent-encoded paths",
+  "example": "/%C5%BFecret%2Fpanel (long-s) bypasses /secret%2fpanel matcher because byte-wise folding misses multi-byte runes.",
+  "trap": "When path matching is strictly ASCII or case-sensitive",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caddyserver/caddy",
+    "pr_number": 8296,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by steadytao (Apache-2.0); verbatim comment not stored. Source: https://github.com/caddyserver/caddy/pull/8296#discussion_r4410704414 at modules/caddyhttp/matchers.go:658.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

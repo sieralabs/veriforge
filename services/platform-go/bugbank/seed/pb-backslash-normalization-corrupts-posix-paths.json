@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-backslash-normalization-corrupts-posix-paths",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "backslash-normalization-corrupts-posix-paths",
+  "trigger": "Replacing backslashes with forward slashes unconditionally on all platforms before",
+  "guard_missing": "Platform check restricting backslash-to-slash normalization to Windows or keeping native",
+  "example": "file = nativePath.replace(/\\\\/g, \"/\"); fs.readFileSync(file) fails on POSIX filenames with backslashes",
+  "trap": "Not a bug when the normalized string is only used for",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/fluentui",
+    "pr_number": 37470,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/fluentui/pull/37470#discussion_r4952059002 at scripts/tasks/src/lint-imports.ts:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

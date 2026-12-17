@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-null-exclusion-skips-empty-value-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-exclusion-skips-empty-value-check",
+  "trigger": "Validation skips checking header value when only explicit-null set is checked",
+  "guard_missing": "Verify header value is present and non-empty, not just absent from nulls",
+  "example": "Replacing (key && values.get(h)) with ((key || setter) && !nulls.has(h)) lets empty strings pass.",
+  "trap": "Not a bug if empty-string values are intentionally valid for that field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anthropics/anthropic-sdk-typescript",
+    "pr_number": 957,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/anthropics/anthropic-sdk-typescript/pull/957#discussion_r2975196974 at src/client.ts:461.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

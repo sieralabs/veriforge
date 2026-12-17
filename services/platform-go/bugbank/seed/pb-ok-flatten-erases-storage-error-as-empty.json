@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-ok-flatten-erases-storage-error-as-empty",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ok-flatten-erases-storage-error-as-empty",
+  "trigger": "fallible read collapsed with .ok().flatten() into an absent-value result",
+  "guard_missing": "no error-returning retriever type so callers can propagate storage failures",
+  "example": "failed cold read silently scores a point with the default instead of surfacing the storage error",
+  "trap": "when a read failure is genuinely indistinguishable from absence and harmless",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qdrant/qdrant",
+    "pr_number": 11952,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timvisee (Apache-2.0); verbatim comment not stored. Source: https://github.com/qdrant/qdrant/pull/11952#discussion_r4944495404 at lib/segment/src/index/field_index/numeric_index/value_indexer.rs:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

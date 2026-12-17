@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-early-pending-return-skips-waker-registration",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-pending-return-skips-waker-registration",
+  "trigger": "A manual Future::poll returns Poll::Pending early before polling cancellation or close channels",
+  "guard_missing": "Poll all remaining wake sources or break to outer loop instead of",
+  "example": "Returning Poll::Pending when capacity is unavailable skips polling the close channel, hanging",
+  "trap": "Single-future pollers with no other wake sources or channels to monitor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hyperium/hyper",
+    "pr_number": 4050,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by seanmonstar (MIT); verbatim comment not stored. Source: https://github.com/hyperium/hyper/pull/4050#discussion_r3066832048 at src/proto/h2/upgrade.rs:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

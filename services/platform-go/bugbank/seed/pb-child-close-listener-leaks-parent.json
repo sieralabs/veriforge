@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-child-close-listener-leaks-parent",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "child-close-listener-leaks-parent",
+  "trigger": "Parent resource closes while child resource is still open and never emits close",
+  "guard_missing": "Dispose child event listeners when the owning parent resource closes",
+  "example": "Registering cleanup only on WebSocket.Close leaks listeners and retains the Page when Page.Close",
+  "trap": "Parent close explicitly closes all open child resources, guaranteeing child close events fire",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/playwright",
+    "pr_number": 44638,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yury-s (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/playwright/pull/44638#discussion_r4861217742 at packages/playwright-core/src/server/har/harTracer.ts:547.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

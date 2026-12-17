@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-empty-response-returns-nil-without-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-response-returns-nil-without-error",
+  "trigger": "API response containing empty array or null falls through to (nil, nil)",
+  "guard_missing": "Return an explicit error when expected response payload is missing",
+  "example": "Parser returns (nil, nil) on [] response; caller dereferences result.Size and panics.",
+  "trap": "Caller explicitly checks for nil result before dereferencing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rclone/rclone",
+    "pr_number": 6938,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rclone/rclone/pull/6938#discussion_r4353654569 at backend/seafile/webapi.go:920.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

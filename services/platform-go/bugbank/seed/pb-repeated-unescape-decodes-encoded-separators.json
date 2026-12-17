@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-repeated-unescape-decodes-encoded-separators",
+  "bank": "production",
+  "language": "Go",
+  "class": "repeated-unescape-decodes-encoded-separators",
+  "trigger": "percent-decoding applied more than once to same value",
+  "guard_missing": "no single-pass decode or encoded-separator rejection",
+  "example": "double-encoded %252F decodes to slash across passes enabling traversal",
+  "trap": "when decoding is guaranteed to happen exactly once",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gin-gonic/gin",
+    "pr_number": 4447,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gin-gonic/gin/pull/4447#discussion_r3341839945 at tree.go:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

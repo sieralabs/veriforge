@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-multi-value-header-deleted-instead-of-stripped",
+  "bank": "production",
+  "language": "Go",
+  "class": "multi-value-header-deleted-instead-of-stripped",
+  "trigger": "Decompression middleware deletes entire Content-Encoding header instead of removing only",
+  "guard_missing": "Strip only the handled encoding token and preserve remaining Content-Encoding",
+  "example": "req.Header.Del(\"Content-Encoding\") drops other encodings when Content-Encoding has multiple values like",
+  "trap": "Not a bug if upstream guarantees only a single encoding",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "labstack/echo",
+    "pr_number": 3000,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aldas (MIT); verbatim comment not stored. Source: https://github.com/labstack/echo/pull/3000#discussion_r3391636047 at middleware/decompress.go:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

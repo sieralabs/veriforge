@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-minimum-dependency-not-raised-for-new-requirement",
+  "bank": "production",
+  "language": "Python",
+  "class": "minimum-dependency-not-raised-for-new-requirement",
+  "trigger": "new behavior depends on upstream support absent from allowed versions",
+  "guard_missing": "no raised lower bound on dependency version range",
+  "example": "package sets env flag only understood by newer engine; old allowed versions fail on every run",
+  "trap": "when feature degrades gracefully on older dependency versions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbt-labs/dbt-core",
+    "pr_number": 17527,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dbt-labs/dbt/pull/17527#discussion_r4925225674 at core/dbt/parser/v2.py:356.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

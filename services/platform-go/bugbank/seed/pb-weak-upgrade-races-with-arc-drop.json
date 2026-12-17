@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-weak-upgrade-races-with-arc-drop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "weak-upgrade-races-with-arc-drop",
+  "trigger": "Finalizer calls Weak::upgrade after last Arc strong count hits zero before Drop runs",
+  "guard_missing": "Keep lifecycle state alive independently and synchronize finalization with Drop under one lock",
+  "example": "if let Some(state) = weak.upgrade() { state.mark_freed(); } // skipped while Drop awaits",
+  "trap": "When the finalizer cannot run concurrently with the handle destructor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "web-infra-dev/rspack",
+    "pr_number": 17442,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rstack-bot (MIT); verbatim comment not stored. Source: https://github.com/web-infra-dev/rspack/pull/17442#discussion_r4931953436 at crates/rspack_napi/src/callback.rs:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

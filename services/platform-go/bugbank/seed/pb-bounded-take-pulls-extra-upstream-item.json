@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-bounded-take-pulls-extra-upstream-item",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "bounded-take-pulls-extra-upstream-item",
+  "trigger": "Bounded stream slice checks remaining count only after pulling the next upstream item",
+  "guard_missing": "Stop pulling upstream immediately once the requested row count is reached or if limit",
+  "example": "take(1) pulls a second batch after receiving 1 row, hanging or failing if upstream",
+  "trap": "When upstream is finite, non-blocking, and side-effect-free on extra pulls",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Effect-TS/effect",
+    "pr_number": 10641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by effect-bot (MIT); verbatim comment not stored. Source: https://github.com/Effect-TS/effect/pull/10641#discussion_r4574989672 at packages/effect/src/dataframe/internal/stream.ts:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

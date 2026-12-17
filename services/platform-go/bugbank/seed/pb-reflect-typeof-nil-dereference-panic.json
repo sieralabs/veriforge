@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-reflect-typeof-nil-dereference-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-typeof-nil-dereference-panic",
+  "trigger": "Calling reflect.TypeOf(v).Kind() on an interface value that can be nil",
+  "guard_missing": "Check v == nil or t := reflect.TypeOf(v); t == nil before calling t.Kind()",
+  "example": "func isNil(err error) bool { return reflect.TypeOf(err).Kind() == reflect.Ptr && ... }",
+  "trap": "All callers guarantee a non-nil interface value before invoking the helper",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rs/zerolog",
+    "pr_number": 748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rs/zerolog/pull/748#discussion_r2682622326 at fields.go:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

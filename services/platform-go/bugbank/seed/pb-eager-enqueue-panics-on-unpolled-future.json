@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-eager-enqueue-panics-on-unpolled-future",
+  "bank": "production",
+  "language": "Rust",
+  "class": "eager-enqueue-panics-on-unpolled-future",
+  "trigger": "Callback is enqueued while constructing a future; dropping the future before polling drops receiver",
+  "guard_missing": "Defer enqueueing the callback until the returned async future is polled",
+  "example": "fn call() -> Receiver<T> { queue_cb(move |v| tx.send(v).unwrap()); rx }",
+  "trap": "When the callback is intended to execute regardless of whether the future is awaited",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "web-infra-dev/rspack",
+    "pr_number": 17428,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rstack-bot (MIT); verbatim comment not stored. Source: https://github.com/web-infra-dev/rspack/pull/17428#discussion_r4926405505 at crates/rspack_napi/src/threadsafe_function.rs:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

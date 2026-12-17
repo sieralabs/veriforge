@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-coalesce-returns-uncoerced-fallback-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "coalesce-returns-uncoerced-fallback-type",
+  "trigger": "COALESCE reports aggregated static type but returns fallback branch in original type",
+  "guard_missing": "Coerce selected COALESCE branch value to the aggregated static type",
+  "example": "COALESCE(-u, 1) reports DECIMAL; when u is NULL it returns INT64, panicking Add_dd.",
+  "trap": "All branches already share the exact same runtime representation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vitessio/vitess",
+    "pr_number": 22498,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vitessio/vitess/pull/22498#discussion_r4902331625 at go/vt/vtgate/evalengine/expr_arithmetic.go:529.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

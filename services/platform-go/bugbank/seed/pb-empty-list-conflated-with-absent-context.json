@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-empty-list-conflated-with-absent-context",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-list-conflated-with-absent-context",
+  "trigger": "Empty list converted to undefined, erasing distinction from absent context",
+  "guard_missing": "Preserve empty list distinct from undefined to represent present-but-empty context",
+  "example": "const ctx = items.length ? items : undefined; // loses empty-list context",
+  "trap": "Empty list and absent context have identical semantics",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Effect-TS/effect",
+    "pr_number": 10641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by effect-bot (MIT); verbatim comment not stored. Source: https://github.com/Effect-TS/effect/pull/10641#discussion_r4574989711 at packages/effect/src/dataframe/internal/sql.ts:660.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

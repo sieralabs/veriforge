@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-in-progress-stream-read",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-in-progress-stream-read",
+  "trigger": "Removing a socket read deadline for idle streams leaves in-progress reads without a",
+  "guard_missing": "Set a bounded read deadline once request bytes arrive and clear it after",
+  "example": "An RPC handler removes SetReadDeadline for idle connections, allowing a stalled client to block",
+  "trap": "An independent per-request read timeout or context deadline already bounds the read",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/consul",
+    "pr_number": 23940,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nitin-sachdev-29 (NOASSERTION); verbatim comment not stored. Source: https://github.com/hashicorp/consul/pull/23940#discussion_r4155042297 at agent/consul/rpc.go:435.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

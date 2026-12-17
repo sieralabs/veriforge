@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-mutation-path-bypasses-error-context-helper",
+  "bank": "production",
+  "language": "Python",
+  "class": "mutation-path-bypasses-error-context-helper",
+  "trigger": "Item assignment encodes value directly instead of calling the helper with error context",
+  "guard_missing": "Route __setitem__ through the shared normalization helper",
+  "example": "Setting a non-ASCII header via headers[key] = val raises UnicodeEncodeError without the header name.",
+  "trap": "The mutation path already delegates to the same helper or adds context itself.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "encode/httpx",
+    "pr_number": 3767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by OKAN-SOFTWARE (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/encode/httpx/pull/3767#discussion_r4395637393 at httpx/_models.py:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

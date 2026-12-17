@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-external-call-under-mutex-deadlock",
+  "bank": "production",
+  "language": "Rust",
+  "class": "external-call-under-mutex-deadlock",
+  "trigger": "Calling a user-supplied clock or callback while holding a non-reentrant mutex",
+  "guard_missing": "Sampling the clock before acquiring the mutex",
+  "example": "Cache calls TimeProvider::now() after locking state, deadlocking if now() queries cache.memory_used()",
+  "trap": "When the callback is guaranteed never to re-enter the locked resource",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/datafusion",
+    "pr_number": 27488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kosiew (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/datafusion/pull/27488#discussion_r4941536558 at datafusion/execution/src/cache/default_cache.rs:230.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

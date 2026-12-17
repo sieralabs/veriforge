@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-shutdown-under-global-mutex",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-shutdown-under-global-mutex",
+  "trigger": "Holding a global mutex across an unbounded network or exporter shutdown",
+  "guard_missing": "Clearing the reference under the lock and shutting down outside with timeout",
+  "example": "Global provider mutex is held during exporter.Shutdown(), blocking all callers if it stalls",
+  "trap": "When shutdown is guaranteed instantaneous and non-blocking",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caddyserver/caddy",
+    "pr_number": 8385,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by steadytao (Apache-2.0); verbatim comment not stored. Source: https://github.com/caddyserver/caddy/pull/8385#discussion_r4509199361 at modules/logging/otlpcore.go:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
