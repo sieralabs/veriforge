@@ -49,6 +49,7 @@ class StubEl {
   checked = false
   selected = false
   noValidate = false
+  tabIndex = 0
   dataset: Record<string, string> = {}
   attributes = new Map<string, string>()
   children: Array<StubEl | StubText> = []
@@ -311,6 +312,43 @@ describe('slack-page validators and runtime JSON parsers', () => {
       }),
     ).toThrow(SlackApiError)
 
+    // Strict integer http_status in [0, 599]
+    expect(
+      parseSlackDelivery({
+        id: 'd0',
+        event: 'test',
+        status: 'failed',
+        http_status: 0,
+        latency_ms: 5,
+        message: 'network error',
+        sent_at: '2026-12-17T10:00:00Z',
+      }).http_status,
+    ).toBe(0)
+    expect(
+      parseSlackDelivery({
+        id: 'd599',
+        event: 'test',
+        status: 'failed',
+        http_status: 599,
+        latency_ms: 5,
+        message: 'timeout',
+        sent_at: '2026-12-17T10:00:00Z',
+      }).http_status,
+    ).toBe(599)
+    for (const badStatus of [-1, 600, 200.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() =>
+        parseSlackDelivery({
+          id: 'dbad',
+          event: 'test',
+          status: 'failed',
+          http_status: badStatus,
+          latency_ms: 10,
+          message: 'bad',
+          sent_at: '2026-12-17T10:00:00Z',
+        }),
+      ).toThrow(SlackApiError)
+    }
+
     const testResp = parseSlackTestResponse({
       delivery: valid.deliveries[0],
       config: valid,
@@ -556,11 +594,14 @@ describe('slack-page interactive integration UI', () => {
         credentials: 'same-origin',
       })
 
-      // Focus preserved across re-renders via data-focus-key
-      expect(getActiveElement()?.dataset.focusKey).toBe('slack-test')
+      // Because slack-test became disabled during POST, focus safely fell back to h1 (tabindex=-1) instead of dropping to document.body
+      expect(getActiveElement()?.tagName).toBe('H1')
+      expect(getActiveElement()?.getAttribute('tabindex')).toBe('-1')
 
       const feedback = root.findAll((el) => el.dataset.slackFeedback === 'true')[0]!
       expect(feedback.hidden).toBe(false)
+      expect(feedback.getAttribute('role')).toBe('status')
+      expect(feedback.getAttribute('aria-live')).toBe('polite')
       expect(feedback.textContent).toContain('HTTP 200')
       expect(feedback.textContent).toContain('95 ms')
 
@@ -738,6 +779,7 @@ describe('slack-page interactive integration UI', () => {
   })
 
   it('enforces explicit [hidden] display:none !important, :focus-visible outlines, and valid CSS in slack.css', () => {
+    expect(slackCss).toMatch(/(?:^|\n)\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/)
     expect(slackCss).toContain('.vf-slack-root [hidden]')
     expect(slackCss).toContain('display: none !important;')
     expect(slackCss).toContain(':focus-visible')
@@ -820,6 +862,8 @@ describe('slack-page error recovery, failed test deliveries, and abort listener 
       const feedback = root.findAll((el) => el.dataset.slackFeedback === 'true')[0]!
       expect(feedback.hidden).toBe(false)
       expect(feedback.className).toContain('is-error')
+      expect(feedback.getAttribute('role')).toBe('alert')
+      expect(feedback.getAttribute('aria-live')).toBe('assertive')
       expect(feedback.textContent).toContain('HTTP 404')
       expect(feedback.textContent).toContain('Slack webhook revoked')
 
@@ -876,6 +920,164 @@ describe('slack-page error recovery, failed test deliveries, and abort listener 
       expect(addedAbortListeners).toBe(1)
       cleanup()
       expect(removedAbortListeners).toBe(1)
+    })
+  })
+})
+
+describe('slack-page review hardening (draftDirty, refresh disable, safe focus)', () => {
+  it('preserves unsaved user edits across background refresh, disables Refresh while in-flight, and resets draftDirty on Save', async () => {
+    await withFakeDom(async ({ root, getActiveElement }) => {
+      let resolveRefresh!: (resp: Response) => void
+      let getCount = 0
+      let serverState = makeConnectedConfig({
+        channel_name: '#server-initial',
+        min_severity: 'high',
+      })
+
+      const fetchMock: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/v1/me/slack' && method === 'GET') {
+          getCount += 1
+          if (getCount === 1) {
+            return new Response(JSON.stringify(serverState), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+          if (getCount === 2) {
+            return new Promise<Response>((resolve) => {
+              resolveRefresh = resolve
+            })
+          }
+          return new Response(
+            JSON.stringify({ ...serverState, channel_name: '#server-synced-after-save' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url === '/v1/me/slack' && method === 'PUT') {
+          const body = JSON.parse(String(init?.body ?? '{}')) as {
+            channel_name: string
+            min_severity: SlackConfigView['min_severity']
+            events: SlackConfigView['events']
+          }
+          serverState = {
+            ...serverState,
+            channel_name: body.channel_name,
+            min_severity: body.min_severity,
+            events: body.events,
+          }
+          return new Response(JSON.stringify(serverState), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response('{}', { status: 404 })
+      }
+
+      const cleanup = mountSlackPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flushMicrotasks()
+
+      // User makes unsaved edits across all form controls
+      const channelInput = root.findAll((el) => el.id === 'vf-slack-channel-name')[0]!
+      channelInput.value = '#unsaved-draft'
+      channelInput.dispatch('input')
+
+      const sevSelect = root.findAll((el) => el.id === 'vf-slack-min-severity')[0]!
+      sevSelect.value = 'low'
+      sevSelect.dispatch('change')
+
+      const digestBox = root.findAll((el) => el.dataset.slackEvent === 'daily_digest')[0]!
+      digestBox.checked = true
+      digestBox.dispatch('change')
+
+      // Keep focus on an enabled control (channelInput) while triggering Refresh
+      channelInput.focus()
+      const refreshBtn = root.findAll((el) => el.dataset.slackAction === 'refresh')[0]!
+      refreshBtn.click()
+      await flushMicrotasks()
+
+      // Refresh button must be disabled while refresh is in-flight
+      const refreshingBtn = root.findAll((el) => el.dataset.slackAction === 'refresh')[0]!
+      expect(refreshingBtn.disabled).toBe(true)
+      // Focus stays on the still-enabled channel input across the refresh re-render
+      expect(getActiveElement()?.dataset.focusKey).toBe('slack-channel-name')
+
+      // Background refresh returns different server config + new delivery
+      resolveRefresh(
+        new Response(
+          JSON.stringify(
+            makeConnectedConfig({
+              channel_name: '#server-overwritten',
+              min_severity: 'critical',
+              deliveries: [
+                {
+                  id: 'del_bg_1',
+                  event: 'review_completed',
+                  status: 'delivered',
+                  http_status: 200,
+                  latency_ms: 88,
+                  message: 'background delivery',
+                  sent_at: '2026-12-17T12:00:00Z',
+                },
+              ],
+            }),
+          ),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      await flushMicrotasks()
+
+      // Unsaved draft edits are preserved, while delivery history updated and Refresh re-enabled
+      expect(root.findAll((el) => el.id === 'vf-slack-channel-name')[0]!.value).toBe('#unsaved-draft')
+      expect(root.findAll((el) => el.id === 'vf-slack-min-severity')[0]!.value).toBe('low')
+      expect(root.findAll((el) => el.dataset.slackEvent === 'daily_digest')[0]!.checked).toBe(true)
+      expect(root.findAll((el) => el.dataset.deliveryId === 'del_bg_1')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.slackAction === 'refresh')[0]!.disabled).toBe(false)
+
+      // Explicit Save resets draftDirty so subsequent Refresh syncs from server
+      root.findAll((el) => el.dataset.slackForm === 'config')[0]!.dispatch('submit')
+      await flushMicrotasks()
+
+      root.findAll((el) => el.dataset.slackAction === 'refresh')[0]!.click()
+      await flushMicrotasks()
+      expect(root.findAll((el) => el.id === 'vf-slack-channel-name')[0]!.value).toBe(
+        '#server-synced-after-save',
+      )
+
+      cleanup()
+    })
+  })
+
+  it('never interpolates IDs into querySelector and handles malformed IDs safely during focus restoration', async () => {
+    expect(slackPageSource).not.toContain('querySelector')
+
+    await withFakeDom(async ({ root, getActiveElement }) => {
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(makeConnectedConfig()), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountSlackPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flushMicrotasks()
+
+      // Give a focused element a malformed CSS selector ID and clear its focusKey
+      const channelInput = root.findAll((el) => el.id === 'vf-slack-channel-name')[0]!
+      channelInput.dataset = {}
+      channelInput.id = 'bad#id[foo="bar"]:not('
+      channelInput.focus()
+
+      // Trigger re-render via Refresh — must not throw SyntaxError and falls back cleanly to h1
+      expect(() => {
+        root.findAll((el) => el.dataset.slackAction === 'refresh')[0]!.click()
+      }).not.toThrow()
+      await flushMicrotasks()
+
+      expect(getActiveElement()?.tagName).toBe('H1')
+      expect(getActiveElement()?.getAttribute('tabindex')).toBe('-1')
+
+      cleanup()
     })
   })
 })

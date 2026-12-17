@@ -161,7 +161,12 @@ export function parseSlackDelivery(raw: unknown): SlackDelivery {
   if (status !== 'delivered' && status !== 'failed') {
     throw new SlackApiError('Invalid Slack delivery status in server response.', 502)
   }
-  if (typeof http_status !== 'number' || !Number.isFinite(http_status)) {
+  if (
+    typeof http_status !== 'number' ||
+    !Number.isInteger(http_status) ||
+    http_status < 0 ||
+    http_status > 599
+  ) {
     throw new SlackApiError('Invalid Slack delivery HTTP status in server response.', 502)
   }
   if (typeof latency_ms !== 'number' || !Number.isFinite(latency_ms) || latency_ms < 0) {
@@ -177,7 +182,7 @@ export function parseSlackDelivery(raw: unknown): SlackDelivery {
     id: id.trim(),
     event: event.trim(),
     status,
-    http_status: Math.trunc(http_status),
+    http_status,
     latency_ms: Math.round(latency_ms),
     message,
     sent_at,
@@ -374,42 +379,84 @@ function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
   return { focusKey, id }
 }
 
-function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HTMLElement | null {
-  if (typeof root.querySelector === 'function') {
-    const escapeCss = (val: string): string =>
-      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-        ? CSS.escape(val)
-        : val.replace(/["\\]/g, '\\$&')
-    if (snapshot.focusKey) {
-      const byKey = root.querySelector<HTMLElement>(
-        `[data-focus-key="${escapeCss(snapshot.focusKey)}"]`,
-      )
-      if (byKey) return byKey
-    }
-    if (snapshot.id) {
-      const byId = root.querySelector<HTMLElement>(`#${escapeCss(snapshot.id)}`)
-      if (byId) return byId
-    }
+type WalkableEl = HTMLElement & {
+  disabled?: boolean
+  hidden?: boolean
+  children?: ArrayLike<unknown>
+}
+
+function isHiddenNode(node: WalkableEl): boolean {
+  if (node.hidden) return true
+  if (typeof node.getAttribute === 'function') {
+    if (node.getAttribute('aria-hidden') === 'true') return true
+    if (node.getAttribute('hidden') !== null) return true
   }
-  const walk = (node: unknown): HTMLElement | null => {
+  return false
+}
+
+function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HTMLElement | null {
+  let idFallback: HTMLElement | null = null
+
+  const walk = (node: unknown, ancestorHidden: boolean): HTMLElement | null => {
     if (!node || typeof node !== 'object') return null
-    const candidate = node as HTMLElement & { children?: ArrayLike<unknown> }
-    if (snapshot.focusKey && candidate.dataset?.focusKey === snapshot.focusKey) return candidate
-    if (snapshot.id && candidate.id === snapshot.id) return candidate
+    const candidate = node as WalkableEl
+    const hidden = ancestorHidden || isHiddenNode(candidate)
+    if (hidden) return null
+
+    const isUsable = !candidate.disabled && typeof candidate.focus === 'function'
+    if (isUsable) {
+      if (snapshot.focusKey && candidate.dataset?.focusKey === snapshot.focusKey) {
+        return candidate
+      }
+      if (!idFallback && snapshot.id && candidate.id === snapshot.id) {
+        idFallback = candidate
+      }
+    }
+
     if (candidate.children) {
       for (let i = 0; i < candidate.children.length; i += 1) {
-        const hit = walk(candidate.children[i])
+        const hit = walk(candidate.children[i], hidden)
         if (hit) return hit
       }
     }
     return null
   }
-  return walk(root)
+
+  return walk(root, false) ?? idFallback
+}
+
+function findFallbackHeading(root: HTMLElement): HTMLElement | null {
+  let h2Fallback: HTMLElement | null = null
+
+  const walk = (node: unknown, ancestorHidden: boolean): HTMLElement | null => {
+    if (!node || typeof node !== 'object') return null
+    const candidate = node as WalkableEl
+    const hidden = ancestorHidden || isHiddenNode(candidate)
+    if (hidden) return null
+
+    const tag = typeof candidate.tagName === 'string' ? candidate.tagName.toUpperCase() : ''
+    if (tag === 'H1' && typeof candidate.focus === 'function') {
+      return candidate
+    }
+    if (!h2Fallback && tag === 'H2' && typeof candidate.focus === 'function') {
+      h2Fallback = candidate
+    }
+
+    if (candidate.children) {
+      for (let i = 0; i < candidate.children.length; i += 1) {
+        const hit = walk(candidate.children[i], hidden)
+        if (hit) return hit
+      }
+    }
+    return null
+  }
+
+  return walk(root, false) ?? h2Fallback
 }
 
 function restoreActiveFocus(root: HTMLElement, snapshot: FocusSnapshot | null): void {
   if (!snapshot) return
-  const target = findFocusableBySnapshot(root, snapshot)
+  const target = findFocusableBySnapshot(root, snapshot) ?? findFallbackHeading(root)
   if (target && typeof target.focus === 'function') {
     target.focus({ preventScroll: true })
   }
@@ -629,6 +676,7 @@ export function mountSlackPage(
   let loadEpoch = 0
   let busyAction: MutationAction = null
   let refreshing = false
+  let draftDirty = false
   let feedback: FeedbackBanner | null = null
   let webhookError: string | null = null
   let channelError: string | null = null
@@ -672,6 +720,7 @@ export function mountSlackPage(
       triage_escalations: next.events.triage_escalations,
       daily_digest: next.events.daily_digest,
     }
+    draftDirty = false
   }
 
   function updatePreviewInPlace(): void {
@@ -711,7 +760,11 @@ export function mountSlackPage(
       error instanceof SlackApiError
         ? error.message
         : 'Could not load your Slack integration settings right now.'
-    copy.append(el('h2', 'Unable to load Slack alert routing'), el('p', message))
+    const errTitle = el('h2', 'Unable to load Slack alert routing')
+    errTitle.tabIndex = -1
+    errTitle.setAttribute('tabindex', '-1')
+    errTitle.dataset.focusKey = 'slack-error-title'
+    copy.append(errTitle, el('p', message))
 
     const actions = el('div', undefined, 'vf-slack-actions')
     const retryBtn = el('button', 'Try again', 'vf-slack-btn vf-slack-btn-primary') as HTMLButtonElement
@@ -769,9 +822,14 @@ export function mountSlackPage(
       )
     }
 
+    const pageHeading = el('h1', 'Slack Bot & Alert Routing')
+    pageHeading.tabIndex = -1
+    pageHeading.setAttribute('tabindex', '-1')
+    pageHeading.dataset.focusKey = 'slack-page-title'
+
     headerCopy.append(
       kickerRow,
-      el('h1', 'Slack Bot & Alert Routing'),
+      pageHeading,
       el(
         'p',
         'Route verified security findings, pull request reviews, and triage escalations directly to your Slack workspace with real-time delivery telemetry.',
@@ -800,7 +858,7 @@ export function mountSlackPage(
     refreshBtn.type = 'button'
     refreshBtn.dataset.slackAction = 'refresh'
     refreshBtn.dataset.focusKey = 'slack-refresh'
-    refreshBtn.disabled = isMutating
+    refreshBtn.disabled = refreshing || isMutating
     refreshBtn.addEventListener(
       'click',
       () => {
@@ -867,12 +925,14 @@ export function mountSlackPage(
     const webhookErrEl = el('div', webhookError ?? '', 'vf-slack-field-error')
     webhookErrEl.dataset.slackWebhookError = 'true'
     webhookErrEl.setAttribute('role', 'alert')
+    webhookErrEl.setAttribute('aria-live', 'assertive')
     webhookErrEl.hidden = !webhookError
 
     webhookInput.addEventListener(
       'input',
       () => {
         draft.webhookUrl = webhookInput.value
+        draftDirty = true
         if (webhookError) {
           webhookError = null
           webhookErrEl.textContent = ''
@@ -911,12 +971,14 @@ export function mountSlackPage(
     const channelErrEl = el('div', channelError ?? '', 'vf-slack-field-error')
     channelErrEl.dataset.slackChannelError = 'true'
     channelErrEl.setAttribute('role', 'alert')
+    channelErrEl.setAttribute('aria-live', 'assertive')
     channelErrEl.hidden = !channelError
 
     channelInput.addEventListener(
       'input',
       () => {
         draft.channelName = channelInput.value
+        draftDirty = true
         if (channelError) {
           channelError = null
           channelErrEl.textContent = ''
@@ -951,6 +1013,7 @@ export function mountSlackPage(
       () => {
         if (VALID_SEVERITIES.has(sevSelect.value)) {
           draft.minSeverity = sevSelect.value as SlackSeverity
+          draftDirty = true
           updatePreviewInPlace()
         }
       },
@@ -983,6 +1046,7 @@ export function mountSlackPage(
         'change',
         () => {
           draft.events[def.key] = checkbox.checked
+          draftDirty = true
           updatePreviewInPlace()
         },
         { signal: rSignal },
@@ -999,8 +1063,9 @@ export function mountSlackPage(
       `vf-slack-feedback ${feedback?.tone === 'error' ? 'is-error' : 'is-ok'}`,
     )
     feedbackEl.dataset.slackFeedback = 'true'
-    feedbackEl.setAttribute('role', feedback?.tone === 'error' ? 'alert' : 'status')
-    feedbackEl.setAttribute('aria-live', 'polite')
+    const isErrorFeedback = feedback?.tone === 'error'
+    feedbackEl.setAttribute('role', isErrorFeedback ? 'alert' : 'status')
+    feedbackEl.setAttribute('aria-live', isErrorFeedback ? 'assertive' : 'polite')
     feedbackEl.hidden = !feedback
 
     // Action buttons
@@ -1140,8 +1205,11 @@ export function mountSlackPage(
       })
       const parsed = parseSlackConfigView(raw)
       if (signal.aborted || requestEpoch !== loadEpoch) return
+      const shouldSyncDraft = !silent || config === null || !draftDirty
       config = parsed
-      syncDraftFromConfig(parsed)
+      if (shouldSyncDraft) {
+        syncDraftFromConfig(parsed)
+      }
       refreshing = false
       renderPage()
     } catch (error) {
