@@ -445,12 +445,21 @@ func (s *userAccountStore) persistTenantSnapshotLocked(userID, fileName, filePat
 	if info, err := os.Lstat(filePath); err == nil && (info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
 		return fmt.Errorf("cannot overwrite non-regular tenant file %s", fileName)
 	}
+	var prevSnapshot []byte
+	var hadPrevSnapshot bool
 	if s.wal != nil {
+		if existing, readErr := os.ReadFile(filePath); readErr == nil {
+			prevSnapshot = existing
+			hadPrevSnapshot = true
+		}
 		if _, err := s.wal.Append(userID, fileName, payload); err != nil {
 			return err
 		}
 	}
 	if err := writeFileAtomic0600(filePath, payload); err != nil {
+		if s.wal != nil && hadPrevSnapshot {
+			_, _ = s.wal.Append(userID, fileName, prevSnapshot)
+		}
 		return err
 	}
 	if s.wal != nil {

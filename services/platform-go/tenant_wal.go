@@ -446,7 +446,7 @@ func (w *tenantWAL) Replay(validTenant func(tenantID string) bool) (tenantWALRep
 			_ = f.Close()
 			return report, fmt.Errorf("read tenant WAL: %w", readErr)
 		}
-		trimmed := bytes.TrimSpace(line)
+		trimmed := bytes.TrimSpace(stripUTF8BOM(line))
 		if len(trimmed) == 0 {
 			continue
 		}

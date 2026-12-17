@@ -114,7 +114,12 @@ func (c mailerConfig) resolvedPublicBaseURL() string {
 		return defaultPublicBaseURL
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
+	if err != nil || parsed.Host == "" {
+		return defaultPublicBaseURL
+	}
+	host := strings.ToLower(parsed.Hostname())
+	isLoopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
+	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopback) {
 		return defaultPublicBaseURL
 	}
 	return strings.TrimRight(parsed.Scheme+"://"+parsed.Host+parsed.Path, "/")

@@ -195,11 +195,21 @@ func (s *userAccountStore) changePassword(userID, keepSessionHash, currentPasswo
 			delete(s.sessions, hash)
 		}
 	}
+	removedResets := make(map[string]passwordResetRecord)
+	for hash, rec := range s.passwordResets {
+		if rec.UserID == userID {
+			removedResets[hash] = rec
+			delete(s.passwordResets, hash)
+		}
+	}
 
 	if err := s.persistAccountsLocked(); err != nil {
 		*acct = prevAcct
 		for hash, sess := range removedSessions {
 			s.sessions[hash] = sess
+		}
+		for hash, rec := range removedResets {
+			s.passwordResets[hash] = rec
 		}
 		return 0, err
 	}
@@ -209,10 +219,18 @@ func (s *userAccountStore) changePassword(userID, keepSessionHash, currentPasswo
 			for hash, sess := range removedSessions {
 				s.sessions[hash] = sess
 			}
+			for hash, rec := range removedResets {
+				s.passwordResets[hash] = rec
+			}
 			if rbErr := s.persistAccountsLocked(); rbErr != nil {
 				log.Printf("veriforge platform: failed to roll back accounts.json after password change session persist error: %v", rbErr)
 			}
 			return 0, err
+		}
+	}
+	if len(removedResets) > 0 {
+		if err := s.persistPasswordResetsLocked(); err != nil {
+			log.Printf("veriforge platform: failed to persist revoked password resets after password change for %s: %v", userID, err)
 		}
 	}
 
@@ -564,10 +582,14 @@ func (s *userAccountStore) deleteAccount(userID string) error {
 		tenantsRoot := filepath.Join(s.dir, "tenants")
 		tenantDir := filepath.Join(tenantsRoot, userID)
 		if pathWithinBaseDir(tenantsRoot, tenantDir) {
-			if info, err := os.Lstat(tenantDir); err == nil && info.Mode()&os.ModeSymlink == 0 {
-				if rmErr := os.RemoveAll(tenantDir); rmErr != nil {
-					log.Printf("veriforge platform: failed to remove tenant dir for deleted account %s: %v", userID, rmErr)
+			if info, err := os.Lstat(tenantDir); err == nil {
+				if info.Mode()&os.ModeSymlink == 0 {
+					if rmErr := os.RemoveAll(tenantDir); rmErr != nil {
+						log.Printf("veriforge platform: failed to remove tenant dir for deleted account %s: %v", userID, rmErr)
+					}
 				}
+			} else if !errors.Is(err, os.ErrNotExist) {
+				log.Printf("veriforge platform: failed to stat tenant dir for deleted account %s: %v", userID, err)
 			}
 		}
 	}
@@ -609,6 +631,10 @@ func (svc *userAccountService) handleChangePassword(w http.ResponseWriter, r *ht
 	if !decodeUserJSONBody(w, r, &req) {
 		return
 	}
+	if err := validateSignupPassword(req.NewPassword); err != nil {
+		writeUserError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	currentSessionHash := sha256HexString(readSessionToken(r))
 	revoked, err := svc.store.changePassword(user.ID, currentSessionHash, req.CurrentPassword, req.NewPassword)
@@ -621,11 +647,7 @@ func (svc *userAccountService) handleChangePassword(w http.ResponseWriter, r *ht
 		case errors.Is(err, errUserNotFound):
 			writeUserError(w, http.StatusUnauthorized, "authentication required")
 		default:
-			if strings.Contains(err.Error(), "password") {
-				writeUserError(w, http.StatusBadRequest, err.Error())
-			} else {
-				writeUserError(w, http.StatusInternalServerError, "failed to update password")
-			}
+			writeUserError(w, http.StatusInternalServerError, "failed to update password")
 		}
 		return
 	}
