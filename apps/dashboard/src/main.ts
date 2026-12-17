@@ -8,6 +8,7 @@ import './styles/shell.css'
 import './styles/landing.css'
 import './styles/public-chrome.css'
 import './styles/pricing.css'
+import './styles/eval.css'
 import './styles/docs.css'
 import './styles/open-review.css'
 import './styles/workspace.css'
@@ -17,6 +18,7 @@ import './styles/settings.css'
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
 import { installAppShellStyles, mountAppShell } from './app-shell'
 import { mountDocsPage } from './docs-page'
+import { mountEvalPage } from './eval-page'
 import { mountLandingPage, routeForPath, type LandingRoute } from './landing'
 import { mountMissedFindingsPage } from './missed-findings'
 import { mountOpenReviewPage } from './open-review'
@@ -540,6 +542,13 @@ function mountCurrentRoute(): void {
 
   if (route.page === 'pricing') {
     activeCleanup = mountPricingPage(root, {
+      onNavigate: navigateTo,
+    })
+    return
+  }
+
+  if (route.page === 'eval') {
+    activeCleanup = mountEvalPage(root, {
       onNavigate: navigateTo,
     })
     return

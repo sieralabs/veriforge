@@ -145,6 +145,7 @@ export function resolveActiveNavId(route: AppRoute): ShellNavId | undefined {
     case 'landing':
     case 'pricing':
     case 'docs':
+    case 'eval':
       return undefined
   }
 }
@@ -221,6 +222,13 @@ export function pageMetaForRoute(route: AppRoute): PageMeta {
         title: 'Pricing & Limits',
         subtitle: 'Transparent free open access, GitHub App limits, and self-hosting options.',
         documentTitle: 'Pricing & Limits — Veriforge',
+      }
+    case 'eval':
+      return {
+        eyebrow: 'Evaluation',
+        title: 'Evaluation Results',
+        subtitle: 'Dated snapshot measurements: first-catch recall, held-out replay, and round 4 fixture sets.',
+        documentTitle: 'Evaluation Results — Veriforge',
       }
     case 'docs':
       return {

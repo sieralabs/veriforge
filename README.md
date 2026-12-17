@@ -490,6 +490,7 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 - [Ops staging hardening](docs/ops-staging-hardening.md)
 - [Security gateway README](services/security-rust/README.md)
 - [Eval CLI README](services/platform-go/eval/README.md)
+- [Evaluation results](https://veriforge.sieralabs.com/eval) — dated snapshot measurements (first-catch recall, held-out replay, round 4 fixture sets), rendered from 
 
 ## License
 
