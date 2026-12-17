@@ -328,6 +328,7 @@ type userAccountStore struct {
 	sessions     map[string]userSessionRecord // token SHA-256 hex -> session
 	dashboards   map[string]*userTenantDashboard
 	features     map[string]*userFeaturesRecord
+	complete     map[string]*userCompleteRecord
 	now          func() time.Time
 }
 
@@ -344,6 +345,7 @@ func newUserAccountStore(dir string) (*userAccountStore, error) {
 		sessions:     make(map[string]userSessionRecord),
 		dashboards:   make(map[string]*userTenantDashboard),
 		features:     make(map[string]*userFeaturesRecord),
+		complete:     make(map[string]*userCompleteRecord),
 		now:          func() time.Time { return time.Now().UTC() },
 	}
 	if store.dir == "" {
@@ -1257,6 +1259,7 @@ func (svc *userAccountService) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /v1/me/repositories/{repo_id}", svc.withNoStore(svc.handleDeleteRepository))
 	mux.HandleFunc("PATCH /v1/me/preferences", svc.withNoStore(svc.handleUpdatePreferences))
 	svc.registerWorkspaceFeatureRoutes(mux)
+	svc.registerCompleteWorkspaceRoutes(mux)
 }
 
 func (svc *userAccountService) withNoStore(next http.HandlerFunc) http.HandlerFunc {
