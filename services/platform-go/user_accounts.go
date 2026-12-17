@@ -1274,6 +1274,7 @@ type userAccountService struct {
 	githubReposLimiter    *authRateLimiter
 	githubOAuth           *githubOAuthService
 	mailer                *transactionalMailer
+	dodo                  *dodoPaymentsService
 	now                   func() time.Time
 	initErr               error
 	slackHTTPClient       *http.Client
@@ -1296,6 +1297,7 @@ func newUserAccountService(store *userAccountStore) *userAccountService {
 		githubReposLimiter: newAuthRateLimiter(githubReposRateLimitMax, githubReposRateLimitWindow, authRateLimitMaxIPs),
 		githubOAuth:        newGitHubOAuthService(githubOAuthConfigFromEnv()),
 		mailer:             newTransactionalMailer(mailerConfigFromEnv(dataDir)),
+		dodo:               newDodoPaymentsService(dodoPaymentsConfigFromEnv()),
 		now:                func() time.Time { return time.Now().UTC() },
 	}
 }
@@ -1307,6 +1309,7 @@ func newUnavailableUserAccountService(err error) *userAccountService {
 	return &userAccountService{
 		githubOAuth: newGitHubOAuthService(githubOAuthConfigFromEnv()),
 		mailer:      newTransactionalMailer(mailerConfigFromEnv("")),
+		dodo:        newDodoPaymentsService(dodoPaymentsConfigFromEnv()),
 		initErr:     err,
 		now:         func() time.Time { return time.Now().UTC() },
 	}
@@ -1546,6 +1549,11 @@ func (svc *userAccountService) handleSignup(w http.ResponseWriter, r *http.Reque
 	if !validUserPlan(plan) {
 		writeUserError(w, http.StatusBadRequest, "plan must be one of free, pro, or team")
 		return
+	}
+	// Paid tiers are activated exclusively via verified Dodo checkout webhooks;
+	// keep signup non-blocking for /signup?plan=pro onboarding by starting on free.
+	if svc.dodoCheckoutEnabled() && plan != "free" {
+		plan = "free"
 	}
 
 	displayName := sanitizeDisplayName(req.DisplayName)
@@ -1830,6 +1838,10 @@ func (svc *userAccountService) handleUpdatePreferences(w http.ResponseWriter, r 
 		plan := strings.ToLower(strings.TrimSpace(*req.Plan))
 		if !validUserPlan(plan) {
 			writeUserError(w, http.StatusBadRequest, "plan must be one of free, pro, or team")
+			return
+		}
+		if svc.dodoCheckoutEnabled() && plan != "free" {
+			writeUserError(w, http.StatusPaymentRequired, "paid plan upgrades require checkout")
 			return
 		}
 		patch.Plan = &plan
