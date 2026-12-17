@@ -205,10 +205,11 @@ type openReviewInput struct {
 	// citationsRun records that the worker ran deterministic citation
 	// verification for this job (set only on a completed job's metadata);
 	// the counts next to it are then reported in the response coverage.
-	citationsRun      bool
-	citationsVerified int
-	citationsDropped  int
-	bugBank           *BugBankMetadata
+	citationsRun        bool
+	citationsVerified   int
+	citationsDropped    int
+	bugBank             *BugBankMetadata
+	authenticatedUserID string
 }
 
 type openAPIError struct {
@@ -1524,6 +1525,10 @@ type openReviewService struct {
 	waitTimeout      time.Duration
 	recorder         *openReviewRecorder
 	preparationSlots chan struct{}
+	userAccountsMu   sync.RWMutex
+	userAccounts     *userAccountService
+	ownersMu         sync.Mutex
+	jobOwners        map[string][]string
 }
 
 func openRateConfigFromEnv() (int, time.Duration) {
@@ -1563,7 +1568,7 @@ func openWaitTimeoutFromEnv() time.Duration {
 func newOpenReviewService(o *Orchestrator) *openReviewService {
 	limit, window := openRateConfigFromEnv()
 	github := newGitHubOpenClient()
-	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv())}
+	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv()), jobOwners: make(map[string][]string)}
 	if service.recorder != nil {
 		service.recorder.orchestrator = o
 		o.openArchiveAcked = service.recorder.archiveAckedFor
@@ -1577,7 +1582,222 @@ func newOpenReviewService(o *Orchestrator) *openReviewService {
 		recorder.goWork(func() { recorder.recoverTerminalRecordings(o) })
 		recorder.goWork(func() { recorder.recoverComparatorRetries(o) })
 	}
+	o.addFinishListener(func(job ReviewJob, result ReviewResult, createdAt, finishedAt time.Time) {
+		service.handleOpenReviewFinished(job, result, finishedAt)
+	})
 	return service
+}
+
+func (s *openReviewService) setUserAccounts(svc *userAccountService) {
+	s.userAccountsMu.Lock()
+	s.userAccounts = svc
+	s.userAccountsMu.Unlock()
+}
+
+func (s *openReviewService) getUserAccounts() *userAccountService {
+	s.userAccountsMu.RLock()
+	svc := s.userAccounts
+	s.userAccountsMu.RUnlock()
+	return svc
+}
+
+func parsePersonalAPIKeyHeader(r *http.Request) (string, bool) {
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	if auth == "" {
+		return "", false
+	}
+	const bearerPrefix = "bearer "
+	if len(auth) <= len(bearerPrefix) || !strings.EqualFold(auth[:len(bearerPrefix)], bearerPrefix) {
+		return "", false
+	}
+	token := strings.TrimSpace(auth[len(bearerPrefix):])
+	if !strings.HasPrefix(token, "vf_live_") {
+		return "", false
+	}
+	return token, true
+}
+
+// authenticatePersonalAPIKey validates an optional Authorization: Bearer vf_live_...
+// header on open review endpoints. When no vf_live_ header is present it returns
+// (nil, true) so anonymous behavior remains 100% unchanged.
+func (s *openReviewService) authenticatePersonalAPIKey(w http.ResponseWriter, r *http.Request, requiredScopes ...string) (*UserAccount, bool) {
+	rawKey, present := parsePersonalAPIKeyHeader(r)
+	if !present {
+		return nil, true
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	userSvc := s.getUserAccounts()
+	if userSvc == nil || userSvc.initErr != nil || userSvc.store == nil {
+		writeUserError(w, http.StatusUnauthorized, errInvalidAPIKey.Error())
+		return nil, false
+	}
+	user, keyRec, err := userSvc.store.AuthenticateAPIKey(rawKey)
+	if err != nil || user == nil || keyRec == nil {
+		writeUserError(w, http.StatusUnauthorized, errInvalidAPIKey.Error())
+		return nil, false
+	}
+	if !apiKeyHasScope(keyRec.Scopes, requiredScopes...) {
+		writeUserError(w, http.StatusForbidden, errAPIKeyMissingScope.Error())
+		return nil, false
+	}
+	return user, true
+}
+
+func (s *openReviewService) addJobOwner(jobID, userID string) {
+	if jobID == "" || userID == "" {
+		return
+	}
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+	if s.jobOwners == nil {
+		s.jobOwners = make(map[string][]string)
+	}
+	if len(s.jobOwners) >= 10000 {
+		for k := range s.jobOwners {
+			delete(s.jobOwners, k)
+			break
+		}
+	}
+	existing := s.jobOwners[jobID]
+	for _, id := range existing {
+		if id == userID {
+			return
+		}
+	}
+	s.jobOwners[jobID] = append(existing, userID)
+}
+
+func (s *openReviewService) removeJobOwner(jobID, userID string) {
+	if jobID == "" || userID == "" {
+		return
+	}
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+	existing := s.jobOwners[jobID]
+	if len(existing) == 0 {
+		return
+	}
+	kept := existing[:0]
+	for _, id := range existing {
+		if id != userID {
+			kept = append(kept, id)
+		}
+	}
+	if len(kept) == 0 {
+		delete(s.jobOwners, jobID)
+	} else {
+		s.jobOwners[jobID] = kept
+	}
+}
+
+func (s *openReviewService) takeJobOwners(jobID string) []string {
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+	owners := s.jobOwners[jobID]
+	delete(s.jobOwners, jobID)
+	return owners
+}
+
+func buildUserReviewRecordFromOpenResult(job ReviewJob, result ReviewResult, finishedAt time.Time) UserReviewRecord {
+	repo := strings.TrimSpace(job.Repository)
+	if repo == "" {
+		repo = "diff-review"
+	}
+	input := openInputFromStoredJob(job)
+	kind := "diff"
+	var prPtr *int
+	if job.PullRequest != nil && *job.PullRequest > 0 {
+		kind = "pr"
+		v := *job.PullRequest
+		prPtr = &v
+	} else if strings.TrimSpace(input.pullRequestURL) != "" {
+		kind = "pr"
+	}
+	mode := strings.TrimSpace(job.Mode)
+	if mode == "" {
+		mode = "review"
+	}
+	status := strings.TrimSpace(string(result.Status))
+	if status == "" {
+		status = "completed"
+	}
+	highCritical := 0
+	for _, f := range result.Findings {
+		sev := strings.ToLower(strings.TrimSpace(f.Severity))
+		if sev == "high" || sev == "critical" {
+			highCritical++
+		}
+	}
+	var citationsPtr *int
+	if job.openInput != nil && job.openInput.CitationsRun {
+		v := job.openInput.CitationsVerified
+		citationsPtr = &v
+	}
+	ts := finishedAt.UTC()
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
+	return UserReviewRecord{
+		JobID:             job.JobID,
+		Kind:              kind,
+		Repository:        repo,
+		PullRequest:       prPtr,
+		PullRequestURL:    strings.TrimSpace(input.pullRequestURL),
+		Mode:              mode,
+		Status:            status,
+		FindingsCount:     len(result.Findings),
+		HighCriticalCount: highCritical,
+		CitationsVerified: citationsPtr,
+		ModelStatus:       strings.TrimSpace(result.ModelStatus),
+		RecordedAt:        ts,
+	}
+}
+
+func (s *openReviewService) recordCompletedReviewForUser(userID string, job ReviewJob, result ReviewResult, finishedAt time.Time) {
+	if userID == "" || !terminalOpenState(result.Status) {
+		return
+	}
+	userSvc := s.getUserAccounts()
+	if userSvc == nil || userSvc.initErr != nil || userSvc.store == nil {
+		return
+	}
+	rev := buildUserReviewRecordFromOpenResult(job, result, finishedAt)
+	if _, err := userSvc.store.upsertReview(userID, rev); err != nil {
+		log.Printf("veriforge platform: failed to record open review %s for user %s: %v", sanitizeForLog(job.JobID), sanitizeForLog(userID), err)
+		return
+	}
+	if rev.HighCriticalCount > 0 {
+		if _, err := userSvc.store.syncHighCriticalFindingsToTriage(userID, rev, result.Findings); err != nil {
+			log.Printf("veriforge platform: failed to sync triage findings for review %s user %s: %v", sanitizeForLog(job.JobID), sanitizeForLog(userID), err)
+		}
+	}
+	userSvc.maybeNotifySpendAlert(userID)
+}
+
+func (s *openReviewService) handleOpenReviewFinished(job ReviewJob, result ReviewResult, finishedAt time.Time) {
+	if !strings.HasPrefix(job.JobID, openReviewJobPrefix) {
+		return
+	}
+	if result.Status != StateCompleted {
+		s.takeJobOwners(job.JobID)
+		return
+	}
+	seen := make(map[string]struct{})
+	var ownerIDs []string
+	if job.openInput != nil && strings.TrimSpace(job.openInput.AuthenticatedUserID) != "" {
+		id := strings.TrimSpace(job.openInput.AuthenticatedUserID)
+		seen[id] = struct{}{}
+		ownerIDs = append(ownerIDs, id)
+	}
+	for _, id := range s.takeJobOwners(job.JobID) {
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			ownerIDs = append(ownerIDs, id)
+		}
+	}
+	for _, userID := range ownerIDs {
+		s.recordCompletedReviewForUser(userID, job, result, finishedAt)
+	}
 }
 
 func remoteAddrIP(remoteAddr string) string {
@@ -1802,6 +2022,7 @@ func applyOpenInputMetadata(input *openReviewInput, metadata openReviewJobMetada
 	input.citationsVerified = metadata.CitationsVerified
 	input.citationsDropped = metadata.CitationsDropped
 	input.bugBank = cloneBugBankMetadata(metadata.BugBank)
+	input.authenticatedUserID = metadata.AuthenticatedUserID
 }
 
 // applyRecordingCitationFallback restores the persisted citation counts
@@ -2201,6 +2422,10 @@ func setRateHeaders(w http.ResponseWriter, rate openRateStatus) {
 
 func (s *openReviewService) submitHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		authUser, authOK := s.authenticatePersonalAPIKey(w, r, "review")
+		if !authOK {
+			return
+		}
 		trustForwarded := trustForwardedHeaders()
 		ip, loopbackProxy := clientIPAndLoopbackProxy(r, trustForwarded)
 		allowed, rate, retryAfter, charge := s.admissionRate(ip, loopbackProxy, hasUntrustedForwardedHeaders(r, trustForwarded))
@@ -2250,6 +2475,10 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		}
 		wait := openReviewWaitRequested(request.Wait, r.Header.Get(publicIngressHeader) == "1")
 		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings), Oversized: !isSinglePassContents(input.contents)}
+		if authUser != nil {
+			metadata.AuthenticatedUserID = authUser.ID
+			s.addJobOwner(job.JobID, authUser.ID)
+		}
 		submit := s.orchestrator.SubmitOwnedDeterministicSnapshot
 		if wait {
 			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPinSnapshot
@@ -2262,6 +2491,9 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			s.recorder.recordSubmission(admittedInput, admittedJob, result)
 		}
 		if err != nil {
+			if authUser != nil {
+				s.removeJobOwner(job.JobID, authUser.ID)
+			}
 			if errors.Is(err, errLifecycleCapacity) {
 				writeError(w, http.StatusServiceUnavailable, "review_capacity_exceeded", "open review lifecycle capacity is exhausted; retry shortly")
 				return
@@ -2302,6 +2534,15 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 				admittedInput = refreshed
 			}
 		}
+		if authUser != nil && result.Status == StateCompleted {
+			recordJob := admittedJob
+			recordMeta := admittedMetadata
+			recordMeta.CitationsRun = admittedInput.citationsRun
+			recordMeta.CitationsVerified = admittedInput.citationsVerified
+			recordMeta.CitationsDropped = admittedInput.citationsDropped
+			recordJob.openInput = &recordMeta
+			s.recordCompletedReviewForUser(authUser.ID, recordJob, result, time.Now().UTC())
+		}
 		response := openResponseFor(admittedInput, result, rate)
 		status := http.StatusOK
 		if !terminalOpenState(result.Status) {
@@ -2314,6 +2555,9 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 
 func (s *openReviewService) statusHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if _, authOK := s.authenticatePersonalAPIKey(w, r, "read", "review"); !authOK {
+			return
+		}
 		jobID := r.PathValue("job_id")
 		if !regexp.MustCompile(`^open-[0-9a-f]{24}$`).MatchString(jobID) {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")

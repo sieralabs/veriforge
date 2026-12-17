@@ -157,20 +157,29 @@ func TestGitHubOAuthProvidersEndpoint(t *testing.T) {
 		t.Fatalf("GET /v1/auth/providers status=%d, want 200", rec.Code)
 	}
 	assertNoStoreHeader(t, rec)
-	var body map[string]bool
+	var body struct {
+		GitHub        bool   `json:"github"`
+		EmailProvider string `json:"email_provider"`
+	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("unmarshal providers: %v", err)
 	}
-	if body["github"] {
+	if body.GitHub {
 		t.Fatalf("expected github=false when unconfigured")
+	}
+	if body.EmailProvider == "" {
+		t.Fatalf("expected email_provider to be populated")
 	}
 
 	// Only client ID set (missing secret) -> still false
 	muxHalf, _ := newTestGitHubOAuthMux(t, dir, githubOAuthConfig{ClientID: "cid-only"})
 	recHalf := doJSONRequest(t, muxHalf, http.MethodGet, "http://veriforge.local/v1/auth/providers", nil, nil, nil)
-	body = nil
-	_ = json.Unmarshal(recHalf.Body.Bytes(), &body)
-	if body["github"] {
+	body.GitHub = false
+	body.EmailProvider = ""
+	if err := json.Unmarshal(recHalf.Body.Bytes(), &body); err != nil {
+		t.Fatalf("unmarshal half providers: %v", err)
+	}
+	if body.GitHub {
 		t.Fatalf("expected github=false when client secret is missing")
 	}
 
@@ -190,12 +199,16 @@ func TestGitHubOAuthProvidersEndpoint(t *testing.T) {
 	})
 	recOn := doJSONRequest(t, muxOn, http.MethodGet, "http://veriforge.local/v1/auth/providers", nil, nil, nil)
 	assertNoStoreHeader(t, recOn)
-	body = nil
+	body.GitHub = false
+	body.EmailProvider = ""
 	if err := json.Unmarshal(recOn.Body.Bytes(), &body); err != nil {
 		t.Fatalf("unmarshal providers: %v", err)
 	}
-	if !body["github"] {
+	if !body.GitHub {
 		t.Fatalf("expected github=true when both client id and secret are set")
+	}
+	if body.EmailProvider == "" {
+		t.Fatalf("expected email_provider to be populated")
 	}
 }
 

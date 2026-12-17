@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
@@ -45,6 +46,8 @@ const (
 var (
 	errAPIKeyNotFound          = errors.New("api key not found")
 	errAPIKeyLimit             = errors.New("api key limit reached")
+	errInvalidAPIKey           = errors.New("invalid or revoked api key")
+	errAPIKeyMissingScope      = errors.New("api key missing required scope")
 	errWorkspaceScopeNotFound  = errors.New("workspace scope not found")
 	errWorkspaceScopeLimit     = errors.New("workspace scope limit reached")
 	errSurfacePointNotFound    = errors.New("surface point not found")
@@ -54,6 +57,15 @@ var (
 )
 
 // A. Personal API Keys types
+
+type UserAccount = UserProfile
+
+type APIKeyRecord = ApiKeySummary
+
+type apiKeyIndexEntry struct {
+	UserID string
+	KeyID  string
+}
 
 type ApiKeySummary struct {
 	ID         string     `json:"id"`
@@ -236,15 +248,16 @@ type SecurityJSONExportReport struct {
 
 // Per-tenant persisted record stored at tenants/<user_id>/complete.json.
 type userCompleteRecord struct {
-	Version          int               `json:"version"`
-	UserID           string            `json:"user_id"`
-	APIKeys          []apiKeyRecord    `json:"api_keys"`
-	SpendAlert       SpendAlertConfig  `json:"spend_alert"`
-	SpendAlertSet    bool              `json:"spend_alert_set,omitempty"`
-	Scopes           []WorkspaceScope  `json:"scopes"`
-	ScopesSeeded     bool              `json:"scopes_seeded,omitempty"`
-	SurfacePoints    []SurfacePoint    `json:"surface_points"`
-	SupplyChainItems []SupplyChainItem `json:"supply_chain_items"`
+	Version              int               `json:"version"`
+	UserID               string            `json:"user_id"`
+	APIKeys              []apiKeyRecord    `json:"api_keys"`
+	SpendAlert           SpendAlertConfig  `json:"spend_alert"`
+	SpendAlertSet        bool              `json:"spend_alert_set,omitempty"`
+	LastSpendAlertMarker string            `json:"last_spend_alert_marker,omitempty"`
+	Scopes               []WorkspaceScope  `json:"scopes"`
+	ScopesSeeded         bool              `json:"scopes_seeded,omitempty"`
+	SurfacePoints        []SurfacePoint    `json:"surface_points"`
+	SupplyChainItems     []SupplyChainItem `json:"supply_chain_items"`
 }
 
 func defaultSpendAlertConfig(email string) SpendAlertConfig {
@@ -305,15 +318,16 @@ func cloneUserCompleteRecord(in *userCompleteRecord) *userCompleteRecord {
 		return nil
 	}
 	out := &userCompleteRecord{
-		Version:          in.Version,
-		UserID:           in.UserID,
-		APIKeys:          make([]apiKeyRecord, len(in.APIKeys)),
-		SpendAlert:       in.SpendAlert,
-		SpendAlertSet:    in.SpendAlertSet,
-		Scopes:           cloneWorkspaceScopes(in.Scopes),
-		ScopesSeeded:     in.ScopesSeeded,
-		SurfacePoints:    make([]SurfacePoint, len(in.SurfacePoints)),
-		SupplyChainItems: make([]SupplyChainItem, len(in.SupplyChainItems)),
+		Version:              in.Version,
+		UserID:               in.UserID,
+		APIKeys:              make([]apiKeyRecord, len(in.APIKeys)),
+		SpendAlert:           in.SpendAlert,
+		SpendAlertSet:        in.SpendAlertSet,
+		LastSpendAlertMarker: in.LastSpendAlertMarker,
+		Scopes:               cloneWorkspaceScopes(in.Scopes),
+		ScopesSeeded:         in.ScopesSeeded,
+		SurfacePoints:        make([]SurfacePoint, len(in.SurfacePoints)),
+		SupplyChainItems:     make([]SupplyChainItem, len(in.SupplyChainItems)),
 	}
 	for i, k := range in.APIKeys {
 		out.APIKeys[i] = cloneAPIKeyRecord(k)
@@ -456,7 +470,84 @@ func (s *userAccountStore) persistCompleteLocked(userID string, rec *userComplet
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic0600(filePath, payload)
+	return s.persistTenantSnapshotLocked(userID, "complete.json", filePath, payload)
+}
+
+func (s *userAccountStore) rebuildAPIKeyIndexLocked() error {
+	s.apiKeyIndex = make(map[string]apiKeyIndexEntry)
+	for userID := range s.accountsByID {
+		rec, err := s.ensureCompleteLocked(userID)
+		if err != nil {
+			log.Printf("veriforge platform: failed to index api keys for %s: %v", userID, err)
+			continue
+		}
+		for _, k := range rec.APIKeys {
+			if k.SecretHash != "" {
+				s.apiKeyIndex[k.SecretHash] = apiKeyIndexEntry{UserID: userID, KeyID: k.ID}
+			}
+		}
+	}
+	return nil
+}
+
+func apiKeyHasScope(scopes []string, required ...string) bool {
+	for _, have := range scopes {
+		for _, want := range required {
+			if strings.EqualFold(strings.TrimSpace(have), want) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// AuthenticateAPIKey validates a personal API key (vf_live_...) against active
+// non-revoked keys using SHA-256 indexing + constant-time hash verification,
+// updates LastUsedAt atomically, and returns the owning user and key metadata.
+func (s *userAccountStore) AuthenticateAPIKey(rawKey string) (*UserAccount, *APIKeyRecord, error) {
+	if !strings.HasPrefix(rawKey, "vf_live_") || len(rawKey) > 128 || containsWhitespaceOrControl(rawKey) {
+		return nil, nil, errInvalidAPIKey
+	}
+	hash := sha256HexString(rawKey)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	idxEntry, ok := s.apiKeyIndex[hash]
+	if !ok {
+		return nil, nil, errInvalidAPIKey
+	}
+	acct, ok := s.accountsByID[idxEntry.UserID]
+	if !ok {
+		delete(s.apiKeyIndex, hash)
+		return nil, nil, errInvalidAPIKey
+	}
+	rec, err := s.ensureCompleteLocked(idxEntry.UserID)
+	if err != nil {
+		return nil, nil, errInvalidAPIKey
+	}
+
+	matchedIdx := -1
+	for i, k := range rec.APIKeys {
+		if len(k.SecretHash) == len(hash) && subtle.ConstantTimeCompare([]byte(k.SecretHash), []byte(hash)) == 1 {
+			matchedIdx = i
+			break
+		}
+	}
+	if matchedIdx < 0 {
+		delete(s.apiKeyIndex, hash)
+		return nil, nil, errInvalidAPIKey
+	}
+
+	now := s.now()
+	rec.APIKeys[matchedIdx].LastUsedAt = &now
+	if err := s.persistCompleteLocked(idxEntry.UserID, rec); err != nil {
+		log.Printf("veriforge platform: failed to persist api key last_used_at for %s: %v", idxEntry.UserID, err)
+	}
+
+	userCopy := acct.UserProfile
+	keyCopy := rec.APIKeys[matchedIdx].toSummary()
+	return &userCopy, &keyCopy, nil
 }
 
 // Store operations: A. Personal API Keys
@@ -534,6 +625,10 @@ func (s *userAccountStore) createAPIKey(userID, name string, scopes []string) (A
 		s.complete[userID] = prev
 		return ApiKeySummary{}, "", err
 	}
+	if s.apiKeyIndex == nil {
+		s.apiKeyIndex = make(map[string]apiKeyIndexEntry)
+	}
+	s.apiKeyIndex[entry.SecretHash] = apiKeyIndexEntry{UserID: userID, KeyID: entry.ID}
 	return entry.toSummary(), rawSecret, nil
 }
 
@@ -555,11 +650,15 @@ func (s *userAccountStore) deleteAPIKey(userID, keyID string) error {
 	if idx < 0 {
 		return errAPIKeyNotFound
 	}
+	removedHash := rec.APIKeys[idx].SecretHash
 	prev := cloneUserCompleteRecord(rec)
 	rec.APIKeys = append(rec.APIKeys[:idx], rec.APIKeys[idx+1:]...)
 	if err := s.persistCompleteLocked(userID, rec); err != nil {
 		s.complete[userID] = prev
 		return err
+	}
+	if removedHash != "" {
+		delete(s.apiKeyIndex, removedHash)
 	}
 	return nil
 }
@@ -763,6 +862,121 @@ func (s *userAccountStore) updateBilling(userID string, patch billingPatch) (Bil
 	}
 
 	return buildBillingPayloadLocked(acct, dash, comp), nil
+}
+
+type spendAlertNotification struct {
+	ToEmail         string
+	PlanLabel       string
+	ThresholdPct    int
+	CurrentSpendUSD int
+	MonthlyCapUSD   int
+	ReviewsUsed     int
+	ReviewsLimit    int
+}
+
+// evaluateAndMarkSpendAlert checks if a user's spend alert threshold has been
+// crossed for the current billing period and atomically records the alert
+// marker so notifications are sent at most once per (month, threshold).
+func (s *userAccountStore) evaluateAndMarkSpendAlert(userID string) (*spendAlertNotification, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	acct, ok := s.accountsByID[userID]
+	if !ok {
+		return nil, nil
+	}
+	dash, err := s.ensureDashboardLocked(userID)
+	if err != nil {
+		return nil, err
+	}
+	comp, err := s.ensureCompleteLocked(userID)
+	if err != nil {
+		return nil, err
+	}
+	billing := buildBillingPayloadLocked(acct, dash, comp)
+	alert := billing.SpendAlert
+	if !alert.Enabled || alert.MonthlyCapUSD <= 0 {
+		return nil, nil
+	}
+
+	toEmail := strings.TrimSpace(alert.AlertEmail)
+	if toEmail == "" {
+		toEmail = acct.Email
+	}
+	if toEmail == "" {
+		return nil, nil
+	}
+
+	// Compute both dollar-cap ratio and review-quota ratio.
+	spendRatio := float64(billing.MonthlyPriceUSD) / float64(alert.MonthlyCapUSD)
+	usageRatio := 0.0
+	if billing.Usage.ReviewsLimit > 0 {
+		usageRatio = float64(billing.Usage.ReviewsUsed) / float64(billing.Usage.ReviewsLimit)
+	}
+	maxRatio := spendRatio
+	if usageRatio > maxRatio {
+		maxRatio = usageRatio
+	}
+
+	thresholdPct := 0
+	if maxRatio >= 1.0 {
+		thresholdPct = 100
+	} else if alert.AlertAt80Pct && maxRatio >= 0.80 {
+		thresholdPct = 80
+	}
+	if thresholdPct == 0 {
+		return nil, nil
+	}
+
+	period := s.now().UTC().Format("2006-01")
+	marker := fmt.Sprintf("%s:%d", period, thresholdPct)
+	if comp.LastSpendAlertMarker == marker {
+		return nil, nil
+	}
+	// Do not downgrade from 100% alert back to 80% in the same period.
+	if thresholdPct == 80 && comp.LastSpendAlertMarker == period+":100" {
+		return nil, nil
+	}
+
+	prev := cloneUserCompleteRecord(comp)
+	comp.LastSpendAlertMarker = marker
+	if err := s.persistCompleteLocked(userID, comp); err != nil {
+		s.complete[userID] = prev
+		return nil, err
+	}
+
+	return &spendAlertNotification{
+		ToEmail:         toEmail,
+		PlanLabel:       billing.PlanLabel,
+		ThresholdPct:    thresholdPct,
+		CurrentSpendUSD: billing.MonthlyPriceUSD,
+		MonthlyCapUSD:   alert.MonthlyCapUSD,
+		ReviewsUsed:     billing.Usage.ReviewsUsed,
+		ReviewsLimit:    billing.Usage.ReviewsLimit,
+	}, nil
+}
+
+func (svc *userAccountService) maybeNotifySpendAlert(userID string) {
+	if svc == nil || svc.store == nil || svc.mailer == nil {
+		return
+	}
+	notif, err := svc.store.evaluateAndMarkSpendAlert(userID)
+	if err != nil {
+		log.Printf("veriforge platform: spend alert evaluation failed for %s: %v", userID, err)
+		return
+	}
+	if notif == nil {
+		return
+	}
+	svc.mailer.SendSpendAlertAsync(
+		notif.ToEmail,
+		notif.PlanLabel,
+		notif.ThresholdPct,
+		notif.CurrentSpendUSD,
+		notif.MonthlyCapUSD,
+		notif.ReviewsUsed,
+		notif.ReviewsLimit,
+	)
 }
 
 // Store operations: C. Workspace Rules, Language Presets & Scopes
@@ -1080,7 +1294,10 @@ func (s *userAccountStore) getSecuritySurface(userID string) (SurfaceResponse, e
 	if err != nil {
 		return SurfaceResponse{}, err
 	}
+	return buildSecuritySurfaceLocked(userID, dash, feat, comp, s.now()), nil
+}
 
+func buildSecuritySurfaceLocked(userID string, dash *userTenantDashboard, feat *userFeaturesRecord, comp *userCompleteRecord, now time.Time) SurfaceResponse {
 	lanes := SurfaceLanes{
 		EntryPoints:   []SurfacePoint{},
 		AuthControls:  []SurfacePoint{},
@@ -1256,7 +1473,7 @@ func (s *userAccountStore) getSecuritySurface(userID string) (SurfaceResponse, e
 			MonitoredRepos:       len(monitoredRepos),
 		},
 		Lanes: lanes,
-	}, nil
+	}
 }
 
 func (s *userAccountStore) createSurfacePoint(userID string, input SurfacePoint) (SurfacePoint, error) {
@@ -1389,6 +1606,10 @@ func (s *userAccountStore) listSupplyChain(userID string) (SupplyChainResponse, 
 	if err != nil {
 		return SupplyChainResponse{}, err
 	}
+	return buildSupplyChainResponseLocked(rec), nil
+}
+
+func buildSupplyChainResponseLocked(rec *userCompleteRecord) SupplyChainResponse {
 	items := make([]SupplyChainItem, len(rec.SupplyChainItems))
 	copy(items, rec.SupplyChainItems)
 	sort.Slice(items, func(i, j int) bool {
@@ -1414,7 +1635,7 @@ func (s *userAccountStore) listSupplyChain(userID string) (SupplyChainResponse, 
 	return SupplyChainResponse{
 		Items:   items,
 		Summary: summary,
-	}, nil
+	}
 }
 
 func (s *userAccountStore) createSupplyChainItem(userID, ecosystem, pkgName, version, repository string) (SupplyChainItem, error) {
@@ -1997,6 +2218,7 @@ func (svc *userAccountService) handleUpdateBilling(w http.ResponseWriter, r *htt
 		writeUserError(w, http.StatusInternalServerError, "failed to update billing settings")
 		return
 	}
+	svc.maybeNotifySpendAlert(user.ID)
 	writeJSON(w, http.StatusOK, payload)
 }
 

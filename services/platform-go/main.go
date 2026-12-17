@@ -225,8 +225,9 @@ type openReviewJobMetadata struct {
 	Oversized         bool                `json:"oversized,omitempty"`
 	CitationsRun      bool                `json:"citations_run,omitempty"`
 	CitationsVerified int                 `json:"citations_verified,omitempty"`
-	CitationsDropped  int                 `json:"citations_dropped,omitempty"`
-	BugBank           *BugBankMetadata    `json:"bug_bank,omitempty"`
+	CitationsDropped    int                 `json:"citations_dropped,omitempty"`
+	BugBank             *BugBankMetadata    `json:"bug_bank,omitempty"`
+	AuthenticatedUserID string              `json:"authenticated_user_id,omitempty"`
 }
 
 func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadata {
@@ -1265,6 +1266,7 @@ func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer,
 		comparatorRecorder = recorder
 	}
 	openReviews := newOpenReviewService(o)
+	openReviews.setUserAccounts(userAccounts)
 	codingAgent := newCodingAgentService(openReviews)
 	bugReports := newBugReportService(openReviews)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
