@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-error-check-misclassifies-unrelated-python",
+  "bank": "production",
+  "language": "Python",
+  "class": "substring-error-check-misclassifies-unrelated",
+  "category": "error-handling",
+  "trigger": "Exception handling checks for status code digits as substrings in str(e)",
+  "guard_missing": "Missing SDK exception type or status_code attribute check",
+  "root_cause": "Matching HTTP status digits as substrings in str(e) misclassifies errors whose resource names contain those digits.",
+  "example": "Checking \"404\" in str(e) misclassifies errors whose resource name contains 404",
+  "fix_example": "except ResourceNotFoundError: ... or check err.status_code == 404",
+  "trap": "SDK raises generic exceptions without structured status codes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vllm-project/aibrix",
+    "pr_number": 3855,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by varungup90 (Apache-2.0); verbatim comment not stored. Source: https://github.com/vllm-project/aibrix/pull/3855#discussion_r4916618856 at python/aibrix/aibrix/runtime/downloaders.py:877.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

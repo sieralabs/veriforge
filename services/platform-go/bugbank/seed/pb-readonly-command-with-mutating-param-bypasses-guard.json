@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readonly-command-with-mutating-param-bypasses-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "readonly-command-with-mutating-param-bypasses-guard",
+  "category": "data-integrity",
+  "trigger": "Read-only command passes write-conflict guard while carrying optional mutating parameter",
+  "guard_missing": "reject requests carrying mutating parameters even when command type is read-only",
+  "root_cause": "Read-only command passes write-conflict guard while carrying optional mutating parameter that still modifies",
+  "example": "get_tools request with toolNames array passes read-only check and mutates session state.",
+  "fix_example": "Reject requests carrying mutating payload fields even when the command type is read-only.",
+  "trap": "Read-only commands ignore or reject mutating payload fields before execution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agegr/pi-web",
+    "pr_number": 2042,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/agegr/pi-web/pull/2042#discussion_r4856991099 at app/api/agent/[id]/route.ts:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

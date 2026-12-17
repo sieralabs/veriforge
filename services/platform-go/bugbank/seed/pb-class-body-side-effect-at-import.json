@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-class-body-side-effect-at-import",
+  "bank": "production",
+  "language": "Python",
+  "class": "class-body-side-effect-at-import",
+  "category": "error-handling",
+  "trigger": "Side-effecting statement placed directly in class body instead of __init__ or method",
+  "guard_missing": "Move logging or side-effecting call into __init__ or exception handler",
+  "root_cause": "Side-effecting logging call in class body executes once at module import instead of when exception is",
+  "example": "class MyError(Exception): logging.exception(...) logs once at module import instead of when raised",
+  "fix_example": "class CustomError(Exception): def __init__(self, *args): logging.exception(...); super().__init__(*args)",
+  "trap": "Class-level registration or metadata setup intentionally executed once at class definition time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gleitz/howdoi",
+    "pr_number": 359,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gleitz (MIT); verbatim comment not stored. Source: https://github.com/gleitz/howdoi/pull/359#discussion_r606296707 at howdoi/errors.py:6.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

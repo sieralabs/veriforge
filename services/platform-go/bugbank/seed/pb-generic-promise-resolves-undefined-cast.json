@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generic-promise-resolves-undefined-cast",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "generic-promise-resolves-undefined-cast",
+  "category": "api-contract",
+  "trigger": "Fallback branch resolves undefined cast as generic type T",
+  "guard_missing": "Include undefined in return type or reject on missing resource",
+  "root_cause": "Casting undefined as T in a fallback path violates the declared Promise<T> return contract for callers.",
+  "example": "A generic async function returning Promise<T> calls resolve(undefined as T) when DOM container is missing.",
+  "fix_example": "Widen return type to Promise<T | undefined> or reject the promise when the required resource is missing.",
+  "trap": "T is constrained to include undefined or fallback path rejects",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rsuite/rsuite",
+    "pr_number": 4519,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rsuite/rsuite/pull/4519#discussion_r2735891754 at src/useDialog/useDialog.tsx:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquote-before-prefix-strip-corrupts-identifier",
+  "bank": "production",
+  "language": "Go",
+  "class": "unquote-before-prefix-strip-corrupts-identifier",
+  "category": "api-contract",
+  "trigger": "A quoted identifier starts with an unquoted keyword prefix",
+  "guard_missing": "Trim unquoted keyword prefix before stripping identifier quotes",
+  "root_cause": "Stripping quotes before trimming an unquoted keyword prefix corrupts quoted identifiers that happen to start with that keyword.",
+  "example": "Stripping quotes from \"PREFIX id\" before TrimPrefix(\"PREFIX \") corrupts the identifier to \"id\"",
+  "fix_example": "strings.ReplaceAll(strings.TrimPrefix(col, \"PREFIX \"), \"\\\"\", \"\")",
+  "trap": "Prefix can legitimately appear inside quotes and should be stripped regardless",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/tbls",
+    "pr_number": 906,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anlonely (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/tbls/pull/906#discussion_r4814697049 at drivers/postgres/postgres.go:766.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

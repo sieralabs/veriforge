@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-char-indices-position-panics-at-end-offset",
+  "bank": "production",
+  "language": "Rust",
+  "class": "char-indices-position-panics-at-end-offset",
+  "category": "error-handling",
+  "trigger": "Region or slice offset equals string byte length at end of haystack",
+  "guard_missing": "Handle None from char_indices().position() by returning char count",
+  "root_cause": "char_indices().position() returns None when byte offset equals string length, so .unwrap() panics at end-of-string.",
+  "example": "Calling char_indices().position(|n| n.0 >= offset).unwrap() panics when offset equals haystack.len()",
+  "fix_example": "s.char_indices().position(|(i, _)| i >= offset).unwrap_or_else(|| s.chars().count())",
+  "trap": "When offset is guaranteed strictly less than haystack.len()",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "artichoke/artichoke",
+    "pr_number": 2581,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lopopolo (MIT); verbatim comment not stored. Source: https://github.com/artichoke/artichoke/pull/2581#discussion_r1214827016 at artichoke-backend/src/extn/core/matchdata/mod.rs:315.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

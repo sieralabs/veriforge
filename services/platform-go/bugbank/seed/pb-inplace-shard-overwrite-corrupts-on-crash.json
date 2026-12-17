@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inplace-shard-overwrite-corrupts-on-crash",
+  "bank": "production",
+  "language": "Python",
+  "class": "inplace-shard-overwrite-corrupts-on-crash",
+  "category": "data-integrity",
+  "trigger": "Multi-shard checkpoint overwritten in-place without staging",
+  "guard_missing": "Write versioned temp shards and atomically swap manifest",
+  "root_cause": "Overwriting multi-shard checkpoint files in place leaves mixed-generation or corrupt state on crash or ENOSPC.",
+  "example": "Overwriting checkpoint shards in-place leaves mixed-generation files on crash or ENOSPC",
+  "fix_example": "Write versioned *.tmp shards, os.replace each, barrier, then atomically replace manifest.",
+  "trap": "Single-file atomic replace or crash recovery is handled externally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenPipe/ART",
+    "pr_number": 758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bradhilton (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenPipe/ART/pull/758#discussion_r3590455955 at src/art/megatron/train.py:1135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

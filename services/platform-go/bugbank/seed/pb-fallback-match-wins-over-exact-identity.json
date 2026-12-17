@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-match-wins-over-exact-identity",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fallback-match-wins-over-exact-identity",
+  "category": "data-integrity",
+  "trigger": "An earlier item's fallback field collides with the target's primary identity",
+  "guard_missing": "Search all items for an exact primary match before using fallback matching",
+  "root_cause": "Single-pass lookup matches an earlier item's fallback field before reaching a later item with an exact primary identity match.",
+  "example": "Single-pass find matches item A's folderName before reaching item B whose name matches",
+  "fix_example": "items.find(x => x.id === target) ?? items.find(x => x.fallback === target)",
+  "trap": "Primary identity and fallback field are guaranteed globally unique across all items",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/headlamp",
+    "pr_number": 7505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by illume (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/headlamp/pull/7505#discussion_r4957778505 at frontend/src/components/App/useClusterPreOpen.ts:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

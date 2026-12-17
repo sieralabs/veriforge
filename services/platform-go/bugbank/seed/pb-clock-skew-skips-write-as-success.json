@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clock-skew-skips-write-as-success",
+  "bank": "production",
+  "language": "Go",
+  "class": "clock-skew-skips-write-as-success",
+  "category": "data-integrity",
+  "trigger": "Two nodes with skewed clocks compare wall-clock timestamps to guard state updates",
+  "guard_missing": "Return an error or use monotonic generation instead of returning nil on older timestamp",
+  "root_cause": "Skewed clocks cause a newer generation to have an older timestamp, skipping publication while returning nil.",
+  "example": "Skipping a status update when stored timestamp is newer and returning nil marks stale state as",
+  "fix_example": "Return an error when skipping older-timestamp publication, or use monotonic generation ordering.",
+  "trap": "Wall-clock comparison is safe when all writers share a synchronized monotonic clock",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-policy-agent/gatekeeper",
+    "pr_number": 4902,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-policy-agent/gatekeeper/pull/4902#discussion_r4621918444 at pkg/audit/manager.go:1220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

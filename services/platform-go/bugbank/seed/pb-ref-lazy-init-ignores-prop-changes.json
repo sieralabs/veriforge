@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ref-lazy-init-ignores-prop-changes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ref-lazy-init-ignores-prop-changes",
+  "category": "ui-state",
+  "trigger": "Component derives a value from props inside a lazy-initialized ref",
+  "guard_missing": "Recomputing the derived value when input dependencies change",
+  "root_cause": "Lazy useRef initialization computes derived value only on first render, ignoring subsequent prop updates.",
+  "example": "Initializing a React useRef once with a prop-derived hash ignores subsequent prop updates",
+  "fix_example": "const id = useMemo(() => deriveId(props), [props]);",
+  "trap": "When the derived value must stay fixed for the instance lifetime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rsuite/rsuite",
+    "pr_number": 4456,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rsuite/rsuite/pull/4456#discussion_r2601512607 at src/internals/styled-system/useStyled.ts:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

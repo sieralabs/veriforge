@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dir-read-check-omits-execute-permission",
+  "bank": "production",
+  "language": "Python",
+  "class": "dir-read-check-omits-execute-permission",
+  "category": "api-contract",
+  "trigger": "Directory validation checks os.R_OK on a POSIX directory that lacks execute/search permission.",
+  "guard_missing": "os.X_OK is not checked alongside os.R_OK before traversing or copying the directory.",
+  "root_cause": "Directory validation checks os.R_OK without os.X_OK, allowing unreadable-traversal directories on POSIX to fail later",
+  "example": "os.access(dir_path, os.R_OK) passes on a 0400 directory, then os.walk fails with PermissionError.",
+  "fix_example": "Check os.access(path, os.R_OK | os.X_OK) in directory validation before traversing.",
+  "trap": "The path is a regular file rather than a directory, or runs on Windows.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "platformio/platformio-core",
+    "pr_number": 5406,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/platformio/platformio-core/pull/5406#discussion_r2995572737 at platformio/project/commands/init.py:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-provider-name-in-lookup",
+  "bank": "production",
+  "language": "Go",
+  "class": "hardcoded-provider-name-in-lookup",
+  "category": "api-contract",
+  "trigger": "A cluster lookup hardcodes a single provisioner name instead of reading the pool's provisioner",
+  "guard_missing": "Resolve the pool first and pass its configured provisioner to FindByPool",
+  "root_cause": "Hardcoding a single provisioner name in cluster lookup returns no cluster or the wrong cluster for pools using other",
+  "example": "Hardcoding kubernetes in FindByPool returns no cluster or wrong cluster for other provisioners",
+  "fix_example": "Resolve the pool record first and pass pool.Provisioner to the cluster lookup instead of a hardcoded string.",
+  "trap": "When the system only ever supports a single hardcoded provisioner",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tsuru/tsuru",
+    "pr_number": 2882,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/tsuru/tsuru/pull/2882#discussion_r3589944041 at api/service_instance.go:531.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

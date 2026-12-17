@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-except-retires-healthy-pooled-resource",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-except-retires-healthy-pooled-resource",
+  "category": "resource-lifecycle",
+  "trigger": "Broad exception handler retires a pooled resource even when creation fails due to",
+  "guard_missing": "Distinguish capacity or caller errors from unhealthy resource failures before retiring",
+  "root_cause": "Catching broad Exception retires a healthy pooled resource when creation fails only due to",
+  "example": "except Exception: retires a connected browser when concurrent new_page calls exceed its page limit",
+  "fix_example": "except CapacityError: raise before except Exception: retire(resource), or check is_connected before retiring.",
+  "trap": "When the exception handler only catches connection or crash errors",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apify/crawlee-python",
+    "pr_number": 2740,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vdusek (Apache-2.0); verbatim comment not stored. Source: https://github.com/apify/crawlee-python/pull/2740#discussion_r4944544115 at src/crawlee/browsers/_browser_pool.py:331.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-wide-shadow-check-skips-unshadowed-scopes",
+  "bank": "production",
+  "language": "Go",
+  "class": "file-wide-shadow-check-skips-unshadowed-scopes",
+  "category": "api-contract",
+  "trigger": "A nested local variable or struct field shares a builtin name, disabling analysis for the",
+  "guard_missing": "Shadowing is checked file-wide instead of per lexical scope at each candidate site.",
+  "root_cause": "File-wide check for any declaration named new aborts analysis for the whole file instead of",
+  "example": "A helper with param new causes hidesNewBuiltin(file) to return early and skip unrelated functions.",
+  "fix_example": "Resolve the identifier binding at each candidate site instead of returning early file-wide.",
+  "trap": "The shadowing declaration is at package or file scope where it actually shadows all uses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "revive-lint/revive",
+    "pr_number": 1944,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/revive-lint/revive/pull/1944#discussion_r4412459270 at rule/use_new.go:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unhandled-map-get-undefined-in-template",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unhandled-map-get-undefined-in-template",
+  "category": "error-handling",
+  "trigger": "Interpolating map.get(key) into a template string when the key is missing or map is unpopulated",
+  "guard_missing": "Nullish coalescing fallback to original value when map.get returns undefined",
+  "root_cause": "Interpolating Map.get(key) into a template string without fallback produces 'undefined' when the key is missing.",
+  "example": "return `${errors.get(code)} (#${code})` produces \"undefined (#123)\" before fetch completes",
+  "fix_example": "Use nullish coalescing (`map.get(key) ?? fallback`) when formatting the error message.",
+  "trap": "Not a bug if the map is guaranteed populated and every possible key is present",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BetterDiscord/BetterDiscord",
+    "pr_number": 2295,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/BetterDiscord/BetterDiscord/pull/2295#discussion_r4427156739 at src/betterdiscord/builtins/developer/reactErrorDecoder.tsx:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

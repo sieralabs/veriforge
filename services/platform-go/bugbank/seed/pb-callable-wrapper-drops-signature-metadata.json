@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-callable-wrapper-drops-signature-metadata",
+  "bank": "production",
+  "language": "Python",
+  "class": "callable-wrapper-drops-signature-metadata",
+  "category": "api-contract",
+  "trigger": "An attribute-hook wrapper returns a generic (*args, **kwargs) function to an",
+  "guard_missing": "Wrapper omits functools.wraps or __signature__ preservation from the underlying callable.",
+  "root_cause": "Wrapper returned by __getattribute__ hides original callable signature as (*args, **kwargs)",
+  "example": "A __getattribute__ hook wraps methods in def wrapped(*args, **kwargs) without @functools.wraps, breaking",
+  "fix_example": "Apply @functools.wraps(attr) or copy __signature__ onto the wrapper function before returning it.",
+  "trap": "Callers never inspect __signature__ or metadata and only invoke the wrapper positionally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "platformio/platformio-core",
+    "pr_number": 5409,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/platformio/platformio-core/pull/5409#discussion_r2995710132 at platformio/home/rpc/handlers/base.py:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

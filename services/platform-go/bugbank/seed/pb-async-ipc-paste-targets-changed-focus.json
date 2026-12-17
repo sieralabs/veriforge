@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-ipc-paste-targets-changed-focus",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-ipc-paste-targets-changed-focus",
+  "category": "ui-state",
+  "trigger": "User moves focus to another input during async IPC round trip before paste executes",
+  "guard_missing": "Bind paste request to original element and abort if blurred or modified",
+  "root_cause": "Pre-check runs before async IPC, so native paste targets whichever element is focused when the command executes.",
+  "example": "Checking empty field in renderer then calling `sender.paste()` in main process pastes into newly focused field",
+  "fix_example": "Bind the paste request to the original element and abort if it has blurred or is no longer empty.",
+  "trap": "Action is synchronous or target element is verified again on execution",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mediago-dev/mediago",
+    "pr_number": 835,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mediago-dev/mediago/pull/835#discussion_r4764934625 at apps/electron/src/controller/home.controller.ts:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

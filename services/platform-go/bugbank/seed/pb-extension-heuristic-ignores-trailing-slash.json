@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-extension-heuristic-ignores-trailing-slash",
+  "bank": "production",
+  "language": "Python",
+  "class": "extension-heuristic-ignores-trailing-slash",
+  "category": "api-contract",
+  "trigger": "Pushing an extensionless local file to a remote directory path ending with a slash",
+  "guard_missing": "Check for trailing path separator before using extension heuristic to distinguish file vs directory",
+  "root_cause": "Checking only file extensions treats an extensionless local file pushed to a trailing-slash directory as a file rename.",
+  "example": "dst_path = f'{remote}/{basename}' if not dst_ext and src_ext else remote",
+  "fix_example": "if dst.endswith('/') or (not dst_ext and src_ext): dst_path = f\"{dst.rstrip('/')}/{basename}\"",
+  "trap": "Remote path without trailing slash is genuinely intended as the target filename",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AirtestProject/Airtest",
+    "pr_number": 1329,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/AirtestProject/Airtest/pull/1329#discussion_r3763399763 at airtest/core/android/adb.py:506.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

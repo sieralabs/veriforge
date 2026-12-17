@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-request-cookie-leaks-across-sessions",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-request-cookie-leaks-across-sessions",
+  "category": "security",
+  "trigger": "Concurrent or sequential requests with different sessions share a browser context",
+  "guard_missing": "Clear per-request header cookies from shared context after request completes",
+  "root_cause": "Setting per-request Cookie headers as browser cookies on a shared context leaks auth cookies to",
+  "example": "Setting a request Cookie header on a shared browser context leaks auth cookies to subsequent sessions",
+  "fix_example": "Clear unchanged per-request header cookies from the shared context after the request, or use isolated incognito",
+  "trap": "When each request uses an isolated incognito context or single-session browser",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apify/crawlee-python",
+    "pr_number": 2749,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vdusek (Apache-2.0); verbatim comment not stored. Source: https://github.com/apify/crawlee-python/pull/2749#discussion_r4959272244 at src/crawlee/crawlers/_playwright/_playwright_crawler.py:398.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lockfile-opened-before-directory-hardening",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lockfile-opened-before-directory-hardening",
+  "category": "security",
+  "trigger": "elevated process opens a lock file before hardening the parent directory and skips validating it",
+  "guard_missing": "validating or creating the lock file only after directory security is established",
+  "root_cause": "Opening a lock file before hardening its parent directory lets a pre-opened handle hold the",
+  "example": "Opening a lock file in an untrusted directory lets a pre-opened handle hold the lock",
+  "fix_example": "Establish directory security first, then create or validate the lock file inside the hardened directory.",
+  "trap": "Not a bug when the lock file is created exclusively inside an already-hardened directory",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mxc",
+    "pr_number": 2016,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/mxc/pull/2016#discussion_r4962076187 at src/mxc-sdk/src/backends/process_container/common/named_pipe_device.rs:858.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

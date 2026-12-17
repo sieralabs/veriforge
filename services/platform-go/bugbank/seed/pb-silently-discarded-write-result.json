@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-silently-discarded-write-result",
+  "bank": "production",
+  "language": "Rust",
+  "class": "silently-discarded-write-result",
+  "category": "error-handling",
+  "trigger": "Fallible formatting or write call returns an error.",
+  "guard_missing": "Propagate, unwrap, or handle the Result instead of discarding it with let _.",
+  "root_cause": "Discarding a fallible write Result with let _ silently swallows formatting or I/O errors.",
+  "example": "Using let _ = printer.print_date(self, writer) in a void Format implementation.",
+  "fix_example": "printer.print(self, writer).unwrap(); // or propagate Result",
+  "trap": "Write target is infallible and errors are intentionally ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BurntSushi/jiff",
+    "pr_number": 581,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BurntSushi (Unlicense); verbatim comment not stored. Source: https://github.com/BurntSushi/jiff/pull/581#discussion_r3397635339 at src/civil/date.rs:2156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

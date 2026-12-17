@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-glob-bad-pattern-fails-missing-file",
+  "bank": "production",
+  "language": "Go",
+  "class": "glob-bad-pattern-fails-missing-file",
+  "category": "error-handling",
+  "trigger": "A non-existent literal filename contains an unclosed glob metacharacter like '['.",
+  "guard_missing": "No check ignoring ErrBadPattern so malformed glob syntax degrades to no match.",
+  "root_cause": "Failing on all Glob errors turns ErrBadPattern for literal filenames containing [ into a hard error.",
+  "example": "files, err := filepath.Glob(path); if err != nil { return err } fails on 'a[b'.",
+  "fix_example": "if err != nil && !errors.Is(err, fs.ErrBadPattern) { return err }",
+  "trap": "The caller explicitly requires strict glob syntax validation and rejects invalid patterns.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helmfile/helmfile",
+    "pr_number": 2787,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yxxhero (MIT); verbatim comment not stored. Source: https://github.com/helmfile/helmfile/pull/2787#discussion_r3988082275 at pkg/state/storage.go:94.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

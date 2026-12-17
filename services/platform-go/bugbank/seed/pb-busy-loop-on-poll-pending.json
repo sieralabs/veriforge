@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-busy-loop-on-poll-pending",
+  "bank": "production",
+  "language": "Rust",
+  "class": "busy-loop-on-poll-pending",
+  "category": "concurrency",
+  "trigger": "Polling async receiver in loop that continues on Poll::Pending",
+  "guard_missing": "Break or return Poll::Pending instead of continuing loop on Poll::Pending",
+  "root_cause": "Looping with continue on Poll::Pending spins forever when async channel is empty instead of yielding.",
+  "example": "loop { match rx.poll_recv(cx) { Poll::Pending => continue, ... } } spins forever when empty",
+  "fix_example": "loop { match rx.poll_recv(cx) { Poll::Pending | Poll::Ready(None) => break, Poll::Ready(Some(v)) => ... } }",
+  "trap": "Bounded retry count or non-blocking try_recv loop that exits on empty.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/tarpc",
+    "pr_number": 416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tikue (MIT); verbatim comment not stored. Source: https://github.com/google/tarpc/pull/416#discussion_r1473466489 at tarpc/src/client.rs:353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

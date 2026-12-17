@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tarfile-open-missing-compression-mode",
+  "bank": "production",
+  "language": "Python",
+  "class": "tarfile-open-missing-compression-mode",
+  "category": "api-contract",
+  "trigger": "Calling tarfile.open(path) with default mode=\"r\" on .tar.gz or .tgz files",
+  "guard_missing": "Pass mode=\"r:*\" to tarfile.open() for transparent compression detection",
+  "root_cause": "Calling tarfile.open(path) with default mode='r' fails to read compressed .tar.gz or .tgz archives.",
+  "example": "if path.endswith((\".tar\", \".tar.gz\")): tarfile.open(path) fails on .tar.gz without mode=\"r:*\"",
+  "fix_example": "Pass mode='r:*' to tarfile.open(path, 'r:*') for transparent compression detection.",
+  "trap": "When only uncompressed .tar archives are ever passed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "autogluon/autogluon",
+    "pr_number": 5737,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/autogluon/autogluon/pull/5737#discussion_r3618066653 at multimodal/src/autogluon/multimodal/cli/prepare_detection_dataset.py:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

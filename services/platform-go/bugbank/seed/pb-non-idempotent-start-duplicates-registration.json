@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-idempotent-start-duplicates-registration",
+  "bank": "production",
+  "language": "Go",
+  "class": "non-idempotent-start-duplicates-registration",
+  "category": "resource-lifecycle",
+  "trigger": "A component's Start method registers metrics or listeners every time it is called",
+  "guard_missing": "Guard registration with sync.Once or register once during initialization",
+  "root_cause": "Registering metrics inside Start() without an idempotency guard re-registers the same source on every",
+  "example": "A controller's Start() is invoked on each leadership transition, repeatedly registering the same metric source.",
+  "fix_example": "c.registerOnce.Do(func() { registerMetrics(c.counter) }) or move registration into the constructor.",
+  "trap": "Start() is guaranteed to be called only once over the process lifetime",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepflowio/deepflow",
+    "pr_number": 11600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/deepflowio/deepflow/pull/11600#discussion_r3061676491 at server/controller/monitor/analyzer.go:70. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/deepflowio/deepflow/pull/11600#discussion_r3061676470 at server/controller/monitor/controller.go:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

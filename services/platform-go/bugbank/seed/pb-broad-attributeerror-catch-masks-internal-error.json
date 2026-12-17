@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-attributeerror-catch-masks-internal-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-attributeerror-catch-masks-internal-error",
+  "category": "error-handling",
+  "trigger": "Method call wrapped in except AttributeError raises AttributeError internally",
+  "guard_missing": "Check hasattr/callable before calling or inspect the AttributeError message",
+  "root_cause": "Catching AttributeError around an RPC call swallows internal AttributeErrors raised inside the method as missing-method fallbacks.",
+  "example": "try: await model.new_rpc() except AttributeError: fallback() swallows internal AttributeError from inside new_rpc.",
+  "fix_example": "except AttributeError as e: if \"has no attribute 'method'\" not in str(e): raise",
+  "trap": "Except block verifies the target method itself is missing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xorbitsai/inference",
+    "pr_number": 6490,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rogercloud (Apache-2.0); verbatim comment not stored. Source: https://github.com/xorbitsai/inference/pull/6490#discussion_r4909060261 at xinference/core/supervisor.py:9236.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

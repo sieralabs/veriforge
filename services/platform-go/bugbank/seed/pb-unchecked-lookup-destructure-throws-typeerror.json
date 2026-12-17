@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-lookup-destructure-throws-typeerror",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-lookup-destructure-throws-typeerror",
+  "category": "error-handling",
+  "trigger": "Destructuring a property directly from a dictionary or map lookup when the key may be absent.",
+  "guard_missing": "Use optional chaining or check that the looked-up entry exists before destructuring.",
+  "root_cause": "Destructuring a property directly from a map lookup throws TypeError when the key is absent.",
+  "example": "const {field} = map[key] throws TypeError when key is missing from remote metadata.",
+  "fix_example": "Use optional chaining (`const val = map[key]?.prop;`) or check entry existence before destructuring.",
+  "trap": "The map is guaranteed to contain every queried key by construction or prior validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yarnpkg/berry",
+    "pr_number": 7343,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Syogo-Suganoya (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/yarnpkg/berry/pull/7343#discussion_r4652079351 at packages/plugin-npm-cli/sources/commands/npm/audit.ts:143. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/BetterDiscord/BetterDiscord/pull/2285#discussion_r4308089296 at src/betterdiscord/builtins/developer/recovery.tsx:261.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

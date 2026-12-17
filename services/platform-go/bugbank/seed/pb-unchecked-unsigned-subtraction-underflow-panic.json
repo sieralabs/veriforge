@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-unsigned-subtraction-underflow-panic",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-unsigned-subtraction-underflow-panic",
+  "category": "api-contract",
+  "trigger": "Subtracting two unsigned values parsed from untrusted input without checking order",
+  "guard_missing": "Validate minuend >= subtrahend or use checked_sub and return an error",
+  "root_cause": "Subtracting two untrusted unsigned values without ordering validation panics with underflow on malformed input.",
+  "example": "Computing self.num_master - hdr.xover_band panics on malformed input where xover_band >= num_master",
+  "fix_example": "if subtrahend >= minuend { return decode_error(); } or use checked_sub().",
+  "trap": "The relation between the two unsigned values is enforced at parse time",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pdeljanov/Symphonia",
+    "pr_number": 473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by baylesj (MPL-2.0); verbatim comment not stored. Source: https://github.com/pdeljanov/Symphonia/pull/473#discussion_r4190027979 at symphonia-codec-aac/src/aac/sbr/mod.rs:195. Merged near-duplicate pattern: Generalized pattern from public PR review comment by baylesj (MPL-2.0); verbatim comment not stored. Source: https://github.com/pdeljanov/Symphonia/pull/473#discussion_r4190027972 at symphonia-codec-aac/src/aac/sbr/mod.rs:182. Merged near-duplicate pattern: Generalized pattern from public PR review comment by baylesj (MPL-2.0); verbatim comment not stored. Source: https://github.com/pdeljanov/Symphonia/pull/473#discussion_r4190027962 at symphonia-codec-aac/src/aac/sbr/bs.rs:375.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

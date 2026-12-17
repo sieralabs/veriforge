@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-isdir-misclassifies-nonexistent-dir-as-file",
+  "bank": "production",
+  "language": "Rust",
+  "class": "isdir-misclassifies-nonexistent-dir-as-file",
+  "category": "api-contract",
+  "trigger": "Path classification uses is_dir() and treats false as a file path",
+  "guard_missing": "Check path existence or trailing separator/extension before assuming non-dir is a file",
+  "root_cause": "is_dir() returns false for non-existent directories, causing them to be misclassified as file paths.",
+  "example": "if path.is_dir() { use_dir(path) } else { use_file(path) } treats non-existent dir as file",
+  "fix_example": "if path.is_dir() || (!path.exists() && path.extension().is_none()) { ... }",
+  "trap": "Path is guaranteed to already exist on disk before classification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mierak/rmpc",
+    "pr_number": 1133,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mierak (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/mierak/rmpc/pull/1133#discussion_r4658920228 at rmpcd/src/paths.rs:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-close-on-nullable-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-close-on-nullable-field",
+  "category": "resource-lifecycle",
+  "trigger": "Close() is called on a struct whose client or connection field is nil",
+  "guard_missing": "Check each closable field for nil before calling Close()",
+  "root_cause": "Calling Close() unconditionally on nullable struct fields panics with a nil-pointer dereference when any field is uninitialized.",
+  "example": "Calling errors.Join(e.client.Close(), e.conn.Close()) panics when either field is nil",
+  "fix_example": "if s.client != nil { errs = append(errs, s.client.Close()) } for each nullable closable field before joining.",
+  "trap": "Constructor guarantees all closable fields are non-nil for the struct's lifetime",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/tracee",
+    "pr_number": 5355,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/tracee/pull/5355#discussion_r3641490789 at pkg/datastores/container/runtime/containerd.go:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

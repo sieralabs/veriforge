@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dispose-previous-before-fallible-replacement",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dispose-previous-before-fallible-replacement",
+  "category": "resource-lifecycle",
+  "trigger": "Previous frame is disposed before copying new frame, which returns null on failure",
+  "guard_missing": "Defer disposing previous resource until replacement copy succeeds",
+  "root_cause": "Disposing the previous resource before a fallible replacement copy leaves the reference null if copying fails.",
+  "example": "Disposing currentFrame before copyFrameOnAndroid() leaves currentFrame null if copy fails",
+  "fix_example": "Defer `prev.dispose()` until after the replacement copy succeeds, restoring `prev` if copying fails.",
+  "trap": "When replacement is guaranteed infallible or previous resource cannot be retained",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wcandillon/react-native-skia",
+    "pr_number": 4019,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wcandillon/react-native-skia/pull/4019#discussion_r3889769848 at packages/skia/src/external/reanimated/useVideo.ts:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

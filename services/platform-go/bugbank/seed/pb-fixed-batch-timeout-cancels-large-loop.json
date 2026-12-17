@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-batch-timeout-cancels-large-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "fixed-batch-timeout-cancels-large-loop",
+  "category": "concurrency",
+  "trigger": "A fixed context timeout wraps a sequential loop over an unbounded number of items",
+  "guard_missing": "Use per-item timeouts or scale the deadline with item count",
+  "root_cause": "Wrapping a sequential loop over unbounded items in a fixed timeout cancels healthy large batches.",
+  "example": "Wrapping a sequential update loop over all resources in a fixed 1-minute timeout cancels large healthy batches",
+  "fix_example": "Use per-item timeouts or scale the batch deadline with the number of items.",
+  "trap": "A fixed total deadline is intentional when the caller enforces a strict overall SLA",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-policy-agent/gatekeeper",
+    "pr_number": 4902,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-policy-agent/gatekeeper/pull/4902#discussion_r4595329359 at pkg/audit/manager.go:1194.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

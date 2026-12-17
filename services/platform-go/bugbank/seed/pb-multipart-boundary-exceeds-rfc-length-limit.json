@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multipart-boundary-exceeds-rfc-length-limit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "multipart-boundary-exceeds-rfc-length-limit",
+  "category": "api-contract",
+  "trigger": "Concatenating uncapped random base-36 strings, timestamp, and counter exceeds 70 characters",
+  "guard_missing": "Cap each component or truncate the generated boundary to at most 70 characters",
+  "root_cause": "Concatenating uncapped base-36 random strings, timestamp, and counter can exceed RFC 2046's 70-character",
+  "example": "Two Math.random().toString(36) draws plus timestamp and counter can produce a 73-character boundary",
+  "fix_example": "Cap each random component's length or slice the generated boundary string to at most",
+  "trap": "Boundary generation uses fixed-size byte encoding guaranteed to stay under 70 characters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yagop/node-telegram-bot-api",
+    "pr_number": 1378,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/yagop/node-telegram-bot-api/pull/1378#discussion_r4447700341 at src/core/multipart.ts:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

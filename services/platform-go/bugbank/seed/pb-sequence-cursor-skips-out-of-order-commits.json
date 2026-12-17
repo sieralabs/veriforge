@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sequence-cursor-skips-out-of-order-commits",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sequence-cursor-skips-out-of-order-commits",
+  "category": "concurrency",
+  "trigger": "Event cursor advances to highest seen sequence ID when transactions commit out of order",
+  "guard_missing": "Track committed contiguous watermarks or serialize sequence publication with commit order",
+  "root_cause": "Advancing event cursor to highest seen sequence ID skips lower-numbered events from slower concurrent transactions.",
+  "example": "cursor = max(seen_id) advances to 42 before transaction 41 commits",
+  "fix_example": "Track committed contiguous watermarks or serialize sequence publication with commit order.",
+  "trap": "When sequence IDs are assigned in strict commit order.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taskforcesh/bullmq",
+    "pr_number": 5328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taskforcesh/bullmq/pull/5328#discussion_r4903358927 at rust/src/postgres/backend.rs:749.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

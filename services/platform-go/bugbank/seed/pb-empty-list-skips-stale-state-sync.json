@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-list-skips-stale-state-sync",
+  "bank": "production",
+  "language": "Python",
+  "class": "empty-list-skips-stale-state-sync",
+  "category": "data-integrity",
+  "trigger": "sync function returns early when fetched list is empty",
+  "guard_missing": "clear or reconcile existing state even when fetched list is empty",
+  "root_cause": "Returning early when the fetched list is empty prevents clearing closed positions, leaving stale state in memory.",
+  "example": "if len(positions) == 0: return leaves closed positions in memory",
+  "fix_example": "Remove the early return on empty list so state is reconciled and cleared when positions are liquidated.",
+  "trap": "when empty list is a sentinel for fetch failure",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ValueCell-ai/valuecell",
+    "pr_number": 463,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vcfgv (Apache-2.0); verbatim comment not stored. Source: https://github.com/ValueCell-ai/valuecell/pull/463#discussion_r2591240313 at python/valuecell/agents/common/trading/_internal/coordinator.py:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prepass-ignores-item-applicability-predicate",
+  "bank": "production",
+  "language": "Python",
+  "class": "prepass-ignores-item-applicability-predicate",
+  "category": "api-contract",
+  "trigger": "a pre-pass collects flags or overrides from items whose environment or condition markers evaluate",
+  "guard_missing": "check the item's applicability predicate or marker match before recording its override",
+  "root_cause": "Pre-pass collects overrides from all items without checking applicability markers, letting disabled entries alter",
+  "example": "looping over requirements to record editable URLs without checking match_markers lets disabled entries alter active",
+  "fix_example": "if item.is_editable and item.match_markers(): record_override(item)",
+  "trap": "All items in the collection are already filtered by applicability",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pypa/pip",
+    "pr_number": 14195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by notatallshaw (MIT); verbatim comment not stored. Source: https://github.com/pypa/pip/pull/14195#discussion_r4395413076 at src/pip/_internal/resolution/resolvelib/factory.py:588.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

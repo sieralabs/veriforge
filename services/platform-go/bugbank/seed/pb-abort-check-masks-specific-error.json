@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-abort-check-masks-specific-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "abort-check-masks-specific-error",
+  "category": "error-handling",
+  "trigger": "A catch block calls signal?.throwIfAborted() before checking and rethrowing specific errors",
+  "guard_missing": "Check and rethrow specific actionable errors before calling signal?.throwIfAborted().",
+  "root_cause": "Calling `signal?.throwIfAborted()` before checking `instanceof RateLimitError` masks throttle errors with `AbortError`",
+  "example": "In catch (err) { signal?.throwIfAborted(); if (err instanceof RateLimitError) throw err; }",
+  "fix_example": "Check `if (err instanceof SpecificError) throw err;` before calling `signal?.throwIfAborted()`.",
+  "trap": "Not a bug when abort errors should always take precedence over all",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubeflow/pipelines",
+    "pr_number": 16549,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubeflow/pipelines/pull/16549#discussion_r4953979914 at frontend/src/components/tabs/RuntimeNodeDetailsV2.tsx:695.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

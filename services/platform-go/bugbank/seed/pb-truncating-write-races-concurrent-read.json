@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truncating-write-races-concurrent-read",
+  "bank": "production",
+  "language": "Go",
+  "class": "truncating-write-races-concurrent-read",
+  "category": "concurrency",
+  "trigger": "Concurrent reader reads a file while another process rewrites it via truncating WriteFile",
+  "guard_missing": "Missing atomic temp-file-and-rename write or handling of empty/partial reads",
+  "root_cause": "Truncating WriteFile races with concurrent readers, causing them to observe an empty file and skip handling.",
+  "example": "os.WriteFile truncates the flag file, causing concurrent readers to see empty and skip",
+  "fix_example": "Write to temp file and rename atomically, or treat empty reads as unknown.",
+  "trap": "File access is serialized by an external lock",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "werf/werf",
+    "pr_number": 8212,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by reyreavman (Apache-2.0); verbatim comment not stored. Source: https://github.com/werf/werf/pull/8212#discussion_r4738795992 at pkg/buildah/native_linux.go:1398.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

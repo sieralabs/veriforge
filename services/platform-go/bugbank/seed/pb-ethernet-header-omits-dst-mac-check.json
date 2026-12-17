@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ethernet-header-omits-dst-mac-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "ethernet-header-omits-dst-mac-check",
+  "category": "api-contract",
+  "trigger": "srcMAC is non-nil while dstMAC is nil or invalid length",
+  "guard_missing": "Validate both srcMAC and dstMAC are present and 6 bytes before adding Ethernet layer",
+  "root_cause": "Guarding Ethernet header creation only on srcMAC != nil allows nil or invalid-length dstMAC to fail serialization.",
+  "example": "Guarding Ethernet layer creation only on srcMAC != nil fails serialization if dstMAC is empty",
+  "fix_example": "Check `len(srcMAC) == 6 && len(dstMAC) == 6` before appending the Ethernet layer.",
+  "trap": "When dstMAC is guaranteed valid whenever srcMAC is non-nil",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xvzc/spoofdpi",
+    "pr_number": 364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/xvzc/spoofdpi/pull/364#discussion_r2957375881 at internal/packet/tcp_writer.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

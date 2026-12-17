@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonempty-guard-disables-allowlist-filter",
+  "bank": "production",
+  "language": "Rust",
+  "class": "nonempty-guard-disables-allowlist-filter",
+  "category": "error-handling",
+  "trigger": "Allowlist filter is gated on !set.is_empty() when lookup fails or returns empty",
+  "guard_missing": "Fail fast or treat empty lookup result as empty allowlist instead of disabling filter",
+  "root_cause": "Gating an allowlist filter on !set.is_empty() silently disables filtering when the lookup fails or returns empty.",
+  "example": "Checking if enabled && !tracked.is_empty() skips filtering when git ls-files fails",
+  "fix_example": "Fail fast on empty allowlist lookup or emit a warning and explicitly disable the filter.",
+  "trap": "When an empty set intentionally means no filter is configured.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sopaco/deepwiki-rs",
+    "pr_number": 100,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sopaco/deepwiki-rs/pull/100#discussion_r3106405543 at src/generator/preprocess/extractors/structure_extractor.rs:432.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

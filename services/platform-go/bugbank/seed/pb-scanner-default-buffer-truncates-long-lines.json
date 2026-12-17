@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scanner-default-buffer-truncates-long-lines",
+  "bank": "production",
+  "language": "Go",
+  "class": "scanner-default-buffer-truncates-long-lines",
+  "category": "api-contract",
+  "trigger": "Input contains a line exceeding bufio.Scanner's default 64KB token limit.",
+  "guard_missing": "Scanner.Buffer is not configured with a larger maximum token size or bufio.Reader is not used.",
+  "root_cause": "bufio.Scanner uses a default 64KB token limit, causing scanning to stop silently on longer lines.",
+  "example": "bufio.NewScanner(f) stops scanning on a >64KB minified line, silently skipping the rest of the file.",
+  "fix_example": "Call scanner.Buffer(buf, maxTokenSize) with a larger limit or use bufio.Reader.",
+  "trap": "Input line length is strictly bounded below 64KB by an upstream protocol or format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "revive-lint/revive",
+    "pr_number": 1772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/revive-lint/revive/pull/1772#discussion_r3814728854 at rule/line_length_limit.go:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-evaluates-argument-eagerly",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-evaluates-argument-eagerly",
+  "category": "error-handling",
+  "trigger": "Deferring a function call with a mutable variable as argument",
+  "guard_missing": "Wrap call in deferred closure so variable is read on return",
+  "root_cause": "`defer finish(err)` evaluates `err` eagerly at registration time when it is still `nil`, missing later errors.",
+  "example": "var err error; defer finish(err); err = doWork()",
+  "fix_example": "Wrap in a closure: `defer func() { finish(err) }()` so `err` is read on return.",
+  "trap": "Not a bug when the argument is immutable or intentionally snapshotted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graph-gophers/graphql-go",
+    "pr_number": 713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/graph-gophers/graphql-go/pull/713#discussion_r2997665353 at internal/exec/exec.go:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exhaustion-triggers-global-stop-before-drain",
+  "bank": "production",
+  "language": "Python",
+  "class": "exhaustion-triggers-global-stop-before-drain",
+  "category": "concurrency",
+  "trigger": "One worker hits source exhaustion and triggers global stop",
+  "guard_missing": "Stop new fetches only and drain in-flight workers first",
+  "root_cause": "One worker hitting source exhaustion triggers global stop, aborting sibling workers with in-flight work.",
+  "example": "Worker catching exhaustion calls global stop, aborting sibling workers with in-flight work",
+  "fix_example": "Stop new fetches on exhaustion, drain active workers into output queue, then emit sentinel.",
+  "trap": "All workers are stateless and immediate abort is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenPipe/ART",
+    "pr_number": 758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bradhilton (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenPipe/ART/pull/758#discussion_r3590456356 at src/art/pipeline_trainer/trainer.py:756.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

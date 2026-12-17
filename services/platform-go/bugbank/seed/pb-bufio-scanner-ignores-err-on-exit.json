@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bufio-scanner-ignores-err-on-exit",
+  "bank": "production",
+  "language": "Go",
+  "class": "bufio-scanner-ignores-err-on-exit",
+  "category": "error-handling",
+  "trigger": "An input line exceeds the scanner buffer or an I/O error occurs during scanning",
+  "guard_missing": "Checking scanner.Err() after the Scan loop terminates",
+  "root_cause": "Exiting a bufio.Scanner loop without checking scanner.Err() silently ignores oversized-line or I/O errors.",
+  "example": "Looping with for scanner.Scan() and returning without checking scanner.Err() silently truncates oversized inputs",
+  "fix_example": "for scanner.Scan() { ... } if err := scanner.Err(); err != nil { return err }",
+  "trap": "The caller checks scanner.Err() immediately after the loop and propagates or reports it",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "revive-lint/revive",
+    "pr_number": 1772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/revive-lint/revive/pull/1772#discussion_r3814728901 at rule/line_length_limit.go:173.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

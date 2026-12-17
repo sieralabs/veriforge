@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dropped-joinhandle-detaches-background-task",
+  "bank": "production",
+  "language": "Rust",
+  "class": "dropped-joinhandle-detaches-background-task",
+  "category": "concurrency",
+  "trigger": "Spawning a task with JoinHandle without abort-on-drop detaches it when parent is cancelled",
+  "guard_missing": "Wrap JoinHandle in AbortOnDropHandle or explicitly abort on drop/cancel",
+  "root_cause": "Dropping an unwrapped JoinHandle detaches the spawned task, letting it outlive parent cancellation and its write guard.",
+  "example": "Dropping tokio::spawn handle on cancel lets child task outlive parent write guard",
+  "fix_example": "Wrap the spawned JoinHandle in AbortOnDropHandle or abort it on drop.",
+  "trap": "When the spawned task is intentionally fire-and-forget and holds no guarded state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spiceai/spiceai",
+    "pr_number": 16975,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/spiceai/spiceai/pull/16975#discussion_r4803345131 at crates/runtime-table/src/accelerated/refresh.rs:1417.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

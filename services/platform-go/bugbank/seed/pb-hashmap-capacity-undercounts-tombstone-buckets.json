@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hashmap-capacity-undercounts-tombstone-buckets",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hashmap-capacity-undercounts-tombstone-buckets",
+  "category": "resource-lifecycle",
+  "trigger": "Repeated removals leave tombstones in hash map",
+  "guard_missing": "Tracking actual backing-allocation size instead of insertion capacity",
+  "root_cause": "HashMap::capacity() reports insertion capacity, undercounting live backing-allocation buckets retained as tombstones after removals.",
+  "example": "Estimating memory usage from HashMap::capacity() undercounts live buckets after remove or retain leaves tombstones.",
+  "fix_example": "Track actual backing-allocation charges across deletions and release them only when storage is freed or rebuilt.",
+  "trap": "Map is shrink_to_fit or rebuilt after deletions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/tgrep",
+    "pr_number": 205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/tgrep/pull/205#discussion_r4278786764 at tgrep-core/src/managed/memory.rs:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

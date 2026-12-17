@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-indexed-access-on-optional-type-property",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "indexed-access-on-optional-type-property",
+  "category": "api-contract",
+  "trigger": "TypeScript codegen emits T[\"prop\"][\"nested\"] when prop is optional on T",
+  "guard_missing": "unwrap optionality with NonNullable before indexing nested property",
+  "root_cause": "Generated TypeScript indexes T[\"prop\"][\"nested\"] when prop is optional, failing strictNullChecks because prop includes undefined.",
+  "example": "components[\"schemas\"][\"Obj\"][\"$defs\"][\"nested\"] fails TS2339 under strictNullChecks when $defs is optional",
+  "fix_example": "NonNullable<T[\"prop\"]>[\"nested\"]",
+  "trap": "property is required on parent type or strictNullChecks is disabled",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openapi-ts/openapi-typescript",
+    "pr_number": 2835,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kgeminicdev (MIT); verbatim comment not stored. Source: https://github.com/openapi-ts/openapi-typescript/pull/2835#discussion_r4185885148 at packages/openapi-typescript/test/index.test.ts:591.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

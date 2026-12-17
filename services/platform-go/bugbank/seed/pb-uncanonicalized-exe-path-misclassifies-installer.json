@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncanonicalized-exe-path-misclassifies-installer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "uncanonicalized-exe-path-misclassifies-installer",
+  "category": "api-contract",
+  "trigger": "Self-updater inspects current_exe() without resolving symlinks",
+  "guard_missing": "Canonicalize executable path before install-method detection",
+  "root_cause": "current_exe() preserves package-manager symlinks, misclassifying managed installs as direct and failing replacement.",
+  "example": "Package-manager symlink from current_exe() misclassified as direct install and rejected by updater",
+  "fix_example": "let exe = std::fs::canonicalize(std::env::current_exe()?)?;",
+  "trap": "Symlinked invocation is intentionally treated as direct binary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agavra/tuicr",
+    "pr_number": 473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agavra (MIT); verbatim comment not stored. Source: https://github.com/agavra/tuicr/pull/473#discussion_r3608906687 at src/update/install.rs:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

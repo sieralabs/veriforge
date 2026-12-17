@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-communicate-without-timeout-after-kill",
+  "bank": "production",
+  "language": "Python",
+  "class": "communicate-without-timeout-after-kill",
+  "category": "concurrency",
+  "trigger": "Subprocess times out and a descendant keeps stdout/stderr open after process-group kill",
+  "guard_missing": "Pass a bounded timeout to the post-kill communicate() call and fall back to partial",
+  "root_cause": "Calling process.communicate() without a timeout after killing the process group hangs indefinitely if a",
+  "example": "except TimeoutExpired: kill_group(proc); stdout, _ = proc.communicate()",
+  "fix_example": "try: out, _ = proc.communicate(timeout=5) except TimeoutExpired: out = exc.output to return partial output promptly.",
+  "trap": "All descendants are guaranteed to close inherited pipe descriptors immediately on kill",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SWE-agent/mini-swe-agent",
+    "pr_number": 865,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SWE-agent/mini-swe-agent/pull/865#discussion_r3398457687 at src/minisweagent/environments/local.py:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

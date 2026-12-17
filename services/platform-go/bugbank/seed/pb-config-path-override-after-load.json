@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-config-path-override-after-load",
+  "bank": "production",
+  "language": "Go",
+  "class": "config-path-override-after-load",
+  "category": "api-contract",
+  "trigger": "Environment variable config path is assigned after config file has already been loaded",
+  "guard_missing": "Apply config path overrides before reading and applying configuration",
+  "root_cause": "Reading config path environment variable after config file loading already ran causes the override to be ignored.",
+  "example": "Set o.configFilePath from env var inside Complete(), after overrideFlagSetDefaultFromConfig() already ran.",
+  "fix_example": "Apply environment variable config path overrides before reading and applying configuration.",
+  "trap": "Config is reloaded or lazily read after the override",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stern/stern",
+    "pr_number": 254,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tksm (Apache-2.0); verbatim comment not stored. Source: https://github.com/stern/stern/pull/254#discussion_r1161054054 at cmd/cmd.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

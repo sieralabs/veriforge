@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-loop-ignores-canceled-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-loop-ignores-canceled-context",
+  "category": "concurrency",
+  "trigger": "Context-aware backoff sleep returns immediately on cancellation without exiting the retry loop",
+  "guard_missing": "Check ctx.Err() before retrying or abort loop when sleep returns context error",
+  "root_cause": "Context-aware backoff sleep returns immediately on cancellation, but the retry loop never checks ctx.Err() and spins",
+  "example": "A retry loop calls sleepCtx(ctx, backoff) and continues retrying after Ctrl+C, spinning tightly.",
+  "fix_example": "if ctx.Err() != nil { return out, ctx.Err() } or abort retry loop when sleepCtx returns context",
+  "trap": "Not a bug if the loop checks ctx.Err() or op() error for context.Canceled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helmfile/helmfile",
+    "pr_number": 2683,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/helmfile/helmfile/pull/2683#discussion_r3509972748 at pkg/helmexec/exec.go:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

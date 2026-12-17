@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decimal-noop-round-skips-output-rescale",
+  "bank": "production",
+  "language": "Rust",
+  "class": "decimal-noop-round-skips-output-rescale",
+  "category": "api-contract",
+  "trigger": "Decimal rounding returns raw integer payload unchanged when input scale <= target scale",
+  "guard_missing": "Rescale the unchanged payload to the declared output scale",
+  "root_cause": "Returning raw integer payload when input_scale <= target_scale violates the declared zero output scale and changes the numeric value.",
+  "example": "Payload 25 at scale -2 (2500) rounded to -1 returns 25 at declared scale 0.",
+  "fix_example": "if digits <= 0 { return rescale_checked(value, scale, output_scale)?; }",
+  "trap": "Not a bug if the output type preserves the input scale unchanged.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lakehq/sail",
+    "pr_number": 3311,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lakehq/sail/pull/3311#discussion_r4923118371 at crates/sail-function/src/scalar/math/bround.rs:313.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

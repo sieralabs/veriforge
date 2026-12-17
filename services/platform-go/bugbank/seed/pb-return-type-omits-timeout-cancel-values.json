@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-return-type-omits-timeout-cancel-values",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "return-type-omits-timeout-cancel-values",
+  "category": "api-contract",
+  "trigger": "Exported TypeScript return type omits false or undefined resolved on cancel or timeout",
+  "guard_missing": "Including all runtime-possible resolved values in the return type union",
+  "root_cause": "Exported return type omits false and undefined resolved on cancel or timeout, making the signature unsound.",
+  "example": "type ConfirmResult = boolean; // resolves undefined on timeout",
+  "fix_example": "type ConfirmResult = boolean | undefined; type PromptResult = string | false | undefined;",
+  "trap": "The implementation rejects instead of resolving on timeout or cancel",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rsuite/rsuite",
+    "pr_number": 4519,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rsuite/rsuite/pull/4519#discussion_r2735891710 at src/useDialog/useDialog.tsx:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-addr-hardcodes-tcp-for-udp",
+  "bank": "production",
+  "language": "Go",
+  "class": "local-addr-hardcodes-tcp-for-udp",
+  "category": "api-contract",
+  "trigger": "A shared dialer helper sets LocalAddr to *net.TCPAddr for both TCP and UDP dials",
+  "guard_missing": "Select *net.TCPAddr or *net.UDPAddr based on the target dial network",
+  "root_cause": "Setting dialer.LocalAddr to *net.TCPAddr for all protocols causes UDP dials to fail because net.Dialer expects *net.UDPAddr.",
+  "example": "Assigning &net.TCPAddr{IP: ip} to dialer.LocalAddr causes DialContext(\"udp\", ...) to fail",
+  "fix_example": "Pass the dial network to the helper and set *net.UDPAddr for UDP or *net.TCPAddr for TCP.",
+  "trap": "The dialer helper is only ever invoked for TCP connections",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xvzc/spoofdpi",
+    "pr_number": 364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/xvzc/spoofdpi/pull/364#discussion_r2950637392 at internal/netutil/route_linux.go:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-invalidated-before-delete-completes",
+  "bank": "production",
+  "language": "Go",
+  "class": "cache-invalidated-before-delete-completes",
+  "category": "data-integrity",
+  "trigger": "Concurrent read repopulates cache with pre-delete value before remote delete request completes",
+  "guard_missing": "Defer cache invalidation until after the delete operation finishes",
+  "root_cause": "Invalidating cache before remote delete completes lets concurrent reads repopulate stale pre-delete entries.",
+  "example": "Calling cache.Delete(key) at the start of DeleteResource instead of deferring it until completion.",
+  "fix_example": "Defer cache invalidation until after the delete operation completes: defer c.invalidate(key).",
+  "trap": "When reads are serialized with deletes under the same lock",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "confluentinc/confluent-kafka-go",
+    "pr_number": 1658,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/confluentinc/confluent-kafka-go/pull/1658#discussion_r4894792037 at schemaregistry/schemaregistry_client.go:918.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-value-threshold-heuristic-misclassifies-bit-depth",
+  "bank": "production",
+  "language": "Python",
+  "class": "value-threshold-heuristic-misclassifies-bit-depth",
+  "category": "data-integrity",
+  "trigger": "Checking max(colorkey) > 255 to detect 16-bit depth misclassifies 16-bit keys with small values",
+  "guard_missing": "Track actual source bit depth instead of inferring it from component magnitude",
+  "root_cause": "Checking max(colorkey) > 255 to detect 16-bit depth misclassifies 16-bit keys whose components are all <= 255.",
+  "example": "if max(colorkey) > 255: return  # misses 16-bit (1, 0, 0)",
+  "fix_example": "Track actual source bit depth instead of inferring it from component magnitude.",
+  "trap": "When the format guarantees 16-bit keys always have a component > 255.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thumbor/thumbor",
+    "pr_number": 2010,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/thumbor/thumbor/pull/2010#discussion_r4930534096 at thumbor/engines/pil.py:1102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

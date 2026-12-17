@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-omitted-from-finally-leaks-resource",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cleanup-omitted-from-finally-leaks-resource",
+  "category": "resource-lifecycle",
+  "trigger": "An exception is thrown between resource acquisition and trailing dispose call",
+  "guard_missing": "Wrap resource lifecycle in try/finally to guarantee dispose runs",
+  "root_cause": "Calling dispose only on the success path leaks the resource when an intermediate operation throws an exception.",
+  "example": "Calling rec.dispose() only after drawOnCanvas() leaks the recorder if drawing throws",
+  "fix_example": "Wrap resource usage in `try { ... } finally { resource.dispose(); }` so cleanup always runs.",
+  "trap": "When intermediate operations cannot throw or resource is managed by RAII/using",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wcandillon/react-native-skia",
+    "pr_number": 3699,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wcandillon/react-native-skia/pull/3699#discussion_r2786012140 at packages/skia/src/sksg/StaticContainer.ts:68. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wcandillon/react-native-skia/pull/3699#discussion_r2786012161 at packages/skia/src/sksg/Reconciler.ts:69. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wcandillon/react-native-skia/pull/3699#discussion_r2786012158 at packages/skia/src/sksg/Container.web.ts:25. Merged near-duplicate pattern: Generalized pattern from public PR review comment by wojpawlik (MIT); verbatim comment not stored. Source: https://github.com/telegraf/telegraf/pull/1804#discussion_r1115630858 at src/context.ts:900.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-key-list-empty-fails-constructor",
+  "bank": "production",
+  "language": "Rust",
+  "class": "filtered-key-list-empty-fails-constructor",
+  "category": "api-contract",
+  "trigger": "Filtering out hidden metadata columns leaves an empty key list passed to a constructor that rejects empty lists.",
+  "guard_missing": "Supplying a constant fallback key when all columns are filtered out.",
+  "root_cause": "Filtering out hidden metadata columns can leave an empty key list, failing `DistinctOn::try_new` validation.",
+  "example": "Distinct over a zero-visible-column projection passes an empty key list to DistinctOn.",
+  "fix_example": "Supply a constant fallback key when the filtered key list is empty.",
+  "trap": "The constructor or plan node accepts an empty key list.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lakehq/sail",
+    "pr_number": 3305,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lakehq/sail/pull/3305#discussion_r4912311940 at crates/sail-plan/src/resolver/query/dedup.rs:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

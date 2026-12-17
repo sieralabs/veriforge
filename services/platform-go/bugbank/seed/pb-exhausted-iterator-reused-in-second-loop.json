@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exhausted-iterator-reused-in-second-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "exhausted-iterator-reused-in-second-loop",
+  "category": "data-integrity",
+  "trigger": "An iterator or generator is iterated over twice without materializing it",
+  "guard_missing": "Materialize the iterator into a list or tuple before multiple passes",
+  "root_cause": "Iterating over an unmaterialized generator twice exhausts it on the first pass, leaving the second loop empty.",
+  "example": "A comprehension consumes a generator variable, leaving a subsequent loop over it empty",
+  "fix_example": "items = list(get_items())",
+  "trap": "The helper returns a reusable sequence like list or tuple",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vitalik/django-ninja",
+    "pr_number": 974,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rchoquet (MIT); verbatim comment not stored. Source: https://github.com/vitalik/django-ninja/pull/974#discussion_r1413736417 at ninja/orm/factory.py:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

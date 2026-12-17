@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spurious-wait-error-treated-as-timeout",
+  "bank": "production",
+  "language": "Rust",
+  "class": "spurious-wait-error-treated-as-timeout",
+  "category": "concurrency",
+  "trigger": "Wait call returns a spurious or non-timeout error before the deadline has elapsed.",
+  "guard_missing": "Check for TimedOut error kind or re-check current time against deadline before returning.",
+  "root_cause": "Wait API can return early on spurious errors before deadline; treating any Err as timeout returns prematurely.",
+  "example": "Returning false on any Err from wait() instead of checking TimedOut or Instant::now() >= timeout.",
+  "fix_example": "Check err.Kind() == TimedOut or re-check Instant::now() >= deadline before returning false.",
+  "trap": "Wait API guarantees Err is only returned on timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Amanieu/parking_lot",
+    "pr_number": 481,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Amanieu (Apache-2.0); verbatim comment not stored. Source: https://github.com/Amanieu/parking_lot/pull/481#discussion_r2175366954 at core/src/thread_parker/sgx.rs:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

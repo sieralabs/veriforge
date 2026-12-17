@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-tag-match-misses-comma-options",
+  "bank": "production",
+  "language": "Go",
+  "class": "exact-tag-match-misses-comma-options",
+  "category": "api-contract",
+  "trigger": "Checking struct tag equality against \",inline\" instead of parsing comma-separated options",
+  "guard_missing": "Split struct tag on commas and check whether options contain inline",
+  "root_cause": "Comparing struct tag to `,inline` fails when additional comma-separated options like `omitempty` are present.",
+  "example": "Field tagged json:\",inline,omitempty\" fails tag == \",inline\" check and is not inlined",
+  "fix_example": "Split tag on commas; check `parts[0] == \"\"` and whether any option in `parts[1:]` equals `\"inline\"`.",
+  "trap": "Tag format strictly forbids any additional comma-separated options.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "danielgtaylor/huma",
+    "pr_number": 1006,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/danielgtaylor/huma/pull/1006#discussion_r3020635736 at schema.go:709.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

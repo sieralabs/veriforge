@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-list-copy-breaks-tuple-concatenation",
+  "bank": "production",
+  "language": "Python",
+  "class": "list-copy-breaks-tuple-concatenation",
+  "category": "api-contract",
+  "trigger": "Wrapping a tuple sequence in list() to copy it before concatenating with another tuple",
+  "guard_missing": "Preserving original sequence type via slicing or type-preserving copy before concatenation",
+  "root_cause": "Copying a tuple batch with list() changes its type, raising TypeError when concatenated with another tuple.",
+  "example": "initial_data = list(batch) turns a tuple into a list, raising TypeError on batch + initial_data",
+  "fix_example": "initial_data = batch[:] # preserves tuple or list type for concatenation",
+  "trap": "When batch is always a list or downstream code accepts any iterable without concatenation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/accelerate",
+    "pr_number": 4509,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/accelerate/pull/4509#discussion_r4509549841 at src/accelerate/data_loader.py:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

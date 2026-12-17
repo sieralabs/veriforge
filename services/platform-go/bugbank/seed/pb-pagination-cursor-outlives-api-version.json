@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-cursor-outlives-api-version",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pagination-cursor-outlives-api-version",
+  "category": "api-contract",
+  "trigger": "Client stores untagged pagination cursor then re-fetches capabilities and hits a newer backend version.",
+  "guard_missing": "Cursor is not tagged with API version or reset when backend capabilities change.",
+  "root_cause": "Untagged pagination cursor from v1 scan is sent to v2 backend with different index projection.",
+  "example": "Store cursor from v1 scan, then send it to v2 endpoint with different index projection.",
+  "fix_example": "Store apiVersion with cursor and reset cursor to null when backend capabilities change.",
+  "trap": "When capabilities are pinned per browse session or cursors encode their backend version.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openclaw/clawhub",
+    "pr_number": 3283,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Yigtwxx (MIT); verbatim comment not stored. Source: https://github.com/openclaw/clawhub/pull/3283#discussion_r3698303040 at src/routes/skills/-useSkillsBrowseModel.ts:276.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

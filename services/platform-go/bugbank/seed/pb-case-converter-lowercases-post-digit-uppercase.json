@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-converter-lowercases-post-digit-uppercase",
+  "bank": "production",
+  "language": "Rust",
+  "class": "case-converter-lowercases-post-digit-uppercase",
+  "category": "api-contract",
+  "trigger": "Converting PascalCase identifiers containing digits followed by uppercase letters like X509Certificate",
+  "guard_missing": "Preserve word-boundary state after digits so following uppercase letters are not lowercased",
+  "root_cause": "Dropping new_word = true on digits causes following uppercase letters in PascalCase/camelCase to be",
+  "example": "A camel/PascalCase converter drops new_word=true on digits, turning B2B into B2b",
+  "fix_example": "Preserve word-boundary state after digits so following uppercase letters are not lowercased.",
+  "trap": "Not a bug when the target style explicitly forbids uppercase after digits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "carthage-software/mago",
+    "pr_number": 2580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by azjezz (Apache-2.0); verbatim comment not stored. Source: https://github.com/carthage-software/mago/pull/2580#discussion_r4305250357 at crates/casing/src/common.rs:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

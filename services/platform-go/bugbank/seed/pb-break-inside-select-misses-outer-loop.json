@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-break-inside-select-misses-outer-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "break-inside-select-misses-outer-loop",
+  "category": "concurrency",
+  "trigger": "A Go loop wraps a select statement whose case or default branch uses an unlabeled break.",
+  "guard_missing": "Label the outer for loop and use a labeled break or return on exit.",
+  "root_cause": "An unlabeled break inside a select branch exits only the select, leaving the outer for loop running.",
+  "example": "An unlabeled break on io.EOF inside select's default branch only exits select, looping forever.",
+  "fix_example": "loop: for { select { default: if err == io.EOF { break loop } } }",
+  "trap": "Unlabeled break is intentional when only exiting the select branch to continue the outer loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tair-opensource/RedisShake",
+    "pr_number": 728,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by suxb201 (MIT); verbatim comment not stored. Source: https://github.com/tair-opensource/RedisShake/pull/728#discussion_r1436060512 at internal/aof/aof.go:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

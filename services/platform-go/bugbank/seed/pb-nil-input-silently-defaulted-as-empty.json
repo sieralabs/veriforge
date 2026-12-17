@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-input-silently-defaulted-as-empty",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-input-silently-defaulted-as-empty",
+  "category": "api-contract",
+  "trigger": "Caller passes nil for a required object instead of an empty map",
+  "guard_missing": "Check for nil interface before defaulting to an empty map",
+  "root_cause": "Removing the nil interface check causes null input to silently default to an empty map instead of failing validation.",
+  "example": "Removing nil check in struct packer lets null input silently become empty object",
+  "fix_example": "if value == nil { return zero, errors.New(\"null for non-null input\") } before type-asserting to map.",
+  "trap": "Nil is intentionally treated as an empty object with default fields",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graph-gophers/graphql-go",
+    "pr_number": 741,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/graph-gophers/graphql-go/pull/741#discussion_r3160273574 at internal/exec/packer/packer.go:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

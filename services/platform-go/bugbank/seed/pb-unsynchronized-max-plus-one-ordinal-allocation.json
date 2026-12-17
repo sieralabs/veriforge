@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-max-plus-one-ordinal-allocation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsynchronized-max-plus-one-ordinal-allocation",
+  "category": "concurrency",
+  "trigger": "Concurrent inserts compute next primary-key ordinal via MAX(idx) + 1 without serialization",
+  "guard_missing": "Serialize per-parent ordinal allocation or use a sequence/unique-retry loop",
+  "root_cause": "Concurrent inserts compute next primary-key ordinal via MAX(idx) + 1 without serialization, causing unique-constraint failures.",
+  "example": "INSERT INTO logs (id, idx) VALUES ($1, (SELECT COALESCE(MAX(idx), 0) + 1 ...))",
+  "fix_example": "Serialize per-parent ordinal allocation or use a sequence before inserting.",
+  "trap": "When inserts for the same parent are already serialized by an exclusive lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taskforcesh/bullmq",
+    "pr_number": 5328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taskforcesh/bullmq/pull/5328#discussion_r4902918808 at rust/src/postgres/backend.rs:1254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-notification-gated-on-parent-not-item-status",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "notification-gated-on-parent-not-item-status",
+  "category": "security",
+  "trigger": "A non-latest release is blocked by security scan while the latest release is",
+  "guard_missing": "Notification gate falls back to parent package scan status instead of the inserted",
+  "root_cause": "Non-latest release notification checks parent package scan status instead of the inserted release's own",
+  "example": "const status = isLatest ? releaseScanStatus : parent.scanStatus; if (status === 'clean') notify();",
+  "fix_example": "const status = getResolvedScanStatus(insertedRelease); if (status === 'clean') notifyFollowers();",
+  "trap": "When notification eligibility is always derived from the specific release being inserted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openclaw/clawhub",
+    "pr_number": 2958,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Patrick-Erichsen (MIT); verbatim comment not stored. Source: https://github.com/openclaw/clawhub/pull/2958#discussion_r3592786361 at convex/packages.ts:9598.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

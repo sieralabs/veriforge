@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-addrs-error-creates-wildcard-rule",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-addrs-error-creates-wildcard-rule",
+  "category": "error-handling",
+  "trigger": "Interface has no addresses or Addrs() fails",
+  "guard_missing": "Failing when interface addresses cannot be read or are empty",
+  "root_cause": "Ignoring interface address lookup errors leaves DestIPs empty, turning an interface-scoped rule into an unconditional wildcard.",
+  "example": "Ignoring iface.Addrs() errors leaves DestIPs empty, turning an interface-scoped rule into an unconditional wildcard.",
+  "fix_example": "Return an error when reading interface addresses fails or yields no usable IPs.",
+  "trap": "Empty address list is explicitly rejected by Match()",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nextdns/nextdns",
+    "pr_number": 1093,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nextdns/nextdns/pull/1093#discussion_r3422108366 at config/profile.go:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

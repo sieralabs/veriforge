@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-span-merge-loop-includes-anchor-cell",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "span-merge-loop-includes-anchor-cell",
+  "category": "ui-state",
+  "trigger": "Cell span merging loop starts at index 0 and can mark the anchor cell removed",
+  "guard_missing": "Starting the merge scan at j = 1 to skip the anchor cell",
+  "root_cause": "Span-merge loop starts at j = 0, marking the anchor cell removed: true when its own content is nil.",
+  "example": "for (let j = 0; j < span; j++) { if (isNil(cells[i + j])) cells[i + j].removed = true; }",
+  "fix_example": "for (let j = 1; j < span; j++) { ... } skipping the anchor cell at j = 0.",
+  "trap": "The anchor cell is guaranteed non-nil or handled separately before the loop",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rsuite/rsuite",
+    "pr_number": 4574,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rsuite/rsuite/pull/4574#discussion_r3208200676 at src/Table/internals/utils/mergeCells.tsx:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-identifier-regex-consumes-trailing-punctuation",
+  "bank": "production",
+  "language": "Python",
+  "class": "identifier-regex-consumes-trailing-punctuation",
+  "category": "api-contract",
+  "trigger": "An identifier ending in prose punctuation is matched by a greedy regex",
+  "guard_missing": "Strip or exclude trailing sentence punctuation from the identifier regex match",
+  "root_cause": "A greedy identifier regex including '.' consumes trailing sentence punctuation from surrounding prose, breaking lookups.",
+  "example": "A DOI regex including '.' in its character class consumes the trailing period of a citation",
+  "fix_example": "Strip trailing punctuation (`match.rstrip('.,;:')`) or exclude trailing punctuation in the regex.",
+  "trap": "Input is already an isolated identifier string with no surrounding prose",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Future-House/paper-qa",
+    "pr_number": 1379,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Future-House/paper-qa/pull/1379#discussion_r4724922200 at src/paperqa/contrib/retraction.py:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

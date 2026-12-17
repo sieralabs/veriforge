@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strong-listener-reference-leaks-short-lived-consumer",
+  "bank": "production",
+  "language": "Python",
+  "class": "strong-listener-reference-leaks-short-lived-consumer",
+  "category": "resource-lifecycle",
+  "trigger": "A long-lived provider stores a strong-reference callback to a short-lived consumer",
+  "guard_missing": "Use weak references for listeners or ensure every consumer type unregisters on",
+  "root_cause": "Long-lived provider holds strong-reference callbacks to short-lived consumers that lack cleanup, leaking",
+  "example": "client.add_listener(lambda: self.on_change()) keeps self alive forever if cleanup is omitted",
+  "fix_example": "Store weakref.ref(consumer) in listener list or unregister in consumer teardown/close.",
+  "trap": "Safe when all consumer types deterministically unregister their listeners on disposal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "strands-agents/harness-sdk",
+    "pr_number": 7146,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by poshinchen (Apache-2.0); verbatim comment not stored. Source: https://github.com/strands-agents/harness-sdk/pull/7146#discussion_r4953681377 at strands-py/src/strands/tools/registry.py:344.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

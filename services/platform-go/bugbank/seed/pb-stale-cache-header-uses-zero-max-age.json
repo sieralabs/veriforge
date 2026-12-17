@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-cache-header-uses-zero-max-age",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stale-cache-header-uses-zero-max-age",
+  "category": "api-contract",
+  "trigger": "An HTTP response sends Age alongside Cache-Control: max-age=0, stale-while-revalidate=N.",
+  "guard_missing": "Set max-age to the item TTL rather than 0 when Age is included.",
+  "root_cause": "Sending Age alongside Cache-Control: max-age=0 makes clients compute staleness from 0, exceeding stale-while-revalidate.",
+  "example": "Sending Age: 75 with max-age=0, stale-while-revalidate=30 makes clients compute 75s staleness, exceeding the 30s",
+  "fix_example": "Set max-age to item_ttl instead of 0 when Age is included on stale responses.",
+  "trap": "Responses that omit the Age header or are never evaluated by RFC 9111/5861 freshness rules.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spiceai/spiceai",
+    "pr_number": 17293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lukekim (Apache-2.0); verbatim comment not stored. Source: https://github.com/spiceai/spiceai/pull/17293#discussion_r4866207726 at crates/runtime-http/src/v1/mod.rs:925.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
