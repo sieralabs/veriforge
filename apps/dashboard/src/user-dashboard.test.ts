@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetAuthClientState, type UserDashboardPayload } from './auth-client'
 import {
@@ -670,5 +671,11 @@ describe('user-dashboard personal isolated tenant UI', () => {
       expect(root.findAll((el) => el.dataset.section === 'quick-start')).toHaveLength(0)
       cleanup()
     })
+  })
+
+  it('keeps .vf-ud-avatar[hidden] cleanly inside display:none !important guard separate from .vf-ud-quickstart in auth.css', () => {
+    const authCss = readFileSync(new URL('./styles/auth.css', import.meta.url), 'utf-8')
+    expect(authCss).not.toMatch(/\.vf-avatar-img\[hidden\],\s*\.vf-ud-quickstart\s*\{/)
+    expect(authCss).toMatch(/\.vf-ud-avatar\[hidden\],[\s\S]*?\.vf-ud-quickstart\[hidden\],[\s\S]*?display:\s*none\s*!important;/m)
   })
 })

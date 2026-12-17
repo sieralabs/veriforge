@@ -930,28 +930,6 @@
   outline-offset: 2px;
 }
 
-/* Ensure HTML [hidden] always wins over author display rules */
-.vf-auth-root [hidden],
-.vf-auth-gate-wrap [hidden],
-.vf-ud-root [hidden],
-.vf-user-dash [hidden],
-.vf-auth-main[hidden],
-.vf-auth-card[hidden],
-.vf-auth-tabs[hidden],
-.vf-auth-oauth[hidden],
-.vf-auth-github-btn[hidden],
-.vf-auth-github-note[hidden],
-.vf-auth-divider[hidden],
-.vf-auth-form[hidden],
-.vf-auth-field[hidden],
-.vf-auth-error[hidden],
-.vf-auth-next-hint[hidden],
-.vf-plan-selector[hidden],
-.vf-auth-gate-wrap[hidden],
-.vf-ud-root[hidden],
-.vf-ud-avatar[hidden],
-.vf-ud-github-badge[hidden],
-.vf-avatar-img[hidden],
 .vf-ud-quickstart {
   padding: 20px 22px;
   border-radius: var(--radius-lg);
@@ -1081,6 +1059,28 @@
   border-radius: 4px;
 }
 
+/* Ensure HTML [hidden] always wins over author display rules */
+.vf-auth-root [hidden],
+.vf-auth-gate-wrap [hidden],
+.vf-ud-root [hidden],
+.vf-user-dash [hidden],
+.vf-auth-main[hidden],
+.vf-auth-card[hidden],
+.vf-auth-tabs[hidden],
+.vf-auth-oauth[hidden],
+.vf-auth-github-btn[hidden],
+.vf-auth-github-note[hidden],
+.vf-auth-divider[hidden],
+.vf-auth-form[hidden],
+.vf-auth-field[hidden],
+.vf-auth-error[hidden],
+.vf-auth-next-hint[hidden],
+.vf-plan-selector[hidden],
+.vf-auth-gate-wrap[hidden],
+.vf-ud-root[hidden],
+.vf-ud-avatar[hidden],
+.vf-ud-github-badge[hidden],
+.vf-avatar-img[hidden],
 .vf-ud-quickstart[hidden],
 .vf-ud-kpis[hidden],
 .vf-ud-panel[hidden],

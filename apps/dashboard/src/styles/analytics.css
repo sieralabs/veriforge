@@ -640,8 +640,6 @@
   flex-wrap: wrap;
 }
 
-/* Focus-visible outlines for every interactive control */
-.vf-an-header h1:focus-visible,
 .vf-an-export-group {
   display: inline-flex;
   align-items: center;
@@ -659,11 +657,14 @@
   background: rgba(16, 185, 129, 0.16);
 }
 
-.vf-an-export-group[hidden],
-.vf-an-export-btn[hidden] {
-  display: none !important;
+.vf-an-banner.is-ok {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+  color: #a7f3d0;
 }
 
+/* Focus-visible outlines for every interactive control */
+.vf-an-header h1:focus-visible,
 .vf-an-window-btn:focus-visible,
 .vf-an-btn:focus-visible,
 .vf-an-action-link:focus-visible,
@@ -680,6 +681,8 @@
 /* Explicit scoped [hidden] guards */
 .vf-analytics-root [hidden],
 .vf-analytics-root[hidden],
+.vf-an-export-group[hidden],
+.vf-an-export-btn[hidden],
 .vf-an-btn[hidden],
 .vf-an-window-btn[hidden],
 .vf-an-action-link[hidden],

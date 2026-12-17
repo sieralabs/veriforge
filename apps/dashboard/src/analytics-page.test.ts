@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AnalyticsApiError,
   buildAnalyticsCsv,
@@ -9,6 +9,7 @@ import {
   mountAnalyticsPage,
   parseAnalyticsPayload,
   sanitizeCsvCell,
+  triggerAnalyticsDownload,
   type AnalyticsDailyPoint,
   type AnalyticsPayload,
 } from './analytics-page'
@@ -872,6 +873,8 @@ describe('mountAnalyticsPage', () => {
   })
 
   it('enforces [hidden] display:none !important, :focus-visible outlines, and clean CSS syntax in analytics.css', () => {
+    expect(analyticsCss).toMatch(/\.vf-an-header h1:focus-visible,[\s\S]*?outline:\s*2px solid #34d399;/m)
+    expect(analyticsCss).not.toMatch(/\.vf-an-header h1:focus-visible,\s*\.vf-an-export-group/)
     expect(analyticsCss).toMatch(/(?:^|\n)\[hidden\]\s*\{\s*display:\s*none\s*!important;/m)
     expect(analyticsCss).toContain('.vf-analytics-root [hidden]')
     expect(analyticsCss).toContain('display: none !important;')
@@ -884,16 +887,30 @@ describe('mountAnalyticsPage', () => {
     expect(analyticsCss).not.toMatch(/content:\s*;/)
   })
 
-  it('sanitizes CSV formula-injection payloads and exports CSV / JSON reports with Blob + URL cleanup', async () => {
-    // Formula injection neutralization (=, +, -, @, \t, \r)
+  it('sanitizes CSV formula-injection payloads (including null-prototype objects) and exports CSV / JSON reports with deferred URL.revokeObjectURL', async () => {
+    // Formula injection neutralization (=, +, -, @, |, %, \t, \r, \n, leading whitespace) and null-prototype safety
     expect(sanitizeCsvCell('=CMD()')).toBe("'=CMD()")
     expect(sanitizeCsvCell('+1+1')).toBe("'+1+1")
     expect(sanitizeCsvCell('-2+3')).toBe("'-2+3")
     expect(sanitizeCsvCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)")
+    expect(sanitizeCsvCell('|calc')).toBe("'|calc")
+    expect(sanitizeCsvCell('%00')).toBe("'%00")
+    expect(sanitizeCsvCell('  =1+1')).toBe("'  =1+1")
     expect(sanitizeCsvCell('\t=1')).toBe("'\t=1")
     expect(sanitizeCsvCell('\r=1')).toBe(`"'\r=1"`)
+    expect(sanitizeCsvCell('\n=1')).toBe(`"'\n=1"`)
+    expect(sanitizeCsvCell(Object.create(null))).toBe('')
     expect(sanitizeCsvCell('veriforge/api,core')).toBe('"veriforge/api,core"')
     expect(sanitizeCsvCell('veriforge/api')).toBe('veriforge/api')
+
+    // Array guards on malformed daily_series / top_repositories
+    const malformedPayload = {
+      ...samplePayload({ window_days: 7 }),
+      daily_series: null,
+      top_repositories: undefined,
+    } as unknown as AnalyticsPayload
+    expect(() => buildAnalyticsCsv(malformedPayload)).not.toThrow()
+    expect(buildAnalyticsCsv(malformedPayload)).toContain('summary,window_days,7')
 
     const payloadWithFormula: AnalyticsPayload = {
       ...samplePayload({ window_days: 7 }),
@@ -910,7 +927,8 @@ describe('mountAnalyticsPage', () => {
     expect(parsed.exported_at).toBe('2026-12-17T00:00:00Z')
     expect(parsed.report.window_days).toBe(7)
 
-    // Mounted Export CSV and Export JSON buttons trigger Blob download + URL.revokeObjectURL
+    // Mounted Export CSV and Export JSON buttons trigger Blob download + deferred URL.revokeObjectURL
+    vi.useFakeTimers()
     const dom = installStubDom()
     activeRestore = dom.restore
     const origCreateObjectUrl = URL.createObjectURL
@@ -932,21 +950,31 @@ describe('mountAnalyticsPage', () => {
       await flushMicrotasks()
 
       const exportCsvBtn = findAll(dom.container, (el) => el.dataset.action === 'export-csv')[0]
-      const exportJsonBtn = findAll(dom.container, (el) => el.dataset.action === 'export-json')[0]
       expect(exportCsvBtn).toBeDefined()
-      expect(exportJsonBtn).toBeDefined()
       expect(exportCsvBtn?.disabled).toBe(false)
-      expect(exportJsonBtn?.disabled).toBe(false)
 
       exportCsvBtn?.dispatch('click')
+      expect(dom.container.textContent).toContain('Exported veriforge-analytics-7d.csv.')
+
+      // Re-query JSON button after re-render
+      const exportJsonBtn = findAll(dom.container, (el) => el.dataset.action === 'export-json')[0]
+      expect(exportJsonBtn).toBeDefined()
       exportJsonBtn?.dispatch('click')
+      expect(dom.container.textContent).toContain('Exported veriforge-analytics-7d.json.')
 
       expect(createdBlobs).toHaveLength(2)
       expect(createdBlobs[0]?.type).toContain('text/csv')
       expect(createdBlobs[1]?.type).toContain('application/json')
+
+      // Deferred revocation: not revoked synchronously before 1000ms
+      expect(revokedUrls).toEqual([])
+      vi.advanceTimersByTime(1000)
       expect(revokedUrls).toEqual(['blob:veriforge-test-1', 'blob:veriforge-test-2'])
 
-      const docWithTracking = globalThis.document as unknown as { createdElements: StubEl[] }
+      const docWithTracking = globalThis.document as unknown as {
+        body: StubEl | null
+        createdElements: StubEl[]
+      }
       const downloadAnchors = docWithTracking.createdElements.filter(
         (el) => el.tagName === 'A' && el.download.startsWith('veriforge-analytics-'),
       )
@@ -956,8 +984,16 @@ describe('mountAnalyticsPage', () => {
       ])
       expect(downloadAnchors.every((a) => a.clicked && a.removed)).toBe(true)
 
+      // When document.body is unavailable, triggerAnalyticsDownload returns false and button shows inline error
+      docWithTracking.body = null
+      expect(triggerAnalyticsDownload('test.csv', 'a,b', 'text/csv')).toBe(false)
+      const csvBtnAfter = findAll(dom.container, (el) => el.dataset.action === 'export-csv')[0]
+      csvBtnAfter?.dispatch('click')
+      expect(dom.container.textContent).toContain('Could not start CSV download')
+
       cleanup()
     } finally {
+      vi.useRealTimers()
       URL.createObjectURL = origCreateObjectUrl
       URL.revokeObjectURL = origRevokeObjectUrl
     }

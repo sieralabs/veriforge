@@ -758,8 +758,15 @@ function hasAnyChartActivity(payload: AnalyticsPayload): boolean {
 }
 
 export function sanitizeCsvCell(value: unknown): string {
-  const raw = value === null || value === undefined ? '' : String(value)
-  const neutralized = /^[=+\-@\t\r]|^\s+[=+\-@]/.test(raw) ? `'${raw}` : raw
+  let raw = ''
+  if (value !== null && value !== undefined) {
+    try {
+      raw = String(value)
+    } catch {
+      raw = ''
+    }
+  }
+  const neutralized = /^[\t\r\n]|^\s*[=+\-@|%]/.test(raw) ? `'${raw}` : raw
   if (/[",\n\r]/.test(neutralized)) {
     return `"${neutralized.replace(/"/g, '""')}"`
   }
@@ -771,6 +778,8 @@ function csvRow(cells: readonly unknown[]): string {
 }
 
 export function buildAnalyticsCsv(payload: AnalyticsPayload): string {
+  const dailySeries = Array.isArray(payload.daily_series) ? payload.daily_series : []
+  const topRepositories = Array.isArray(payload.top_repositories) ? payload.top_repositories : []
   const lines: string[] = [
     csvRow(['section', 'metric', 'value']),
     csvRow(['summary', 'window_days', payload.window_days]),
@@ -795,12 +804,12 @@ export function buildAnalyticsCsv(payload: AnalyticsPayload): string {
     csvRow(['dismissed', payload.triage_breakdown.dismissed]),
     '',
     csvRow(['date', 'reviews', 'findings', 'high_critical']),
-    ...payload.daily_series.map((pt) =>
+    ...dailySeries.map((pt) =>
       csvRow([pt.date, pt.reviews, pt.findings, pt.high_critical]),
     ),
     '',
     csvRow(['repository', 'reviews', 'findings', 'high_critical']),
-    ...payload.top_repositories.map((repo) =>
+    ...topRepositories.map((repo) =>
       csvRow([repo.repository, repo.reviews, repo.findings, repo.high_critical]),
     ),
   ]
@@ -819,7 +828,12 @@ export function triggerAnalyticsDownload(
   content: string,
   mimeType: string,
 ): boolean {
-  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+  if (
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function' ||
+    !document.body ||
+    typeof document.body.append !== 'function'
+  ) {
     return false
   }
   const blob = new Blob([content], { type: mimeType })
@@ -827,23 +841,32 @@ export function triggerAnalyticsDownload(
   let anchor: HTMLAnchorElement | null = null
   try {
     anchor = document.createElement('a') as HTMLAnchorElement
+    if (typeof anchor.click !== 'function') {
+      if (typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrl)
+      }
+      return false
+    }
     anchor.href = objectUrl
     anchor.download = filename
     anchor.hidden = true
     anchor.setAttribute('download', filename)
-    if (document.body && typeof document.body.append === 'function') {
-      document.body.append(anchor)
-    }
-    if (typeof anchor.click === 'function') {
-      anchor.click()
+    document.body.append(anchor)
+    anchor.click()
+    if (typeof URL.revokeObjectURL === 'function') {
+      globalThis.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl)
+      }, 1000)
     }
     return true
+  } catch {
+    if (typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(objectUrl)
+    }
+    return false
   } finally {
     if (anchor && typeof anchor.remove === 'function') {
       anchor.remove()
-    }
-    if (typeof URL.revokeObjectURL === 'function') {
-      URL.revokeObjectURL(objectUrl)
     }
   }
 }
@@ -867,6 +890,7 @@ export function mountAnalyticsPage(
   let loadEpoch = 0
   let isRefreshing = false
   let inlineError: string | null = null
+  let inlineStatus: string | null = null
   let renderController: AbortController | null = null
   let activeFetchController: AbortController | null = null
 
@@ -974,12 +998,17 @@ export function mountAnalyticsPage(
       'click',
       () => {
         if (!data) return
+        const filename = `veriforge-analytics-${data.window_days}d.csv`
         const csv = buildAnalyticsCsv(data)
-        triggerAnalyticsDownload(
-          `veriforge-analytics-${data.window_days}d.csv`,
-          csv,
-          'text/csv;charset=utf-8',
-        )
+        const ok = triggerAnalyticsDownload(filename, csv, 'text/csv;charset=utf-8')
+        if (ok) {
+          inlineError = null
+          inlineStatus = `Exported ${filename}.`
+        } else {
+          inlineStatus = null
+          inlineError = 'Could not start CSV download in this browser environment.'
+        }
+        renderAnalytics()
       },
       { signal: rSignal },
     )
@@ -997,12 +1026,17 @@ export function mountAnalyticsPage(
       'click',
       () => {
         if (!data) return
+        const filename = `veriforge-analytics-${data.window_days}d.json`
         const json = buildAnalyticsJson(data)
-        triggerAnalyticsDownload(
-          `veriforge-analytics-${data.window_days}d.json`,
-          json,
-          'application/json;charset=utf-8',
-        )
+        const ok = triggerAnalyticsDownload(filename, json, 'application/json;charset=utf-8')
+        if (ok) {
+          inlineError = null
+          inlineStatus = `Exported ${filename}.`
+        } else {
+          inlineStatus = null
+          inlineError = 'Could not start JSON download in this browser environment.'
+        }
+        renderAnalytics()
       },
       { signal: rSignal },
     )
@@ -1491,9 +1525,17 @@ export function mountAnalyticsPage(
       errorBanner.append(el('span', inlineError))
     }
 
+    const statusBanner = el('div', undefined, 'vf-an-banner is-ok')
+    statusBanner.setAttribute('role', 'status')
+    statusBanner.hidden = !inlineStatus
+    if (inlineStatus) {
+      statusBanner.append(el('span', inlineStatus))
+    }
+
     root.append(
       header,
       errorBanner,
+      statusBanner,
       buildPrimaryKpis(payload.kpis),
       buildSecondaryStrip(payload.kpis),
       buildTrendPanel(payload, rSignal),
@@ -1516,6 +1558,7 @@ export function mountAnalyticsPage(
     activeFetchController = fetchController
 
     inlineError = null
+    inlineStatus = null
     if (data === null) {
       renderLoading()
     } else {

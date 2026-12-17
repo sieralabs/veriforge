@@ -688,7 +688,7 @@
   margin-top: 6px;
 }
 
-/* Focus-visible outlines for every interactive control */
+/* Saved Views */
 .vf-triage-saved-views {
   display: flex;
   align-items: center;
@@ -743,6 +743,7 @@
   color: #ecfdf5;
 }
 
+/* Focus-visible outlines for every interactive control */
 .vf-triage-header h1:focus-visible,
 .vf-triage-btn:focus-visible,
 .vf-triage-tab:focus-visible,
