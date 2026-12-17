@@ -356,7 +356,24 @@ describe('mountAnalyticsPage', () => {
 
     expect(calls).toEqual([{ url: '/v1/me/analytics?days=30', credentials: 'same-origin' }])
     expect(dom.container.textContent).toContain('Engineering & Security Analytics')
-    expect(dom.container.textContent).toContain('Live · Tenant Isolated')
+    expect(dom.container.textContent).not.toContain('Live · Tenant Isolated')
+    expect(dom.container.textContent).not.toMatch(/tenant/i)
+    expect(dom.container.textContent).not.toContain('Open Triage')
+
+    // Clean toolbar window buttons (7d | 30d | 90d)
+    const windowBtns = findAll(
+      dom.container,
+      (el) => el.tagName === 'BUTTON' && Boolean(el.dataset.windowDays),
+    )
+    expect(windowBtns.map((btn) => btn.textContent)).toEqual(['7d', '30d', '90d'])
+
+    // View Issues link in Triage Distribution navigates to /triage
+    const viewIssuesLink = findAll(
+      dom.container,
+      (el) => el.dataset.focusKey === 'analytics-view-issues',
+    )[0]
+    expect(viewIssuesLink?.textContent).toContain('View Issues')
+    expect(viewIssuesLink?.href).toBe('/triage')
 
     // Primary KPI cards
     const kpiCards = findAll(dom.container, (el) => Boolean(el.dataset.kpi))
@@ -592,6 +609,15 @@ describe('mountAnalyticsPage', () => {
     expect(dom.container.textContent).toContain('No reviews recorded in this time window yet')
     expect(dom.container.textContent).not.toContain('NaN')
 
+    // Severity Breakdown empty-state places "Launch a review →" inline beneath the empty text
+    const severityEmpty = findAll(
+      dom.container,
+      (el) => el.dataset.severityEmpty === 'true',
+    )[0]
+    expect(severityEmpty).toBeDefined()
+    expect(severityEmpty?.textContent).toContain('No findings categorized in this window yet.')
+    expect(severityEmpty?.textContent).toContain('Launch a review →')
+
     // Directly test buildTrendChartSvg across empty, single-point, zero, and hostile NaN/Infinity inputs
     const edgeSeriesList: Array<readonly AnalyticsDailyPoint[]> = [
       [],
@@ -625,6 +651,87 @@ describe('mountAnalyticsPage', () => {
         }
       }
     }
+
+    cleanup()
+  })
+
+  it('displays Verification Rate as muted "—" (not 100% emerald) when total_reviews === 0 or total_findings === 0', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    const zeroReviewsWith100Pct: AnalyticsPayload = {
+      window_days: 30,
+      kpis: {
+        total_reviews: 0,
+        completed_reviews: 0,
+        total_findings: 0,
+        high_critical_findings: 0,
+        citations_verified: 0,
+        verification_rate_pct: 100,
+        triage_resolved_count: 0,
+        active_automations: 0,
+        tracked_repos: 0,
+      },
+      daily_series: [],
+      top_repositories: [],
+      severity_breakdown: { high_critical: 0, standard: 0 },
+      triage_breakdown: { open: 0, in_progress: 0, resolved: 0, dismissed: 0 },
+    }
+
+    const reviewsWithZeroFindings: AnalyticsPayload = {
+      ...zeroReviewsWith100Pct,
+      kpis: {
+        ...zeroReviewsWith100Pct.kpis,
+        total_reviews: 5,
+        completed_reviews: 5,
+        total_findings: 0,
+        verification_rate_pct: 100,
+      },
+    }
+
+    let call = 0
+    const navigated: string[] = []
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      onNavigate: (path) => navigated.push(path),
+      fetchImpl: async () => {
+        call += 1
+        return jsonResponse(call === 1 ? zeroReviewsWith100Pct : reviewsWithZeroFindings)
+      },
+    })
+    await flushMicrotasks()
+
+    const verifyCard0 = findAll(dom.container, (el) => el.dataset.kpi === 'verification-rate')[0]
+    const verifyVal0 = findAll(verifyCard0!, (el) => el.className.includes('vf-an-kpi-value'))[0]
+    expect(verifyVal0?.textContent).toBe('—')
+    expect(verifyVal0?.className).toContain('is-muted')
+    expect(verifyVal0?.className).not.toContain('is-emerald')
+    expect(verifyCard0?.textContent).not.toContain('100%')
+
+    // Inline CTA beneath Severity Breakdown empty text navigates to /review
+    const sevLaunch = findAll(
+      dom.container,
+      (el) => el.dataset.focusKey === 'analytics-severity-empty-launch',
+    )[0]
+    expect(sevLaunch?.href).toBe('/review')
+    sevLaunch?.dispatch('click')
+    expect(navigated).toEqual(['/review'])
+
+    // Switch window -> 5 reviews, 0 findings, backend still sends 100%: must still render "—" in muted neutral
+    findAll(dom.container, (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '7')[0]?.dispatch('click')
+    await flushMicrotasks()
+
+    const verifyCardZeroFindings = findAll(
+      dom.container,
+      (el) => el.dataset.kpi === 'verification-rate',
+    )[0]
+    const verifyValZeroFindings = findAll(
+      verifyCardZeroFindings!,
+      (el) => el.className.includes('vf-an-kpi-value'),
+    )[0]
+    expect(verifyValZeroFindings?.textContent).toBe('—')
+    expect(verifyValZeroFindings?.className).toContain('is-muted')
+    expect(verifyValZeroFindings?.className).not.toContain('is-emerald')
+    expect(verifyCardZeroFindings?.textContent).not.toContain('100%')
 
     cleanup()
   })

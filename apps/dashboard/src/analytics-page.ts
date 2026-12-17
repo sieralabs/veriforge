@@ -309,7 +309,7 @@ async function fetchAnalytics(
     }
     if (!errorMessage) {
       if (response.status === 401) {
-        errorMessage = 'Your session has expired. Sign in to view tenant-isolated analytics.'
+        errorMessage = 'Your session has expired. Sign in to view workspace analytics.'
       } else if (response.status === 403) {
         errorMessage = 'You do not have permission to view analytics for this workspace.'
       } else {
@@ -930,32 +930,33 @@ export function mountAnalyticsPage(
     )
   }
 
-  function buildHeader(rSignal: AbortSignal): HTMLElement {
+  function buildHeader(): HTMLElement {
     const header = el('header', undefined, 'vf-an-header')
 
     const copy = el('div', undefined, 'vf-an-header-copy')
-    const titleRow = el('div', undefined, 'vf-an-title-row')
     const title = el('h1', 'Engineering & Security Analytics')
     title.tabIndex = -1
     title.setAttribute('tabindex', '-1')
     title.dataset.focusKey = 'analytics-heading'
 
-    const liveBadge = el('span', undefined, 'vf-an-live-badge')
-    const liveDot = el('span', undefined, 'vf-an-live-dot')
-    liveDot.setAttribute('aria-hidden', 'true')
-    liveBadge.append(liveDot, 'Live · Tenant Isolated')
-
-    titleRow.append(title, liveBadge)
     copy.append(
-      titleRow,
+      title,
       el(
         'p',
-        'Real-time review velocity, citation verification accuracy, and finding remediation scoped strictly to your workspace.',
+        'Review velocity, citation verification accuracy, and finding remediation for your workspace.',
         'vf-an-subtitle',
       ),
     )
 
-    const controls = el('div', undefined, 'vf-an-controls')
+    header.append(copy)
+    return header
+  }
+
+  function buildToolbar(rSignal: AbortSignal): HTMLElement {
+    const toolbar = el('div', undefined, 'vf-an-toolbar')
+    toolbar.setAttribute('role', 'toolbar')
+    toolbar.setAttribute('aria-label', 'Analytics filters and export controls')
+
     const windowGroup = el('div', undefined, 'vf-an-window-group')
     windowGroup.setAttribute('role', 'group')
     windowGroup.setAttribute('aria-label', 'Analytics time window')
@@ -964,12 +965,13 @@ export function mountAnalyticsPage(
       const isActive = selectedDays === days
       const btn = el(
         'button',
-        `${days} Days`,
+        `${days}d`,
         isActive ? 'vf-an-window-btn is-active' : 'vf-an-window-btn',
       ) as HTMLButtonElement
       btn.type = 'button'
       btn.dataset.windowDays = String(days)
       btn.dataset.focusKey = `analytics-window-${days}`
+      btn.setAttribute('aria-label', `Last ${days} days`)
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false')
       btn.addEventListener(
         'click',
@@ -981,6 +983,7 @@ export function mountAnalyticsPage(
       windowGroup.append(btn)
     }
 
+    const actions = el('div', undefined, 'vf-an-toolbar-actions')
     const exportGroup = el('div', undefined, 'vf-an-export-group')
     exportGroup.setAttribute('role', 'group')
     exportGroup.setAttribute('aria-label', 'Export analytics report')
@@ -988,7 +991,7 @@ export function mountAnalyticsPage(
     const exportCsvBtn = el(
       'button',
       'Export CSV',
-      'vf-an-btn vf-an-export-btn',
+      'vf-an-btn vf-an-btn-compact vf-an-export-btn',
     ) as HTMLButtonElement
     exportCsvBtn.type = 'button'
     exportCsvBtn.disabled = data === null || isRefreshing
@@ -1016,7 +1019,7 @@ export function mountAnalyticsPage(
     const exportJsonBtn = el(
       'button',
       'Export JSON',
-      'vf-an-btn vf-an-export-btn',
+      'vf-an-btn vf-an-btn-compact vf-an-export-btn',
     ) as HTMLButtonElement
     exportJsonBtn.type = 'button'
     exportJsonBtn.disabled = data === null || isRefreshing
@@ -1046,7 +1049,7 @@ export function mountAnalyticsPage(
     const refreshBtn = el(
       'button',
       isRefreshing ? 'Refreshing…' : 'Refresh',
-      'vf-an-btn',
+      'vf-an-btn vf-an-btn-compact vf-an-btn-ghost',
     ) as HTMLButtonElement
     refreshBtn.type = 'button'
     refreshBtn.disabled = isRefreshing
@@ -1059,9 +1062,9 @@ export function mountAnalyticsPage(
       { signal: rSignal },
     )
 
-    controls.append(windowGroup, exportGroup, refreshBtn)
-    header.append(copy, controls)
-    return header
+    actions.append(exportGroup, refreshBtn)
+    toolbar.append(windowGroup, actions)
+    return toolbar
   }
 
   function renderLoading(): void {
@@ -1073,11 +1076,12 @@ export function mountAnalyticsPage(
     root.dataset.windowDays = String(selectedDays)
     root.setAttribute('aria-busy', 'true')
 
-    const header = buildHeader(rSignal)
+    const header = buildHeader()
+    const toolbar = buildToolbar(rSignal)
     const stateCard = el('section', undefined, 'vf-an-state-card')
     const copyWrap = el('div')
     copyWrap.append(
-      el('h2', 'Loading live workspace analytics…', 'vf-an-panel-title'),
+      el('h2', 'Loading workspace analytics…', 'vf-an-panel-title'),
       el(
         'p',
         `Aggregating review telemetry, verified citations, and repository trends for the last ${selectedDays} days.`,
@@ -1086,7 +1090,7 @@ export function mountAnalyticsPage(
     )
     stateCard.append(copyWrap)
 
-    root.append(header, stateCard)
+    root.append(header, toolbar, stateCard)
     container.replaceChildren(root)
     restoreActiveFocus(root, focusSnapshot)
   }
@@ -1099,7 +1103,8 @@ export function mountAnalyticsPage(
     const root = el('div', undefined, 'vf-analytics-root')
     root.dataset.windowDays = String(selectedDays)
 
-    const header = buildHeader(rSignal)
+    const header = buildHeader()
+    const toolbar = buildToolbar(rSignal)
     const stateCard = el('section', undefined, 'vf-an-state-card')
     stateCard.setAttribute('role', 'alert')
 
@@ -1135,7 +1140,7 @@ export function mountAnalyticsPage(
     }
 
     stateCard.append(copyWrap, actions)
-    root.append(header, stateCard)
+    root.append(header, toolbar, stateCard)
     container.replaceChildren(root)
     restoreActiveFocus(root, focusSnapshot)
   }
@@ -1144,6 +1149,9 @@ export function mountAnalyticsPage(
     const grid = el('section', undefined, 'vf-an-kpis')
     grid.setAttribute('aria-label', 'Primary analytics metrics')
 
+    const hasReviews = kpis.total_reviews > 0
+    const hasFindings = kpis.total_findings > 0
+    const hasVerificationData = hasReviews && hasFindings
     const completionPct = safeRatioPct(kpis.completed_reviews, kpis.total_reviews)
     const triagePct = safeRatioPct(kpis.triage_resolved_count, kpis.total_findings)
 
@@ -1152,36 +1160,43 @@ export function mountAnalyticsPage(
       label: string
       value: string
       hint: string
-      tone?: 'is-emerald' | 'is-amber' | 'is-crimson'
+      tone?: 'is-emerald' | 'is-amber' | 'is-crimson' | 'is-muted'
     }> = [
       {
         id: 'total-reviews',
         label: 'Total Reviews',
         value: kpis.total_reviews.toLocaleString(),
-        hint: `${kpis.completed_reviews.toLocaleString()} completed (${formatPercent(completionPct)}%)`,
+        hint: hasReviews
+          ? `${kpis.completed_reviews.toLocaleString()} completed (${formatPercent(completionPct)}%)`
+          : 'No reviews in this window',
       },
       {
         id: 'findings-caught',
         label: 'Findings Caught',
         value: kpis.total_findings.toLocaleString(),
-        hint: `${kpis.high_critical_findings.toLocaleString()} high / critical severity`,
-        tone: 'is-amber',
+        hint: hasFindings
+          ? `${kpis.high_critical_findings.toLocaleString()} high / critical severity`
+          : 'No findings detected yet',
+        tone: hasFindings ? 'is-amber' : undefined,
       },
       {
         id: 'verification-rate',
         label: 'Verification Rate',
-        value: `${formatPercent(kpis.verification_rate_pct)}%`,
-        hint: `${kpis.citations_verified.toLocaleString()} citations verified`,
-        tone: 'is-emerald',
+        value: hasVerificationData ? `${formatPercent(kpis.verification_rate_pct)}%` : '—',
+        hint: hasVerificationData
+          ? `${kpis.citations_verified.toLocaleString()} citations verified`
+          : hasReviews
+            ? 'No findings to verify yet'
+            : 'No reviews recorded yet',
+        tone: hasVerificationData ? 'is-emerald' : 'is-muted',
       },
       {
         id: 'triage-resolved',
         label: 'Triage Resolved',
         value: kpis.triage_resolved_count.toLocaleString(),
-        hint:
-          kpis.total_findings > 0
-            ? `${formatPercent(triagePct)}% of detected findings resolved`
-            : 'No findings awaiting triage',
+        hint: hasFindings
+          ? `${formatPercent(triagePct)}% of detected findings resolved`
+          : 'No findings awaiting triage',
         tone: kpis.triage_resolved_count > 0 ? 'is-emerald' : undefined,
       },
     ]
@@ -1298,7 +1313,7 @@ export function mountAnalyticsPage(
         'vf-an-empty-copy',
       ),
     )
-    const emptyCta = el('a', 'Launch a review', 'vf-an-btn vf-an-btn-primary') as HTMLAnchorElement
+    const emptyCta = el('a', 'Launch a review →', 'vf-an-inline-cta') as HTMLAnchorElement
     emptyCta.dataset.focusKey = 'analytics-empty-launch'
     wireNavigationLink(emptyCta, '/review', rSignal)
     emptyBanner.append(emptyCopyWrap, emptyCta)
@@ -1339,7 +1354,7 @@ export function mountAnalyticsPage(
     return panel
   }
 
-  function buildBreakdownCards(payload: AnalyticsPayload): HTMLElement {
+  function buildBreakdownCards(payload: AnalyticsPayload, rSignal: AbortSignal): HTMLElement {
     const grid = el('section', undefined, 'vf-an-breakdown-grid')
     grid.setAttribute('aria-label', 'Severity and triage distribution')
 
@@ -1373,9 +1388,20 @@ export function mountAnalyticsPage(
 
     severityPanel.append(sevHead, sevBars)
     if (sevTotal === 0) {
-      severityPanel.append(
+      const sevEmpty = el('div', undefined, 'vf-an-breakdown-empty')
+      sevEmpty.dataset.severityEmpty = 'true'
+      sevEmpty.append(
         el('p', 'No findings categorized in this window yet.', 'vf-an-breakdown-note'),
       )
+      const launchInline = el(
+        'a',
+        'Launch a review →',
+        'vf-an-inline-cta',
+      ) as HTMLAnchorElement
+      launchInline.dataset.focusKey = 'analytics-severity-empty-launch'
+      wireNavigationLink(launchInline, '/review', rSignal)
+      sevEmpty.append(launchInline)
+      severityPanel.append(sevEmpty)
     }
 
     // Triage breakdown column
@@ -1387,7 +1413,10 @@ export function mountAnalyticsPage(
       el('h2', 'Triage Distribution', 'vf-an-panel-title'),
       el('p', 'Remediation workflow state across tracked workspace findings.', 'vf-an-panel-desc'),
     )
-    triHead.append(triCopy)
+    const viewIssuesLink = el('a', 'View Issues →', 'vf-an-section-link') as HTMLAnchorElement
+    viewIssuesLink.dataset.focusKey = 'analytics-view-issues'
+    wireNavigationLink(viewIssuesLink, '/triage', rSignal)
+    triHead.append(triCopy, viewIssuesLink)
 
     const tb = payload.triage_breakdown
     const triageTotal = tb.open + tb.in_progress + tb.resolved + tb.dismissed
@@ -1440,8 +1469,8 @@ export function mountAnalyticsPage(
       )
       const launchLink = el(
         'a',
-        'New PR review',
-        'vf-an-btn vf-an-btn-primary',
+        'Launch a review →',
+        'vf-an-inline-cta',
       ) as HTMLAnchorElement
       launchLink.dataset.focusKey = 'analytics-repos-empty-launch'
       wireNavigationLink(launchLink, '/review', rSignal)
@@ -1516,7 +1545,8 @@ export function mountAnalyticsPage(
       root.setAttribute('aria-busy', 'true')
     }
 
-    const header = buildHeader(rSignal)
+    const header = buildHeader()
+    const toolbar = buildToolbar(rSignal)
 
     const errorBanner = el('div', undefined, 'vf-an-banner is-error')
     errorBanner.setAttribute('role', 'alert')
@@ -1534,12 +1564,13 @@ export function mountAnalyticsPage(
 
     root.append(
       header,
+      toolbar,
       errorBanner,
       statusBanner,
       buildPrimaryKpis(payload.kpis),
       buildSecondaryStrip(payload.kpis),
       buildTrendPanel(payload, rSignal),
-      buildBreakdownCards(payload),
+      buildBreakdownCards(payload, rSignal),
       buildTopRepositoriesPanel(payload, rSignal),
     )
 
