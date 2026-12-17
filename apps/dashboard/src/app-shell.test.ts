@@ -277,15 +277,15 @@ describe('app-shell navigation model', () => {
     const items = SHELL_NAV_GROUPS.flatMap((group) => group.items)
     expect(items.map((item) => ({ id: item.id, label: item.label, href: item.href, isMockup: Boolean(item.isMockup) }))).toEqual([
       { id: 'dashboard', label: 'My Dashboard', href: '/dashboard', isMockup: false },
-      { id: 'triage', label: 'Triage', href: '/triage', isMockup: true },
+      { id: 'triage', label: 'Triage', href: '/triage', isMockup: false },
       { id: 'review', label: 'Review', href: '/review', isMockup: false },
       { id: 'verify', label: 'Verify', href: '/verify', isMockup: false },
       { id: 'secure', label: 'Secure', href: '/secure', isMockup: false },
       { id: 'workspace', label: 'Coding Agent', href: '/workspace', isMockup: false },
-      { id: 'automations', label: 'Automations', href: '/automations', isMockup: true },
-      { id: 'slack', label: 'Slack Bot', href: '/slack', isMockup: true },
+      { id: 'automations', label: 'Automations', href: '/automations', isMockup: false },
+      { id: 'slack', label: 'Slack Bot', href: '/slack', isMockup: false },
       { id: 'missed-findings', label: 'Learnings & Bug Bank', href: '/missed-findings', isMockup: false },
-      { id: 'analytics', label: 'Analytics', href: '/analytics', isMockup: true },
+      { id: 'analytics', label: 'Analytics', href: '/analytics', isMockup: false },
       { id: 'scopes', label: 'Scopes', href: '/scopes', isMockup: true },
       { id: 'settings', label: 'Organization Settings', href: '/settings', isMockup: false },
     ])
@@ -327,10 +327,10 @@ describe('app-shell navigation model', () => {
     expect(resolveActiveNavId({ page: 'missed-findings' })).toBe('missed-findings')
     expect(resolveActiveNavId({ page: 'settings' })).toBe('settings')
     expect(resolveActiveNavId({ page: 'settings-billing', mockup: true })).toBe('settings')
-    expect(resolveActiveNavId({ page: 'triage', mockup: true })).toBe('triage')
-    expect(resolveActiveNavId({ page: 'automations', mockup: true })).toBe('automations')
-    expect(resolveActiveNavId({ page: 'slack', mockup: true })).toBe('slack')
-    expect(resolveActiveNavId({ page: 'analytics', mockup: true })).toBe('analytics')
+    expect(resolveActiveNavId({ page: 'triage' })).toBe('triage')
+    expect(resolveActiveNavId({ page: 'automations' })).toBe('automations')
+    expect(resolveActiveNavId({ page: 'slack' })).toBe('slack')
+    expect(resolveActiveNavId({ page: 'analytics' })).toBe('analytics')
     expect(resolveActiveNavId({ page: 'scopes', mockup: true })).toBe('scopes')
     expect(resolveActiveNavId({ page: 'landing', notFound: false, pathname: '/' })).toBeUndefined()
   })
@@ -367,6 +367,10 @@ describe('app-shell navigation model', () => {
     const liveRoutes = [
       routeForPath('/review'),
       routeForPath('/dashboard'),
+      routeForPath('/triage'),
+      routeForPath('/automations'),
+      routeForPath('/slack'),
+      routeForPath('/analytics'),
       routeForPath('/verify'),
       routeForPath('/secure'),
       routeForPath('/workspace'),
@@ -409,7 +413,11 @@ describe('app-shell navigation model', () => {
   it('builds and filters Ctrl+K command palette items including live, mockup, resources, and sidebar toggle', () => {
     const items = buildCommandPaletteItems(false)
     expect(items.some((item) => item.href === '/review' && !item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/triage' && item.isMockup)).toBe(true)
+    expect(items.some((item) => item.href === '/triage' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
+    expect(items.some((item) => item.href === '/automations' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
+    expect(items.some((item) => item.href === '/slack' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
+    expect(items.some((item) => item.href === '/analytics' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
+    expect(items.some((item) => item.href === '/scopes' && item.isMockup)).toBe(true)
     expect(items.some((item) => item.href === '/secure/attack-surface' && item.isMockup)).toBe(true)
     expect(items.some((item) => item.href === '/secure/supply-chain' && item.isMockup)).toBe(true)
     expect(items.some((item) => item.href === '/settings/billing' && item.isMockup)).toBe(true)
@@ -422,7 +430,7 @@ describe('app-shell navigation model', () => {
     expect(collapsedItems.some((item) => item.action === 'toggle-sidebar' && item.label === 'Expand Sidebar')).toBe(true)
 
     const mockupMatches = filterCommandPaletteItems(items, 'mockup')
-    expect(mockupMatches.length).toBe(8)
+    expect(mockupMatches.length).toBe(4)
     expect(mockupMatches.every((item) => item.isMockup === true)).toBe(true)
 
     const slackMatches = filterCommandPaletteItems(items, 'slack')

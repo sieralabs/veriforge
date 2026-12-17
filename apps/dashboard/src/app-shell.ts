@@ -130,9 +130,8 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
         id: 'triage',
         label: 'Triage',
         href: '/triage',
-        description: 'Cross-repo PR risk triage queue (UI mockup)',
+        description: 'Cross-repo PR & finding risk triage queue with P1–P3 prioritization',
         icon: 'triage',
-        isMockup: true,
       },
       {
         id: 'review',
@@ -166,17 +165,15 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
         id: 'automations',
         label: 'Automations',
         href: '/automations',
-        description: 'Linear/Jira workflows and automated PR gates (UI mockup)',
+        description: 'Declarative review gates, ticket sync, and automated PR workflows',
         icon: 'automations',
-        isMockup: true,
       },
       {
         id: 'slack',
         label: 'Slack Bot',
         href: '/slack',
-        description: 'Slack @Veriforge alerts and war-room thread summaries (UI mockup)',
+        description: 'Slack webhook integration, alert routing, and live delivery logs',
         icon: 'slack',
-        isMockup: true,
       },
     ],
   },
@@ -197,9 +194,8 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
         id: 'analytics',
         label: 'Analytics',
         href: '/analytics',
-        description: 'Organization review velocity and defect trends (UI mockup)',
+        description: 'Personal review velocity, security coverage, and finding trends',
         icon: 'analytics',
-        isMockup: true,
       },
     ],
   },
@@ -369,6 +365,42 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         documentTitle: 'My Dashboard — Veriforge',
         ctaLabel: 'New PR Review',
         ctaHref: '/review',
+      }
+    case 'triage':
+      return {
+        eyebrow: 'Workspace',
+        title: 'PR Triage Queue',
+        subtitle: 'Prioritize cross-repo pull requests and citation-verified P1–P3 findings.',
+        documentTitle: 'Triage — Veriforge',
+        ctaLabel: 'Open PR Review',
+        ctaHref: '/review',
+      }
+    case 'automations':
+      return {
+        eyebrow: 'Workspace',
+        title: 'Automations & Workflows',
+        subtitle: 'Configure declarative review gates, alert triggers, and automated ticket sync.',
+        documentTitle: 'Automations — Veriforge',
+        ctaLabel: 'Open Triage Queue',
+        ctaHref: '/triage',
+      }
+    case 'slack':
+      return {
+        eyebrow: 'Workspace',
+        title: 'Slack Bot & Alerts',
+        subtitle: 'Route real-time Veriforge review alerts and test webhook deliveries to Slack.',
+        documentTitle: 'Slack Bot — Veriforge',
+        ctaLabel: 'Configure Automations',
+        ctaHref: '/automations',
+      }
+    case 'analytics':
+      return {
+        eyebrow: 'Insights',
+        title: 'Review Analytics',
+        subtitle: 'Track review throughput, finding resolution rates, and security trends across windows.',
+        documentTitle: 'Analytics — Veriforge',
+        ctaLabel: 'View Eval Benchmarks',
+        ctaHref: '/eval',
       }
     case 'verify':
       return {
