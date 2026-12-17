@@ -824,19 +824,19 @@ export function mountForgotPasswordPage(
   }
 }
 
-function scrubResetTokenFromBrowserUrl(): void {
+function scrubResetTokenFromBrowserUrl(): 'scrubbed' | 'absent' | 'failed' {
   if (
     typeof window === 'undefined' ||
     !window.location ||
     !window.history ||
     typeof window.history.replaceState !== 'function'
   ) {
-    return
+    return 'absent'
   }
   const currentSearch = window.location.search ?? ''
-  if (!currentSearch) return
+  if (!currentSearch) return 'absent'
   const params = new URLSearchParams(currentSearch)
-  if (!params.has('token')) return
+  if (!params.has('token')) return 'absent'
   params.delete('token')
   const remaining = params.toString()
   const pathname = window.location.pathname || '/reset-password'
@@ -844,8 +844,10 @@ function scrubResetTokenFromBrowserUrl(): void {
   const cleanedUrl = `${pathname}${remaining ? `?${remaining}` : ''}${hash}`
   try {
     window.history.replaceState(null, '', cleanedUrl)
+    return 'scrubbed'
   } catch {
     // Never abort reset page mount if history.replaceState is blocked by browser policy.
+    return 'failed'
   }
 }
 
@@ -869,7 +871,7 @@ export function mountResetPasswordPage(
   let memoryToken = (options.initialToken ?? initialParams.get('token') ?? '').trim()
 
   // Strip ?token= from the address bar immediately so reset tokens never linger in history/Referer.
-  scrubResetTokenFromBrowserUrl()
+  const scrubStatus = scrubResetTokenFromBrowserUrl()
 
   const { wrapper, card, errorBanner, successBanner } = createRecoveryShell({
     activePath: '/reset-password',
@@ -884,11 +886,11 @@ export function mountResetPasswordPage(
     probeHealth: options.probeHealth,
   })
 
-  const tokenNotice = el(
-    'p',
-    'Reset token loaded from link and removed from the browser URL bar for your security.',
-    'vf-auth-token-pill',
-  )
+  const tokenNoticeText =
+    scrubStatus === 'failed'
+      ? 'Reset token loaded from your reset link. Close this tab after updating your password.'
+      : 'Reset token loaded from link and removed from the browser URL bar for your security.'
+  const tokenNotice = el('p', tokenNoticeText, 'vf-auth-token-pill')
   tokenNotice.hidden = !memoryToken
 
   const form = el('form', undefined, 'vf-auth-form') as HTMLFormElement

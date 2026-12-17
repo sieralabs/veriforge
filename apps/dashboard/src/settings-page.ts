@@ -106,6 +106,17 @@ function copyableCommandRow(label: string, command: string, signal: AbortSignal)
   const copyBtn = el('button', 'Copy', 'secondary-button vf-settings-copy-btn') as HTMLButtonElement
   copyBtn.type = 'button'
   copyBtn.setAttribute('aria-label', `Copy ${label} command`)
+  let resetCopyTimer: number | undefined
+  signal.addEventListener(
+    'abort',
+    () => {
+      if (resetCopyTimer !== undefined && typeof window !== 'undefined') {
+        window.clearTimeout(resetCopyTimer)
+        resetCopyTimer = undefined
+      }
+    },
+    { once: true },
+  )
   copyBtn.addEventListener(
     'click',
     () => {
@@ -116,7 +127,11 @@ function copyableCommandRow(label: string, command: string, signal: AbortSignal)
             if (signal.aborted) return
             copyBtn.textContent = 'Copied'
             showToast(`${label} command copied`, 'ok')
-            window.setTimeout(() => {
+            if (resetCopyTimer !== undefined) {
+              window.clearTimeout(resetCopyTimer)
+            }
+            resetCopyTimer = window.setTimeout(() => {
+              resetCopyTimer = undefined
               if (!signal.aborted) copyBtn.textContent = 'Copy'
             }, 1800)
             return
@@ -219,12 +234,13 @@ export function mountSettingsPage(
   const fetchFn = options.fetchImpl ?? (typeof fetch === 'function' ? fetch : undefined)
   const downloadFn = options.triggerDownload ?? triggerFileDownload
 
+  const cachedUser = getCachedAuthUser()
   let currentUser: AuthUser | null =
-    options.initialUser !== undefined ? options.initialUser : getCachedAuthUser()
+    options.initialUser !== undefined ? options.initialUser : cachedUser
   let hasPassword: boolean | undefined =
     options.initialHasPassword !== undefined
       ? options.initialHasPassword
-      : currentUser
+      : currentUser && cachedUser && currentUser.id === cachedUser.id
         ? getCachedHasPassword()
         : undefined
   let hydratingPasswordStatus =
