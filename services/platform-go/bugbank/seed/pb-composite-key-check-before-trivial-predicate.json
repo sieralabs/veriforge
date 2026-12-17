@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-composite-key-check-before-trivial-predicate",
+  "bank": "production",
+  "language": "Rust",
+  "class": "composite-key-check-before-trivial-predicate",
+  "category": "api-contract",
+  "trigger": "Predicate splitter checks composite-key arity before handling trivial always-true predicates.",
+  "guard_missing": "Tautology predicates are not short-circuited before multi-column fallback.",
+  "root_cause": "Checking composite-key arity before handling trivial always-true predicates forces unnecessary residual filtering.",
+  "example": "A scan with a composite key and Expr::True gets marked as needing post-filtering, disabling early limit.",
+  "fix_example": "Handle trivial always-true predicates before checking key_schema field count.",
+  "trap": "Not a bug if trivial predicates are stripped by an earlier normalization pass.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tonbo-io/tonbo",
+    "pr_number": 583,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ethe (Apache-2.0); verbatim comment not stored. Source: https://github.com/tonbo-io/tonbo/pull/583#discussion_r2797779326 at src/db/scan.rs:1166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

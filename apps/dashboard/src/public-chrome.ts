@@ -31,10 +31,10 @@ export const ANNOUNCEMENT_STORAGE_KEY = 'veriforge.announcement.bugbank108.dismi
 
 export const ANNOUNCEMENT_BAR = {
   prefix: 'New:',
-  body: '2470-pattern Self-Learning Bug Bank + citation-verified PR reviews — ',
+  body: '2664-pattern Self-Learning Bug Bank + citation-verified PR reviews — ',
   cta: 'Start reviewing free →',
   fullText:
-    'New: 2470-pattern Self-Learning Bug Bank + citation-verified PR reviews — Start reviewing free →',
+    'New: 2664-pattern Self-Learning Bug Bank + citation-verified PR reviews — Start reviewing free →',
   href: '/signup?next=/review',
 } as const
 

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-repeated-update-append-merges-existing-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "repeated-update-append-merges-existing-state",
+  "category": "data-integrity",
+  "trigger": "Update callback append-merges incoming fields into existing state instead of rebuilding.",
+  "guard_missing": "Reset or replace existing entries when the update callback runs.",
+  "root_cause": "Update callback append-merges incoming fields into prior state instead of rebuilding from the incoming record.",
+  "example": "Calling on_record multiple times on one span duplicates previously recorded label values.",
+  "fix_example": "Rebuild labels from the incoming record on each update instead of extending existing labels.",
+  "trap": "Update callback executes at most once per entity.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "metrics-rs/metrics",
+    "pr_number": 706,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tobz (MIT); verbatim comment not stored. Source: https://github.com/metrics-rs/metrics/pull/706#discussion_r4075139323 at metrics-tracing-context/src/tracing_integration.rs:221.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stateless-confirmation-token-allows-replay",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stateless-confirmation-token-allows-replay",
+  "category": "security",
+  "trigger": "Signed confirmation state is validated without consuming a single-use nonce.",
+  "guard_missing": "Atomically consume a unique confirmation nonce in a server-side store.",
+  "root_cause": "Validating a signed token without consuming a nonce allows replay against restored hard links.",
+  "example": "Restoring a deleted file via hard link lets an attacker replay confirmation to delete again.",
+  "fix_example": "Store and atomically consume a unique confirmation nonce server-side before executing the confirmed action.",
+  "trap": "Confirmed action is strictly idempotent and safe to replay.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelcontextprotocol/servers",
+    "pr_number": 5961,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/modelcontextprotocol/servers/pull/5961#discussion_r4902868602 at src/filesystem/confirm-delete.ts:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

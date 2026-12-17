@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-domain-type-not-unwrapped-before-switch",
+  "bank": "production",
+  "language": "Go",
+  "class": "domain-type-not-unwrapped-before-switch",
+  "category": "api-contract",
+  "trigger": "Type switch receives a domain or alias type instead of its underlying base type",
+  "guard_missing": "No unwrapping of domain type to base type before switching on type ID",
+  "root_cause": "Switching on a domain type ID without unwrapping to its base type causes fallthrough that overwrites the parameter type.",
+  "example": "Window frame offset inference falls through switch on domain type and overwrites parameter type",
+  "fix_example": "Unwrap domain or alias types to their underlying base type before switching on type IDs.",
+  "trap": "Domain types intentionally have distinct semantics from their base type in that switch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dolthub/doltgresql",
+    "pr_number": 4082,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fulghum (Apache-2.0); verbatim comment not stored. Source: https://github.com/dolthub/doltgresql/pull/4082#discussion_r4920690552 at server/connection_extended.go:714.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

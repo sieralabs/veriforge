@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-detached-spawn-opens-windows-console-slowdown",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "detached-spawn-opens-windows-console-slowdown",
+  "category": "resource-lifecycle",
+  "trigger": "Spawning child processes with detached: true on Windows creates a console window.",
+  "guard_missing": "Only set detached: true on non-Windows platforms supporting process-group killing.",
+  "root_cause": "Setting detached: true unconditionally on Windows spawns visible console windows and slows launches.",
+  "example": "Passing detached: true unconditionally to fork or spawn slows Windows launches and flashes consoles.",
+  "fix_example": "Set detached: process.platform !== 'win32' so detached process groups are only used on POSIX.",
+  "trap": "Not a bug when windowsHide: true is set and detached persistence is required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stryker-mutator/stryker-js",
+    "pr_number": 6020,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LayZeeDK (Apache-2.0); verbatim comment not stored. Source: https://github.com/stryker-mutator/stryker-js/pull/6020#discussion_r4324775784 at packages/node-test-runner/src/node-test-test-runner.ts:336.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

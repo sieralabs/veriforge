@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readlink-without-symlink-check-throws",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "readlink-without-symlink-check-throws",
+  "category": "error-handling",
+  "trigger": "Calling readlink after only checking file existence when the path is a regular file.",
+  "guard_missing": "No lstat symlink type check or EINVAL error handling before calling readlink.",
+  "root_cause": "Calling readlink after only checking existence throws EINVAL when the existing path is a regular file.",
+  "example": "Checking fs.existsSync(path) then calling fs.promises.readlink(path) throws EINVAL if path is a regular file.",
+  "fix_example": "Check lstat().isSymbolicLink() or catch EINVAL before calling readlink(file).",
+  "trap": "Caller guarantees the path is always a symlink.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/corepack",
+    "pr_number": 767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aduh95 (MIT); verbatim comment not stored. Source: https://github.com/nodejs/corepack/pull/767#discussion_r2509693651 at sources/commands/Enable.ts:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

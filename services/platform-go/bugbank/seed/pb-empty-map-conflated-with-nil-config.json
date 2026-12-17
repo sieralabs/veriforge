@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-map-conflated-with-nil-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-map-conflated-with-nil-config",
+  "category": "api-contract",
+  "trigger": "Validation rejects an empty map the same way as a nil or unparsed config.",
+  "guard_missing": "Checking for nil specifically so a valid empty map is accepted.",
+  "root_cause": "Validation rejects a valid empty map the same way as a nil or unparsed configuration.",
+  "example": "A deliberate {} config file parses to a non-nil empty map and is rejected as empty.",
+  "fix_example": "if cfg == nil { return err }  // allow len(cfg) == 0",
+  "trap": "Not a bug when an empty map is semantically invalid and forbidden by the schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bank-vaults/bank-vaults",
+    "pr_number": 3944,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by csatib02 (Apache-2.0); verbatim comment not stored. Source: https://github.com/bank-vaults/bank-vaults/pull/3944#discussion_r4256058299 at internal/vault/config_files.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

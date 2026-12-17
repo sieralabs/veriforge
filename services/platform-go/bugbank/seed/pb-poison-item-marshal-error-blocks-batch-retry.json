@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-poison-item-marshal-error-blocks-batch-retry",
+  "bank": "production",
+  "language": "Go",
+  "class": "poison-item-marshal-error-blocks-batch-retry",
+  "category": "error-handling",
+  "trigger": "A single item in a retried batch fails serialization (e.g. NaN).",
+  "guard_missing": "Skip or dead-letter unserializable items instead of retrying the whole batch.",
+  "root_cause": "Failing the entire batch on one json.Marshal error leaves the poison item, blocking retries forever.",
+  "example": "Failing export batch on one json.Marshal error causes infinite retries of the poison item.",
+  "fix_example": "Log a warning, skip the unserializable item, and continue marshaling and exporting remaining items.",
+  "trap": "All-or-nothing atomicity is required and failed batches are not retried.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thomaspoignant/go-feature-flag",
+    "pr_number": 6416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thomaspoignant (MIT); verbatim comment not stored. Source: https://github.com/thomaspoignant/go-feature-flag/pull/6416#discussion_r4579273657 at exporter/redshiftexporter/exporter.go:482.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-all-pk-columns-break-upsert-sql",
+  "bank": "production",
+  "language": "Python",
+  "class": "all-pk-columns-break-upsert-sql",
+  "category": "api-contract",
+  "trigger": "Upsert SQL builder generates UPDATE SET from non-PK columns when all columns are keys.",
+  "guard_missing": "Emit a no-op conflict handler when the non-primary-key column list is empty.",
+  "root_cause": "Building an upsert UPDATE SET clause from non-key columns produces invalid SQL when all are keys.",
+  "example": "Upserting a table where every column is a primary key produces invalid UPDATE SET WHERE syntax.",
+  "fix_example": "If non_pk_columns is empty, emit a no-op conflict handler instead of an empty UPDATE SET.",
+  "trap": "Not a bug when schema or caller guarantees at least one non-key column.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-sdk-pandas",
+    "pr_number": 3447,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kukushking (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/aws-sdk-pandas/pull/3447#discussion_r4009396306 at awswrangler/oracle.py:482.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

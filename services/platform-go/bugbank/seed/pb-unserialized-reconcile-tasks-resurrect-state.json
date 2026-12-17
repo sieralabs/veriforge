@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unserialized-reconcile-tasks-resurrect-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unserialized-reconcile-tasks-resurrect-state",
+  "category": "concurrency",
+  "trigger": "Concurrent update and delete tasks for the same entity run without locking.",
+  "guard_missing": "Acquire a per-entity distributed lock before loading state and hold through mutations.",
+  "root_cause": "Concurrent update and delete tasks for the same entity run unserialized, letting stale snapshots resurrect deleted state.",
+  "example": "A stale update task recreates external backlinks after a delete task already removed them.",
+  "fix_example": "Acquire a per-entity distributed lock before loading state and hold it through all mutations.",
+  "trap": "Tasks are serialized per entity by the queue or idempotency version checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outline/outline",
+    "pr_number": 15031,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/outline/outline/pull/15031#discussion_r4924090208 at plugins/linear/server/tasks/LinearBacklinksTask.ts:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

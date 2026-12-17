@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-win32-exclusive-share-blocks-byte-lock",
+  "bank": "production",
+  "language": "Python",
+  "class": "win32-exclusive-share-blocks-byte-lock",
+  "category": "concurrency",
+  "trigger": "Concurrent Windows callers open same lockfile before acquiring byte-range lock",
+  "guard_missing": "Set read/write share mode in CreateFileW so callers reach byte-range lock",
+  "root_cause": "Opening lockfile with dwShareMode=0 causes ERROR_SHARING_VIOLATION on concurrent opens before byte-range locking can serialize callers.",
+  "example": "CreateFileW with dwShareMode=0 raises ERROR_SHARING_VIOLATION before msvcrt.locking serializes access",
+  "fix_example": "Allow read and write sharing in CreateFileW and rely on byte-range locking to serialize access.",
+  "trap": "Exclusive open is intentionally used as the sole lock mechanism.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/748#discussion_r4690011280 at reme/components/action_item_store/local_action_item_store.py:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

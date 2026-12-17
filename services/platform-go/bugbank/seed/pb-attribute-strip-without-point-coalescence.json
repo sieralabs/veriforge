@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-attribute-strip-without-point-coalescence",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "attribute-strip-without-point-coalescence",
+  "category": "data-integrity",
+  "trigger": "Dropping a reserved attribute independently leaves distinct points with identical labels.",
+  "guard_missing": "Coalesce data points sharing identical remaining labels after stripping.",
+  "root_cause": "Stripping a reserved attribute per point leaves distinct points with identical labels and conflicting values.",
+  "example": "Stripping a conflicting label from histogram points without merging emits conflicting sum samples.",
+  "fix_example": "Coalesce data points sharing identical remaining labels after stripping the reserved attribute.",
+  "trap": "Data points are already unique on the remaining label set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-js",
+    "pr_number": 7289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-js/pull/7289#discussion_r4908365024 at experimental/packages/opentelemetry-exporter-prometheus/src/PrometheusSerializer.ts:611.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

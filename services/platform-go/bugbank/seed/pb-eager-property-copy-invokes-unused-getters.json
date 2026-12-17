@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-property-copy-invokes-unused-getters",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eager-property-copy-invokes-unused-getters",
+  "category": "api-contract",
+  "trigger": "Copying an options object with Reflect.get invokes getters on unused properties.",
+  "guard_missing": "Preserve property descriptors lazily instead of eagerly reading all own keys.",
+  "root_cause": "Copying options with Reflect.get invokes getters on unused properties, throwing before the request runs.",
+  "example": "Cloning fetch init options via Reflect.ownKeys triggers a throwing getter on an ignored property.",
+  "fix_example": "Preserve own property descriptors lazily with Object.defineProperties instead of eagerly reading values.",
+  "trap": "Source object is a plain data object without accessor properties.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-js",
+    "pr_number": 7342,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-js/pull/7342#discussion_r4901359757 at experimental/packages/opentelemetry-instrumentation-fetch/src/fetch.ts:365.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

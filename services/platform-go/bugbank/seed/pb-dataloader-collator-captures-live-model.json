@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dataloader-collator-captures-live-model",
+  "bank": "production",
+  "language": "Python",
+  "class": "dataloader-collator-captures-live-model",
+  "category": "resource-lifecycle",
+  "trigger": "DataLoader uses multiprocessing workers with a collator holding a live model reference.",
+  "guard_missing": "Pass model=None to collator when decoder-only or using multiprocessing workers.",
+  "root_cause": "Passing live model to DataCollator breaks spawn pickling and pins model memory in persistent workers.",
+  "example": "DataCollator(model=live_model) breaks spawn pickling and pins memory in persistent workers.",
+  "fix_example": "Pass model=None to the collator when using decoder-only models or multiprocessing workers.",
+  "trap": "DataLoader runs single-process with num_workers=0 and collator needs the model.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "allenai/open-instruct",
+    "pr_number": 1816,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alok-108 (Apache-2.0); verbatim comment not stored. Source: https://github.com/allenai/open-instruct/pull/1816#discussion_r4648253803 at open_instruct/finetune.py:828.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

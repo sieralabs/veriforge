@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-host-proxy-exclusion-disables-shared-client",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "host-proxy-exclusion-disables-shared-client",
+  "category": "api-contract",
+  "trigger": "Proxy exclusion for one endpoint host disables proxying on a shared client.",
+  "guard_missing": "Resolve proxy settings per request destination host rather than mutating the shared client.",
+  "root_cause": "Checking NO_PROXY only on the token URL disables proxying on the shared OAuth2 client for all hosts.",
+  "example": "Excluding the OAuth token host bypasses the proxy for subsequent userinfo requests to another host.",
+  "fix_example": "Resolve proxy usage per request destination host rather than disabling the agent on the shared client.",
+  "trap": "All requests made by the shared client target the same excluded host.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outline/outline",
+    "pr_number": 14969,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/outline/outline/pull/14969#discussion_r4878077947 at server/utils/passport.ts:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

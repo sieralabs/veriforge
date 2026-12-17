@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-codecs-lookup-rejects-locale-encoding",
+  "bank": "production",
+  "language": "Python",
+  "class": "codecs-lookup-rejects-locale-encoding",
+  "category": "api-contract",
+  "trigger": "Code passes a file encoding string to codecs.lookup before opening.",
+  "guard_missing": "Handle Python special encoding name \"locale\" before calling codecs.lookup.",
+  "root_cause": "Passing encoding=\"locale\" to codecs.lookup raises LookupError because \"locale\" is an open() alias, not a codec.",
+  "example": "codecs.lookup(\"locale\") raises LookupError even though Path.open accepts encoding=\"locale\".",
+  "fix_example": "Pass \"locale\" directly to Path.open without calling codecs.lookup on that encoding.",
+  "trap": "The encoding parameter is already validated against a strict codec allowlist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/836#discussion_r4908015447 at reme/config/config_parser.py:241. Merged near-duplicate pattern: Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/806#discussion_r4908015330 at reme/components/file_chunker/json_file_chunker.py:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

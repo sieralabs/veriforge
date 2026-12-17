@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-list-prefixed-code-fence-misses-opening",
+  "bank": "production",
+  "language": "Python",
+  "class": "list-prefixed-code-fence-misses-opening",
+  "category": "api-contract",
+  "trigger": "A Markdown code fence opens after a list marker, so only its closing fence is matched.",
+  "guard_missing": "Strip leading list markers before matching opening code fence delimiters.",
+  "root_cause": "Line-based fence regex misses opening fences prefixed by list markers, so the closing fence toggles fence state.",
+  "example": "A bullet item starting with ```python causes the closing ``` to be parsed as an unclosed fence.",
+  "fix_example": "Track list/container prefixes when matching fence openings so indented closing fences do not open new blocks.",
+  "trap": "The parser uses a full Markdown AST rather than line-based regex matching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 856,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/856#discussion_r4908029445 at reme/steps/file_io/_daily_index.py:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

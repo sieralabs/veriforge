@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-object-literal-proto-key-sets-prototype",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "object-literal-proto-key-sets-prototype",
+  "category": "api-contract",
+  "trigger": "Codegen emits an uncomputed object literal property using an arbitrary identifier name.",
+  "guard_missing": "No computed property key or __proto__ check when emitting object properties.",
+  "root_cause": "Emitting uncomputed __proto__ in an object literal sets the prototype instead of defining a property.",
+  "example": "Emitting { __proto__: fn }.__proto__ sets the prototype instead of defining a named property.",
+  "fix_example": "Use computed string key types.stringLiteral(id.name) with computed: true when emitting properties.",
+  "trap": "Not a bug when the property key is emitted as a computed string literal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stryker-mutator/stryker-js",
+    "pr_number": 6362,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stryker-mutator/stryker-js/pull/6362#discussion_r4798598590 at packages/instrumenter/src/mutant-placers/expression-mutant-placer.ts:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

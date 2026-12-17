@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-process-local-registry-missed-across-workers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "process-local-registry-missed-across-workers",
+  "category": "data-integrity",
+  "trigger": "Distributed finalize step reads process-local registry populated on another worker.",
+  "guard_missing": "Pass shared state through durable workflow context instead of process-local memory.",
+  "root_cause": "Usage lives in a process-local registry, so finalize steps on other workers see undefined usage.",
+  "example": "Error handler reads getRunRegistryEntry(runId), which is undefined on another worker.",
+  "fix_example": "Pass accumulated usage through shared workflow state instead of reading a process-local registry.",
+  "trap": "All workflow steps execute within the same process.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mastra-ai/mastra",
+    "pr_number": 32882,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by arthurfiorette (NOASSERTION); verbatim comment not stored. Source: https://github.com/mastra-ai/mastra/pull/32882#discussion_r4967075973 at workflows/inngest/src/workflow.ts:765.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

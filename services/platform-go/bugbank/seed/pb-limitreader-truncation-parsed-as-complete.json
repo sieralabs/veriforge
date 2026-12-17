@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-limitreader-truncation-parsed-as-complete",
+  "bank": "production",
+  "language": "Go",
+  "class": "limitreader-truncation-parsed-as-complete",
+  "category": "api-contract",
+  "trigger": "A bounded reader stops at the byte limit and passes truncated data to a parser.",
+  "guard_missing": "Read one extra byte past the limit and return an error when exceeded.",
+  "root_cause": "io.LimitReader stops silently at the byte cap, passing truncated data to downstream JSON parsing.",
+  "example": "Using io.LimitReader(stream, max) with io.ReadAll silently truncates oversized input before JSON parsing.",
+  "fix_example": "Read max+1 bytes with LimitReader and return an error if len(data) > max.",
+  "trap": "Safe when truncation is explicitly desired, such as log previews or best-effort snippets.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/trivy-operator",
+    "pr_number": 2893,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/trivy-operator/pull/2893#discussion_r2866343556 at pkg/vulnerabilityreport/controller/scanjob.go:438.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

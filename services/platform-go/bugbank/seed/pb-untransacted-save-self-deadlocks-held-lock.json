@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untransacted-save-self-deadlocks-held-lock",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "untransacted-save-self-deadlocks-held-lock",
+  "category": "concurrency",
+  "trigger": "A method acquires a row lock in a transaction then calls save() without that transaction.",
+  "guard_missing": "Pass the active transaction to the subsequent save() call.",
+  "root_cause": "Acquiring a row lock in a transaction then calling save without that transaction self-deadlocks.",
+  "example": "Reloading a locked row into a draft branch and calling this.save() without ctx.transaction self-deadlocks.",
+  "fix_example": "Pass the active transaction context into the subsequent save call: this.save(null, { transaction }).",
+  "trap": "No row lock is held in the enclosing transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outline/outline",
+    "pr_number": 15062,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/outline/outline/pull/15062#discussion_r4954665803 at server/models/Document.ts:1517.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

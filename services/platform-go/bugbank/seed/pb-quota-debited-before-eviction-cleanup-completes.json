@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quota-debited-before-eviction-cleanup-completes",
+  "bank": "production",
+  "language": "Python",
+  "class": "quota-debited-before-eviction-cleanup-completes",
+  "category": "resource-lifecycle",
+  "trigger": "Pool debits evicted worker quota before cleanup succeeds, letting replacement exceed cap.",
+  "guard_missing": "Keep evicted worker charged against quota until reap and cleanup succeed.",
+  "root_cause": "Eviction debits quota before closing the victim, letting replacements spawn while cleanup is incomplete.",
+  "example": "Spawn debits victim before closing; reap times out and replacement starts while old child lives.",
+  "fix_example": "Gate quota debit and replacement spawning on successful victim retirement.",
+  "trap": "Eviction cleanup is synchronous and releases resources before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixorigin/matrixone",
+    "pr_number": 34997,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by iamlinjunhong (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixorigin/matrixone/pull/34997#discussion_r4962961744 at pkg/udf/python/worker/worker.py:3782.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

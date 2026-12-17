@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drain-loop-replenished-by-own-body",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drain-loop-replenished-by-own-body",
+  "category": "concurrency",
+  "trigger": "Drain loop body enqueues new items into the same queue being drained.",
+  "guard_missing": "Close the queue to new writes or bound the drain iterations.",
+  "root_cause": "Drain loop body enqueues new items into the same queue, causing an infinite loop on shutdown.",
+  "example": "Printing queued messages in a while-not-empty loop hangs if printing enqueues more messages.",
+  "fix_example": "Close the queue to new writes before draining, or bound the drain iterations.",
+  "trap": "Not a bug when the drain action is guaranteed never to enqueue items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ccbrown/iocraft",
+    "pr_number": 343,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ccbrown/iocraft/pull/343#discussion_r4730624532 at packages/iocraft/src/render.rs:626.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

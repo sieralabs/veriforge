@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-same-name-inner-tag-closes-outer-frame",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "same-name-inner-tag-closes-outer-frame",
+  "category": "security",
+  "trigger": "An inner element with the same tag name closes an outer namespace frame prematurely.",
+  "guard_missing": "Counting nested same-name descendants before closing the outer frame on an end tag.",
+  "root_cause": "An inner HTML element with the same tag name prematurely closes the outer integration-point namespace frame.",
+  "example": "<annotation-xml><annotation-xml></annotation-xml> closes the outer integration point on the inner end tag.",
+  "fix_example": "Track nested same-name descendants so only the matching outer end tag closes the frame.",
+  "trap": "Safe when the grammar forbids nesting elements with the same tag name.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inikulin/parse5",
+    "pr_number": 1921,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/inikulin/parse5/pull/1921#discussion_r4495121653 at packages/parse5-sax-parser/lib/parser-feedback-simulator.ts:218.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

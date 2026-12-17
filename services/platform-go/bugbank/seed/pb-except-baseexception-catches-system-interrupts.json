@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-except-baseexception-catches-system-interrupts",
+  "bank": "production",
+  "language": "Python",
+  "class": "except-baseexception-catches-system-interrupts",
+  "category": "error-handling",
+  "trigger": "Code catches BaseException instead of Exception in a try block",
+  "guard_missing": "Narrowing the except clause to Exception or re-raising BaseException subclasses",
+  "root_cause": "Catching BaseException intercepts KeyboardInterrupt and SystemExit, preventing normal process termination and interrupt handling.",
+  "example": "Wrapping a float conversion in except BaseException swallows KeyboardInterrupt and SystemExit",
+  "fix_example": "Catch Exception instead of BaseException so system-exiting exceptions propagate normally.",
+  "trap": "Not a bug when cleanup re-raises BaseException or runs in a top-level runner.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mesa/mesa",
+    "pr_number": 4556,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by quaquel (Apache-2.0); verbatim comment not stored. Source: https://github.com/mesa/mesa/pull/4556#discussion_r4900233186 at mesa/model.py:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

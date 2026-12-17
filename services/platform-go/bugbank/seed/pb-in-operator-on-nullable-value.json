@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-operator-on-nullable-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "in-operator-on-nullable-value",
+  "category": "api-contract",
+  "trigger": "Using the in operator on a potentially nullish or primitive value.",
+  "guard_missing": "No non-null object check before applying the in operator.",
+  "root_cause": "Using the in operator on an unvalidated value throws TypeError when it is nullish.",
+  "example": "Type guard checks 'code' in err without verifying err is non-null, throwing TypeError.",
+  "fix_example": "Guard with typeof val === 'object' && val !== null before using the in operator.",
+  "trap": "Not a bug when the parameter type guarantees a non-null object.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/corepack",
+    "pr_number": 764,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aduh95 (MIT); verbatim comment not stored. Source: https://github.com/nodejs/corepack/pull/764#discussion_r2504835317 at sources/nodeUtils.ts:8.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delimiter-scan-counts-escaped-braces",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "delimiter-scan-counts-escaped-braces",
+  "category": "api-contract",
+  "trigger": "A brace-matching scanner treats escaped literal braces as group delimiters.",
+  "guard_missing": "Skip backslash-escaped characters when scanning for opening or closing group braces.",
+  "root_cause": "Brace-matching scanner treats backslash-escaped literal braces as group delimiters, truncating or merging adjacent groups.",
+  "example": "An RTF picture containing escaped braces in metadata is truncated or merged with the next picture.",
+  "fix_example": "Skip backslash-escaped characters when scanning for opening or closing group braces.",
+  "trap": "The format does not support backslash-escaped delimiter characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outline/outline",
+    "pr_number": 14921,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/outline/outline/pull/14921#discussion_r4822494946 at shared/editor/plugins/UploadPlugin.ts:406.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

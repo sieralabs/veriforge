@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typeof-object-check-allows-null-dereference",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "typeof-object-check-allows-null-dereference",
+  "category": "error-handling",
+  "trigger": "A type guard checks typeof x === \"object\" before accessing properties on x.",
+  "guard_missing": "No explicit x !== null check before dereferencing properties of x.",
+  "root_cause": "Checking typeof x === \"object\" without x !== null passes for null, causing a TypeError on property access.",
+  "example": "Passing null passes typeof x === \"object\", causing a TypeError when reading x.prop.",
+  "fix_example": "Add an explicit x != null or x !== null check before dereferencing properties on x.",
+  "trap": "Not a bug when x was already narrowed to non-null earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "standard-schema/standard-schema",
+    "pr_number": 61,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/standard-schema/standard-schema/pull/61#discussion_r3883417539 at packages/utils/src/isStandardJsonSchema/isStandardJsonSchema.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

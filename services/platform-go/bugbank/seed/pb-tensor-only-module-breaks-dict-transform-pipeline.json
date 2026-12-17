@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tensor-only-module-breaks-dict-transform-pipeline",
+  "bank": "production",
+  "language": "Python",
+  "class": "tensor-only-module-breaks-dict-transform-pipeline",
+  "category": "api-contract",
+  "trigger": "A tensor-only nn.Module is placed inside a dict-preserving torchvision v2 transform pipeline.",
+  "guard_missing": "No wrapper like T.Lambda(..., Tensor) to dispatch only on tensor values.",
+  "root_cause": "Placing a tensor-only nn.Module inside a dict-preserving v2 transform Sequential raises TypeError on dict inputs.",
+  "example": "Appending nn.Hardtanh to a v2 transform Sequential raises TypeError when given a sample dict.",
+  "fix_example": "Wrap the tensor-only module in T.Lambda(module, Tensor) so it dispatches only on tensor values.",
+  "trap": "Not a bug when the pipeline only ever receives raw Tensor inputs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "torchgeo/torchgeo",
+    "pr_number": 4327,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/torchgeo/torchgeo/pull/4327#discussion_r4729630468 at torchgeo/models/resnet.py:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

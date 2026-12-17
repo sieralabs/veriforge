@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-periodic-flush-raises-after-teardown-clear",
+  "bank": "production",
+  "language": "Python",
+  "class": "periodic-flush-raises-after-teardown-clear",
+  "category": "concurrency",
+  "trigger": "A periodic background flush thread raises an error when teardown has cleared the writer.",
+  "guard_missing": "Returning early when the writer is None during normal shutdown.",
+  "root_cause": "A background flush thread raises an error when teardown concurrently clears the writer reference to None.",
+  "example": "Deactivating the logger sets _db_writer to None, causing the concurrent flush thread to raise RuntimeError.",
+  "fix_example": "if self._writer is None: return  # exit cleanly during teardown",
+  "trap": "Not a bug when the flush thread is joined and stopped before clearing the writer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "atopile/atopile",
+    "pr_number": 1689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nickkrstevski (MIT); verbatim comment not stored. Source: https://github.com/atopile/atopile/pull/1689#discussion_r2897050199 at src/atopile/logging.py:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

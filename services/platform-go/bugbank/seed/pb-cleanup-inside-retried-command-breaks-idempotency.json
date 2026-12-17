@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-inside-retried-command-breaks-idempotency",
+  "bank": "production",
+  "language": "Python",
+  "class": "cleanup-inside-retried-command-breaks-idempotency",
+  "category": "error-handling",
+  "trigger": "Retried command deletes its staging directory or inputs before returning.",
+  "guard_missing": "Run cleanup in a separate post-retry step after receiving response.",
+  "root_cause": "Deleting staging files inside retried command breaks retries after transport failures.",
+  "example": "Upload command deletes parts before returning, so lost-response retries fail.",
+  "fix_example": "Run the idempotent command first, then delete staging files after retries finish.",
+  "trap": "Safe when the command never retries automatically on transport failures.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "allenai/open-instruct",
+    "pr_number": 1871,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alok-108 (Apache-2.0); verbatim comment not stored. Source: https://github.com/allenai/open-instruct/pull/1871#discussion_r4648199408 at open_instruct/environments/backends.py:1370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

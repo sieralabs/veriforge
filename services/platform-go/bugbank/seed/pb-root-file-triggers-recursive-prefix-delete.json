@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-root-file-triggers-recursive-prefix-delete",
+  "bank": "production",
+  "language": "Python",
+  "class": "root-file-triggers-recursive-prefix-delete",
+  "category": "data-integrity",
+  "trigger": "A root-level file has no directory prefix, adding target root to recursive deletion.",
+  "guard_missing": "No check to delete root-level files non-recursively instead of adding target root.",
+  "root_cause": "A root-level file has no directory prefix, adding the bare target root to recursive deletion.",
+  "example": "When x has no slash, rpartition(\"/\")[0] is empty and adds target_path/ for recursive deletion.",
+  "fix_example": "Delete root-level files non-recursively instead of adding the bare target root prefix.",
+  "trap": "Not a bug when wiping the entire target root is intended or root files cannot exist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-sdk-pandas",
+    "pr_number": 3430,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kukushking (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/aws-sdk-pandas/pull/3430#discussion_r4009326926 at awswrangler/s3/_copy.py:173.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

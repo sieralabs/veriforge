@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-positional-index-replaces-map-lookup",
+  "bank": "production",
+  "language": "Rust",
+  "class": "positional-index-replaces-map-lookup",
+  "category": "data-integrity",
+  "trigger": "Keyed lookup is replaced with positional slice indexing plus a name equality check",
+  "guard_missing": "Map or key-based lookup preserving order independence and deduplication",
+  "root_cause": "Positional slice indexing silently drops schemas when task_ids and schemas differ in order or deduplication.",
+  "example": "Iterating task IDs by enumerate index and calling schemas.get(i) drops mismatched schemas",
+  "fix_example": "Look up schemas by task key in a map instead of indexing by enumeration position.",
+  "trap": "Both collections are guaranteed to have identical length, ordering, and 1-to-1 correspondence.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "copper-project/copper-rs",
+    "pr_number": 1292,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Scofield626 (Apache-2.0); verbatim comment not stored. Source: https://github.com/copper-project/copper-rs/pull/1292#discussion_r3871738471 at core/cu29_export/src/mcap_export.rs:374.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

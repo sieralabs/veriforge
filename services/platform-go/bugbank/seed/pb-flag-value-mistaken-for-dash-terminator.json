@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flag-value-mistaken-for-dash-terminator",
+  "bank": "production",
+  "language": "Go",
+  "class": "flag-value-mistaken-for-dash-terminator",
+  "category": "api-contract",
+  "trigger": "CLI wrapper searches raw argument slice for \"--\" to locate end-of-flags terminator",
+  "guard_missing": "Parser-aware flag-value tracking or Cobra ArgsLenAtDash instead of raw slice search",
+  "root_cause": "Searching raw CLI arguments for \"--\" misinterprets a flag value equal to \"--\" as the end-of-flags terminator.",
+  "example": "Inserting a flag before slices.Index(args, \"--\") splits \"--app-name --\" and injects into value.",
+  "fix_example": "Use parser-aware flag tracking or ArgsLenAtDash() instead of raw slice index search.",
+  "trap": "Not a bug when \"--\" cannot appear as a flag value or arguments are already parsed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GoogleCloudPlatform/gcsfuse",
+    "pr_number": 5346,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by meet2mky (Apache-2.0); verbatim comment not stored. Source: https://github.com/GoogleCloudPlatform/gcsfuse/pull/5346#discussion_r4942859029 at cmd/legacy_main.go:432.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
