@@ -1271,13 +1271,17 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
   badge.append(badgeDot, badgeText)
 
   const h1 = el('h1')
-  const rotatingAccent = el('span', 'Never ship the same bug twice.', 'vf-hero-h1-accent vf-hero-h1-rotator')
-  rotatingAccent.dataset.heroRotateIndex = '0'
-  rotatingAccent.dataset.heroCapability = 'bug-bank'
+  const staticPrefix = el('span', 'Never ship the same', 'vf-hero-h1-prefix')
+  const rotatingWord = el('span', 'bug', 'vf-hero-h1-accent vf-hero-h1-rotator')
+  rotatingWord.dataset.heroRotateIndex = '0'
+  rotatingWord.dataset.heroCapability = 'bug-bank'
+  const staticSuffix = el('span', 'twice.', 'vf-hero-h1-suffix')
+  const line2 = el('span', undefined, 'vf-hero-h1-line2')
+  line2.append(staticPrefix, rotatingWord, staticSuffix)
   h1.append(
     document.createTextNode('Merge faster.'),
     document.createElement('br'),
-    rotatingAccent,
+    line2,
   )
 
   const subtitle = el(

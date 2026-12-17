@@ -372,8 +372,23 @@
   color: transparent;
 }
 
+.vf-hero-h1-line2 {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 0.24em;
+  max-width: 100%;
+}
+
+.vf-hero-h1-prefix,
+.vf-hero-h1-suffix {
+  display: inline-block;
+  color: var(--text-primary);
+}
+
 .vf-hero-h1-rotator {
-  min-height: 2.16em;
+  display: inline-block;
   will-change: transform, opacity, filter;
 }
 
