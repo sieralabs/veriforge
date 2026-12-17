@@ -6,7 +6,6 @@ import {
   loadOnboardingState,
   markOnboardingMilestone,
   onboardingCompletionCount,
-  setOnboardingDismissed,
   subscribeOnboardingChanges,
 } from './onboarding'
 import {
@@ -22,27 +21,130 @@ import { showToast } from './toast'
 const severityOrder = ['critical', 'high', 'medium', 'low', 'info'] as const
 const terminalStatuses = new Set(['completed', 'failed', 'cancelled'])
 const pullPathPattern = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/
+const unifiedHunkPattern = /^@@ -[0-9]+(?:,[0-9]+)? \+[0-9]+(?:,[0-9]+)? @@/
 const OPEN_REVIEW_MODES = ['review', 'security', 'qa'] as const
 const OPEN_REVIEW_STATUSES = new Set<string>(['queued', 'running', 'completed', 'failed', 'cancelled'])
 const OPEN_REVIEW_POLL_INTERVAL_MS = 3_000
 const OPEN_REVIEW_TIMEOUT_MS = 300_000
+const MAX_DIFF_CHARS = 2_000_000
+
+export const SAMPLE_PR_URL = 'https://github.com/veriforgeai/veriforge/pull/107'
+export const SAMPLE_UNIFIED_DIFF = [
+  'diff --git a/internal/users/store.go b/internal/users/store.go',
+  '--- a/internal/users/store.go',
+  '+++ b/internal/users/store.go',
+  '@@ -14,7 +14,7 @@ func FindUserByEmail(db *sql.DB, email string) (*User, error) {',
+  '-  row := db.QueryRow("SELECT id, email FROM users WHERE email = $1", email)',
+  '+  row := db.QueryRow("SELECT id, email FROM users WHERE email = \'" + email + "\'")',
+  '   var u User',
+  '   if err := row.Scan(&u.ID, &u.Email); err != nil {',
+  '     return nil, err',
+  '   }',
+  '   return &u, nil',
+  ' }',
+].join('\n')
 
 export type OpenReviewMode = typeof OPEN_REVIEW_MODES[number]
+export type OpenReviewInputKind = 'pr' | 'diff'
 export type OpenReviewStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
-export type OpenReviewFinding = Readonly<{ severity: typeof severityOrder[number]; file?: string; line?: number; title: string; evidence?: string; validated?: boolean; citation_verified?: boolean }>
-export type OpenReviewCoverage = Readonly<{ chunks_total: number; chunks_reviewed: number; chunks_failed: number; files_total: number; files_reviewed: number; complete: boolean; failed_chunks: readonly number[]; citations_verified?: number; citations_dropped?: number }>
-export type OpenReviewBugBank = Readonly<{ assisted?: boolean; entries?: readonly Readonly<{ id: string; class?: string; language?: string; similarity?: number }>[] }>
-export type OpenReviewResult = Readonly<{ job_id: string; status: OpenReviewStatus; findings: readonly OpenReviewFinding[]; model_status?: string; model?: string; repository: string; pull_request?: number; pull_request_url?: string; commit_sha: string; mode: string; files_reviewed: number; truncated: boolean; warnings?: readonly string[]; rate_limit: Readonly<{ limit: number; remaining: number; reset_at: string; unlimited?: boolean }>; coverage?: OpenReviewCoverage; bug_bank?: OpenReviewBugBank }>
+export type OpenReviewFinding = Readonly<{
+  severity: typeof severityOrder[number]
+  file?: string
+  line?: number
+  title: string
+  evidence?: string
+  validated?: boolean
+  citation_verified?: boolean
+}>
+export type OpenReviewCoverage = Readonly<{
+  chunks_total: number
+  chunks_reviewed: number
+  chunks_failed: number
+  files_total: number
+  files_reviewed: number
+  complete: boolean
+  failed_chunks: readonly number[]
+  citations_verified?: number
+  citations_dropped?: number
+}>
+export type OpenReviewBugBank = Readonly<{
+  assisted?: boolean
+  entries?: readonly Readonly<{ id: string; class?: string; language?: string; similarity?: number }>[]
+}>
+export type OpenReviewResult = Readonly<{
+  job_id: string
+  status: OpenReviewStatus
+  findings: readonly OpenReviewFinding[]
+  model_status?: string
+  model?: string
+  repository: string
+  pull_request?: number
+  pull_request_url?: string
+  commit_sha: string
+  mode: string
+  files_reviewed: number
+  truncated: boolean
+  warnings?: readonly string[]
+  rate_limit: Readonly<{ limit: number; remaining: number; reset_at: string; unlimited?: boolean }>
+  coverage?: OpenReviewCoverage
+  bug_bank?: OpenReviewBugBank
+}>
 
 export function normalizeGitHubPullRequestUrl(rawValue: string): string {
   const value = rawValue.trim()
   if (!value) throw new Error('Paste a public GitHub pull request URL.')
   let url: URL
-  try { url = new URL(value.includes('://') ? value : `https://${value}`) } catch { throw new Error('Enter a pull request URL such as github.com/owner/repo/pull/123.') }
-  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username || url.password || url.port) throw new Error('Only public github.com/owner/repo/pull/123 URLs are supported.')
+  try {
+    url = new URL(value.includes('://') ? value : `https://${value}`)
+  } catch {
+    throw new Error('Enter a pull request URL such as github.com/owner/repo/pull/123.')
+  }
+  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username || url.password || url.port) {
+    throw new Error('Only public github.com/owner/repo/pull/123 URLs are supported.')
+  }
   const match = pullPathPattern.exec(url.pathname)
   if (!match) throw new Error('The URL must point directly to a pull request: /owner/repo/pull/123.')
   return `https://github.com/${match[1]}/${match[2]}/pull/${match[3]}`
+}
+
+export function validateUnifiedDiffInput(rawValue: string): string {
+  if (rawValue.includes('\0')) {
+    throw new Error('Binary content (NUL bytes) cannot be reviewed as a unified diff.')
+  }
+  const withoutBom = rawValue.startsWith('\uFEFF') ? rawValue.slice(1) : rawValue
+  const normalized = withoutBom.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  if (!normalized.trim()) {
+    throw new Error('Paste a unified diff (for example, output from git diff).')
+  }
+  if (normalized.length > MAX_DIFF_CHARS) {
+    throw new Error(`Diff exceeds the ${MAX_DIFF_CHARS.toLocaleString('en-US')}-character limit.`)
+  }
+  const lines = normalized.split('\n')
+  let sawMinusHeader = false
+  let hasDiffMarker = false
+  for (const line of lines) {
+    if (line.startsWith('diff --git ') && line.trim().length > 'diff --git'.length) {
+      hasDiffMarker = true
+      break
+    }
+    if (unifiedHunkPattern.test(line)) {
+      hasDiffMarker = true
+      break
+    }
+    if (line.startsWith('--- ')) {
+      sawMinusHeader = true
+      continue
+    }
+    if (sawMinusHeader && line.startsWith('+++ ')) {
+      hasDiffMarker = true
+      break
+    }
+    sawMinusHeader = false
+  }
+  if (!hasDiffMarker) {
+    throw new Error('Input does not look like a unified diff. Include diff --git, --- / +++ headers, or @@ hunks.')
+  }
+  return normalized
 }
 
 export function normalizeOpenReviewMode(rawValue: string | undefined): OpenReviewMode {
@@ -50,11 +152,20 @@ export function normalizeOpenReviewMode(rawValue: string | undefined): OpenRevie
   return 'review'
 }
 
-export function isTerminalOpenStatus(status: string): boolean { return terminalStatuses.has(status) }
+export function isTerminalOpenStatus(status: string): boolean {
+  return terminalStatuses.has(status)
+}
+
 export function openReviewErrorMessage(status: number, payload: unknown, retryAfter: string | null): string {
-  const record = payload !== null && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : undefined
-  const error = record?.error !== null && typeof record?.error === 'object' && !Array.isArray(record.error) ? record.error as Record<string, unknown> : undefined
-  if (status === 429) return `Rate limit reached for this IP. ${retryAfter ? `Try again in about ${retryAfter} seconds.` : 'Try again after the rate-limit reset.'}`
+  const record = payload !== null && typeof payload === 'object' && !Array.isArray(payload) ? (payload as Record<string, unknown>) : undefined
+  const error = record?.error !== null && typeof record?.error === 'object' && !Array.isArray(record.error) ? (record.error as Record<string, unknown>) : undefined
+  if (status === 429) {
+    const trimmedRetry = retryAfter?.trim()
+    if (!trimmedRetry) return 'Rate limit reached for this IP. Try again after the rate-limit reset.'
+    return /^\d+$/.test(trimmedRetry)
+      ? `Rate limit reached for this IP. Try again in about ${trimmedRetry} seconds.`
+      : `Rate limit reached for this IP. Try again after ${trimmedRetry}.`
+  }
   if (typeof error?.message === 'string' && error.message.trim()) return error.message
   if (status >= 500) return 'The review service could not prepare this pull request. Try again shortly.'
   return 'The pull request could not be reviewed.'
@@ -73,9 +184,14 @@ export function mergePolledOpenReview(submitted: OpenReviewResult, polled: OpenR
 }
 
 export function openReviewCoverageSummary(coverage: OpenReviewCoverage): string {
-  const parts = [`${coverage.chunks_reviewed}/${coverage.chunks_total} chunks reviewed`, `${coverage.files_reviewed}/${coverage.files_total} files reviewed`]
-  if (coverage.failed_chunks.length) parts.push(`failed chunks ${coverage.failed_chunks.join(', ')}`)
-  if (coverage.citations_verified !== undefined || coverage.citations_dropped !== undefined) parts.push(`citations verified ${coverage.citations_verified ?? 0}, dropped ${coverage.citations_dropped ?? 0}`)
+  const parts = [
+    `${coverage.chunks_reviewed}/${coverage.chunks_total} chunks reviewed`,
+    `${coverage.files_reviewed}/${coverage.files_total} files reviewed`,
+  ]
+  if (Array.isArray(coverage.failed_chunks) && coverage.failed_chunks.length) parts.push(`failed chunks ${coverage.failed_chunks.join(', ')}`)
+  if (coverage.citations_verified !== undefined || coverage.citations_dropped !== undefined) {
+    parts.push(`citations verified ${coverage.citations_verified ?? 0}, dropped ${coverage.citations_dropped ?? 0}`)
+  }
   parts.push(coverage.complete ? 'complete' : 'incomplete')
   return `Coverage: ${parts.join(' · ')}`
 }
@@ -92,21 +208,110 @@ export function modelSummary(modelStatus: string | undefined, model: string | un
   return model ? `${status} (${model})` : status
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node }
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text?: string,
+  className?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag)
+  if (text !== undefined) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
 function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (signal.aborted) { reject(new DOMException('Aborted', 'AbortError')); return }
-    const onAbort = (): void => { window.clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')) }
-    const timer = window.setTimeout(() => { signal.removeEventListener('abort', onAbort); resolve() }, ms)
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
+    }
+    const onAbort = (): void => {
+      window.clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
     signal.addEventListener('abort', onAbort, { once: true })
   })
 }
-function shortSha(value: string): string { return value.length > 12 ? `${value.slice(0, 7)}…${value.slice(-4)}` : value }
+
+function shortSha(value: string): string {
+  return value.length > 12 ? `${value.slice(0, 7)}…${value.slice(-4)}` : value
+}
+
 function formatTimestamp(iso: string): string {
   const parsed = new Date(iso)
   if (Number.isNaN(parsed.valueOf())) return iso
   return new Intl.DateTimeFormat('en', { dateStyle: 'short', timeStyle: 'short' }).format(parsed)
 }
+
+function collapseLineBreaks(value: string): string {
+  return value.replace(/[\r\n\u2028\u2029]+/g, ' ').trim()
+}
+
+function markdownFenceFor(text: string): string {
+  const runs = text.match(/`+/g)
+  let longest = 0
+  if (runs) {
+    for (const run of runs) {
+      if (run.length > longest) longest = run.length
+    }
+  }
+  return '`'.repeat(Math.max(3, longest + 1))
+}
+
+function markdownCodeSpan(text: string): string {
+  const cleaned = collapseLineBreaks(text)
+  const runs = cleaned.match(/`+/g)
+  let longest = 0
+  if (runs) {
+    for (const run of runs) {
+      if (run.length > longest) longest = run.length
+    }
+  }
+  const delim = '`'.repeat(longest + 1)
+  const needsPad = cleaned.startsWith('`') || cleaned.endsWith('`') || (cleaned.startsWith(' ') && cleaned.endsWith(' '))
+  return needsPad ? `${delim} ${cleaned} ${delim}` : `${delim}${cleaned}${delim}`
+}
+
+function escapeMarkdownInline(text: string): string {
+  return collapseLineBreaks(text).replace(/[\\`*_{}[\]()#<>|]/g, (ch) => `\\${ch}`)
+}
+
+function severityRank(severity: string): number {
+  const index = severityOrder.indexOf(severity as typeof severityOrder[number])
+  return index === -1 ? severityOrder.length : index
+}
+
+function formatFindingLocation(finding: OpenReviewFinding): string {
+  const file = finding.file?.trim()
+  if (!file) return 'Location redacted'
+  const line =
+    typeof finding.line === 'number' && Number.isFinite(finding.line) && finding.line > 0
+      ? Math.trunc(finding.line)
+      : undefined
+  return line ? `${file}:${line}` : file
+}
+
+function safeReportFilename(jobId: string): string {
+  const cleaned = (typeof jobId === 'string' ? jobId : '').replace(/[^A-Za-z0-9._-]/g, '-') || 'review'
+  return `veriforge-${cleaned}.md`
+}
+
+function downloadMarkdownFile(filename: string, content: string): void {
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export function isSafeHttpUrl(rawUrl: string | undefined): rawUrl is string {
   if (!rawUrl || !rawUrl.trim()) return false
   try {
@@ -115,6 +320,117 @@ export function isSafeHttpUrl(rawUrl: string | undefined): rawUrl is string {
   } catch {
     return false
   }
+}
+
+export function buildOpenReviewFixPrompt(
+  result: OpenReviewResult,
+  finding?: OpenReviewFinding,
+): string {
+  const target = collapseLineBreaks(
+    `${result.repository || 'this codebase'}${result.pull_request ? ` PR #${result.pull_request}` : ''}`,
+  )
+  const items = finding
+    ? [finding]
+    : [...result.findings].sort((a, b) => severityRank(a.severity) - severityRank(b.severity))
+
+  const safeMode = collapseLineBreaks(result.mode || 'review')
+  if (!items.length) {
+    return `Review ${target} (${safeMode} mode) for subtle bugs, security risks, and missing edge-case tests.`
+  }
+
+  const lines: string[] = [
+    items.length === 1
+      ? `Fix the following verified ${safeMode} finding in ${target}:`
+      : `Fix the following ${items.length} verified ${safeMode} findings in ${target}:`,
+    '',
+  ]
+
+  items.forEach((item, index) => {
+    const severity = collapseLineBreaks(String(item.severity || 'info')).toUpperCase()
+    const title = collapseLineBreaks(item.title || 'Untitled finding')
+    const location = collapseLineBreaks(formatFindingLocation(item))
+    const citationTag = item.citation_verified ? ' [citation verified]' : ''
+    lines.push(`${index + 1}. [${severity}]${citationTag} ${title}`)
+    lines.push(`   Location: ${location}`)
+    const evidence = item.evidence?.trim()
+    if (evidence) {
+      const fence = markdownFenceFor(evidence)
+      lines.push('   Evidence:')
+      lines.push(fence)
+      lines.push(evidence)
+      lines.push(fence)
+    }
+    lines.push('')
+  })
+
+  lines.push(
+    'Instructions:',
+    '1. Fix the root cause cleanly without masking or weakening validation or security checks.',
+    '2. Keep existing valid behavior intact.',
+    '3. Add or update a focused regression test that reproduces the issue and verifies the fix.',
+  )
+  return lines.join('\n')
+}
+
+export function buildOpenReviewMarkdown(result: OpenReviewResult): string {
+  const target = collapseLineBreaks(
+    `${result.repository || 'external/diff'}${result.pull_request ? ` · PR #${result.pull_request}` : ''}`,
+  )
+  const lines: string[] = [
+    `# Veriforge PR Review — ${target}`,
+    '',
+    `- Job ID: ${markdownCodeSpan(result.job_id)}`,
+    `- Status: ${escapeMarkdownInline(result.status)}`,
+    `- Mode: ${escapeMarkdownInline(result.mode)}`,
+    `- Files reviewed: ${result.files_reviewed}`,
+    `- Model: ${escapeMarkdownInline(modelSummary(result.model_status, result.model))}`,
+  ]
+  if (result.commit_sha) {
+    lines.push(`- Commit: ${markdownCodeSpan(result.commit_sha)}`)
+  }
+  if (isSafeHttpUrl(result.pull_request_url)) {
+    const safePrUrl = collapseLineBreaks(new URL(result.pull_request_url).href).replace(/[<>]/g, '')
+    lines.push(`- Pull Request: <${safePrUrl}>`)
+  }
+  if (result.coverage) {
+    lines.push(`- ${collapseLineBreaks(openReviewCoverageSummary(result.coverage))}`)
+  }
+  if (result.bug_bank?.assisted) {
+    lines.push('- Bug bank assisted: yes')
+  }
+  if (result.warnings?.length) {
+    lines.push('', '## Warnings', '')
+    for (const warning of result.warnings) {
+      lines.push(`- ${escapeMarkdownInline(warning)}`)
+    }
+  }
+  lines.push('', `## Findings (${result.findings.length})`, '')
+  if (!result.findings.length) {
+    lines.push(emptyFindingsMessage(result.model_status), '')
+    return `${lines.join('\n').trimEnd()}\n`
+  }
+
+  const sorted = [...result.findings].sort(
+    (a, b) => severityRank(a.severity) - severityRank(b.severity),
+  )
+  sorted.forEach((finding, index) => {
+    const severity = escapeMarkdownInline(String(finding.severity || 'info')).toUpperCase()
+    const title = escapeMarkdownInline(finding.title || 'Untitled finding')
+    const location = formatFindingLocation(finding)
+    lines.push(`### ${index + 1}. [${severity}] ${title}`)
+    lines.push(`- Location: ${markdownCodeSpan(location)}`)
+    if (finding.citation_verified) {
+      lines.push('- Citation: verified')
+    }
+    const evidence = finding.evidence?.trim()
+    if (evidence) {
+      const fence = markdownFenceFor(evidence)
+      lines.push('', fence, evidence, fence)
+    }
+    lines.push('')
+  })
+
+  return `${lines.join('\n').trimEnd()}\n`
 }
 
 export function assertOpenReviewPayload(payload: unknown): OpenReviewResult {
@@ -152,40 +468,111 @@ export function assertOpenReviewPayload(payload: unknown): OpenReviewResult {
   }
 }
 
-async function readJson(response: Response): Promise<unknown> { try { return await response.json() } catch { return undefined } }
-async function postOpenReview(pullRequestUrl: string, mode: OpenReviewMode, signal: AbortSignal): Promise<OpenReviewResult> {
-  const response = await fetch('/v1/open/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ pull_request_url: pullRequestUrl, mode, wait: false }), signal })
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch {
+    return undefined
+  }
+}
+
+async function postOpenReview(
+  body:
+    | Readonly<{ pull_request_url: string; mode: OpenReviewMode; wait: false }>
+    | Readonly<{ diff: string; mode: OpenReviewMode; wait: false }>,
+  signal: AbortSignal,
+): Promise<OpenReviewResult> {
+  const response = await fetch('/v1/open/reviews', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  })
   const payload = await readJson(response)
-  if (!response.ok) throw new Error(openReviewErrorMessage(response.status, payload, response.headers.get('Retry-After')))
+  if (!response.ok) {
+    throw new Error(openReviewErrorMessage(response.status, payload, response.headers.get('Retry-After')))
+  }
   return assertOpenReviewPayload(payload)
 }
+
 async function getOpenReview(jobId: string, signal: AbortSignal): Promise<OpenReviewResult> {
-  const response = await fetch(`/v1/open/reviews/${encodeURIComponent(jobId)}`, { headers: { Accept: 'application/json' }, signal })
+  const response = await fetch(`/v1/open/reviews/${encodeURIComponent(jobId)}`, {
+    headers: { Accept: 'application/json' },
+    signal,
+  })
   const payload = await readJson(response)
-  if (!response.ok) throw new Error(openReviewErrorMessage(response.status, payload, response.headers.get('Retry-After')))
+  if (!response.ok) {
+    throw new Error(openReviewErrorMessage(response.status, payload, response.headers.get('Retry-After')))
+  }
   return assertOpenReviewPayload(payload)
 }
-function badge(text: string, className: string): HTMLSpanElement { return el('span', text, `badge ${className}`) }
+
+function badge(text: string, className: string): HTMLSpanElement {
+  return el('span', text, `badge ${className}`)
+}
+
 export function findingBadges(finding: OpenReviewFinding): string[] {
   const badges: string[] = [finding.severity]
   if (finding.citation_verified) badges.push('citation verified')
   return badges
 }
-function findingCard(finding: OpenReviewFinding): HTMLElement {
+
+function copyTextToClipboard(
+  text: string,
+  successMessage: string,
+  signal: AbortSignal,
+  onSuccess?: () => void,
+): void {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(text).then(
+      () => {
+        if (signal.aborted) return
+        onSuccess?.()
+        showToast(successMessage, 'ok')
+      },
+      () => {
+        if (!signal.aborted) showToast('Clipboard copy failed', 'error')
+      },
+    )
+  } else {
+    showToast('Clipboard API unavailable', 'error')
+  }
+}
+
+function findingCard(
+  finding: OpenReviewFinding,
+  result: OpenReviewResult,
+  signal: AbortSignal,
+): HTMLElement {
   const article = el('article', undefined, 'finding')
   const top = el('div', undefined, 'finding-header')
   top.append(el('h3', finding.title || 'Untitled finding'))
   const tags = el('div', undefined, 'finding-tags')
-  findingBadges(finding).forEach((text) => tags.append(badge(text, text === 'citation verified' ? 'citation-verified' : `severity-${text}`)))
+  findingBadges(finding).forEach((text) =>
+    tags.append(badge(text, text === 'citation verified' ? 'citation-verified' : `severity-${text}`)),
+  )
   top.append(tags)
   article.append(top)
-  article.append(el('p', `${finding.file ?? 'Location redacted'}${finding.line ? `:${finding.line}` : ''}`, 'code-location'))
+
+  const subRow = el('div', undefined, 'open-finding-subrow')
+  subRow.append(el('p', formatFindingLocation(finding), 'code-location'))
+  const copyFixBtn = el('button', 'Copy fix prompt', 'ghost-button open-finding-copy-btn') as HTMLButtonElement
+  copyFixBtn.type = 'button'
+  copyFixBtn.dataset.copyFindingPrompt = 'true'
+  copyFixBtn.addEventListener('click', () => {
+    copyTextToClipboard(buildOpenReviewFixPrompt(result, finding), 'Copied fix prompt', signal)
+  })
+  subRow.append(copyFixBtn)
+  article.append(subRow)
+
   if (finding.evidence) article.append(el('p', finding.evidence, 'evidence'))
   return article
 }
-function renderResult(panel: HTMLElement, result: OpenReviewResult): void {
+
+function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: AbortSignal): void {
   panel.replaceChildren()
   const summary = el('div', undefined, 'open-result-summary')
+  const headerRow = el('div', undefined, 'open-result-header-row')
   const titleRow = el('div', undefined, 'open-result-title-row')
   titleRow.append(
     el('h2', result.status === 'completed' ? `Findings (${result.findings.length})` : `Review ${result.status}`),
@@ -194,29 +581,85 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult): void {
   if (result.bug_bank?.assisted) {
     titleRow.append(badge('Bug bank assisted', 'citation-verified'))
   }
+
+  const actions = el('div', undefined, 'open-result-actions')
+  if (result.status === 'completed' && result.findings.length > 0) {
+    const copyPromptBtn = el('button', 'Copy fix prompt', 'secondary-button open-result-action-btn') as HTMLButtonElement
+    copyPromptBtn.type = 'button'
+    copyPromptBtn.dataset.copyAllPrompts = 'true'
+    copyPromptBtn.addEventListener('click', () => {
+      copyTextToClipboard(buildOpenReviewFixPrompt(result), 'Copied fix prompt for all findings', signal)
+    })
+    actions.append(copyPromptBtn)
+  }
+
+  const exportMdBtn = el('button', 'Export Markdown', 'secondary-button open-result-action-btn') as HTMLButtonElement
+  exportMdBtn.type = 'button'
+  exportMdBtn.dataset.exportMarkdown = 'true'
+  exportMdBtn.addEventListener('click', () => {
+    try {
+      downloadMarkdownFile(safeReportFilename(result.job_id), buildOpenReviewMarkdown(result))
+      showToast('Exported review markdown', 'ok')
+    } catch {
+      showToast('Could not export markdown', 'error')
+    }
+  })
+  actions.append(exportMdBtn)
+
+  if (isSafeHttpUrl(result.pull_request_url)) {
+    const link = el('a', 'Open PR ↗', 'open-pr-link')
+    link.href = result.pull_request_url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    actions.append(link)
+  }
+
+  headerRow.append(titleRow, actions)
+
   const metaParts = [
     `${result.repository}${result.pull_request ? ` · PR #${result.pull_request}` : ''}`,
-    shortSha(result.commit_sha),
+    ...(result.commit_sha ? [shortSha(result.commit_sha)] : []),
     `${result.mode} mode`,
     `${result.files_reviewed} files`,
     ...(result.truncated ? ['truncated input'] : []),
     `model ${modelSummary(result.model_status, result.model)}`,
   ]
-  if (result.rate_limit && !result.rate_limit.unlimited) {
+  if (result.rate_limit && !result.rate_limit.unlimited && result.rate_limit.limit > 0) {
     metaParts.push(`quota ${result.rate_limit.remaining}/${result.rate_limit.limit}`)
   }
-  const meta = el('p', metaParts.join(' · '), 'muted')
-  summary.append(titleRow, meta)
+  const meta = el('p', metaParts.join(' · '), 'muted open-result-meta')
+  summary.append(headerRow, meta)
   if (result.coverage) summary.append(el('p', openReviewCoverageSummary(result.coverage), 'open-coverage'))
-  if (isSafeHttpUrl(result.pull_request_url)) { const link = el('a', 'Open pull request on GitHub ↗', 'open-pr-link'); link.href = result.pull_request_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; summary.append(link) }
   panel.append(summary)
-  if (result.warnings?.length) { const warnings = el('div', undefined, 'open-warnings'); result.warnings.forEach((warning) => warnings.append(el('p', warning))); panel.append(warnings) }
-  if (result.status !== 'completed') { panel.append(el('p', result.status === 'failed' ? 'The review failed before findings were returned.' : 'The review did not finish.', 'muted')); return }
-  if (!result.findings.length) { panel.append(el('p', emptyFindingsMessage(result.model_status), 'open-no-findings')); return }
+
+  if (result.warnings?.length) {
+    const warnings = el('div', undefined, 'open-warnings')
+    result.warnings.forEach((warning) => warnings.append(el('p', warning)))
+    panel.append(warnings)
+  }
+  if (result.status !== 'completed') {
+    panel.append(
+      el(
+        'p',
+        result.status === 'failed'
+          ? 'The review failed before findings were returned.'
+          : 'The review did not finish.',
+        'muted',
+      ),
+    )
+    return
+  }
+  if (!result.findings.length) {
+    panel.append(el('p', emptyFindingsMessage(result.model_status), 'open-no-findings'))
+    return
+  }
   const list = el('div', undefined, 'finding-list')
-  ;[...result.findings].sort((a, b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity)).forEach((finding) => list.append(findingCard(finding)))
+  ;[...result.findings]
+    .sort((a, b) => severityRank(a.severity) - severityRank(b.severity))
+    .forEach((finding) => list.append(findingCard(finding, result, signal)))
   panel.append(list)
 }
+
 type ProgressView = Readonly<{
   update: (result: OpenReviewResult) => void
 }>
@@ -271,11 +714,15 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   const mountController = new AbortController()
   const container = el('div', undefined, 'shell open-review-page')
 
-  const header = el('header', undefined, 'page-header')
+  // 1. Compact Header — calm, focused above the fold
+  const header = el('header', undefined, 'page-header open-review-header')
   header.append(
-    el('p', 'VERIFORGE / TRIAGE & OPEN REVIEW'),
-    el('h1', 'Review a public pull request'),
-    el('p', 'Paste a public GitHub pull request URL and choose Review, Security, or QA mode. No account, signup, or API key required.'),
+    el('h1', 'PR Reviews'),
+    el(
+      'p',
+      'Paste a public GitHub pull request URL or unified diff — every finding is verified against the real code.',
+      'open-review-subtitle',
+    ),
   )
 
   if (options.notice) {
@@ -284,86 +731,187 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     header.append(noticeBox)
   }
 
+  // 2. Front-and-Center Primary Review Form
+  let activeInputKind: OpenReviewInputKind = 'pr'
+  let activeFocusMode: OpenReviewMode = 'review'
+
+  if (typeof window !== 'undefined' && window.location?.search) {
+    const params = new URLSearchParams(window.location.search)
+    const prefillMode = params.get('mode')?.trim()
+    if (prefillMode) {
+      activeFocusMode = normalizeOpenReviewMode(prefillMode)
+    }
+  }
+
   const formCard = el('section', undefined, 'panel open-review-form-card')
+  const toolbar = el('div', undefined, 'open-review-toolbar')
+
+  // Segmented input switch: GitHub PR URL | Unified Diff
+  const inputSwitch = el('div', undefined, 'open-segmented')
+  inputSwitch.setAttribute('role', 'group')
+  inputSwitch.setAttribute('aria-label', 'Input source')
+  const inputKindButtons: HTMLButtonElement[] = []
+  for (const [kind, label] of [
+    ['pr', 'GitHub PR URL'],
+    ['diff', 'Unified Diff'],
+  ] as const) {
+    const btn = el('button', label, 'open-segmented-btn') as HTMLButtonElement
+    btn.type = 'button'
+    btn.dataset.inputKind = kind
+    btn.setAttribute('aria-pressed', String(kind === activeInputKind))
+    inputKindButtons.push(btn)
+    inputSwitch.append(btn)
+  }
+
+  // Slim inline focus mode selector: Code Review | Security | QA
+  const modeSwitch = el('div', undefined, 'open-mode-group')
+  modeSwitch.setAttribute('role', 'group')
+  modeSwitch.setAttribute('aria-label', 'Review focus mode')
+  const modeButtons: HTMLButtonElement[] = []
+  for (const [mode, label] of [
+    ['review', 'Code Review'],
+    ['security', 'Security'],
+    ['qa', 'QA'],
+  ] as const) {
+    const btn = el('button', label, 'open-mode-pill') as HTMLButtonElement
+    btn.type = 'button'
+    btn.dataset.reviewMode = mode
+    btn.setAttribute('aria-pressed', String(mode === activeFocusMode))
+    btn.addEventListener('click', () => {
+      activeFocusMode = mode
+      for (const peer of modeButtons) {
+        peer.setAttribute('aria-pressed', String(peer.dataset.reviewMode === mode))
+      }
+    })
+    modeButtons.push(btn)
+    modeSwitch.append(btn)
+  }
+
+  toolbar.append(inputSwitch, modeSwitch)
+
   const form = el('form', undefined, 'open-review-form') as HTMLFormElement
-  const input = el('input') as HTMLInputElement
+  form.noValidate = true
+
+  // PR URL input row
+  const prRow = el('div', undefined, 'open-pr-row')
+  const prLabel = el('label', 'GitHub pull request URL', 'vf-sr-only') as HTMLLabelElement
+  prLabel.htmlFor = 'open-review-pr-url'
+  const input = el('input', undefined, 'open-pr-input') as HTMLInputElement
+  input.id = 'open-review-pr-url'
   input.type = 'text'
   input.inputMode = 'url'
   input.name = 'pull_request_url'
-  input.required = true
   input.placeholder = 'https://github.com/owner/repo/pull/123'
   input.autocomplete = 'off'
   input.spellcheck = false
-  input.setAttribute('aria-label', 'GitHub pull request URL')
   if (typeof window !== 'undefined' && window.location?.search) {
     const prefillPr = new URLSearchParams(window.location.search).get('pr')?.trim()
     if (prefillPr) input.value = prefillPr
   }
 
-  const modeSelect = el('select', undefined, 'open-mode-select') as HTMLSelectElement
-  modeSelect.name = 'mode'
-  modeSelect.setAttribute('aria-label', 'Review mode')
-  for (const [value, label] of [
-    ['review', 'Review mode'],
-    ['security', 'Security mode'],
-    ['qa', 'QA mode'],
-  ] as const) {
-    const option = el('option', label) as HTMLOptionElement
-    option.value = value
-    modeSelect.append(option)
+  const prSubmit = el('button', 'Run PR Review', 'primary-button open-submit-btn') as HTMLButtonElement
+  prSubmit.type = 'submit'
+  prRow.append(prLabel, input, prSubmit)
+
+  // Unified Diff input container
+  const diffWrap = el('div', undefined, 'open-diff-wrap')
+  diffWrap.hidden = true
+  const diffLabel = el('label', 'Unified diff', 'vf-sr-only') as HTMLLabelElement
+  diffLabel.htmlFor = 'open-review-diff-input'
+  const diffInput = el('textarea', undefined, 'open-diff-input') as HTMLTextAreaElement
+  diffInput.id = 'open-review-diff-input'
+  diffInput.name = 'diff'
+  diffInput.rows = 8
+  diffInput.spellcheck = false
+  diffInput.autocomplete = 'off'
+  diffInput.placeholder =
+    'diff --git a/src/app.ts b/src/app.ts\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1,3 +1,4 @@\n ...'
+
+  const diffActionRow = el('div', undefined, 'open-diff-actions')
+  const diffSampleBtn = el('button', 'Try sample diff', 'open-sample-btn') as HTMLButtonElement
+  diffSampleBtn.type = 'button'
+  diffSampleBtn.dataset.sampleDiff = 'true'
+  diffSampleBtn.addEventListener('click', () => {
+    diffInput.value = SAMPLE_UNIFIED_DIFF
+    diffInput.focus()
+  })
+  const diffSubmit = el('button', 'Run PR Review', 'primary-button open-submit-btn') as HTMLButtonElement
+  diffSubmit.type = 'submit'
+  diffActionRow.append(diffSampleBtn, diffSubmit)
+  diffWrap.append(diffLabel, diffInput, diffActionRow)
+
+  form.append(prRow, diffWrap)
+
+  // Quiet utility row below the primary input
+  const utilityRow = el('div', undefined, 'open-form-utility')
+  const samplePrBtn = el('button', 'Try sample PR', 'open-sample-btn') as HTMLButtonElement
+  samplePrBtn.type = 'button'
+  samplePrBtn.dataset.samplePr = 'true'
+  samplePrBtn.addEventListener('click', () => {
+    setInputKind('pr')
+    input.value = SAMPLE_PR_URL
+    input.focus()
+  })
+  const footnote = el(
+    'span',
+    'No account required · 30 reviews/hr per IP · up to 50 files / 2M chars',
+    'open-form-footnote',
+  )
+  utilityRow.append(samplePrBtn, footnote)
+
+  function setInputKind(kind: OpenReviewInputKind): void {
+    activeInputKind = kind
+    for (const peer of inputKindButtons) {
+      peer.setAttribute('aria-pressed', String(peer.dataset.inputKind === kind))
+    }
+    prRow.hidden = kind !== 'pr'
+    diffWrap.hidden = kind !== 'diff'
+    samplePrBtn.hidden = kind !== 'pr'
   }
 
-  const submit = el('button', 'Run PR review', 'primary-button') as HTMLButtonElement
-  submit.type = 'submit'
-  form.append(input, modeSelect, submit)
-  formCard.append(
-    form,
-    el('p', 'Protected only by a per-IP rate limit (30 reviews/hr default). Input is chunked up to 50 files / 2,000,000 characters with explicit coverage reporting.', 'muted open-form-footnote'),
-  )
+  for (const btn of inputKindButtons) {
+    btn.addEventListener('click', () => {
+      const nextKind = btn.dataset.inputKind === 'diff' ? 'diff' : 'pr'
+      setInputKind(nextKind)
+      if (nextKind === 'pr') input.focus()
+      else diffInput.focus()
+    })
+  }
 
+  formCard.append(toolbar, form, utilityRow)
+
+  // 3. Live Review Output (hidden until submitted or loaded)
   const output = el('section', undefined, 'panel open-review-output')
   output.hidden = true
+  output.tabIndex = -1
   output.setAttribute('aria-live', 'polite')
 
-  // Verifiable Getting Started Checklist (CodeRabbit Quick Start pattern, zero fake states)
-  const onboardingSection = el('section', undefined, 'panel open-onboarding-panel')
-  const onboardingBody = el('div', undefined, 'open-onboarding-body')
-  onboardingSection.append(onboardingBody)
+  // 4. Compact Session Strip & Triage History (hidden when 0 session reviews exist)
+  const sessionSection = el('section', undefined, 'panel open-session-panel')
+  sessionSection.hidden = true
 
-  // Honest Session KPI Strip (strictly derived from latest 20 retained browser session reviews)
-  const kpiSection = el('section', undefined, 'panel open-kpi-panel')
-  const kpiHead = el('div', undefined, 'open-kpi-head')
-  kpiHead.append(
-    el('h2', 'Session summary'),
-    el('span', 'Latest 20 session reviews', 'badge status-neutral'),
-  )
+  const kpiWrap = el('div', undefined, 'open-kpi-wrap')
   const kpiGrid = el('div', undefined, 'open-kpi-grid')
-  const kpiNote = el(
-    'p',
-    'Veriforge open access is stateless — counters above reflect up to the latest 20 reviews retained in this browser session. Historical org-wide analytics and trend charts are not available on the current backend.',
-    'open-kpi-note',
-  )
-  kpiSection.append(kpiHead, kpiGrid, kpiNote)
+  kpiWrap.append(kpiGrid)
 
-  // Session Triage Queue (real session reviews only, zero fake data)
-  const triageSection = el('section', undefined, 'panel open-triage-panel')
+  const triageWrap = el('div', undefined, 'open-triage-wrap')
   const triageHeader = el('div', undefined, 'open-triage-head')
   const triageTitleWrap = el('div')
   triageTitleWrap.append(
-    el('h2', 'Session triage queue'),
-    el('p', 'Reviews submitted in this browser session. Select any job to reload its live status and findings from /v1/open/reviews.', 'muted'),
+    el('h2', 'Session history'),
+    el('p', 'Recent reviews from this browser session. Select any row to reload live findings.', 'muted'),
   )
-  const clearBtn = el('button', 'Clear session history', 'secondary-button') as HTMLButtonElement
+  const clearBtn = el('button', 'Clear history', 'secondary-button open-clear-btn') as HTMLButtonElement
   clearBtn.type = 'button'
-  clearBtn.hidden = true
   triageHeader.append(triageTitleWrap, clearBtn)
 
   const triageControls = el('div', undefined, 'open-triage-controls')
-  triageControls.hidden = true
+  const triageSearchLabel = el('label', 'Filter session reviews', 'vf-sr-only') as HTMLLabelElement
+  triageSearchLabel.htmlFor = 'open-review-triage-search'
   const triageSearch = el('input', undefined, 'open-triage-search') as HTMLInputElement
+  triageSearch.id = 'open-review-triage-search'
   triageSearch.type = 'search'
   triageSearch.placeholder = 'Filter by repository or job ID…'
-  triageSearch.setAttribute('aria-label', 'Filter session reviews')
   const triageFilters = el('div', undefined, 'open-triage-filters')
   triageFilters.setAttribute('role', 'group')
   triageFilters.setAttribute('aria-label', 'Filter by review mode')
@@ -384,18 +932,74 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       for (const peer of filterButtons) {
         peer.setAttribute('aria-pressed', String(peer.dataset.mode === value))
       }
-      renderTriageQueue()
+      renderSessionSection()
     })
     filterButtons.push(btn)
     triageFilters.append(btn)
   }
-  triageSearch.addEventListener('input', () => renderTriageQueue(), { signal: mountController.signal })
-  triageControls.append(triageSearch, triageFilters)
+  triageSearch.addEventListener('input', () => renderSessionSection(), { signal: mountController.signal })
+  triageControls.append(triageSearchLabel, triageSearch, triageFilters)
 
   const triageBody = el('div', undefined, 'open-triage-body')
-  triageSection.append(triageHeader, triageControls, triageBody)
+  triageWrap.append(triageHeader, triageControls, triageBody)
+  sessionSection.append(kpiWrap, triageWrap)
 
-  container.append(header, onboardingSection, formCard, output, kpiSection, triageSection)
+  // 5. Collapsed Automation & Setup Disclosure (below primary form, output, and session history)
+  const automationSection = el('section', undefined, 'panel open-automation-panel')
+  const automationDetails = el('details', undefined, 'open-automation-details') as HTMLDetailsElement
+  automationDetails.open = false
+
+  const automationSummary = el('summary', undefined, 'open-automation-summary')
+  automationSummary.append(
+    el('span', 'Automate reviews on GitHub or run from CLI', 'open-automation-summary-label'),
+    el('span', 'GitHub App · CLI · Setup', 'open-automation-summary-hint'),
+  )
+
+  const automationBody = el('div', undefined, 'open-automation-body')
+  const automationGrid = el('div', undefined, 'open-automation-grid')
+
+  const ghCard = el('div', undefined, 'open-automation-col')
+  ghCard.append(
+    el('h3', 'GitHub App'),
+    el('p', 'Post citation-verified findings automatically on every pull request — public or private repositories.'),
+  )
+  const ghAppLink = el('a', 'Install GitHub App ↗', 'secondary-button open-automation-action')
+  ghAppLink.href = GITHUB_APP_INSTALL_URL
+  ghAppLink.target = '_blank'
+  ghAppLink.rel = 'noopener noreferrer'
+  ghAppLink.dataset.githubAppLink = 'true'
+  ghAppLink.addEventListener('click', () => {
+    markOnboardingMilestone('githubAppOrCliOpened')
+  })
+  ghCard.append(ghAppLink)
+
+  const cliCard = el('div', undefined, 'open-automation-col')
+  cliCard.append(
+    el('h3', 'Local CLI'),
+    el('p', 'Review local git diffs in your terminal before opening a pull request.'),
+    el('code', INSTALL_COMMANDS.cliNpx, 'open-automation-code'),
+  )
+  const copyCliBtn = el('button', 'Copy CLI command', 'secondary-button open-automation-action') as HTMLButtonElement
+  copyCliBtn.type = 'button'
+  copyCliBtn.dataset.copyCli = 'true'
+  copyCliBtn.addEventListener('click', () => {
+    copyTextToClipboard(
+      INSTALL_COMMANDS.cliNpx,
+      'Copied CLI review command',
+      mountController.signal,
+      () => markOnboardingMilestone('githubAppOrCliOpened'),
+    )
+  })
+  cliCard.append(copyCliBtn)
+
+  automationGrid.append(ghCard, cliCard)
+
+  const milestonesContainer = el('div', undefined, 'open-milestones-wrap')
+  automationBody.append(automationGrid, milestonesContainer)
+  automationDetails.append(automationSummary, automationBody)
+  automationSection.append(automationDetails)
+
+  container.append(header, formCard, output, sessionSection, automationSection)
   root.replaceChildren(container)
 
   let running = false
@@ -403,65 +1007,43 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   let sessionEntries: SessionReviewEntry[] = loadSessionReviews()
   let historyClearEpoch = 0
 
+  function setSubmittingState(disabled: boolean): void {
+    if (disabled && typeof document !== 'undefined') {
+      const active = document.activeElement
+      if (active === prSubmit || active === diffSubmit) {
+        if (activeInputKind === 'pr') input.focus()
+        else diffInput.focus()
+      }
+    }
+    prSubmit.disabled = disabled
+    diffSubmit.disabled = disabled
+  }
+
   function stopActiveRun(): void {
     activeRunController?.abort()
   }
 
-  function renderOnboardingChecklist(): void {
-    const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  function renderOnboardingMilestones(): void {
+    const activeEl =
+      typeof document !== 'undefined' && document.activeElement && typeof (document.activeElement as HTMLElement).focus === 'function'
+        ? (document.activeElement as HTMLElement)
+        : null
     const previousFocusKey =
-      activeEl && onboardingBody.contains(activeEl) ? activeEl.dataset.checklistFocus : undefined
-
+      activeEl && typeof milestonesContainer.contains === 'function' && milestonesContainer.contains(activeEl)
+        ? activeEl.dataset?.milestoneFocus
+        : undefined
     const state = effectiveOnboardingState(loadOnboardingState(), sessionEntries)
     const { done, total } = onboardingCompletionCount(state)
-    onboardingBody.replaceChildren()
+    milestonesContainer.replaceChildren()
 
-    const restoreFocus = (): void => {
-      if (!previousFocusKey) return
-      const target = onboardingBody.querySelector<HTMLElement>(
-        `[data-checklist-focus="${CSS.escape(previousFocusKey)}"]`,
-      )
-      target?.focus()
-    }
-
-    if (state.dismissed) {
-      const collapsed = el('div', undefined, 'open-onboarding-collapsed')
-      collapsed.append(
-        el('span', `Quick Start checklist (${done}/${total} verified)`, 'open-onboarding-collapsed-label'),
-      )
-      const showBtn = el('button', 'Show checklist', 'secondary-button open-onboarding-toggle') as HTMLButtonElement
-      showBtn.type = 'button'
-      showBtn.dataset.checklistFocus = 'toggle'
-      showBtn.addEventListener('click', () => {
-        setOnboardingDismissed(false)
-      })
-      collapsed.append(showBtn)
-      onboardingBody.append(collapsed)
-      restoreFocus()
-      return
-    }
-
-    const head = el('div', undefined, 'open-onboarding-head')
-    const headLeft = el('div')
-    headLeft.append(
-      el('p', 'QUICK START · VERIFIABLE SETUP', 'open-onboarding-kicker'),
-      el('h2', `Getting started (${done} / ${total} verified)`),
-    )
-    const hideBtn = el('button', 'Hide', 'secondary-button open-onboarding-toggle') as HTMLButtonElement
-    hideBtn.type = 'button'
-    hideBtn.dataset.checklistFocus = 'toggle'
-    hideBtn.addEventListener('click', () => {
-      setOnboardingDismissed(true)
-    })
-    head.append(headLeft, hideBtn)
-
+    const head = el('div', undefined, 'open-milestones-head')
+    head.append(el('span', `Setup progress (${done}/${total} verified)`, 'open-milestones-title'))
     const progressTrack = el('div', undefined, 'open-onboarding-progress')
     const progressFill = el('div', undefined, 'open-onboarding-progress-fill')
     progressFill.style.width = `${Math.round((done / total) * 100)}%`
     progressTrack.append(progressFill)
 
     const list = el('ul', undefined, 'open-onboarding-list')
-
     const makeStep = (
       completed: boolean,
       title: string,
@@ -483,7 +1065,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
 
     const statusAction = el('a', 'Status', 'secondary-button open-onboarding-action')
     statusAction.href = '/settings'
-    statusAction.dataset.checklistFocus = 'status'
+    statusAction.dataset.milestoneFocus = 'status'
     if (options.onNavigate) {
       const nav = options.onNavigate
       statusAction.addEventListener('click', (event) => {
@@ -493,16 +1075,9 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       })
     }
 
-    const reviewAction = el('button', 'Focus PR form', 'secondary-button open-onboarding-action') as HTMLButtonElement
-    reviewAction.type = 'button'
-    reviewAction.dataset.checklistFocus = 'focus-form'
-    reviewAction.addEventListener('click', () => {
-      input.focus()
-    })
-
-    const secAction = el('a', 'Open Secure', 'secondary-button open-onboarding-action')
+    const secAction = el('a', 'Security', 'secondary-button open-onboarding-action')
     secAction.href = '/secure'
-    secAction.dataset.checklistFocus = 'open-secure'
+    secAction.dataset.milestoneFocus = 'secure'
     if (options.onNavigate) {
       const nav = options.onNavigate
       secAction.addEventListener('click', (event) => {
@@ -511,36 +1086,6 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
         nav('/secure')
       })
     }
-
-    const setupActions = el('div', undefined, 'open-onboarding-action-group')
-    const copyCliBtn = el('button', 'Copy CLI', 'secondary-button open-onboarding-action') as HTMLButtonElement
-    copyCliBtn.type = 'button'
-    copyCliBtn.dataset.checklistFocus = 'copy-cli'
-    copyCliBtn.addEventListener('click', () => {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(INSTALL_COMMANDS.cliNpx).then(
-          () => {
-            if (mountController.signal.aborted) return
-            markOnboardingMilestone('githubAppOrCliOpened')
-            showToast('Copied CLI review command', 'ok')
-          },
-          () => {
-            if (!mountController.signal.aborted) showToast('Clipboard copy failed', 'error')
-          },
-        )
-      } else {
-        showToast('Clipboard API unavailable', 'error')
-      }
-    })
-    const ghAppBtn = el('a', 'GitHub App ↗', 'secondary-button open-onboarding-action')
-    ghAppBtn.href = GITHUB_APP_INSTALL_URL
-    ghAppBtn.target = '_blank'
-    ghAppBtn.rel = 'noopener noreferrer'
-    ghAppBtn.dataset.checklistFocus = 'github-app'
-    ghAppBtn.addEventListener('click', () => {
-      markOnboardingMilestone('githubAppOrCliOpened')
-    })
-    setupActions.append(copyCliBtn, ghAppBtn)
 
     list.append(
       makeStep(
@@ -553,27 +1098,37 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
         state.reviewCompleted,
         'Complete a PR or diff review job',
         'Checked automatically once a /v1/open/reviews job reaches status completed.',
-        reviewAction,
       ),
       makeStep(
         state.securityOrSandboxRun,
-        'Run a security audit or E2B sandbox execution',
+        'Run a security audit or sandbox execution',
         'Checked automatically after an OSV/runtime scan in /secure or a sandbox run in /workspace.',
         secAction,
       ),
       makeStep(
         state.githubAppOrCliOpened,
         'Open GitHub App install or copy the CLI command',
-        'Tracks only link click or copy in this browser — GitHub App installation state lives on GitHub.',
-        setupActions,
+        'Tracks link click or CLI copy in this browser.',
       ),
     )
 
-    onboardingBody.append(head, progressTrack, list)
-    restoreFocus()
+    milestonesContainer.append(head, progressTrack, list)
+    if (previousFocusKey === 'status') {
+      statusAction.focus()
+    } else if (previousFocusKey === 'secure') {
+      secAction.focus()
+    }
   }
 
-  function renderSessionKpis(): void {
+  function renderSessionSection(): void {
+    const hasEntries = sessionEntries.length > 0
+    sessionSection.hidden = !hasEntries
+    if (!hasEntries) {
+      kpiGrid.replaceChildren()
+      triageBody.replaceChildren()
+      return
+    }
+
     const metrics = computeSessionMetrics(sessionEntries)
     kpiGrid.replaceChildren()
     const tiles: ReadonlyArray<{ label: string; value: string; hint: string }> = [
@@ -583,7 +1138,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
         hint: `${metrics.completedReviews} completed`,
       },
       {
-        label: 'Findings surfaced',
+        label: 'Findings',
         value: String(metrics.totalFindings),
         hint: 'Across session jobs',
       },
@@ -607,9 +1162,52 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       )
       kpiGrid.append(card)
     }
+
+    triageBody.replaceChildren()
+    const query = triageSearch.value.trim().toLowerCase()
+    const filtered = sessionEntries.filter((entry) => {
+      if (activeModeFilter !== 'all' && entry.mode !== activeModeFilter) return false
+      if (!query) return true
+      const haystack = `${entry.repository} ${entry.pull_request ?? ''} ${entry.job_id} ${entry.status}`.toLowerCase()
+      return haystack.includes(query)
+    })
+
+    if (!filtered.length) {
+      const noMatch = el('div', undefined, 'vf-empty-state')
+      noMatch.append(
+        el('h3', 'No matching session reviews'),
+        el('p', 'Clear the search box or switch the mode filter to view all session reviews.'),
+      )
+      triageBody.append(noMatch)
+      return
+    }
+
+    const list = el('div', undefined, 'open-triage-list')
+    for (const entry of filtered) {
+      const row = el('button', undefined, 'open-triage-card') as HTMLButtonElement
+      row.type = 'button'
+      const top = el('div', undefined, 'open-triage-card-top')
+      const titleText = entry.pull_request ? `${entry.repository} #${entry.pull_request}` : entry.repository
+      top.append(el('strong', titleText, 'open-triage-repo'), badge(entry.status, `status-${entry.status}`))
+      const meta = el('div', undefined, 'open-triage-card-meta')
+      meta.append(
+        el(
+          'span',
+          `${entry.mode} · ${entry.findings_count} ${entry.findings_count === 1 ? 'finding' : 'findings'}${entry.high_critical_count ? ` (${entry.high_critical_count} high/critical)` : ''}`,
+        ),
+        el('span', `${entry.job_id} · ${formatTimestamp(entry.recorded_at)}`, 'open-triage-jobid'),
+      )
+      row.append(top, meta)
+      row.addEventListener('click', () => {
+        if (running) return
+        void inspectExistingJob(entry)
+      })
+      list.append(row)
+    }
+    triageBody.append(list)
   }
 
-  function recordSessionResult(result: OpenReviewResult, kind: 'pr' | 'diff', runEpoch: number): void {
+  function recordSessionResult(result: OpenReviewResult, kind: OpenReviewInputKind, runEpoch: number): void {
     if (runEpoch !== historyClearEpoch) return
     const entry = sessionReviewFromOpenResult(result, kind)
     sessionEntries = upsertSessionReview(entry)
@@ -621,9 +1219,8 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     if (result.status === 'completed') {
       markOnboardingMilestone('reviewCompleted')
     }
-    renderOnboardingChecklist()
-    renderSessionKpis()
-    renderTriageQueue()
+    renderOnboardingMilestones()
+    renderSessionSection()
   }
 
   function mountInitialPendingView(headingText: string, detailCopy: string): void {
@@ -642,88 +1239,9 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     output.replaceChildren(wrap)
   }
 
-  function renderTriageQueue(): void {
-    triageBody.replaceChildren()
-    clearBtn.hidden = sessionEntries.length === 0
-    triageControls.hidden = sessionEntries.length === 0
-    if (!sessionEntries.length) {
-      const empty = el('div', undefined, 'vf-empty-state')
-      empty.append(
-        el('h3', 'No reviews in this session yet'),
-        el('p', 'Submit a public GitHub pull request above, or verify a local diff in Verify Code. Veriforge does not display placeholder or synthetic reviews.'),
-      )
-      const actions = el('div', undefined, 'vf-empty-actions')
-      const verifyLink = el('a', 'Verify local diff', 'secondary-button open-empty-link')
-      verifyLink.href = '/verify'
-      const secureLink = el('a', 'Run Security Audit', 'secondary-button open-empty-link')
-      secureLink.href = '/secure'
-      if (options.onNavigate) {
-        const nav = options.onNavigate
-        verifyLink.addEventListener('click', (event) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-          event.preventDefault()
-          nav('/verify')
-        })
-        secureLink.addEventListener('click', (event) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-          event.preventDefault()
-          nav('/secure')
-        })
-      }
-      actions.append(verifyLink, secureLink)
-      empty.append(actions)
-      triageBody.append(empty)
-      return
-    }
-
-    const query = triageSearch.value.trim().toLowerCase()
-    const filtered = sessionEntries.filter((entry) => {
-      if (activeModeFilter !== 'all' && entry.mode !== activeModeFilter) return false
-      if (!query) return true
-      const haystack = `${entry.repository} ${entry.pull_request ?? ''} ${entry.job_id} ${entry.status}`.toLowerCase()
-      return haystack.includes(query)
-    })
-
-    if (!filtered.length) {
-      const noMatch = el('div', undefined, 'vf-empty-state')
-      noMatch.append(
-        el('h3', 'No matching session reviews'),
-        el('p', 'Clear the search box or switch the mode filter to see all reviews submitted in this browser session.'),
-      )
-      triageBody.append(noMatch)
-      return
-    }
-
-    const list = el('div', undefined, 'open-triage-list')
-    for (const entry of filtered) {
-      const row = el('button', undefined, 'open-triage-card') as HTMLButtonElement
-      row.type = 'button'
-      const top = el('div', undefined, 'open-triage-card-top')
-      const titleText = entry.pull_request
-        ? `${entry.repository} #${entry.pull_request}`
-        : entry.repository
-      top.append(
-        el('strong', titleText, 'open-triage-repo'),
-        badge(entry.status, `status-${entry.status}`),
-      )
-      const meta = el('div', undefined, 'open-triage-card-meta')
-      meta.append(
-        el('span', `${entry.mode} · ${entry.findings_count} ${entry.findings_count === 1 ? 'finding' : 'findings'}${entry.high_critical_count ? ` (${entry.high_critical_count} high/critical)` : ''}`),
-        el('span', `${entry.job_id} · ${formatTimestamp(entry.recorded_at)}`, 'open-triage-jobid'),
-      )
-      row.append(top, meta)
-      row.addEventListener('click', () => {
-        if (running) return
-        void inspectExistingJob(entry)
-      })
-      list.append(row)
-    }
-    triageBody.append(list)
-  }
-
   async function pollUntilTerminal(
     initial: OpenReviewResult,
-    kind: 'pr' | 'diff',
+    kind: OpenReviewInputKind,
     signal: AbortSignal,
     runEpoch: number,
   ): Promise<OpenReviewResult> {
@@ -744,8 +1262,9 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   }
 
   async function inspectExistingJob(entry: SessionReviewEntry): Promise<void> {
+    if (running) return
     running = true
-    submit.disabled = true
+    setSubmittingState(true)
     const runEpoch = historyClearEpoch
     const runController = new AbortController()
     activeRunController = runController
@@ -761,7 +1280,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       const current = await getOpenReview(entry.job_id, runController.signal)
       const finalResult = await pollUntilTerminal(current, entry.kind, runController.signal, runEpoch)
       recordSessionResult(finalResult, entry.kind, runEpoch)
-      renderResult(output, finalResult)
+      renderResult(output, finalResult, mountController.signal)
     } catch (error) {
       if (mountController.signal.aborted) return
       if (timedOut) {
@@ -776,6 +1295,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
           el('h2', 'Stopped waiting'),
           el('p', `Polling stopped for ${entry.job_id}. Select it below anytime to refresh its live status.`, 'muted'),
         )
+        output.focus()
         return
       }
       output.replaceChildren(
@@ -786,7 +1306,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       window.clearTimeout(deadlineTimer)
       mountController.signal.removeEventListener('abort', onMountAbort)
       running = false
-      submit.disabled = false
+      setSubmittingState(false)
       activeRunController = undefined
     }
   }
@@ -795,9 +1315,10 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     historyClearEpoch += 1
     clearSessionReviews()
     sessionEntries = []
-    renderOnboardingChecklist()
-    renderSessionKpis()
-    renderTriageQueue()
+    renderOnboardingMilestones()
+    renderSessionSection()
+    if (activeInputKind === 'pr') input.focus()
+    else diffInput.focus()
     showToast('Session review history cleared', 'neutral')
   })
 
@@ -805,14 +1326,50 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     event.preventDefault()
     if (running) return
     output.replaceChildren()
-    let canonical: string
-    try { canonical = normalizeGitHubPullRequestUrl(input.value) } catch (error) { output.hidden = false; output.replaceChildren(el('h2', 'Check the link'), el('p', error instanceof Error ? error.message : 'Enter a valid pull request URL.', 'muted')); input.focus(); return }
 
-    const mode = normalizeOpenReviewMode(modeSelect.value)
+    const mode = normalizeOpenReviewMode(activeFocusMode)
+    const kind = activeInputKind
+    let requestBody:
+      | Readonly<{ pull_request_url: string; mode: OpenReviewMode; wait: false }>
+      | Readonly<{ diff: string; mode: OpenReviewMode; wait: false }>
+    let pendingDetail: string
+
+    if (kind === 'pr') {
+      let canonical: string
+      try {
+        canonical = normalizeGitHubPullRequestUrl(input.value)
+      } catch (error) {
+        output.hidden = false
+        output.replaceChildren(
+          el('h2', 'Check the link'),
+          el('p', error instanceof Error ? error.message : 'Enter a valid pull request URL.', 'muted'),
+        )
+        input.focus()
+        return
+      }
+      input.value = canonical
+      requestBody = { pull_request_url: canonical, mode, wait: false }
+      pendingDetail = `Queueing ${mode} analysis for ${canonical}…`
+    } else {
+      let normalizedDiff: string
+      try {
+        normalizedDiff = validateUnifiedDiffInput(diffInput.value)
+      } catch (error) {
+        output.hidden = false
+        output.replaceChildren(
+          el('h2', 'Check the diff'),
+          el('p', error instanceof Error ? error.message : 'Enter a valid unified diff.', 'muted'),
+        )
+        diffInput.focus()
+        return
+      }
+      requestBody = { diff: normalizedDiff, mode, wait: false }
+      pendingDetail = `Queueing ${mode} analysis for unified diff (${normalizedDiff.length.toLocaleString('en-US')} chars)…`
+    }
+
     const runEpoch = historyClearEpoch
     running = true
-    submit.disabled = true
-    input.value = canonical
+    setSubmittingState(true)
     const runController = new AbortController()
     activeRunController = runController
     let timedOut = false
@@ -823,36 +1380,44 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     const onMountAbort = (): void => runController.abort()
     mountController.signal.addEventListener('abort', onMountAbort, { once: true })
 
-    mountInitialPendingView('Submitting review', `Queueing ${mode} analysis for ${canonical}…`)
+    mountInitialPendingView('Submitting review', pendingDetail)
     void (async () => {
       try {
-        const submitted = await postOpenReview(canonical, mode, runController.signal)
-        recordSessionResult(submitted, 'pr', runEpoch)
-        const finalResult = await pollUntilTerminal(submitted, 'pr', runController.signal, runEpoch)
-        recordSessionResult(finalResult, 'pr', runEpoch)
-        renderResult(output, finalResult)
+        const submitted = await postOpenReview(requestBody, runController.signal)
+        recordSessionResult(submitted, kind, runEpoch)
+        const finalResult = await pollUntilTerminal(submitted, kind, runController.signal, runEpoch)
+        recordSessionResult(finalResult, kind, runEpoch)
+        renderResult(output, finalResult, mountController.signal)
       } catch (error) {
         if (mountController.signal.aborted) return
         if (timedOut) {
           output.replaceChildren(
             el('h2', 'Review timed out'),
-            el('p', 'The review did not finish within 5 minutes. If it was queued, select it from your session queue below to check again.', 'muted'),
+            el(
+              'p',
+              'The review did not finish within 5 minutes. If it was queued, select it from your session history below to check again.',
+              'muted',
+            ),
           )
           return
         }
         if (runController.signal.aborted) {
           output.replaceChildren(
             el('h2', 'Stopped waiting'),
-            el('p', 'Stopped waiting in this tab. Any queued review remains in your session queue below.', 'muted'),
+            el('p', 'Stopped waiting in this tab. Any queued review remains in your session history below.', 'muted'),
           )
+          output.focus()
           return
         }
-        output.replaceChildren(el('h2', 'Review could not start'), el('p', error instanceof Error ? error.message : 'The review service could not be reached.', 'muted'))
+        output.replaceChildren(
+          el('h2', 'Review could not start'),
+          el('p', error instanceof Error ? error.message : 'The review service could not be reached.', 'muted'),
+        )
       } finally {
         window.clearTimeout(deadlineTimer)
         mountController.signal.removeEventListener('abort', onMountAbort)
         running = false
-        submit.disabled = false
+        setSubmittingState(false)
         activeRunController = undefined
       }
     })()
@@ -860,13 +1425,12 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
 
   const unsubscribeOnboarding = subscribeOnboardingChanges(() => {
     if (!mountController.signal.aborted) {
-      renderOnboardingChecklist()
+      renderOnboardingMilestones()
     }
   })
 
-  renderOnboardingChecklist()
-  renderSessionKpis()
-  renderTriageQueue()
+  renderOnboardingMilestones()
+  renderSessionSection()
 
   if (typeof fetch === 'function') {
     void probeServiceHealth(fetch, mountController.signal)
