@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ARCHITECTURE_TABS,
   buildDemoReviewRequest,
   DEMO_MAX_DIFF_CHARS,
   DEMO_SAMPLE_DIFF,
   DEMO_STALE_RESULT_MESSAGE,
   demoEmptyFindingsMessage,
   GITHUB_REPO_URL,
+  HERO_SHOWCASE_TABS,
   INSTALL_COMMANDS,
   isDemoResultStale,
   mergeDemoReviewResults,
+  mountLandingPage,
   normalizeDemoReviewPayload,
   PRICING_FACTS,
+  PRODUCT_PILLARS,
   routeForPath,
   runDemoReview,
   truncateNotFoundPath,
+  VERIFIED_PROOF_METRICS,
   type DemoReviewResult,
 } from './landing'
 
@@ -655,5 +660,402 @@ describe('isDemoResultStale', () => {
   it('exports a clear stale notice message for the results panel', () => {
     expect(DEMO_STALE_RESULT_MESSAGE).toContain('previous diff')
     expect(DEMO_STALE_RESULT_MESSAGE).toContain('current diff')
+  })
+})
+
+
+type StubListener = {
+  type: string
+  handler: (event: Record<string, unknown>) => void
+}
+
+class StubNode {
+  parentNode: StubElement | null = null
+  textValue = ''
+
+  constructor(text = '') {
+    this.textValue = text
+  }
+
+  get textContent(): string {
+    return this.textValue
+  }
+
+  set textContent(v: string) {
+    this.textValue = v
+  }
+}
+
+class StubElement extends StubNode {
+  tagName: string
+  className = ''
+  id = ''
+  href = ''
+  target = ''
+  rel = ''
+  type = ''
+  name = ''
+  value = ''
+  htmlFor = ''
+  spellcheck = false
+  hidden = false
+  open = false
+  disabled = false
+  tabIndex = 0
+  children: StubNode[] = []
+  attrs = new Map<string, string>()
+  dataset: Record<string, string> = {}
+  listeners: StubListener[] = []
+  classListSet = new Set<string>()
+  styleProps = new Map<string, string>()
+  focused = false
+
+  constructor(tag: string) {
+    super('')
+    this.tagName = tag.toUpperCase()
+  }
+
+  get isConnected(): boolean {
+    return this.parentNode !== null
+  }
+
+  get style() {
+    return {
+      setProperty: (k: string, v: string) => {
+        this.styleProps.set(k, v)
+      },
+    }
+  }
+
+  get classList() {
+    return {
+      add: (...names: string[]) => {
+        for (const n of names) this.classListSet.add(n)
+        this.syncClassName()
+      },
+      remove: (...names: string[]) => {
+        for (const n of names) this.classListSet.delete(n)
+        this.syncClassName()
+      },
+      toggle: (name: string, force?: boolean) => {
+        const next = force ?? !this.classListSet.has(name)
+        if (next) this.classListSet.add(name)
+        else this.classListSet.delete(name)
+        this.syncClassName()
+        return next
+      },
+      contains: (name: string) => this.classListSet.has(name) || this.className.split(/\s+/).includes(name),
+    }
+  }
+
+  private syncClassName(): void {
+    const merged = new Set([...this.className.split(/\s+/).filter(Boolean), ...this.classListSet])
+    this.className = Array.from(merged).join(' ')
+  }
+
+  override get textContent(): string {
+    if (!this.children.length) return this.textValue
+    return this.textValue + this.children.map((c) => c.textContent).join('')
+  }
+
+  override set textContent(v: string) {
+    this.textValue = v
+    this.children = []
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value)
+    if (name === 'id') this.id = value
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+
+  hasAttribute(name: string): boolean {
+    return this.attrs.has(name)
+  }
+
+  append(...nodes: (StubNode | string)[]): void {
+    for (const node of nodes) {
+      const child = typeof node === 'string' ? new StubNode(node) : node
+      child.parentNode = this
+      this.children.push(child)
+    }
+  }
+
+  prepend(...nodes: (StubNode | string)[]): void {
+    const wrapped = nodes.map((node) => {
+      const child = typeof node === 'string' ? new StubNode(node) : node
+      child.parentNode = this
+      return child
+    })
+    this.children.unshift(...wrapped)
+  }
+
+  replaceChildren(...nodes: (StubNode | string)[]): void {
+    for (const child of this.children) child.parentNode = null
+    this.children = []
+    this.textValue = ''
+    this.append(...nodes)
+  }
+
+  remove(): void {
+    if (!this.parentNode) return
+    const idx = this.parentNode.children.indexOf(this)
+    if (idx >= 0) this.parentNode.children.splice(idx, 1)
+    this.parentNode = null
+  }
+
+  querySelectorAll(selector: string): StubElement[] {
+    if (selector === '[data-reveal]') {
+      return findStubElements(this, (el) => 'reveal' in el.dataset)
+    }
+    return []
+  }
+
+  addEventListener(
+    type: string,
+    handler: (event: Record<string, unknown>) => void,
+    options?: { signal?: AbortSignal },
+  ): void {
+    if (options?.signal?.aborted) return
+    const entry: StubListener = { type, handler }
+    this.listeners.push(entry)
+    options?.signal?.addEventListener(
+      'abort',
+      () => {
+        const idx = this.listeners.indexOf(entry)
+        if (idx >= 0) this.listeners.splice(idx, 1)
+      },
+      { once: true },
+    )
+  }
+
+  click(): void {
+    const event = {
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      button: 0,
+      preventDefault: () => {},
+    }
+    for (const l of [...this.listeners]) {
+      if (l.type === 'click') l.handler(event)
+    }
+  }
+
+  keydown(key: string): void {
+    const event = { key, preventDefault: () => {} }
+    for (const l of [...this.listeners]) {
+      if (l.type === 'keydown') l.handler(event)
+    }
+  }
+
+  focus(): void {
+    this.focused = true
+  }
+}
+
+function findStubElements(root: StubElement, predicate: (el: StubElement) => boolean): StubElement[] {
+  const out: StubElement[] = []
+  const visit = (node: StubNode): void => {
+    if (!(node instanceof StubElement)) return
+    if (predicate(node)) out.push(node)
+    for (const child of node.children) visit(child)
+  }
+  visit(root)
+  return out
+}
+
+function withLandingDom<T>(fn: (root: StubElement) => T): T {
+  const origDocument = globalThis.document
+  const origWindow = globalThis.window
+  const store = new Map<string, string>()
+
+  const root = new StubElement('div')
+  const stubDocument = {
+    title: '',
+    createElement: (tag: string) => new StubElement(tag),
+    createElementNS: (_ns: string, tag: string) => new StubElement(tag),
+    createTextNode: (text: string) => new StubNode(text),
+    getElementById: (id: string) => findStubElements(root, (el) => el.id === id)[0] ?? null,
+  }
+  const stubWindow = {
+    location: { pathname: '/', hash: '' },
+    history: { pushState: () => {} },
+    sessionStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value)
+      },
+    },
+    matchMedia: () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+    scrollTo: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+  }
+
+  ;(globalThis as unknown as { document: unknown }).document = stubDocument
+  ;(globalThis as unknown as { window: unknown }).window = stubWindow
+  try {
+    return fn(root)
+  } finally {
+    ;(globalThis as unknown as { document: unknown }).document = origDocument
+    ;(globalThis as unknown as { window: unknown }).window = origWindow
+  }
+}
+
+describe('commercial landing showcase, proof metrics, pillars, and architecture tabs', () => {
+  it('defines 5 numbered hero showcase tabs with explicit Mockup badge on 05 Triage & Automations', () => {
+    expect(HERO_SHOWCASE_TABS.map((t) => `${t.num} ${t.label}`)).toEqual([
+      '01 Review',
+      '02 Verify',
+      '03 Secure',
+      '04 Coding Agent',
+      '05 Triage & Automations',
+    ])
+    for (const liveTab of HERO_SHOWCASE_TABS.slice(0, 4)) {
+      expect(liveTab.status).toBe('live')
+      expect(liveTab.badgeLabel).toBe('Live')
+    }
+    const roadmapTab = HERO_SHOWCASE_TABS[4]!
+    expect(roadmapTab.status).toBe('mockup')
+    expect(roadmapTab.badgeLabel).toBe('Mockup')
+    expect(roadmapTab.roadmapNotice).toContain('Mockup')
+  })
+
+  it('exports 5 honest proof metrics, 5 valid product pillars, and 5 architecture tabs', () => {
+    expect(VERIFIED_PROOF_METRICS).toHaveLength(5)
+    expect(VERIFIED_PROOF_METRICS.map((m) => m.value)).toEqual([
+      '$0',
+      '100%',
+      '108',
+      '4 Languages',
+      'OSS',
+    ])
+
+    expect(PRODUCT_PILLARS.map((p) => p.num)).toEqual(['01', '02', '03', '04', '05'])
+    expect(PRODUCT_PILLARS.map((p) => p.href)).toEqual([
+      '/review',
+      '/verify',
+      '/secure',
+      '/workspace',
+      '/missed-findings',
+    ])
+    for (const pillar of PRODUCT_PILLARS) {
+      const route = routeForPath(pillar.href)
+      expect(route.page === 'landing' && route.notFound).toBe(false)
+    }
+
+    expect(ARCHITECTURE_TABS.map((t) => t.title)).toEqual([
+      'Citation Verifier',
+      'Self-Learning Bug Bank',
+      'Rust Security Gateway',
+      'Chunked Diff Pipeline',
+      'CLI · SDK · MCP',
+    ])
+  })
+
+  it('mounts interactive 5-tab hero showcase, vertical architecture tabs, and live diff demo', () => {
+    withLandingDom((root) => {
+      const navigated: string[] = []
+      const cleanup = mountLandingPage(
+        root as unknown as HTMLElement,
+        { page: 'landing', notFound: false, pathname: '/' },
+        { onNavigate: (path) => navigated.push(path) },
+      )
+
+      const fullText = root.textContent
+      expect(fullText).toContain('EVIDENCE-BASED AGENTIC CODE REVIEW')
+      expect(fullText).toContain('Fast code. Faster silent bugs.')
+      expect(fullText).toContain('Trust every pull request you merge.')
+
+      // 1. Verify 5-tab hero showcase switching + Mockup badge
+      const showcaseTablist = findStubElements(
+        root,
+        (el) => el.getAttribute('role') === 'tablist' && el.className.includes('vf-showcase-tablist'),
+      )[0]
+      expect(showcaseTablist).toBeDefined()
+
+      const showcaseTabs = findStubElements(
+        showcaseTablist!,
+        (el) => el.getAttribute('role') === 'tab',
+      )
+      expect(showcaseTabs).toHaveLength(5)
+      expect(showcaseTabs[0]!.getAttribute('aria-selected')).toBe('true')
+      expect(showcaseTabs[4]!.textContent).toContain('Mockup')
+
+      const showcasePanel = findStubElements(root, (el) => el.id === 'vf-showcase-panel')[0]
+      expect(showcasePanel).toBeDefined()
+      expect(showcasePanel!.getAttribute('role')).toBe('tabpanel')
+      expect(showcasePanel!.dataset.activeTab).toBe('review')
+
+      // Click tab 05 (Triage & Automations) and confirm Mockup badge + banner render
+      showcaseTabs[4]!.click()
+      expect(showcaseTabs[0]!.getAttribute('aria-selected')).toBe('false')
+      expect(showcaseTabs[4]!.getAttribute('aria-selected')).toBe('true')
+      expect(showcasePanel!.dataset.activeTab).toBe('triage')
+      expect(showcasePanel!.textContent).toContain('Mockup')
+      expect(showcasePanel!.textContent).toContain('Roadmap preview')
+
+      // Keyboard ArrowRight wraps from tab 05 back to tab 01
+      showcaseTabs[4]!.keydown('ArrowRight')
+      expect(showcaseTabs[0]!.getAttribute('aria-selected')).toBe('true')
+      expect(showcasePanel!.dataset.activeTab).toBe('review')
+
+      // 2. Verify vertical architecture tabs switching
+      const archTablist = findStubElements(
+        root,
+        (el) => el.getAttribute('role') === 'tablist' && el.getAttribute('aria-orientation') === 'vertical',
+      )[0]
+      expect(archTablist).toBeDefined()
+      const archTabs = findStubElements(archTablist!, (el) => el.getAttribute('role') === 'tab')
+      expect(archTabs).toHaveLength(5)
+
+      const archPanel = findStubElements(root, (el) => el.id === 'vf-arch-panel')[0]
+      expect(archPanel).toBeDefined()
+      expect(archPanel!.dataset.activeArch).toBe('citation-verifier')
+
+      archTabs[1]!.click()
+      expect(archTabs[1]!.getAttribute('aria-selected')).toBe('true')
+      expect(archPanel!.dataset.activeArch).toBe('bug-bank')
+      expect(archPanel!.textContent).toContain('108 entries')
+
+      archTabs[4]!.click()
+      expect(archPanel!.dataset.activeArch).toBe('cli-sdk-mcp')
+      expect(archPanel!.textContent).toContain(INSTALL_COMMANDS.cliNpx)
+
+      // 3. Verify live interactive diff demo stays intact
+      const demoSection = findStubElements(root, (el) => el.id === 'demo')[0]
+      expect(demoSection).toBeDefined()
+      const diffTextarea = findStubElements(root, (el) => el.id === 'vf-landing-demo-diff')[0]
+      expect(diffTextarea).toBeDefined()
+      expect(diffTextarea!.value).toBe(DEMO_SAMPLE_DIFF)
+      const submitBtn = findStubElements(
+        demoSection!,
+        (el) => el.tagName === 'BUTTON' && el.type === 'submit',
+      )[0]
+      expect(submitBtn).toBeDefined()
+      expect(submitBtn!.textContent).toBe('Run live review')
+
+      // 4. Verify primary hero CTA navigates cleanly via SPA callback
+      const heroReviewLink = findStubElements(
+        root,
+        (el) => el.tagName === 'A' && el.href === '/review' && el.textContent === 'Try Free PR Review →',
+      )[0]
+      expect(heroReviewLink).toBeDefined()
+      heroReviewLink!.click()
+      expect(navigated).toEqual(['/review'])
+
+      cleanup()
+    })
   })
 })
