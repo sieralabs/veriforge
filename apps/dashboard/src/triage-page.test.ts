@@ -899,4 +899,74 @@ describe('mountTriagePage live UI and CRUD flows', () => {
     expect(triageCss).not.toContain('outline: none')
     expect(triageCss).not.toMatch(/content:\s*;/)
   })
+
+  it('supports 1-click Saved Views (Action Needed, High / Critical, Resolved, All Items) with aria-pressed state', async () => {
+    const sampleItems = [
+      makeItem({ id: 't-crit-open', title: 'SQL injection in auth', severity: 'critical', priority: 'p0', status: 'open' }),
+      makeItem({ id: 't-high-prog', title: 'SSRF in webhook fetch', severity: 'high', priority: 'p1', status: 'in_progress' }),
+      makeItem({ id: 't-low-open', title: 'Unused debug header', severity: 'low', priority: 'p2', status: 'open' }),
+      makeItem({ id: 't-resolved', title: 'Patched XSS sink', severity: 'critical', priority: 'p0', status: 'resolved' }),
+      makeItem({ id: 't-dismissed', title: 'False positive note', severity: 'medium', priority: 'p2', status: 'dismissed' }),
+    ]
+
+    // Pure helper checks
+    expect(
+      filterTriageItems(sampleItems, { status: 'all', priority: 'all', search: '', savedView: 'action_needed' }).map(
+        (i) => i.id,
+      ),
+    ).toEqual(['t-crit-open', 't-high-prog', 't-low-open'])
+    expect(
+      filterTriageItems(sampleItems, { status: 'all', priority: 'all', search: '', savedView: 'high_critical' }).map(
+        (i) => i.id,
+      ),
+    ).toEqual(['t-crit-open', 't-high-prog'])
+    expect(
+      filterTriageItems(sampleItems, { status: 'all', priority: 'all', search: '', savedView: 'resolved' }).map(
+        (i) => i.id,
+      ),
+    ).toEqual(['t-resolved'])
+
+    await withFakeDom(async (root) => {
+      const fetchImpl: typeof fetch = async () => jsonResponse(makeListPayload(sampleItems))
+      const cleanup = mountTriagePage(root as unknown as HTMLElement, { fetchImpl })
+      await flushMicrotasks()
+
+      // Initial saved view is All Items (aria-pressed="true")
+      const allPill = root.findAll((el) => el.dataset.savedView === 'all')[0]!
+      expect(allPill.getAttribute('aria-pressed')).toBe('true')
+      expect(root.findAll((el) => el.tagName === 'ARTICLE' && el.className.includes('vf-triage-item'))).toHaveLength(5)
+
+      // Click "Action Needed" -> open + in_progress (3 items)
+      root.findAll((el) => el.dataset.savedView === 'action_needed')[0]!.click()
+      expect(root.findAll((el) => el.dataset.savedView === 'action_needed')[0]!.getAttribute('aria-pressed')).toBe('true')
+      expect(root.findAll((el) => el.dataset.savedView === 'all')[0]!.getAttribute('aria-pressed')).toBe('false')
+      expect(root.findAll((el) => el.tagName === 'ARTICLE' && el.className.includes('vf-triage-item')).map((c) => c.dataset.triageId)).toEqual([
+        't-crit-open',
+        't-high-prog',
+        't-low-open',
+      ])
+
+      // Click "High / Critical" -> critical + high open/in_progress (2 items)
+      root.findAll((el) => el.dataset.savedView === 'high_critical')[0]!.click()
+      expect(root.findAll((el) => el.dataset.savedView === 'high_critical')[0]!.getAttribute('aria-pressed')).toBe('true')
+      expect(root.findAll((el) => el.tagName === 'ARTICLE' && el.className.includes('vf-triage-item')).map((c) => c.dataset.triageId)).toEqual([
+        't-crit-open',
+        't-high-prog',
+      ])
+
+      // Click "Resolved" -> resolved only (1 item)
+      root.findAll((el) => el.dataset.savedView === 'resolved')[0]!.click()
+      expect(root.findAll((el) => el.dataset.savedView === 'resolved')[0]!.getAttribute('aria-pressed')).toBe('true')
+      expect(root.findAll((el) => el.tagName === 'ARTICLE' && el.className.includes('vf-triage-item')).map((c) => c.dataset.triageId)).toEqual([
+        't-resolved',
+      ])
+
+      // Click "All Items" -> back to all 5 items
+      root.findAll((el) => el.dataset.savedView === 'all')[0]!.click()
+      expect(root.findAll((el) => el.dataset.savedView === 'all')[0]!.getAttribute('aria-pressed')).toBe('true')
+      expect(root.findAll((el) => el.tagName === 'ARTICLE' && el.className.includes('vf-triage-item'))).toHaveLength(5)
+
+      cleanup()
+    })
+  })
 })

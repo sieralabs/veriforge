@@ -205,11 +205,10 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
     items: [
       {
         id: 'scopes',
-        label: 'Scopes',
+        label: 'Review Rules',
         href: '/scopes',
-        description: 'Git provider connectors and repository scope policies (UI mockup)',
+        description: 'Repository review rules, path allowlists, language presets, and YAML policies',
         icon: 'scopes',
-        isMockup: true,
       },
       {
         id: 'settings',
@@ -285,7 +284,7 @@ export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
     return [
       {
         id: 'secure-audit',
-        label: 'Security Audit',
+        label: 'Repositories & Findings',
         href: '/secure',
         isActive: route.page === 'secure',
       },
@@ -293,21 +292,13 @@ export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
         id: 'secure-attack-surface',
         label: 'Attack Surface',
         href: '/secure/attack-surface',
-        isMockup: true,
         isActive: route.page === 'secure-attack-surface',
       },
       {
         id: 'secure-supply-chain',
-        label: 'Supply Chain Protection',
+        label: 'Supply Chain',
         href: '/secure/supply-chain',
-        isMockup: true,
         isActive: route.page === 'secure-supply-chain',
-      },
-      {
-        id: 'secure-pr-reviews',
-        label: 'PR Security Reviews',
-        href: '/review',
-        isActive: false,
       },
     ]
   }
@@ -316,15 +307,14 @@ export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
     return [
       {
         id: 'settings-integrations',
-        label: 'Settings & Integrations',
+        label: 'Workspace Settings',
         href: '/settings',
         isActive: route.page === 'settings',
       },
       {
         id: 'settings-billing',
-        label: 'Billing & Usage',
+        label: 'Plan, Usage & API Keys',
         href: '/settings/billing',
-        isMockup: true,
         isActive: route.page === 'settings-billing',
       },
     ]
@@ -420,6 +410,24 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         ctaLabel: 'Open Coding Agent',
         ctaHref: '/workspace',
       }
+    case 'secure-attack-surface':
+      return {
+        eyebrow: 'Security',
+        title: 'Attack Surface',
+        subtitle: 'Map HTTP entry points, auth controls, data sinks, and secret configs across tracked repositories.',
+        documentTitle: 'Attack Surface — Veriforge',
+        ctaLabel: 'Run Security Audit',
+        ctaHref: '/secure',
+      }
+    case 'secure-supply-chain':
+      return {
+        eyebrow: 'Security',
+        title: 'Supply Chain',
+        subtitle: 'Monitor package advisories, lockfile vulnerability coverage, and dependency remediation posture.',
+        documentTitle: 'Supply Chain — Veriforge',
+        ctaLabel: 'Run OSV.dev Scan',
+        ctaHref: '/secure',
+      }
     case 'workspace':
       return {
         eyebrow: 'Workspace',
@@ -438,6 +446,15 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         ctaLabel: 'Review a PR',
         ctaHref: '/review',
       }
+    case 'scopes':
+      return {
+        eyebrow: 'General',
+        title: 'Review Rules',
+        subtitle: 'Configure repository review rules, glob filters, language presets, and YAML verification policies.',
+        documentTitle: 'Review Rules — Veriforge',
+        ctaLabel: 'Open PR Review',
+        ctaHref: '/review',
+      }
     case 'settings':
       return {
         eyebrow: 'General',
@@ -447,6 +464,15 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         ctaLabel: 'Install GitHub App',
         ctaHref: GITHUB_APP_INSTALL_URL,
         ctaExternal: true,
+      }
+    case 'settings-billing':
+      return {
+        eyebrow: 'General',
+        title: 'Plan, Usage & API Keys',
+        subtitle: 'Manage your workspace plan, monthly review usage, spend alerts, and scoped API keys.',
+        documentTitle: 'Plan, Usage & API Keys — Veriforge',
+        ctaLabel: 'Workspace Settings',
+        ctaHref: '/settings',
       }
     case 'pricing':
       return {
@@ -500,7 +526,13 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
       label: item.label,
       description: item.description,
       section: group.section === 'secondary' ? ('Security & Settings' as const) : ('Workspace' as const),
-      keywords: [item.id, item.label, item.href, item.isMockup ? 'mockup' : 'live'],
+      keywords: [
+        item.id,
+        item.label,
+        item.href,
+        ...(item.id === 'scopes' ? ['scopes', 'rules', 'policies', 'yaml'] : []),
+        item.isMockup ? 'mockup' : 'live',
+      ],
       href: item.href,
       isMockup: item.isMockup,
     })),
@@ -510,29 +542,26 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
     {
       id: 'sub-attack-surface',
       label: 'Attack Surface',
-      description: MOCKUP_PAGE_META['secure-attack-surface'].subtitle,
+      description: 'Map HTTP entry points, auth controls, data sinks, and secret configs across tracked repositories',
       section: 'Security & Settings',
-      keywords: ['attack', 'surface', 'secure', 'matrix', 'mockup'],
+      keywords: ['attack', 'surface', 'secure', 'matrix', 'live'],
       href: '/secure/attack-surface',
-      isMockup: true,
     },
     {
       id: 'sub-supply-chain',
-      label: 'Supply Chain Protection',
-      description: MOCKUP_PAGE_META['secure-supply-chain'].subtitle,
+      label: 'Supply Chain',
+      description: 'Monitor package advisories, lockfile vulnerability coverage, and dependency remediation posture',
       section: 'Security & Settings',
-      keywords: ['supply', 'chain', 'sca', 'sbom', 'osv', 'license', 'mockup'],
+      keywords: ['supply', 'chain', 'sca', 'sbom', 'osv', 'license', 'live'],
       href: '/secure/supply-chain',
-      isMockup: true,
     },
     {
       id: 'sub-billing',
-      label: 'Billing & Usage',
-      description: MOCKUP_PAGE_META['settings-billing'].subtitle,
+      label: 'Plan, Usage & API Keys',
+      description: 'Manage your workspace plan, monthly review usage, spend alerts, and scoped API keys',
       section: 'Security & Settings',
-      keywords: ['billing', 'usage', 'invoices', 'quota', 'settings', 'mockup'],
+      keywords: ['billing', 'usage', 'invoices', 'quota', 'plan', 'api', 'keys', 'settings', 'live'],
       href: '/settings/billing',
-      isMockup: true,
     },
   ]
 
@@ -1351,7 +1380,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const paletteHeader = el('div', undefined, 'vf-cmdk-input-row')
   const paletteInput = el('input', undefined, 'vf-cmdk-input') as HTMLInputElement
   paletteInput.type = 'search'
-  paletteInput.placeholder = 'Jump to a page, mockup view, docs, or action…'
+  paletteInput.placeholder = 'Jump to a page, review rule, docs, or action…'
   paletteInput.setAttribute('role', 'combobox')
   paletteInput.setAttribute('aria-expanded', 'true')
   paletteInput.setAttribute('aria-controls', 'vf-cmdk-list')
@@ -1371,7 +1400,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const paletteFooter = el('div', undefined, 'vf-cmdk-footer')
   paletteFooter.append(
     el('span', '↑↓ navigate · Enter select · Esc close'),
-    el('span', 'Items tagged [Mockup] open UI mockups'),
+    el('span', 'All workspace views are live · Tenant isolated'),
   )
 
   paletteDialog.append(paletteHeader, paletteList, paletteFooter)

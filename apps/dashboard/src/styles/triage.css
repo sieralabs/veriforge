@@ -689,9 +689,64 @@
 }
 
 /* Focus-visible outlines for every interactive control */
+.vf-triage-saved-views {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vf-triage-saved-views-label {
+  font-size: 0.74rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary, #a1a1aa);
+}
+
+.vf-triage-saved-views-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vf-triage-saved-view-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(12, 13, 17, 0.9);
+  color: var(--text-secondary, #a1a1aa);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast, 150ms) var(--ease-out, ease-out),
+    border-color var(--dur-fast, 150ms) var(--ease-out, ease-out),
+    color var(--dur-fast, 150ms) var(--ease-out, ease-out);
+}
+
+.vf-triage-saved-view-pill:hover {
+  border-color: rgba(52, 211, 153, 0.42);
+  color: var(--text-primary, #f4f4f5);
+}
+
+.vf-triage-saved-view-pill.is-active {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #ecfdf5;
+}
+
 .vf-triage-header h1:focus-visible,
 .vf-triage-btn:focus-visible,
 .vf-triage-tab:focus-visible,
+.vf-triage-saved-view-pill:focus-visible,
 .vf-triage-link:focus-visible,
 .vf-triage-input:focus-visible,
 .vf-triage-select:focus-visible,
@@ -714,6 +769,8 @@
 .vf-triage-feedback[hidden],
 .vf-triage-empty[hidden],
 .vf-triage-panel[hidden],
+.vf-triage-saved-views[hidden],
+.vf-triage-saved-view-pill[hidden],
 .vf-triage-toolbar[hidden],
 .vf-triage-list[hidden],
 .vf-triage-kpis[hidden] {

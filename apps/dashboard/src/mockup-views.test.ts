@@ -228,19 +228,19 @@ function withFakeDom<T>(fn: (env: { root: FakeElement; dispatchWindowKey: (init:
   }
 }
 
-describe('mockup-views routing and metadata', () => {
-  it('matches only the 4 remaining unbuilt mockup routes with and without trailing slashes', () => {
-    expect(matchMockupRoute('/scopes')).toBe('scopes')
-    expect(matchMockupRoute('/scopes/')).toBe('scopes')
-    expect(matchMockupRoute('/secure/attack-surface')).toBe('secure-attack-surface')
-    expect(matchMockupRoute('/secure/attack-surface/')).toBe('secure-attack-surface')
-    expect(matchMockupRoute('/secure/supply-chain')).toBe('secure-supply-chain')
-    expect(matchMockupRoute('/secure/supply-chain/')).toBe('secure-supply-chain')
-    expect(matchMockupRoute('/settings/billing')).toBe('settings-billing')
-    expect(matchMockupRoute('/settings/billing/')).toBe('settings-billing')
+describe('mockup-views routing and metadata (0% mockup dashboard)', () => {
+  it('returns undefined from matchMockupRoute for all routes since 100% of dashboard pages are live', () => {
+    expect(matchMockupRoute('/scopes')).toBeUndefined()
+    expect(matchMockupRoute('/scopes/')).toBeUndefined()
+    expect(matchMockupRoute('/secure/attack-surface')).toBeUndefined()
+    expect(matchMockupRoute('/secure/attack-surface/')).toBeUndefined()
+    expect(matchMockupRoute('/secure/supply-chain')).toBeUndefined()
+    expect(matchMockupRoute('/secure/supply-chain/')).toBeUndefined()
+    expect(matchMockupRoute('/settings/billing')).toBeUndefined()
+    expect(matchMockupRoute('/settings/billing/')).toBeUndefined()
   })
 
-  it('does not hijack live routes (including newly live triage, automations, slack, analytics) or unknown paths', () => {
+  it('does not hijack any live route or unknown path', () => {
     expect(matchMockupRoute('/')).toBeUndefined()
     expect(matchMockupRoute('/triage')).toBeUndefined()
     expect(matchMockupRoute('/triage/')).toBeUndefined()
@@ -262,14 +262,11 @@ describe('mockup-views routing and metadata', () => {
     expect(matchMockupRoute('/nonexistent')).toBeUndefined()
   })
 
-  it('defines complete metadata and valid live CTA targets for every mockup page', () => {
-    expect(MOCKUP_PAGE_IDS).toHaveLength(4)
-    for (const id of MOCKUP_PAGE_IDS) {
-      const meta = MOCKUP_PAGE_META[id]
-      expect(meta.id).toBe(id)
-      expect(matchMockupRoute(meta.path)).toBe(id)
-      expect(meta.plannedBackend.length).toBeGreaterThan(20)
-      expect(matchMockupRoute(meta.liveCtaHref)).toBeUndefined()
+  it('keeps MOCKUP_PAGE_IDS empty while preserving legacy metadata exports for backwards compatibility', () => {
+    expect(MOCKUP_PAGE_IDS).toHaveLength(0)
+    expect(Object.keys(MOCKUP_PAGE_META).length).toBeGreaterThan(0)
+    for (const meta of Object.values(MOCKUP_PAGE_META)) {
+      expect(routeForPath(meta.path).page).not.toBe('landing')
       expect(routeForPath(meta.liveCtaHref).page).not.toBe('landing')
     }
   })
@@ -340,39 +337,42 @@ describe('mockup-views DOM mounting and banners', () => {
   })
 })
 
-describe('app-shell sidebar Mockup badges, collapse toggle, sub-tabs, and Ctrl+K command palette', () => {
-  it('renders Mockup pills on mockup nav items, sub-tabs on Secure, collapse toggle, and working Ctrl+K palette', () => {
+describe('app-shell 100% live sidebar, collapse toggle, sub-tabs, and Ctrl+K command palette', () => {
+  it('renders zero Mockup pills across sidebar and sub-tabs, supports collapse toggle and Ctrl+K navigation', () => {
     withFakeDom(({ root, dispatchWindowKey }) => {
       const navigated: string[] = []
       const dispose = mountAppShell(root as unknown as HTMLElement, {
-        route: { page: 'secure-attack-surface', mockup: true },
+        route: { page: 'secure-attack-surface' },
         onNavigate: (path) => navigated.push(path),
-        mountContent: (container) => mountMockupView(container, 'secure-attack-surface', (p) => navigated.push(p)),
+        mountContent: (container) => {
+          const section = document.createElement('section')
+          section.textContent = 'Live Attack Surface'
+          container.replaceChildren(section)
+          return () => {}
+        },
       })
 
-      // Sidebar mockup pill appears ONLY on Scopes (Triage, Automations, Slack Bot, Analytics are now live)
+      // Zero mockup pills anywhere in sidebar
       const mockupNavLinks = root.findAll(
         (el) => el.classList.contains('vf-nav-item') && el.dataset.mockup === 'true',
       )
-      expect(mockupNavLinks.map((el) => el.dataset.navId)).toEqual(['scopes'])
-      for (const link of mockupNavLinks) {
-        expect(link.textContent).toContain('Mockup')
-      }
+      expect(mockupNavLinks).toHaveLength(0)
 
-      // Live sidebar links (including Triage, Automations, Slack Bot, Analytics) must not carry Mockup badge
-      for (const liveId of ['review', 'triage', 'automations', 'slack', 'analytics']) {
+      // All sidebar links including Review Rules (scopes) must be live with no Mockup badge
+      for (const liveId of ['review', 'triage', 'automations', 'slack', 'analytics', 'scopes', 'settings']) {
         const liveLink = root.findAll((el) => el.dataset.navId === liveId)[0]
         expect(liveLink).toBeDefined()
         expect(liveLink?.dataset.mockup).toBeUndefined()
         expect(liveLink?.textContent).not.toContain('Mockup')
       }
 
-      // Secure sub-tab strip present with Attack Surface active
+      // Secure sub-tab strip has 3 live tabs with Attack Surface active and zero Mockup badges
       const subtabs = root.findAll((el) => el.classList.contains('vf-subtab'))
-      expect(subtabs).toHaveLength(4)
+      expect(subtabs).toHaveLength(3)
       const activeSubtab = subtabs.find((el) => el.classList.contains('is-active'))
       expect(activeSubtab?.href).toBe('/secure/attack-surface')
-      expect(activeSubtab?.textContent).toContain('Mockup')
+      expect(activeSubtab?.textContent).not.toContain('Mockup')
+      expect(subtabs.every((tab) => tab.dataset.mockup === undefined)).toBe(true)
 
       // Collapse sidebar button toggles aria-expanded and shell collapsed state
       const shell = root.children[0]
@@ -382,7 +382,7 @@ describe('app-shell sidebar Mockup badges, collapse toggle, sub-tabs, and Ctrl+K
       expect(collapseBtn?.getAttribute('aria-expanded')).toBe('false')
       expect(shell?.dataset.sidebarCollapsed).toBe('true')
 
-      // Ctrl+K opens Command Palette, filters [Mockup] items, Enter navigates, Escape closes
+      // Ctrl+K opens Command Palette, searches "scopes" -> live "Review Rules", Enter navigates, Escape closes
       const paletteBackdrop = root.findAll((el) => el.classList.contains('vf-cmdk-backdrop'))[0]
       const paletteInput = root.findAll((el) => el.classList.contains('vf-cmdk-input'))[0]
       expect(paletteBackdrop?.hidden).toBe(true)
@@ -394,8 +394,8 @@ describe('app-shell sidebar Mockup badges, collapse toggle, sub-tabs, and Ctrl+K
       paletteInput!.dispatchEvent(makeEvent('input'))
       const scopeOptions = root.findAll((el) => el.classList.contains('vf-cmdk-option'))
       expect(scopeOptions).toHaveLength(1)
-      expect(scopeOptions[0]?.textContent).toContain('Scopes')
-      expect(scopeOptions[0]?.textContent).toContain('[Mockup]')
+      expect(scopeOptions[0]?.textContent).toContain('Review Rules')
+      expect(scopeOptions[0]?.textContent).not.toContain('[Mockup]')
 
       paletteInput!.value = 'slack'
       paletteInput!.dispatchEvent(makeEvent('input'))

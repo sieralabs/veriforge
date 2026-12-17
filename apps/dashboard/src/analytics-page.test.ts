@@ -2,10 +2,13 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   AnalyticsApiError,
+  buildAnalyticsCsv,
+  buildAnalyticsJson,
   buildRepoReviewHref,
   buildTrendChartSvg,
   mountAnalyticsPage,
   parseAnalyticsPayload,
+  sanitizeCsvCell,
   type AnalyticsDailyPoint,
   type AnalyticsPayload,
 } from './analytics-page'
@@ -119,6 +122,23 @@ class StubEl {
     opts?.signal?.addEventListener('abort', () => set?.delete(listener))
   }
 
+  download = ''
+  clicked = false
+  removed = false
+
+  click(): void {
+    this.clicked = true
+    this.dispatch('click')
+  }
+
+  remove(): void {
+    this.removed = true
+    if (this.parentElement) {
+      this.parentElement.children = this.parentElement.children.filter((c) => c !== this)
+      this.parentElement = null
+    }
+  }
+
   dispatch(type: string): FakeEvent {
     const evt: FakeEvent = {
       type,
@@ -158,15 +178,23 @@ function installStubDom(): {
     activeElement = el
   }
 
+  const body = new StubEl('body', 'http://www.w3.org/1999/xhtml', onFocus)
+  const createdElements: StubEl[] = []
   const fakeDoc = {
+    body,
+    createdElements,
     get activeElement(): StubEl | null {
       return activeElement
     },
     createElement(tag: string): StubEl {
-      return new StubEl(tag, 'http://www.w3.org/1999/xhtml', onFocus)
+      const node = new StubEl(tag, 'http://www.w3.org/1999/xhtml', onFocus)
+      createdElements.push(node)
+      return node
     },
     createElementNS(ns: string, tag: string): StubEl {
-      return new StubEl(tag, ns, onFocus)
+      const node = new StubEl(tag, ns, onFocus)
+      createdElements.push(node)
+      return node
     },
   }
   Object.defineProperty(globalThis, 'document', {
@@ -854,5 +882,84 @@ describe('mountAnalyticsPage', () => {
     expect(analyticsCss).toContain('#f87171')
     expect(analyticsCss).not.toContain('outline: none')
     expect(analyticsCss).not.toMatch(/content:\s*;/)
+  })
+
+  it('sanitizes CSV formula-injection payloads and exports CSV / JSON reports with Blob + URL cleanup', async () => {
+    // Formula injection neutralization (=, +, -, @, \t, \r)
+    expect(sanitizeCsvCell('=CMD()')).toBe("'=CMD()")
+    expect(sanitizeCsvCell('+1+1')).toBe("'+1+1")
+    expect(sanitizeCsvCell('-2+3')).toBe("'-2+3")
+    expect(sanitizeCsvCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)")
+    expect(sanitizeCsvCell('\t=1')).toBe("'\t=1")
+    expect(sanitizeCsvCell('\r=1')).toBe(`"'\r=1"`)
+    expect(sanitizeCsvCell('veriforge/api,core')).toBe('"veriforge/api,core"')
+    expect(sanitizeCsvCell('veriforge/api')).toBe('veriforge/api')
+
+    const payloadWithFormula: AnalyticsPayload = {
+      ...samplePayload({ window_days: 7 }),
+      top_repositories: [
+        { repository: '=HYPERLINK("https://evil.example")', reviews: 4, findings: 9, high_critical: 2 },
+      ],
+    }
+    const csv = buildAnalyticsCsv(payloadWithFormula)
+    expect(csv).toContain('summary,window_days,7')
+    expect(csv).toContain(`"'=HYPERLINK(""https://evil.example"")",4,9,2`)
+
+    const json = buildAnalyticsJson(payloadWithFormula, '2026-12-17T00:00:00Z')
+    const parsed = JSON.parse(json) as { exported_at: string; report: AnalyticsPayload }
+    expect(parsed.exported_at).toBe('2026-12-17T00:00:00Z')
+    expect(parsed.report.window_days).toBe(7)
+
+    // Mounted Export CSV and Export JSON buttons trigger Blob download + URL.revokeObjectURL
+    const dom = installStubDom()
+    activeRestore = dom.restore
+    const origCreateObjectUrl = URL.createObjectURL
+    const origRevokeObjectUrl = URL.revokeObjectURL
+    const createdBlobs: Blob[] = []
+    const revokedUrls: string[] = []
+    let urlSeq = 0
+    URL.createObjectURL = ((blob: Blob) => {
+      createdBlobs.push(blob)
+      return `blob:veriforge-test-${++urlSeq}`
+    }) as typeof URL.createObjectURL
+    URL.revokeObjectURL = ((url: string) => {
+      revokedUrls.push(url)
+    }) as typeof URL.revokeObjectURL
+
+    try {
+      const fetchImpl: typeof fetch = async () => jsonResponse(payloadWithFormula)
+      const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, { fetchImpl })
+      await flushMicrotasks()
+
+      const exportCsvBtn = findAll(dom.container, (el) => el.dataset.action === 'export-csv')[0]
+      const exportJsonBtn = findAll(dom.container, (el) => el.dataset.action === 'export-json')[0]
+      expect(exportCsvBtn).toBeDefined()
+      expect(exportJsonBtn).toBeDefined()
+      expect(exportCsvBtn?.disabled).toBe(false)
+      expect(exportJsonBtn?.disabled).toBe(false)
+
+      exportCsvBtn?.dispatch('click')
+      exportJsonBtn?.dispatch('click')
+
+      expect(createdBlobs).toHaveLength(2)
+      expect(createdBlobs[0]?.type).toContain('text/csv')
+      expect(createdBlobs[1]?.type).toContain('application/json')
+      expect(revokedUrls).toEqual(['blob:veriforge-test-1', 'blob:veriforge-test-2'])
+
+      const docWithTracking = globalThis.document as unknown as { createdElements: StubEl[] }
+      const downloadAnchors = docWithTracking.createdElements.filter(
+        (el) => el.tagName === 'A' && el.download.startsWith('veriforge-analytics-'),
+      )
+      expect(downloadAnchors.map((a) => a.download)).toEqual([
+        'veriforge-analytics-7d.csv',
+        'veriforge-analytics-7d.json',
+      ])
+      expect(downloadAnchors.every((a) => a.clicked && a.removed)).toBe(true)
+
+      cleanup()
+    } finally {
+      URL.createObjectURL = origCreateObjectUrl
+      URL.revokeObjectURL = origRevokeObjectUrl
+    }
   })
 })

@@ -18,12 +18,7 @@ export type MockupPageMeta = Readonly<{
 
 export const MOCKUP_BANNER_LABEL = 'UI MOCKUP · PLANNED TO BUILD'
 
-export const MOCKUP_PAGE_IDS: readonly MockupPageId[] = [
-  'scopes',
-  'secure-attack-surface',
-  'secure-supply-chain',
-  'settings-billing',
-] as const
+export const MOCKUP_PAGE_IDS: readonly MockupPageId[] = [] as const
 
 export const MOCKUP_PAGE_META: Readonly<Record<MockupPageId, MockupPageMeta>> = {
   scopes: {
@@ -76,16 +71,8 @@ export const MOCKUP_PAGE_META: Readonly<Record<MockupPageId, MockupPageMeta>> = 
   },
 }
 
-const ROUTE_TO_PAGE_ID: Readonly<Record<string, MockupPageId>> = {
-  '/scopes': 'scopes',
-  '/secure/attack-surface': 'secure-attack-surface',
-  '/secure/supply-chain': 'secure-supply-chain',
-  '/settings/billing': 'settings-billing',
-}
-
-export function matchMockupRoute(pathname: string): MockupPageId | undefined {
-  const normalized = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
-  return ROUTE_TO_PAGE_ID[normalized]
+export function matchMockupRoute(_pathname: string): MockupPageId | undefined {
+  return undefined
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(

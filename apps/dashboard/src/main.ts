@@ -20,6 +20,9 @@ import './styles/triage.css'
 import './styles/automations.css'
 import './styles/slack.css'
 import './styles/analytics.css'
+import './styles/billing.css'
+import './styles/security-intel.css'
+import './styles/scopes.css'
 
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
 import { mountAnalyticsPage } from './analytics-page'
@@ -34,6 +37,7 @@ import {
   setCachedAuthUser,
 } from './auth-client'
 import { mountAuthGate, mountAuthPage } from './auth-page'
+import { mountBillingPage } from './billing-page'
 import { mountDocsPage } from './docs-page'
 import { mountEvalPage } from './eval-page'
 import { mountLandingPage, routeForPath, type LandingRoute } from './landing'
@@ -41,6 +45,8 @@ import { mountMissedFindingsPage } from './missed-findings'
 import { matchMockupRoute, mountMockupView } from './mockup-views'
 import { mountOpenReviewPage } from './open-review'
 import { mountPricingPage } from './pricing-page'
+import { mountScopesPage } from './scopes-page'
+import { mountAttackSurfacePage, mountSupplyChainPage } from './security-intel-page'
 import { mountSettingsPage } from './settings-page'
 import { mountSlackPage } from './slack-page'
 import { mountTriagePage } from './triage-page'
@@ -573,9 +579,13 @@ function isProtectedPathname(pathname: string): boolean {
     route.page === 'analytics' ||
     route.page === 'verify' ||
     route.page === 'secure' ||
+    route.page === 'secure-attack-surface' ||
+    route.page === 'secure-supply-chain' ||
     route.page === 'workspace' ||
     route.page === 'missed-findings' ||
-    route.page === 'settings'
+    route.page === 'scopes' ||
+    route.page === 'settings' ||
+    route.page === 'settings-billing'
   )
 }
 
@@ -701,6 +711,12 @@ function mountCurrentRoute(): void {
       if (route.page === 'secure') {
         return mountWorkspacePage(container, { focus: 'secure', onNavigate: navigateTo })
       }
+      if (route.page === 'secure-attack-surface') {
+        return mountAttackSurfacePage(container, { onNavigate: navigateTo })
+      }
+      if (route.page === 'secure-supply-chain') {
+        return mountSupplyChainPage(container, { onNavigate: navigateTo })
+      }
       if (route.page === 'workspace') {
         return mountWorkspacePage(container, { focus: 'all', onNavigate: navigateTo })
       }
@@ -708,8 +724,14 @@ function mountCurrentRoute(): void {
         const cleanup: unknown = mountMissedFindingsPage(container)
         return typeof cleanup === 'function' ? (cleanup as () => void) : undefined
       }
+      if (route.page === 'scopes') {
+        return mountScopesPage(container, { onNavigate: navigateTo })
+      }
       if (route.page === 'settings') {
         return mountSettingsPage(container)
+      }
+      if (route.page === 'settings-billing') {
+        return mountBillingPage(container, { onNavigate: navigateTo })
       }
       if (route.page === 'triage') {
         return mountTriagePage(container, { onNavigate: navigateTo })

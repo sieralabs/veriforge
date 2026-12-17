@@ -495,6 +495,7 @@ export function mountUserDashboardPage(
     reposHead.append(reposHeadText)
 
     const repoForm = el('form', undefined, 'vf-ud-repo-form') as HTMLFormElement
+    repoForm.id = 'repo-form'
     repoForm.noValidate = true
     const repoInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
     repoInput.id = 'vf-ud-repo-name'
@@ -745,7 +746,177 @@ export function mountUserDashboardPage(
     rightStack.append(reposPanel, prefsPanel)
     grid.append(reviewsPanel, rightStack)
 
-    root.append(header, kpis, launcherPanel, grid)
+    // Optional 3-Step Getting Started Checklist (shown when 0 reviews OR 0 repositories)
+    const hasRepos = safeRepos.length > 0
+    const hasReviews = safeReviews.length > 0
+    const showQuickStart = !hasRepos || !hasReviews
+
+    const children: HTMLElement[] = [header, kpis]
+    if (showQuickStart) {
+      const quickStart = el('section', undefined, 'vf-ud-quickstart')
+      quickStart.dataset.section = 'quick-start'
+      quickStart.setAttribute('aria-label', 'Quick Start · 3 Steps')
+
+      const qsHead = el('div', undefined, 'vf-ud-quickstart-head')
+      const qsTitleGroup = el('div')
+      qsTitleGroup.append(
+        el('h2', 'Quick Start · 3 Steps'),
+        el(
+          'p',
+          'Complete these steps to connect a repository and run your first citation-verified PR review.',
+        ),
+      )
+      const completedCore = (hasRepos ? 1 : 0) + (hasReviews ? 1 : 0)
+      const progressBadge = el(
+        'span',
+        `${completedCore}/2 core steps complete`,
+        'vf-ud-quickstart-progress',
+      )
+      qsHead.append(qsTitleGroup, progressBadge)
+
+      const stepList = el('ol', undefined, 'vf-ud-quickstart-list')
+
+      // Step 1: Track a repository
+      const step1 = el(
+        'li',
+        undefined,
+        hasRepos ? 'vf-ud-quickstart-step is-done' : 'vf-ud-quickstart-step',
+      )
+      step1.dataset.step = 'track-repo'
+      step1.dataset.done = hasRepos ? 'true' : 'false'
+      const step1Check = el('span', hasRepos ? '✓' : '1', 'vf-ud-quickstart-check')
+      step1Check.setAttribute('aria-hidden', 'true')
+      const step1Body = el('div', undefined, 'vf-ud-quickstart-body')
+      step1Body.append(
+        el('strong', 'Track a repository'),
+        el(
+          'span',
+          hasRepos
+            ? 'Repository connected to your workspace.'
+            : 'Add an owner/repo below to scope findings and rules.',
+          'vf-ud-quickstart-desc',
+        ),
+      )
+      const step1Link = el(
+        'a',
+        hasRepos ? 'Manage repos →' : 'Add repository →',
+        'vf-ud-quickstart-link',
+      ) as HTMLAnchorElement
+      step1Link.href = '#repo-form'
+      step1Link.dataset.focusKey = 'qs-track-repo'
+      step1Link.addEventListener(
+        'click',
+        (evt) => {
+          const mouseEvt = evt as MouseEvent
+          if (mouseEvt.metaKey || mouseEvt.ctrlKey || mouseEvt.shiftKey || mouseEvt.altKey) return
+          evt.preventDefault()
+          if (typeof repoForm.scrollIntoView === 'function') {
+            repoForm.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+          repoInput.focus()
+        },
+        { signal: rSignal },
+      )
+      step1Body.append(step1Link)
+      step1.append(step1Check, step1Body)
+
+      // Step 2: Run your first verified PR review
+      const step2 = el(
+        'li',
+        undefined,
+        hasReviews ? 'vf-ud-quickstart-step is-done' : 'vf-ud-quickstart-step',
+      )
+      step2.dataset.step = 'first-review'
+      step2.dataset.done = hasReviews ? 'true' : 'false'
+      const step2Check = el('span', hasReviews ? '✓' : '2', 'vf-ud-quickstart-check')
+      step2Check.setAttribute('aria-hidden', 'true')
+      const step2Body = el('div', undefined, 'vf-ud-quickstart-body')
+      step2Body.append(
+        el('strong', 'Run your first verified PR review'),
+        el(
+          'span',
+          hasReviews
+            ? 'First verified PR review recorded in your workspace.'
+            : 'Submit any public GitHub PR for citation-verified findings.',
+          'vf-ud-quickstart-desc',
+        ),
+      )
+      const step2Link = el(
+        'a',
+        hasReviews ? 'View PR Review →' : 'Open PR Review →',
+        'vf-ud-quickstart-link',
+      ) as HTMLAnchorElement
+      step2Link.href = '/review'
+      step2Link.dataset.focusKey = 'qs-run-review'
+      step2Link.addEventListener(
+        'click',
+        (evt) => {
+          const mouseEvt = evt as MouseEvent
+          if (mouseEvt.metaKey || mouseEvt.ctrlKey || mouseEvt.shiftKey || mouseEvt.altKey) return
+          if (!options.onNavigate) return
+          evt.preventDefault()
+          options.onNavigate('/review')
+        },
+        { signal: rSignal },
+      )
+      step2Body.append(step2Link)
+      step2.append(step2Check, step2Body)
+
+      // Step 3: Configure review rules or API key
+      const step3 = el('li', undefined, 'vf-ud-quickstart-step')
+      step3.dataset.step = 'configure-rules'
+      step3.dataset.done = 'false'
+      const step3Check = el('span', '3', 'vf-ud-quickstart-check')
+      step3Check.setAttribute('aria-hidden', 'true')
+      const step3Body = el('div', undefined, 'vf-ud-quickstart-body')
+      step3Body.append(
+        el('strong', 'Configure review rules or API key'),
+        el(
+          'span',
+          'Customize path allowlists, YAML policies, or create a scoped CLI/CI API key.',
+          'vf-ud-quickstart-desc',
+        ),
+      )
+      const step3Links = el('div', undefined, 'vf-ud-quickstart-links')
+      const scopesLink = el('a', 'Review Rules →', 'vf-ud-quickstart-link') as HTMLAnchorElement
+      scopesLink.href = '/scopes'
+      scopesLink.dataset.focusKey = 'qs-scopes'
+      scopesLink.addEventListener(
+        'click',
+        (evt) => {
+          const mouseEvt = evt as MouseEvent
+          if (mouseEvt.metaKey || mouseEvt.ctrlKey || mouseEvt.shiftKey || mouseEvt.altKey) return
+          if (!options.onNavigate) return
+          evt.preventDefault()
+          options.onNavigate('/scopes')
+        },
+        { signal: rSignal },
+      )
+      const billingLink = el('a', 'API Keys & Plan →', 'vf-ud-quickstart-link') as HTMLAnchorElement
+      billingLink.href = '/settings/billing'
+      billingLink.dataset.focusKey = 'qs-billing'
+      billingLink.addEventListener(
+        'click',
+        (evt) => {
+          const mouseEvt = evt as MouseEvent
+          if (mouseEvt.metaKey || mouseEvt.ctrlKey || mouseEvt.shiftKey || mouseEvt.altKey) return
+          if (!options.onNavigate) return
+          evt.preventDefault()
+          options.onNavigate('/settings/billing')
+        },
+        { signal: rSignal },
+      )
+      step3Links.append(scopesLink, billingLink)
+      step3Body.append(step3Links)
+      step3.append(step3Check, step3Body)
+
+      stepList.append(step1, step2, step3)
+      quickStart.append(qsHead, stepList)
+      children.push(quickStart)
+    }
+
+    children.push(launcherPanel, grid)
+    root.append(...children)
     container.replaceChildren(root)
     restoreActiveFocus(root, focusSnapshot)
   }

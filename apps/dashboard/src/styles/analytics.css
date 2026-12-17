@@ -642,6 +642,28 @@
 
 /* Focus-visible outlines for every interactive control */
 .vf-an-header h1:focus-visible,
+.vf-an-export-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vf-an-export-btn {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(16, 185, 129, 0.08);
+  color: #a7f3d0;
+}
+
+.vf-an-export-btn:hover:not(:disabled) {
+  border-color: rgba(52, 211, 153, 0.52);
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.vf-an-export-group[hidden],
+.vf-an-export-btn[hidden] {
+  display: none !important;
+}
+
 .vf-an-window-btn:focus-visible,
 .vf-an-btn:focus-visible,
 .vf-an-action-link:focus-visible,

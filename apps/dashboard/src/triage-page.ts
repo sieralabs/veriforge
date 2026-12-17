@@ -7,6 +7,7 @@ export type TriageSource = 'manual' | 'review'
 
 export type TriageStatusFilter = 'all' | TriageStatus
 export type TriagePriorityFilter = 'all' | TriagePriority
+export type TriageSavedView = 'action_needed' | 'high_critical' | 'resolved' | 'all'
 
 export type TriageItem = Readonly<{
   id: string
@@ -71,6 +72,7 @@ export type TriageFilterState = Readonly<{
   status: TriageStatusFilter
   priority: TriagePriorityFilter
   search: string
+  savedView?: TriageSavedView | null
 }>
 
 export type MountTriagePageOptions = Readonly<{
@@ -391,6 +393,15 @@ export function filterTriageItems(
 ): readonly TriageItem[] {
   const query = filters.search.trim().toLowerCase()
   return items.filter((item) => {
+    if (filters.savedView === 'action_needed') {
+      if (item.status !== 'open' && item.status !== 'in_progress') return false
+    } else if (filters.savedView === 'high_critical') {
+      const isActionable = item.status === 'open' || item.status === 'in_progress'
+      const isSevere = item.severity === 'critical' || item.severity === 'high'
+      if (!isActionable || !isSevere) return false
+    } else if (filters.savedView === 'resolved') {
+      if (item.status !== 'resolved') return false
+    }
     if (filters.status !== 'all' && item.status !== filters.status) return false
     if (filters.priority !== 'all' && item.priority !== filters.priority) return false
     if (!query) return true
@@ -797,6 +808,7 @@ export function mountTriagePage(
   let items: readonly TriageItem[] = []
   let summary: TriageSummary = computeTriageSummary([])
 
+  let savedView: TriageSavedView | null = 'all'
   let statusFilter: TriageStatusFilter = 'all'
   let priorityFilter: TriagePriorityFilter = 'all'
   let searchQuery = ''
@@ -1251,6 +1263,67 @@ export function mountTriagePage(
     return panel
   }
 
+  function buildSavedViewsBar(rSignal: AbortSignal): HTMLElement {
+    const bar = el('section', undefined, 'vf-triage-saved-views')
+    bar.setAttribute('aria-label', 'Saved views')
+
+    const label = el('span', 'Saved Views', 'vf-triage-saved-views-label')
+    const pills = el('div', undefined, 'vf-triage-saved-views-pills')
+    pills.setAttribute('role', 'group')
+    pills.setAttribute('aria-label', 'Quick saved views')
+
+    const actionNeededCount = items.filter(
+      (it) => it.status === 'open' || it.status === 'in_progress',
+    ).length
+    const highCriticalCount = items.filter(
+      (it) =>
+        (it.severity === 'critical' || it.severity === 'high') &&
+        (it.status === 'open' || it.status === 'in_progress'),
+    ).length
+
+    const views: readonly Readonly<{
+      id: TriageSavedView
+      label: string
+      count: number
+    }>[] = [
+      { id: 'action_needed', label: 'Action Needed', count: actionNeededCount },
+      { id: 'high_critical', label: 'High / Critical', count: highCriticalCount },
+      { id: 'resolved', label: 'Resolved', count: summary.resolved },
+      { id: 'all', label: 'All Items', count: items.length },
+    ]
+
+    for (const view of views) {
+      const isActive = savedView === view.id
+      const pill = el(
+        'button',
+        undefined,
+        isActive ? 'vf-triage-saved-view-pill is-active' : 'vf-triage-saved-view-pill',
+      ) as HTMLButtonElement
+      pill.type = 'button'
+      pill.dataset.savedView = view.id
+      pill.dataset.focusKey = `saved-view-${view.id}`
+      pill.setAttribute('aria-pressed', isActive ? 'true' : 'false')
+      pill.append(
+        el('span', view.label),
+        el('span', String(view.count), 'vf-triage-tab-count'),
+      )
+      pill.addEventListener(
+        'click',
+        () => {
+          savedView = view.id
+          statusFilter = view.id === 'resolved' ? 'resolved' : 'all'
+          priorityFilter = 'all'
+          render()
+        },
+        { signal: rSignal },
+      )
+      pills.append(pill)
+    }
+
+    bar.append(label, pills)
+    return bar
+  }
+
   function buildToolbar(rSignal: AbortSignal): HTMLElement {
     const toolbar = el('section', undefined, 'vf-triage-toolbar')
     toolbar.setAttribute('aria-label', 'Filter triage items')
@@ -1287,8 +1360,9 @@ export function mountTriagePage(
       btn.addEventListener(
         'click',
         () => {
-          if (statusFilter === opt.key) return
+          if (statusFilter === opt.key && (opt.key !== 'all' || savedView === 'all')) return
           statusFilter = opt.key
+          savedView = opt.key === 'resolved' ? 'resolved' : opt.key === 'all' ? 'all' : null
           render()
         },
         { signal: rSignal },
@@ -1623,6 +1697,7 @@ export function mountTriagePage(
       resetBtn.addEventListener(
         'click',
         () => {
+          savedView = 'all'
           statusFilter = 'all'
           priorityFilter = 'all'
           searchQuery = ''
@@ -1703,12 +1778,14 @@ export function mountTriagePage(
     root.append(feedbackEl)
 
     root.append(buildCreateFormPanel(rSignal))
+    root.append(buildSavedViewsBar(rSignal))
     root.append(buildToolbar(rSignal))
 
     const visibleItems = filterTriageItems(items, {
       status: statusFilter,
       priority: priorityFilter,
       search: searchQuery,
+      savedView,
     })
 
     if (visibleItems.length === 0) {

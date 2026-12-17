@@ -577,4 +577,98 @@ describe('user-dashboard personal isolated tenant UI', () => {
       cleanup()
     })
   })
+
+  it('renders Quick Start · 3 Steps checklist when 0 repos or 0 reviews and hides automatically once both complete', async () => {
+    // 1. Fresh user: 0 repos, 0 reviews -> shows Quick Start with both core steps unchecked
+    await withFakeDom(async ({ root, getActiveElement }) => {
+      const navigated: string[] = []
+      const emptyPayload: UserDashboardPayload = {
+        ...sampleDashboard(),
+        reviews: [],
+        repositories: [],
+        summary: {
+          ...sampleDashboard().summary,
+          total_reviews: 0,
+          completed_reviews: 0,
+          repositories_count: 0,
+        },
+      }
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(emptyPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, {
+        fetchImpl: fetchMock,
+        onNavigate: (path) => navigated.push(path),
+      })
+      await flush()
+
+      const qs = root.findAll((el) => el.dataset.section === 'quick-start')[0]
+      expect(qs).toBeDefined()
+      expect(qs?.textContent).toContain('Quick Start · 3 Steps')
+      expect(qs?.textContent).toContain('0/2 core steps complete')
+
+      const step1 = qs!.findAll((el) => el.dataset.step === 'track-repo')[0]!
+      const step2 = qs!.findAll((el) => el.dataset.step === 'first-review')[0]!
+      expect(step1.dataset.done).toBe('false')
+      expect(step2.dataset.done).toBe('false')
+
+      // Repo form has #repo-form id and Step 1 link focuses #vf-ud-repo-name
+      const repoForm = root.findAll((el) => el.id === 'repo-form')[0]
+      expect(repoForm).toBeDefined()
+      const step1Link = qs!.findAll((el) => el.dataset.focusKey === 'qs-track-repo')[0]!
+      step1Link.click()
+      expect(getActiveElement()?.id).toBe('vf-ud-repo-name')
+
+      // Step 2 and Step 3 links navigate cleanly
+      qs!.findAll((el) => el.dataset.focusKey === 'qs-run-review')[0]!.click()
+      qs!.findAll((el) => el.dataset.focusKey === 'qs-scopes')[0]!.click()
+      qs!.findAll((el) => el.dataset.focusKey === 'qs-billing')[0]!.click()
+      expect(navigated).toEqual(['/review', '/scopes', '/settings/billing'])
+
+      cleanup()
+    })
+
+    // 2. Partial progress: 1 repo, 0 reviews -> shows Quick Start with Step 1 checked (✓)
+    await withFakeDom(async ({ root }) => {
+      const partialPayload: UserDashboardPayload = {
+        ...sampleDashboard(),
+        reviews: [],
+      }
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(partialPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flush()
+
+      const qs = root.findAll((el) => el.dataset.section === 'quick-start')[0]!
+      expect(qs).toBeDefined()
+      expect(qs.textContent).toContain('1/2 core steps complete')
+      const step1 = qs.findAll((el) => el.dataset.step === 'track-repo')[0]!
+      const step2 = qs.findAll((el) => el.dataset.step === 'first-review')[0]!
+      expect(step1.dataset.done).toBe('true')
+      expect(step1.textContent).toContain('✓')
+      expect(step2.dataset.done).toBe('false')
+
+      cleanup()
+    })
+
+    // 3. Experienced user: >=1 repo AND >=1 review -> Quick Start automatically hides
+    await withFakeDom(async ({ root }) => {
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(sampleDashboard()), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flush()
+
+      expect(root.findAll((el) => el.dataset.section === 'quick-start')).toHaveLength(0)
+      cleanup()
+    })
+  })
 })

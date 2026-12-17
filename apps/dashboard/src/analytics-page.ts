@@ -757,6 +757,97 @@ function hasAnyChartActivity(payload: AnalyticsPayload): boolean {
   return payload.kpis.total_reviews > 0 || payload.kpis.total_findings > 0
 }
 
+export function sanitizeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value)
+  const neutralized = /^[=+\-@\t\r]|^\s+[=+\-@]/.test(raw) ? `'${raw}` : raw
+  if (/[",\n\r]/.test(neutralized)) {
+    return `"${neutralized.replace(/"/g, '""')}"`
+  }
+  return neutralized
+}
+
+function csvRow(cells: readonly unknown[]): string {
+  return cells.map((cell) => sanitizeCsvCell(cell)).join(',')
+}
+
+export function buildAnalyticsCsv(payload: AnalyticsPayload): string {
+  const lines: string[] = [
+    csvRow(['section', 'metric', 'value']),
+    csvRow(['summary', 'window_days', payload.window_days]),
+    csvRow(['summary', 'total_reviews', payload.kpis.total_reviews]),
+    csvRow(['summary', 'completed_reviews', payload.kpis.completed_reviews]),
+    csvRow(['summary', 'total_findings', payload.kpis.total_findings]),
+    csvRow(['summary', 'high_critical_findings', payload.kpis.high_critical_findings]),
+    csvRow(['summary', 'citations_verified', payload.kpis.citations_verified]),
+    csvRow(['summary', 'verification_rate_pct', payload.kpis.verification_rate_pct]),
+    csvRow(['summary', 'triage_resolved_count', payload.kpis.triage_resolved_count]),
+    csvRow(['summary', 'active_automations', payload.kpis.active_automations]),
+    csvRow(['summary', 'tracked_repos', payload.kpis.tracked_repos]),
+    '',
+    csvRow(['severity', 'count']),
+    csvRow(['high_critical', payload.severity_breakdown.high_critical]),
+    csvRow(['standard', payload.severity_breakdown.standard]),
+    '',
+    csvRow(['triage_status', 'count']),
+    csvRow(['open', payload.triage_breakdown.open]),
+    csvRow(['in_progress', payload.triage_breakdown.in_progress]),
+    csvRow(['resolved', payload.triage_breakdown.resolved]),
+    csvRow(['dismissed', payload.triage_breakdown.dismissed]),
+    '',
+    csvRow(['date', 'reviews', 'findings', 'high_critical']),
+    ...payload.daily_series.map((pt) =>
+      csvRow([pt.date, pt.reviews, pt.findings, pt.high_critical]),
+    ),
+    '',
+    csvRow(['repository', 'reviews', 'findings', 'high_critical']),
+    ...payload.top_repositories.map((repo) =>
+      csvRow([repo.repository, repo.reviews, repo.findings, repo.high_critical]),
+    ),
+  ]
+  return `${lines.join('\n')}\n`
+}
+
+export function buildAnalyticsJson(
+  payload: AnalyticsPayload,
+  exportedAt = new Date().toISOString(),
+): string {
+  return `${JSON.stringify({ exported_at: exportedAt, report: payload }, null, 2)}\n`
+}
+
+export function triggerAnalyticsDownload(
+  filename: string,
+  content: string,
+  mimeType: string,
+): boolean {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return false
+  }
+  const blob = new Blob([content], { type: mimeType })
+  const objectUrl = URL.createObjectURL(blob)
+  let anchor: HTMLAnchorElement | null = null
+  try {
+    anchor = document.createElement('a') as HTMLAnchorElement
+    anchor.href = objectUrl
+    anchor.download = filename
+    anchor.hidden = true
+    anchor.setAttribute('download', filename)
+    if (document.body && typeof document.body.append === 'function') {
+      document.body.append(anchor)
+    }
+    if (typeof anchor.click === 'function') {
+      anchor.click()
+    }
+    return true
+  } finally {
+    if (anchor && typeof anchor.remove === 'function') {
+      anchor.remove()
+    }
+    if (typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(objectUrl)
+    }
+  }
+}
+
 export function mountAnalyticsPage(
   container: HTMLElement,
   options: MountAnalyticsOptions = {},
@@ -866,6 +957,58 @@ export function mountAnalyticsPage(
       windowGroup.append(btn)
     }
 
+    const exportGroup = el('div', undefined, 'vf-an-export-group')
+    exportGroup.setAttribute('role', 'group')
+    exportGroup.setAttribute('aria-label', 'Export analytics report')
+
+    const exportCsvBtn = el(
+      'button',
+      'Export CSV',
+      'vf-an-btn vf-an-export-btn',
+    ) as HTMLButtonElement
+    exportCsvBtn.type = 'button'
+    exportCsvBtn.disabled = data === null || isRefreshing
+    exportCsvBtn.dataset.action = 'export-csv'
+    exportCsvBtn.dataset.focusKey = 'analytics-export-csv'
+    exportCsvBtn.addEventListener(
+      'click',
+      () => {
+        if (!data) return
+        const csv = buildAnalyticsCsv(data)
+        triggerAnalyticsDownload(
+          `veriforge-analytics-${data.window_days}d.csv`,
+          csv,
+          'text/csv;charset=utf-8',
+        )
+      },
+      { signal: rSignal },
+    )
+
+    const exportJsonBtn = el(
+      'button',
+      'Export JSON',
+      'vf-an-btn vf-an-export-btn',
+    ) as HTMLButtonElement
+    exportJsonBtn.type = 'button'
+    exportJsonBtn.disabled = data === null || isRefreshing
+    exportJsonBtn.dataset.action = 'export-json'
+    exportJsonBtn.dataset.focusKey = 'analytics-export-json'
+    exportJsonBtn.addEventListener(
+      'click',
+      () => {
+        if (!data) return
+        const json = buildAnalyticsJson(data)
+        triggerAnalyticsDownload(
+          `veriforge-analytics-${data.window_days}d.json`,
+          json,
+          'application/json;charset=utf-8',
+        )
+      },
+      { signal: rSignal },
+    )
+
+    exportGroup.append(exportCsvBtn, exportJsonBtn)
+
     const refreshBtn = el(
       'button',
       isRefreshing ? 'Refreshing…' : 'Refresh',
@@ -882,7 +1025,7 @@ export function mountAnalyticsPage(
       { signal: rSignal },
     )
 
-    controls.append(windowGroup, refreshBtn)
+    controls.append(windowGroup, exportGroup, refreshBtn)
     header.append(copy, controls)
     return header
   }
