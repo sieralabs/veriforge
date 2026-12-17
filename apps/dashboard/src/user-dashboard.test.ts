@@ -391,6 +391,15 @@ describe('user-dashboard personal isolated tenant UI', () => {
       expect(calls).toContain('POST /v1/me/repositories')
       expect(root.textContent).toContain('sieralabs/veriforge-demo')
 
+      // Click-to-open on Recent Reviews title link navigates to /review?pr=...
+      const openReviewLink = root.findAll((el) => el.dataset.openReview === 'open-job-1')[0]!
+      expect(openReviewLink).toBeDefined()
+      openReviewLink.click()
+      expect(navigated).toEqual([
+        '/review?pr=https%3A%2F%2Fgithub.com%2Forg%2Fapp%2Fpull%2F55',
+        '/review?pr=https%3A%2F%2Fgithub.com%2Fveriforgeai%2Fveriforge%2Fpull%2F107',
+      ])
+
       // Delete a review
       const delReviewBtn = root.findAll((el) => el.dataset.deleteReview === 'open-job-1')[0]!
       delReviewBtn.click()
@@ -398,14 +407,20 @@ describe('user-dashboard personal isolated tenant UI', () => {
       expect(calls).toContain('DELETE /v1/me/reviews/open-job-1')
       expect(root.textContent).toContain('No personal reviews yet.')
 
-      // Update preferences
-      const prefsForm = root.findAll((el) => el.className.includes('vf-ud-prefs-form'))[0]!
-      prefsForm.findAll((el) => el.id === 'vf-ud-display-name')[0]!.value = 'Ada Lovelace'
-      prefsForm.findAll((el) => el.id === 'vf-ud-plan')[0]!.value = 'team'
-      prefsForm.submit()
-      await flush()
-      expect(calls).toContain('PATCH /v1/me/preferences')
-      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe("Ada Lovelace's Dashboard")
+      // Workspace Preferences is moved out of /dashboard into /settings
+      expect(root.findAll((el) => el.className.includes('vf-ud-prefs-form'))).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.section === 'prefs')).toHaveLength(0)
+      expect(root.findAll((el) => el.id === 'vf-ud-display-name')).toHaveLength(0)
+      expect(root.findAll((el) => el.id === 'vf-ud-plan')).toHaveLength(0)
+
+      // Subtle footer link navigates cleanly to /settings
+      const settingsLink = root.findAll((el) => el.dataset.action === 'open-settings')[0]!
+      expect(settingsLink.textContent).toBe(
+        'Configure review rules, notifications & preferences in Settings →',
+      )
+      expect(settingsLink.href).toBe('/settings')
+      settingsLink.click()
+      expect(navigated[navigated.length - 1]).toBe('/settings')
 
       cleanup()
     })
@@ -479,9 +494,12 @@ describe('user-dashboard personal isolated tenant UI', () => {
       })
       await flush()
 
-      // Unknown plan from server normalizes safely to 'free' instead of blanking <select>
-      const planSelect = root.findAll((el) => el.id === 'vf-ud-plan')[0]!
-      expect(planSelect.value).toBe('free')
+      // Unknown plan from server normalizes safely to 'free' -> 'Free'
+      const planPill = root.findAll((el) => el.className.includes('vf-plan-pill'))[0]!
+      expect(planPill.textContent).toBe('Free')
+      expect(planPill.className).toContain('is-free')
+      const kpiStrip = root.findAll((el) => el.dataset.kpiStrip === 'true')[0]!
+      expect(kpiStrip.textContent).toContain('Current PlanFree')
 
       // Trigger refresh #2 (hangs) via Delete Review
       root.findAll((el) => el.dataset.deleteReview === 'open-job-1')[0]!.click()
@@ -587,26 +605,81 @@ describe('user-dashboard personal isolated tenant UI', () => {
     })
   })
 
-  it('renders Quick Start · 3 Steps checklist when 0 repos or 0 reviews and hides automatically once both complete', async () => {
-    // 1. Fresh user: 0 repos, 0 reviews -> shows Quick Start with both core steps unchecked
+  it('renders focused First-Run Welcome Hero when 0 repos & 0 reviews and transitions to Active Workspace once a repo or review exists', async () => {
+    // 1. Brand-new user: 0 repos, 0 reviews -> First-Run Welcome Hero + Connected Repos + Settings footer
     await withFakeDom(async ({ root, getActiveElement }) => {
       const navigated: string[] = []
-      const emptyPayload: UserDashboardPayload = {
+      let state: UserDashboardPayload = {
         ...sampleDashboard(),
+        user: { ...sampleDashboard().user, display_name: 'Ada Lovelace' },
         reviews: [],
         repositories: [],
         summary: {
-          ...sampleDashboard().summary,
           total_reviews: 0,
           completed_reviews: 0,
+          total_findings: 0,
+          high_critical_findings: 0,
           repositories_count: 0,
         },
       }
-      const fetchMock: typeof fetch = async () =>
-        new Response(JSON.stringify(emptyPayload), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        })
+      const pickerCalls: string[] = []
+      const fetchMock: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/v1/me/dashboard' && method === 'GET') {
+          return new Response(JSON.stringify(state), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url.startsWith('/v1/me/github/repos') && method === 'GET') {
+          pickerCalls.push(url)
+          return new Response(
+            JSON.stringify({
+              owner: 'adalovelace',
+              github_linked: true,
+              github_app_install_url: 'https://github.com/apps/veriforge',
+              repositories: [
+                {
+                  full_name: 'adalovelace/analytical-engine',
+                  description: 'First verified repo',
+                  default_branch: 'main',
+                  language: 'TypeScript',
+                  stargazers_count: 12,
+                  private: false,
+                  html_url: 'https://github.com/adalovelace/analytical-engine',
+                  updated_at: '2026-12-17T10:00:00Z',
+                  already_connected: false,
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url === '/v1/me/repositories' && method === 'POST') {
+          const body = JSON.parse(String(init?.body ?? '{}')) as {
+            full_name: string
+            default_branch?: string
+          }
+          const added = {
+            id: 'repo_first',
+            full_name: body.full_name,
+            default_branch: body.default_branch ?? 'main',
+            auto_review: true,
+            added_at: '2026-12-17T10:30:00Z',
+          }
+          state = {
+            ...state,
+            repositories: [added],
+            summary: { ...state.summary, repositories_count: 1 },
+          }
+          return new Response(JSON.stringify({ repository: added }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response('{}', { status: 404 })
+      }
 
       const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, {
         fetchImpl: fetchMock,
@@ -614,69 +687,90 @@ describe('user-dashboard personal isolated tenant UI', () => {
       })
       await flush()
 
-      const qs = root.findAll((el) => el.dataset.section === 'quick-start')[0]
-      expect(qs).toBeDefined()
-      expect(qs?.textContent).toContain('Quick Start · 3 Steps')
-      expect(qs?.textContent).toContain('0/2 core steps complete')
+      const dashRoot = root.findAll((el) => el.className.includes('vf-ud-root'))[0]!
+      expect(dashRoot.dataset.dashboardState).toBe('first-run')
 
-      const step1 = qs!.findAll((el) => el.dataset.step === 'track-repo')[0]!
-      const step2 = qs!.findAll((el) => el.dataset.step === 'first-review')[0]!
-      expect(step1.dataset.done).toBe('false')
-      expect(step2.dataset.done).toBe('false')
+      // No noisy 0/0/0 KPI strip, no Quick Start checklist, no empty Reviews panel, no duplicate Preferences
+      expect(root.findAll((el) => el.dataset.kpiStrip === 'true')).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.section === 'quick-start')).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.section === 'reviews')).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.section === 'prefs')).toHaveLength(0)
+      expect(root.findAll((el) => el.className.includes('vf-ud-prefs-form'))).toHaveLength(0)
 
-      // Repo form has #repo-form id and Step 1 link focuses #vf-ud-repo-name
-      const repoForm = root.findAll((el) => el.id === 'repo-form')[0]
-      expect(repoForm).toBeDefined()
-      const step1Link = qs!.findAll((el) => el.dataset.focusKey === 'qs-track-repo')[0]!
-      step1Link.click()
-      expect(getActiveElement()?.id).toBe('vf-ud-repo-name')
+      // Focused First-Run Welcome Hero
+      const hero = root.findAll((el) => el.dataset.section === 'welcome-hero')[0]!
+      expect(hero).toBeDefined()
+      expect(hero.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe('Welcome, Ada Lovelace')
+      expect(hero.textContent).toContain(
+        'Connect a GitHub repository or paste a pull request URL to run your first citation-verified review.',
+      )
+      expect(hero.findAll((el) => el.dataset.focusKey === 'launcher-submit')[0]!.textContent).toBe(
+        'Review PR →',
+      )
 
-      // Step 2 and Step 3 links navigate cleanly
-      qs!.findAll((el) => el.dataset.focusKey === 'qs-run-review')[0]!.click()
-      qs!.findAll((el) => el.dataset.focusKey === 'qs-scopes')[0]!.click()
-      qs!.findAll((el) => el.dataset.focusKey === 'qs-billing')[0]!.click()
-      expect(navigated).toEqual(['/review', '/scopes', '/settings/billing'])
+      // Hero PR launcher validates invalid URL and preserves focus
+      const heroForm = hero.findAll((el) => el.className.includes('vf-ud-launcher-form'))[0]!
+      const heroInput = heroForm.findAll((el) => el.id === 'vf-ud-launcher-pr')[0]!
+      heroInput.focus()
+      heroInput.value = 'not-a-github-pr'
+      heroForm.submit()
+      expect(getActiveElement()?.dataset.focusKey).toBe('launcher-pr-input')
+      expect(root.findAll((el) => el.dataset.section === 'welcome-hero')[0]!.textContent).toContain(
+        'Enter a valid public GitHub pull request URL',
+      )
+
+      // Valid PR URL navigates to /review?pr=...
+      const validHeroForm = root.findAll((el) => el.className.includes('vf-ud-launcher-form'))[0]!
+      validHeroForm.findAll((el) => el.id === 'vf-ud-launcher-pr')[0]!.value =
+        'https://github.com/veriforgeai/veriforge/pull/164'
+      validHeroForm.submit()
+      expect(navigated).toEqual([
+        '/review?pr=https%3A%2F%2Fgithub.com%2Fveriforgeai%2Fveriforge%2Fpull%2F164',
+      ])
+
+      // Secondary "Import from GitHub" button in hero opens 1-Click GitHub Repo Picker below
+      const heroImportBtn = root.findAll((el) => el.dataset.welcomeGithubPicker === 'true')[0]!
+      expect(heroImportBtn.textContent).toBe('Import from GitHub')
+      expect(root.findAll((el) => el.dataset.githubPicker === 'true')[0]?.hidden).toBe(true)
+      heroImportBtn.click()
+      await flush()
+      expect(pickerCalls).toEqual(['/v1/me/github/repos'])
+      expect(root.findAll((el) => el.dataset.githubPicker === 'true')[0]?.hidden).toBe(false)
+
+      // Connecting a repo via 1-Click Picker transitions cleanly into Active Workspace State
+      root.findAll((el) => el.dataset.pickerConnect === 'adalovelace/analytical-engine')[0]!.click()
+      await flush()
+      const activeRoot = root.findAll((el) => el.className.includes('vf-ud-root'))[0]!
+      expect(activeRoot.dataset.dashboardState).toBe('active')
+      expect(root.findAll((el) => el.dataset.section === 'welcome-hero')).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.kpiStrip === 'true')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.section === 'reviews')).toHaveLength(1)
 
       cleanup()
     })
 
-    // 2. Partial progress: 1 repo, 0 reviews -> shows Quick Start with Step 1 checked (✓)
+    // 2. Active user with 0 repos but >=1 review renders Active Workspace State (KPI strip + Reviews)
     await withFakeDom(async ({ root }) => {
-      const partialPayload: UserDashboardPayload = {
+      const reviewOnlyPayload: UserDashboardPayload = {
         ...sampleDashboard(),
-        reviews: [],
+        repositories: [],
+        summary: {
+          ...sampleDashboard().summary,
+          repositories_count: 0,
+        },
       }
       const fetchMock: typeof fetch = async () =>
-        new Response(JSON.stringify(partialPayload), {
+        new Response(JSON.stringify(reviewOnlyPayload), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         })
       const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
       await flush()
 
-      const qs = root.findAll((el) => el.dataset.section === 'quick-start')[0]!
-      expect(qs).toBeDefined()
-      expect(qs.textContent).toContain('1/2 core steps complete')
-      const step1 = qs.findAll((el) => el.dataset.step === 'track-repo')[0]!
-      const step2 = qs.findAll((el) => el.dataset.step === 'first-review')[0]!
-      expect(step1.dataset.done).toBe('true')
-      expect(step1.textContent).toContain('✓')
-      expect(step2.dataset.done).toBe('false')
-
-      cleanup()
-    })
-
-    // 3. Experienced user: >=1 repo AND >=1 review -> Quick Start automatically hides
-    await withFakeDom(async ({ root }) => {
-      const fetchMock: typeof fetch = async () =>
-        new Response(JSON.stringify(sampleDashboard()), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
-      await flush()
-
-      expect(root.findAll((el) => el.dataset.section === 'quick-start')).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.section === 'welcome-hero')).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.kpiStrip === 'true')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.section === 'repos')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.section === 'reviews')).toHaveLength(1)
       cleanup()
     })
   })
@@ -765,15 +859,14 @@ describe('user-dashboard personal isolated tenant UI', () => {
       await flush()
 
       // Malformed review record never crashes dashboard rendering
-      expect(root.textContent).toContain('My Review History')
+      expect(root.textContent).toContain('Recent Reviews')
       cleanup()
     })
   })
 
-  it('preserves repo and preferences drafts across error re-renders and avoids focusing disabled delete buttons', async () => {
+  it('preserves repo drafts across error re-renders and avoids focusing disabled delete buttons', async () => {
     await withFakeDom(async ({ root, getActiveElement }) => {
       let allowRepoSuccess = false
-      let allowPrefsSuccess = false
       let resolveDelete: (() => void) | null = null
       const payload = sampleDashboard()
 
@@ -809,21 +902,6 @@ describe('user-dashboard personal isolated tenant UI', () => {
             },
           )
         }
-        if (url === '/v1/me/preferences' && method === 'PATCH') {
-          if (!allowPrefsSuccess) {
-            return new Response(JSON.stringify({ error: 'Temporary failure' }), {
-              status: 500,
-              headers: { 'Content-Type': 'application/json' },
-            })
-          }
-          return new Response(
-            JSON.stringify({
-              user: { ...payload.user, display_name: 'Saved Ada', plan: 'team' },
-              preferences: { severity_threshold: 'critical', auto_review_prs: false, email_digest: true },
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          )
-        }
         if (url.startsWith('/v1/me/reviews/') && method === 'DELETE') {
           await new Promise<void>((resolve) => {
             resolveDelete = resolve
@@ -842,7 +920,7 @@ describe('user-dashboard personal isolated tenant UI', () => {
       // 1. Repo form preserves drafts on validation error & API error, clears on success
       let repoInput = root.findAll((el) => el.id === 'vf-ud-repo-name')[0]!
       let branchInput = root.findAll((el) => el.id === 'vf-ud-repo-branch')[0]!
-      let repoForm = root.findAll((el) => el.id === 'repo-form')[0]!
+      const repoForm = root.findAll((el) => el.id === 'repo-form')[0]!
       repoInput.value = 'veriforgeai/new-repo'
       repoInput.dispatch('input')
       branchInput.value = 'feat/.invalid'
@@ -860,35 +938,14 @@ describe('user-dashboard personal isolated tenant UI', () => {
       expect(root.findAll((el) => el.id === 'vf-ud-repo-name')[0]!.value).toBe('veriforgeai/new-repo')
       expect(root.findAll((el) => el.id === 'vf-ud-repo-branch')[0]!.value).toBe('develop')
 
-      // 2. Preferences form preserves unsaved edits across unrelated re-renders & failed save
-      const nameInput = root.findAll((el) => el.id === 'vf-ud-display-name')[0]!
-      nameInput.value = 'Draft Ada'
-      nameInput.dispatch('input')
-      const planSelect = root.findAll((el) => el.id === 'vf-ud-plan')[0]!
-      planSelect.value = 'team'
-      planSelect.dispatch('change')
-
-      // Trigger repo success -> reloads dashboard, repo drafts clear, unsaved prefs survive!
+      // Trigger repo success -> reloads dashboard and clears repo drafts
       allowRepoSuccess = true
       root.findAll((el) => el.id === 'repo-form')[0]!.submit()
       await flush()
       expect(root.findAll((el) => el.id === 'vf-ud-repo-name')[0]!.value).toBe('')
       expect(root.findAll((el) => el.id === 'vf-ud-repo-branch')[0]!.value).toBe('main')
-      expect(root.findAll((el) => el.id === 'vf-ud-display-name')[0]!.value).toBe('Draft Ada')
-      expect(root.findAll((el) => el.id === 'vf-ud-plan')[0]!.value).toBe('team')
 
-      // Failed preferences save preserves unsaved edits
-      root.findAll((el) => el.className.includes('vf-ud-prefs-form'))[0]!.submit()
-      await flush()
-      expect(root.findAll((el) => el.id === 'vf-ud-display-name')[0]!.value).toBe('Draft Ada')
-
-      // Successful preferences save syncs server values
-      allowPrefsSuccess = true
-      root.findAll((el) => el.className.includes('vf-ud-prefs-form'))[0]!.submit()
-      await flush()
-      expect(root.findAll((el) => el.id === 'vf-ud-display-name')[0]!.value).toBe('Saved Ada')
-
-      // 3. Clicking focused Delete button moves focus off the now-disabled delete button
+      // 2. Clicking focused Delete button moves focus off the now-disabled delete button
       const delBtn = root.findAll((el) => el.dataset.deleteReview === 'open-job-1')[0]!
       delBtn.focus()
       delBtn.click()
@@ -1290,67 +1347,17 @@ describe('user-dashboard personal isolated tenant UI', () => {
     expect(userDashCss).toContain('rgba(255, 255, 255, 0.03)')
   })
 
-  it('renders horizontal hairline KPI strip and collapsible/dismissible Quick Start onboarding strip', async () => {
-    await withFakeDom(async ({ root }) => {
-      const emptyPayload: UserDashboardPayload = {
-        ...sampleDashboard(),
-        reviews: [],
-        repositories: [],
-        summary: {
-          total_reviews: 0,
-          completed_reviews: 0,
-          total_findings: 0,
-          high_critical_findings: 0,
-          repositories_count: 0,
-        },
-      }
-      const fetchMock: typeof fetch = async () =>
-        new Response(JSON.stringify(emptyPayload), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        })
-
-      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
-      await flush()
-
-      // Single hairline KPI strip with unified 4 metrics
-      const kpiStrip = root.findAll((el) => el.dataset.kpiStrip === 'true')[0]!
-      expect(kpiStrip).toBeDefined()
-      expect(kpiStrip.textContent).toContain('Reviews Run')
-      expect(kpiStrip.textContent).toContain('Open Findings')
-      expect(kpiStrip.textContent).toContain('Repositories')
-      expect(kpiStrip.textContent).toContain('Current Plan')
-      expect(kpiStrip.textContent).toContain('Pro')
-
-      // Collapse & expand Quick Start onboarding strip
-      const toggleBtn = root.findAll((el) => el.dataset.action === 'toggle-quickstart')[0]!
-      expect(toggleBtn.textContent).toBe('Hide steps')
-      toggleBtn.click()
-      const collapsedList = root.findAll((el) => el.className.includes('vf-ud-quickstart-list'))[0]!
-      expect(collapsedList.hidden).toBe(true)
-      expect(root.findAll((el) => el.dataset.action === 'toggle-quickstart')[0]?.textContent).toBe(
-        'Show steps',
-      )
-
-      // Dismiss Quick Start strip cleanly
-      root.findAll((el) => el.dataset.action === 'dismiss-quickstart')[0]!.click()
-      expect(root.findAll((el) => el.dataset.section === 'quick-start')).toHaveLength(0)
-
-      cleanup()
-    })
-  })
-
-  it('uses a full-width single-column flow (max-width: 1080px) with priority section order and 2-column preference rows', async () => {
+  it('uses a full-width single-column flow (max-width: 1080px) with calm active layout and zero duplicate preferences', async () => {
     const userDashCss = readFileSync(
       new URL('./styles/user-dashboard.css', import.meta.url),
       'utf-8',
     )
     expect(userDashCss).toContain('max-width: 1080px;')
     expect(userDashCss).toContain('.vf-user-dash .vf-ud-sections')
-    expect(userDashCss).toContain('.vf-user-dash .vf-ud-pref-row')
-    expect(userDashCss).toContain('.vf-user-dash .vf-ud-prefs-actions')
+    expect(userDashCss).toContain('.vf-user-dash .vf-ud-welcome-hero')
+    expect(userDashCss).toContain('.vf-user-dash .vf-ud-footer')
     expect(userDashCss).not.toContain('.vf-ud-grid')
-    expect(userDashCss).toContain('content: "";')
+    expect(userDashCss).not.toContain('.vf-ud-prefs-form')
 
     await withFakeDom(async ({ root }) => {
       const partialPayload: UserDashboardPayload = {
@@ -1378,37 +1385,31 @@ describe('user-dashboard personal isolated tenant UI', () => {
         'vf-ud-header',
         'vf-ud-kpis',
         'vf-ud-launcher-bar',
-        'vf-ud-quickstart',
         'vf-ud-sections',
+        'vf-ud-footer',
       ])
 
-      // Single-column section stack order: Repositories -> Review History -> Preferences
+      // Single-column KPI strip with unified 4 metrics
+      const kpiStrip = root.findAll((el) => el.dataset.kpiStrip === 'true')[0]!
+      expect(kpiStrip.textContent).toContain('Reviews Run')
+      expect(kpiStrip.textContent).toContain('Open Findings')
+      expect(kpiStrip.textContent).toContain('Repositories')
+      expect(kpiStrip.textContent).toContain('Current Plan')
+      expect(kpiStrip.textContent).toContain('Pro')
+
+      // Single-column section stack order: Connected Repositories -> Recent Reviews (NO Preferences!)
       const sections = root.findAll((el) => el.dataset.layout === 'single-column')[0]!
       expect(sections).toBeDefined()
       const sectionOrder = sections.children
         .filter((child): child is StubEl => child instanceof StubEl)
         .map((child) => child.dataset.section)
-      expect(sectionOrder).toEqual(['repos', 'reviews', 'prefs'])
+      expect(sectionOrder).toEqual(['repos', 'reviews'])
 
-      // Workspace Preferences renders 5 two-column rows + right-aligned actions bar
-      const prefsForm = root.findAll((el) => el.className.includes('vf-ud-prefs-form'))[0]!
-      const prefRows = prefsForm.findAll((el) => el.className.includes('vf-ud-pref-row'))
-      expect(prefRows).toHaveLength(5)
-      const prefsActions = prefsForm.findAll((el) => el.className.includes('vf-ud-prefs-actions'))[0]!
-      expect(prefsActions.textContent).toContain('Save Preferences')
-
-      // Toggling checkboxes updates inline state badges
-      const autoCheck = prefsForm.findAll((el) => el.name === 'auto_review_prs')[0]!
-      const digestCheck = prefsForm.findAll((el) => el.name === 'email_digest')[0]!
-      expect(prefRows[3]!.textContent).toContain('Enabled')
-      expect(prefRows[4]!.textContent).toContain('Disabled')
-
-      autoCheck.checked = false
-      autoCheck.dispatch('change')
-      digestCheck.checked = true
-      digestCheck.dispatch('change')
-      expect(prefRows[3]!.textContent).toContain('Disabled')
-      expect(prefRows[4]!.textContent).toContain('Enabled')
+      // Subtle footer link to Settings
+      const footer = root.findAll((el) => el.dataset.section === 'settings-footer')[0]!
+      expect(footer.textContent).toContain(
+        'Configure review rules, notifications & preferences in Settings →',
+      )
 
       cleanup()
     })

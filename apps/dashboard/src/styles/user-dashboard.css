@@ -13,7 +13,44 @@
   gap: 0;
 }
 
-/* 1. Flat Header */
+/* 1a. Focused First-Run Welcome Hero (0 repos & 0 reviews) */
+.vf-user-dash .vf-ud-welcome-hero {
+  display: grid;
+  gap: 18px;
+  padding: 6px 0 28px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  background: transparent;
+}
+
+.vf-user-dash .vf-ud-welcome-identity {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vf-user-dash .vf-ud-welcome-subtitle {
+  margin: 0;
+  max-width: 660px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-secondary, #a1a1aa);
+}
+
+.vf-user-dash .vf-ud-welcome-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vf-user-dash .vf-ud-welcome-actions .vf-ud-launcher-form {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+/* 1b. Flat Header (Active Workspace State) */
 .vf-user-dash .vf-ud-header {
   display: flex;
   align-items: flex-end;
@@ -192,131 +229,7 @@
   height: 36px;
 }
 
-/* 2b. Compact Collapsible/Dismissible 3-Step Onboarding Strip */
-.vf-user-dash .vf-ud-quickstart {
-  padding: 18px 0 20px;
-  border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 0;
-  background: transparent;
-  display: grid;
-  gap: 14px;
-}
-
-.vf-user-dash .vf-ud-quickstart.is-collapsed {
-  padding: 12px 0;
-  gap: 0;
-}
-
-.vf-user-dash .vf-ud-quickstart-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.vf-user-dash .vf-ud-quickstart-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.vf-user-dash .vf-ud-quickstart-head h2 {
-  margin: 0;
-  font-size: 0.88rem;
-  font-weight: 620;
-  color: var(--text-primary, #f4f4f5);
-}
-
-.vf-user-dash .vf-ud-quickstart-progress {
-  padding: 2px 8px;
-  border-radius: 9999px;
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.28);
-  color: #6ee7b7;
-  font-family: var(--font-mono, monospace);
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
-.vf-user-dash .vf-ud-quickstart-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.vf-user-dash .vf-ud-quickstart-ctrl {
-  appearance: none;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  color: var(--text-secondary, #a1a1aa);
-  font-family: var(--font-sans, sans-serif);
-  font-size: 0.74rem;
-  font-weight: 500;
-  padding: 4px 9px;
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    border-color 140ms ease;
-}
-
-.vf-user-dash .vf-ud-quickstart-ctrl:hover {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: var(--text-primary, #f4f4f5);
-}
-
-.vf-user-dash .vf-ud-quickstart-ctrl:focus-visible {
-  outline: 2px solid #34d399;
-  outline-offset: 2px;
-}
-
-.vf-user-dash .vf-ud-quickstart-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.vf-user-dash .vf-ud-quickstart-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px 16px 4px;
-  border: 0;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 0;
-  background: transparent;
-}
-
-.vf-user-dash .vf-ud-quickstart-step:first-child {
-  padding-left: 2px;
-}
-
-.vf-user-dash .vf-ud-quickstart-step:last-child {
-  border-right: 0;
-  padding-right: 2px;
-}
-
-.vf-user-dash .vf-ud-quickstart-step.is-done {
-  border-color: rgba(255, 255, 255, 0.06);
-  background: transparent;
-}
-
-.vf-user-dash .vf-ud-quickstart-check {
-  width: 22px;
-  height: 22px;
-  font-size: 0.72rem;
-}
-
-/* 3-5. Full-Width Single-Column Stacked Sections (zero lopsided 2-column split) */
+/* 3-4. Full-Width Single-Column Stacked Sections */
 .vf-user-dash .vf-ud-sections {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -405,6 +318,22 @@
   font-weight: 590;
   font-family: var(--font-mono, monospace);
   color: var(--text-primary, #f4f4f5);
+}
+
+.vf-user-dash .vf-ud-item-title-link {
+  text-decoration: none;
+  transition: color 140ms ease;
+}
+
+.vf-user-dash .vf-ud-item-title-link:hover {
+  color: #6ee7b7;
+  text-decoration: underline;
+}
+
+.vf-user-dash .vf-ud-item-title-link:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .vf-user-dash .vf-ud-item-meta {
@@ -518,137 +447,35 @@
   font-size: 0.74rem;
 }
 
-/* 5. Workspace Preferences — 2-Column Label-on-Left / Control-on-Right Rows (matching /settings) */
-.vf-user-dash .vf-ud-prefs-form {
-  display: grid;
-  gap: 0;
+/* Subtle Bottom Settings Footer Link */
+.vf-user-dash .vf-ud-footer {
+  padding: 18px 0 4px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.vf-user-dash .vf-ud-pref-row {
-  display: grid;
-  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: center;
-  padding: 16px 4px;
-  border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 0;
-  background: transparent;
-  transition: background-color 140ms ease;
-}
-
-.vf-user-dash .vf-ud-pref-row:hover {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.vf-user-dash .vf-ud-pref-label {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.vf-user-dash .vf-ud-pref-title {
-  font-size: 0.85rem;
-  font-weight: 580;
-  color: var(--text-primary, #f4f4f5);
-  line-height: 1.35;
-}
-
-.vf-user-dash .vf-ud-pref-desc {
-  font-size: 0.76rem;
-  color: var(--text-tertiary, #8a8a96);
-  line-height: 1.45;
-}
-
-.vf-user-dash .vf-ud-pref-control {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  min-width: 0;
+  justify-content: flex-start;
 }
 
-.vf-user-dash .vf-ud-pref-control .vf-ud-input,
-.vf-user-dash .vf-ud-pref-control .vf-ud-select {
-  width: 100%;
-  max-width: 420px;
-}
-
-.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row {
-  display: grid;
-  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
-  justify-content: initial;
-  padding: 16px 4px;
-  border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row:hover {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.vf-user-dash .vf-ud-toggle-state {
-  font-family: var(--font-mono, monospace);
-  font-size: 0.73rem;
+.vf-user-dash .vf-ud-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 520;
   color: var(--text-secondary, #a1a1aa);
-  min-width: 58px;
-  text-align: right;
+  text-decoration: none;
+  transition: color 140ms ease;
 }
 
-.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"] {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  width: 38px;
-  height: 22px;
-  margin: 0;
-  flex-shrink: 0;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease;
+.vf-user-dash .vf-ud-footer-link:hover {
+  color: #6ee7b7;
+  text-decoration: underline;
 }
 
-.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: #e4e4e7;
-  transition: transform 140ms ease, background-color 140ms ease;
-}
-
-.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]:checked {
-  background: #10b981;
-  border-color: rgba(52, 211, 153, 0.55);
-}
-
-.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]:checked::after {
-  transform: translateX(16px);
-  background: #03150e;
-}
-
-.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]:focus-visible {
+.vf-user-dash .vf-ud-footer-link:focus-visible {
   outline: 2px solid #34d399;
   outline-offset: 2px;
-}
-
-.vf-user-dash .vf-ud-prefs-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding-top: 18px;
+  border-radius: 4px;
 }
 
 /* 1-Click GitHub Repo Picker inside /dashboard Repositories section */
@@ -916,9 +743,8 @@
 .vf-ud-btn[hidden],
 .vf-ud-btn-github[hidden],
 .vf-user-dash .vf-ud-sections[hidden],
-.vf-user-dash .vf-ud-pref-row[hidden],
-.vf-user-dash .vf-ud-prefs-actions[hidden],
-.vf-user-dash .vf-ud-quickstart-list[hidden],
+.vf-user-dash .vf-ud-welcome-hero[hidden],
+.vf-user-dash .vf-ud-footer[hidden],
 .vf-user-dash .vf-ud-launcher-bar[hidden],
 .vf-user-dash .vf-ud-launcher-row[hidden],
 .vf-user-dash .vf-ud-launcher-form[hidden] {
@@ -947,51 +773,20 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
-
-  .vf-user-dash .vf-ud-quickstart-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .vf-user-dash .vf-ud-quickstart-step {
-    border-right: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    padding: 12px 2px;
-  }
-
-  .vf-user-dash .vf-ud-quickstart-step:last-child {
-    border-bottom: 0;
-  }
-}
-
-@media (max-width: 720px) {
-  .vf-user-dash .vf-ud-pref-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    align-items: stretch;
-  }
-
-  .vf-user-dash .vf-ud-pref-control {
-    justify-content: flex-start;
-  }
-
-  .vf-user-dash .vf-ud-pref-control .vf-ud-input,
-  .vf-user-dash .vf-ud-pref-control .vf-ud-select {
-    max-width: none;
-  }
-
-  .vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-
-  .vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row .vf-ud-pref-control {
-    justify-content: flex-end;
-  }
 }
 
 @media (max-width: 600px) {
   .vf-user-dash.vf-ud-root {
     padding: 0 0 24px;
+  }
+
+  .vf-user-dash .vf-ud-welcome-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vf-user-dash .vf-ud-welcome-actions .vf-ud-launcher-form {
+    flex: 1 1 auto;
   }
 
   .vf-user-dash .vf-ud-launcher-form {
@@ -1031,9 +826,8 @@
 @media (prefers-reduced-motion: reduce) {
   .vf-ud-picker-app-link,
   .vf-user-dash .vf-ud-item,
-  .vf-user-dash .vf-ud-pref-row,
-  .vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"],
-  .vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]::after,
+  .vf-user-dash .vf-ud-item-title-link,
+  .vf-user-dash .vf-ud-footer-link,
   .vf-ud-picker-row {
     transition: none;
   }

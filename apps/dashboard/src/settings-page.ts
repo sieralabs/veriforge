@@ -5,14 +5,20 @@ import {
   deleteAccount,
   exportAccountData,
   fetchAuthMe,
+  fetchMyDashboard,
   getCachedAuthUser,
   getCachedHasPassword,
+  normalizePlan,
+  normalizeSeverityThreshold,
   planDisplayLabel,
   sanitizeGitHubLogin,
   subscribeAuthState,
+  updateUserPreferences,
   userInitials,
   validateNewPasswordPair,
   type AuthUser,
+  type SeverityThreshold,
+  type UserPreferences,
 } from './auth-client'
 import { HEALTH_PROBE_TIMEOUT_MS, probeServiceHealth, type HealthCheckState } from './health'
 import { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './site-config'
@@ -81,11 +87,37 @@ export const CAPABILITY_MATRIX: readonly CapabilityRow[] = [
 export type MountSettingsPageOptions = Readonly<{
   onNavigate?: (path: string) => void
   onAccountDeleted?: () => void
+  onUserUpdated?: () => void
   fetchImpl?: typeof fetch
   initialUser?: AuthUser | null
   initialHasPassword?: boolean
+  initialPreferences?: UserPreferences
   triggerDownload?: (filename: string, text: string, contentType: string) => boolean | void
 }>
+
+const DEFAULT_PREFERENCES: UserPreferences = {
+  severity_threshold: 'medium',
+  auto_review_prs: true,
+  email_digest: false,
+}
+
+const MAX_DISPLAY_NAME_RUNES = 64
+
+function normalizeUserPreferences(
+  raw: Partial<UserPreferences> | null | undefined,
+): UserPreferences {
+  return {
+    severity_threshold: normalizeSeverityThreshold(raw?.severity_threshold),
+    auto_review_prs:
+      typeof raw?.auto_review_prs === 'boolean'
+        ? raw.auto_review_prs
+        : DEFAULT_PREFERENCES.auto_review_prs,
+    email_digest:
+      typeof raw?.email_digest === 'boolean'
+        ? raw.email_digest
+        : DEFAULT_PREFERENCES.email_digest,
+  }
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -255,6 +287,33 @@ export function mountSettingsPage(
   let passwordSubmitting = false
   let exportingData = false
   let deletingAccount = false
+  let prefsSubmitting = false
+  let prefsLoadEpoch = 0
+  let prefsAccountEpoch = 0
+  let prefsHydrated = Boolean(options.initialPreferences)
+  let prefsHydratedUserId: string | null =
+    options.initialPreferences && currentUser ? currentUser.id : null
+  let prefsHydratingUserId: string | null = null
+  let prefsRequestController: AbortController | null = null
+  let serverPrefs: UserPreferences = options.initialPreferences
+    ? normalizeUserPreferences(options.initialPreferences)
+    : DEFAULT_PREFERENCES
+  type PrefsDraft = {
+    displayName?: string
+    severityThreshold?: SeverityThreshold
+    autoReviewPrs?: boolean
+    emailDigest?: boolean
+  }
+  let prefsDraft: PrefsDraft = {}
+  let prefsDraftRevision = 0
+
+  signal.addEventListener(
+    'abort',
+    () => {
+      prefsRequestController?.abort()
+    },
+    { once: true },
+  )
 
   const wrapper = el('div', undefined, 'shell vf-settings-page')
 
@@ -264,7 +323,7 @@ export function mountSettingsPage(
     el('h1', 'General & Security'),
     el(
       'p',
-      'Manage your identity, password security, GitHub App and CLI/MCP setup, workspace exports, and account lifecycle.',
+      'Manage your identity, workspace preferences, password security, GitHub App and CLI/MCP setup, workspace exports, and account lifecycle.',
     ),
   )
 
@@ -307,7 +366,141 @@ export function mountSettingsPage(
   identityControlCol.append(identityProfile, identityBadges)
   identityRow.append(identityLabelCol, identityControlCol)
 
-  // Row 2: Password Security
+  // Row 2: Workspace Preferences
+  const prefsRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  prefsRow.dataset.settingsSection = 'preferences'
+  const prefsLabelCol = el('div', undefined, 'vf-settings-row-label')
+  const prefsHead = el('div', undefined, 'vf-settings-card-head')
+  prefsHead.append(el('h2', 'Workspace Preferences'))
+  const prefsDesc = el(
+    'p',
+    'Customize your display profile, default finding severity threshold, and automated review notifications.',
+    'muted',
+  )
+  prefsLabelCol.append(prefsHead, prefsDesc)
+
+  const prefsControlCol = el('div', undefined, 'vf-settings-row-control')
+  const prefsFeedback = el('div', undefined, 'vf-settings-banner')
+  prefsFeedback.hidden = true
+
+  const prefsForm = el('form', undefined, 'vf-settings-form vf-settings-prefs-form') as HTMLFormElement
+  prefsForm.noValidate = true
+  prefsForm.dataset.formKind = 'workspace-preferences'
+
+  const prefsNameField = el('div', undefined, 'vf-settings-field')
+  const prefsNameLabel = el('label', 'Display name', 'vf-settings-label') as HTMLLabelElement
+  prefsNameLabel.htmlFor = 'vf-settings-display-name'
+  prefsNameLabel.append(el('span', 'Shown in workspace header & activity', 'vf-settings-label-hint'))
+  const prefsNameInput = el('input', undefined, 'vf-settings-input') as HTMLInputElement
+  prefsNameInput.id = 'vf-settings-display-name'
+  prefsNameInput.name = 'display_name'
+  prefsNameInput.type = 'text'
+  prefsNameInput.placeholder = 'Your display name'
+  prefsNameField.append(prefsNameLabel, prefsNameInput)
+
+  const prefsSevField = el('div', undefined, 'vf-settings-field')
+  const prefsSevLabel = el('label', 'Severity threshold', 'vf-settings-label') as HTMLLabelElement
+  prefsSevLabel.htmlFor = 'vf-settings-severity'
+  prefsSevLabel.append(el('span', 'Minimum finding severity highlighted', 'vf-settings-label-hint'))
+  const prefsSevSelect = el('select', undefined, 'vf-settings-input vf-settings-select') as HTMLSelectElement
+  prefsSevSelect.id = 'vf-settings-severity'
+  prefsSevSelect.name = 'severity_threshold'
+  for (const [val, label] of [
+    ['low', 'Low & above'],
+    ['medium', 'Medium & above'],
+    ['high', 'High & Critical'],
+    ['critical', 'Critical only'],
+  ] as const) {
+    const opt = el('option', label) as HTMLOptionElement
+    opt.value = val
+    prefsSevSelect.append(opt)
+  }
+  prefsSevField.append(prefsSevLabel, prefsSevSelect)
+
+  const prefsList = el('div', undefined, 'vf-settings-pref-list')
+
+  const prefsBillingRow = el('div', undefined, 'vf-settings-pref-row vf-settings-billing-row')
+  const prefsBillingLabel = el('div', undefined, 'vf-settings-pref-label')
+  const prefsPlanDesc = el('span', undefined, 'vf-settings-pref-desc')
+  const prefsPlanValue = el('strong', 'Free')
+  prefsPlanValue.dataset.prefsPlanLabel = 'true'
+  prefsPlanDesc.append(document.createTextNode('Current plan: '), prefsPlanValue)
+  prefsBillingLabel.append(el('span', 'Plan & billing', 'vf-settings-pref-title'), prefsPlanDesc)
+  const prefsBillingControl = el('div', undefined, 'vf-settings-pref-control')
+  const manageBillingLink = el(
+    'a',
+    'Manage plan & billing →',
+    'vf-settings-inline-link',
+  ) as HTMLAnchorElement
+  manageBillingLink.href = '/settings/billing'
+  manageBillingLink.dataset.action = 'manage-billing'
+  manageBillingLink.addEventListener(
+    'click',
+    (evt) => {
+      const mouseEvt = evt as MouseEvent
+      if (
+        mouseEvt.metaKey ||
+        mouseEvt.ctrlKey ||
+        mouseEvt.shiftKey ||
+        mouseEvt.altKey ||
+        (typeof mouseEvt.button === 'number' && mouseEvt.button !== 0)
+      ) {
+        return
+      }
+      if (!options.onNavigate) return
+      evt.preventDefault()
+      options.onNavigate('/settings/billing')
+    },
+    { signal },
+  )
+  prefsBillingControl.append(manageBillingLink)
+  prefsBillingRow.append(prefsBillingLabel, prefsBillingControl)
+
+  const prefsAutoRow = el('label', undefined, 'vf-settings-pref-row vf-settings-toggle-row') as HTMLLabelElement
+  prefsAutoRow.htmlFor = 'vf-settings-auto-review'
+  const prefsAutoLabel = el('span', undefined, 'vf-settings-pref-label')
+  prefsAutoLabel.append(
+    el('span', 'Auto-review incoming PRs', 'vf-settings-pref-title'),
+    el('span', 'Trigger verified reviews automatically when pull requests open.', 'vf-settings-pref-desc'),
+  )
+  const prefsAutoControl = el('span', undefined, 'vf-settings-pref-control')
+  const prefsAutoState = el('span', 'Enabled', 'vf-settings-toggle-state')
+  const prefsAutoCheck = el('input') as HTMLInputElement
+  prefsAutoCheck.id = 'vf-settings-auto-review'
+  prefsAutoCheck.type = 'checkbox'
+  prefsAutoCheck.name = 'auto_review_prs'
+  prefsAutoControl.append(prefsAutoState, prefsAutoCheck)
+  prefsAutoRow.append(prefsAutoLabel, prefsAutoControl)
+
+  const prefsDigestRow = el('label', undefined, 'vf-settings-pref-row vf-settings-toggle-row') as HTMLLabelElement
+  prefsDigestRow.htmlFor = 'vf-settings-email-digest'
+  const prefsDigestLabel = el('span', undefined, 'vf-settings-pref-label')
+  prefsDigestLabel.append(
+    el('span', 'Weekly findings email digest', 'vf-settings-pref-title'),
+    el('span', 'Receive a weekly summary of verified findings across tracked repos.', 'vf-settings-pref-desc'),
+  )
+  const prefsDigestControl = el('span', undefined, 'vf-settings-pref-control')
+  const prefsDigestState = el('span', 'Disabled', 'vf-settings-toggle-state')
+  const prefsDigestCheck = el('input') as HTMLInputElement
+  prefsDigestCheck.id = 'vf-settings-email-digest'
+  prefsDigestCheck.type = 'checkbox'
+  prefsDigestCheck.name = 'email_digest'
+  prefsDigestControl.append(prefsDigestState, prefsDigestCheck)
+  prefsDigestRow.append(prefsDigestLabel, prefsDigestControl)
+
+  prefsList.append(prefsBillingRow, prefsAutoRow, prefsDigestRow)
+
+  const prefsActions = el('div', undefined, 'vf-settings-actions')
+  const prefsSubmitBtn = el('button', 'Save Preferences', 'primary-button') as HTMLButtonElement
+  prefsSubmitBtn.type = 'submit'
+  prefsSubmitBtn.dataset.action = 'save-preferences'
+  prefsActions.append(prefsSubmitBtn)
+
+  prefsForm.append(prefsNameField, prefsSevField, prefsList, prefsActions)
+  prefsControlCol.append(prefsFeedback, prefsForm)
+  prefsRow.append(prefsLabelCol, prefsControlCol)
+
+  // Row 3: Password Security
   const passwordRow = el('section', undefined, 'vf-settings-row vf-settings-card')
   passwordRow.dataset.settingsSection = 'password'
   const passwordLabelCol = el('div', undefined, 'vf-settings-row-label')
@@ -458,7 +651,7 @@ export function mountSettingsPage(
   dangerControlCol.append(dangerFeedback, deleteForm)
   dangerRow.append(dangerLabelCol, dangerControlCol)
 
-  accountSection.append(identityRow, passwordRow, exportRow, dangerRow)
+  accountSection.append(identityRow, prefsRow, passwordRow, exportRow, dangerRow)
 
   function setBanner(
     node: HTMLElement,
@@ -569,10 +762,313 @@ export function mountSettingsPage(
       ? 'Preparing JSON export…'
       : 'Download Workspace Export (.json)'
 
+    syncPreferencesUi()
+
     deleteHint.textContent = `Type ${currentUser.email}`
     deleteEmailInput.placeholder = currentUser.email
     syncDeleteButtonState()
   }
+
+  function syncPreferencesUi(): void {
+    if (!currentUser) return
+    const effectiveName =
+      prefsDraft.displayName !== undefined ? prefsDraft.displayName : currentUser.display_name || ''
+    const effectiveSeverity =
+      prefsDraft.severityThreshold !== undefined
+        ? prefsDraft.severityThreshold
+        : serverPrefs.severity_threshold
+    const effectiveAutoReview =
+      prefsDraft.autoReviewPrs !== undefined
+        ? prefsDraft.autoReviewPrs
+        : serverPrefs.auto_review_prs
+    const effectiveEmailDigest =
+      prefsDraft.emailDigest !== undefined ? prefsDraft.emailDigest : serverPrefs.email_digest
+
+    if (prefsNameInput.value !== effectiveName) {
+      prefsNameInput.value = effectiveName
+    }
+    if (prefsSevSelect.value !== effectiveSeverity) {
+      prefsSevSelect.value = effectiveSeverity
+    }
+    for (const child of Array.from(prefsSevSelect.children)) {
+      const opt = child as HTMLOptionElement
+      opt.selected = opt.value === effectiveSeverity
+    }
+    prefsAutoCheck.checked = effectiveAutoReview
+    prefsAutoState.textContent = effectiveAutoReview ? 'Enabled' : 'Disabled'
+    prefsDigestCheck.checked = effectiveEmailDigest
+    prefsDigestState.textContent = effectiveEmailDigest ? 'Enabled' : 'Disabled'
+    prefsPlanValue.textContent = planDisplayLabel(normalizePlan(currentUser.plan))
+
+    prefsNameInput.disabled = prefsSubmitting
+    prefsSevSelect.disabled = prefsSubmitting
+    prefsAutoCheck.disabled = prefsSubmitting
+    prefsDigestCheck.disabled = prefsSubmitting
+    prefsSubmitBtn.setAttribute('aria-disabled', prefsSubmitting ? 'true' : 'false')
+    prefsSubmitBtn.setAttribute('aria-busy', prefsSubmitting ? 'true' : 'false')
+    prefsSubmitBtn.textContent = prefsSubmitting ? 'Saving preferences…' : 'Save Preferences'
+  }
+
+  function resetPreferencesStateForAccountChange(): void {
+    prefsAccountEpoch += 1
+    prefsLoadEpoch += 1
+    prefsRequestController?.abort()
+    prefsRequestController = null
+    prefsSubmitting = false
+    prefsHydrated = false
+    prefsHydratedUserId = null
+    prefsHydratingUserId = null
+    prefsDraft = {}
+    prefsDraftRevision = 0
+    serverPrefs = DEFAULT_PREFERENCES
+    setBanner(prefsFeedback, 'none')
+  }
+
+  function nextPrefsAbortSignal(): AbortSignal {
+    prefsRequestController?.abort()
+    prefsRequestController = new AbortController()
+    return prefsRequestController.signal
+  }
+
+  function abortGuardedFetch(baseFetch: typeof fetch, reqSignal: AbortSignal): typeof fetch {
+    const makeAbortError = (): Error => {
+      const err = new Error('The operation was aborted.')
+      err.name = 'AbortError'
+      return err
+    }
+    return async (input, init) => {
+      if (reqSignal.aborted) throw makeAbortError()
+      const response = await baseFetch(input, init)
+      if (reqSignal.aborted) throw makeAbortError()
+      return response
+    }
+  }
+
+  async function hydratePreferences(): Promise<void> {
+    if (signal.aborted || !currentUser || !fetchFn) return
+    const targetUserId = currentUser.id
+    if (prefsHydratedUserId === targetUserId || prefsHydratingUserId === targetUserId) return
+    prefsHydratingUserId = targetUserId
+    const epoch = ++prefsLoadEpoch
+    const accountEpoch = prefsAccountEpoch
+    const reqSignal = nextPrefsAbortSignal()
+    const guardedFetch = abortGuardedFetch(fetchFn, reqSignal)
+
+    try {
+      const payload = await fetchMyDashboard({ fetchImpl: guardedFetch, signal: reqSignal })
+      if (
+        signal.aborted ||
+        reqSignal.aborted ||
+        epoch !== prefsLoadEpoch ||
+        accountEpoch !== prefsAccountEpoch ||
+        !currentUser ||
+        currentUser.id !== targetUserId
+      ) {
+        return
+      }
+      prefsHydrated = true
+      prefsHydratedUserId = targetUserId
+      currentUser = payload.user
+      serverPrefs = normalizeUserPreferences(payload.preferences)
+      syncAccountUi()
+    } catch {
+      // Keep default/cached preferences silently and allow retry on a future hydration attempt.
+    } finally {
+      if (
+        prefsHydratingUserId === targetUserId &&
+        epoch === prefsLoadEpoch &&
+        accountEpoch === prefsAccountEpoch
+      ) {
+        prefsHydratingUserId = null
+      }
+    }
+  }
+
+  prefsNameInput.addEventListener(
+    'input',
+    () => {
+      prefsDraft.displayName = prefsNameInput.value
+      prefsDraftRevision += 1
+    },
+    { signal },
+  )
+  prefsSevSelect.addEventListener(
+    'change',
+    () => {
+      prefsDraft.severityThreshold = normalizeSeverityThreshold(prefsSevSelect.value)
+      prefsDraftRevision += 1
+    },
+    { signal },
+  )
+  prefsAutoCheck.addEventListener(
+    'change',
+    () => {
+      prefsDraft.autoReviewPrs = prefsAutoCheck.checked
+      prefsDraftRevision += 1
+      prefsAutoState.textContent = prefsAutoCheck.checked ? 'Enabled' : 'Disabled'
+    },
+    { signal },
+  )
+  prefsDigestCheck.addEventListener(
+    'change',
+    () => {
+      prefsDraft.emailDigest = prefsDigestCheck.checked
+      prefsDraftRevision += 1
+      prefsDigestState.textContent = prefsDigestCheck.checked ? 'Enabled' : 'Disabled'
+    },
+    { signal },
+  )
+
+  prefsForm.addEventListener(
+    'submit',
+    (event) => {
+      event.preventDefault()
+      if (prefsSubmitting || !currentUser) return
+      setBanner(prefsFeedback, 'none')
+
+      const submitUserId = currentUser.id
+      const submitAccountEpoch = prefsAccountEpoch
+      const nextName = prefsNameInput.value.trim()
+      const currentStoredName = (currentUser.display_name || '').trim()
+      const nameTouched =
+        prefsDraft.displayName !== undefined || nextName !== currentStoredName
+      const nextSeverity = normalizeSeverityThreshold(prefsSevSelect.value)
+      const nextAutoReview = prefsAutoCheck.checked
+      const nextEmailDigest = prefsDigestCheck.checked
+
+      if (nameTouched && !nextName) {
+        prefsDraft.displayName = prefsNameInput.value
+        prefsDraftRevision += 1
+        setBanner(
+          prefsFeedback,
+          'error',
+          `Display name must be between 1 and ${MAX_DISPLAY_NAME_RUNES} characters.`,
+        )
+        return
+      }
+      if (nameTouched && Array.from(nextName).length > MAX_DISPLAY_NAME_RUNES) {
+        prefsDraft.displayName = prefsNameInput.value
+        prefsDraftRevision += 1
+        setBanner(
+          prefsFeedback,
+          'error',
+          `Display name must be ${MAX_DISPLAY_NAME_RUNES} characters or fewer.`,
+        )
+        return
+      }
+
+      let payload: {
+        display_name?: string
+        preferences?: Partial<UserPreferences>
+      }
+      if (prefsHydrated) {
+        prefsDraft = {
+          displayName: prefsNameInput.value,
+          severityThreshold: nextSeverity,
+          autoReviewPrs: nextAutoReview,
+          emailDigest: nextEmailDigest,
+        }
+        prefsDraftRevision += 1
+        payload = {
+          ...(nameTouched && nextName ? { display_name: nextName } : {}),
+          preferences: {
+            severity_threshold: nextSeverity,
+            auto_review_prs: nextAutoReview,
+            email_digest: nextEmailDigest,
+          },
+        }
+      } else {
+        // Before initial hydration succeeds, only send explicitly edited fields so untouched
+        // server-side preferences are never overwritten with fallback defaults.
+        const touchedPrefs: {
+          severity_threshold?: SeverityThreshold
+          auto_review_prs?: boolean
+          email_digest?: boolean
+        } = {}
+        if (prefsDraft.severityThreshold !== undefined) {
+          touchedPrefs.severity_threshold = nextSeverity
+        }
+        if (prefsDraft.autoReviewPrs !== undefined) {
+          touchedPrefs.auto_review_prs = nextAutoReview
+        }
+        if (prefsDraft.emailDigest !== undefined) {
+          touchedPrefs.email_digest = nextEmailDigest
+        }
+        const hasTouchedPrefs = Object.keys(touchedPrefs).length > 0
+        if (!hasTouchedPrefs && !nameTouched) {
+          setBanner(
+            prefsFeedback,
+            'error',
+            'Still loading your current workspace preferences. Edit a field or try again in a moment.',
+          )
+          void hydratePreferences()
+          return
+        }
+        if (nameTouched) {
+          prefsDraft.displayName = prefsNameInput.value
+        }
+        prefsDraftRevision += 1
+        payload = {
+          ...(nameTouched && nextName ? { display_name: nextName } : {}),
+          ...(hasTouchedPrefs ? { preferences: touchedPrefs } : {}),
+        }
+      }
+
+      const submitRevision = prefsDraftRevision
+      prefsSubmitting = true
+      prefsHydratingUserId = null
+      prefsLoadEpoch += 1
+      const reqSignal = nextPrefsAbortSignal()
+      const guardedFetch = fetchFn ? abortGuardedFetch(fetchFn, reqSignal) : undefined
+      syncPreferencesUi()
+
+      void updateUserPreferences(payload, { fetchImpl: guardedFetch, signal: reqSignal })
+        .then((updated) => {
+          if (
+            signal.aborted ||
+            reqSignal.aborted ||
+            submitAccountEpoch !== prefsAccountEpoch ||
+            !currentUser ||
+            currentUser.id !== submitUserId
+          ) {
+            return
+          }
+          prefsSubmitting = false
+          if (updated?.user?.id) {
+            currentUser = updated.user
+          }
+          serverPrefs = normalizeUserPreferences(updated?.preferences)
+          prefsHydrated = true
+          prefsHydratedUserId = updated?.user?.id || submitUserId
+          if (prefsDraftRevision === submitRevision) {
+            prefsDraft = {}
+          }
+          syncAccountUi()
+          setBanner(prefsFeedback, 'ok', 'Preferences saved to your isolated workspace.')
+          showToast('Workspace preferences saved.', 'ok')
+          options.onUserUpdated?.()
+        })
+        .catch((error: unknown) => {
+          if (
+            signal.aborted ||
+            reqSignal.aborted ||
+            submitAccountEpoch !== prefsAccountEpoch ||
+            !currentUser ||
+            currentUser.id !== submitUserId
+          ) {
+            return
+          }
+          prefsSubmitting = false
+          syncPreferencesUi()
+          setBanner(
+            prefsFeedback,
+            'error',
+            formatSettingsError(error, 'Could not save preferences. Please try again.'),
+          )
+        })
+    },
+    { signal },
+  )
 
   passwordForm.addEventListener(
     'submit',
@@ -870,10 +1366,32 @@ export function mountSettingsPage(
 
   const unsubscribeAuth = subscribeAuthState((nextUser) => {
     if (signal.aborted) return
+    const prevUserId = currentUser?.id ?? null
+    const nextUserId = nextUser?.id ?? null
     currentUser = nextUser
-    hasPassword = nextUser ? getCachedHasPassword() : undefined
+    if (!nextUser) {
+      hasPassword = undefined
+      resetPreferencesStateForAccountChange()
+    } else {
+      const cachedPw = getCachedHasPassword()
+      if (typeof cachedPw === 'boolean') {
+        hasPassword = cachedPw
+      } else if (prevUserId !== nextUserId) {
+        hasPassword = undefined
+      }
+      if (prevUserId !== nextUserId) {
+        resetPreferencesStateForAccountChange()
+        void hydratePreferences()
+      } else if (!prefsHydrated && !prefsSubmitting && prefsHydratingUserId !== nextUserId) {
+        void hydratePreferences()
+      }
+    }
     syncAccountUi()
   })
+
+  if (currentUser && options.initialPreferences === undefined && fetchFn) {
+    void hydratePreferences()
+  }
 
   if (hydratingPasswordStatus && fetchFn) {
     void fetchAuthMe({ fetchImpl: fetchFn, signal })

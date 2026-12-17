@@ -63,6 +63,9 @@ class StubEl {
   hidden = false
   disabled = false
   required = false
+  checked = false
+  selected = false
+  maxLength = 0
   noValidate = false
   style: Record<string, string> = {}
   dataset: Record<string, string> = {}
@@ -558,6 +561,441 @@ describe('settings-page account security, export & deletion controls', () => {
     expect(settingsCss).toContain('.vf-settings-danger-card')
     expect(settingsCss).toContain('.vf-settings-danger-btn')
     expect(settingsCss).toContain('.vf-settings-danger-btn[hidden]')
+    expect(settingsCss).toContain('.vf-settings-pref-row')
+    expect(settingsCss).toContain('.vf-settings-toggle-row')
+    expect(settingsCss).toContain('.vf-settings-inline-link')
+    expect(settingsCss).toContain('prefers-reduced-motion: reduce')
+  })
+
+  it('loads and saves Workspace Preferences via PATCH /v1/me/preferences without plan dropdown, and links to /settings/billing', async () => {
+    await withFakeDom(async (root) => {
+      const user: AuthUser = {
+        id: 'usr_prefs',
+        email: 'ada@veriforge.dev',
+        display_name: 'Ada Original',
+        workspace_slug: 'ada-ws',
+        plan: 'pro',
+        created_at: '2026-12-01T00:00:00Z',
+        auth_provider: 'password',
+      }
+      setCachedAuthUser(user, true, true)
+
+      const navigated: string[] = []
+      let patchBody: Record<string, unknown> | undefined
+      let userUpdatedCalls = 0
+      const mockFetch: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/healthz') {
+          return new Response(JSON.stringify({ service: 'dashboard', status: 'ok' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url === '/v1/me/dashboard' && method === 'GET') {
+          return new Response(
+            JSON.stringify({
+              user,
+              summary: {
+                total_reviews: 2,
+                completed_reviews: 2,
+                total_findings: 4,
+                high_critical_findings: 1,
+                repositories_count: 1,
+              },
+              reviews: [],
+              repositories: [],
+              preferences: {
+                severity_threshold: 'high',
+                auto_review_prs: false,
+                email_digest: true,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url === '/v1/me/preferences' && method === 'PATCH') {
+          patchBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          return new Response(
+            JSON.stringify({
+              user: { ...user, display_name: 'Ada Lovelace' },
+              preferences: {
+                severity_threshold: 'critical',
+                auto_review_prs: true,
+                email_digest: false,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response('{}', { status: 404 })
+      }
+
+      const cleanup = mountSettingsPage(root as unknown as HTMLElement, {
+        fetchImpl: mockFetch,
+        onNavigate: (path) => navigated.push(path),
+        onUserUpdated: () => {
+          userUpdatedCalls += 1
+        },
+      })
+      await flushMicrotasks()
+
+      // Account section order: identity -> preferences -> password -> export -> danger-zone
+      const accountSection = root.findAll((el) =>
+        el.className.includes('vf-settings-account-section'),
+      )[0]!
+      const accountOrder = accountSection.children
+        .filter((c): c is StubEl => c instanceof StubEl)
+        .map((c) => c.dataset.settingsSection)
+      expect(accountOrder).toEqual(['identity', 'preferences', 'password', 'export', 'danger-zone'])
+
+      const prefsSection = root.findAll((el) => el.dataset.settingsSection === 'preferences')[0]!
+      expect(prefsSection).toBeDefined()
+
+      // No duplicate plan dropdown; shows clean "Manage plan & billing →" link
+      expect(prefsSection.findAll((el) => el.name === 'plan')).toHaveLength(0)
+      const billingLink = prefsSection.findAll((el) => el.dataset.action === 'manage-billing')[0]!
+      expect(billingLink.textContent).toBe('Manage plan & billing →')
+      expect(billingLink.href).toBe('/settings/billing')
+      expect(prefsSection.textContent).toContain('Current plan: Pro')
+      billingLink.click()
+      expect(navigated).toEqual(['/settings/billing'])
+
+      // Hydrated values from GET /v1/me/dashboard
+      const nameInput = prefsSection.findAll((el) => el.id === 'vf-settings-display-name')[0]!
+      const sevSelect = prefsSection.findAll((el) => el.id === 'vf-settings-severity')[0]!
+      const autoCheck = prefsSection.findAll((el) => el.id === 'vf-settings-auto-review')[0]!
+      const digestCheck = prefsSection.findAll((el) => el.id === 'vf-settings-email-digest')[0]!
+      expect(nameInput.value).toBe('Ada Original')
+      expect(sevSelect.value).toBe('high')
+      expect(autoCheck.checked).toBe(false)
+      expect(digestCheck.checked).toBe(true)
+
+      // Update fields and submit -> PATCH /v1/me/preferences (without plan!)
+      nameInput.value = 'Ada Lovelace'
+      nameInput.dispatch('input')
+      sevSelect.value = 'critical'
+      sevSelect.dispatch('change')
+      autoCheck.checked = true
+      autoCheck.dispatch('change')
+      digestCheck.checked = false
+      digestCheck.dispatch('change')
+
+      const prefsForm = prefsSection.findAll(
+        (el) => el.dataset.formKind === 'workspace-preferences',
+      )[0]!
+      prefsForm.submit()
+      await flushMicrotasks()
+
+      expect(patchBody).toEqual({
+        display_name: 'Ada Lovelace',
+        preferences: {
+          severity_threshold: 'critical',
+          auto_review_prs: true,
+          email_digest: false,
+        },
+      })
+      expect(patchBody).not.toHaveProperty('plan')
+      expect(userUpdatedCalls).toBe(1)
+
+      const prefsBanner = prefsSection.findAll((el) =>
+        el.className.includes('vf-settings-banner'),
+      )[0]!
+      expect(prefsBanner.hidden).toBe(false)
+      expect(prefsBanner.getAttribute('role')).toBe('status')
+      expect(prefsBanner.textContent).toContain('Preferences saved')
+
+      // Identity row also reflects updated display name immediately
+      const identityCard = root.findAll((el) => el.dataset.settingsSection === 'identity')[0]!
+      expect(identityCard.textContent).toContain('Ada Lovelace')
+
+      cleanup()
+    })
+  })
+
+  it('preserves unsaved Workspace Preferences drafts across slow hydration and failed saves', async () => {
+    await withFakeDom(async (root) => {
+      const user: AuthUser = {
+        id: 'usr_draft',
+        email: 'draft@veriforge.dev',
+        display_name: 'Initial Name',
+        workspace_slug: 'draft-ws',
+        plan: 'free',
+        created_at: '2026-12-01T00:00:00Z',
+        auth_provider: 'password',
+      }
+      setCachedAuthUser(user, true, true)
+
+      let resolveHydration!: (res: Response) => void
+      let allowSave = false
+      const mockFetch: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/healthz') {
+          return new Response(JSON.stringify({ service: 'dashboard', status: 'ok' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url === '/v1/me/dashboard' && method === 'GET') {
+          return new Promise<Response>((resolve) => {
+            resolveHydration = resolve
+          })
+        }
+        if (url === '/v1/me/preferences' && method === 'PATCH') {
+          if (!allowSave) {
+            return new Response(JSON.stringify({ error: 'Temporary server error' }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+          return new Response(
+            JSON.stringify({
+              user: { ...user, display_name: 'Saved Draft Name' },
+              preferences: {
+                severity_threshold: 'high',
+                auto_review_prs: true,
+                email_digest: true,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response('{}', { status: 404 })
+      }
+
+      const cleanup = mountSettingsPage(root as unknown as HTMLElement, {
+        fetchImpl: mockFetch,
+      })
+
+      const prefsSection = root.findAll((el) => el.dataset.settingsSection === 'preferences')[0]!
+      const nameInput = prefsSection.findAll((el) => el.id === 'vf-settings-display-name')[0]!
+      const sevSelect = prefsSection.findAll((el) => el.id === 'vf-settings-severity')[0]!
+      const digestCheck = prefsSection.findAll((el) => el.id === 'vf-settings-email-digest')[0]!
+      const prefsForm = prefsSection.findAll(
+        (el) => el.dataset.formKind === 'workspace-preferences',
+      )[0]!
+      const prefsBanner = prefsSection.findAll((el) =>
+        el.className.includes('vf-settings-banner'),
+      )[0]!
+
+      // User types display name BEFORE slow hydration resolves
+      nameInput.value = 'Draft Name'
+      nameInput.dispatch('input')
+
+      // Hydration resolves with server values -> dirty display name MUST survive while untouched severity hydrates
+      resolveHydration(
+        new Response(
+          JSON.stringify({
+            user,
+            summary: {
+              total_reviews: 0,
+              completed_reviews: 0,
+              total_findings: 0,
+              high_critical_findings: 0,
+              repositories_count: 0,
+            },
+            reviews: [],
+            repositories: [],
+            preferences: {
+              severity_threshold: 'high',
+              auto_review_prs: true,
+              email_digest: false,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      await flushMicrotasks()
+
+      expect(nameInput.value).toBe('Draft Name')
+      expect(sevSelect.value).toBe('high')
+
+      // Client-side validation rejects cleared blank display name and >64 character display name
+      nameInput.value = '   '
+      nameInput.dispatch('input')
+      prefsForm.submit()
+      expect(prefsBanner.hidden).toBe(false)
+      expect(prefsBanner.getAttribute('role')).toBe('alert')
+      expect(prefsBanner.textContent).toContain('between 1 and 64 characters')
+
+      nameInput.value = 'x'.repeat(65)
+      nameInput.dispatch('input')
+      prefsForm.submit()
+      expect(prefsBanner.hidden).toBe(false)
+      expect(prefsBanner.getAttribute('role')).toBe('alert')
+      expect(prefsBanner.textContent).toContain('64 characters or fewer')
+
+      // Failed PATCH preserves user's unsaved edits and shows alert banner
+      nameInput.value = 'Draft Name'
+      nameInput.dispatch('input')
+      digestCheck.checked = true
+      digestCheck.dispatch('change')
+      prefsForm.submit()
+      await flushMicrotasks()
+
+      expect(prefsBanner.hidden).toBe(false)
+      expect(prefsBanner.getAttribute('role')).toBe('alert')
+      expect(prefsBanner.textContent).toContain('Temporary server error')
+      expect(nameInput.value).toBe('Draft Name')
+      expect(digestCheck.checked).toBe(true)
+
+      // Retry succeeds and syncs server state
+      allowSave = true
+      prefsForm.submit()
+      await flushMicrotasks()
+      expect(prefsBanner.getAttribute('role')).toBe('status')
+      expect(nameInput.value).toBe('Saved Draft Name')
+
+      cleanup()
+    })
+  })
+
+  it('sends only touched fields before hydration, retries failed hydration, handles Unicode runes, and guards logout during save', async () => {
+    await withFakeDom(async (root) => {
+      const user: AuthUser = {
+        id: 'usr_race',
+        email: 'race@veriforge.dev',
+        display_name: 'Race User',
+        workspace_slug: 'race-ws',
+        plan: 'pro',
+        created_at: '2026-12-01T00:00:00Z',
+        auth_provider: 'password',
+      }
+      setCachedAuthUser(user, true, true)
+
+      let dashboardAttempts = 0
+      const patchBodies: Array<Record<string, unknown>> = []
+      const patchSignals: AbortSignal[] = []
+      let resolveInFlightSave: ((res: Response) => void) | null = null
+      let holdNextSave = false
+
+      const mockFetch: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/healthz') {
+          return new Response(JSON.stringify({ service: 'dashboard', status: 'ok' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url === '/v1/me/dashboard' && method === 'GET') {
+          dashboardAttempts += 1
+          if (dashboardAttempts === 1) {
+            return new Response(JSON.stringify({ error: 'transient outage' }), {
+              status: 503,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+          return new Response(
+            JSON.stringify({
+              user,
+              summary: {
+                total_reviews: 1,
+                completed_reviews: 1,
+                total_findings: 0,
+                high_critical_findings: 0,
+                repositories_count: 1,
+              },
+              reviews: [],
+              repositories: [],
+              preferences: {
+                severity_threshold: 'critical',
+                auto_review_prs: false,
+                email_digest: true,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url === '/v1/me/preferences' && method === 'PATCH') {
+          if (init?.signal) patchSignals.push(init.signal)
+          const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          patchBodies.push(body)
+          if (holdNextSave) {
+            return new Promise<Response>((resolve) => {
+              resolveInFlightSave = resolve
+            })
+          }
+          return new Response(
+            JSON.stringify({
+              user: { ...user, display_name: String(body.display_name ?? user.display_name) },
+              preferences: {
+                severity_threshold: 'critical',
+                auto_review_prs: false,
+                email_digest: true,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response('{}', { status: 404 })
+      }
+
+      const cleanup = mountSettingsPage(root as unknown as HTMLElement, { fetchImpl: mockFetch })
+      await flushMicrotasks()
+
+      // First hydration failed (503), so form is NOT yet hydrated
+      expect(dashboardAttempts).toBe(1)
+
+      const prefsSection = root.findAll((el) => el.dataset.settingsSection === 'preferences')[0]!
+      const nameInput = prefsSection.findAll((el) => el.id === 'vf-settings-display-name')[0]!
+      const sevSelect = prefsSection.findAll((el) => el.id === 'vf-settings-severity')[0]!
+      const prefsForm = prefsSection.findAll(
+        (el) => el.dataset.formKind === 'workspace-preferences',
+      )[0]!
+
+      // No UTF-16 maxLength truncation attribute: 40 emoji (40 runes, 80 UTF-16 units) is allowed
+      expect(nameInput.maxLength).toBe(0)
+      const fortyEmoji = '🚀'.repeat(40)
+      nameInput.value = fortyEmoji
+      nameInput.dispatch('input')
+
+      // Submitting before hydration only sends touched display_name (never clobbers untouched prefs!)
+      prefsForm.submit()
+      await flushMicrotasks()
+      expect(patchBodies[0]).toEqual({ display_name: fortyEmoji })
+      expect(patchBodies[0]).not.toHaveProperty('preferences')
+      // Authoritative preferences from PATCH response hydrate the form cleanly
+      expect(sevSelect.value).toBe('critical')
+
+      // Logout while a save is in flight aborts request & never resurrects logged-out user
+      holdNextSave = true
+      nameInput.value = 'Stale User'
+      nameInput.dispatch('input')
+      prefsForm.submit()
+      expect(patchSignals[patchSignals.length - 1]?.aborted).toBe(false)
+
+      setCachedAuthUser(null, true)
+      expect(patchSignals[patchSignals.length - 1]?.aborted).toBe(true)
+
+      const accountSection = root.findAll((el) =>
+        el.className.includes('vf-settings-account-section'),
+      )[0]!
+      expect(accountSection.hidden).toBe(true)
+
+      // Even if an underlying transport resolves after logout, UI remains logged out
+      ;(resolveInFlightSave as ((res: Response) => void) | null)?.(
+        new Response(
+          JSON.stringify({
+            user: { ...user, display_name: 'Ghost User' },
+            preferences: { severity_threshold: 'low', auto_review_prs: true, email_digest: false },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      await flushMicrotasks()
+      expect(accountSection.hidden).toBe(true)
+
+      // Signing back in retries hydration cleanly
+      setCachedAuthUser(user, true, true)
+      await flushMicrotasks()
+      expect(dashboardAttempts).toBe(2)
+      expect(accountSection.hidden).toBe(false)
+      expect(sevSelect.value).toBe('critical')
+
+      cleanup()
+    })
   })
 
   it('renders horizontal hairline-divided settings rows without boxed card-grid clutter', async () => {
@@ -583,8 +1021,9 @@ describe('settings-page account security, export & deletion controls', () => {
       await flushMicrotasks()
 
       const rows = root.findAll((el) => el.className.includes('vf-settings-row'))
-      expect(rows.length).toBeGreaterThanOrEqual(6)
+      expect(rows.length).toBeGreaterThanOrEqual(7)
       expect(root.findAll((el) => el.className.includes('vf-card-grid'))).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.settingsSection === 'preferences')).toHaveLength(1)
       expect(root.findAll((el) => el.dataset.settingsSection === 'integrations')).toHaveLength(1)
       expect(root.findAll((el) => el.dataset.settingsSection === 'health')).toHaveLength(1)
 

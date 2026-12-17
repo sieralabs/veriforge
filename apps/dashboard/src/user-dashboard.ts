@@ -7,14 +7,11 @@ import {
   deleteUserReview,
   fetchMyDashboard,
   normalizePlan,
-  normalizeSeverityThreshold,
   planDisplayLabel,
   sanitizeAvatarUrl,
   sanitizeGitHubLogin,
-  updateUserPreferences,
   userInitials,
   type AuthPlan,
-  type SeverityThreshold,
   type UserDashboardPayload,
   type UserRepository,
   type UserReviewRecord,
@@ -561,30 +558,16 @@ export function mountUserDashboardPage(
 
   let data: UserDashboardPayload | null = null
   let loadEpoch = 0
-  type PrefsDraft = {
-    displayName: string
-    plan: AuthPlan
-    severityThreshold: SeverityThreshold
-    autoReviewPrs: boolean
-    emailDigest: boolean
-  }
   let launcherFeedback: { tone: 'error'; message: string } | null = null
   let launcherDraft = ''
   let repoNameDraft = ''
   let repoBranchDraft = 'main'
   let repoDraftRevision = 0
-  let prefsDraft: PrefsDraft | null = null
-  let prefsDirty = false
-  let prefsDraftRevision = 0
   let repoFeedback: { tone: 'ok' | 'error'; message: string } | null = null
   let reviewFeedback: { tone: 'ok' | 'error'; message: string } | null = null
-  let prefsFeedback: { tone: 'ok' | 'error'; message: string } | null = null
   let busyRepo = false
-  let busyPrefs = false
   let deletingReviewId: string | null = null
   let deletingRepoId: string | null = null
-  let quickStartCollapsed = false
-  let quickStartDismissed = false
   let renderController: AbortController | null = null
   let pickerListController: AbortController | null = null
   let pickerFetchController: AbortController | null = null
@@ -631,7 +614,7 @@ export function mountUserDashboardPage(
     const copyWrap = el('div')
     copyWrap.append(
       el('h2', 'Loading your isolated dashboard…'),
-      el('p', 'Fetching your personal review history, tracked repositories, and workspace preferences.'),
+      el('p', 'Fetching your connected repositories and recent reviews.'),
     )
     head.append(copyWrap)
     panel.append(head)
@@ -702,202 +685,151 @@ export function mountUserDashboardPage(
           ? payload.summary.repositories_count
           : safeRepos.length,
     }
-    const safePrefs = {
-      severity_threshold: normalizeSeverityThreshold(payload.preferences?.severity_threshold),
-      auto_review_prs:
-        typeof payload.preferences?.auto_review_prs === 'boolean'
-          ? payload.preferences.auto_review_prs
-          : true,
-      email_digest:
-        typeof payload.preferences?.email_digest === 'boolean'
-          ? payload.preferences.email_digest
-          : false,
-    }
+
+    const isFirstRun = safeRepos.length === 0 && safeReviews.length === 0
 
     const root = el('div', undefined, 'vf-ud-root vf-user-dash')
     root.dataset.workspaceSlug = workspaceSlug
+    root.dataset.dashboardState = isFirstRun ? 'first-run' : 'active'
 
-    // 1. Personal Workspace Header
-    const header = el('header', undefined, 'vf-ud-header')
-    const identity = el('div', undefined, 'vf-ud-identity')
-    const titleRow = el('div', undefined, 'vf-ud-title-row')
-    const initials = userInitials({ display_name: rawDisplayName, email: rawEmail })
-    const avatar = el('span', undefined, 'vf-ud-avatar')
-    avatar.setAttribute('aria-hidden', 'true')
-    const safeAvatarUrl = sanitizeAvatarUrl(safeUser?.avatar_url)
-    if (safeAvatarUrl) {
-      const img = document.createElement('img')
-      img.className = 'vf-avatar-img'
-      img.alt = ''
-      img.width = 32
-      img.height = 32
-      img.referrerPolicy = 'no-referrer'
-      img.decoding = 'async'
-      img.setAttribute('alt', '')
-      img.setAttribute('width', '32')
-      img.setAttribute('height', '32')
-      img.setAttribute('referrerpolicy', 'no-referrer')
-      const fallbackToInitials = () => {
-        if (typeof img.remove === 'function') img.remove()
+    const toggleGitHubPicker = (): void => {
+      pickerOpen = !pickerOpen
+      if (pickerOpen) {
+        pickerError = null
+        if (!pickerLoaded && !pickerLoading) {
+          void loadGitHubRepos()
+          return
+        }
+        renderDashboard()
+      } else {
+        pickerLoadEpoch += 1
+        pickerFetchController?.abort()
+        pickerFetchController = null
+        pickerLoading = false
+        renderDashboard()
+      }
+    }
+
+    const buildAvatar = (): HTMLElement => {
+      const initials = userInitials({ display_name: rawDisplayName, email: rawEmail })
+      const avatar = el('span', undefined, 'vf-ud-avatar')
+      avatar.setAttribute('aria-hidden', 'true')
+      const safeAvatarUrl = sanitizeAvatarUrl(safeUser?.avatar_url)
+      if (safeAvatarUrl) {
+        const img = document.createElement('img')
+        img.className = 'vf-avatar-img'
+        img.alt = ''
+        img.width = 32
+        img.height = 32
+        img.referrerPolicy = 'no-referrer'
+        img.decoding = 'async'
+        img.setAttribute('alt', '')
+        img.setAttribute('width', '32')
+        img.setAttribute('height', '32')
+        img.setAttribute('referrerpolicy', 'no-referrer')
+        const fallbackToInitials = () => {
+          if (typeof img.remove === 'function') img.remove()
+          avatar.textContent = initials
+        }
+        img.addEventListener('error', fallbackToInitials, { once: true, signal: rSignal })
+        img.src = safeAvatarUrl
+        img.setAttribute('src', safeAvatarUrl)
+        avatar.append(img)
+        if (img.complete === true && img.naturalWidth === 0) {
+          fallbackToInitials()
+        }
+      } else {
         avatar.textContent = initials
       }
-      img.addEventListener('error', fallbackToInitials, { once: true, signal: rSignal })
-      img.src = safeAvatarUrl
-      img.setAttribute('src', safeAvatarUrl)
-      avatar.append(img)
-      if (img.complete === true && img.naturalWidth === 0) {
-        fallbackToInitials()
+      return avatar
+    }
+
+    const navigateToPath = (path: string): void => {
+      if (options.onNavigate) {
+        options.onNavigate(path)
+        return
       }
-    } else {
-      avatar.textContent = initials
+      if (
+        typeof window !== 'undefined' &&
+        window.location &&
+        typeof window.location.assign === 'function'
+      ) {
+        window.location.assign(path)
+      }
     }
-    const h1 = el('h1', `${displayName}'s Dashboard`)
-    const planPill = el('span', planDisplayLabel(safePlan), `vf-plan-pill is-${safePlan}`)
-    titleRow.append(avatar, h1, planPill)
 
-    const metaRow = el('div', undefined, 'vf-ud-meta-row')
-    const slugBadge = el('span', workspaceSlug, 'vf-ud-slug-badge')
-    metaRow.append(slugBadge)
-    const safeGithubLogin = sanitizeGitHubLogin(safeUser?.github_login)
-    if (safeGithubLogin) {
-      metaRow.append(el('span', `@${safeGithubLogin}`, 'vf-ud-github-badge'))
-    }
-    const emailText = el('span', rawEmail || 'Personal account')
-    const tenantBadge = el('span', undefined, 'vf-auth-isolation-pill')
-    const tenantDot = el('span', undefined, 'vf-auth-isolation-dot')
-    tenantDot.setAttribute('aria-hidden', 'true')
-    tenantBadge.append(
-      tenantDot,
-      document.createTextNode('Isolated tenant · Only you can see this dashboard'),
-    )
-    metaRow.append(emailText, tenantBadge)
-    identity.append(titleRow, metaRow)
-    header.append(identity)
-
-    // 2. Single Hairline-Divided Horizontal KPI Strip
-    const kpis = el('section', undefined, 'vf-ud-kpis')
-    kpis.dataset.kpiStrip = 'true'
-    kpis.setAttribute('aria-label', 'Personal workspace metrics')
-    const kpiDefs = [
-      {
-        label: 'Reviews Run',
-        value: String(safeSummary.total_reviews),
-        hint: `${safeSummary.completed_reviews} completed`,
-        tone: '',
-      },
-      {
-        label: 'Open Findings',
-        value: String(safeSummary.total_findings),
-        hint: `${safeSummary.high_critical_findings} high/critical`,
-        tone: safeSummary.high_critical_findings > 0 ? 'is-amber' : 'is-emerald',
-      },
-      {
-        label: 'Repositories',
-        value: String(safeSummary.repositories_count),
-        hint: 'Tracked in workspace',
-        tone: '',
-      },
-      {
-        label: 'Current Plan',
-        value: planDisplayLabel(safePlan),
-        hint: 'Isolated personal tenant',
-        tone: 'is-emerald',
-      },
-    ] as const
-    for (const item of kpiDefs) {
-      const card = el('article', undefined, 'vf-ud-kpi')
-      card.append(
-        el('span', item.label, 'vf-ud-kpi-label'),
-        el('strong', item.value, `vf-ud-kpi-value${item.tone ? ` ${item.tone}` : ''}`),
-        el('span', item.hint, 'vf-ud-kpi-hint'),
+    const buildLauncherForm = (): HTMLFormElement => {
+      const launcherForm = el('form', undefined, 'vf-ud-launcher-form') as HTMLFormElement
+      launcherForm.noValidate = true
+      const launcherInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
+      launcherInput.id = 'vf-ud-launcher-pr'
+      launcherInput.dataset.focusKey = 'launcher-pr-input'
+      launcherInput.type = 'url'
+      launcherInput.name = 'pr_url'
+      launcherInput.value = launcherDraft
+      launcherInput.placeholder = 'Paste GitHub PR URL (https://github.com/owner/repo/pull/123)'
+      launcherInput.setAttribute('aria-label', 'GitHub pull request URL')
+      launcherInput.addEventListener(
+        'input',
+        () => {
+          launcherDraft = launcherInput.value
+        },
+        { signal: rSignal },
       )
-      kpis.append(card)
-    }
-
-    // 3. Clean Inline Quick PR Review Action Bar
-    const launcherPanel = el('section', undefined, 'vf-ud-launcher-bar')
-    launcherPanel.dataset.focusSection = 'launcher'
-    launcherPanel.setAttribute('aria-label', 'Quick PR review launcher')
-    const launcherCopy = el('div', undefined, 'vf-ud-launcher-copy')
-    launcherCopy.append(
-      el('h2', 'Run a PR Review'),
-      el('p', 'Paste a public GitHub pull request URL — results sync straight into your workspace.'),
-    )
-
-    const launcherForm = el('form', undefined, 'vf-ud-launcher-form') as HTMLFormElement
-    launcherForm.noValidate = true
-    const launcherInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
-    launcherInput.id = 'vf-ud-launcher-pr'
-    launcherInput.dataset.focusKey = 'launcher-pr-input'
-    launcherInput.type = 'url'
-    launcherInput.name = 'pr_url'
-    launcherInput.value = launcherDraft
-    launcherInput.placeholder = 'Paste GitHub PR URL (https://github.com/owner/repo/pull/123)'
-    launcherInput.setAttribute('aria-label', 'GitHub pull request URL')
-    launcherInput.addEventListener(
-      'input',
-      () => {
-        launcherDraft = launcherInput.value
-      },
-      { signal: rSignal },
-    )
-    const launcherBtn = el(
-      'button',
-      'Run Review',
-      'vf-ud-btn vf-ud-btn-primary',
-    ) as HTMLButtonElement
-    launcherBtn.type = 'submit'
-    launcherBtn.dataset.focusKey = 'launcher-submit'
-    launcherForm.append(launcherInput, launcherBtn)
-    launcherForm.addEventListener(
-      'submit',
-      (event) => {
-        event.preventDefault()
-        const rawUrl = launcherInput.value.trim()
-        launcherDraft = rawUrl
-        if (!rawUrl) {
-          launcherFeedback = null
-          options.onNavigate?.('/review')
-          return
-        }
-        if (!isValidGitHubPrUrl(rawUrl)) {
-          launcherFeedback = {
-            tone: 'error',
-            message:
-              'Enter a valid public GitHub pull request URL (e.g. https://github.com/owner/repo/pull/123).',
+      const launcherBtn = el(
+        'button',
+        'Review PR →',
+        'vf-ud-btn vf-ud-btn-primary',
+      ) as HTMLButtonElement
+      launcherBtn.type = 'submit'
+      launcherBtn.dataset.focusKey = 'launcher-submit'
+      launcherForm.append(launcherInput, launcherBtn)
+      launcherForm.addEventListener(
+        'submit',
+        (event) => {
+          event.preventDefault()
+          const rawUrl = launcherInput.value.trim()
+          launcherDraft = rawUrl
+          if (!rawUrl) {
+            launcherFeedback = null
+            navigateToPath('/review')
+            return
           }
-          renderDashboard()
-          return
-        }
-        launcherFeedback = null
-        launcherDraft = ''
-        options.onNavigate?.(`/review?pr=${encodeURIComponent(rawUrl)}`)
-      },
-      { signal: rSignal },
-    )
-    const launcherRow = el('div', undefined, 'vf-ud-launcher-row')
-    launcherRow.append(launcherCopy, launcherForm)
-    launcherPanel.append(launcherRow)
-    if (launcherFeedback) {
-      const fb = el('div', launcherFeedback.message, 'vf-ud-feedback is-error')
-      fb.setAttribute('role', 'alert')
-      launcherPanel.append(fb)
+          if (!isValidGitHubPrUrl(rawUrl)) {
+            launcherFeedback = {
+              tone: 'error',
+              message:
+                'Enter a valid public GitHub pull request URL (e.g. https://github.com/owner/repo/pull/123).',
+            }
+            renderDashboard()
+            return
+          }
+          launcherFeedback = null
+          launcherDraft = ''
+          navigateToPath(`/review?pr=${encodeURIComponent(rawUrl)}`)
+        },
+        { signal: rSignal },
+      )
+      return launcherForm
     }
 
-    // 3-5. Full-width single-column sections stack: Repositories -> Review History -> Preferences
-    const sections = el('div', undefined, 'vf-ud-sections')
-    sections.dataset.layout = 'single-column'
+    const safeGithubLogin = sanitizeGitHubLogin(safeUser?.github_login)
 
-    // 3. My Repositories Panel
+    // Connected Repositories Panel (shared across First-Run & Active states)
     const reposPanel = el('section', undefined, 'vf-ud-panel')
     reposPanel.dataset.section = 'repos'
     reposPanel.dataset.focusSection = 'repos'
-    reposPanel.setAttribute('aria-label', 'My repositories')
+    reposPanel.setAttribute('aria-label', 'Connected repositories')
     const reposHead = el('div', undefined, 'vf-ud-panel-head')
     const reposHeadText = el('div')
     reposHeadText.append(
-      el('h2', 'My Repositories'),
-      el('p', 'Track GitHub repositories in owner/repo format for your personal workspace.'),
+      el('h2', 'Connected Repositories'),
+      el(
+        'p',
+        isFirstRun
+          ? 'Import a repository from GitHub in 1 click or add an owner/repo manually.'
+          : 'Track GitHub repositories in owner/repo format for your personal workspace.',
+      ),
     )
     const importToggleBtn = el(
       'button',
@@ -909,27 +841,7 @@ export function mountUserDashboardPage(
     importToggleBtn.dataset.githubPickerToggle = 'true'
     importToggleBtn.setAttribute('aria-expanded', pickerOpen ? 'true' : 'false')
     importToggleBtn.setAttribute('aria-controls', 'vf-ud-github-picker')
-    importToggleBtn.addEventListener(
-      'click',
-      () => {
-        pickerOpen = !pickerOpen
-        if (pickerOpen) {
-          pickerError = null
-          if (!pickerLoaded && !pickerLoading) {
-            void loadGitHubRepos()
-            return
-          }
-          renderDashboard()
-        } else {
-          pickerLoadEpoch += 1
-          pickerFetchController?.abort()
-          pickerFetchController = null
-          pickerLoading = false
-          renderDashboard()
-        }
-      },
-      { signal: rSignal },
-    )
+    importToggleBtn.addEventListener('click', toggleGitHubPicker, { signal: rSignal })
     reposHead.append(reposHeadText, importToggleBtn)
 
     const repoForm = el('form', undefined, 'vf-ud-repo-form') as HTMLFormElement
@@ -1033,500 +945,238 @@ export function mountUserDashboardPage(
       { signal: rSignal },
     )
 
-    reposPanel.append(reposHead, repoForm)
+    reposPanel.append(reposHead, buildGitHubPickerSection(safeRepos, rSignal), repoForm)
     if (repoFeedback) {
       const fb = el('div', repoFeedback.message, `vf-ud-feedback is-${repoFeedback.tone}`)
       fb.setAttribute('role', repoFeedback.tone === 'error' ? 'alert' : 'status')
       reposPanel.append(fb)
     }
 
-    reposPanel.append(buildGitHubPickerSection(safeRepos, rSignal))
-
-    if (safeRepos.length === 0) {
-      reposPanel.append(
-        el(
-          'div',
-          'No repositories tracked yet. Add an owner/repo above to track it in your personal dashboard.',
-          'vf-ud-empty',
-        ),
-      )
-    } else {
+    if (safeRepos.length > 0) {
       const repoList = el('div', undefined, 'vf-ud-list')
       for (const repo of safeRepos) {
         repoList.append(buildRepoRow(repo, rSignal))
       }
       reposPanel.append(repoList)
-    }
-
-    // 4. My Review History Panel
-    const reviewsPanel = el('section', undefined, 'vf-ud-panel')
-    reviewsPanel.dataset.section = 'reviews'
-    reviewsPanel.dataset.focusSection = 'reviews'
-    reviewsPanel.setAttribute('aria-label', 'My review history')
-    const reviewsHead = el('div', undefined, 'vf-ud-panel-head')
-    const reviewsHeadText = el('div')
-    reviewsHeadText.append(
-      el('h2', 'My Review History'),
-      el('p', 'Reviews run while signed in are stored privately inside your tenant.'),
-    )
-    reviewsHead.append(reviewsHeadText)
-    reviewsPanel.append(reviewsHead)
-
-    if (reviewFeedback) {
-      const fb = el('div', reviewFeedback.message, `vf-ud-feedback is-${reviewFeedback.tone}`)
-      fb.setAttribute('role', reviewFeedback.tone === 'error' ? 'alert' : 'status')
-      reviewsPanel.append(fb)
-    }
-
-    if (safeReviews.length === 0) {
-      reviewsPanel.append(
+    } else if (!isFirstRun) {
+      reposPanel.append(
         el(
           'div',
-          'No personal reviews yet. Launch a public PR review above and it will appear here automatically.',
+          'No repositories connected yet. Import from GitHub or add an owner/repo above.',
           'vf-ud-empty',
         ),
       )
-    } else {
-      const reviewList = el('div', undefined, 'vf-ud-list')
-      for (const review of safeReviews) {
-        reviewList.append(buildReviewRow(review, rSignal))
-      }
-      reviewsPanel.append(reviewList)
     }
 
-    // 5. Workspace Preferences Panel (2-column label-on-left / control-on-right matching /settings)
-    const prefsPanel = el('section', undefined, 'vf-ud-panel')
-    prefsPanel.dataset.section = 'prefs'
-    prefsPanel.dataset.focusSection = 'prefs'
-    prefsPanel.setAttribute('aria-label', 'Workspace preferences')
-    const prefsHead = el('div', undefined, 'vf-ud-panel-head')
-    const prefsHeadText = el('div')
-    prefsHeadText.append(
-      el('h2', 'Workspace Preferences'),
-      el('p', 'Customize your display profile, plan tier, and alert thresholds.'),
-    )
-    prefsHead.append(prefsHeadText)
-
-    const effectiveDisplayName = prefsDirty && prefsDraft ? prefsDraft.displayName : rawDisplayName
-    const effectivePlan = prefsDirty && prefsDraft ? prefsDraft.plan : safePlan
-    const effectiveSeverity =
-      prefsDirty && prefsDraft ? prefsDraft.severityThreshold : safePrefs.severity_threshold
-    const effectiveAutoReview =
-      prefsDirty && prefsDraft ? prefsDraft.autoReviewPrs : safePrefs.auto_review_prs
-    const effectiveEmailDigest =
-      prefsDirty && prefsDraft ? prefsDraft.emailDigest : safePrefs.email_digest
-
-    const prefsForm = el('form', undefined, 'vf-ud-prefs-form') as HTMLFormElement
-
-    const nameRow = el('div', undefined, 'vf-ud-pref-row')
-    const nameLabelWrap = el('div', undefined, 'vf-ud-pref-label')
-    const nameLabel = el('label', 'Display name', 'vf-ud-pref-title') as HTMLLabelElement
-    nameLabel.htmlFor = 'vf-ud-display-name'
-    nameLabelWrap.append(
-      nameLabel,
-      el('span', 'Shown on your personal dashboard header and activity.', 'vf-ud-pref-desc'),
-    )
-    const nameControl = el('div', undefined, 'vf-ud-pref-control')
-    const nameInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
-    nameInput.id = 'vf-ud-display-name'
-    nameInput.dataset.focusKey = 'prefs-display-name'
-    nameInput.name = 'display_name'
-    nameInput.type = 'text'
-    nameInput.value = effectiveDisplayName
-    nameControl.append(nameInput)
-    nameRow.append(nameLabelWrap, nameControl)
-
-    const planRow = el('div', undefined, 'vf-ud-pref-row')
-    const planLabelWrap = el('div', undefined, 'vf-ud-pref-label')
-    const planLabel = el('label', 'Plan tier', 'vf-ud-pref-title') as HTMLLabelElement
-    planLabel.htmlFor = 'vf-ud-plan'
-    planLabelWrap.append(
-      planLabel,
-      el('span', 'Controls personal workspace quotas and collaboration limits.', 'vf-ud-pref-desc'),
-    )
-    const planControl = el('div', undefined, 'vf-ud-pref-control')
-    const planSelect = el('select', undefined, 'vf-ud-select') as HTMLSelectElement
-    planSelect.id = 'vf-ud-plan'
-    planSelect.dataset.focusKey = 'prefs-plan'
-    planSelect.name = 'plan'
-    for (const [val, label] of [
-      ['free', 'Free ($0)'],
-      ['pro', 'Pro ($15/seat/mo)'],
-      ['team', 'Team ($49/team/mo)'],
-    ] as const) {
-      const opt = el('option', label) as HTMLOptionElement
-      opt.value = val
-      if (effectivePlan === val) opt.selected = true
-      planSelect.append(opt)
-    }
-    planSelect.value = effectivePlan
-    planControl.append(planSelect)
-    planRow.append(planLabelWrap, planControl)
-
-    const sevRow = el('div', undefined, 'vf-ud-pref-row')
-    const sevLabelWrap = el('div', undefined, 'vf-ud-pref-label')
-    const sevLabel = el('label', 'Severity threshold', 'vf-ud-pref-title') as HTMLLabelElement
-    sevLabel.htmlFor = 'vf-ud-severity'
-    sevLabelWrap.append(
-      sevLabel,
-      el('span', 'Minimum finding severity highlighted in review summaries.', 'vf-ud-pref-desc'),
-    )
-    const sevControl = el('div', undefined, 'vf-ud-pref-control')
-    const sevSelect = el('select', undefined, 'vf-ud-select') as HTMLSelectElement
-    sevSelect.id = 'vf-ud-severity'
-    sevSelect.dataset.focusKey = 'prefs-severity'
-    sevSelect.name = 'severity_threshold'
-    for (const [val, label] of [
-      ['low', 'Low & above'],
-      ['medium', 'Medium & above'],
-      ['high', 'High & Critical'],
-      ['critical', 'Critical only'],
-    ] as const) {
-      const opt = el('option', label) as HTMLOptionElement
-      opt.value = val
-      if (effectiveSeverity === val) opt.selected = true
-      sevSelect.append(opt)
-    }
-    sevSelect.value = effectiveSeverity
-    sevControl.append(sevSelect)
-    sevRow.append(sevLabelWrap, sevControl)
-
-    const autoRow = el('label', undefined, 'vf-ud-pref-row vf-ud-toggle-row') as HTMLLabelElement
-    const autoLabelWrap = el('span', undefined, 'vf-ud-pref-label')
-    autoLabelWrap.append(
-      el('span', 'Auto-review incoming pull requests', 'vf-ud-pref-title'),
-      el('span', 'Trigger verified reviews automatically when pull requests open.', 'vf-ud-pref-desc'),
-    )
-    const autoControl = el('span', undefined, 'vf-ud-pref-control')
-    const autoState = el('span', effectiveAutoReview ? 'Enabled' : 'Disabled', 'vf-ud-toggle-state')
-    const autoCheck = el('input') as HTMLInputElement
-    autoCheck.id = 'vf-ud-auto-review'
-    autoCheck.type = 'checkbox'
-    autoCheck.name = 'auto_review_prs'
-    autoCheck.dataset.focusKey = 'prefs-auto-review'
-    autoCheck.checked = effectiveAutoReview
-    autoControl.append(autoState, autoCheck)
-    autoRow.append(autoLabelWrap, autoControl)
-
-    const digestRow = el('label', undefined, 'vf-ud-pref-row vf-ud-toggle-row') as HTMLLabelElement
-    const digestLabelWrap = el('span', undefined, 'vf-ud-pref-label')
-    digestLabelWrap.append(
-      el('span', 'Weekly findings email digest', 'vf-ud-pref-title'),
-      el('span', 'Receive a weekly summary of verified findings across tracked repos.', 'vf-ud-pref-desc'),
-    )
-    const digestControl = el('span', undefined, 'vf-ud-pref-control')
-    const digestState = el('span', effectiveEmailDigest ? 'Enabled' : 'Disabled', 'vf-ud-toggle-state')
-    const digestCheck = el('input') as HTMLInputElement
-    digestCheck.id = 'vf-ud-email-digest'
-    digestCheck.type = 'checkbox'
-    digestCheck.name = 'email_digest'
-    digestCheck.dataset.focusKey = 'prefs-email-digest'
-    digestCheck.checked = effectiveEmailDigest
-    digestControl.append(digestState, digestCheck)
-    digestRow.append(digestLabelWrap, digestControl)
-
-    const syncPrefsDraft = (): void => {
-      prefsDirty = true
-      prefsDraftRevision += 1
-      autoState.textContent = autoCheck.checked ? 'Enabled' : 'Disabled'
-      digestState.textContent = digestCheck.checked ? 'Enabled' : 'Disabled'
-      prefsDraft = {
-        displayName: nameInput.value,
-        plan: normalizePlan(planSelect.value),
-        severityThreshold: normalizeSeverityThreshold(sevSelect.value),
-        autoReviewPrs: autoCheck.checked,
-        emailDigest: digestCheck.checked,
-      }
-    }
-    nameInput.addEventListener('input', syncPrefsDraft, { signal: rSignal })
-    planSelect.addEventListener('change', syncPrefsDraft, { signal: rSignal })
-    sevSelect.addEventListener('change', syncPrefsDraft, { signal: rSignal })
-    autoCheck.addEventListener('change', syncPrefsDraft, { signal: rSignal })
-    digestCheck.addEventListener('change', syncPrefsDraft, { signal: rSignal })
-
-    const savePrefsBtn = el(
-      'button',
-      busyPrefs ? 'Saving preferences…' : 'Save Preferences',
-      'vf-ud-btn vf-ud-btn-primary',
-    ) as HTMLButtonElement
-    savePrefsBtn.type = 'submit'
-    savePrefsBtn.dataset.focusKey = 'prefs-save-btn'
-    savePrefsBtn.disabled = busyPrefs
-
-    const prefsActions = el('div', undefined, 'vf-ud-prefs-actions')
-    prefsActions.append(savePrefsBtn)
-
-    prefsForm.append(nameRow, planRow, sevRow, autoRow, digestRow, prefsActions)
-    prefsForm.addEventListener(
-      'submit',
-      (event) => {
-        event.preventDefault()
-        if (busyPrefs) return
-        syncPrefsDraft()
-        const submitRevision = prefsDraftRevision
-        const nextName = nameInput.value.trim()
-        const nextPlan: AuthPlan = normalizePlan(planSelect.value)
-        const nextSeverity: SeverityThreshold = normalizeSeverityThreshold(sevSelect.value)
-        busyPrefs = true
-        prefsFeedback = null
-        renderDashboard()
-
-        void updateUserPreferences(
-          {
-            ...(nextName ? { display_name: nextName } : {}),
-            plan: nextPlan,
-            preferences: {
-              severity_threshold: nextSeverity,
-              auto_review_prs: autoCheck.checked,
-              email_digest: digestCheck.checked,
-            },
-          },
-          { fetchImpl: options.fetchImpl, signal },
-        )
-          .then((updated) => {
-            if (signal.aborted) return
-            busyPrefs = false
-            if (prefsDraftRevision === submitRevision) {
-              prefsDirty = false
-              prefsDraft = null
-            }
-            if (data) {
-              data = {
-                ...data,
-                user: updated.user,
-                preferences: updated.preferences,
-              }
-            }
-            prefsFeedback = { tone: 'ok', message: 'Preferences saved to your isolated workspace.' }
-            options.onUserUpdated?.()
-            renderDashboard()
-          })
-          .catch((error: unknown) => {
-            if (signal.aborted) return
-            busyPrefs = false
-            prefsFeedback = {
-              tone: 'error',
-              message: error instanceof AuthApiError ? error.message : 'Could not save preferences.',
-            }
-            renderDashboard()
-          })
+    // Subtle bottom footer link to Settings
+    const footer = el('footer', undefined, 'vf-ud-footer')
+    footer.dataset.section = 'settings-footer'
+    const settingsLink = el(
+      'a',
+      'Configure review rules, notifications & preferences in Settings →',
+      'vf-ud-footer-link',
+    ) as HTMLAnchorElement
+    settingsLink.href = '/settings'
+    settingsLink.dataset.focusKey = 'dashboard-settings-link'
+    settingsLink.dataset.action = 'open-settings'
+    settingsLink.addEventListener(
+      'click',
+      (evt) => {
+        const mouseEvt = evt as MouseEvent
+        if (
+          mouseEvt.metaKey ||
+          mouseEvt.ctrlKey ||
+          mouseEvt.shiftKey ||
+          mouseEvt.altKey ||
+          (typeof mouseEvt.button === 'number' && mouseEvt.button !== 0)
+        ) {
+          return
+        }
+        if (!options.onNavigate) return
+        evt.preventDefault()
+        options.onNavigate('/settings')
       },
       { signal: rSignal },
     )
+    footer.append(settingsLink)
 
-    prefsPanel.append(prefsHead, prefsForm)
-    if (prefsFeedback) {
-      const fb = el('div', prefsFeedback.message, `vf-ud-feedback is-${prefsFeedback.tone}`)
-      fb.setAttribute('role', prefsFeedback.tone === 'error' ? 'alert' : 'status')
-      prefsPanel.append(fb)
-    }
+    const sections = el('div', undefined, 'vf-ud-sections')
+    sections.dataset.layout = 'single-column'
 
-    sections.append(reposPanel, reviewsPanel, prefsPanel)
+    if (isFirstRun) {
+      // First-Run Focused Welcome Hero (zero 0/0/0 KPI noise, zero duplicate checklists)
+      const welcomeHero = el('header', undefined, 'vf-ud-welcome-hero')
+      welcomeHero.dataset.section = 'welcome-hero'
+      welcomeHero.dataset.focusSection = 'launcher'
 
-    // Optional Collapsible / Dismissible 3-Step Onboarding Strip (shown when 0 reviews OR 0 repositories)
-    const hasRepos = safeRepos.length > 0
-    const hasReviews = safeReviews.length > 0
-    const showQuickStart = (!hasRepos || !hasReviews) && !quickStartDismissed
+      const welcomeIdentity = el('div', undefined, 'vf-ud-welcome-identity')
+      const welcomeTitleRow = el('div', undefined, 'vf-ud-title-row')
+      const planPill = el('span', planDisplayLabel(safePlan), `vf-plan-pill is-${safePlan}`)
+      welcomeTitleRow.append(buildAvatar(), el('h1', `Welcome, ${displayName}`), planPill)
 
-    const children: HTMLElement[] = [header, kpis, launcherPanel]
-    if (showQuickStart) {
-      const quickStart = el(
-        'section',
-        undefined,
-        quickStartCollapsed ? 'vf-ud-quickstart is-collapsed' : 'vf-ud-quickstart',
+      const welcomeMeta = el('div', undefined, 'vf-ud-meta-row')
+      welcomeMeta.append(el('span', workspaceSlug, 'vf-ud-slug-badge'))
+      if (safeGithubLogin) {
+        welcomeMeta.append(el('span', `@${safeGithubLogin}`, 'vf-ud-github-badge'))
+      }
+      welcomeIdentity.append(
+        welcomeTitleRow,
+        el(
+          'p',
+          'Connect a GitHub repository or paste a pull request URL to run your first citation-verified review.',
+          'vf-ud-welcome-subtitle',
+        ),
+        welcomeMeta,
       )
-      quickStart.dataset.section = 'quick-start'
-      quickStart.dataset.focusSection = 'quick-start'
-      quickStart.setAttribute('aria-label', 'Quick Start · 3 Steps')
 
-      const qsHead = el('div', undefined, 'vf-ud-quickstart-head')
-      const qsTitleGroup = el('div', undefined, 'vf-ud-quickstart-title-wrap')
-      const completedCore = (hasRepos ? 1 : 0) + (hasReviews ? 1 : 0)
-      const progressBadge = el(
-        'span',
-        `${completedCore}/2 core steps complete`,
-        'vf-ud-quickstart-progress',
-      )
-      qsTitleGroup.append(el('h2', 'Quick Start · 3 Steps'), progressBadge)
-
-      const qsControls = el('div', undefined, 'vf-ud-quickstart-controls')
-      const toggleQsBtn = el(
+      const welcomeActions = el('div', undefined, 'vf-ud-welcome-actions')
+      const heroImportBtn = el(
         'button',
-        quickStartCollapsed ? 'Show steps' : 'Hide steps',
-        'vf-ud-quickstart-ctrl',
+        pickerOpen ? 'Hide GitHub Picker' : 'Import from GitHub',
+        pickerOpen ? 'vf-ud-btn is-active' : 'vf-ud-btn vf-ud-btn-github',
       ) as HTMLButtonElement
-      toggleQsBtn.type = 'button'
-      toggleQsBtn.dataset.action = 'toggle-quickstart'
-      toggleQsBtn.dataset.focusKey = 'qs-toggle'
-      toggleQsBtn.setAttribute('aria-expanded', quickStartCollapsed ? 'false' : 'true')
-      toggleQsBtn.addEventListener(
-        'click',
-        () => {
-          quickStartCollapsed = !quickStartCollapsed
-          renderDashboard()
-        },
-        { signal: rSignal },
-      )
-      const dismissQsBtn = el('button', 'Dismiss', 'vf-ud-quickstart-ctrl') as HTMLButtonElement
-      dismissQsBtn.type = 'button'
-      dismissQsBtn.dataset.action = 'dismiss-quickstart'
-      dismissQsBtn.dataset.focusKey = 'qs-dismiss'
-      dismissQsBtn.setAttribute('aria-label', 'Dismiss quick start checklist')
-      dismissQsBtn.addEventListener(
-        'click',
-        () => {
-          quickStartDismissed = true
-          renderDashboard()
-        },
-        { signal: rSignal },
-      )
-      qsControls.append(toggleQsBtn, dismissQsBtn)
-      qsHead.append(qsTitleGroup, qsControls)
+      heroImportBtn.type = 'button'
+      heroImportBtn.dataset.focusKey = 'welcome-github-picker-toggle'
+      heroImportBtn.dataset.welcomeGithubPicker = 'true'
+      heroImportBtn.setAttribute('aria-expanded', pickerOpen ? 'true' : 'false')
+      heroImportBtn.setAttribute('aria-controls', 'vf-ud-github-picker')
+      heroImportBtn.addEventListener('click', toggleGitHubPicker, { signal: rSignal })
 
-      const stepList = el('ol', undefined, 'vf-ud-quickstart-list')
-      stepList.hidden = quickStartCollapsed
+      welcomeActions.append(buildLauncherForm(), heroImportBtn)
+      welcomeHero.append(welcomeIdentity, welcomeActions)
 
-      // Step 1: Track a repository
-      const step1 = el(
-        'li',
-        undefined,
-        hasRepos ? 'vf-ud-quickstart-step is-done' : 'vf-ud-quickstart-step',
-      )
-      step1.dataset.step = 'track-repo'
-      step1.dataset.done = hasRepos ? 'true' : 'false'
-      const step1Check = el('span', hasRepos ? '✓' : '1', 'vf-ud-quickstart-check')
-      step1Check.setAttribute('aria-hidden', 'true')
-      const step1Body = el('div', undefined, 'vf-ud-quickstart-body')
-      step1Body.append(
-        el('strong', 'Track a repository'),
-        el(
-          'span',
-          hasRepos
-            ? 'Repository connected to your workspace.'
-            : 'Add an owner/repo below to scope findings and rules.',
-          'vf-ud-quickstart-desc',
-        ),
-      )
-      const step1Link = el(
-        'a',
-        hasRepos ? 'Manage repos →' : 'Add repository →',
-        'vf-ud-quickstart-link',
-      ) as HTMLAnchorElement
-      step1Link.href = '#repo-form'
-      step1Link.dataset.focusKey = 'qs-track-repo'
-      step1Link.addEventListener(
-        'click',
-        (evt) => {
-          const mouseEvt = evt as MouseEvent
-          if (mouseEvt.metaKey || mouseEvt.ctrlKey || mouseEvt.shiftKey || mouseEvt.altKey) return
-          evt.preventDefault()
-          if (typeof repoForm.scrollIntoView === 'function') {
-            repoForm.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          }
-          repoInput.focus()
-        },
-        { signal: rSignal },
-      )
-      step1Body.append(step1Link)
-      step1.append(step1Check, step1Body)
+      if (launcherFeedback) {
+        const fb = el('div', launcherFeedback.message, 'vf-ud-feedback is-error')
+        fb.setAttribute('role', 'alert')
+        welcomeHero.append(fb)
+      }
 
-      // Step 2: Run your first verified PR review
-      const step2 = el(
-        'li',
-        undefined,
-        hasReviews ? 'vf-ud-quickstart-step is-done' : 'vf-ud-quickstart-step',
-      )
-      step2.dataset.step = 'first-review'
-      step2.dataset.done = hasReviews ? 'true' : 'false'
-      const step2Check = el('span', hasReviews ? '✓' : '2', 'vf-ud-quickstart-check')
-      step2Check.setAttribute('aria-hidden', 'true')
-      const step2Body = el('div', undefined, 'vf-ud-quickstart-body')
-      step2Body.append(
-        el('strong', 'Run your first verified PR review'),
-        el(
-          'span',
-          hasReviews
-            ? 'First verified PR review recorded in your workspace.'
-            : 'Submit any public GitHub PR for citation-verified findings.',
-          'vf-ud-quickstart-desc',
-        ),
-      )
-      const step2Link = el(
-        'a',
-        hasReviews ? 'View PR Review →' : 'Open PR Review →',
-        'vf-ud-quickstart-link',
-      ) as HTMLAnchorElement
-      step2Link.href = '/review'
-      step2Link.dataset.focusKey = 'qs-run-review'
-      step2Link.addEventListener(
-        'click',
-        (evt) => {
-          const mouseEvt = evt as MouseEvent
-          if (mouseEvt.metaKey || mouseEvt.ctrlKey || mouseEvt.shiftKey || mouseEvt.altKey) return
-          if (!options.onNavigate) return
-          evt.preventDefault()
-          options.onNavigate('/review')
-        },
-        { signal: rSignal },
-      )
-      step2Body.append(step2Link)
-      step2.append(step2Check, step2Body)
+      sections.append(reposPanel)
+      root.append(welcomeHero, sections, footer)
+    } else {
+      // Active Workspace State: Header -> KPI Strip -> Run PR Review -> Connected Repos -> Recent Reviews -> Footer
+      const header = el('header', undefined, 'vf-ud-header')
+      const identity = el('div', undefined, 'vf-ud-identity')
+      const titleRow = el('div', undefined, 'vf-ud-title-row')
+      const h1 = el('h1', `${displayName}'s Dashboard`)
+      const planPill = el('span', planDisplayLabel(safePlan), `vf-plan-pill is-${safePlan}`)
+      titleRow.append(buildAvatar(), h1, planPill)
 
-      // Step 3: Configure review rules or API key
-      const step3 = el('li', undefined, 'vf-ud-quickstart-step')
-      step3.dataset.step = 'configure-rules'
-      step3.dataset.done = 'false'
-      const step3Check = el('span', '3', 'vf-ud-quickstart-check')
-      step3Check.setAttribute('aria-hidden', 'true')
-      const step3Body = el('div', undefined, 'vf-ud-quickstart-body')
-      step3Body.append(
-        el('strong', 'Configure review rules or API key'),
-        el(
-          'span',
-          'Customize path allowlists, YAML policies, or create a scoped CLI/CI API key.',
-          'vf-ud-quickstart-desc',
-        ),
+      const metaRow = el('div', undefined, 'vf-ud-meta-row')
+      metaRow.append(el('span', workspaceSlug, 'vf-ud-slug-badge'))
+      if (safeGithubLogin) {
+        metaRow.append(el('span', `@${safeGithubLogin}`, 'vf-ud-github-badge'))
+      }
+      const emailText = el('span', rawEmail || 'Personal account')
+      const tenantBadge = el('span', undefined, 'vf-auth-isolation-pill')
+      const tenantDot = el('span', undefined, 'vf-auth-isolation-dot')
+      tenantDot.setAttribute('aria-hidden', 'true')
+      tenantBadge.append(
+        tenantDot,
+        document.createTextNode('Isolated tenant · Only you can see this dashboard'),
       )
-      const step3Links = el('div', undefined, 'vf-ud-quickstart-links')
-      const scopesLink = el('a', 'Review Rules →', 'vf-ud-quickstart-link') as HTMLAnchorElement
-      scopesLink.href = '/scopes'
-      scopesLink.dataset.focusKey = 'qs-scopes'
-      scopesLink.addEventListener(
-        'click',
-        (evt) => {
-          const mouseEvt = evt as MouseEvent
-          if (mouseEvt.metaKey || mouseEvt.ctrlKey || mouseEvt.shiftKey || mouseEvt.altKey) return
-          if (!options.onNavigate) return
-          evt.preventDefault()
-          options.onNavigate('/scopes')
-        },
-        { signal: rSignal },
-      )
-      const billingLink = el('a', 'API Keys & Plan →', 'vf-ud-quickstart-link') as HTMLAnchorElement
-      billingLink.href = '/settings/billing'
-      billingLink.dataset.focusKey = 'qs-billing'
-      billingLink.addEventListener(
-        'click',
-        (evt) => {
-          const mouseEvt = evt as MouseEvent
-          if (mouseEvt.metaKey || mouseEvt.ctrlKey || mouseEvt.shiftKey || mouseEvt.altKey) return
-          if (!options.onNavigate) return
-          evt.preventDefault()
-          options.onNavigate('/settings/billing')
-        },
-        { signal: rSignal },
-      )
-      step3Links.append(scopesLink, billingLink)
-      step3Body.append(step3Links)
-      step3.append(step3Check, step3Body)
+      metaRow.append(emailText, tenantBadge)
+      identity.append(titleRow, metaRow)
+      header.append(identity)
 
-      stepList.append(step1, step2, step3)
-      quickStart.append(qsHead, stepList)
-      children.push(quickStart)
+      // 4-Column Horizontal Hairline KPI Strip
+      const kpis = el('section', undefined, 'vf-ud-kpis')
+      kpis.dataset.kpiStrip = 'true'
+      kpis.setAttribute('aria-label', 'Personal workspace metrics')
+      const kpiDefs = [
+        {
+          label: 'Reviews Run',
+          value: String(safeSummary.total_reviews),
+          hint: `${safeSummary.completed_reviews} completed`,
+          tone: '',
+        },
+        {
+          label: 'Open Findings',
+          value: String(safeSummary.total_findings),
+          hint: `${safeSummary.high_critical_findings} high/critical`,
+          tone: safeSummary.high_critical_findings > 0 ? 'is-amber' : 'is-emerald',
+        },
+        {
+          label: 'Repositories',
+          value: String(safeSummary.repositories_count),
+          hint: 'Connected in workspace',
+          tone: '',
+        },
+        {
+          label: 'Current Plan',
+          value: planDisplayLabel(safePlan),
+          hint: 'Isolated personal tenant',
+          tone: 'is-emerald',
+        },
+      ] as const
+      for (const item of kpiDefs) {
+        const card = el('article', undefined, 'vf-ud-kpi')
+        card.append(
+          el('span', item.label, 'vf-ud-kpi-label'),
+          el('strong', item.value, `vf-ud-kpi-value${item.tone ? ` ${item.tone}` : ''}`),
+          el('span', item.hint, 'vf-ud-kpi-hint'),
+        )
+        kpis.append(card)
+      }
+
+      // Compact Inline Run PR Review Bar
+      const launcherPanel = el('section', undefined, 'vf-ud-launcher-bar')
+      launcherPanel.dataset.focusSection = 'launcher'
+      launcherPanel.setAttribute('aria-label', 'Run PR review')
+      const launcherCopy = el('div', undefined, 'vf-ud-launcher-copy')
+      launcherCopy.append(
+        el('h2', 'Run PR Review'),
+        el('p', 'Paste a GitHub pull request URL — results sync straight into your workspace.'),
+      )
+      const launcherRow = el('div', undefined, 'vf-ud-launcher-row')
+      launcherRow.append(launcherCopy, buildLauncherForm())
+      launcherPanel.append(launcherRow)
+      if (launcherFeedback) {
+        const fb = el('div', launcherFeedback.message, 'vf-ud-feedback is-error')
+        fb.setAttribute('role', 'alert')
+        launcherPanel.append(fb)
+      }
+
+      // Recent Reviews Panel
+      const reviewsPanel = el('section', undefined, 'vf-ud-panel')
+      reviewsPanel.dataset.section = 'reviews'
+      reviewsPanel.dataset.focusSection = 'reviews'
+      reviewsPanel.setAttribute('aria-label', 'Recent reviews')
+      const reviewsHead = el('div', undefined, 'vf-ud-panel-head')
+      const reviewsHeadText = el('div')
+      reviewsHeadText.append(
+        el('h2', 'Recent Reviews'),
+        el('p', 'Reviews run while signed in are stored privately inside your tenant.'),
+      )
+      reviewsHead.append(reviewsHeadText)
+      reviewsPanel.append(reviewsHead)
+
+      if (reviewFeedback) {
+        const fb = el('div', reviewFeedback.message, `vf-ud-feedback is-${reviewFeedback.tone}`)
+        fb.setAttribute('role', reviewFeedback.tone === 'error' ? 'alert' : 'status')
+        reviewsPanel.append(fb)
+      }
+
+      if (safeReviews.length === 0) {
+        reviewsPanel.append(
+          el(
+            'div',
+            'No personal reviews yet. Paste a GitHub PR URL above and it will appear here automatically.',
+            'vf-ud-empty',
+          ),
+        )
+      } else {
+        const reviewList = el('div', undefined, 'vf-ud-list')
+        for (const review of safeReviews) {
+          reviewList.append(buildReviewRow(review, rSignal))
+        }
+        reviewsPanel.append(reviewList)
+      }
+
+      sections.append(reposPanel, reviewsPanel)
+      root.append(header, kpis, launcherPanel, sections, footer)
     }
 
-    children.push(sections)
-    root.append(...children)
     container.replaceChildren(root)
     restoreActiveFocus(root, focusSnapshot)
   }
@@ -1535,12 +1185,44 @@ export function mountUserDashboardPage(
     const item = el('article', undefined, 'vf-ud-item')
     item.dataset.reviewJobId = review.job_id
 
+    const safePrUrl = isSafeHttpsGitHubUrl(review.pull_request_url)
+      ? review.pull_request_url
+      : undefined
+    const targetPath = safePrUrl ? `/review?pr=${encodeURIComponent(safePrUrl)}` : '/review'
+
     const main = el('div', undefined, 'vf-ud-item-main')
     const titleLabel =
       review.pull_request !== undefined
         ? `${review.repository} · PR #${review.pull_request}`
         : review.repository
-    main.append(el('span', titleLabel, 'vf-ud-item-title'))
+    const titleLink = el(
+      'a',
+      titleLabel,
+      'vf-ud-item-title vf-ud-item-title-link',
+    ) as HTMLAnchorElement
+    titleLink.href = targetPath
+    titleLink.dataset.openReview = review.job_id
+    titleLink.dataset.focusKey = `open-review-${review.job_id}`
+    titleLink.addEventListener(
+      'click',
+      (evt) => {
+        const mouseEvt = evt as MouseEvent
+        if (
+          mouseEvt.metaKey ||
+          mouseEvt.ctrlKey ||
+          mouseEvt.shiftKey ||
+          mouseEvt.altKey ||
+          (typeof mouseEvt.button === 'number' && mouseEvt.button !== 0)
+        ) {
+          return
+        }
+        if (!options.onNavigate) return
+        evt.preventDefault()
+        options.onNavigate(targetPath)
+      },
+      { signal: rSignal },
+    )
+    main.append(titleLink)
 
     const meta = el('div', undefined, 'vf-ud-item-meta')
     meta.append(
@@ -1552,20 +1234,25 @@ export function mountUserDashboardPage(
     main.append(meta)
 
     const actions = el('div', undefined, 'vf-ud-item-actions')
-    if (isSafeHttpsGitHubUrl(review.pull_request_url)) {
-      const prUrl = review.pull_request_url
-      const rerunBtn = el('button', 'Re-run', 'vf-ud-btn') as HTMLButtonElement
-      rerunBtn.type = 'button'
-      rerunBtn.dataset.focusKey = `rerun-review-${review.job_id}`
-      rerunBtn.addEventListener(
-        'click',
-        () => {
-          options.onNavigate?.(`/review?pr=${encodeURIComponent(prUrl)}`)
-        },
-        { signal: rSignal },
-      )
-      actions.append(rerunBtn)
-    }
+    const openBtn = el('button', safePrUrl ? 'Open' : 'Review', 'vf-ud-btn') as HTMLButtonElement
+    openBtn.type = 'button'
+    openBtn.dataset.focusKey = `open-review-btn-${review.job_id}`
+    openBtn.addEventListener(
+      'click',
+      () => {
+        if (options.onNavigate) {
+          options.onNavigate(targetPath)
+        } else if (
+          typeof window !== 'undefined' &&
+          window.location &&
+          typeof window.location.assign === 'function'
+        ) {
+          window.location.assign(targetPath)
+        }
+      },
+      { signal: rSignal },
+    )
+    actions.append(openBtn)
 
     const delBtn = el(
       'button',
@@ -2080,9 +1767,6 @@ export function mountUserDashboardPage(
       const payload = await fetchMyDashboard({ fetchImpl: options.fetchImpl, signal })
       if (signal.aborted || requestEpoch !== loadEpoch) return
       data = payload
-      if (!prefsDirty) {
-        prefsDraft = null
-      }
       renderDashboard()
     } catch (error) {
       if (signal.aborted || requestEpoch !== loadEpoch) return

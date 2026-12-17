@@ -192,6 +192,157 @@
   cursor: not-allowed;
 }
 
+.vf-settings-select {
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+/* Workspace Preferences Hairline Rows & Pill Toggles */
+.vf-settings-pref-list {
+  display: grid;
+  gap: 0;
+  margin-top: 2px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.vf-settings-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.vf-settings-pref-row:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.vf-settings-pref-label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vf-settings-pref-title {
+  font-size: 0.84rem;
+  font-weight: 560;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.vf-settings-pref-desc {
+  font-size: 0.76rem;
+  color: var(--text-tertiary);
+  line-height: 1.45;
+}
+
+.vf-settings-pref-desc strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.vf-settings-pref-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.vf-settings-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 560;
+  color: #34d399;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.vf-settings-inline-link:hover {
+  color: #6ee7b7;
+  text-decoration: underline;
+}
+
+.vf-settings-inline-link:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.vf-settings-toggle-row {
+  cursor: pointer;
+}
+
+.vf-settings-toggle-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.vf-settings-toggle-state {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  min-width: 56px;
+  text-align: right;
+}
+
+.vf-settings-toggle-row input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.vf-settings-toggle-row input[type='checkbox']::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #e4e4e7;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.vf-settings-toggle-row input[type='checkbox']:checked {
+  background: #10b981;
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+.vf-settings-toggle-row input[type='checkbox']:checked::after {
+  transform: translateX(16px);
+  background: #03150e;
+}
+
+.vf-settings-toggle-row input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+.vf-settings-toggle-row input[type='checkbox']:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .vf-settings-banner {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
@@ -269,6 +420,11 @@
   flex-wrap: wrap;
   gap: 10px;
   padding-top: 2px;
+}
+
+.vf-settings-actions button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .vf-settings-link-btn:not([hidden]) {
@@ -379,6 +535,8 @@
 .vf-settings-banner[hidden],
 .vf-settings-actions[hidden],
 .vf-settings-link-btn[hidden],
+.vf-settings-inline-link[hidden],
+.vf-settings-pref-row[hidden],
 .vf-settings-danger-btn[hidden] {
   display: none !important;
 }
@@ -392,5 +550,22 @@
 
   .vf-settings-row-control {
     max-width: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .vf-settings-billing-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-settings-pref-row,
+  .vf-settings-inline-link,
+  .vf-settings-toggle-row input[type='checkbox'],
+  .vf-settings-toggle-row input[type='checkbox']::after {
+    transition: none;
   }
 }
