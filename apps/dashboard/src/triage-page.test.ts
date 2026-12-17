@@ -927,8 +927,10 @@ describe('mountTriagePage live UI and CRUD flows', () => {
     expect(triageCss).toContain('rgba(255, 255, 255, 0.03)')
     expect(triageCss).toContain('.vf-triage-root select.vf-triage-inline-select')
     expect(triageCss).toContain('height: 30px;')
-    expect(triageCss).toContain('padding: 0 26px 0 10px;')
-    expect(triageCss).toContain('line-height: 1.25;')
+    expect(triageCss).toContain('padding: 0 8px;')
+    expect(triageCss).toContain('line-height: normal;')
+    expect(triageCss).toContain('min-width: 64px;')
+    expect(triageCss).not.toContain('data:image/svg+xml')
   })
 
   it('supports 1-click Saved Views (Action Needed, High / Critical, Resolved, All Items) with aria-pressed state', async () => {

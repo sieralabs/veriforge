@@ -1208,7 +1208,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     signOutBtn.disabled = signingOut
     signOutBtn.setAttribute('aria-label', 'Sign out')
     signOutBtn.title = 'Sign out'
-    const signOutLabel = el('span', signingOut ? 'Signing out…' : 'Sign out', 'vf-sidebar-signout-label')
+    const signOutLabel = el('span', signingOut ? 'Signing out…' : 'Sign out', 'vf-sr-only vf-sidebar-signout-label')
     signOutBtn.append(createIcon('logout'), signOutLabel)
     signOutBtn.addEventListener(
       'click',
@@ -1244,10 +1244,10 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       { signal: accountSignal },
     )
 
-    nameRow.append(identityGroup, signOutBtn)
+    nameRow.append(identityGroup)
     const emailEl = el('span', rawEmail, 'vf-sidebar-user-email')
     info.append(nameRow, emailEl)
-    topRow.append(avatar, info)
+    topRow.append(avatar, info, signOutBtn)
 
     card.append(topRow)
     userCardSlot.replaceChildren(card)
@@ -1305,18 +1305,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   topbarLeft.append(menuBtn, titleGroup)
 
-  const topbarRight = el('div', undefined, 'vf-topbar-right')
-
-  const topbarCmdkBtn = el('button', undefined, 'vf-topbar-cmdk') as HTMLButtonElement
-  topbarCmdkBtn.type = 'button'
-  topbarCmdkBtn.dataset.action = 'open-command-palette'
-  topbarCmdkBtn.setAttribute('aria-label', 'Search workspace and commands (Ctrl+K)')
-  topbarCmdkBtn.setAttribute('aria-keyshortcuts', 'Control+K Meta+K')
-  topbarCmdkBtn.title = 'Command palette (Ctrl K)'
-  topbarCmdkBtn.append(createIcon('search'), el('kbd', 'Ctrl K', 'vf-kbd'))
-  topbarRight.append(topbarCmdkBtn)
-
-  topbar.append(topbarLeft, topbarRight)
+  topbar.append(topbarLeft)
   workspaceCol.append(topbar)
 
   // Horizontal sub-tab strip for unified Security & Settings hubs
@@ -1780,7 +1769,6 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   }
 
   searchTrigger.addEventListener('click', openPalette, { signal })
-  topbarCmdkBtn.addEventListener('click', openPalette, { signal })
   paletteBackdrop.addEventListener(
     'click',
     (event) => {

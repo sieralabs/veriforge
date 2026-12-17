@@ -1168,7 +1168,7 @@ export function mountCodingAgent(
 
   // Sandbox runner controls
   const sandboxBox = el('div', undefined, 'coding-sandbox-box')
-  sandboxBox.append(el('h4', 'Run in isolated E2B sandbox', 'coding-sub-heading'))
+  sandboxBox.append(el('h4', 'Run in isolated sandbox', 'coding-sub-heading'))
   const sandboxRow = el('div', undefined, 'coding-sandbox-row')
   const langSelect = el('select', undefined, 'coding-select') as HTMLSelectElement
   langSelect.setAttribute('aria-label', 'Sandbox language')

@@ -953,5 +953,7 @@ describe('mountAutomationsPage', () => {
     expect(automationsCss).toContain('display: flex;')
     expect(automationsCss).toContain('flex-direction: column;')
     expect(automationsCss).toContain('justify-content: space-between;')
+    expect(automationsCss).toContain('line-height: normal;')
+    expect(automationsCss).not.toContain('data:image/svg+xml')
   })
 })
