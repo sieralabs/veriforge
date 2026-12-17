@@ -893,6 +893,11 @@ describe('app-shell navigation model', () => {
       expect(docsDrawer.textContent).toContain('Quick Reference & CLI')
       expect(docsDrawer.textContent).toContain('Open full Docs')
 
+      // Shift+Tab wraps cleanly inside the modal Quick Docs drawer
+      const shiftTabEvt = dispatchWindowKey({ key: 'Tab', shiftKey: true })
+      expect(shiftTabEvt.defaultPrevented).toBe(true)
+      expect(getActiveElement()).toBe(fullDocsLink)
+
       // Pressing Escape closes the drawer cleanly and restores focus to the trigger button
       const escEvt = dispatchWindowKey({ key: 'Escape' })
       expect(escEvt.defaultPrevented).toBe(true)

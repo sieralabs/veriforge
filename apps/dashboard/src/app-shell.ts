@@ -1392,6 +1392,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   docsHeader.append(docsTitleWrap, docsCloseBtn)
 
   const docsBody = el('div', undefined, 'vf-docs-drawer-body')
+  const docsFocusableControls: HTMLElement[] = [docsCloseBtn]
   for (const snippet of QUICK_DOCS_SNIPPETS) {
     const section = el('div', undefined, 'vf-docs-drawer-item')
     const rowHead = el('div', undefined, 'vf-docs-drawer-item-head')
@@ -1401,6 +1402,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     copyBtn.type = 'button'
     copyBtn.dataset.copySnippet = snippet.id
     copyBtn.setAttribute('aria-label', `Copy ${snippet.title}`)
+    docsFocusableControls.push(copyBtn)
     let resetTimer: ReturnType<typeof setTimeout> | undefined
     signal.addEventListener(
       'abort',
@@ -1517,6 +1519,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     { signal },
   )
   docsFooter.append(fullDocsLink, el('span', 'Esc to close', 'vf-docs-drawer-hint'))
+  docsFocusableControls.push(drawerGhLink, drawerRepoLink, drawerPricingLink, drawerEvalLink, fullDocsLink)
 
   docsDrawer.append(docsHeader, docsBody, docsFooter)
   docsBackdrop.append(docsDrawer)
@@ -1527,12 +1530,27 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   function resolveSafeFocusReturn(candidate: HTMLElement | null): HTMLElement | null {
     if (!candidate || candidate.hidden) return null
     if (
+      typeof document !== 'undefined' &&
+      (candidate === document.body || candidate === document.documentElement)
+    ) {
+      return null
+    }
+    if ('isConnected' in candidate && candidate.isConnected === false) return null
+    if ((candidate as HTMLElement & { disabled?: boolean }).disabled) return null
+    if (
       (typeof docsBackdrop.contains === 'function' && docsBackdrop.contains(candidate)) ||
       (typeof paletteBackdrop.contains === 'function' && paletteBackdrop.contains(candidate)) ||
       (typeof orgPopover.contains === 'function' && orgPopover.contains(candidate)) ||
       (sidebar.inert && typeof sidebar.contains === 'function' && sidebar.contains(candidate))
     ) {
       return null
+    }
+    let ancestor: HTMLElement | null = candidate.parentElement ?? null
+    while (ancestor) {
+      if (ancestor.hidden || ancestor.inert || ancestor.getAttribute?.('aria-hidden') === 'true') {
+        return null
+      }
+      ancestor = ancestor.parentElement ?? null
     }
     return candidate
   }
@@ -1904,6 +1922,19 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       if (paletteOpen && event.key === 'Tab') {
         event.preventDefault()
         const focusables: HTMLElement[] = [paletteInput, paletteCloseBtn]
+        const currentIdx = focusables.indexOf(document.activeElement as HTMLElement)
+        if (event.shiftKey) {
+          const prevIdx = currentIdx <= 0 ? focusables.length - 1 : currentIdx - 1
+          focusables[prevIdx]?.focus()
+        } else {
+          const nextIdx = currentIdx < 0 || currentIdx >= focusables.length - 1 ? 0 : currentIdx + 1
+          focusables[nextIdx]?.focus()
+        }
+        return
+      }
+      if (quickDocsOpen && event.key === 'Tab') {
+        event.preventDefault()
+        const focusables = docsFocusableControls.filter((node) => !node.hidden)
         const currentIdx = focusables.indexOf(document.activeElement as HTMLElement)
         if (event.shiftKey) {
           const prevIdx = currentIdx <= 0 ? focusables.length - 1 : currentIdx - 1
