@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flat-type-check-skips-nested-container",
+  "bank": "production",
+  "language": "Python",
+  "class": "flat-type-check-skips-nested-container",
+  "category": "api-contract",
+  "trigger": "Iterating a list with `isinstance(x, LeafType)` without recursing into composite container elements.",
+  "guard_missing": "Recursively transform elements inside composite container types before checking leaf type.",
+  "root_cause": "Checking only top-level elements with isinstance skips leaf objects nested inside composite",
+  "example": "Replacing `KVCache` entries in a flat loop leaves `KVCache` instances inside `CacheList`",
+  "fix_example": "def transform(x): return Container(*(transform(i) for i in x.items)) if isinstance(x, Container) else",
+  "trap": "Safe when the collection is guaranteed flat and never contains nested composite",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ml-explore/mlx-lm",
+    "pr_number": 1920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ipazarbasi (MIT); verbatim comment not stored. Source: https://github.com/ml-explore/mlx-lm/pull/1920#discussion_r4656909971 at mlx_lm/models/cache.py:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-request-config-retains-base-driver",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-request-config-retains-base-driver",
+  "category": "api-contract",
+  "trigger": "Copying base config for per-request override without resetting mode-specific driver when request uses another",
+  "guard_missing": "Resetting or clearing base DriverName when per-request auth module is not aws-iam.",
+  "root_cause": "Copying base config for per-request overrides leaves mode-specific driver active when request uses another",
+  "example": "Copy global config for a request, override credentials, but leave base IAM driver active.",
+  "fix_example": "Clear or reset DriverName on the copied config when per-request auth is not aws-iam.",
+  "trap": "Not a bug if base config never sets a mode-specific driver or all requests share",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prometheus-community/postgres_exporter",
+    "pr_number": 1446,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ArthurSens (Apache-2.0); verbatim comment not stored. Source: https://github.com/prometheus-community/postgres_exporter/pull/1446#discussion_r4555571773 at cmd/postgres_exporter/probe.go:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

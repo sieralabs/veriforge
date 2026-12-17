@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-capture-listener-consumes-key-before-descendant",
+  "bank": "production",
+  "language": "Rust",
+  "class": "capture-listener-consumes-key-before-descendant",
+  "category": "ui-state",
+  "trigger": "Ancestor capture listener consumes Escape before focused descendant handlers run",
+  "guard_missing": "Handle key during bubbling after descendants or check if descendant handled it",
+  "root_cause": "Consuming Escape in an ancestor's capture/target phase blocks focused descendant key handlers from receiving it.",
+  "example": "A popup listener consumes Escape in capture phase, blocking an inner textbox cancel handler",
+  "fix_example": "Handle Escape during bubbling after descendants, and only consume if not already handled.",
+  "trap": "Not a bug if the ancestor intentionally overrides all descendant key bindings",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vizia/vizia",
+    "pr_number": 862,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vizia/vizia/pull/862#discussion_r4949231301 at crates/vizia_core/src/views/popup.rs:517.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unaligned-vector-division-drops-remainder",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unaligned-vector-division-drops-remainder",
+  "category": "api-contract",
+  "trigger": "Vector or batch width is not divisible by max chunk size",
+  "guard_missing": "Assert divisibility (wide % max == 0) before integer division",
+  "root_cause": "Integer division wide / max silently drops or misaligns remainder lanes when wide is not divisible.",
+  "example": "Splitting an 8-lane vector by max=6 computes factor = 8 / 6 = 1, leaving pieces wider than max.",
+  "fix_example": "Assert divisibility (assert!(wide % max == 0)) before computing factor = wide / max.",
+  "trap": "Caller guarantees width and max are powers of two with width >= max",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tracel-ai/cubecl",
+    "pr_number": 1826,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nathanielsimard (Apache-2.0); verbatim comment not stored. Source: https://github.com/tracel-ai/cubecl/pull/1826#discussion_r4587290270 at crates/cubecl-core/src/post_processing/unroll.rs:507.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

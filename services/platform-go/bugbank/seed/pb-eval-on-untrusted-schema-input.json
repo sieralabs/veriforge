@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eval-on-untrusted-schema-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eval-on-untrusted-schema-input",
+  "category": "security",
+  "trigger": "A user-supplied document contains a schema block with arbitrary JavaScript.",
+  "guard_missing": "Missing safe declarative parser instead of eval-based execution.",
+  "root_cause": "User-supplied schema text is passed directly to eval-based execution, enabling arbitrary JavaScript code execution.",
+  "example": "Passing element text from a parsed file into evalWithVariables allows arbitrary code execution.",
+  "fix_example": "Reject eval-based schema languages or parse schema text with a safe declarative parser instead of eval.",
+  "trap": "Not a bug if the input is strictly trusted developer-authored code.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/poml",
+    "pr_number": 81,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/poml/pull/81#discussion_r2276009078 at packages/poml/file.tsx:728.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

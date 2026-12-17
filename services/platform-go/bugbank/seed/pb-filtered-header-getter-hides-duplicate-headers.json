@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-header-getter-hides-duplicate-headers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "filtered-header-getter-hides-duplicate-headers",
+  "category": "api-contract",
+  "trigger": "Request includes one valid header and one non-UTF-8 header with the same name",
+  "guard_missing": "Count raw header entries before filtering out invalid or non-UTF-8 values",
+  "root_cause": "Header getter filters out non-UTF-8 values before counting, hiding duplicate headers from ambiguity checks.",
+  "example": "get_all() drops non-UTF-8 HeaderValues, so two traceparent headers look like one",
+  "fix_example": "Count raw header entries before UTF-8 filtering so invalid duplicates still trigger rejection.",
+  "trap": "Single valid header or no headers present, or raw header count checked first",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-rust",
+    "pr_number": 3821,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by scottgerring (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-rust/pull/3821#discussion_r4421709750 at opentelemetry-sdk/src/propagation/trace_context.rs:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

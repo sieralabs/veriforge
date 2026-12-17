@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-page-size-infinite-pagination-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "zero-page-size-infinite-pagination-loop",
+  "category": "api-contract",
+  "trigger": "Pagination helper computes next_token = offset + limit without validating limit >= 1",
+  "guard_missing": "Validate page size / limit >= 1 before computing next pagination token",
+  "root_cause": "Unvalidated zero page size makes next_token equal current offset, causing infinite pagination loops.",
+  "example": "end_index = next_token + max_results; if end_index < total: new_next_token = str(end_index)",
+  "fix_example": "Validate `limit >= 1` before computing `end_index` and raise a validation error otherwise.",
+  "trap": "Input parser or schema already enforces limit >= 1",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getmoto/moto",
+    "pr_number": 9923,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/getmoto/moto/pull/9923#discussion_r3004118382 at moto/emrcontainers/utils.py:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

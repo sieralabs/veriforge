@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unfiltered-spread-preserves-reserved-attributes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unfiltered-spread-preserves-reserved-attributes",
+  "category": "security",
+  "trigger": "User-supplied extra attributes are spread into auth context before conditionally set reserved keys",
+  "guard_missing": "Reserved and conditional attribute keys are not stripped from extra before merging",
+  "root_cause": "Spreading untrusted extra attributes before conditional reserved keys lets callers spoof reserved keys when conditions",
+  "example": "Spreading extra.is_admin into auth attributes lets callers spoof admin when condition is false",
+  "fix_example": "...omitReservedKeys(extra, RESERVED_KEYS), ...conditionalAttributes",
+  "trap": "Reserved keys are unconditionally overwritten later or extra is validated and filtered",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/eve",
+    "pr_number": 7962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vercel/eve/pull/7962#discussion_r4955236991 at packages/eve-board/extension/lib/inbound.ts:254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

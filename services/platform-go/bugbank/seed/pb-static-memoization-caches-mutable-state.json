@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-static-memoization-caches-mutable-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "static-memoization-caches-mutable-state",
+  "category": "data-integrity",
+  "trigger": "Getter for mutable runtime state is wrapped in lifetime memoization",
+  "guard_missing": "Do not memoize getters whose underlying value can change over time",
+  "root_cause": "Wrapping a mutable state getter in lifetime memoKey memoization caches the initial snapshot forever, returning stale values.",
+  "example": "Wrapping a dynamic sensor getter in a static memoizer caches the initial snapshot forever.",
+  "fix_example": "Call the native getter directly or subscribe to change events without static memoKey memoization.",
+  "trap": "The queried property is immutable for the lifetime of the process",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react-native-device-info/react-native-device-info",
+    "pr_number": 1815,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/react-native-device-info/react-native-device-info/pull/1815#discussion_r4113984718 at src/index.ts:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

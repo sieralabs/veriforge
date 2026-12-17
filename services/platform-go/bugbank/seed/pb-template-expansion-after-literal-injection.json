@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-template-expansion-after-literal-injection",
+  "bank": "production",
+  "language": "Go",
+  "class": "template-expansion-after-literal-injection",
+  "category": "data-integrity",
+  "trigger": "User-supplied literal value containing `${VAR}` syntax is injected before variable expansion",
+  "guard_missing": "Expand template variables before injecting literal values or escape injected values",
+  "root_cause": "Injecting literal secret values before template variable expansion causes `${VAR}` inside secrets to be expanded.",
+  "example": "Injecting `--secret` values before env expansion expands `${HOME}` inside passwords",
+  "fix_example": "Expand template variables before injecting literal values, or escape injected values.",
+  "trap": "Injected values are intentionally documented to support variable interpolation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalocean/doctl",
+    "pr_number": 2172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sanpj2292 (Apache-2.0); verbatim comment not stored. Source: https://github.com/digitalocean/doctl/pull/2172#discussion_r4802510016 at commands/agent_triggers.go:794.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

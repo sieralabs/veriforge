@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-kind-check-misses-element-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-kind-check-misses-element-type",
+  "category": "api-contract",
+  "trigger": "Unmarshaling a typed slice into a struct field checked only with reflect.Slice",
+  "guard_missing": "Exact element type check before calling reflect.Set",
+  "root_cause": "Checking only reflect.Slice allows mismatched slice element types to reach reflect.Set and panic.",
+  "example": "if field.Kind() == reflect.Slice { field.Set(reflect.ValueOf(uint16Slice)) }",
+  "fix_example": "Verify exact slice element type (`field.Type() == reflect.TypeOf([]uint16(nil))`) and return an error otherwise.",
+  "trap": "Element type is verified separately or converted element-by-element",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prometheus-community/windows_exporter",
+    "pr_number": 2490,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/prometheus-community/windows_exporter/pull/2490#discussion_r3977995577 at internal/mi/session.go:299.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

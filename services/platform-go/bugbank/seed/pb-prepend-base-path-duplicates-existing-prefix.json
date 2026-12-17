@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prepend-base-path-duplicates-existing-prefix",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "prepend-base-path-duplicates-existing-prefix",
+  "category": "api-contract",
+  "trigger": "Base URL pathname is unconditionally prepended to a request path that already starts with it",
+  "guard_missing": "Check whether `originalUrl.pathname` already starts with `basePath` before prepending",
+  "root_cause": "buildTargetUrl unconditionally prepends apiBase pathname to originalUrl.pathname, duplicating the prefix when both share it.",
+  "example": "Base `/v0/scrape` prepended to `/v0/scrape` produces `/v0/scrape/v0/scrape`",
+  "fix_example": "const path = reqPath.startsWith(basePath) ? reqPath : basePath + reqPath;",
+  "trap": "When the upstream API genuinely nests a repeated path segment",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helicone/helicone",
+    "pr_number": 5651,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Helicone/helicone/pull/5651#discussion_r3020828157 at worker/src/lib/clients/ProviderClient.ts:188.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-skipped-char-preserves-pending-escape",
+  "bank": "production",
+  "language": "Rust",
+  "class": "skipped-char-preserves-pending-escape",
+  "category": "api-contract",
+  "trigger": "Input has an escape character, then an ignored character, then a newline or escapable char.",
+  "guard_missing": "Clear the pending escape flag before continuing when discarding an ignored character.",
+  "root_cause": "Skipping an ignored character with continue preserves pending_backslash, causing the next character to be falsely",
+  "example": "A line reader skips NUL bytes with continue without resetting pending_backslash, turning backslash-NUL-newline into line",
+  "fix_example": "if is_ignored(ch) { pending_escape = false; continue; }",
+  "trap": "The ignored character is transparent to escape sequences by specification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reubeno/brush",
+    "pr_number": 1793,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/reubeno/brush/pull/1793#discussion_r4799574826 at brush-builtins/src/read.rs:514.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lastmodified-reused-for-created-timestamp",
+  "bank": "production",
+  "language": "Go",
+  "class": "lastmodified-reused-for-created-timestamp",
+  "category": "data-integrity",
+  "trigger": "File metadata sets Created field to lastModified timestamp",
+  "guard_missing": "Preserve or stat actual creation time instead of copying lastModified",
+  "root_cause": "Returning FileMeta with Created set to lastModified overwrites and loses the actual file creation timestamp.",
+  "example": "Returning FileMeta with Created: lastModified overwrites the file creation timestamp.",
+  "fix_example": "Stat or preserve the actual file creation time instead of copying lastModified into Created.",
+  "trap": "File is newly created or Created is only a fallback when stat is unavailable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "silverbulletmd/silverbullet",
+    "pr_number": 1731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zefhemel (MIT); verbatim comment not stored. Source: https://github.com/silverbulletmd/silverbullet/pull/1731#discussion_r2658987167 at server/disk_space_primitives.go:282.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

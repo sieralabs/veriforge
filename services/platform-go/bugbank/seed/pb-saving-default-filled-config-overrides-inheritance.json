@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-saving-default-filled-config-overrides-inheritance",
+  "bank": "production",
+  "language": "Go",
+  "class": "saving-default-filled-config-overrides-inheritance",
+  "category": "data-integrity",
+  "trigger": "Loading a partial user config with defaults filled in and saving the entire",
+  "guard_missing": "Updating only the modified section or preserving absent-section markers before saving",
+  "root_cause": "Loading partial config fills defaults into the struct, and saving writes those defaults as",
+  "example": "Load user config with defaults applied, update one field, and serialize the full struct",
+  "fix_example": "Update only the modified config section or preserve absent-section markers before serializing the struct",
+  "trap": "When the config file is standalone without shared inheritance and defaults are intended to",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "version-fox/vfox",
+    "pr_number": 736,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aooohan (Apache-2.0); verbatim comment not stored. Source: https://github.com/version-fox/vfox/pull/736#discussion_r4344339045 at internal/manager_alias.go:149.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

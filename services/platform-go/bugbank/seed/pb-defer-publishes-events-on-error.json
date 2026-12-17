@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-publishes-events-on-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-publishes-events-on-error",
+  "category": "data-integrity",
+  "trigger": "Transaction commit fails with an error before returning",
+  "guard_missing": "Check that err is nil before publishing watch notifications in defer",
+  "root_cause": "Deferred cleanup publishes pending write events unconditionally, even when transaction commit returns an error.",
+  "example": "Defer block in Commit() sends pending entries to watch manager unconditionally, even when err != nil.",
+  "fix_example": "Guard event publishing inside defer with if err == nil before sending pending writes.",
+  "trap": "Notification is an error/failure telemetry event intended to fire on failed commits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nutsdb/nutsdb",
+    "pr_number": 640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bigboss2063 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nutsdb/nutsdb/pull/640#discussion_r2529965023 at tx.go:184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

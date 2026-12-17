@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unreserved-async-banner-layout-shift",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unreserved-async-banner-layout-shift",
+  "category": "ui-state",
+  "trigger": "Async above-the-fold component returns null while loading then renders content",
+  "guard_missing": "Reserve slot height during loading state and collapse only on empty or failed fetch",
+  "root_cause": "Returning null while an async above-the-fold banner loads reserves no space, causing layout shift when content arrives.",
+  "example": "if (!ad) return null; renders nothing while fetching, shifting page down on load",
+  "fix_example": "if (isLoading) return <div className={styles.placeholder} />; if (!ad) return null;",
+  "trap": "When the slot is below the fold or renders inside an already-sized container",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/nodejs.org",
+    "pr_number": 9250,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nodejs/nodejs.org/pull/9250#discussion_r4449950047 at apps/site/components/CarbonAds/TopBar.tsx:13.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

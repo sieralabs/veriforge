@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescape-before-radix-literal-decode",
+  "bank": "production",
+  "language": "Go",
+  "class": "unescape-before-radix-literal-decode",
+  "category": "api-contract",
+  "trigger": "Hex or binary string literal contains backslash escapes before radix decoding",
+  "guard_missing": "Skip plain-string backslash unescaping for hex (`x'...'`) and binary (`b'...'`) literals",
+  "root_cause": "Plain-string backslash unescaping runs before hex/binary literal decoding, stripping invalid backslashes and letting malformed",
+  "example": "`x'6\\1'` is unescaped to `x'61'` and accepted as `'a'` instead of failing validation",
+  "fix_example": "if literalBase == 0 { unescape(buf) } — skip backslash unescaping when literalBase != 0",
+  "trap": "When the language specification defines backslash escapes inside hex/binary literals",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ClickHouse/clickhouse-go",
+    "pr_number": 2322,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ClickHouse/clickhouse-go/pull/2322#discussion_r4900848917 at lib/column/enum.go:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

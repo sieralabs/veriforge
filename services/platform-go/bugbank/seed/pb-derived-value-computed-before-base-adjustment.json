@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derived-value-computed-before-base-adjustment",
+  "bank": "production",
+  "language": "Python",
+  "class": "derived-value-computed-before-base-adjustment",
+  "category": "data-integrity",
+  "trigger": "A base count is adjusted after a derived threshold was already computed from the",
+  "guard_missing": "Adjust the base count before computing derived values, or recompute derived values after adjustment.",
+  "root_cause": "A derived threshold is computed from the base count before the base count is",
+  "example": "Computing threshold = round(ratio * count) before incrementing count to an odd number leaves",
+  "fix_example": "Adjust the base count before computing derived thresholds, or recompute derived values after the",
+  "trap": "The derived value is intentionally based on the unadjusted input rather than the adjusted count.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flwrlabs/flower",
+    "pr_number": 8697,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Namanlashkari (Apache-2.0); verbatim comment not stored. Source: https://github.com/flwrlabs/flower/pull/8697#discussion_r4878420223 at framework/py/flwr/server/workflow/secure_aggregation/secaggplus_workflow.py:338.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

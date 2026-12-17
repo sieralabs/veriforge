@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-right-shift-loses-sign-bit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsigned-right-shift-loses-sign-bit",
+  "category": "data-integrity",
+  "trigger": "Signed offset packed in unsigned integer is right-shifted before sign extension",
+  "guard_missing": "Cast to signed integer before arithmetic right shift",
+  "root_cause": "Right-shifting an unsigned integer performs a logical shift, zero-filling the sign bit and corrupting negative packed offsets.",
+  "example": "let off = (raw_u32 >> 2) as isize; // loses negative sign",
+  "fix_example": "`(raw_u32 as i32 >> 2) as isize` to perform an arithmetic shift before extending.",
+  "trap": "Value is always non-negative or unsigned logical shift is intended",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "capnproto/capnproto-rust",
+    "pr_number": 651,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dwrensha (MIT); verbatim comment not stored. Source: https://github.com/capnproto/capnproto-rust/pull/651#discussion_r3068906433 at capnp/src/private/layout.rs:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

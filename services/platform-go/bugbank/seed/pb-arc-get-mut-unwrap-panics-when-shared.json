@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-arc-get-mut-unwrap-panics-when-shared",
+  "bank": "production",
+  "language": "Rust",
+  "class": "arc-get-mut-unwrap-panics-when-shared",
+  "category": "resource-lifecycle",
+  "trigger": "A &mut self setter calls Arc::get_mut().unwrap() on a cloned or shared Arc.",
+  "guard_missing": "Use Arc::make_mut or return an error instead of unwrapping Arc::get_mut.",
+  "root_cause": "Calling Arc::get_mut().unwrap() in a setter panics whenever any other clone of the Arc exists.",
+  "example": "Calling Arc::get_mut(&mut self.inner).unwrap() in a setter panics if any clone of self.inner exists.",
+  "fix_example": "Use Arc::make_mut(&mut self.inner) or return an error instead of unwrapping Arc::get_mut.",
+  "trap": "Arc is uniquely owned by construction and never cloned or shared.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rusoto/rusoto",
+    "pr_number": 1615,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luben (MIT); verbatim comment not stored. Source: https://github.com/rusoto/rusoto/pull/1615#discussion_r349894055 at rusoto/core/src/client.rs:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

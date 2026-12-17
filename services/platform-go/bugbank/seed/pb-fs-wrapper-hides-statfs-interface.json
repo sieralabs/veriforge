@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fs-wrapper-hides-statfs-interface",
+  "bank": "production",
+  "language": "Go",
+  "class": "fs-wrapper-hides-statfs-interface",
+  "category": "api-contract",
+  "trigger": "Wrapping fs.FS to hide GlobFS also hides StatFS, forcing fs.Glob through Open",
+  "guard_missing": "Preserve StatFS and ReadDirFS on wrapper while suppressing GlobFS",
+  "root_cause": "Wrapping fs.FS in an fs.FS-only struct to hide GlobFS also strips StatFS and ReadDirFS.",
+  "example": "fsOnly{FS} hides StatFS so fs.Glob calls Open on unreadable files and misses matches",
+  "fix_example": "Forward Stat and ReadDir on the wrapper struct while omitting Glob.",
+  "trap": "When the wrapped filesystem does not implement StatFS or ReadDirFS",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hairyhenderson/gomplate",
+    "pr_number": 2838,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hairyhenderson/gomplate/pull/2838#discussion_r4365012312 at internal/datafs/wdfs.go:366.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

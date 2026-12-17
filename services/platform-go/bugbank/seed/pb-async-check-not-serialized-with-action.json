@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-check-not-serialized-with-action",
+  "bank": "production",
+  "language": "Python",
+  "class": "async-check-not-serialized-with-action",
+  "category": "concurrency",
+  "trigger": "Concurrent state mutation occurs between an async preflight check and the subsequent state-changing",
+  "guard_missing": "Serialize the preflight check and state transition under a shared lock or atomic",
+  "root_cause": "Awaiting can_reuse_weight_version without a shared lock allows a concurrent refresh to commit a",
+  "example": "Awaiting can_reuse_weight_version() then aborting sessions allows a concurrent refresh to commit a new version",
+  "fix_example": "Serialize the preflight version check and state transition under a shared lock or atomic",
+  "trap": "Not a bug if the preflight check and mutation are executed atomically under the",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "InternLM/lmdeploy",
+    "pr_number": 5260,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yidingcheng0206 (Apache-2.0); verbatim comment not stored. Source: https://github.com/InternLM/lmdeploy/pull/5260#discussion_r4869824296 at lmdeploy/serve/core/async_engine.py:416.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

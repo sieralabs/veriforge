@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-ndarray-tolist-changes-element-types",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-ndarray-tolist-changes-element-types",
+  "category": "api-contract",
+  "trigger": "Calling .tolist() on any numpy.ndarray including datetime64[D] before element type",
+  "guard_missing": "Restrict .tolist() coercion to object-dtype arrays or accept converted Python types",
+  "root_cause": "Calling `.tolist()` on `datetime64[D]` arrays converts elements to `datetime.date`, failing the",
+  "example": "np.array([\"2026-01-01\"], dtype=\"datetime64[D]\").tolist() yields datetime.date, failing np.datetime64 whitelist",
+  "fix_example": "`items = sample.tolist() if isinstance(sample, np.ndarray) and sample.dtype == object else",
+  "trap": "Not a bug if downstream validator and converter handle datetime.date elements",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 6388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/6388#discussion_r4799149739 at sdk/python/feast/type_map.py:744.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

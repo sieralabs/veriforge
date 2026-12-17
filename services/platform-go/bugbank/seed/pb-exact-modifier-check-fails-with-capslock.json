@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-modifier-check-fails-with-capslock",
+  "bank": "production",
+  "language": "Rust",
+  "class": "exact-modifier-check-fails-with-capslock",
+  "category": "ui-state",
+  "trigger": "Keyboard shortcut guard checks modifier.is_empty() or exact == on bitflags.",
+  "guard_missing": "Masking out lock modifiers like LOCK_MASK before comparing key modifier flags.",
+  "root_cause": "Exact modifier bitflag comparisons fail when LOCK_MASK is set by Caps Lock.",
+  "example": "Checking event.modifier == CONTROL_MASK rejects Ctrl+Enter whenever Caps Lock is active.",
+  "fix_example": "let mods = event.modifier & !ModifierType::LOCK_MASK; before checking mods.is_empty() or mods == SHIFT_MASK.",
+  "trap": "When the toolkit strips lock-key bits before populating event.modifier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Satty-org/Satty",
+    "pr_number": 823,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/Satty-org/Satty/pull/823#discussion_r4578208814 at src/tools/text.rs:1050.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

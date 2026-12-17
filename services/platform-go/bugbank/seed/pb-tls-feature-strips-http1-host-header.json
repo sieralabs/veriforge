@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tls-feature-strips-http1-host-header",
+  "bank": "production",
+  "language": "Rust",
+  "class": "tls-feature-strips-http1-host-header",
+  "category": "api-contract",
+  "trigger": "TLS feature enabled while client sends HTTP/1.1 request",
+  "guard_missing": "Check negotiated HTTP/2 protocol before removing Host header",
+  "root_cause": "Removing Host header under a TLS feature flag breaks HTTP/1.1 requests that require Host.",
+  "example": "Removing Host header under TLS cfg breaks HTTP/1.1 requests requiring Host.",
+  "fix_example": "Gate Host header removal on negotiated HTTP/2 protocol or an explicit HTTP/2 feature flag.",
+  "trap": "Client only ever uses HTTP/2 or Host is re-added for HTTP/1.1.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rusoto/rusoto",
+    "pr_number": 1985,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by saroh (MIT); verbatim comment not stored. Source: https://github.com/rusoto/rusoto/pull/1985#discussion_r892721698 at rusoto/core/src/request.rs:450.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

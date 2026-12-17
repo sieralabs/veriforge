@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-anchor-mutation-clobbers-aliases",
+  "bank": "production",
+  "language": "Go",
+  "class": "yaml-anchor-mutation-clobbers-aliases",
+  "category": "data-integrity",
+  "trigger": "Editing a YAML AST node that has an anchor referenced by alias nodes",
+  "guard_missing": "Materialize or clone aliased YAML nodes before mutating the anchored node",
+  "root_cause": "Mutating an anchored YAML AST node in place silently alters all alias nodes referencing it.",
+  "example": "Updating `proxy.enable` on `&options` in place silently changes `*options` under `gitignore`",
+  "fix_example": "Materialize or clone aliased YAML nodes before mutating the anchored node.",
+  "trap": "When the YAML document has no anchors/aliases or shared mutation is desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "version-fox/vfox",
+    "pr_number": 739,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aooohan (Apache-2.0); verbatim comment not stored. Source: https://github.com/version-fox/vfox/pull/739#discussion_r4501304458 at internal/config/file.go:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

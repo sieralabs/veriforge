@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-assert-on-optional-external-input",
+  "bank": "production",
+  "language": "Python",
+  "class": "assert-on-optional-external-input",
+  "category": "error-handling",
+  "trigger": "Event handler asserts on a filename string that external events can emit as empty",
+  "guard_missing": "Return early when path is empty instead of asserting",
+  "root_cause": "Asserting that an external event's filename is non-empty crashes the handler when the source emits an empty string.",
+  "example": "path = evt.filename or \"\"; assert path crashes on events without a filename",
+  "fix_example": "if not path: return instead of assert path on external event input.",
+  "trap": "When an internal invariant guarantees the value is always non-empty",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hugsy/gef",
+    "pr_number": 1151,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hugsy/gef/pull/1151#discussion_r2919157990 at gef.py:4344.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

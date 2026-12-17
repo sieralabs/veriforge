@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-flag-missing-value-produces-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cli-flag-missing-value-produces-undefined",
+  "category": "api-contract",
+  "trigger": "A CLI flag expecting an argument is passed at the end of argv or before another flag.",
+  "guard_missing": "Missing bounds check and next-token flag check when reading the flag value.",
+  "root_cause": "Reading `args[index + 1]` without bounds or next-flag checks pushes `undefined` when flag lacks a value.",
+  "example": "Mapping --flag to args[i + 1] pushes undefined when --flag is last, later spawning 'undefined'.",
+  "fix_example": "Check `index + 1 < args.length` and reject values starting with `-` before pushing.",
+  "trap": "Not a bug if the CLI parser validates non-empty string values before use.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kulshekhar/ts-jest",
+    "pr_number": 5386,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kulshekhar/ts-jest/pull/5386#discussion_r3621232406 at scripts/test-typescript-compatibility.js:19. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kulshekhar/ts-jest/pull/5386#discussion_r3621232374 at scripts/test-typescript-compatibility.js:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

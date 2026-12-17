@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-except-swallows-validation-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-except-swallows-validation-error",
+  "category": "error-handling",
+  "trigger": "Wrapping plugin or hook call in broad except Exception block",
+  "guard_missing": "Re-raise validation errors instead of catching all exceptions",
+  "root_cause": "Broad `except Exception:` around a validation hook silently swallows `ValidationError`, allowing invalid transitions.",
+  "example": "Catching broad Exception around a validation hook silently ignores ValidationError and allows invalid transitions.",
+  "fix_example": "except ValidationError: raise before except Exception:, or catch only non-validation errors.",
+  "trap": "Validation errors are not signaled via exceptions or are explicitly re-raised before the catch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inventree/InvenTree",
+    "pr_number": 13301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matmair (MIT); verbatim comment not stored. Source: https://github.com/inventree/InvenTree/pull/13301#discussion_r4592608903 at src/backend/InvenTree/generic/states/transition.py:362.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

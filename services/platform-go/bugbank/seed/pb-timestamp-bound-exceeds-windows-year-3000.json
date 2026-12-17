@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timestamp-bound-exceeds-windows-year-3000",
+  "bank": "production",
+  "language": "Python",
+  "class": "timestamp-bound-exceeds-windows-year-3000",
+  "category": "api-contract",
+  "trigger": "Timestamp upper bound or date plus expiration exceeds year 3000 on Windows",
+  "guard_missing": "Cap timestamp and timestamp-plus-delta below Windows localtime_s year 3000 limit",
+  "root_cause": "Upper bound 2**35 - 1 (year 3058) and date + expiration exceed Windows localtime_s year-3000 limit, raising OSError.",
+  "example": "TIMESTAMP_SANE_MAX = 2**35 - 1 reaches year 3058, causing datetime.fromtimestamp OSError on Windows",
+  "fix_example": "Cap timestamp and timestamp-plus-expiration below Windows year-3000 limit (e.g., 3000-12-31 UTC).",
+  "trap": "Timestamps are never passed to localtime_s or Windows datetime.fromtimestamp.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spesmilo/electrum",
+    "pr_number": 11372,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by SomberNight (MIT); verbatim comment not stored. Source: https://github.com/spesmilo/electrum/pull/11372#discussion_r4879207393 at electrum/bip21.py:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

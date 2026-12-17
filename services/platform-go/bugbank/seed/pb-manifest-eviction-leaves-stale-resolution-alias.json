@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-manifest-eviction-leaves-stale-resolution-alias",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "manifest-eviction-leaves-stale-resolution-alias",
+  "category": "data-integrity",
+  "trigger": "A package manifest is deleted from require.cache after its entry point changed",
+  "guard_missing": "Invalidating derived package resolution aliases when their manifest cache entry is evicted",
+  "root_cause": "Evicting a package manifest from cache leaves derived resolution aliases pointing to the old entry point.",
+  "example": "Deleting pkg/package.json from cache leaves pkg alias pointing to the old main entry",
+  "fix_example": "Invalidate resolution aliases derived from the evicted manifest when deleting it from cache.",
+  "trap": "When resolution aliases are not cached separately from the manifest entry",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "utooland/utoo",
+    "pr_number": 3505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fireairforce (MIT); verbatim comment not stored. Source: https://github.com/utooland/utoo/pull/3505#discussion_r4868246136 at packages/utoo-web/src/webpackLoaders/cjs.ts:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

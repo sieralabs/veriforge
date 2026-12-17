@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-into-raw-before-validation-leaks-on-panic",
+  "bank": "production",
+  "language": "Rust",
+  "class": "into-raw-before-validation-leaks-on-panic",
+  "category": "resource-lifecycle",
+  "trigger": "Pointer ownership is transferred via into_raw before a panicking length assertion",
+  "guard_missing": "Validate length or invariants before calling into_raw to transfer ownership",
+  "root_cause": "Transferring pointer ownership via into_raw before a panicking length assertion leaks the allocation if it panics.",
+  "example": "Calling Box::into_raw or Arc::into_raw before OtelString::new asserts length leaks on panic",
+  "fix_example": "Assert length bounds before calling into_raw so panics drop the owned pointer normally.",
+  "trap": "Validation runs before into_raw or constructor cannot panic",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-rust",
+    "pr_number": 3803,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lalitb (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-rust/pull/3803#discussion_r4397807306 at opentelemetry/src/common.rs:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

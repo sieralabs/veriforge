@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-flag-suppresses-unrelated-instances",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-flag-suppresses-unrelated-instances",
+  "category": "data-integrity",
+  "trigger": "Module-level suppression flag is set while an operation invokes user callbacks",
+  "guard_missing": "Scope suppression flag to the target instance or tree instead of module-global",
+  "root_cause": "Module-level suppression flag disables invalidation globally, so callbacks mutating unrelated instances skip",
+  "example": "let suppressInvalidation = 0; suppressInvalidation++; createNode(); // afterCreate destroys node in another",
+  "fix_example": "Scope suppression flag to the target instance or tree instead of using",
+  "trap": "Single-tree synchronous operation that cannot trigger callbacks or mutations on other instances.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mobxjs/mobx-state-tree",
+    "pr_number": 2326,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by coolsoftwaretyler (MIT); verbatim comment not stored. Source: https://github.com/mobxjs/mobx-state-tree/pull/2326#discussion_r4827738412 at src/types/utility-types/reference.ts:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

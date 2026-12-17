@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-chunking-loop-drops-trailing-accumulator",
+  "bank": "production",
+  "language": "Go",
+  "class": "chunking-loop-drops-trailing-accumulator",
+  "category": "data-integrity",
+  "trigger": "Loop flushes accumulated batch only when size limit is exceeded, omitting post-loop flush",
+  "guard_missing": "Append non-empty accumulator to output slice after the loop finishes",
+  "root_cause": "Loop only flushes the accumulator when size exceeds the limit, dropping any remaining items after the loop ends.",
+  "example": "A chunking function appends `acc` when `length > maxChars` but never appends the final `acc`",
+  "fix_example": "if len(acc) != 0 { chunked = append(chunked, acc) }",
+  "trap": "When the input is empty or the loop always flushes on the final iteration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ergochat/ergo",
+    "pr_number": 2273,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by slingamn (MIT); verbatim comment not stored. Source: https://github.com/ergochat/ergo/pull/2273#discussion_r2145792195 at irc/utils/chunks.go:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

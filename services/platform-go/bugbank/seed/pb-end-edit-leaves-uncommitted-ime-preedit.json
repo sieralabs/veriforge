@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-end-edit-leaves-uncommitted-ime-preedit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "end-edit-leaves-uncommitted-ime-preedit",
+  "category": "ui-state",
+  "trigger": "Text input ends editing while an IME composition preedit is still active",
+  "guard_missing": "Clear or commit active IME preedit and resync backing text on end-edit",
+  "root_cause": "EndEdit clears self.edit without clearing or committing active IME preedit, leaving uncommitted text displayed.",
+  "example": "Blurring a textbox during IME composition leaves uncommitted preedit visible while model stays empty",
+  "fix_example": "TextEvent::EndEdit => { self.clear_preedit(cx); self.edit = false; ... }",
+  "trap": "Not a bug if IME composition is committed or cancelled before end-edit fires",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vizia/vizia",
+    "pr_number": 859,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vizia/vizia/pull/859#discussion_r4929722983 at crates/vizia_core/src/views/textbox.rs:2865.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

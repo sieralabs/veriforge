@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-integer-division-produces-zero-chunk-size",
+  "bank": "production",
+  "language": "Rust",
+  "class": "integer-division-produces-zero-chunk-size",
+  "category": "api-contract",
+  "trigger": "Element count is smaller than divisor when computing chunk size",
+  "guard_missing": "Assert numerator >= divisor or clamp chunk size to at least 1",
+  "root_cause": "Integer division in_vec / factor yields 0 when in_vec < factor, causing chunks(0) to panic.",
+  "example": "Computing per_piece = in_vec / factor yields 0 when in_vec < factor, causing slices.chunks(0) to panic.",
+  "fix_example": "Assert in_vec >= factor before dividing so chunk size cannot be zero.",
+  "trap": "Numerator is already validated to be a non-zero multiple of divisor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tracel-ai/cubecl",
+    "pr_number": 1826,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nathanielsimard (Apache-2.0); verbatim comment not stored. Source: https://github.com/tracel-ai/cubecl/pull/1826#discussion_r4587290239 at crates/cubecl-core/src/post_processing/unroll.rs:571.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

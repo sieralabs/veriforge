@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-save-leaves-stale-inmemory-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-save-leaves-stale-inmemory-state",
+  "category": "data-integrity",
+  "trigger": "Immutable patch is saved asynchronously without updating the in-memory state",
+  "guard_missing": "Update in-memory store synchronously when scheduling async persistence",
+  "root_cause": "Scheduling async storage persistence without updating the in-memory store leaves callers reading stale state on rapid",
+  "example": "onBlocked(ruleset.applyPatch(patch)) only calls saveToLocalStorage, leaving #ruleset stale for rapid clicks",
+  "fix_example": "Update the in-memory store synchronously before or alongside calling saveToLocalStorage.",
+  "trap": "When callers await persistence or cannot trigger another operation before storage sync",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "iorate/ublacklist",
+    "pr_number": 782,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/iorate/ublacklist/pull/782#discussion_r3166413908 at src/scripts/serpinfo/dialog.tsx:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

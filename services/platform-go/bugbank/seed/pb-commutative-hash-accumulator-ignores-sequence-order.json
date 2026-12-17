@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-commutative-hash-accumulator-ignores-sequence-order",
+  "bank": "production",
+  "language": "Python",
+  "class": "commutative-hash-accumulator-ignores-sequence-order",
+  "category": "data-integrity",
+  "trigger": "Partition content hash uses sum/XOR accumulators over rows, ignoring row ordering",
+  "guard_missing": "Include row index/position in the hash computation for order-sensitive pipelines",
+  "root_cause": "Commutative sum/XOR hash accumulators produce identical hashes for reordered sequences, causing stale checkpoint reuse.",
+  "example": "Hashing [A, B, C] and [A, C, B] via XOR/sum produces identical hashes, reusing stale",
+  "fix_example": "Include each element's index or position in the hash computation for order-sensitive sequences.",
+  "trap": "The downstream pipeline is strictly order-insensitive (multiset semantics).",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datajuicer/data-juicer",
+    "pr_number": 1036,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fengrui-z (Apache-2.0); verbatim comment not stored. Source: https://github.com/datajuicer/data-juicer/pull/1036#discussion_r3726322041 at data_juicer/core/executor/ray_executor_partitioned.py:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

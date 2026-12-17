@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-vhost-check-uses-default-root",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pre-vhost-check-uses-default-root",
+  "category": "security",
+  "trigger": "Request arrives for a virtual host whose root differs from the default root",
+  "guard_missing": "Deferring filesystem checks until after virtual-host routing resolves the target root",
+  "root_cause": "Trailing-slash directory check runs before virtual-host selection, probing the default root and leaking its directories.",
+  "example": "Running a trailing-slash directory check before vhost selection probes the default root and leaks its",
+  "fix_example": "Defer filesystem directory checks until after virtual-host routing resolves the target document root.",
+  "trap": "When virtual hosts are not configured or share the exact same document root",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "static-web-server/static-web-server",
+    "pr_number": 748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joseluisq (Apache-2.0); verbatim comment not stored. Source: https://github.com/static-web-server/static-web-server/pull/748#discussion_r4234369606 at src/handler.rs:309.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

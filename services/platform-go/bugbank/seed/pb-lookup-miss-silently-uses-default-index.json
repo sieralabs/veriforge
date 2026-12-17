@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lookup-miss-silently-uses-default-index",
+  "bank": "production",
+  "language": "Python",
+  "class": "lookup-miss-silently-uses-default-index",
+  "category": "error-handling",
+  "trigger": "Looking up an explicit target label in model classes and silently using a hardcoded default",
+  "guard_missing": "Raise an error when an explicitly specified target label is absent from the available classes.",
+  "root_cause": "Explicitly requested target label absent from model classes silently falls back to hardcoded default column",
+  "example": "Searching classes_ for treatment_value and keeping col_idx = 1 when no match is found.",
+  "fix_example": "Raise an error when an explicitly provided target label is missing from available classes.",
+  "trap": "Not a bug if the default index is only used when no target label was specified.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "py-why/dowhy",
+    "pr_number": 1795,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/py-why/dowhy/pull/1795#discussion_r3999195300 at dowhy/causal_estimators/propensity_score_estimator.py:172.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

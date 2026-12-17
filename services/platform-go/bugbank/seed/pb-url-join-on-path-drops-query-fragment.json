@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-join-on-path-drops-query-fragment",
+  "bank": "production",
+  "language": "Rust",
+  "class": "url-join-on-path-drops-query-fragment",
+  "category": "api-contract",
+  "trigger": "Resolving a relative URL by joining only its path component onto a base URL",
+  "guard_missing": "Reconstructing or preserving query string and fragment before joining with the base URL",
+  "root_cause": "Joining base_url with url.path() discards the relative URL's query string and fragment.",
+  "example": "Calling base_url.join(url.path()) strips ?token=... and #section from relative URLs during resolution.",
+  "fix_example": "Reconstruct relative reference with path(), query(), and fragment() before calling base_url.join(&rel).",
+  "trap": "When the URL is guaranteed to be a bare path without query or fragment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Stremio/stremio-core",
+    "pr_number": 935,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Stremio/stremio-core/pull/935#discussion_r2838257267 at src/types/resource/stream.rs:890.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

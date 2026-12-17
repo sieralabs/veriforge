@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-event-id-dedup-misses-duplicate-notifications",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "event-id-dedup-misses-duplicate-notifications",
+  "category": "concurrency",
+  "trigger": "Platform delivers two distinct event types with different event_ids for one user message.",
+  "guard_missing": "Deduplication keys only on event_id instead of shared channel and message timestamp.",
+  "root_cause": "Deduplicating only by event_id lets two distinct event types for one message run hooks twice and stick status.",
+  "example": "Both message and app_mention events pass event_id dedup, running hooks twice and leaving status stuck.",
+  "fix_example": "Key deduplication on the shared channel and message timestamp rather than event_id alone.",
+  "trap": "Not a bug if each event_id represents a distinct user action.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/eve",
+    "pr_number": 7817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AndrewBarba (Apache-2.0); verbatim comment not stored. Source: https://github.com/vercel/eve/pull/7817#discussion_r4954925895 at packages/eve/src/channels/slack/dispatch.ts:597.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

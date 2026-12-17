@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-byte-length-check-slices-multibyte-char",
+  "bank": "production",
+  "language": "Rust",
+  "class": "byte-length-check-slices-multibyte-char",
+  "category": "api-contract",
+  "trigger": "Input string has expected byte length but contains multibyte UTF-8 characters",
+  "guard_missing": "Check is_ascii() or char boundaries before slicing string by byte indices",
+  "root_cause": "Checking byte length without checking ASCII allows multibyte UTF-8 strings to panic when sliced at byte indices.",
+  "example": "Checking s.len() != 6 then slicing &s[0..2] panics on 6-byte non-ASCII input",
+  "fix_example": "if s.len() != 6 || !s.is_ascii() { return Err(...); }",
+  "trap": "Input is guaranteed ASCII by prior validation or parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "karinushka/paneru",
+    "pr_number": 512,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by karinushka (MIT); verbatim comment not stored. Source: https://github.com/karinushka/paneru/pull/512#discussion_r4712259446 at src/config.rs:1239.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

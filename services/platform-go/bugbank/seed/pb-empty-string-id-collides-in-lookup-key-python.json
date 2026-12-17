@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-id-collides-in-lookup-key-python",
+  "bank": "production",
+  "language": "Python",
+  "class": "empty-string-id-collides-in-lookup-key",
+  "category": "data-integrity",
+  "trigger": "checking `is not None` instead of truthiness when building a lookup key from an optional string ID",
+  "guard_missing": "treating an empty string ID as absent and falling back to the secondary key",
+  "root_cause": "Checking `is not None` treats empty-string IDs as present, colliding keys across unrelated items.",
+  "example": "When ref='', f'ref:{ref}' produces 'ref:', colliding across unrelated items instead of using name.",
+  "fix_example": "return f'ref:{id}' if id else f'name:{name}'",
+  "trap": "not a bug when empty strings are valid distinct identifiers or rejected upstream",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "genkit-ai/genkit",
+    "pr_number": 7695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by genkit-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/genkit-ai/genkit/pull/7695#discussion_r4952895806 at py/packages/genkit/src/genkit/_ai/_generate.py:1594.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
