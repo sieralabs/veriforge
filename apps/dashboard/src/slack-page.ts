@@ -870,11 +870,11 @@ export function mountSlackPage(
     headerStatus.append(statusBadge, refreshBtn)
     header.append(headerCopy, headerStatus)
 
-    // 2. Main two-column grid (Webhook Configuration Card + Live Block Kit Preview Card)
+    // 2. Main hairline split (Webhook Configuration + Live Block Kit Preview)
     const grid = el('div', undefined, 'vf-slack-grid')
 
-    // 2a. Webhook Configuration Card
-    const configCard = el('section', undefined, 'vf-slack-card')
+    // 2a. Webhook Configuration Section
+    const configCard = el('section', undefined, 'vf-slack-card vf-slack-config-col')
     const configHead = el('div', undefined, 'vf-slack-card-head')
     const configHeadCopy = el('div', undefined, 'vf-slack-card-head-copy')
     configHeadCopy.append(
@@ -890,8 +890,8 @@ export function mountSlackPage(
     form.noValidate = true
     form.dataset.slackForm = 'config'
 
-    // Incoming Webhook URL field
-    const webhookField = el('div', undefined, 'vf-slack-field')
+    // Incoming Webhook URL hairline row
+    const webhookField = el('div', undefined, 'vf-slack-field vf-slack-config-row')
     const webhookLabel = el('label', 'Incoming Webhook URL') as HTMLLabelElement
     webhookLabel.htmlFor = 'vf-slack-webhook-url'
 
@@ -946,8 +946,8 @@ export function mountSlackPage(
 
     webhookField.append(webhookLabel, webhookInput, maskedHint, webhookErrEl)
 
-    // Channel Name + Minimum Severity row
-    const channelSeverityRow = el('div', undefined, 'vf-slack-field-row')
+    // Channel Name + Minimum Severity hairline row
+    const channelSeverityRow = el('div', undefined, 'vf-slack-field-row vf-slack-config-row')
 
     const channelField = el('div', undefined, 'vf-slack-field')
     const channelLabel = el('label', 'Target Channel Name') as HTMLLabelElement
@@ -1023,8 +1023,8 @@ export function mountSlackPage(
 
     channelSeverityRow.append(channelField, sevField)
 
-    // 4 Event Subscription checkboxes
-    const eventsFieldset = el('fieldset', undefined, 'vf-slack-events-fieldset')
+    // 4 Event Subscription compact inline toggles
+    const eventsFieldset = el('fieldset', undefined, 'vf-slack-events-fieldset vf-slack-config-row')
     eventsFieldset.append(el('legend', 'Event Subscriptions', 'vf-slack-events-legend'))
 
     for (const def of SLACK_EVENT_DEFINITIONS) {
@@ -1132,8 +1132,8 @@ export function mountSlackPage(
     form.append(webhookField, channelSeverityRow, eventsFieldset, feedbackEl, actionsRow)
     configCard.append(configHead, form)
 
-    // 2b. Live Slack Block Kit Preview Card
-    const previewCard = el('section', undefined, 'vf-slack-card')
+    // 2b. Live Slack Block Kit Preview Section
+    const previewCard = el('section', undefined, 'vf-slack-card vf-slack-preview-col')
     const previewHead = el('div', undefined, 'vf-slack-card-head')
     const previewHeadCopy = el('div', undefined, 'vf-slack-card-head-copy')
     previewHeadCopy.append(
@@ -1149,8 +1149,8 @@ export function mountSlackPage(
 
     grid.append(configCard, previewCard)
 
-    // 3. Recent Delivery History Card
-    const historyCard = el('section', undefined, 'vf-slack-card')
+    // 3. Recent Delivery History Section
+    const historyCard = el('section', undefined, 'vf-slack-card vf-slack-history-section')
     const historyHead = el('div', undefined, 'vf-slack-card-head')
     const historyHeadCopy = el('div', undefined, 'vf-slack-card-head-copy')
     historyHeadCopy.append(

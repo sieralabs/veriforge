@@ -1353,121 +1353,26 @@ export function mountBillingPage(
     commitRoot(root, focusSnapshot)
   }
 
-  function buildUsageSection(usage: BillingUsage): HTMLElement {
-    const grid = el('section', undefined, 'vf-billing-usage-grid')
-    grid.setAttribute('aria-label', 'Monthly usage meters')
+  function buildSubscriptionUsageSection(
+    current: BillingPayload,
+    renderSignal: AbortSignal,
+  ): HTMLElement {
+    const section = el('section', undefined, 'vf-billing-section vf-billing-usage-section')
+    section.dataset.billingSection = 'usage'
 
-    const meters: readonly Readonly<{
-      id: string
-      label: string
-      used: number
-      limit: number
-    }>[] = [
-      {
-        id: 'reviews',
-        label: 'PR Reviews',
-        used: usage.reviews_used,
-        limit: usage.reviews_limit,
-      },
-      {
-        id: 'security_scans',
-        label: 'Security Scans',
-        used: usage.security_scans_used,
-        limit: usage.security_scans_limit,
-      },
-      {
-        id: 'repositories',
-        label: 'Tracked Repositories',
-        used: usage.repositories_count,
-        limit: usage.repositories_limit,
-      },
-      {
-        id: 'api_keys',
-        label: 'Personal API Keys',
-        used: usage.api_keys_count,
-        limit: usage.api_keys_limit,
-      },
-    ]
-
-    for (const meter of meters) {
-      const pct = computeUsagePercent(meter.used, meter.limit)
-      const isWarning = pct >= 80
-      const toneClass = isWarning ? 'is-amber' : 'is-emerald'
-      const remaining = Math.max(0, meter.limit - meter.used)
-
-      const card = el(
-        'article',
-        undefined,
-        `vf-billing-meter-card ${isWarning ? 'is-amber' : ''}`.trim(),
-      )
-      card.dataset.usageMeter = meter.id
-
-      const top = el('div', undefined, 'vf-billing-meter-top')
-      top.append(
-        el('span', meter.label, 'vf-billing-meter-label'),
-        el('span', `${pct}%`, `vf-billing-pill ${toneClass}`),
-      )
-
-      const values = el('div', undefined, 'vf-billing-meter-values')
-      values.append(
-        el('span', String(meter.used), 'vf-billing-meter-used'),
-        el('span', `/ ${meter.limit}`, 'vf-billing-meter-limit'),
-      )
-
-      const track = el('div', undefined, 'vf-billing-meter-track')
-      track.setAttribute('role', 'progressbar')
-      track.setAttribute('aria-label', `${meter.label} usage`)
-      track.setAttribute('aria-valuemin', '0')
-      track.setAttribute('aria-valuemax', '100')
-      track.setAttribute('aria-valuenow', String(pct))
-
-      const fill = el('div', undefined, `vf-billing-meter-fill ${toneClass}`)
-      fill.style.width = `${pct}%`
-      track.append(fill)
-
-      const metaText =
-        meter.limit <= 0
-          ? meter.used > 0
-            ? 'Usage exceeds zero quota'
-            : 'No quota configured'
-          : remaining === 0
-            ? 'Monthly allowance reached'
-            : `${remaining} remaining this cycle`
-      const meta = el('span', metaText, 'vf-billing-meter-meta')
-
-      card.append(top, values, track, meta)
-      grid.append(card)
-    }
-
-    return grid
-  }
-
-  function buildPlansSection(current: BillingPayload, renderSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-billing-panel')
-    panel.dataset.billingSection = 'plans'
-
-    const head = el('div', undefined, 'vf-billing-panel-head')
-    const headCopy = el('div')
-    headCopy.append(
-      el('h2', 'Transparent Plan Tiers', 'vf-billing-panel-title'),
-      el(
-        'p',
-        `Current plan: ${current.plan_label} (${formatUsd(current.monthly_price_usd)}/mo) — predictable USD pricing with clear monthly allowances.`,
-        'vf-billing-panel-desc',
-      ),
-    )
-    const activeSummary = el(
-      'span',
-      `Active · ${current.plan_label}`,
-      'vf-billing-pill is-emerald',
-    )
-    head.append(headCopy, activeSummary)
-
-    // Payment Provider & Subscription Status Row
+    // Subscription Status & Dodo Payments Portal Row
     const statusBar = el('div', undefined, 'vf-billing-subscription-bar')
     statusBar.dataset.billingSubscriptionBar = 'true'
 
     const statusMeta = el('div', undefined, 'vf-billing-subscription-meta')
+    const currentPlanSummary = el('div', undefined, 'vf-billing-current-plan')
+    currentPlanSummary.append(
+      el('span', 'Current Plan', 'vf-billing-current-plan-label'),
+      el('strong', current.plan_label, 'vf-billing-current-plan-name'),
+      el('span', `${formatUsd(current.monthly_price_usd)}/mo`, 'vf-billing-current-plan-price'),
+    )
+    statusMeta.append(currentPlanSummary)
+
     const subStatus = formatSubscriptionStatus(current)
     const statusPill = el(
       'span',
@@ -1527,6 +1432,119 @@ export function mountBillingPage(
 
     const portalFeedbackBox = createFeedbackBanner(portalFeedback, 'portal')
 
+    // Sleek Horizontal Hairline KPI Strip (4 Usage Meters)
+    const usage = current.usage
+    const grid = el('div', undefined, 'vf-billing-usage-grid')
+    grid.setAttribute('role', 'region')
+    grid.setAttribute('aria-label', 'Monthly usage meters')
+
+    const meters: readonly Readonly<{
+      id: string
+      label: string
+      used: number
+      limit: number
+    }>[] = [
+      {
+        id: 'reviews',
+        label: 'PR Reviews',
+        used: usage.reviews_used,
+        limit: usage.reviews_limit,
+      },
+      {
+        id: 'security_scans',
+        label: 'Security Scans',
+        used: usage.security_scans_used,
+        limit: usage.security_scans_limit,
+      },
+      {
+        id: 'repositories',
+        label: 'Tracked Repositories',
+        used: usage.repositories_count,
+        limit: usage.repositories_limit,
+      },
+      {
+        id: 'api_keys',
+        label: 'Personal API Keys',
+        used: usage.api_keys_count,
+        limit: usage.api_keys_limit,
+      },
+    ]
+
+    for (const meter of meters) {
+      const pct = computeUsagePercent(meter.used, meter.limit)
+      const isWarning = pct >= 80
+      const toneClass = isWarning ? 'is-amber' : 'is-emerald'
+      const remaining = Math.max(0, meter.limit - meter.used)
+
+      const cell = el(
+        'article',
+        undefined,
+        `vf-billing-meter-card ${isWarning ? 'is-amber' : ''}`.trim(),
+      )
+      cell.dataset.usageMeter = meter.id
+
+      const top = el('div', undefined, 'vf-billing-meter-top')
+      top.append(
+        el('span', meter.label, 'vf-billing-meter-label'),
+        el('span', `${pct}%`, `vf-billing-meter-pct ${toneClass}`),
+      )
+
+      const values = el('div', undefined, 'vf-billing-meter-values')
+      values.append(
+        el('span', String(meter.used), 'vf-billing-meter-used'),
+        el('span', `/ ${meter.limit}`, 'vf-billing-meter-limit'),
+      )
+
+      const track = el('div', undefined, 'vf-billing-meter-track')
+      track.setAttribute('role', 'progressbar')
+      track.setAttribute('aria-label', `${meter.label} usage`)
+      track.setAttribute('aria-valuemin', '0')
+      track.setAttribute('aria-valuemax', '100')
+      track.setAttribute('aria-valuenow', String(pct))
+
+      const fill = el('div', undefined, `vf-billing-meter-fill ${toneClass}`)
+      fill.style.width = `${pct}%`
+      track.append(fill)
+
+      const metaText =
+        meter.limit <= 0
+          ? meter.used > 0
+            ? 'Usage exceeds zero quota'
+            : 'No quota configured'
+          : remaining === 0
+            ? 'Monthly allowance reached'
+            : `${remaining} remaining this cycle`
+      const meta = el('span', metaText, 'vf-billing-meter-meta')
+
+      cell.append(top, values, track, meta)
+      grid.append(cell)
+    }
+
+    section.append(statusBar, portalFeedbackBox, grid)
+    return section
+  }
+
+  function buildPlansSection(current: BillingPayload, renderSignal: AbortSignal): HTMLElement {
+    const panel = el('section', undefined, 'vf-billing-section')
+    panel.dataset.billingSection = 'plans'
+
+    const head = el('div', undefined, 'vf-billing-panel-head')
+    const headCopy = el('div')
+    headCopy.append(
+      el('h2', 'Transparent Plan Tiers', 'vf-billing-panel-title'),
+      el(
+        'p',
+        `Current plan: ${current.plan_label} (${formatUsd(current.monthly_price_usd)}/mo) — predictable USD pricing with clear monthly allowances.`,
+        'vf-billing-panel-desc',
+      ),
+    )
+    const activeSummary = el(
+      'span',
+      `Active · ${current.plan_label}`,
+      'vf-billing-pill is-emerald',
+    )
+    head.append(headCopy, activeSummary)
+
     const checkoutEnabled = current.checkout_enabled === true
     const portalEnabled = current.portal_enabled === true
 
@@ -1550,7 +1568,7 @@ export function mountBillingPage(
         card.dataset.upgradeHighlight = 'true'
       }
 
-      const top = el('div')
+      const top = el('div', undefined, 'vf-billing-plan-top')
       const cardHead = el('div', undefined, 'vf-billing-plan-head')
       cardHead.append(el('h3', tier.name, 'vf-billing-plan-name'))
       if (isActive) {
@@ -1652,18 +1670,25 @@ export function mountBillingPage(
       grid.append(card)
     }
 
-    panel.append(head, statusBar, portalFeedbackBox, grid)
+    panel.append(head, grid)
     return panel
   }
 
   function buildSpendAlertsSection(renderSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-billing-panel')
+    const panel = el('section', undefined, 'vf-billing-section vf-billing-settings-row')
     panel.dataset.billingSection = 'spend-alerts'
 
-    const head = el('div', undefined, 'vf-billing-panel-head')
-    const headCopy = el('div')
-    headCopy.append(
-      el('h2', 'Monthly Spend Alerts', 'vf-billing-panel-title'),
+    const labelCol = el('div', undefined, 'vf-billing-row-label')
+    const headRow = el('div', undefined, 'vf-billing-row-head')
+    headRow.append(el('h2', 'Monthly Spend Alerts', 'vf-billing-panel-title'))
+
+    const dirtyBadge = el('span', 'Unsaved changes', 'vf-billing-pill is-amber')
+    dirtyBadge.dataset.spendDirtyBadge = 'true'
+    dirtyBadge.hidden = !spendDraftDirty
+    headRow.append(dirtyBadge)
+
+    labelCol.append(
+      headRow,
       el(
         'p',
         'Set a clear monthly USD threshold and get notified before your workspace approaches its cap.',
@@ -1671,12 +1696,7 @@ export function mountBillingPage(
       ),
     )
 
-    const dirtyBadge = el('span', 'Unsaved changes', 'vf-billing-pill is-amber')
-    dirtyBadge.dataset.spendDirtyBadge = 'true'
-    dirtyBadge.hidden = !spendDraftDirty
-
-    head.append(headCopy, dirtyBadge)
-
+    const controlCol = el('div', undefined, 'vf-billing-row-control')
     const feedbackBox = createFeedbackBanner(spendFeedback, 'spend-alert')
 
     const form = el('form', undefined, 'vf-billing-form')
@@ -1688,7 +1708,9 @@ export function mountBillingPage(
       dirtyBadge.hidden = false
     }
 
-    // Toggle: Enable Monthly Cap
+    // Compact hairline toggles
+    const togglesWrap = el('div', undefined, 'vf-billing-toggle-list')
+
     const enabledRow = el('label', undefined, 'vf-billing-checkbox-row')
     enabledRow.htmlFor = 'vf-billing-cap-enabled'
     const enabledCheckbox = el('input', undefined, 'vf-billing-checkbox')
@@ -1716,34 +1738,6 @@ export function mountBillingPage(
     )
     enabledRow.append(enabledCheckbox, enabledCopy)
 
-    // Input: Monthly Cap (USD)
-    const capField = el('div', undefined, 'vf-billing-field')
-    const capLabel = el('label', 'Monthly Cap (USD)', 'vf-billing-label')
-    capLabel.htmlFor = 'vf-billing-cap-usd'
-    const capInput = el('input', undefined, 'vf-billing-input vf-billing-input-mono')
-    capInput.type = 'number'
-    capInput.id = 'vf-billing-cap-usd'
-    capInput.dataset.focusKey = 'spend-cap-usd'
-    capInput.setAttribute('min', '0')
-    capInput.setAttribute('step', '1')
-    capInput.placeholder = '50'
-    capInput.value = spendDraft.monthlyCapUsd
-    capInput.disabled = isBillingPatchBusy()
-    capInput.addEventListener(
-      'input',
-      () => {
-        spendDraft.monthlyCapUsd = capInput.value
-        markDirty()
-      },
-      { signal: renderSignal },
-    )
-    capField.append(
-      capLabel,
-      capInput,
-      el('span', 'Enter a whole or decimal USD cap (e.g. 50 or 125).', 'vf-billing-hint'),
-    )
-
-    // Checkbox: Warn at 80% usage
     const warn80Row = el('label', undefined, 'vf-billing-checkbox-row')
     warn80Row.htmlFor = 'vf-billing-warn-80'
     const warn80Checkbox = el('input', undefined, 'vf-billing-checkbox')
@@ -1771,7 +1765,37 @@ export function mountBillingPage(
     )
     warn80Row.append(warn80Checkbox, warn80Copy)
 
-    // Input: Alert Email
+    togglesWrap.append(enabledRow, warn80Row)
+
+    // Compact 2-column inputs: Monthly Cap (USD) + Alert Email
+    const inputPair = el('div', undefined, 'vf-billing-input-pair')
+
+    const capField = el('div', undefined, 'vf-billing-field')
+    const capLabel = el('label', 'Monthly Cap (USD)', 'vf-billing-label')
+    capLabel.htmlFor = 'vf-billing-cap-usd'
+    const capInput = el('input', undefined, 'vf-billing-input vf-billing-input-mono')
+    capInput.type = 'number'
+    capInput.id = 'vf-billing-cap-usd'
+    capInput.dataset.focusKey = 'spend-cap-usd'
+    capInput.setAttribute('min', '0')
+    capInput.setAttribute('step', '0.01')
+    capInput.placeholder = '50'
+    capInput.value = spendDraft.monthlyCapUsd
+    capInput.disabled = isBillingPatchBusy()
+    capInput.addEventListener(
+      'input',
+      () => {
+        spendDraft.monthlyCapUsd = capInput.value
+        markDirty()
+      },
+      { signal: renderSignal },
+    )
+    capField.append(
+      capLabel,
+      capInput,
+      el('span', 'Whole or decimal USD cap (e.g. 50 or 125).', 'vf-billing-hint'),
+    )
+
     const emailField = el('div', undefined, 'vf-billing-field')
     const emailLabel = el('label', 'Alert Email', 'vf-billing-label')
     emailLabel.htmlFor = 'vf-billing-alert-email'
@@ -1796,10 +1820,12 @@ export function mountBillingPage(
       emailInput,
       el(
         'span',
-        'Optional recipient for budget threshold emails (defaults to your account email if blank).',
+        'Defaults to your account email if left blank.',
         'vf-billing-hint',
       ),
     )
+
+    inputPair.append(capField, emailField)
 
     const actions = el('div', undefined, 'vf-billing-form-actions')
     const saveBtn = el(
@@ -1821,13 +1847,14 @@ export function mountBillingPage(
       { signal: renderSignal },
     )
 
-    form.append(enabledRow, capField, warn80Row, emailField, actions)
-    panel.append(head, feedbackBox, form)
+    form.append(togglesWrap, inputPair, actions)
+    controlCol.append(feedbackBox, form)
+    panel.append(labelCol, controlCol)
     return panel
   }
 
   function buildApiKeysSection(renderSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-billing-panel')
+    const panel = el('section', undefined, 'vf-billing-section')
     panel.dataset.billingSection = 'api-keys'
 
     const head = el('div', undefined, 'vf-billing-panel-head')
@@ -1930,19 +1957,20 @@ export function mountBillingPage(
       secretBanner.append(secretHead, codeRow, syncHint)
     }
 
-    // Create Key Form
-    const createForm = el('form', undefined, 'vf-billing-form')
+    // Slim 1-line inline Create API Key bar
+    const createForm = el('form', undefined, 'vf-billing-create-bar')
     createForm.noValidate = true
     createForm.dataset.createKeyForm = 'true'
 
-    const nameField = el('div', undefined, 'vf-billing-field')
-    const nameLabel = el('label', 'Key Name', 'vf-billing-label')
+    const nameWrap = el('div', undefined, 'vf-billing-create-name')
+    const nameLabel = el('label', 'Key Name', 'vf-billing-sr-label')
     nameLabel.htmlFor = 'vf-billing-key-name'
     const nameInput = el('input', undefined, 'vf-billing-input')
     nameInput.type = 'text'
     nameInput.id = 'vf-billing-key-name'
     nameInput.dataset.focusKey = 'api-key-name'
-    nameInput.placeholder = 'Local CLI · MacBook Pro'
+    nameInput.placeholder = 'Key name (e.g. Local CLI · MacBook Pro)'
+    nameInput.setAttribute('aria-label', 'Key Name')
     nameInput.value = keyFormDraft.name
     nameInput.disabled = creatingKey
     nameInput.addEventListener(
@@ -1952,14 +1980,15 @@ export function mountBillingPage(
       },
       { signal: renderSignal },
     )
-    nameField.append(nameLabel, nameInput)
+    nameWrap.append(nameLabel, nameInput)
 
-    const scopesField = el('div', undefined, 'vf-billing-field')
-    scopesField.append(el('span', 'Scopes', 'vf-billing-label'))
-    const scopesGrid = el('div', undefined, 'vf-billing-scopes-grid')
+    const scopesGroup = el('div', undefined, 'vf-billing-scopes-inline')
+    scopesGroup.setAttribute('role', 'group')
+    scopesGroup.setAttribute('aria-label', 'API key scopes')
     for (const def of API_KEY_SCOPE_DEFINITIONS) {
       const optionLabel = el('label', undefined, 'vf-billing-scope-option')
       optionLabel.htmlFor = `vf-billing-scope-${def.scope}`
+      optionLabel.title = def.description
       const cb = el('input', undefined, 'vf-billing-checkbox')
       cb.type = 'checkbox'
       cb.id = `vf-billing-scope-${def.scope}`
@@ -1974,26 +2003,18 @@ export function mountBillingPage(
         },
         { signal: renderSignal },
       )
-      const copy = el('div', undefined, 'vf-billing-checkbox-copy')
-      copy.append(
-        el('span', def.label, 'vf-billing-scope-name'),
-        el('span', def.description, 'vf-billing-scope-desc'),
-      )
-      optionLabel.append(cb, copy)
-      scopesGrid.append(optionLabel)
+      optionLabel.append(cb, el('span', def.label, 'vf-billing-scope-name'))
+      scopesGroup.append(optionLabel)
     }
-    scopesField.append(scopesGrid)
 
-    const createActions = el('div', undefined, 'vf-billing-form-actions')
     const createBtn = el(
       'button',
-      creatingKey ? 'Creating…' : 'Create API Key',
+      creatingKey ? 'Creating…' : '+ Create API Key',
       'vf-billing-btn vf-billing-btn-primary',
     )
     createBtn.type = 'submit'
     createBtn.dataset.focusKey = 'billing-create-key'
     createBtn.disabled = creatingKey
-    createActions.append(createBtn)
 
     createForm.addEventListener(
       'submit',
@@ -2003,10 +2024,10 @@ export function mountBillingPage(
       },
       { signal: renderSignal },
     )
-    createForm.append(nameField, scopesField, createActions)
+    createForm.append(nameWrap, scopesGroup, createBtn)
 
-    // Active Keys List
-    const listWrap = el('div', undefined, 'vf-billing-keys-list')
+    // Active Keys Full-Width Flat Hairline Table
+    const listWrap = el('div', undefined, 'vf-billing-table-wrap')
     listWrap.dataset.apiKeysList = 'true'
 
     if (apiKeys.length === 0) {
@@ -2018,38 +2039,53 @@ export function mountBillingPage(
         ),
       )
     } else {
+      const table = el('table', undefined, 'vf-billing-table')
+      const thead = el('thead')
+      const headRow = el('tr')
+      for (const col of ['Name', 'Prefix', 'Scopes', 'Created', 'Last Used', 'Action']) {
+        headRow.append(el('th', col))
+      }
+      thead.append(headRow)
+
+      const tbody = el('tbody')
       for (const key of apiKeys) {
         const isRevoking = revokingKeyIds.has(key.id)
-        const row = el('article', undefined, 'vf-billing-key-row')
+        const row = el('tr', undefined, 'vf-billing-key-row')
         row.dataset.apiKeyRow = key.id
 
-        const main = el('div', undefined, 'vf-billing-key-main')
-        const titleRow = el('div', undefined, 'vf-billing-key-title-row')
-        titleRow.append(
-          el('span', key.name, 'vf-billing-key-name'),
-          el('code', formatMaskedKeyPrefix(key.prefix), 'vf-billing-key-prefix'),
+        const nameCell = el('td')
+        nameCell.append(el('span', key.name, 'vf-billing-key-name'))
+
+        const prefixCell = el('td')
+        prefixCell.append(el('code', formatMaskedKeyPrefix(key.prefix), 'vf-billing-key-prefix'))
+
+        const scopesCell = el('td')
+        const scopesRow = el('div', undefined, 'vf-billing-key-scopes')
+        for (const scope of key.scopes) {
+          scopesRow.append(el('span', scope, 'vf-billing-scope-pill'))
+        }
+        scopesCell.append(scopesRow)
+
+        const createdCell = el(
+          'td',
+          `Created ${formatDateLabel(key.created_at)}`,
+          'vf-billing-key-date',
         )
 
-        const metaRow = el('div', undefined, 'vf-billing-key-meta-row')
-        for (const scope of key.scopes) {
-          metaRow.append(el('span', scope, 'vf-billing-scope-pill'))
-        }
-        metaRow.append(
-          el('span', `Created ${formatDateLabel(key.created_at)}`, 'vf-billing-key-date'),
-        )
+        const lastUsedCell = el('td')
         const lastUsedEl = el(
           'span',
           formatLastUsedLabel(key.last_used_at),
           key.last_used_at ? 'vf-billing-key-date is-used' : 'vf-billing-key-date is-unused',
         )
         lastUsedEl.dataset.apiKeyLastUsed = key.last_used_at ? 'used' : 'never'
-        metaRow.append(lastUsedEl)
-        main.append(titleRow, metaRow)
+        lastUsedCell.append(lastUsedEl)
 
+        const actionCell = el('td', undefined, 'vf-billing-table-action')
         const revokeBtn = el(
           'button',
           isRevoking ? 'Revoking…' : 'Revoke',
-          'vf-billing-btn vf-billing-btn-danger',
+          'vf-billing-btn vf-billing-btn-compact vf-billing-btn-danger',
         )
         revokeBtn.type = 'button'
         revokeBtn.dataset.focusKey = `revoke-key-${key.id}`
@@ -2063,10 +2099,14 @@ export function mountBillingPage(
           },
           { signal: renderSignal },
         )
+        actionCell.append(revokeBtn)
 
-        row.append(main, revokeBtn)
-        listWrap.append(row)
+        row.append(nameCell, prefixCell, scopesCell, createdCell, lastUsedCell, actionCell)
+        tbody.append(row)
       }
+
+      table.append(thead, tbody)
+      listWrap.append(table)
     }
 
     // Quick CLI / API Usage collapsible snippet
@@ -2104,12 +2144,12 @@ export function mountBillingPage(
     usageBody.append(usageNote, usagePre)
     usageDetails.append(usageSummary, usageBody)
 
-    panel.append(head, feedbackBox, secretBanner, createForm, usageDetails, listWrap)
+    panel.append(head, feedbackBox, secretBanner, createForm, listWrap, usageDetails)
     return panel
   }
 
   function buildInvoicesSection(invoices: readonly BillingInvoice[]): HTMLElement {
-    const panel = el('section', undefined, 'vf-billing-panel')
+    const panel = el('section', undefined, 'vf-billing-section vf-billing-section-last')
     panel.dataset.billingSection = 'invoices'
 
     const head = el('div', undefined, 'vf-billing-panel-head')
@@ -2215,15 +2255,10 @@ export function mountBillingPage(
 
     const checkoutConfirmation = buildCheckoutBanner(renderSignal)
     const globalBanner = createFeedbackBanner(globalFeedback, 'global')
-    const usageSection = buildUsageSection(billing.usage)
+    const usageSection = buildSubscriptionUsageSection(billing, renderSignal)
     const plansSection = buildPlansSection(billing, renderSignal)
-
-    const mainGrid = el('div', undefined, 'vf-billing-main-grid')
-    mainGrid.append(
-      buildSpendAlertsSection(renderSignal),
-      buildApiKeysSection(renderSignal),
-    )
-
+    const spendAlertsSection = buildSpendAlertsSection(renderSignal)
+    const apiKeysSection = buildApiKeysSection(renderSignal)
     const invoicesSection = buildInvoicesSection(billing.invoices)
 
     if (checkoutConfirmation) {
@@ -2233,11 +2268,20 @@ export function mountBillingPage(
         globalBanner,
         usageSection,
         plansSection,
-        mainGrid,
+        spendAlertsSection,
+        apiKeysSection,
         invoicesSection,
       )
     } else {
-      root.append(header, globalBanner, usageSection, plansSection, mainGrid, invoicesSection)
+      root.append(
+        header,
+        globalBanner,
+        usageSection,
+        plansSection,
+        spendAlertsSection,
+        apiKeysSection,
+        invoicesSection,
+      )
     }
     commitRoot(root, focusSnapshot)
   }

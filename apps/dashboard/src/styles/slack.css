@@ -1,42 +1,46 @@
 /* ==========================================================================
-   Veriforge — Live Slack Bot & Alert Routing
-   Obsidian (#050608) + Emerald (#34d399) / Amber (#f59e0b) Glass Cards
+   Veriforge — Live Slack Bot & Alert Routing (/slack)
+   Sleek Flat Hairline Obsidian (#09090b) + Emerald (#34d399)
    ========================================================================== */
 
-.vf-slack-root {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 24px 20px 56px;
-  display: grid;
-  gap: 20px;
-  color: var(--text-primary);
-  background:
-    radial-gradient(ellipse 65% 42% at 15% -5%, rgba(52, 211, 153, 0.08), transparent 64%),
-    radial-gradient(ellipse 55% 36% at 88% 0%, rgba(245, 158, 11, 0.07), transparent 62%),
-    #050608;
-  border-radius: var(--radius-xl);
+/* Top-level [hidden] guard so author display: inline-flex/flex/grid rules never override [hidden] */
+[hidden] {
+  display: none !important;
 }
 
-/* Header Card */
+.vf-slack-root {
+  color-scheme: dark;
+  width: 100%;
+  max-width: var(--container-app, 1200px);
+  margin: 0 auto;
+  padding: 0 0 56px;
+  display: grid;
+  gap: 0;
+  color: var(--text-primary, #f4f4f5);
+  background: transparent;
+  border-radius: 0;
+}
+
+/* Flat Hairline Header */
 .vf-slack-header {
-  background: linear-gradient(180deg, rgba(16, 18, 22, 0.94), rgba(10, 11, 14, 0.96));
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-xl);
-  padding: 22px 24px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 20px 52px rgba(0, 0, 0, 0.65);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  border-radius: 0;
+  padding: 0 0 20px;
+  box-shadow: none;
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 18px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
 .vf-slack-header-copy {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   max-width: 680px;
+  min-width: 0;
 }
 
 .vf-slack-kicker-row {
@@ -50,113 +54,121 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-full);
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  padding: 2px 9px;
+  border-radius: var(--radius-full, 9999px);
+  background: rgba(52, 211, 153, 0.09);
+  border: 1px solid rgba(52, 211, 153, 0.26);
   color: #34d399;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.69rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .vf-slack-kicker-dot {
   width: 6px;
   height: 6px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-full, 9999px);
   background: #34d399;
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.75);
   flex-shrink: 0;
 }
 
 .vf-slack-updated-meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono, monospace);
   font-size: 0.72rem;
-  color: var(--text-tertiary);
+  color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-slack-header-copy h1 {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 680;
-  letter-spacing: -0.025em;
-  color: var(--text-primary);
+  font-size: clamp(1.35rem, 2vw, 1.62rem);
+  font-weight: 620;
+  letter-spacing: -0.026em;
+  color: var(--text-primary, #f4f4f5);
 }
 
 .vf-slack-subtitle {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   line-height: 1.55;
-  color: var(--text-secondary);
+  color: var(--text-secondary, #a1a1aa);
 }
 
 .vf-slack-header-status {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .vf-slack-status-badge {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  border-radius: var(--radius-full);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  font-weight: 620;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: var(--radius-full, 9999px);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.74rem;
+  font-weight: 600;
   letter-spacing: 0.01em;
 }
 
 .vf-slack-status-badge.is-connected {
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.36);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
   color: #6ee7b7;
 }
 
 .vf-slack-status-badge.is-disconnected {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary, #a1a1aa);
 }
 
 .vf-slack-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-full);
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full, 9999px);
   flex-shrink: 0;
 }
 
 .vf-slack-status-badge.is-connected .vf-slack-status-dot {
   background: #34d399;
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.8);
 }
 
 .vf-slack-status-badge.is-disconnected .vf-slack-status-dot {
   background: #71717a;
 }
 
-/* Main Two-Column Grid */
+/* Main Hairline Split: Generous proportions >= 1180px, clean single-column stack < 1180px */
 .vf-slack-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  gap: 36px;
   align-items: start;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
 }
 
-/* Shared Glass Card */
+/* Flat Section Container (zero outer glass boxes or shadows) */
 .vf-slack-card {
-  background: linear-gradient(180deg, rgba(16, 18, 22, 0.94), rgba(10, 11, 14, 0.96));
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-xl);
-  padding: 22px 24px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 18px 46px rgba(0, 0, 0, 0.62);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
   display: grid;
   gap: 18px;
+  min-width: 0;
+}
+
+.vf-slack-preview-col {
+  padding-left: 36px;
+  border-left: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+}
+
+.vf-slack-history-section {
+  padding-top: 28px;
 }
 
 .vf-slack-card-head {
@@ -170,82 +182,91 @@
 .vf-slack-card-head-copy {
   display: grid;
   gap: 4px;
+  min-width: 0;
 }
 
 .vf-slack-card-head h2 {
   margin: 0;
-  font-size: 1.04rem;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  color: var(--text-primary);
+  font-size: 0.98rem;
+  font-weight: 620;
+  letter-spacing: -0.018em;
+  color: var(--text-primary, #f4f4f5);
 }
 
 .vf-slack-card-head p {
   margin: 0;
   font-size: 0.82rem;
-  line-height: 1.48;
-  color: var(--text-secondary);
+  line-height: 1.5;
+  color: var(--text-secondary, #a1a1aa);
 }
 
-/* Configuration Form */
+/* Hairline-Divided Configuration Form */
 .vf-slack-form {
   display: grid;
-  gap: 16px;
+  gap: 0;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+}
+
+.vf-slack-config-row {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .vf-slack-field {
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 
 .vf-slack-field label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 580;
+  color: var(--text-secondary, #a1a1aa);
 }
 
 .vf-slack-field-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: 14px;
 }
 
 .vf-slack-input,
 .vf-slack-select {
   width: 100%;
   min-width: 0;
-  height: 42px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #08090c;
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 0.88rem;
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border-hover, rgba(255, 255, 255, 0.12));
+  background: var(--bg-canvas, #09090b);
+  color: var(--text-primary, #f4f4f5);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 0.85rem;
   transition:
-    border-color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
+    border-color var(--dur-fast, 150ms) var(--ease-out, ease-out),
+    box-shadow var(--dur-fast, 150ms) var(--ease-out, ease-out);
 }
 
 .vf-slack-input.is-mono {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.79rem;
 }
 
 .vf-slack-input::placeholder {
-  color: var(--text-disabled);
+  color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-slack-input:hover:not(:disabled),
 .vf-slack-select:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.22));
 }
 
 .vf-slack-input:focus-visible,
 .vf-slack-select:focus-visible {
   outline: 2px solid #34d399;
   outline-offset: 2px;
-  border-color: rgba(52, 211, 153, 0.55);
+  border-color: rgba(52, 211, 153, 0.45);
 }
 
 .vf-slack-input.is-invalid {
@@ -256,87 +277,91 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 11px;
-  border-radius: var(--radius-sm);
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.24);
+  padding: 6px 0 6px 10px;
+  border: 0;
+  border-left: 2px solid rgba(245, 158, 11, 0.55);
+  border-radius: 0;
+  background: transparent;
   color: #fcd34d;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  line-height: 1.45;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.73rem;
+  line-height: 1.48;
   word-break: break-all;
 }
 
 .vf-slack-field-hint {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   line-height: 1.45;
-  color: var(--text-tertiary);
+  color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-slack-field-error {
-  font-size: 0.78rem;
-  line-height: 1.4;
+  font-size: 0.77rem;
+  line-height: 1.42;
   color: #fda4af;
 }
 
-/* Event Subscription Toggles */
+/* Compact Inline Event Toggles (Zero Boxed Sub-Cards) */
 .vf-slack-events-fieldset {
   margin: 0;
-  padding: 0;
   border: 0;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
   display: grid;
-  gap: 8px;
+  gap: 0;
 }
 
 .vf-slack-events-legend {
   padding: 0;
-  margin-bottom: 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-secondary);
+  margin-bottom: 8px;
+  font-size: 0.78rem;
+  font-weight: 580;
+  color: var(--text-secondary, #a1a1aa);
 }
 
 .vf-slack-event-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 11px 13px;
-  border-radius: var(--radius-md);
-  background: #08090c;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 14px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+  border-radius: 0;
+  background: transparent;
   cursor: pointer;
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast, 150ms) var(--ease-out, ease-out);
+}
+
+.vf-slack-event-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
 }
 
 .vf-slack-event-row:hover {
-  border-color: rgba(52, 211, 153, 0.3);
-  background: rgba(52, 211, 153, 0.03);
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .vf-slack-event-copy {
   display: grid;
   gap: 2px;
+  min-width: 0;
 }
 
 .vf-slack-event-title {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-size: 0.83rem;
+  font-weight: 580;
+  color: var(--text-primary, #f4f4f5);
 }
 
 .vf-slack-event-desc {
   font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--text-tertiary);
+  line-height: 1.42;
+  color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-slack-event-checkbox {
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
   accent-color: #34d399;
   cursor: pointer;
@@ -344,21 +369,22 @@
 
 /* Inline Feedback Banner */
 .vf-slack-feedback {
+  margin-top: 14px;
   padding: 10px 13px;
-  border-radius: var(--radius-md);
-  font-size: 0.82rem;
+  border-radius: var(--radius-sm, 6px);
+  font-size: 0.81rem;
   line-height: 1.45;
 }
 
 .vf-slack-feedback.is-ok {
-  background: rgba(52, 211, 153, 0.11);
-  border: 1px solid rgba(52, 211, 153, 0.32);
-  color: #6ee7b7;
+  background: var(--status-ok-bg, rgba(52, 211, 153, 0.1));
+  border: 1px solid var(--status-ok-border, rgba(52, 211, 153, 0.28));
+  color: #a7f3d0;
 }
 
 .vf-slack-feedback.is-error {
-  background: rgba(242, 92, 102, 0.11);
-  border: 1px solid rgba(242, 92, 102, 0.34);
+  background: var(--status-danger-bg, rgba(242, 92, 102, 0.11));
+  border: 1px solid var(--status-danger-border, rgba(242, 92, 102, 0.3));
   color: #fda4af;
 }
 
@@ -368,6 +394,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  padding-top: 16px;
 }
 
 .vf-slack-btn {
@@ -375,64 +402,66 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 38px;
-  padding: 0 15px;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 0.83rem;
-  font-weight: 600;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary, #f4f4f5);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 580;
+  white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out),
-    filter var(--dur-fast) var(--ease-out);
+    background-color var(--dur-fast, 150ms) var(--ease-out, ease-out),
+    border-color var(--dur-fast, 150ms) var(--ease-out, ease-out),
+    opacity var(--dur-fast, 150ms) var(--ease-out, ease-out);
 }
 
 .vf-slack-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .vf-slack-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: not-allowed;
 }
 
 .vf-slack-btn-primary {
-  background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
-  border-color: rgba(52, 211, 153, 0.48);
-  color: #03150e;
+  background: #34d399;
+  border-color: #34d399;
+  color: #050608;
+  font-weight: 620;
 }
 
 .vf-slack-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
-  filter: brightness(1.06);
+  background: #6ee7b7;
+  border-color: #6ee7b7;
 }
 
 .vf-slack-btn-amber {
   background: rgba(245, 158, 11, 0.11);
-  border-color: rgba(245, 158, 11, 0.34);
+  border-color: rgba(245, 158, 11, 0.32);
   color: #fcd34d;
 }
 
 .vf-slack-btn-amber:hover:not(:disabled) {
   background: rgba(245, 158, 11, 0.2);
-  border-color: rgba(245, 158, 11, 0.52);
+  border-color: rgba(245, 158, 11, 0.5);
 }
 
 .vf-slack-btn-danger {
   margin-left: auto;
   background: rgba(242, 92, 102, 0.09);
-  border-color: rgba(242, 92, 102, 0.3);
+  border-color: rgba(242, 92, 102, 0.28);
   color: #fda4af;
 }
 
 .vf-slack-btn-danger:hover:not(:disabled) {
-  background: rgba(242, 92, 102, 0.2);
-  border-color: rgba(242, 92, 102, 0.5);
+  background: rgba(242, 92, 102, 0.19);
+  border-color: rgba(242, 92, 102, 0.48);
 }
 
 .vf-slack-btn-ghost {
@@ -441,11 +470,15 @@
   font-size: 0.76rem;
 }
 
-/* Live Slack Block Kit Visual Preview */
+/* Live Slack Block Kit Visual Preview (Single Flat Surface, Zero Nested Boxes) */
+.vf-slack-preview-host {
+  min-width: 0;
+}
+
 .vf-slack-preview-surface {
-  border-radius: var(--radius-lg);
-  background: #08090c;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-surface, #0d0d10);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   overflow: hidden;
   display: grid;
 }
@@ -456,58 +489,59 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 11px 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 10px 14px;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .vf-slack-preview-channel {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  font-weight: 650;
-  color: var(--text-primary);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.81rem;
+  font-weight: 620;
+  color: var(--text-primary, #f4f4f5);
 }
 
 .vf-slack-preview-threshold {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
-  border-radius: var(--radius-full);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: var(--radius-full, 9999px);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.67rem;
+  font-weight: 620;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
 .vf-slack-preview-threshold.is-critical {
-  background: rgba(242, 92, 102, 0.14);
-  border: 1px solid rgba(242, 92, 102, 0.36);
+  background: rgba(242, 92, 102, 0.12);
+  border: 1px solid rgba(242, 92, 102, 0.32);
   color: #fda4af;
 }
 
 .vf-slack-preview-threshold.is-high {
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.36);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.32);
   color: #fcd34d;
 }
 
 .vf-slack-preview-threshold.is-medium {
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.32);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.28);
   color: #6ee7b7;
 }
 
 .vf-slack-preview-threshold.is-low {
-  background: rgba(108, 166, 255, 0.12);
-  border: 1px solid rgba(108, 166, 255, 0.32);
+  background: rgba(108, 166, 255, 0.1);
+  border: 1px solid rgba(108, 166, 255, 0.28);
   color: #93c5fd;
 }
 
 .vf-slack-preview-body {
   padding: 16px;
   display: grid;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
 }
 
 .vf-slack-bot-head {
@@ -517,16 +551,17 @@
 }
 
 .vf-slack-bot-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #34d399, #059669);
-  color: #03150e;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
   display: grid;
   place-items: center;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.72rem;
+  font-weight: 700;
   flex-shrink: 0;
 }
 
@@ -538,36 +573,38 @@
 }
 
 .vf-slack-bot-name {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--text-primary, #f4f4f5);
 }
 
 .vf-slack-app-tag {
-  padding: 2px 6px;
+  padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.26);
   color: #6ee7b7;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
 
 .vf-slack-bot-time {
   font-size: 0.72rem;
-  color: var(--text-tertiary);
+  color: var(--text-tertiary, #8a8a96);
 }
 
+/* Native Slack Left-Accent Attachment Strip (Zero Inner Box Wrapper) */
 .vf-slack-blockkit-card {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-left: 4px solid #f59e0b;
-  padding: 14px;
+  border: 0;
+  border-left: 3px solid #f59e0b;
+  border-radius: 0;
+  background: transparent;
+  padding: 2px 0 2px 14px;
   display: grid;
-  gap: 12px;
+  gap: 11px;
+  min-width: 0;
 }
 
 .vf-slack-blockkit-card.is-critical {
@@ -595,45 +632,51 @@
 
 .vf-slack-bk-title {
   margin: 0;
-  font-size: 0.88rem;
-  font-weight: 660;
-  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 620;
+  color: var(--text-primary, #f4f4f5);
+  line-height: 1.4;
 }
 
 .vf-slack-bk-summary {
   margin: 0;
   font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--text-secondary);
+  line-height: 1.52;
+  color: var(--text-secondary, #a1a1aa);
 }
 
+/* Clean Key-Value Grid (Zero Mini Boxes) */
 .vf-slack-bk-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 10px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .vf-slack-bk-field {
   display: grid;
   gap: 2px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  background: rgba(5, 6, 8, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  min-width: 0;
 }
 
 .vf-slack-bk-field-label {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.65rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-tertiary);
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-slack-bk-field-value {
   font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-weight: 560;
+  color: var(--text-primary, #f4f4f5);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -642,7 +685,7 @@
 .vf-slack-bk-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 
@@ -650,23 +693,23 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: 0.74rem;
-  font-weight: 600;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary, #f4f4f5);
+  font-size: 0.73rem;
+  font-weight: 580;
 }
 
 .vf-slack-bk-chip.is-emerald {
-  background: rgba(52, 211, 153, 0.12);
-  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(52, 211, 153, 0.1);
+  border-color: rgba(52, 211, 153, 0.3);
   color: #6ee7b7;
 }
 
 .vf-slack-bk-footer {
   font-size: 0.72rem;
-  color: var(--text-tertiary);
+  color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-slack-preview-subs {
@@ -674,47 +717,50 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .vf-slack-sub-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
-  border-radius: var(--radius-full);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: var(--radius-full, 9999px);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.67rem;
   font-weight: 600;
 }
 
 .vf-slack-sub-pill.is-active {
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.09);
+  border: 1px solid rgba(52, 211, 153, 0.26);
   color: #6ee7b7;
 }
 
 .vf-slack-sub-pill.is-muted {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: var(--text-disabled);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary, #a1a1aa);
 }
 
-/* Recent Delivery History */
+/* Recent Delivery History (Flat Hairline Rows) */
 .vf-slack-count-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: var(--radius-full);
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.28);
+  padding: 2px 9px;
+  border-radius: var(--radius-full, 9999px);
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.26);
   color: #fcd34d;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.7rem;
   font-weight: 600;
 }
 
 .vf-slack-delivery-list {
   display: grid;
-  gap: 10px;
+  gap: 0;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .vf-slack-delivery-item {
@@ -722,16 +768,21 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  padding: 13px 15px;
-  border-radius: var(--radius-md);
-  background: #08090c;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  border-radius: 0;
+  background: transparent;
   flex-wrap: wrap;
+}
+
+.vf-slack-delivery-item:last-child {
+  border-bottom: 0;
 }
 
 .vf-slack-delivery-main {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   flex: 1 1 320px;
 }
@@ -746,46 +797,46 @@
 .vf-slack-delivery-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
-  border-radius: var(--radius-full);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 650;
+  padding: 1px 8px;
+  border-radius: var(--radius-full, 9999px);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.67rem;
+  font-weight: 640;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
 .vf-slack-delivery-badge.is-delivered {
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.34);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
   color: #34d399;
 }
 
 .vf-slack-delivery-badge.is-failed {
-  background: rgba(242, 92, 102, 0.13);
-  border: 1px solid rgba(242, 92, 102, 0.36);
+  background: rgba(242, 92, 102, 0.11);
+  border: 1px solid rgba(242, 92, 102, 0.32);
   color: #fda4af;
 }
 
 .vf-slack-delivery-event {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 620;
-  color: var(--text-primary);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--text-primary, #f4f4f5);
 }
 
 .vf-slack-delivery-message {
   margin: 0;
-  font-size: 0.83rem;
-  line-height: 1.45;
-  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--text-secondary, #a1a1aa);
   word-break: break-word;
 }
 
 .vf-slack-delivery-metrics {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
   flex-shrink: 0;
 }
@@ -793,22 +844,23 @@
 .vf-slack-metric-chip {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  font-family: var(--font-mono);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-mono, monospace);
   font-size: 0.72rem;
-  color: var(--text-secondary);
+  color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-slack-empty {
-  padding: 20px;
-  border-radius: var(--radius-md);
-  border: 1px dashed rgba(255, 255, 255, 0.13);
-  background: rgba(255, 255, 255, 0.02);
-  color: var(--text-secondary);
-  font-size: 0.84rem;
+  padding: 16px 2px;
+  border: 0;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-secondary, #a1a1aa);
+  font-size: 0.82rem;
   line-height: 1.55;
 }
 
@@ -820,11 +872,6 @@
 .vf-slack-root h2:focus-visible {
   outline: 2px solid #34d399;
   outline-offset: 2px;
-}
-
-/* Top-level [hidden] guard so author display: inline-flex/flex/grid rules never override [hidden] */
-[hidden] {
-  display: none !important;
 }
 
 /* Ensure HTML [hidden] always wins over author display rules */
@@ -841,20 +888,24 @@
   display: none !important;
 }
 
-@media (max-width: 960px) {
+/* Stack cleanly to 1 full-width column below 1180px so text never squishes or overflows */
+@media (max-width: 1179px) {
   .vf-slack-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .vf-slack-preview-col {
+    padding-left: 0;
+    padding-top: 28px;
+    border-left: 0;
+    border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
   }
 }
 
 @media (max-width: 600px) {
   .vf-slack-root {
-    padding: 16px 14px 36px;
-  }
-
-  .vf-slack-header,
-  .vf-slack-card {
-    padding: 18px 16px;
+    padding: 0 0 36px;
   }
 
   .vf-slack-field-row,

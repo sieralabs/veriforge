@@ -879,7 +879,7 @@ describe('mountAnalyticsPage', () => {
     expect(analyticsCss).toContain('.vf-analytics-root [hidden]')
     expect(analyticsCss).toContain('display: none !important;')
     expect(analyticsCss).toContain(':focus-visible')
-    expect(analyticsCss).toContain('#050608')
+    expect(analyticsCss).toContain('#09090b')
     expect(analyticsCss).toContain('#34d399')
     expect(analyticsCss).toContain('#f59e0b')
     expect(analyticsCss).toContain('#f87171')
