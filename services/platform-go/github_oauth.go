@@ -446,9 +446,17 @@ func (svc *userAccountService) isGitHubOAuthEnabled() bool {
 	return svc.githubOAuth != nil && svc.githubOAuth.enabled()
 }
 
+func (svc *userAccountService) emailProvider() string {
+	if svc == nil || svc.mailer == nil {
+		return emailProviderOutbox
+	}
+	return svc.mailer.Provider()
+}
+
 func (svc *userAccountService) handleAuthProviders(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]bool{
-		"github": svc.isGitHubOAuthEnabled(),
+	writeJSON(w, http.StatusOK, map[string]any{
+		"github":         svc.isGitHubOAuthEnabled(),
+		"email_provider": svc.emailProvider(),
 	})
 }
 

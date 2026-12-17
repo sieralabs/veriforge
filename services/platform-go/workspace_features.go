@@ -462,7 +462,102 @@ func (s *userAccountStore) persistFeaturesLocked(userID string, rec *userFeature
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic0600(filePath, payload)
+	return s.persistTenantSnapshotLocked(userID, "features.json", filePath, payload)
+}
+
+func deterministicFindingTriageID(userID, jobID string, index int, f ReviewFinding) string {
+	seed := fmt.Sprintf("%s\x00%s\x00%d\x00%s\x00%d\x00%s", userID, jobID, index, strings.TrimSpace(f.File), f.Line, strings.TrimSpace(f.Title))
+	sum := sha256.Sum256([]byte(seed))
+	return "trg_" + hex.EncodeToString(sum[:6])
+}
+
+// syncHighCriticalFindingsToTriage materializes high and critical review findings
+// into the user's persisted triage queue idempotently.
+func (s *userAccountStore) syncHighCriticalFindingsToTriage(userID string, rev UserReviewRecord, findings []ReviewFinding) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, ok := s.accountsByID[userID]; !ok {
+		return 0, errUserNotFound
+	}
+	rec, err := s.ensureFeaturesLocked(userID)
+	if err != nil {
+		return 0, err
+	}
+	for _, suppressedID := range rec.SuppressedReviewJobIDs {
+		if suppressedID == rev.JobID {
+			return 0, nil
+		}
+	}
+
+	existingIDs := make(map[string]struct{}, len(rec.TriageItems))
+	for _, it := range rec.TriageItems {
+		existingIDs[it.ID] = struct{}{}
+	}
+
+	repo := strings.TrimSpace(rev.Repository)
+	if repo == "" {
+		repo = "diff-review"
+	}
+	ts := rev.RecordedAt.UTC()
+	if ts.IsZero() {
+		ts = s.now()
+	}
+
+	prev := cloneUserFeaturesRecord(rec)
+	added := 0
+	for i, f := range findings {
+		if len(rec.TriageItems) >= maxTriageItems {
+			break
+		}
+		sev := strings.ToLower(strings.TrimSpace(f.Severity))
+		if sev != "critical" && sev != "high" {
+			continue
+		}
+		id := deterministicFindingTriageID(userID, rev.JobID, i, f)
+		if _, exists := existingIDs[id]; exists {
+			continue
+		}
+		title := strings.TrimSpace(f.Title)
+		if title == "" {
+			title = fmt.Sprintf("%s severity finding", strings.ToUpper(sev[:1])+sev[1:])
+		}
+		if f.File != "" {
+			if f.Line > 0 {
+				title = fmt.Sprintf("%s (%s:%d)", title, strings.TrimSpace(f.File), f.Line)
+			} else {
+				title = fmt.Sprintf("%s (%s)", title, strings.TrimSpace(f.File))
+			}
+		}
+		title = truncateRunes(title, maxTriageTitleRunes)
+		notes := truncateRunes(strings.TrimSpace(f.Evidence), maxTriageNotesRunes)
+
+		rec.TriageItems = append(rec.TriageItems, TriageItem{
+			ID:             id,
+			Title:          title,
+			Repository:     repo,
+			PullRequest:    cloneIntPtr(rev.PullRequest),
+			PullRequestURL: rev.PullRequestURL,
+			JobID:          rev.JobID,
+			Severity:       sev,
+			Priority:       defaultPriorityForSeverity(sev),
+			Status:         "open",
+			Notes:          notes,
+			Source:         "review",
+			CreatedAt:      ts,
+			UpdatedAt:      ts,
+		})
+		existingIDs[id] = struct{}{}
+		added++
+	}
+	if added == 0 {
+		return 0, nil
+	}
+	if err := s.persistFeaturesLocked(userID, rec); err != nil {
+		s.features[userID] = prev
+		return 0, err
+	}
+	return added, nil
 }
 
 // Store operations: Triage

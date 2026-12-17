@@ -218,15 +218,16 @@ type ErrorResponse struct {
 // without stored coverage knows the input was chunked-scale even when the
 // excerpts themselves are gone.
 type openReviewJobMetadata struct {
-	Private           bool                `json:"private,omitempty"`
-	Truncated         bool                `json:"truncated,omitempty"`
-	Warnings          []string            `json:"warnings,omitempty"`
-	Coverage          *openReviewCoverage `json:"coverage,omitempty"`
-	Oversized         bool                `json:"oversized,omitempty"`
-	CitationsRun      bool                `json:"citations_run,omitempty"`
-	CitationsVerified int                 `json:"citations_verified,omitempty"`
-	CitationsDropped  int                 `json:"citations_dropped,omitempty"`
-	BugBank           *BugBankMetadata    `json:"bug_bank,omitempty"`
+	Private             bool                `json:"private,omitempty"`
+	Truncated           bool                `json:"truncated,omitempty"`
+	Warnings            []string            `json:"warnings,omitempty"`
+	Coverage            *openReviewCoverage `json:"coverage,omitempty"`
+	Oversized           bool                `json:"oversized,omitempty"`
+	CitationsRun        bool                `json:"citations_run,omitempty"`
+	CitationsVerified   int                 `json:"citations_verified,omitempty"`
+	CitationsDropped    int                 `json:"citations_dropped,omitempty"`
+	BugBank             *BugBankMetadata    `json:"bug_bank,omitempty"`
+	AuthenticatedUserID string              `json:"authenticated_user_id,omitempty"`
 }
 
 func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadata {
@@ -1265,6 +1266,7 @@ func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer,
 		comparatorRecorder = recorder
 	}
 	openReviews := newOpenReviewService(o)
+	openReviews.setUserAccounts(userAccounts)
 	codingAgent := newCodingAgentService(openReviews)
 	bugReports := newBugReportService(openReviews)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)

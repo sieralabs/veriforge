@@ -320,16 +320,19 @@ func pruneTimestamps(ts []time.Time, cutoff time.Time) []time.Time {
 }
 
 type userAccountStore struct {
-	mu           sync.RWMutex
-	dir          string
-	accountsByID map[string]*userAccountRecord
-	emailToID    map[string]string
-	githubIDToID map[int64]string
-	sessions     map[string]userSessionRecord // token SHA-256 hex -> session
-	dashboards   map[string]*userTenantDashboard
-	features     map[string]*userFeaturesRecord
-	complete     map[string]*userCompleteRecord
-	now          func() time.Time
+	mu             sync.RWMutex
+	dir            string
+	wal            *tenantWAL
+	accountsByID   map[string]*userAccountRecord
+	emailToID      map[string]string
+	githubIDToID   map[int64]string
+	sessions       map[string]userSessionRecord // token SHA-256 hex -> session
+	passwordResets map[string]passwordResetRecord
+	apiKeyIndex    map[string]apiKeyIndexEntry // key SHA-256 hex -> {UserID, KeyID}
+	dashboards     map[string]*userTenantDashboard
+	features       map[string]*userFeaturesRecord
+	complete       map[string]*userCompleteRecord
+	now            func() time.Time
 }
 
 func newUserAccountStore(dir string) (*userAccountStore, error) {
@@ -338,23 +341,32 @@ func newUserAccountStore(dir string) (*userAccountStore, error) {
 		cleaned = filepath.Clean(cleaned)
 	}
 	store := &userAccountStore{
-		dir:          cleaned,
-		accountsByID: make(map[string]*userAccountRecord),
-		emailToID:    make(map[string]string),
-		githubIDToID: make(map[int64]string),
-		sessions:     make(map[string]userSessionRecord),
-		dashboards:   make(map[string]*userTenantDashboard),
-		features:     make(map[string]*userFeaturesRecord),
-		complete:     make(map[string]*userCompleteRecord),
-		now:          func() time.Time { return time.Now().UTC() },
+		dir:            cleaned,
+		accountsByID:   make(map[string]*userAccountRecord),
+		emailToID:      make(map[string]string),
+		githubIDToID:   make(map[int64]string),
+		sessions:       make(map[string]userSessionRecord),
+		passwordResets: make(map[string]passwordResetRecord),
+		apiKeyIndex:    make(map[string]apiKeyIndexEntry),
+		dashboards:     make(map[string]*userTenantDashboard),
+		features:       make(map[string]*userFeaturesRecord),
+		complete:       make(map[string]*userCompleteRecord),
+		now:            func() time.Time { return time.Now().UTC() },
 	}
 	if store.dir == "" {
 		return store, nil
 	}
-	if err := os.MkdirAll(filepath.Join(store.dir, "tenants"), 0o700); err != nil {
+	tenantsDir := filepath.Join(store.dir, "tenants")
+	if err := os.MkdirAll(tenantsDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create users directory: %w", err)
 	}
+	wal, err := newTenantWAL(tenantsDir)
+	if err != nil {
+		return nil, err
+	}
+	store.wal = wal
 	if err := store.loadFromDisk(); err != nil {
+		_ = wal.Close()
 		return nil, err
 	}
 	return store, nil
@@ -407,6 +419,53 @@ func (s *userAccountStore) loadFromDisk() error {
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read sessions.json: %w", err)
+	}
+
+	if err := s.loadPasswordResetsLocked(); err != nil {
+		return err
+	}
+	if s.wal != nil {
+		if _, err := s.wal.Replay(func(tenantID string) bool {
+			_, ok := s.accountsByID[tenantID]
+			return ok
+		}); err != nil {
+			return fmt.Errorf("replay tenant WAL: %w", err)
+		}
+	}
+	if err := s.rebuildAPIKeyIndexLocked(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *userAccountStore) persistTenantSnapshotLocked(userID, fileName, filePath string, payload []byte) error {
+	if s.dir == "" {
+		return nil
+	}
+	if info, err := os.Lstat(filePath); err == nil && (info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
+		return fmt.Errorf("cannot overwrite non-regular tenant file %s", fileName)
+	}
+	var prevSnapshot []byte
+	var hadPrevSnapshot bool
+	if s.wal != nil {
+		if existing, readErr := os.ReadFile(filePath); readErr == nil {
+			prevSnapshot = existing
+			hadPrevSnapshot = true
+		}
+		if _, err := s.wal.Append(userID, fileName, payload); err != nil {
+			return err
+		}
+	}
+	if err := writeFileAtomic0600(filePath, payload); err != nil {
+		if s.wal != nil && hadPrevSnapshot {
+			_, _ = s.wal.Append(userID, fileName, prevSnapshot)
+		}
+		return err
+	}
+	if s.wal != nil {
+		if _, err := s.wal.MaybeCompact(); err != nil {
+			log.Printf("veriforge platform: tenant WAL compaction error: %v", err)
+		}
 	}
 	return nil
 }
@@ -504,7 +563,7 @@ func (s *userAccountStore) persistDashboardLocked(userID string, dash *userTenan
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic0600(path, payload)
+	return s.persistTenantSnapshotLocked(userID, "dashboard.json", path, payload)
 }
 
 func (s *userAccountStore) ensureDashboardLocked(userID string) (*userTenantDashboard, error) {
@@ -657,6 +716,9 @@ func (s *userAccountStore) signup(email, password, displayName, plan string) (Us
 		delete(s.emailToID, email)
 		delete(s.dashboards, userID)
 		if dashboardPersisted && s.dir != "" {
+			if s.wal != nil {
+				_, _ = s.wal.AppendDeleteTenant(userID)
+			}
 			if dashPath, pathErr := s.tenantDashboardPath(userID); pathErr == nil {
 				if rmErr := os.Remove(dashPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
 					log.Printf("veriforge platform: failed to remove tenant dashboard during signup rollback for %s: %v", userID, rmErr)
@@ -1206,21 +1268,35 @@ func computeDashboardSummary(reviews []UserReviewRecord, repositories []UserRepo
 }
 
 type userAccountService struct {
-	store             *userAccountStore
-	limiter           *authRateLimiter
-	githubOAuth       *githubOAuthService
-	now               func() time.Time
-	initErr           error
-	slackHTTPClient   *http.Client
-	slackAllowedHosts []string
+	store                 *userAccountStore
+	limiter               *authRateLimiter
+	resetEmailLimiter     *authRateLimiter
+	githubReposLimiter    *authRateLimiter
+	githubOAuth           *githubOAuthService
+	mailer                *transactionalMailer
+	now                   func() time.Time
+	initErr               error
+	slackHTTPClient       *http.Client
+	slackAllowedHosts     []string
+	githubReposAPIBaseURL string
+	githubReposHTTPClient *http.Client
+	githubAppInstallURL   string
+	githubReposToken      string
 }
 
 func newUserAccountService(store *userAccountStore) *userAccountService {
+	var dataDir string
+	if store != nil {
+		dataDir = store.dir
+	}
 	return &userAccountService{
-		store:       store,
-		limiter:     newAuthRateLimiter(authRateLimitMaxAttempts, authRateLimitWindow, authRateLimitMaxIPs),
-		githubOAuth: newGitHubOAuthService(githubOAuthConfigFromEnv()),
-		now:         func() time.Time { return time.Now().UTC() },
+		store:              store,
+		limiter:            newAuthRateLimiter(authRateLimitMaxAttempts, authRateLimitWindow, authRateLimitMaxIPs),
+		resetEmailLimiter:  newAuthRateLimiter(resetEmailRateLimitAttempts, resetEmailRateLimitWindow, resetEmailRateLimitMaxKeys),
+		githubReposLimiter: newAuthRateLimiter(githubReposRateLimitMax, githubReposRateLimitWindow, authRateLimitMaxIPs),
+		githubOAuth:        newGitHubOAuthService(githubOAuthConfigFromEnv()),
+		mailer:             newTransactionalMailer(mailerConfigFromEnv(dataDir)),
+		now:                func() time.Time { return time.Now().UTC() },
 	}
 }
 
@@ -1230,6 +1306,7 @@ func newUnavailableUserAccountService(err error) *userAccountService {
 	}
 	return &userAccountService{
 		githubOAuth: newGitHubOAuthService(githubOAuthConfigFromEnv()),
+		mailer:      newTransactionalMailer(mailerConfigFromEnv("")),
 		initErr:     err,
 		now:         func() time.Time { return time.Now().UTC() },
 	}
@@ -1260,6 +1337,8 @@ func (svc *userAccountService) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /v1/me/preferences", svc.withNoStore(svc.handleUpdatePreferences))
 	svc.registerWorkspaceFeatureRoutes(mux)
 	svc.registerCompleteWorkspaceRoutes(mux)
+	svc.registerGitHubRepoRoutes(mux)
+	svc.registerAccountManagementRoutes(mux)
 }
 
 func (svc *userAccountService) withNoStore(next http.HandlerFunc) http.HandlerFunc {
@@ -1551,6 +1630,7 @@ func (svc *userAccountService) handleAuthMe(w http.ResponseWriter, r *http.Reque
 			writeJSON(w, http.StatusOK, map[string]any{
 				"authenticated": true,
 				"user":          user,
+				"has_password":  svc.store.hasPassword(user.ID),
 			})
 			return
 		}
@@ -1611,6 +1691,7 @@ func (svc *userAccountService) handleUpsertReview(w http.ResponseWriter, r *http
 		writeUserError(w, http.StatusInternalServerError, "failed to save review")
 		return
 	}
+	svc.maybeNotifySpendAlert(user.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"review": saved})
 }
 
