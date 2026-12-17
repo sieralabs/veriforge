@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "delimiter-collision-in-cache-key",
+  "category": "data-integrity",
   "trigger": "Concatenating variable strings into cache key with delimiter, no escaping or length prefix",
   "guard_missing": "Length-prefix each string or use collision-free encoding in key builder",
+  "root_cause": "Concatenating variable strings with a delimiter without escaping or length-prefixing causes distinct inputs to collide.",
   "example": "['a','b'] and ['a\\0\\0b'] with NUL delimiters give identical keys, false cache hits",
+  "fix_example": "for _, s := range parts { buf.Write(len(s)); buf.WriteString(s) }",
   "trap": "inputs guaranteed never to contain delimiter",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "canceled-timeout-context-poisons-reused-statement",
+  "category": "resource-lifecycle",
   "trigger": "per-operation timeout context stored back into a shared reusable statement object",
   "guard_missing": "no restoration of the original context after the operation completes",
+  "root_cause": "Per-operation timeout context overwrites a shared statement's context without restoration, failing subsequent queries with context canceled.",
   "example": "second query on a chained DB fails with context canceled because the deadline is already set",
+  "fix_example": "Restore original context after operation: `defer stmt.SetContext(origCtx)`",
   "trap": "when the statement object is never reused across operations",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "setup-failure-leaks-client-duplicate-events",
+  "category": "resource-lifecycle",
   "trigger": "Setup failure after starting background client leaves it; retry adds second",
   "guard_missing": "Register cleanup callback so partial setup failure tears down client",
+  "root_cause": "Setup failure after starting a background client leaves it running; retry attaches duplicate listeners.",
   "example": "Auth failure leaks MQTT client; after reauth both listeners fire events twice",
+  "fix_example": "try: await setup_rest() except Exception: await client.disconnect(); raise",
   "trap": "framework guarantees teardown of partial entries",
   "provenance": {
     "source": "public-github-pr-review-comment",

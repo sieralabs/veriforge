@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "forin-copy-leaks-inherited-keys",
+  "category": "data-integrity",
   "trigger": "object rest copy replaced with for-in loop for performance",
   "guard_missing": "no hasOwnProperty check or symbol-key handling in manual copy",
+  "root_cause": "Replacing object rest copy with a for-in loop copies inherited prototype properties and drops enumerable symbol keys.",
   "example": "for-in copy of issue object picks up prototype properties and drops enumerable symbol keys",
+  "fix_example": "Use { ...obj } or check Object.hasOwn(obj, k) plus Object.getOwnPropertySymbols(obj).",
   "trap": "objects are known to have null prototype and no symbol keys",
   "provenance": {
     "source": "public-github-pr-review-comment",

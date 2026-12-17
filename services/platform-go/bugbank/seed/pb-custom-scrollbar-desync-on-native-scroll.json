@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "custom-scrollbar-desync-on-native-scroll",
+  "category": "ui-state",
   "trigger": "Keyboard focus scrolls native container in custom scrollbar without syncing it",
   "guard_missing": "Listen for scroll on wrapped element, rescan and sync custom scrollbar",
+  "root_cause": "Keyboard focus scrolls the native container without notifying the custom scrollbar, leaving the thumb desynced.",
   "example": "Tab scrolls offscreen; custom thumb stays stale without scroll listener",
+  "fix_example": "container.addEventListener(\"scroll\", () => syncCustomScrollbar(container));",
   "trap": "custom scrollbar already listens to native scroll internally",
   "provenance": {
     "source": "public-github-pr-review-comment",

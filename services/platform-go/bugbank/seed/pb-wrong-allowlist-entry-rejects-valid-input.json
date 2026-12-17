@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "wrong-allowlist-entry-rejects-valid-input",
+  "category": "api-contract",
   "trigger": "hardcoded allowlist pattern uses incorrect literal that real-world valid values never match",
   "guard_missing": "verify allowlist entries against canonical spellings of allowed values",
+  "root_cause": "Hardcoded allowlist uses a non-canonical literal that never matches real-world valid inputs, rejecting legitimate values.",
   "example": "sanitizer allows audio/mp3 though real type is audio/mpeg, so legitimate data URLs are rejected",
+  "fix_example": "const ALLOWED = new Set([\"audio/mpeg\"]); // use canonical MIME type",
   "trap": "when the nonstandard literal is intentionally what producers actually emit",
   "provenance": {
     "source": "public-github-pr-review-comment",

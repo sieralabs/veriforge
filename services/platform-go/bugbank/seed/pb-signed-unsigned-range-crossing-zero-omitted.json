@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "signed-unsigned-range-crossing-zero-omitted",
+  "category": "data-integrity",
   "trigger": "Range router only checks hashed start >= end, missing intervals crossing zero",
   "guard_missing": "Scatter when range bounds cross from negative to nonnegative",
+  "root_cause": "Range router checks only start >= end, omitting positive shards when bounds cross zero.",
   "example": "BETWEEN -13 AND UINT64_MAX hashes start < end, omitting positive-key shards.",
+  "fix_example": "if start < 0 && end >= 0 { return allShards }",
   "trap": "Key encoding preserves signed-to-unsigned monotonic ordering",
   "provenance": {
     "source": "public-github-pr-review-comment",

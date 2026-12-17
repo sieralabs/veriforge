@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "chunk-loop-skips-last-check-on-first",
+  "category": "api-contract",
   "trigger": "Chunked upload loop sends an intermediate chunk before checking isLastChunk() on the",
   "guard_missing": "Check isLastChunk() at the top of the loop so single-chunk uploads use uploadLastChunk.",
+  "root_cause": "Chunked upload loop calls uploadChunk before checking isLastChunk(), mishandling single-chunk uploads.",
   "example": "Loop calls uploadChunk then next() then if isLastChunk(); a 1-chunk file hits uploadChunk",
+  "fix_example": "Check `if isLastChunk() { uploadLastChunk(); break }` at top of loop.",
   "trap": "When the caller guarantees at least two chunks before entering the loop.",
   "provenance": {
     "source": "public-github-pr-review-comment",

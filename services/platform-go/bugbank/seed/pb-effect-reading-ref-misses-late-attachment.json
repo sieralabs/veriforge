@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "effect-reading-ref-misses-late-attachment",
+  "category": "ui-state",
   "trigger": "effect reads ref.current once, node mounts later without rerun",
   "guard_missing": "no reactive tracking of node attachment triggering rebind",
+  "root_cause": "Reading ref.current once in an effect misses nodes that mount later without triggering a rerun.",
   "example": "editor mounts content node after effect ran, click listener never attached",
+  "fix_example": "Use a callback ref useCallback((node) => { ... }, []) or state to rebind on mount.",
   "trap": "when the referenced node is guaranteed mounted before the effect",
   "provenance": {
     "source": "public-github-pr-review-comment",

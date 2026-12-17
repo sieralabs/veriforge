@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "drop-guard-user-value-double-panic",
+  "category": "resource-lifecycle",
   "trigger": "Drop guard drops user-provided value during stack unwinding",
   "guard_missing": "Guard against panic in user Drop or move drop outside unwind",
+  "root_cause": "Dropping a user-provided value inside a Drop guard during stack unwinding risks a double-panic abort.",
   "example": "A Drop guard calls set_waker(None), dropping a user Waker during unwind and risking double-panic.",
+  "fix_example": "let old = self.waker.take(); drop(guard); drop(old);",
   "trap": "Not a bug when the dropped type cannot panic on Drop or is not user-supplied.",
   "provenance": {
     "source": "public-github-pr-review-comment",

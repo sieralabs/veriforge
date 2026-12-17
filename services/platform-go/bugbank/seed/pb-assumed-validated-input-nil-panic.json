@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "assumed-validated-input-nil-panic",
+  "category": "api-contract",
   "trigger": "helper assumes input already validated; caller passes unvalidated/nil value",
   "guard_missing": "validate at boundary or nil-check inside helper before lookup",
+  "root_cause": "A helper assumes callers already validated inputs and dereferences nil without checking, panicking on unvalidated calls.",
   "example": "nil label set panics on Lookup in selector matching",
+  "fix_example": "if labels == nil { return ErrInvalidInput } // validate at boundary or helper entry",
   "trap": "every caller validates and non-nil is type-enforced",
   "provenance": {
     "source": "public-github-pr-review-comment",

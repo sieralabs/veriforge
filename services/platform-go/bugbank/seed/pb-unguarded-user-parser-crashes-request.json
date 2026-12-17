@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "unguarded-user-parser-crashes-request",
+  "category": "error-handling",
   "trigger": "User-supplied parser is invoked on untrusted header without try/catch or return check",
   "guard_missing": "Wrap parser call in try/catch and validate non-object returns",
+  "root_cause": "Uncaught throws or invalid returns from user-supplied parser crash the request handler.",
   "example": "A custom content-type parser throws or returns undefined on a malformed header, causing an uncaughtException.",
+  "fix_example": "try { const res = parser(hdr); if (!isObject(res)) return fail(); } catch { return fail(); }",
   "trap": "The parser is internal and guaranteed not to throw or return invalid types.",
   "provenance": {
     "source": "public-github-pr-review-comment",

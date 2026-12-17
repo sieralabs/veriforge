@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "fallback-wrapper-missing-stream-retry-guard",
+  "category": "data-integrity",
   "trigger": "Fallback stream wrapper lacks the rows-delivered retry guard",
   "guard_missing": "Enforce stream-started/rows-delivered guard on all fallback wrappers",
+  "root_cause": "A fallback stream wrapper without a rows-delivered guard retries mid-stream after partial delivery, duplicating rows.",
   "example": "Initial stream fails before rows; fallback wrapper retries mid-stream and duplicates rows.",
+  "fix_example": "if stream.RowsDelivered() > 0 { return err } // before retrying fallback",
   "trap": "Fallback wrapper is non-streaming or idempotent",
   "provenance": {
     "source": "public-github-pr-review-comment",

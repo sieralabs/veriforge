@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "split-prop-resolution-desyncs-state-and-guard",
+  "category": "ui-state",
   "trigger": "same logical prop resolved differently by render and behavior guard",
   "guard_missing": "no single shared precedence resolution for the prop",
+  "root_cause": "Render and behavior guard resolve the same logical prop differently, desyncing UI state from handlers.",
   "example": "undefined disabled spread clears attribute yet handlers still cancel clicks",
+  "fix_example": "const isDisabled = resolveDisabled(props); return <El disabled={isDisabled} onClick={() => !isDisabled && handle()} />;",
   "trap": "when both consumers use identical resolution logic",
   "provenance": {
     "source": "public-github-pr-review-comment",

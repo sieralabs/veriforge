@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "unconditional-delimiter-split-breaks-values",
+  "category": "api-contract",
   "trigger": "Single key-value input contains a comma inside the value",
   "guard_missing": "Verify all split segments contain '=' before treating as multiple pairs",
+  "root_cause": "Splitting key=value input on commas breaks values containing commas into invalid segments.",
   "example": "Splitting \"k=a,b\" on \",\" produces [\"k=a\", \"b\"], failing key=value validation",
+  "fix_example": "parts := strings.Split(s, \",\"); if !allContain(parts, \"=\") { treatAsSinglePair(s) }",
   "trap": "Input format forbids commas in values or requires quoting",
   "provenance": {
     "source": "public-github-pr-review-comment",

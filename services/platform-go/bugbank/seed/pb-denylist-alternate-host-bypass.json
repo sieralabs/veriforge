@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "denylist-alternate-host-bypass",
+  "category": "security",
   "trigger": "deny rules match one spelling of a local/blocked host only",
   "guard_missing": "normalize host aliases (127.0.0.2, localhost, [::1]) before deny matching",
+  "root_cause": "Deny rules match only one host spelling, letting alternate local aliases like localhost or [::1] bypass.",
   "example": "denied *.127.1 blocks 127.0.0.1 but localhost and [::1] stay allowed",
+  "fix_example": "const host = canonicalizeHost(rawHost); if (isDenied(host)) throw new Error(\"blocked\");",
   "trap": "matcher canonicalizes all aliases before comparing",
   "provenance": {
     "source": "public-github-pr-review-comment",

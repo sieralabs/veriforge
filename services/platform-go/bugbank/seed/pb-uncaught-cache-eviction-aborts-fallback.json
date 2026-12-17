@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "uncaught-cache-eviction-aborts-fallback",
+  "category": "error-handling",
   "trigger": "Stale cache removal runs on a read-only or shared cache directory",
   "guard_missing": "Wrap best-effort cache file deletion in try/catch",
+  "root_cause": "Uncaught fs.rmSync() on a read-only or shared cache directory aborts execution instead of falling back.",
   "example": "Uncaught fs.rmSync() on stale cache entry aborts execution instead of falling back",
+  "fix_example": "try { fs.rmSync(entry); } catch { /* best-effort eviction */ }",
   "trap": "Cache directory is guaranteed writable or deletion failure must be fatal",
   "provenance": {
     "source": "public-github-pr-review-comment",

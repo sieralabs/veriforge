@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "topology-refresh-gated-on-retry-eligibility",
+  "category": "error-handling",
   "trigger": "Cluster topology refresh placed inside the command retry-eligibility guard",
   "guard_missing": "Trigger topology refresh on transport errors before checking retry eligibility",
+  "root_cause": "Placing topology refresh inside retry-eligibility skips refreshing stale slot maps on NoRetry() transport errors.",
   "example": "NoRetry() commands skip the retry block on transport error, leaving stale slot map.",
+  "fix_example": "if isTransportErr(err) { refreshTopology() }; if canRetry(cmd) { ... }",
   "trap": "Topology refresh is also triggered on a background timer or separate path",
   "provenance": {
     "source": "public-github-pr-review-comment",

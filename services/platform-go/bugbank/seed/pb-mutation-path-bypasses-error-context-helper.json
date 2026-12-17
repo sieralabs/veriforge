@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "mutation-path-bypasses-error-context-helper",
+  "category": "error-handling",
   "trigger": "Item assignment encodes value directly instead of calling the helper with error context",
   "guard_missing": "Route __setitem__ through the shared normalization helper",
+  "root_cause": "Direct encoding in __setitem__ bypasses the normalization helper, raising errors without header context.",
   "example": "Setting a non-ASCII header via headers[key] = val raises UnicodeEncodeError without the header name.",
+  "fix_example": "def __setitem__(self, k, v): self._store[k] = self._normalize(k, v)",
   "trap": "The mutation path already delegates to the same helper or adds context itself.",
   "provenance": {
     "source": "public-github-pr-review-comment",

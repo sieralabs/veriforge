@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "stale-snapshot-skips-concurrent-diff",
+  "category": "concurrency",
   "trigger": "Two concurrent updates overlap and each captures the previous state before acquiring the swap",
   "guard_missing": "Capture the previous state atomically inside the lock at the moment of the swap.",
+  "root_cause": "Concurrent updates capture pre-swap state outside the lock, causing later update to diff against stale snapshot.",
   "example": "Update A swaps in X, then Update B compares against pre-A state and skips reload.",
+  "fix_example": "mu.Lock(); prev := current; current = next; mu.Unlock(); if diff(prev, current) { reload() }",
   "trap": "Updates are serialized by a single lock held across both snapshot and swap.",
   "provenance": {
     "source": "public-github-pr-review-comment",

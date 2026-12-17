@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "dangling-symlink-realpath-error-unmapped",
+  "category": "error-handling",
   "trigger": "Stat succeeds on dangling symlink, native realpath throws ENOENT into unmapped catch",
   "guard_missing": "Map native ENOENT/EACCES/EPERM to NotFound/PermissionDenied, not internal error",
+  "root_cause": "stat succeeds on a dangling symlink, but realpath throws ENOENT into an unmapped catch block.",
   "example": "stat returns link metadata; realpath ENOENT becomes internal error",
+  "fix_example": "catch (err) { if (err.code === \"ENOENT\") return NotFound; throw err; }",
   "trap": "symlinks not followed or catch already maps native codes",
   "provenance": {
     "source": "public-github-pr-review-comment",

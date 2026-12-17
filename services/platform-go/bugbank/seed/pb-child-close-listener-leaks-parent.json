@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "child-close-listener-leaks-parent",
+  "category": "resource-lifecycle",
   "trigger": "Parent resource closes while child resource is still open and never emits close",
   "guard_missing": "Dispose child event listeners when the owning parent resource closes",
+  "root_cause": "Cleanup registered only on child close leaks listeners and retains parent when parent closes first.",
   "example": "Registering cleanup only on WebSocket.Close leaks listeners and retains the Page when Page.Close",
+  "fix_example": "Dispose child listeners on parent close: `parent.once('close', () => child.off('close', fn))`",
   "trap": "Parent close explicitly closes all open child resources, guaranteeing child close events fire",
   "provenance": {
     "source": "public-github-pr-review-comment",

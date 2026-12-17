@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "optional-chain-passes-undefined-to-nonoptional",
+  "category": "api-contract",
   "trigger": "Optional chaining (obj?.prop) passes undefined to a component or function expecting",
   "guard_missing": "Guard against undefined before rendering or narrow the type instead of",
+  "root_cause": "Optional chaining evaluates to undefined and passes it to a callee requiring a defined value.",
   "example": "<DataComponent promise={promise?.data} /> passes undefined to React.use(promise), throwing at runtime.",
+  "fix_example": "{promise?.data && <DataComponent promise={promise.data} />}",
   "trap": "When the callee explicitly accepts undefined and handles it safely.",
   "provenance": {
     "source": "public-github-pr-review-comment",

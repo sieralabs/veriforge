@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "unescaped-quoted-header-parameter-interpolation",
+  "category": "security",
   "trigger": "Untrusted string containing double quotes is interpolated into a quoted",
   "guard_missing": "Escape quotes and backslashes or reject control/quote characters before header",
+  "root_cause": "Interpolating unescaped untrusted strings into quoted header parameters allows quote-based parameter injection.",
   "example": "f'username=\"{user}\"' with user='a\", algorithm=\"MD5\"' injects extra header parameters",
+  "fix_example": "safe = val.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"'); header = f'k=\"{safe}\"'",
   "trap": "Values are strictly validated or escaped for quoted-string syntax before formatting",
   "provenance": {
     "source": "public-github-pr-review-comment",

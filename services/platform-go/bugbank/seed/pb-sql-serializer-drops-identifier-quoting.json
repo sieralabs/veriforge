@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "sql-serializer-drops-identifier-quoting",
+  "category": "api-contract",
   "trigger": "SQL serializer drops identifier backticks/quoting on reserved-word names",
   "guard_missing": "Serialize identifiers with escape-all-identifiers quoting enabled",
+  "root_cause": "SQL serializer omits identifier quoting on reserved-word names, producing invalid SQL syntax on replay.",
   "example": "Serializer outputs SAVEPOINT cube without backticks, causing MySQL syntax error on replay.",
+  "fix_example": "serializer.EscapeAllIdentifiers = true; out := serializer.Format(node)",
   "trap": "Identifier is validated against reserved keywords before serialization",
   "provenance": {
     "source": "public-github-pr-review-comment",

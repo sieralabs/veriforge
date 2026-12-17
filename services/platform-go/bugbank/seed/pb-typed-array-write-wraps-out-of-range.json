@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "typed-array-write-wraps-out-of-range",
+  "category": "data-integrity",
   "trigger": "Unchecked integer or BigInt assigned to fixed-width TypedArray wraps silently",
   "guard_missing": "Validate integer bounds against TypedArray bit width before writing",
+  "root_cause": "Assigning out-of-range integers to a fixed-width TypedArray silently wraps modulo 2^width.",
   "example": "const arr = new Int32Array(1); arr[0] = 4294967296; // wraps to 0",
+  "fix_example": "if (val < MIN_INT32 || val > MAX_INT32) throw new RangeError(); arr[0] = val;",
   "trap": "Wrapping or modular arithmetic is intentionally desired for the bit-width",
   "provenance": {
     "source": "public-github-pr-review-comment",

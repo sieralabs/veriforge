@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "error-listener-removed-after-destroy",
+  "category": "resource-lifecycle",
   "trigger": "error listener removed after stream/resource already destroyed or failed",
   "guard_missing": "keep error listener until close completes; remove in close handler",
+  "root_cause": "Removing the error listener right after destroying a resource leaves subsequent emitted errors unhandled.",
   "example": "fail() destroys stream, then error listener removal makes later errors unhandled",
+  "fix_example": "stream.once(\"close\", () => stream.off(\"error\", onError)); instead of removing immediately after destroy().",
   "trap": "a replacement error handler is installed before removal",
   "provenance": {
     "source": "public-github-pr-review-comment",

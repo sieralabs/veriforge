@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "unwind-skips-worker-join-leaving-race",
+  "category": "concurrency",
   "trigger": "goroutine exits abnormally before joining dispatched workers",
   "guard_missing": "no deferred join of in-flight workers before unwinding",
+  "root_cause": "Abnormal goroutine exit skips joining dispatched workers, leaving them racing with concurrent state.",
   "example": "Goexit in callback skips wait, workers race with concurrent registration",
+  "fix_example": "defer wg.Wait()",
   "trap": "when workers only touch immutable or independently synchronized state",
   "provenance": {
     "source": "public-github-pr-review-comment",

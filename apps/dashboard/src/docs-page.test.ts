@@ -453,7 +453,7 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
     expect(DOCS_FAQS.length).toBeGreaterThanOrEqual(6)
 
     const limText = JSON.stringify(DOCS_LIMITATIONS)
-    expect(limText).toContain('557 seed entries (2 adjudicated Markdown + 555 promoted public PR-review patterns')
+    expect(limText).toContain('554 seed entries (2 adjudicated Markdown + 552 promoted public PR-review patterns')
     expect(limText).toContain('384-dimensional HashedNGramEmbedder')
     expect(limText).toContain('allow_internet_access=False')
 

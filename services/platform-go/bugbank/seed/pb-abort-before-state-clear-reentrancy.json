@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "abort-before-state-clear-reentrancy",
+  "category": "concurrency",
   "trigger": "Aborting before clearing pending state, or sync abort listener re-entering mid-commit, clobbers or skips reset",
   "guard_missing": "Clear pending state before abort; rollback resets state matching aborted target",
+  "root_cause": "Aborting before clearing pending state or sync abort re-entrancy clobbers new state or skips rollback reset.",
   "example": "Abort listener installs pending state outer clear wipes; rollback flag skips reset, desyncing state",
+  "fix_example": "const target = pending; pending = null; target.abort(); // in catch: if (state === target) resetState();",
   "trap": "no abort listener can re-enter or mutate same state",
   "provenance": {
     "source": "public-github-pr-review-comment",

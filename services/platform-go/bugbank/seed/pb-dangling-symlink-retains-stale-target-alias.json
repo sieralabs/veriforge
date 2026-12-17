@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "dangling-symlink-retains-stale-target-alias",
+  "category": "data-integrity",
   "trigger": "Collapsed '..' in a symlink target matches old path after intermediate directory is deleted",
   "guard_missing": "Verify resolution reached the final target component before retaining the alias",
+  "root_cause": "Collapsing .. in a symlink target matches an old path after its intermediate directory is deleted.",
   "example": "if matches!(target, Resolved(p) | Dangling(p)) && old == p { keep_alias(); }",
+  "fix_example": "if matches!(target, Resolved(p)) && old == p { keep_alias(); }",
   "trap": "When the intermediate component is recreated and the link is meant to stay bound",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "empty-path-lookup-errors-on-cleanup",
+  "category": "resource-lifecycle",
   "trigger": "Deferred cleanup calls a direct path lookup with an uninitialized empty string path",
   "guard_missing": "Early return when the target path is empty before calling the lookup function",
+  "root_cause": "Deferred cleanup calls a path lookup with an uninitialized empty path after early init failure.",
   "example": "defer cleanup(); ... MountOf(d.root) returns ENOENT when d.root is \"\" after early init failure",
+  "fix_example": "if d.root == \"\" { return } before calling MountOf(d.root) in cleanup.",
   "trap": "Not a bug if the lookup function explicitly treats an empty path as a no-op",
   "provenance": {
     "source": "public-github-pr-review-comment",

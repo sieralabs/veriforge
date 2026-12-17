@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "timeout-overflow-clamps-to-1ms",
+  "category": "concurrency",
   "trigger": "Passing Infinity or a value above 2^31-1 ms to setTimeout",
   "guard_missing": "Clamp delay to 2147483647 ms or skip timer when timeout is Infinity",
+  "root_cause": "setTimeout clamps Infinity or delays above 2^31-1 ms to 1ms, firing immediately.",
   "example": "Graceful shutdown with gracePeriod: Infinity passes Infinity to setTimeout, clamping to 1ms and closing active sockets",
+  "fix_example": "if (delay !== Infinity) setTimeout(cb, Math.min(delay, 2147483647));",
   "trap": "Not a bug if the timeout helper already clamps delays to 32-bit signed max",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "filepath-split-empty-dir-for-bare-filename",
+  "category": "api-contract",
   "trigger": "Passing a bare filename without directory separators to filepath.Split yields an empty",
   "guard_missing": "Use filepath.Dir instead of filepath.Split, or default empty directory to \".\"",
+  "root_cause": "filepath.Split returns an empty directory string for bare filenames without separators, breaking callers expecting \".\"",
   "example": "dir, _ := filepath.Split(\"config.yaml\"); watcher.Add(dir) passes \"\" instead of \".\"",
+  "fix_example": "dir := filepath.Dir(path) // or if dir == \"\" { dir = \".\" }",
   "trap": "Input paths are always absolute or guaranteed to include a directory component",
   "provenance": {
     "source": "public-github-pr-review-comment",

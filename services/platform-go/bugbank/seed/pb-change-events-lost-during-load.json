@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "change-events-lost-during-load",
+  "category": "concurrency",
   "trigger": "change events arriving while loading flag is set are dropped, not queued",
   "guard_missing": "queue or replay changes received during load; reload after settle",
+  "root_cause": "Change events arriving while loading is true are dropped instead of queued, losing updates.",
   "example": "account switches during catalog load; new inventory never loads",
+  "fix_example": "Queue changes during load and replay on settle: `if (loading) { pending = true; return; }`",
   "trap": "load completion re-reads current state unconditionally",
   "provenance": {
     "source": "public-github-pr-review-comment",

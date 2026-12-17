@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "unhandled-url-parse-on-untrusted-header",
+  "category": "error-handling",
   "trigger": "An untrusted Host or Referrer header is passed directly to new URL() without try/catch",
   "guard_missing": "Wrap URL parsing in try/catch and fall back to a safe default target",
+  "root_cause": "Passing untrusted Host or Referrer header to new URL() without try/catch causes 500 errors.",
   "example": "A malformed Host header like '[::1' causes new URL() to throw a 500 error",
+  "fix_example": "try { return new URL(header); } catch { return defaultUrl; }",
   "trap": "Internal services where headers are strictly validated and rejected before reaching the handler",
   "provenance": {
     "source": "public-github-pr-review-comment",

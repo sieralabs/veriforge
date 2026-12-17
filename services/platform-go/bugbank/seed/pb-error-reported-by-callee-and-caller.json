@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "error-reported-by-callee-and-caller",
+  "category": "error-handling",
   "trigger": "callee reports failure on its own row, caller emits a second error event for the same failure",
   "guard_missing": "skip caller-side error emission for operations whose callee already reports",
+  "root_cause": "Both callee and caller emit an error event for the same failure, duplicating user-facing errors.",
   "example": "failing plugin stop prints one error on the plugin row and a duplicate on a phantom plan-resource row",
+  "fix_example": "Return a sentinel or flag from callee so caller skips emitting a duplicate error event.",
   "trap": "when the callee does not itself surface the failure to the user",
   "provenance": {
     "source": "public-github-pr-review-comment",

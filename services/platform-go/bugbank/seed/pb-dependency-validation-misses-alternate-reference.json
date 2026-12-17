@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "dependency-validation-misses-alternate-reference",
+  "category": "data-integrity",
   "trigger": "Move/deletion validation scans one dependency field, references live in another",
   "guard_missing": "Enumerate every field and indirect reference consuming moved dependency",
+  "root_cause": "Move or deletion validation scans only one dependency field, missing references stored in other fields.",
   "example": "Validation checks expressions, misses repeat-by setting referencing same variable",
+  "fix_example": "const refs = [...getExpressionRefs(node), ...getRepeatByRefs(node)]; checkDependencies(refs);",
   "trap": "unchecked field cannot reference entity",
   "provenance": {
     "source": "public-github-pr-review-comment",

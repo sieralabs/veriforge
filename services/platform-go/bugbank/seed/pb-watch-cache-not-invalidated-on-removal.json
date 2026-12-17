@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "watch-cache-not-invalidated-on-removal",
+  "category": "data-integrity",
   "trigger": "A watched parent directory is deleted and recreated without invalidating its Active",
   "guard_missing": "Invalidate cached watch registrations when the watched path itself is removed",
+  "root_cause": "Watch cache retains Active entry after watched directory is deleted and recreated, skipping re-watch registration.",
   "example": "if cache.get(dir) == Some(&Active) { return; } // skips re-watch after dir delete+recreate",
+  "fix_example": "on_dir_removed(dir) { cache.remove(dir); } // re-watch on recreate",
   "trap": "When the OS watcher automatically preserves descriptors across delete and recreate",
   "provenance": {
     "source": "public-github-pr-review-comment",

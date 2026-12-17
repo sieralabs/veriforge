@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "empty-row-heuristic-misclassifies-data",
+  "category": "api-contract",
   "trigger": "Parser treats nonempty but blank rows as metadata instead of data",
   "guard_missing": "Distinguish zero-length rows from rows with separators or placeholders",
+  "root_cause": "Treating nonempty rows with only separators as metadata skips data rows and shifts column indices.",
   "example": "CSV row with only comma skipped in index inference, shifting values to wrong columns",
+  "fix_example": "if len(row) == 0 instead of if all_blank_cells(row) when skipping metadata rows.",
   "trap": "format defines such rows as structural metadata",
   "provenance": {
     "source": "public-github-pr-review-comment",

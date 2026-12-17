@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "direct-caller-misses-plugin-populated-option",
+  "category": "api-contract",
   "trigger": "A caller invokes a function directly without running the companion plugin",
   "guard_missing": "No default or undefined check for the plugin-populated option before passing it",
+  "root_cause": "Calling the function directly bypasses the plugin that populates a required option, causing an undefined error.",
   "example": "path.resolve(root, outDir) throws TypeError when root is undefined because the Vite plugin",
+  "fix_example": "const rootDir = options.root ?? process.cwd(); path.resolve(rootDir, outDir);",
   "trap": "The function is only ever invoked through the framework pipeline that guarantees",
   "provenance": {
     "source": "public-github-pr-review-comment",

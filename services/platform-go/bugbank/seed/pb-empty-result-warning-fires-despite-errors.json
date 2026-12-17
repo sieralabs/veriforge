@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "empty-result-warning-fires-despite-errors",
+  "category": "error-handling",
   "trigger": "nothing-to-do message emitted when listing failed, masking the real error",
   "guard_missing": "suppress empty-state message when listing/processing errors occurred",
+  "root_cause": "Emitting a nothing-to-do warning when listing failed masks the underlying error.",
   "example": "failed resource listing yields an empty plan plus a misleading 'nothing to remove' warning",
+  "fix_example": "if len(items) == 0 && len(errs) == 0 { warn(\"nothing to remove\") }",
   "trap": "when the warning accurately reflects a genuinely empty successful listing",
   "provenance": {
     "source": "public-github-pr-review-comment",

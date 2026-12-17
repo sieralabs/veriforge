@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "unknown-treated-as-absent-false-positive",
+  "category": "api-contract",
   "trigger": "Checker treats missing metadata as definitive absence, false-positive diagnostics",
   "guard_missing": "Return explicit unknown verdict when metadata absent, schema permits unknown",
+  "root_cause": "Checker treats unresolvable metadata as definitive absence, emitting false-positive errors on valid input.",
   "example": "Unresolvable component metadata concluded slot missing; error on valid input",
+  "fix_example": "if (!metadata) return { status: \"unknown\" };",
   "trap": "missing metadata genuinely implies absence",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "crash-leaves-orphaned-staging-dirs",
+  "category": "resource-lifecycle",
   "trigger": "atomic-rename staging directories cleaned only on handled errors, not on process kill",
   "guard_missing": "sweep stale staging dirs matching the temp pattern before or after operation",
+  "root_cause": "Staging directories are only removed on handled errors, so process kills leave orphaned directories behind.",
   "example": "process killed mid-extract leaks pid-named staging dirs that accumulate unboundedly in shared caches",
+  "fix_example": "removeStaleDirs(cacheDir, \"staging-*\"); createStagingDir();",
   "trap": "when an external reaper or startup cleanup already removes orphaned staging dirs",
   "provenance": {
     "source": "public-github-pr-review-comment",

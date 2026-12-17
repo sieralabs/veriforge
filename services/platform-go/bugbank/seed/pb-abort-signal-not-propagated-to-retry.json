@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "abort-signal-not-propagated-to-retry",
+  "category": "concurrency",
   "trigger": "An HTTP request fails with an auth error and triggers a token refresh fetch",
   "guard_missing": "Caller AbortSignal is not forwarded to the secondary refresh fetch call",
+  "root_cause": "The caller AbortSignal is not forwarded to the secondary token-refresh fetch, leaving it uncancelled on abort.",
   "example": "apiFetch passes signal to the main request but calls globalThis.fetch(nonceUrl) without signal, hanging on",
+  "fix_example": "await fetch(nonceUrl, { signal: opts.signal });",
   "trap": "The refresh request has its own bounded timeout or is not cancellable by design",
   "provenance": {
     "source": "public-github-pr-review-comment",

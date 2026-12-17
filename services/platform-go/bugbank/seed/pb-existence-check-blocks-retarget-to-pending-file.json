@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "existence-check-blocks-retarget-to-pending-file",
+  "category": "resource-lifecycle",
   "trigger": "Retargeting a file subscription checks is_file() before the new target file exists",
   "guard_missing": "Allow retargeting to a dangling or not-yet-created resolved target path",
+  "root_cause": "Checking is_file() before retargeting rejects not-yet-created target paths, leaving the subscription stuck on the old file.",
   "example": "if !target.is_file() { return None; } // keeps old watch when target moves",
+  "fix_example": "Remove if !target.is_file() { return None; } when retargeting to a pending path.",
   "trap": "When the target must already exist and missing targets should keep the previous subscription",
   "provenance": {
     "source": "public-github-pr-review-comment",

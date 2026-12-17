@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "exception-traceback-reference-cycle",
+  "category": "resource-lifecycle",
   "trigger": "stored exception traceback references frames that reference the exception owner",
   "guard_missing": "break cycles (clear traceback/frame refs) before storing exceptions long-lived",
+  "root_cause": "Stored exception tracebacks retain frame references to the exception owner, creating a reference cycle that leaks memory.",
   "example": "reader-thread exception keeps buffer and process object alive via cycle",
+  "fix_example": "exc.__traceback__ = None  # before storing exception long-lived",
   "trap": "exception is raised and dropped immediately, cycle collector reclaims it",
   "provenance": {
     "source": "public-github-pr-review-comment",

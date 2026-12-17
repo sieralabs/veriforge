@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "truncate-after-escape-splits-sequence",
+  "category": "api-contract",
   "trigger": "Byte-length truncation runs after string escaping, cutting inside a multi-byte escape",
   "guard_missing": "Truncate raw input first or align post-escape cut to escape sequence boundaries",
+  "root_cause": "Truncating byte length after escaping cuts inside multi-byte escape sequences like \\u00e9, breaking unescaping.",
   "example": "QuoteToASCII then slicing to maxLen splits \\u00e9 into \\u0, causing Unquote to",
+  "fix_example": "escaped := QuoteToASCII(truncateRaw(s, maxLen))",
   "trap": "Truncating raw bytes before escaping or cutting only at unescaped character boundaries",
   "provenance": {
     "source": "public-github-pr-review-comment",

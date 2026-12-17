@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "user-error-factory-applied-twice",
+  "category": "error-handling",
   "trigger": "Error transformed by user factory passed through same factory again",
   "guard_missing": "Re-wrap only built-in factory errors; rethrow user output untouched",
+  "root_cause": "Catching and re-invoking user error factory on its own output corrupts the error.",
   "example": "exceptionFactory receives own exception, not validation errors, producing 500",
+  "fix_example": "if (err instanceof BuiltinError) throw userFactory(err); throw err;",
   "trap": "factory idempotent or input types disjoint",
   "provenance": {
     "source": "public-github-pr-review-comment",

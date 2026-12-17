@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "default-sql-dialect-misses-escape-bypass",
+  "category": "security",
   "trigger": "SQL comment/statement validation runs with default dialect against a target DB",
   "guard_missing": "Reject or account for dialect-specific escapes like backslash or dollar-quoting when",
+  "root_cause": "Validating SQL with a default dialect tokenizer misses target-DB-specific escapes like MySQL backslashes, allowing hidden queries.",
   "example": "Default tokenizer misses MySQL backslash-escaped quotes, letting a hidden query execute",
+  "fix_example": "tokenizeSql(query, { dialect: targetDbDialect })",
   "trap": "When the target database strictly uses standard SQL escaping matching the default",
   "provenance": {
     "source": "public-github-pr-review-comment",

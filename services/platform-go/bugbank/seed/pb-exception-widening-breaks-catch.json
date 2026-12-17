@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "exception-widening-breaks-catch",
+  "category": "error-handling",
   "trigger": "Catching specific exception, re-raising broader base class",
   "guard_missing": "Preserve original specific type when adding context",
+  "root_cause": "Catching a specific exception and re-raising a broader base class bypasses callers catching the original specific type.",
   "example": "UnicodeDecodeError re-raised as ValueError bypasses callers catching UnicodeDecodeError",
+  "fix_example": "except UnicodeDecodeError as e: e.add_note(ctx); raise",
   "trap": "API contract intentionally normalizes to base type",
   "provenance": {
     "source": "public-github-pr-review-comment",
