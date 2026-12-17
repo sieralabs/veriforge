@@ -1669,6 +1669,63 @@ describe('mountBillingPage interactive flows', () => {
       'is-active',
     )
   })
+
+  it('switches left vertical sub-nav focused panes (Plans & Usage, Spend Alerts, API Keys, Invoices) and auto-selects Plans & Usage on ?upgrade=pro', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const fetchMock: typeof fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/v1/me/billing') return jsonResponse(makeBillingPayload())
+      if (url === '/v1/me/api-keys') return jsonResponse({ keys: [] })
+      throw new Error(`Unexpected URL ${url}`)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+      search: '?tab=invoices&upgrade=pro',
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    const split = findFirst(dom.container, (el) => el.className.includes('vf-ds-split'))
+    expect(split).toBeDefined()
+    const subnavBtns = walkElements(dom.container, (el) => Boolean(el.dataset.billingTab))
+    expect(subnavBtns.map((b) => b.dataset.billingTab)).toEqual([
+      'plans',
+      'spend-alerts',
+      'api-keys',
+      'invoices',
+    ])
+    expect(subnavBtns.map((b) => b.textContent)).toEqual([
+      'Plans & Usage',
+      'Spend Alerts',
+      'API Keys',
+      'Invoices',
+    ])
+
+    const paneHidden = (id: string): boolean =>
+      Boolean(findFirst(dom.container, (el) => el.dataset.billingPane === id)?.hidden)
+
+    // ?upgrade=pro overrides ?tab=invoices to auto-select Plans & Usage
+    expect(paneHidden('plans')).toBe(false)
+    expect(paneHidden('spend-alerts')).toBe(true)
+    expect(paneHidden('api-keys')).toBe(true)
+    expect(paneHidden('invoices')).toBe(true)
+
+    for (const tabId of ['spend-alerts', 'api-keys', 'invoices', 'plans'] as const) {
+      const btn = findFirst(dom.container, (el) => el.dataset.billingTab === tabId)!
+      btn.focus()
+      btn.click()
+      expect(dom.getActiveElement()?.dataset.focusKey).toBe(`billing-tab-${tabId}`)
+      expect(paneHidden(tabId)).toBe(false)
+      for (const otherId of ['plans', 'spend-alerts', 'api-keys', 'invoices'] as const) {
+        if (otherId !== tabId) {
+          expect(paneHidden(otherId)).toBe(true)
+        }
+      }
+    }
+  })
 })
 
 describe('billing-page static security, accessibility, and CSS audits', () => {
@@ -1678,13 +1735,15 @@ describe('billing-page static security, accessibility, and CSS audits', () => {
     expect(billingPageSource).not.toMatch(/import\s+['"][^'"]+\.css['"]/)
   })
 
-  it('enforces top-level [hidden], color-scheme: dark, AA placeholders, flat plan cards, and :focus-visible in billing.css', () => {
+  it('enforces top-level [hidden], Light/Dark semantic tokens, bordered tables, and :focus-visible in billing.css', () => {
     expect(billingCss).toMatch(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/s)
-    expect(billingCss).toContain('color-scheme: dark;')
-    expect(billingCss).toContain('#9ca3af')
+    expect(billingCss).toContain('color-scheme: inherit;')
+    expect(billingCss).toContain('var(--bg-surface)')
+    expect(billingCss).toContain('var(--border-subtle)')
+    expect(billingCss).toContain('var(--text-primary)')
     expect(billingCss).toContain(':focus-visible')
     expect(billingCss).not.toContain('.vf-billing-btn-amber')
-    expect(billingCss).toContain('1px solid rgba(255, 255, 255, 0.08)')
-    expect(billingCss).toContain('#34d399')
+    expect(billingCss).not.toContain('color-scheme: dark')
+    expect(billingCss).not.toMatch(/#09090b|#0d0d10|#111114|#f4f4f5|#a1a1aa|rgba\(255,\s*255,\s*255/i)
   })
 })

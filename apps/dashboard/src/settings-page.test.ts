@@ -619,18 +619,18 @@ describe('settings-page account security, export & deletion controls', () => {
     })
   })
 
-  it('emailsMatchForDeletion and settings.css enforce strict email matching, flat horizontal rows, and [hidden] display:none', () => {
+  it('emailsMatchForDeletion and settings.css enforce strict email matching, Light/Dark semantic tokens, focused 720px pane, and [hidden] display:none', () => {
     expect(emailsMatchForDeletion('ada@veriforge.dev', 'ada@veriforge.dev')).toBe(true)
     expect(emailsMatchForDeletion(' ADA@Veriforge.dev ', 'ada@veriforge.dev')).toBe(true)
     expect(emailsMatchForDeletion('other@veriforge.dev', 'ada@veriforge.dev')).toBe(false)
     expect(emailsMatchForDeletion('', '')).toBe(false)
 
+    expect(settingsCss).toContain('.vf-settings-pane')
+    expect(settingsCss).toContain('max-width: 720px;')
     expect(settingsCss).toContain('.vf-settings-row')
-    expect(settingsCss).toContain('grid-template-columns: minmax(220px, 310px) minmax(0, 1fr);')
     expect(settingsCss).toContain('.vf-settings-page [hidden]')
     expect(settingsCss).toContain('display: none !important;')
     expect(settingsCss).toContain('.vf-settings-danger-card')
-    expect(settingsCss).toContain('border-top: 1px solid rgba(255, 255, 255, 0.06);')
     expect(settingsCss).not.toContain('border-left: 2px solid')
     expect(settingsCss).toContain('.vf-settings-danger-btn')
     expect(settingsCss).toContain('.vf-settings-danger-btn[hidden]')
@@ -639,7 +639,82 @@ describe('settings-page account security, export & deletion controls', () => {
     expect(settingsCss).toContain('.vf-settings-pref-row')
     expect(settingsCss).toContain('.vf-settings-toggle-row')
     expect(settingsCss).toContain('.vf-settings-inline-link')
+    expect(settingsCss).toContain('var(--bg-surface)')
+    expect(settingsCss).toContain('var(--border-subtle)')
+    expect(settingsCss).toContain('var(--text-primary)')
+    expect(settingsCss).not.toContain('color-scheme: dark')
+    expect(settingsCss).not.toMatch(/#09090b|#0d0d10|#111114|#f4f4f5|#a1a1aa|rgba\(255,\s*255,\s*255/i)
     expect(settingsCss).toContain('prefers-reduced-motion: reduce')
+  })
+
+  it('renders left vertical sub-nav (.vf-ds-split + .vf-ds-subnav) and switches focused settings panes cleanly', async () => {
+    await withFakeDom(async (root) => {
+      const user: AuthUser = {
+        id: 'usr_subnav',
+        email: 'ada@veriforge.dev',
+        display_name: 'Ada Subnav',
+        workspace_slug: 'ada-subnav',
+        plan: 'pro',
+        created_at: '2026-10-01T00:00:00Z',
+        auth_provider: 'password',
+      }
+      const cleanup = mountSettingsPage(root as unknown as HTMLElement, {
+        initialUser: user,
+        initialHasPassword: true,
+        initialPreferences: {
+          severity_threshold: 'medium',
+          auto_review_prs: true,
+          email_digest: false,
+        },
+      })
+      await flushMicrotasks()
+
+      const split = root.findAll((el) => el.className.includes('vf-ds-split'))[0]
+      expect(split).toBeDefined()
+      const tabs = root.findAll((el) => Boolean(el.dataset.settingsTab))
+      expect(tabs.map((t) => t.dataset.settingsTab)).toEqual([
+        'identity',
+        'preferences',
+        'password',
+        'danger',
+      ])
+      expect(tabs.map((t) => t.textContent)).toEqual([
+        'Identity & GitHub',
+        'Preferences',
+        'Password',
+        'Export & Danger Zone',
+      ])
+
+      const secHidden = (key: string): boolean =>
+        Boolean(root.findAll((el) => el.dataset.settingsSection === key)[0]?.hidden)
+
+      // Default tab: Identity & GitHub
+      expect(secHidden('identity')).toBe(false)
+      expect(secHidden('integrations')).toBe(false)
+      expect(secHidden('preferences')).toBe(true)
+      expect(secHidden('password')).toBe(true)
+      expect(secHidden('export')).toBe(true)
+      expect(secHidden('danger-zone')).toBe(true)
+
+      // Switch to Preferences
+      tabs.find((t) => t.dataset.settingsTab === 'preferences')!.click()
+      expect(secHidden('preferences')).toBe(false)
+      expect(secHidden('identity')).toBe(true)
+      expect(secHidden('integrations')).toBe(true)
+
+      // Switch to Password
+      tabs.find((t) => t.dataset.settingsTab === 'password')!.click()
+      expect(secHidden('password')).toBe(false)
+      expect(secHidden('preferences')).toBe(true)
+
+      // Switch to Export & Danger Zone
+      tabs.find((t) => t.dataset.settingsTab === 'danger')!.click()
+      expect(secHidden('export')).toBe(false)
+      expect(secHidden('danger-zone')).toBe(false)
+      expect(secHidden('password')).toBe(true)
+
+      cleanup()
+    })
   })
 
   it('loads and saves Workspace Preferences via PATCH /v1/me/preferences without plan dropdown, and links to /settings/billing', async () => {

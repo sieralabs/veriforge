@@ -7,6 +7,14 @@ const MAX_TOP_REPOSITORIES = 100
 let chartGradientSeq = 0
 
 export type AnalyticsWindowDays = 7 | 30 | 90
+export type AnalyticsTabId = 'summary' | 'velocity' | 'severity' | 'repositories'
+
+const ANALYTICS_TABS: readonly Readonly<{ id: AnalyticsTabId; label: string }>[] = [
+  { id: 'summary', label: 'Summary' },
+  { id: 'velocity', label: 'Velocity' },
+  { id: 'severity', label: 'Severity & Issues' },
+  { id: 'repositories', label: 'Repositories' },
+] as const
 
 export type AnalyticsKpis = Readonly<{
   total_reviews: number
@@ -413,15 +421,19 @@ function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HT
       typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
         ? CSS.escape(val)
         : val.replace(/["\\]/g, '\\$&')
-    if (snapshot.focusKey) {
-      const byKey = root.querySelector<HTMLElement>(
-        `[data-focus-key="${escapeCss(snapshot.focusKey)}"]`,
-      )
-      if (byKey) return byKey
-    }
-    if (snapshot.id) {
-      const byId = root.querySelector<HTMLElement>(`#${escapeCss(snapshot.id)}`)
-      if (byId) return byId
+    try {
+      if (snapshot.focusKey) {
+        const byKey = root.querySelector<HTMLElement>(
+          `[data-focus-key="${escapeCss(snapshot.focusKey)}"]`,
+        )
+        if (byKey) return byKey
+      }
+      if (snapshot.id) {
+        const byId = root.querySelector<HTMLElement>(`#${escapeCss(snapshot.id)}`)
+        if (byId) return byId
+      }
+    } catch {
+      // Fall through to safe tree walk if selector syntax is rejected.
     }
   }
 
@@ -476,14 +488,17 @@ export function buildTrendChartSvg(
   const plotHeight = height - padTop - padBottom
 
   const safeSeries: AnalyticsDailyPoint[] = []
-  for (const point of series) {
-    const date = typeof point.date === 'string' && point.date.trim() ? point.date.trim() : 'n/a'
-    safeSeries.push({
-      date,
-      reviews: toNonNegativeInt(point.reviews),
-      findings: toNonNegativeInt(point.findings),
-      high_critical: toNonNegativeInt(point.high_critical),
-    })
+  if (Array.isArray(series)) {
+    for (const point of series) {
+      if (!point || typeof point !== 'object') continue
+      const date = typeof point.date === 'string' && point.date.trim() ? point.date.trim() : 'n/a'
+      safeSeries.push({
+        date,
+        reviews: toNonNegativeInt(point.reviews),
+        findings: toNonNegativeInt(point.findings),
+        high_critical: toNonNegativeInt(point.high_critical),
+      })
+    }
   }
 
   let maxRaw = 0
@@ -512,8 +527,8 @@ export function buildTrendChartSvg(
     y2: '1',
   })
   barGradient.append(
-    svgEl('stop', { offset: '0%', 'stop-color': '#34d399', 'stop-opacity': '0.92' }),
-    svgEl('stop', { offset: '100%', 'stop-color': '#10b981', 'stop-opacity': '0.28' }),
+    svgEl('stop', { offset: '0%', class: 'vf-an-grad-stop-start', 'stop-opacity': '0.92' }),
+    svgEl('stop', { offset: '100%', class: 'vf-an-grad-stop-end', 'stop-opacity': '0.28' }),
   )
   defs.append(barGradient)
   svg.append(defs)
@@ -528,23 +543,22 @@ export function buildTrendChartSvg(
 
     gridGroup.append(
       svgEl('line', {
+        class: t === 0 ? 'vf-an-chart-axis-line' : 'vf-an-chart-grid-line',
         x1: fmtCoord(padLeft),
         y1: fmtCoord(yPos),
         x2: fmtCoord(padLeft + plotWidth),
         y2: fmtCoord(yPos),
-        stroke: t === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)',
         'stroke-width': '1',
         ...(t > 0 ? { 'stroke-dasharray': '3 4' } : {}),
       }),
       svgEl(
         'text',
         {
+          class: 'vf-an-chart-axis-label',
           x: fmtCoord(padLeft - 8),
           y: fmtCoord(yPos + 4),
           'text-anchor': 'end',
-          fill: '#8a8a96',
           'font-size': '10.5',
-          'font-family': 'var(--font-mono, monospace)',
         },
         String(tickVal),
       ),
@@ -601,9 +615,9 @@ export function buildTrendChartSvg(
     )
     svg.append(
       svgEl('path', {
+        class: 'vf-an-chart-findings-line',
         d: pathSegments.join(' '),
         fill: 'none',
-        stroke: '#f59e0b',
         'stroke-width': '2.25',
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
@@ -618,11 +632,10 @@ export function buildTrendChartSvg(
   for (const coord of findingsCoords) {
     pointsGroup.append(
       svgEl('circle', {
+        class: 'vf-an-chart-findings-pt',
         cx: fmtCoord(coord.x),
         cy: fmtCoord(coord.y),
         r: fmtCoord(pointRadius),
-        fill: '#f59e0b',
-        stroke: '#09090b',
         'stroke-width': '1.5',
         'data-series': 'findings-point',
         'data-date': coord.point.date,
@@ -633,11 +646,10 @@ export function buildTrendChartSvg(
       const hcY = clamp(padTop + plotHeight - hcRatio * plotHeight, padTop, padTop + plotHeight)
       pointsGroup.append(
         svgEl('circle', {
+          class: 'vf-an-chart-hc-pt',
           cx: fmtCoord(coord.x),
           cy: fmtCoord(hcY),
           r: fmtCoord(Math.max(2.2, pointRadius - 0.6)),
-          fill: '#f87171',
-          stroke: '#09090b',
           'stroke-width': '1.2',
           'data-series': 'high-critical-point',
           'data-date': coord.point.date,
@@ -667,12 +679,11 @@ export function buildTrendChartSvg(
       svgEl(
         'text',
         {
+          class: 'vf-an-chart-axis-label',
           x: fmtCoord(coord.x),
           y: fmtCoord(height - 10),
           'text-anchor': 'middle',
-          fill: '#8a8a96',
           'font-size': '10.5',
-          'font-family': 'var(--font-mono, monospace)',
         },
         formatShortDateLabel(coord.point.date),
       ),
@@ -778,39 +789,51 @@ function csvRow(cells: readonly unknown[]): string {
 }
 
 export function buildAnalyticsCsv(payload: AnalyticsPayload): string {
-  const dailySeries = Array.isArray(payload.daily_series) ? payload.daily_series : []
-  const topRepositories = Array.isArray(payload.top_repositories) ? payload.top_repositories : []
+  const kpis = isPlainRecord(payload?.kpis) ? payload.kpis : null
+  const severity = isPlainRecord(payload?.severity_breakdown) ? payload.severity_breakdown : null
+  const triage = isPlainRecord(payload?.triage_breakdown) ? payload.triage_breakdown : null
+  const dailySeries = Array.isArray(payload?.daily_series)
+    ? payload.daily_series.filter((pt) => isPlainRecord(pt))
+    : []
+  const topRepositories = Array.isArray(payload?.top_repositories)
+    ? payload.top_repositories.filter((repo) => isPlainRecord(repo))
+    : []
   const lines: string[] = [
     csvRow(['section', 'metric', 'value']),
-    csvRow(['summary', 'window_days', payload.window_days]),
-    csvRow(['summary', 'total_reviews', payload.kpis.total_reviews]),
-    csvRow(['summary', 'completed_reviews', payload.kpis.completed_reviews]),
-    csvRow(['summary', 'total_findings', payload.kpis.total_findings]),
-    csvRow(['summary', 'high_critical_findings', payload.kpis.high_critical_findings]),
-    csvRow(['summary', 'citations_verified', payload.kpis.citations_verified]),
-    csvRow(['summary', 'verification_rate_pct', payload.kpis.verification_rate_pct]),
-    csvRow(['summary', 'triage_resolved_count', payload.kpis.triage_resolved_count]),
-    csvRow(['summary', 'active_automations', payload.kpis.active_automations]),
-    csvRow(['summary', 'tracked_repos', payload.kpis.tracked_repos]),
+    csvRow(['summary', 'window_days', payload?.window_days ?? 30]),
+    csvRow(['summary', 'total_reviews', kpis?.total_reviews ?? 0]),
+    csvRow(['summary', 'completed_reviews', kpis?.completed_reviews ?? 0]),
+    csvRow(['summary', 'total_findings', kpis?.total_findings ?? 0]),
+    csvRow(['summary', 'high_critical_findings', kpis?.high_critical_findings ?? 0]),
+    csvRow(['summary', 'citations_verified', kpis?.citations_verified ?? 0]),
+    csvRow(['summary', 'verification_rate_pct', kpis?.verification_rate_pct ?? 0]),
+    csvRow(['summary', 'triage_resolved_count', kpis?.triage_resolved_count ?? 0]),
+    csvRow(['summary', 'active_automations', kpis?.active_automations ?? 0]),
+    csvRow(['summary', 'tracked_repos', kpis?.tracked_repos ?? 0]),
     '',
     csvRow(['severity', 'count']),
-    csvRow(['high_critical', payload.severity_breakdown.high_critical]),
-    csvRow(['standard', payload.severity_breakdown.standard]),
+    csvRow(['high_critical', severity?.high_critical ?? 0]),
+    csvRow(['standard', severity?.standard ?? 0]),
     '',
     csvRow(['triage_status', 'count']),
-    csvRow(['open', payload.triage_breakdown.open]),
-    csvRow(['in_progress', payload.triage_breakdown.in_progress]),
-    csvRow(['resolved', payload.triage_breakdown.resolved]),
-    csvRow(['dismissed', payload.triage_breakdown.dismissed]),
+    csvRow(['open', triage?.open ?? 0]),
+    csvRow(['in_progress', triage?.in_progress ?? 0]),
+    csvRow(['resolved', triage?.resolved ?? 0]),
+    csvRow(['dismissed', triage?.dismissed ?? 0]),
     '',
     csvRow(['date', 'reviews', 'findings', 'high_critical']),
     ...dailySeries.map((pt) =>
-      csvRow([pt.date, pt.reviews, pt.findings, pt.high_critical]),
+      csvRow([pt.date ?? '', pt.reviews ?? 0, pt.findings ?? 0, pt.high_critical ?? 0]),
     ),
     '',
     csvRow(['repository', 'reviews', 'findings', 'high_critical']),
     ...topRepositories.map((repo) =>
-      csvRow([repo.repository, repo.reviews, repo.findings, repo.high_critical]),
+      csvRow([
+        repo.repository ?? '',
+        repo.reviews ?? 0,
+        repo.findings ?? 0,
+        repo.high_critical ?? 0,
+      ]),
     ),
   ]
   return `${lines.join('\n')}\n`
@@ -836,10 +859,11 @@ export function triggerAnalyticsDownload(
   ) {
     return false
   }
-  const blob = new Blob([content], { type: mimeType })
-  const objectUrl = URL.createObjectURL(blob)
+  let objectUrl: string | null = null
   let anchor: HTMLAnchorElement | null = null
   try {
+    const blob = new Blob([content], { type: mimeType })
+    objectUrl = URL.createObjectURL(blob)
     anchor = document.createElement('a') as HTMLAnchorElement
     if (typeof anchor.click !== 'function') {
       if (typeof URL.revokeObjectURL === 'function') {
@@ -854,13 +878,14 @@ export function triggerAnalyticsDownload(
     document.body.append(anchor)
     anchor.click()
     if (typeof URL.revokeObjectURL === 'function') {
+      const urlToRevoke = objectUrl
       globalThis.setTimeout(() => {
-        URL.revokeObjectURL(objectUrl)
+        URL.revokeObjectURL(urlToRevoke)
       }, 1000)
     }
     return true
   } catch {
-    if (typeof URL.revokeObjectURL === 'function') {
+    if (objectUrl && typeof URL.revokeObjectURL === 'function') {
       URL.revokeObjectURL(objectUrl)
     }
     return false
@@ -887,6 +912,7 @@ export function mountAnalyticsPage(
 
   let data: AnalyticsPayload | null = null
   let selectedDays: AnalyticsWindowDays = 30
+  let activeTab: AnalyticsTabId = 'summary'
   let loadEpoch = 0
   let isRefreshing = false
   let inlineError: string | null = null
@@ -971,7 +997,7 @@ export function mountAnalyticsPage(
       btn.type = 'button'
       btn.dataset.windowDays = String(days)
       btn.dataset.focusKey = `analytics-window-${days}`
-      btn.setAttribute('aria-label', `Last ${days} days`)
+      btn.setAttribute('aria-label', `${days}d — Last ${days} days`)
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false')
       btn.addEventListener(
         'click',
@@ -1202,7 +1228,7 @@ export function mountAnalyticsPage(
     ]
 
     for (const cardDef of cards) {
-      const card = el('article', undefined, 'vf-an-kpi')
+      const card = el('article', undefined, 'vf-ds-card vf-an-kpi')
       card.dataset.kpi = cardDef.id
       card.append(
         el('span', cardDef.label, 'vf-an-kpi-label'),
@@ -1220,7 +1246,7 @@ export function mountAnalyticsPage(
   }
 
   function buildSecondaryStrip(kpis: AnalyticsKpis): HTMLElement {
-    const strip = el('section', undefined, 'vf-an-secondary-strip')
+    const strip = el('section', undefined, 'vf-ds-card vf-an-secondary-strip')
     strip.setAttribute('aria-label', 'Workspace operational metrics')
 
     const items: Array<{
@@ -1268,7 +1294,7 @@ export function mountAnalyticsPage(
   }
 
   function buildTrendPanel(payload: AnalyticsPayload, rSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-an-panel')
+    const panel = el('section', undefined, 'vf-ds-card vf-an-panel')
     panel.dataset.analyticsSection = 'trend'
 
     const head = el('div', undefined, 'vf-an-panel-head')
@@ -1359,7 +1385,7 @@ export function mountAnalyticsPage(
     grid.setAttribute('aria-label', 'Severity and triage distribution')
 
     // Severity breakdown column
-    const severityPanel = el('article', undefined, 'vf-an-breakdown-col')
+    const severityPanel = el('article', undefined, 'vf-ds-card vf-an-breakdown-col')
     severityPanel.dataset.analyticsSection = 'severity'
     const sevHead = el('div', undefined, 'vf-an-panel-head')
     const sevCopy = el('div')
@@ -1405,7 +1431,7 @@ export function mountAnalyticsPage(
     }
 
     // Triage breakdown column
-    const triagePanel = el('article', undefined, 'vf-an-breakdown-col vf-an-breakdown-col-end')
+    const triagePanel = el('article', undefined, 'vf-ds-card vf-an-breakdown-col vf-an-breakdown-col-end')
     triagePanel.dataset.analyticsSection = 'triage'
     const triHead = el('div', undefined, 'vf-an-panel-head')
     const triCopy = el('div')
@@ -1440,7 +1466,7 @@ export function mountAnalyticsPage(
   }
 
   function buildTopRepositoriesPanel(payload: AnalyticsPayload, rSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-an-panel vf-an-panel-last')
+    const panel = el('section', undefined, 'vf-ds-card vf-an-panel vf-an-panel-last')
     panel.dataset.analyticsSection = 'top-repositories'
 
     const head = el('div', undefined, 'vf-an-panel-head')
@@ -1479,8 +1505,8 @@ export function mountAnalyticsPage(
       return panel
     }
 
-    const wrap = el('div', undefined, 'vf-an-table-wrap')
-    const table = el('table', undefined, 'vf-an-table')
+    const wrap = el('div', undefined, 'vf-ds-table-wrap vf-an-table-wrap')
+    const table = el('table', undefined, 'vf-ds-table vf-an-table')
 
     const thead = el('thead')
     const headerRow = el('tr')
@@ -1533,6 +1559,39 @@ export function mountAnalyticsPage(
     return panel
   }
 
+  function buildSubNav(rSignal: AbortSignal): HTMLElement {
+    const nav = el('nav', undefined, 'vf-ds-subnav vf-an-subnav')
+    nav.setAttribute('aria-label', 'Analytics sections')
+
+    for (const tab of ANALYTICS_TABS) {
+      const isActive = activeTab === tab.id
+      const btn = el(
+        'button',
+        tab.label,
+        isActive ? 'vf-ds-subnav-btn is-active' : 'vf-ds-subnav-btn',
+      ) as HTMLButtonElement
+      btn.type = 'button'
+      btn.dataset.analyticsTab = tab.id
+      btn.dataset.focusKey = `analytics-tab-${tab.id}`
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false')
+      if (isActive) {
+        btn.setAttribute('aria-current', 'page')
+      }
+      btn.addEventListener(
+        'click',
+        () => {
+          if (activeTab === tab.id) return
+          activeTab = tab.id
+          renderAnalytics()
+        },
+        { signal: rSignal },
+      )
+      nav.append(btn)
+    }
+
+    return nav
+  }
+
   function renderAnalytics(): void {
     if (!data || mountSignal.aborted) return
     const payload = data
@@ -1541,6 +1600,7 @@ export function mountAnalyticsPage(
 
     const root = el('div', undefined, 'vf-analytics-root')
     root.dataset.windowDays = String(selectedDays)
+    root.dataset.activeTab = activeTab
     if (isRefreshing) {
       root.setAttribute('aria-busy', 'true')
     }
@@ -1562,17 +1622,34 @@ export function mountAnalyticsPage(
       statusBanner.append(el('span', inlineStatus))
     }
 
-    root.append(
-      header,
-      toolbar,
-      errorBanner,
-      statusBanner,
-      buildPrimaryKpis(payload.kpis),
-      buildSecondaryStrip(payload.kpis),
-      buildTrendPanel(payload, rSignal),
-      buildBreakdownCards(payload, rSignal),
-      buildTopRepositoriesPanel(payload, rSignal),
-    )
+    const split = el('div', undefined, 'vf-ds-split vf-an-split')
+    const subNav = buildSubNav(rSignal)
+    const pane = el('div', undefined, 'vf-an-pane')
+
+    const summaryPane = el('div', undefined, 'vf-an-tab-pane')
+    summaryPane.dataset.analyticsPane = 'summary'
+    summaryPane.hidden = activeTab !== 'summary'
+    summaryPane.append(buildPrimaryKpis(payload.kpis), buildSecondaryStrip(payload.kpis))
+
+    const velocityPane = el('div', undefined, 'vf-an-tab-pane')
+    velocityPane.dataset.analyticsPane = 'velocity'
+    velocityPane.hidden = activeTab !== 'velocity'
+    velocityPane.append(buildTrendPanel(payload, rSignal))
+
+    const severityPane = el('div', undefined, 'vf-an-tab-pane')
+    severityPane.dataset.analyticsPane = 'severity'
+    severityPane.hidden = activeTab !== 'severity'
+    severityPane.append(buildBreakdownCards(payload, rSignal))
+
+    const repositoriesPane = el('div', undefined, 'vf-an-tab-pane')
+    repositoriesPane.dataset.analyticsPane = 'repositories'
+    repositoriesPane.hidden = activeTab !== 'repositories'
+    repositoriesPane.append(buildTopRepositoriesPanel(payload, rSignal))
+
+    pane.append(summaryPane, velocityPane, severityPane, repositoriesPane)
+    split.append(subNav, pane)
+
+    root.append(header, toolbar, errorBanner, statusBanner, split)
 
     container.replaceChildren(root)
     restoreActiveFocus(root, focusSnapshot)
