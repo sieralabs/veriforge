@@ -27,7 +27,8 @@ function stopAnimation(handle: ActiveAnimation | null | undefined): void {
 }
 
 export function evaluateGrowthCurvePoint(tRaw: number): Readonly<{ x: number; y: number }> {
-  const t = Math.max(0, Math.min(1, tRaw))
+  const safeT = Number.isFinite(tRaw) ? tRaw : 0
+  const t = Math.max(0, Math.min(1, safeT))
   // Exact piecewise cubic Bezier matching the growth SVG path:
   // Segment 1 (0..0.5): M 14 128 C 76 122, 118 104, 174 82
   // Segment 2 (0.5..1): C 232 60, 280 42, 342 22
@@ -54,7 +55,8 @@ export function evaluateGrowthCurvePoint(tRaw: number): Readonly<{ x: number; y:
 }
 
 export function securityDashOffsetForPercent(percent: number): number {
-  const clamped = Math.max(0, Math.min(100, percent))
+  const safePct = Number.isFinite(percent) ? percent : 0
+  const clamped = Math.max(0, Math.min(100, safePct))
   return Number((SECURITY_RING_CIRCUMFERENCE * (1 - clamped / 100)).toFixed(2))
 }
 
@@ -63,6 +65,10 @@ function createViewportLoop(
   signal: AbortSignal,
   onVisibilityChange: (visible: boolean) => void,
 ): void {
+  if (signal.aborted) {
+    onVisibilityChange(false)
+    return
+  }
   let inView = true
   let docVisible = typeof document === 'undefined' ? true : !document.hidden
 
@@ -246,6 +252,7 @@ function mountHeroHeadlineRotator(root: ParentNode, signal: AbortSignal): void {
         return
       }
 
+      while (activeAnims.length) stopAnimation(activeAnims.pop())
       const nextIdx = (currentIdx + 1) % HERO_HEADLINE_SLIDES.length
       const hasDomMotion = canUseDomMotion(rotator)
 
@@ -416,6 +423,7 @@ function mountHeroPreviewLiveEngine(root: ParentNode, signal: AbortSignal): void
     if (!running || signal.aborted) return
 
     if (stepIndex === 0) {
+      while (popAnims.length) stopAnimation(popAnims.pop())
       // Phase 0: Scanning diff
       card.dataset.livePhase = 'scanning'
       setReadyText('Scanning PR diff · 3 files', 'scanning')
@@ -612,7 +620,8 @@ function mountSecurityRingEngine(root: ParentNode, signal: AbortSignal): void {
     checkRows.forEach((row, i) => {
       row.classList.remove('is-scanning', 'is-queued')
       row.classList.add('is-passed')
-      checkMarks[i].textContent = '✓'
+      const mark = checkMarks[i]
+      if (mark) mark.textContent = '✓'
     })
   }
 
@@ -679,10 +688,12 @@ function mountSecurityRingEngine(root: ParentNode, signal: AbortSignal): void {
     currentPct = 12
     setRingPercent(12)
 
+    while (popAnims.length) stopAnimation(popAnims.pop())
     checkRows.forEach((row, i) => {
       row.classList.remove('is-passed', 'is-scanning')
       row.classList.add('is-queued')
-      checkMarks[i].textContent = '•'
+      const mark = checkMarks[i]
+      if (mark) mark.textContent = '•'
     })
 
     const phases: readonly { rowIndex: number; targetPct: number; delayMs: number }[] = [
@@ -753,12 +764,17 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
   const nodes = Array.from(stage.querySelectorAll<HTMLElement>('.vf-growth-node'))
   if (!curvePath || !tracerDot || !nodes.length) return
 
+  const initialPillText = pill?.textContent?.trim() || '557+ Learned Patterns'
+  const pillNumMatch = /^([0-9]+)/.exec(initialPillText)
+  const targetPatternCount = pillNumMatch ? Number(pillNumMatch[1]) : 557
+  const startPatternCount = Math.max(0, targetPatternCount - 60)
+
   const applyFinalCurve = (): void => {
     curvePath.setAttribute('stroke-dashoffset', '0')
     tracerDot.setAttribute('cx', '342')
     tracerDot.setAttribute('cy', '22')
     nodes.forEach((n) => n.classList.add('is-active'))
-    if (pill) pill.textContent = '557+ Learned Patterns'
+    if (pill) pill.textContent = initialPillText
   }
 
   applyFinalCurve()
@@ -782,6 +798,7 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
   const runGrowthCycle = (): void => {
     if (!running || signal.aborted) return
     stopAnimation(curveAnim)
+    while (extraAnims.length) stopAnimation(extraAnims.pop())
     nodes.forEach((n) => n.classList.remove('is-active'))
 
     if (typeof requestAnimationFrame !== 'function') {
@@ -803,7 +820,7 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
           if (nodes[2]) nodes[2].classList.toggle('is-active', progress >= 0.92)
 
           if (pill) {
-            const count = Math.round(318 + progress * 44)
+            const count = Math.round(startPatternCount + progress * (targetPatternCount - startPatternCount))
             pill.textContent = `${count}+ Learned Patterns`
           }
         },
@@ -867,6 +884,7 @@ function mountWorkflowPulseEngine(root: ParentNode, signal: AbortSignal): void {
   const cardAnims: ActiveAnimation[] = []
 
   const setActive = (idx: number): void => {
+    while (cardAnims.length) stopAnimation(cardAnims.pop())
     cards.forEach((card, i) => {
       const isCurrent = i === idx
       card.classList.toggle('is-live-pulse', isCurrent)

@@ -1554,7 +1554,7 @@
 .vf-visual-stage::after,
 .vf-pricing-card::after,
 .vf-integration-card::after {
-  content: ;
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -1772,7 +1772,7 @@
 }
 
 .vf-integration-card::before {
-  content: ;
+  content: "";
   position: absolute;
   left: 16%;
   right: 16%;
