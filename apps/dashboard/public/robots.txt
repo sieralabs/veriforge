@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Allow: /pricing
+Allow: /docs
+Allow: /review
+Allow: /verify
+Allow: /secure
+Allow: /workspace
+Disallow: /dashboard
+Disallow: /triage
+Disallow: /automations
+Disallow: /slack
+Disallow: /analytics
+Disallow: /scopes
+Disallow: /settings
+Disallow: /v1/
+
+Sitemap: https://veriforge.sieralabs.com/sitemap.xml
