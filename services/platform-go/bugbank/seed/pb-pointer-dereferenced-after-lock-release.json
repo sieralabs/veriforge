@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-dereferenced-after-lock-release",
+  "bank": "production",
+  "language": "Go",
+  "class": "pointer-dereferenced-after-lock-release",
+  "category": "concurrency",
+  "trigger": "Pointer to a shared mutable struct is dereferenced after releasing the read lock.",
+  "guard_missing": "Hold the read lock until all needed fields have been copied.",
+  "root_cause": "A pointer to a shared mutable struct is dereferenced after releasing the read lock, racing with concurrent writers.",
+  "example": "D-Bus getter releases s.mu then reads item fields while SetItemLabel mutates them.",
+  "fix_example": "Hold the read lock until all needed struct fields have been copied into local variables.",
+  "trap": "The pointed-to struct is immutable after publication.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gopasspw/gopass",
+    "pr_number": 3607,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gopasspw/gopass/pull/3607#discussion_r4176859588 at internal/secretservice/volatile.go:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

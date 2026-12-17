@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-in-place-leaks-box-allocation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drop-in-place-leaks-box-allocation",
+  "category": "resource-lifecycle",
+  "trigger": "Calling ptr::drop_in_place on a Box::into_raw pointer runs the destructor without freeing memory.",
+  "guard_missing": "Reconstruct the Box with Box::from_raw(ptr) so dropping both destroys and deallocates it.",
+  "root_cause": "Calling ptr::drop_in_place on a Box::into_raw pointer runs the destructor without freeing the heap allocation.",
+  "example": "Swapping an atomic waker pointer calls drop_in_place(old_ptr) instead of Box::from_raw, leaking the allocation.",
+  "fix_example": "drop(unsafe { Box::from_raw(old_ptr) })",
+  "trap": "When the pointer does not own a heap allocation (e.g. arena or stack).",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "monoio-rs/monoio",
+    "pr_number": 376,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/monoio-rs/monoio/pull/376#discussion_r2522669070 at monoio/src/utils/ctrlc.rs:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

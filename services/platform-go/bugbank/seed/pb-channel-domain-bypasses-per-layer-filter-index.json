@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-channel-domain-bypasses-per-layer-filter-index",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "channel-domain-bypasses-per-layer-filter-index",
+  "category": "ui-state",
+  "trigger": "A visual channel domain method reads the unfiltered dataset instead of the per-layer filtered index",
+  "guard_missing": "Apply the per-layer filteredIndexForDomain to both domain calculation and cache key",
+  "root_cause": "A visual channel domain helper reads the unfiltered dataset instead of the per-layer filtered index",
+  "example": "Color bounds update to the filtered polygon range while fill opacity keeps the full unfiltered dataset",
+  "fix_example": "Pass the per-layer filteredIndexForDomain to both the domain calculation and its cache key.",
+  "trap": "All visual channel domain helpers use the same per-layer filtered index",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keplergl/kepler.gl",
+    "pr_number": 4700,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by igorDykhta (MIT); verbatim comment not stored. Source: https://github.com/keplergl/kepler.gl/pull/4700#discussion_r4852795876 at src/layers/src/base-layer.ts:1717.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

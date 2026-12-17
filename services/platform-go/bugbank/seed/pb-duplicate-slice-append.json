@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-slice-append",
+  "bank": "production",
+  "language": "Go",
+  "class": "duplicate-slice-append",
+  "category": "api-contract",
+  "trigger": "Extracting an archive file appends the entry to the file list twice",
+  "guard_missing": "Remove the redundant unnormalized append when refactoring file-close error handling",
+  "root_cause": "Refactoring error handling left both unnormalized and normalized appends, duplicating every extracted file in the list.",
+  "example": "files = append(files, rawName); close(f); files = append(files, slash(rawName))",
+  "fix_example": "Remove the unnormalized append and keep only files = append(files, filepath.ToSlash(relPath)).",
+  "trap": "Intentional dual-format tracking is not a bug",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/scorecard",
+    "pr_number": 5125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ossf/scorecard/pull/5125#discussion_r4365503136 at clients/gitlabrepo/tarball.go:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

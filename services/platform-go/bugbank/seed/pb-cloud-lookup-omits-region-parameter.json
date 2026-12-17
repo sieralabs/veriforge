@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cloud-lookup-omits-region-parameter",
+  "bank": "production",
+  "language": "Go",
+  "class": "cloud-lookup-omits-region-parameter",
+  "category": "api-contract",
+  "trigger": "Looking up a cloud job or resource in a non-default single region without passing location.",
+  "guard_missing": "Accept and forward the resource location parameter to the API lookup request.",
+  "root_cause": "Omitting the location parameter in cloud job lookup restricts queries to default multi-regions, causing 404s for single-region",
+  "example": "A BigQuery job getter takes only project and job IDs, causing 404 for single-region jobs.",
+  "fix_example": "Accept a location parameter in the lookup helper and pass it to the cloud API request.",
+  "trap": "When the API or resource is global or always resides in the default multi-region.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gruntwork-io/terratest",
+    "pr_number": 1956,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by denis256 (Apache-2.0); verbatim comment not stored. Source: https://github.com/gruntwork-io/terratest/pull/1956#discussion_r4146317930 at modules/gcp/bigquery.go:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

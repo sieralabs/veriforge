@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-relative-executable-path-with-custom-cwd",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "relative-executable-path-with-custom-cwd",
+  "category": "api-contract",
+  "trigger": "Spawning a child process with a custom cwd using a relative executable path",
+  "guard_missing": "Resolve executable path to an absolute path before passing custom cwd",
+  "root_cause": "Spawning a process with a custom cwd and a relative executable path resolves against the new cwd.",
+  "example": "spawn([relCliPath, ...args], { cwd: projectDir })",
+  "fix_example": "const absCli = path.resolve(cliPath); spawn([absCli, ...args], { cwd })",
+  "trap": "Not a bug if cliPath is a bare command name resolved via PATH",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alvinunreal/oh-my-opencode-slim",
+    "pr_number": 1979,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alvinunreal/oh-my-opencode-slim/pull/1979#discussion_r4759926193 at src/tools/ast-grep/cli.ts:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

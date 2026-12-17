@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lenient-history-read-overwrites-corrupt-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lenient-history-read-overwrites-corrupt-state",
+  "category": "data-integrity",
+  "trigger": "Corrupt persisted tracking file is read leniently as empty before appending a new entry",
+  "guard_missing": "Fail closed or preserve unparseable tracking state instead of overwriting it",
+  "root_cause": "Corrupt persisted tracking file is read leniently as empty and overwritten, losing tracked entries.",
+  "example": "Rotation reads corrupt history JSON as empty and overwrites it, orphaning previously tracked items",
+  "fix_example": "Fail closed or preserve unparseable tracking state instead of overwriting it with new entries.",
+  "trap": "Corrupt state is quarantined or rejected before any write-back occurs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel-labs/portless",
+    "pr_number": 672,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ctate (Apache-2.0); verbatim comment not stored. Source: https://github.com/vercel-labs/portless/pull/672#discussion_r4834683824 at packages/portless/src/certs.ts:3006.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

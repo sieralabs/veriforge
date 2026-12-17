@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-nil-proto-message-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-nil-proto-message-field",
+  "category": "api-contract",
+  "trigger": "Successful proto3 RPC response has a nil nested message field.",
+  "guard_missing": "Nil check on the nested message field before dereferencing its subfields.",
+  "root_cause": "Accessing reply.Run.ID without a nil check panics when a proto3 response omits the optional nested message.",
+  "example": "Accessing reply.Run.ID without checking reply.Run == nil panics on empty response.",
+  "fix_example": "if reply.Field == nil { return errors.New(\"empty response\") } before accessing nested fields.",
+  "trap": "The RPC contract or prior middleware guarantees the nested message field is non-nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/cli",
+    "pr_number": 7503,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/cli/pull/7503#discussion_r4523563503 at cli/command/job/run.go:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

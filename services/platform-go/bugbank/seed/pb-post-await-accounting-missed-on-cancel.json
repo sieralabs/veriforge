@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-await-accounting-missed-on-cancel",
+  "bank": "production",
+  "language": "Python",
+  "class": "post-await-accounting-missed-on-cancel",
+  "category": "concurrency",
+  "trigger": "Playback or progress accounting is updated after an async send, so cancellation during",
+  "guard_missing": "Track in-flight sends before awaiting and skip post-await accounting updates if cancelled.",
+  "root_cause": "Updating playback estimate after await send_events() causes cancellation during the send to miss",
+  "example": "An audio transport awaits a socket send before updating playback duration, causing concurrent interruption",
+  "fix_example": "Track in-flight sends before awaiting and skip post-await playback updates if cancelled.",
+  "trap": "Synchronous or atomic send operations that cannot be interleaved with cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/speech-to-speech",
+    "pr_number": 804,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jackboyla (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/speech-to-speech/pull/804#discussion_r4501302035 at src/speech_to_speech/api/openai_realtime/transports.py:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

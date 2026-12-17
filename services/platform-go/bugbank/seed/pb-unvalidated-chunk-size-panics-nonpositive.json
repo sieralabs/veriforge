@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-chunk-size-panics-nonpositive",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-chunk-size-panics-nonpositive",
+  "category": "api-contract",
+  "trigger": "User-supplied chunk size <= 0 is passed to slices.Chunk",
+  "guard_missing": "Validate chunk size > 0 after flag parsing before chunking",
+  "root_cause": "Passing unvalidated user-supplied batch <= 0 to slices.Chunk triggers a runtime panic.",
+  "example": "CLI flag -batch=0 passes directly to slices.Chunk(items, batch), causing a runtime panic.",
+  "fix_example": "if batch <= 0 { log.Fatal(\"batch must be positive\") }",
+  "trap": "Chunk size is a positive constant or validated > 0 at entry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elastic/go-elasticsearch",
+    "pr_number": 1245,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/elastic/go-elasticsearch/pull/1245#discussion_r2783309432 at _examples/bulk/typed.go:112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

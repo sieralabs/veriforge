@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shallow-copy-shares-mutable-state-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "shallow-copy-shares-mutable-state-race",
+  "category": "concurrency",
+  "trigger": "Shallow struct copy shares a pointer to mutable state read concurrently",
+  "guard_missing": "Deep-copy mutable sub-structs before returning snapshot to callers",
+  "root_cause": "Returning a shallow struct copy shares a mutable pointer, racing with concurrent scheduler increments.",
+  "example": "requestJob returns a shallow copy whose limitRunsTo pointer races with scheduler increments.",
+  "fix_example": "Deep-copy mutable sub-structs inside the lock before returning the snapshot.",
+  "trap": "Returned struct is immutable or all mutable fields are deep-copied.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-co-op/gocron",
+    "pr_number": 976,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-co-op/gocron/pull/976#discussion_r4518404538 at job.go:1852.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

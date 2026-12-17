@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-line-lookup-collides-on-yaml-alias",
+  "bank": "production",
+  "language": "Go",
+  "class": "line-lookup-collides-on-yaml-alias",
+  "category": "data-integrity",
+  "trigger": "Multiple nodes share a YAML alias line and lookup matches by line number",
+  "guard_missing": "Preserve the specific anchor reference instead of matching by line number",
+  "root_cause": "Multiple aliased scripts share one line number, so line-based lookup always returns the first matching anchor.",
+  "example": "for _, step := range steps { if step.Pos.Line == offset { return step.Anchor.Line } }",
+  "fix_example": "Store and use the specific anchor position with each finding instead of looking up by line.",
+  "trap": "Line numbers are unique per node when aliases are disallowed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/scorecard",
+    "pr_number": 5287,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ossf/scorecard/pull/5287#discussion_r4182919387 at probes/hasDangerousWorkflowScriptInjection/internal/patch/impl.go:112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

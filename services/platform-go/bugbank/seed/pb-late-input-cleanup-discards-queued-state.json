@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-late-input-cleanup-discards-queued-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "late-input-cleanup-discards-queued-state",
+  "category": "data-integrity",
+  "trigger": "A late or duplicate input arrives for a revision marked completed while its",
+  "guard_missing": "Check whether the queued output has already been consumed before discarding pending metrics",
+  "root_cause": "Unconditionally discarding pending latency metrics on late/duplicate input deletes timings still needed by",
+  "example": "On duplicate input for a completed turn, unconditionally deleting pending latency metrics drops",
+  "fix_example": "Remove the unconditional discard for completed revisions, or check that queued output is",
+  "trap": "Pending metrics are already consumed or copied into the queued item before marking",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/speech-to-speech",
+    "pr_number": 635,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andimarafioti (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/speech-to-speech/pull/635#discussion_r4160053480 at src/speech_to_speech/STT/base_stt_handler.py:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

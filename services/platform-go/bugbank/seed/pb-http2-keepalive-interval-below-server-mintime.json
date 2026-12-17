@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http2-keepalive-interval-below-server-mintime",
+  "bank": "production",
+  "language": "Rust",
+  "class": "http2-keepalive-interval-below-server-mintime",
+  "category": "api-contract",
+  "trigger": "Client sets HTTP/2 keepalive interval shorter than gRPC server default MinTime",
+  "guard_missing": "Set keepalive interval to at least the server MinTime threshold",
+  "root_cause": "Client HTTP/2 keepalive interval is shorter than gRPC server default MinTime, triggering ping strikes.",
+  "example": "Client configures 60s HTTP/2 keepalive interval, triggering gRPC server ping strikes and connection close",
+  "fix_example": ".http2_keep_alive_interval(Duration::from_secs(5 * 60)) to stay at or above server MinTime.",
+  "trap": "When server MinTime is explicitly configured lower or keepalive pings are disabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "moonrepo/moon",
+    "pr_number": 2832,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by milesj (MIT); verbatim comment not stored. Source: https://github.com/moonrepo/moon/pull/2832#discussion_r4759694350 at crates/cache-remote/src/grpc_remote_storage.rs:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

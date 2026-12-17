@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-unix-syscall-breaks-windows-build",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-unix-syscall-breaks-windows-build",
+  "category": "api-contract",
+  "trigger": "Referencing Unix-only syscall types like syscall.Stat_t in an unguarded cross-platform Go file.",
+  "guard_missing": "Isolate OS-specific syscall type assertions into platform-tagged files with build constraints.",
+  "root_cause": "Referencing Unix-only syscall.Stat_t in an unguarded cross-platform Go file fails compilation on",
+  "example": "Type-asserting stat.Sys().(*syscall.Stat_t) in a shared file fails compilation on Windows.",
+  "fix_example": "Move OS-specific syscall type assertions into platform-tagged files with appropriate Go build",
+  "trap": "When the file already has a Unix build tag or only targets Unix",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/go-plugin",
+    "pr_number": 223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by drakkan (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/go-plugin/pull/223#discussion_r1042502319 at client.go:512.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-max-retries-throws-undefined-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "zero-max-retries-throws-undefined-error",
+  "category": "error-handling",
+  "trigger": "Passing maxRetries <= 0 to a retry loop that throws lastError after the loop",
+  "guard_missing": "Validate or clamp maxRetries >= 1 before entering the retry loop",
+  "root_cause": "When maxRetries <= 0, the retry loop never runs and throws uninitialized lastError (undefined).",
+  "example": "for (let i = 0; i < maxRetries; i++) skips execution and throws undefined lastError",
+  "fix_example": "Clamp maxRetries = Math.max(1, options.maxRetries ?? 5) or validate maxRetries >= 1 upfront.",
+  "trap": "maxRetries=0 is explicitly documented as a no-op",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zilliztech/claude-context",
+    "pr_number": 334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zilliztech/claude-context/pull/334#discussion_r3141784035 at packages/chrome-extension/src/utils/retryWithBackoff.ts:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

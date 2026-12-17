@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-scope-restore-omits-new-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ast-scope-restore-omits-new-state",
+  "category": "data-integrity",
+  "trigger": "AST visitor saves and restores scope state but omits a new state table",
+  "guard_missing": "Save and restore all per-scope analysis tables on function-body exit",
+  "root_cause": "Function-summary AST walker saves and restores other scope tables but omits response_object_vars, leaking state into outer scope.",
+  "example": "register_function_summary restores taint/alias maps but not response_object_vars, leaking into outer scope.",
+  "fix_example": "Save and restore response_object_vars alongside the other scope tables on function-body exit.",
+  "trap": "New state table is intentionally global or saved/restored with the others.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hahwul/dalfox",
+    "pr_number": 1026,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hahwul/dalfox/pull/1026#discussion_r3328715625 at src/scanning/ast_dom_analysis.rs:2071.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

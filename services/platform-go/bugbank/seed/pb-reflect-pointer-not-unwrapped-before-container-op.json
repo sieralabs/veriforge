@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-pointer-not-unwrapped-before-container-op",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-pointer-not-unwrapped-before-container-op",
+  "category": "api-contract",
+  "trigger": "A type check unwraps a pointer to a map or slice, but the",
+  "guard_missing": "Dereference or allocate the pointer reflect.Value before calling MakeMap or Type().Key().",
+  "root_cause": "Predicate unwraps pointer-to-map, but handler calls MakeMap or Type().Key() on the pointer reflect.Value, causing",
+  "example": "A Go struct-field mapper accepts *map[string]T in its predicate, then panics calling Key() on",
+  "fix_example": "if v.Kind() == reflect.Ptr { if v.IsNil() { v.Set(reflect.New(v.Type().Elem())) }; v = v.Elem() }",
+  "trap": "Not a bug when the dispatcher already dereferences or rejects pointer-to-container types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caarlos0/env",
+    "pr_number": 363,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/363#discussion_r4488741412 at env.go:911. Merged near-duplicate pattern: Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/363#discussion_r4476581812 at env.go:911.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

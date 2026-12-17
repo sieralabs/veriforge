@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batched-update-blocked-by-single-locked-row",
+  "bank": "production",
+  "language": "Go",
+  "class": "batched-update-blocked-by-single-locked-row",
+  "category": "concurrency",
+  "trigger": "Batched UPDATE targets multiple rows while one row is locked by an open transaction.",
+  "guard_missing": "Use SKIP LOCKED, per-row updates, or a short lock_timeout for time-bounded batch updates.",
+  "root_cause": "A single batched UPDATE blocks on one row's open transaction lock, stalling all other rows past timeout.",
+  "example": "Shutdown abandonment runs a single batched UPDATE that blocks for 37s on one locked row.",
+  "fix_example": "Use SKIP LOCKED, per-row updates, or a short lock_timeout for time-bounded batch updates.",
+  "trap": "All target rows are guaranteed unlocked or the operation has no tight latency budget.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "riverqueue/river",
+    "pr_number": 1289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bgentry (MPL-2.0); verbatim comment not stored. Source: https://github.com/riverqueue/river/pull/1289#discussion_r4513586131 at producer.go:887.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

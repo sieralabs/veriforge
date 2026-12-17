@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stream-iteration-outside-exception-wrapper",
+  "bank": "production",
+  "language": "Python",
+  "class": "stream-iteration-outside-exception-wrapper",
+  "category": "error-handling",
+  "trigger": "streaming API raises an error while iterating chunks after stream creation succeeds",
+  "guard_missing": "wrap the stream iteration loop in the same exception-normalizing try/except block",
+  "root_cause": "Only stream creation is wrapped in try/except, so provider exceptions raised during chunk iteration escape",
+  "example": "try: stream = client.stream() except SdkErr as e: raise AppErr(e); for chunk in stream: yield chunk",
+  "fix_example": "Wrap both stream creation and the chunk iteration loop inside the same exception-normalizing try/except block.",
+  "trap": "when the stream iterator already normalizes exceptions internally",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dottxt-ai/outlines",
+    "pr_number": 1823,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RobinPicard (Apache-2.0); verbatim comment not stored. Source: https://github.com/dottxt-ai/outlines/pull/1823#discussion_r2923908147 at outlines/models/anthropic.py:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

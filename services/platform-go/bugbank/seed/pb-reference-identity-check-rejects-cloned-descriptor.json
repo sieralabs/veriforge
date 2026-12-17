@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reference-identity-check-rejects-cloned-descriptor",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reference-identity-check-rejects-cloned-descriptor",
+  "category": "api-contract",
+  "trigger": "Descriptor matched by object reference instead of name/type fields",
+  "guard_missing": "Match descriptor by structural fields like name and type",
+  "root_cause": "Matching descriptors by object reference fails when callers clone and customize a descriptor's label.",
+  "example": "Checking property === VISIBILITY_PROPERTY fails when a caller spreads the constant to override its label.",
+  "fix_example": "if (prop.name === 'visible' && prop.type === 'toggle')",
+  "trap": "Descriptors are strictly singleton instances that are never cloned.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keplergl/kepler.gl",
+    "pr_number": 4696,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/keplergl/kepler.gl/pull/4696#discussion_r4857552750 at src/utils/src/layer-visibility.ts:268.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

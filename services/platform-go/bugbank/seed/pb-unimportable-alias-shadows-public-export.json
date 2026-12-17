@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unimportable-alias-shadows-public-export",
+  "bank": "production",
+  "language": "Go",
+  "class": "unimportable-alias-shadows-public-export",
+  "category": "api-contract",
+  "trigger": "a single-slot alias map stores only the alphabetically first alias, including unimportable internal ones",
+  "guard_missing": "visibility check or storing all candidate aliases per target type before selecting",
+  "root_cause": "Single-slot alias map keeps only the alphabetically first alias, letting an unimportable `internal` alias shadow",
+  "example": "internal/shim.Options sorts before client.Options, so codegen picks an unimportable alias and fails",
+  "fix_example": "Store all sorted candidate aliases per key and select the first one importable from the",
+  "trap": "All aliases are in the same visibility scope or public packages",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vektra/mockery",
+    "pr_number": 1189,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LandonTClipp (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/vektra/mockery/pull/1189#discussion_r4319168291 at internal/alias.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

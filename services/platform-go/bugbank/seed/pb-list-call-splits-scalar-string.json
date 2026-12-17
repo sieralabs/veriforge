@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-list-call-splits-scalar-string",
+  "bank": "production",
+  "language": "Python",
+  "class": "list-call-splits-scalar-string",
+  "category": "api-contract",
+  "trigger": "Calling list(values) on an input that may be a scalar string or ndarray",
+  "guard_missing": "Check isinstance(values, str) or array ndim before iterating with list()",
+  "root_cause": "Calling list(values) splits scalar strings into characters and fails on 0D or 2D NumPy arrays.",
+  "example": "list('foo') produces ['f', 'o', 'o'], turning exact-match comparison into character-level partial credit.",
+  "fix_example": "Check isinstance(values, str) or iterate values.flat and reshape back to values.shape.",
+  "trap": "When the caller guarantees values is always a 1D sequence of strings",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EleutherAI/lm-evaluation-harness",
+    "pr_number": 4624,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BlakeMasters (MIT); verbatim comment not stored. Source: https://github.com/EleutherAI/lm-evaluation-harness/pull/4624#discussion_r4660370532 at lm_eval/api/metrics.py:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

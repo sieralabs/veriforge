@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-overwrites-cluster-attribute-with-last",
+  "bank": "production",
+  "language": "Rust",
+  "class": "loop-overwrites-cluster-attribute-with-last",
+  "category": "data-integrity",
+  "trigger": "Loop over cluster items overwrites a scalar attribute each iteration, keeping only the",
+  "guard_missing": "Assert uniform attribute across items or derive from the first item deliberately",
+  "root_cause": "Overwriting a scalar cluster attribute on each loop iteration silently discards earlier items'",
+  "example": "form_glyph_clusters sets glyphs_orientation = glyph.text_orientation each iteration, mis-rotating mixed clusters",
+  "fix_example": "Derive the cluster attribute from the first item and debug-assert that all items share",
+  "trap": "All items in the cluster are guaranteed by construction to share the same attribute",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linebender/resvg",
+    "pr_number": 1013,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by StefanoD (Apache-2.0); verbatim comment not stored. Source: https://github.com/linebender/resvg/pull/1013#discussion_r3409816144 at crates/usvg/src/text/layout.rs:1190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

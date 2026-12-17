@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-invalidation-misses-direct-mutation",
+  "bank": "production",
+  "language": "Python",
+  "class": "cache-invalidation-misses-direct-mutation",
+  "category": "data-integrity",
+  "trigger": "A derived aggregate cache is only invalidated on new-key insertion, not direct value",
+  "guard_missing": "Invalidate cached aggregates when underlying entries are directly mutated, deleted, or zeroed",
+  "root_cause": "Derived cache only invalidates on new-key insertion, so mutating or zeroing existing counts",
+  "example": "Scoring caches continuation counts per ngram, but setting an existing count to zero",
+  "fix_example": "Invalidate the cache on value mutations, deletions, and zero transitions, not only key additions.",
+  "trap": "The underlying collection is immutable or all mutations go through cache-invalidating setters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nltk/nltk",
+    "pr_number": 4024,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/nltk/nltk/pull/4024#discussion_r4535441975 at nltk/lm/smoothing.py:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-int64-to-int-truncation-on-32bit",
+  "bank": "production",
+  "language": "Go",
+  "class": "int64-to-int-truncation-on-32bit",
+  "category": "security",
+  "trigger": "A 64-bit integer ID is cast to platform int on a 32-bit target",
+  "guard_missing": "Range check ensuring the int64 value fits within math.MinInt..math.MaxInt",
+  "root_cause": "Casting int64 to platform int truncates high bits on 32-bit targets, letting oversized values alias valid in-range IDs.",
+  "example": "Casting int64(id) to int truncates high bits and can alias a valid in-range index",
+  "fix_example": "if id < math.MinInt || id > math.MaxInt { return 0, err }; return int(id), nil",
+  "trap": "When the build targets only 64-bit platforms or the value was already range-checked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MontFerret/ferret",
+    "pr_number": 978,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MontFerret/ferret/pull/978#discussion_r3700396464 at pkg/vm/plan.go:273. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bfenetworks/bfe/pull/1285#discussion_r3626803300 at bfe_modules/mod_ai_token_auth/mod_ai_token_auth.go:238.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

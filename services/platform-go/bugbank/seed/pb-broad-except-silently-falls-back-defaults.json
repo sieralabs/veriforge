@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-except-silently-falls-back-defaults",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-except-silently-falls-back-defaults",
+  "category": "error-handling",
+  "trigger": "Config file with non-UTF-8 encoding raises UnicodeDecodeError inside a broad except Exception",
+  "guard_missing": "Re-raise UnicodeDecodeError or handle decode errors explicitly instead of falling back to",
+  "root_cause": "UnicodeDecodeError is a ValueError caught by except Exception, silently falling back to",
+  "example": "Opening config with encoding=\"utf-8\" inside try/except Exception silently loads defaults on cp1252 files.",
+  "fix_example": "except UnicodeDecodeError as e: raise ValueError(...) from e before broad except Exception.",
+  "trap": "Fallback to default config on any read or parse error is explicitly intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "data-privacy-stack/presidio",
+    "pr_number": 2509,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by omri374 (MIT); verbatim comment not stored. Source: https://github.com/data-privacy-stack/presidio/pull/2509#discussion_r4629075384 at presidio-analyzer/presidio_analyzer/analyzer_engine_provider.py:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

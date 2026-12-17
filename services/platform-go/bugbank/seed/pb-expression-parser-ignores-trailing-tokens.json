@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expression-parser-ignores-trailing-tokens",
+  "bank": "production",
+  "language": "Rust",
+  "class": "expression-parser-ignores-trailing-tokens",
+  "category": "api-contract",
+  "trigger": "A formula or expression validator parses a prefix expression without checking for end-of-input",
+  "guard_missing": "No EOF or remaining-token check after parsing the top-level expression",
+  "root_cause": "Expression validator parses a prefix expression without checking for end-of-input, silently accepting and",
+  "example": "Validating '123 garbage' with parse_expr() succeeds as number 123 and silently drops trailing",
+  "fix_example": "Use a strict parser entry point that requires complete input consumption and rejects trailing",
+  "trap": "Parser intentionally scans an embedded expression prefix and returns the remaining slice.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ironcalc/IronCalc",
+    "pr_number": 1587,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ironcalc/IronCalc/pull/1587#discussion_r4358935742 at base/src/model.rs:3730.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

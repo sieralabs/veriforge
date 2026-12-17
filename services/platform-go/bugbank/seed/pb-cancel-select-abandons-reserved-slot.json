@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-select-abandons-reserved-slot",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancel-select-abandons-reserved-slot",
+  "category": "concurrency",
+  "trigger": "Context cancellation wins a select race after a slot-reservation request was already submitted.",
+  "guard_missing": "Drain the guaranteed buffered response once the reservation request has been sent.",
+  "root_cause": "Selecting ctx.Done() after sending a slot-reservation request abandons the reserved slot without releasing or running it.",
+  "example": "StopJobs cancels ctx while waiting on admission.outChan, leaking the reserved limited-run slot.",
+  "fix_example": "admissionCh <- req; return <-req.outChan // drain guaranteed buffered response",
+  "trap": "The reservation is automatically rolled back on cancellation or never committed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-co-op/gocron",
+    "pr_number": 984,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-co-op/gocron/pull/984#discussion_r4671089603 at executor.go:603.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

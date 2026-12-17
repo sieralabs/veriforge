@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inactivity-timeout-misclassifies-active-work-idle",
+  "bank": "production",
+  "language": "Python",
+  "class": "inactivity-timeout-misclassifies-active-work-idle",
+  "category": "concurrency",
+  "trigger": "Expiring an active-work flag on output inactivity when destructive guards rely on it",
+  "guard_missing": "Clear the active flag from task lifecycle rather than an inactivity timeout",
+  "root_cause": "Expiring an active-work flag on output inactivity lets silent long-running tasks be treated as idle and deleted.",
+  "example": "Long silent tool call exceeds 30m idle threshold, allowing thread deletion mid-turn",
+  "fix_example": "Clear the active flag in the task's finally or done-callback rather than using an inactivity timeout.",
+  "trap": "The flag is purely advisory UI state and never gates mutations",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TencentCloud/Octop",
+    "pr_number": 2457,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dangzitou (MIT); verbatim comment not stored. Source: https://github.com/TencentCloud/Octop/pull/2457#discussion_r4426507300 at src/octop/infra/gateway/ws/ws_hub.py:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

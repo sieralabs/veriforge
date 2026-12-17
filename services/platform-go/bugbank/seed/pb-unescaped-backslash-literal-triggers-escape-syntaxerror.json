@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-backslash-literal-triggers-escape-syntaxerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "unescaped-backslash-literal-triggers-escape-syntaxerror",
+  "category": "api-contract",
+  "trigger": "String literal uses single backslash before u or escape letter",
+  "guard_missing": "Double the backslash or use raw string literal",
+  "root_cause": "Unescaped \\u in a regular string literal is parsed as a Unicode escape, raising SyntaxError.",
+  "example": "string.replace(\"\\u\", val) raises SyntaxError for truncated unicode escape",
+  "fix_example": "s = s.replace(\"\\\\u\", user).replace(\"\\\\t\", time)",
+  "trap": "String is a raw literal r\"...\" or escape sequence was intended",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbcli/pgcli",
+    "pr_number": 1577,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/dbcli/pgcli/pull/1577#discussion_r3104890845 at pgcli/main.py:1313.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

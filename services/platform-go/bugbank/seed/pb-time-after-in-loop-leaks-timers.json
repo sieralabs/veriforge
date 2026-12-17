@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-time-after-in-loop-leaks-timers",
+  "bank": "production",
+  "language": "Go",
+  "class": "time-after-in-loop-leaks-timers",
+  "category": "resource-lifecycle",
+  "trigger": "Repeatedly calling Next() on a busy stream allocates unstopped time.After timers",
+  "guard_missing": "Use time.NewTimer with Stop() on message receipt and select on ctx.Done()",
+  "root_cause": "Calling time.After inside Next allocates an unstopped timer per message, leaking timers and ignoring ctx.Done().",
+  "example": "select { case msg = <-ch: case <-time.After(d): } leaks timers on every message",
+  "fix_example": "t := time.NewTimer(d); defer t.Stop(); select { case <-ch: case <-t.C: case <-ctx.Done(): }",
+  "trap": "Timeout is very short or select is executed only once per lifecycle",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MontFerret/ferret",
+    "pr_number": 976,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MontFerret/ferret/pull/976#discussion_r3697345741 at pkg/vm/internal/data/stream_iterator.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

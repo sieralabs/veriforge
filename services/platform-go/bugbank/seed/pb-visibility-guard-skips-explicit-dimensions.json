@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-visibility-guard-skips-explicit-dimensions",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "visibility-guard-skips-explicit-dimensions",
+  "category": "ui-state",
+  "trigger": "Element is hidden in DOM when resize is called with explicit width and height",
+  "guard_missing": "Check whether explicit dimensions were provided before returning early on invisibility",
+  "root_cause": "Early return on !isVisible skips updating width and height even when explicit dimensions are provided.",
+  "example": "if (!el.offsetParent) return; this.width = width ?? el.getBoundingClientRect().width;",
+  "fix_example": "if (!isVisible && width == null && height == null) return;",
+  "trap": "Method only measures DOM dimensions and has no explicit dimension parameters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "didi/LogicFlow",
+    "pr_number": 2340,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/didi/LogicFlow/pull/2340#discussion_r2629416190 at packages/core/src/model/GraphModel.ts:1625.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-client-omits-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-client-omits-timeout",
+  "category": "resource-lifecycle",
+  "trigger": "An HTTP client is constructed without a Timeout and calls an external endpoint.",
+  "guard_missing": "Set an explicit Timeout on http.Client or use a bounded request context.",
+  "root_cause": "Constructing an http.Client without Timeout per request leaks or hangs goroutines indefinitely against unresponsive external servers.",
+  "example": "Creating &http.Client{} per request without Timeout hangs goroutines on unresponsive servers.",
+  "fix_example": "Reuse a shared client configured with an explicit Timeout: client := &http.Client{Timeout: timeout}",
+  "trap": "When every request uses a context with a deadline or streaming is intentional.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fabiolb/fabio",
+    "pr_number": 830,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nathanejohnson (MIT); verbatim comment not stored. Source: https://github.com/fabiolb/fabio/pull/830#discussion_r1025812398 at auth/external.go:26. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ankitpokhrel/jira-cli/pull/957#discussion_r2841905467 at pkg/jira/attachment.go:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

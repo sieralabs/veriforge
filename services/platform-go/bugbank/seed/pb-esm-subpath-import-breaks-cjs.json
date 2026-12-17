@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-esm-subpath-import-breaks-cjs",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "esm-subpath-import-breaks-cjs",
+  "category": "api-contract",
+  "trigger": "Library code imports an ESM-only dist/esm subpath instead of CJS or package root",
+  "guard_missing": "Use the CJS-compatible subpath or conditional exports instead of hardcoding dist/esm",
+  "root_cause": "Hardcoding a dist/esm subpath import in a dual-mode library causes SyntaxError when loaded via Node",
+  "example": "Replacing a dist/cjs import with dist/esm/theme.js causes SyntaxError: Unexpected token export in Node CJS",
+  "fix_example": "Import the package root or dist/cjs subpath instead of hardcoding dist/esm/*.js in CommonJS-compatible code.",
+  "trap": "Not a bug if the package is pure ESM with type: module and drops CJS support",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FormidableLabs/spectacle",
+    "pr_number": 1263,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ryan-roemer (MIT); verbatim comment not stored. Source: https://github.com/FormidableLabs/spectacle/pull/1263#discussion_r1186750873 at packages/spectacle/src/components/code-pane.tsx:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

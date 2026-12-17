@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounded-history-eviction-orphans-cleanup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "bounded-history-eviction-orphans-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "History list evicts older entries on overflow while cleanup only checks recorded entries",
+  "guard_missing": "Record overflow marker or scan target store directly when history overflows",
+  "root_cause": "Fixed-size history evicts older entries on overflow, so cleanup checking only recorded history misses evicted items.",
+  "example": "After 17 rotations evict entry 1 from a 16-item history, cleanup misses it",
+  "fix_example": "Record an overflow flag or scan the target trust store directly when history exceeds capacity.",
+  "trap": "Evicted items are cleaned up at eviction time or matched by another attribute",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel-labs/portless",
+    "pr_number": 672,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ctate (Apache-2.0); verbatim comment not stored. Source: https://github.com/vercel-labs/portless/pull/672#discussion_r4834683803 at packages/portless/src/certs.ts:5090.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

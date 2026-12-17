@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exhaustion-flag-cleared-after-downstream-dispatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "exhaustion-flag-cleared-after-downstream-dispatch",
+  "category": "data-integrity",
+  "trigger": "device exhaustion flag is cleared only after downstream dispatch succeeds",
+  "guard_missing": "clearing exhaustion state immediately upon acquiring the transmit token",
+  "root_cause": "Device exhaustion flag is cleared only after downstream dispatch succeeds, leaving backoff active on routing failures.",
+  "example": "clear_device_exhausted() runs after dispatch_ip()?, leaving backoff active on routing failure",
+  "fix_example": "Clear the exhaustion flag immediately upon acquiring the transmit token before downstream dispatch.",
+  "trap": "not a bug when token acquisition itself does not prove device readiness",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smoltcp-rs/smoltcp",
+    "pr_number": 1142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (0BSD); verbatim comment not stored. Source: https://github.com/smoltcp-rs/smoltcp/pull/1142#discussion_r3092668044 at src/iface/interface/mod.rs:741.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

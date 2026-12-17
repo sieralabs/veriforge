@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-token-index-window-counts-trivia",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-token-index-window-counts-trivia",
+  "category": "api-contract",
+  "trigger": "Comments or whitespace between tokens push the target past the raw index window",
+  "guard_missing": "Count visited default-channel tokens instead of comparing raw token stream index distance",
+  "root_cause": "Loop bounds recovery using raw token index distance, so hidden comments/whitespace exhaust the window and skip repair.",
+  "example": "Looping i := nextDefaultToken(i) with i - open <= window skips recovery when comments exceed window",
+  "fix_example": "for count := 0; i >= 0 && count < window; count, i = count+1, nextDefault(i+1)",
+  "trap": "Token stream contains only default-channel tokens with no hidden trivia",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MontFerret/ferret",
+    "pr_number": 1094,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MontFerret/ferret/pull/1094#discussion_r4761364428 at pkg/parser/diagnostics/expression_boundary_analysis.go:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

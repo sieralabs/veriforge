@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-default-overrides-explicit-config",
+  "bank": "production",
+  "language": "Python",
+  "class": "fallback-default-overrides-explicit-config",
+  "category": "api-contract",
+  "trigger": "A connection string provides an explicit database while the DSN mapping also",
+  "guard_missing": "Explicit parameter is not checked before falling back to the DSN-level default",
+  "root_cause": "Evaluating dsn_default or explicit_param lets the shared DSN default override an explicit",
+  "example": "Evaluating dsn_default or explicit_param lets the DSN default override an explicit connection",
+  "fix_example": "database = explicit_database or dsn_default_database so explicit parameters take precedence over defaults.",
+  "trap": "DSN-level configuration is intentionally meant to take precedence over per-connection parameters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datahub-project/datahub",
+    "pr_number": 20884,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alokr-dhub (Apache-2.0); verbatim comment not stored. Source: https://github.com/datahub-project/datahub/pull/20884#discussion_r4959928199 at metadata-ingestion/src/datahub/ingestion/source/common/m_query/pattern_handler.py:2742.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

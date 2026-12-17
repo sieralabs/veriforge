@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-weakref-finalize-on-reused-parent",
+  "bank": "production",
+  "language": "Python",
+  "class": "weakref-finalize-on-reused-parent",
+  "category": "resource-lifecycle",
+  "trigger": "Reconnecting on a long-lived pooled record registers a new weakref.finalize per connection.",
+  "guard_missing": "Detaching or replacing the previous finalizer when a reused record reconnects.",
+  "root_cause": "weakref.finalize on a reused pool record retains strong references to every closed connection across",
+  "example": "Registering weakref.finalize(record, close, conn) on pool connect leaks closed connections across reconnects.",
+  "fix_example": "Detach or replace any previous finalizer registered on the reused record before registering a",
+  "trap": "Not a bug when the target object is created fresh per connection rather than",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fivetran/great_expectations",
+    "pr_number": 12301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshua-stauffer (Apache-2.0); verbatim comment not stored. Source: https://github.com/fivetran/great_expectations/pull/12301#discussion_r4200820850 at great_expectations/execution_engine/sqlalchemy_engine_lifecycle.py:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

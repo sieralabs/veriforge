@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-value-string-method-call",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-value-string-method-call",
+  "category": "api-contract",
+  "trigger": "An opaque or non-string runtime value is passed to a string-only operation",
+  "guard_missing": "Type assertion verifying the operand is a string before calling String()",
+  "root_cause": "Calling String() on an unvalidated Value interface without a string type check can panic on host objects.",
+  "example": "Calling value.String() on an unvalidated Value interface panics or coerces non-string host objects",
+  "fix_example": "s, ok := value.(String); if !ok { return false, ErrInvalidType }",
+  "trap": "When all Value implementations are guaranteed to implement String() safely without panicking",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MontFerret/ferret",
+    "pr_number": 980,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MontFerret/ferret/pull/980#discussion_r3708224779 at pkg/vm/cmp.go:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

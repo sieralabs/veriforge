@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sticky-readiness-flags-bypass-subsequent-frames",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sticky-readiness-flags-bypass-subsequent-frames",
+  "category": "ui-state",
+  "trigger": "Boolean readiness flags stay true after first frame without per-frame reset",
+  "guard_missing": "Reset readiness flags per frame or track readiness by generation ID",
+  "root_cause": "Readiness flags stay true after the first frame, allowing subsequent captures before both panes redraw.",
+  "example": "Dual-pane renderer checks leftRendered && rightRendered without resetting per frame, compositing stale frames.",
+  "fix_example": "Reset readiness flags before each frame request or track readiness per frame generation.",
+  "trap": "Both flags are reset to false before each new frame request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keplergl/kepler.gl",
+    "pr_number": 4748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/keplergl/kepler.gl/pull/4748#discussion_r4919968953 at src/components/src/modals/swipe-export-video-preview.tsx:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

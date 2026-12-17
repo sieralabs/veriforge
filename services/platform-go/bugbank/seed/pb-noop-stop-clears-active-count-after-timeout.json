@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-noop-stop-clears-active-count-after-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "noop-stop-clears-active-count-after-timeout",
+  "category": "concurrency",
+  "trigger": "Second Stop call after a timed-out Stop sees started=false and returns nil",
+  "guard_missing": "Only clear outstanding task counts when stop actually waited and succeeded",
+  "root_cause": "After a timed-out stop sets started=false, a second stop skips waiting and clears active task counts.",
+  "example": "After StopJobs times out, a second StopJobs skips waiting and clears active counts.",
+  "fix_example": "Only clear outstanding task counts when stop actually waited and succeeded.",
+  "trap": "Second stop is a true no-op that leaves active counts untouched.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-co-op/gocron",
+    "pr_number": 1022,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-co-op/gocron/pull/1022#discussion_r4791889670 at scheduler.go:319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

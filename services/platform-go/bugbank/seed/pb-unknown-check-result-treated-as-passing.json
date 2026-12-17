@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unknown-check-result-treated-as-passing",
+  "bank": "production",
+  "language": "Go",
+  "class": "unknown-check-result-treated-as-passing",
+  "category": "security",
+  "trigger": "Required check returns an unknown result due to lookup failure or unsupported target",
+  "guard_missing": "Fail-closed check treating non-allowed results including unknown as failures",
+  "root_cause": "Verdict only fails on ResultMissing, allowing ResultUnknown on required authorization checks to pass.",
+  "example": "if res == ResultMissing { fail() } passes when res is ResultUnknown",
+  "fix_example": "if res != ResultAllowed { fail() } so unknown results fail closed.",
+  "trap": "Advisory or optional checks where indeterminate status is intentionally non-fatal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "telepresenceio/telepresence",
+    "pr_number": 4395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thallgren (Apache-2.0); verbatim comment not stored. Source: https://github.com/telepresenceio/telepresence/pull/4395#discussion_r4659211138 at pkg/client/cli/rbacgen/verify_client.go:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

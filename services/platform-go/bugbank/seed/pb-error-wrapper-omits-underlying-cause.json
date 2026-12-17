@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-wrapper-omits-underlying-cause",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-wrapper-omits-underlying-cause",
+  "category": "error-handling",
+  "trigger": "An error handler constructs a generic error without wrapping the original error",
+  "guard_missing": "Wrapping or attaching the original error cause for observability hooks",
+  "root_cause": "Constructing a generic error without wrapping the original err hides the underlying cause from error",
+  "example": "handleRequestBodyError(ctx, resp, msg) drops err when creating malformedRequestError(msg), hiding root causes from error hooks.",
+  "fix_example": "writeError(ctx, resp, wrapError(genericError(msg), err)) to preserve cause for hooks.",
+  "trap": "When the underlying error is intentionally redacted everywhere including internal hooks",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "twitchtv/twirp",
+    "pr_number": 294,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by marioizquierdo (Apache-2.0); verbatim comment not stored. Source: https://github.com/twitchtv/twirp/pull/294#discussion_r600191828 at protoc-gen-twirp/generator.go:1161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

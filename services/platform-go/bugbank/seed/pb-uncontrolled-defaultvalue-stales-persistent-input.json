@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncontrolled-defaultvalue-stales-persistent-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uncontrolled-defaultvalue-stales-persistent-input",
+  "category": "ui-state",
+  "trigger": "Persistently mounted form uses uncontrolled defaultValue populated by effect",
+  "guard_missing": "Use controlled value prop instead of defaultValue for state-backed inputs",
+  "root_cause": "Persistently mounted input uses uncontrolled defaultValue populated by effect, leaving displayed text stale and desynced from state.",
+  "example": "TextInput uses defaultValue={val} in a persistent sheet, leaving stale text when state updates",
+  "fix_example": "Replace defaultValue={val} with controlled value={val} and onChangeText={setVal}.",
+  "trap": "Component unmounts and remounts on every open with fresh initial state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a-ghorbani/pocketpal-ai",
+    "pr_number": 778,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/a-ghorbani/pocketpal-ai/pull/778#discussion_r3410073172 at src/components/ServerDetailsSheet/ServerDetailsSheet.tsx:236.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

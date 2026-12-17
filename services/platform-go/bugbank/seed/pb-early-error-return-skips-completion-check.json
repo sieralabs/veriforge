@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-error-return-skips-completion-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-error-return-skips-completion-check",
+  "category": "error-handling",
+  "trigger": "Pending item is removed before fallible operations that return early via ?",
+  "guard_missing": "Completion check or state transition is not run on the error return path",
+  "root_cause": "Removing the pending item before fallible ? operations skips the completion check on error, hanging the relayer.",
+  "example": "Removing last pending task then returning early on error skips completion check, hanging state machine.",
+  "fix_example": "Call the completion check on error paths or use a drop guard before returning early.",
+  "trap": "Not a bug if completion is checked in a Drop guard or on all error paths",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "webrtc-rs/webrtc",
+    "pr_number": 907,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rainliu (Apache-2.0); verbatim comment not stored. Source: https://github.com/webrtc-rs/webrtc/pull/907#discussion_r4238694670 at src/peer_connection/transport/turn_relayer.rs:226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-dispatch-type-collapse-skips-element-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pre-dispatch-type-collapse-skips-element-validation",
+  "category": "api-contract",
+  "trigger": "Multiple return types including an unsupported element are collapsed into a generic Tuple",
+  "guard_missing": "Validate each element type for feature support before collapsing to Tuple",
+  "root_cause": "Collapsing return types into generic Tuple before validating elements lets unsupported types trigger",
+  "example": "Collapsing [UInt, StreamReader] to Tuple lets a non-stream guest invoke host side effects before",
+  "fix_example": "Validate each element type for feature support before collapsing multiple return types into Tuple.",
+  "trap": "All element types are validated before collapsing into a generic Tuple variant",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hyperlight-dev/hyperlight",
+    "pr_number": 2108,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jprendes (Apache-2.0); verbatim comment not stored. Source: https://github.com/hyperlight-dev/hyperlight/pull/2108#discussion_r4845844793 at src/hyperlight_guest/src/transport/context.rs:202.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

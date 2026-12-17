@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-errors-is-fresh-pointer-never-matches",
+  "bank": "production",
+  "language": "Go",
+  "class": "errors-is-fresh-pointer-never-matches",
+  "category": "error-handling",
+  "trigger": "Error check uses errors.Is with a freshly allocated struct pointer",
+  "guard_missing": "Use errors.As to match error types instead of pointer identity",
+  "root_cause": "errors.Is(err, &MyError{}) compares against a freshly allocated pointer and never matches, misclassifying other errors.",
+  "example": "Checking errors.Is(err, &MyError{}) compares against a new pointer and never matches",
+  "fix_example": "var target *MyError; if errors.As(err, &target) || failOnTooLarge { ... }",
+  "trap": "Sentinel error variables compared by pointer identity with errors.Is",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prometheus/blackbox_exporter",
+    "pr_number": 1276,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by electron0zero (Apache-2.0); verbatim comment not stored. Source: https://github.com/prometheus/blackbox_exporter/pull/1276#discussion_r4192755088 at prober/http.go:674.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

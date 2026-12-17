@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sqlite-permission-hardening-omits-journal",
+  "bank": "production",
+  "language": "Python",
+  "class": "sqlite-permission-hardening-omits-journal",
+  "category": "security",
+  "trigger": "SQLite file permission hardening loops over -wal and -shm sidecars but omits -journal",
+  "guard_missing": "Include -journal suffix when tightening SQLite database and sidecar file permissions",
+  "root_cause": "Permission hardening loop covers -wal and -shm sidecars but omits -journal, leaving rollback journals",
+  "example": "Securing db, -wal, and -shm with chmod 0600 leaves db-journal readable at 0644 under",
+  "fix_example": "Include \"-journal\" in the sidecar suffix list: for suffix in (\"\", \"-wal\", \"-shm\", \"-journal\")",
+  "trap": "Not a bug when the application enforces WAL mode exclusively and never opens PERSIST/DELETE journals",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EverMind-AI/EverOS",
+    "pr_number": 670,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gloryfromca (Apache-2.0); verbatim comment not stored. Source: https://github.com/EverMind-AI/EverOS/pull/670#discussion_r4768952168 at src/everos/infra/persistence/sqlite/_base/engine.py:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-start-drops-startup-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "async-start-drops-startup-error",
+  "category": "error-handling",
+  "trigger": "Starting a session or command in a goroutine before returning the connection",
+  "guard_missing": "Await session start result before returning connection to caller",
+  "root_cause": "Starting the session inside a goroutine returns nil before exec begins, silently dropping server startup rejection errors.",
+  "example": "Spawning go session.Start(cmd) in connect returns nil error before server exec rejection",
+  "fix_example": "Await session.Start(cmd) synchronously before returning the connection so startup errors propagate to the caller.",
+  "trap": "When startup errors are propagated over a channel or handled asynchronously",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-git/go-git",
+    "pr_number": 2161,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by no-hup (Apache-2.0); verbatim comment not stored. Source: https://github.com/go-git/go-git/pull/2161#discussion_r4441532831 at plumbing/transport/ssh/ssh.go:147.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

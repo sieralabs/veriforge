@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-edit-enabled-before-stale-reload-completes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "edit-enabled-before-stale-reload-completes",
+  "category": "concurrency",
+  "trigger": "A lock callback marks the client as owner before an async stale-state reload finishes",
+  "guard_missing": "Not awaiting the stale-state reload before enabling editing or autosave",
+  "root_cause": "Lock callback enables editing and autosave before the asynchronous stale-state reload completes, letting reload",
+  "example": "Acquiring a lock sets isOwner=true, then triggers async reload; user edits are overwritten on load",
+  "fix_example": "Await the stale-state reload before enabling editing, guarding state updates against changed resource IDs or",
+  "trap": "Reload is synchronous or edits are queued and replayed after reload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ironcalc/IronCalc",
+    "pr_number": 1547,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ironcalc/IronCalc/pull/1547#discussion_r4283798189 at webapp/app.ironcalc.com/frontend/src/components/useWorkbookLock.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

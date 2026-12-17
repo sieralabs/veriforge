@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-return-breaks-tuple-projection-indexing",
+  "bank": "production",
+  "language": "Python",
+  "class": "single-return-breaks-tuple-projection-indexing",
+  "category": "api-contract",
+  "trigger": "Converter returns bare tensor instead of tuple, causing tuple projection to index batch dim",
+  "guard_missing": "Preserving tuple return or rejecting unsupported tuple projection before tensor indexing",
+  "root_cause": "Converter returns a bare tensor instead of a tuple, causing tuple projection [0] to slice batch 0.",
+  "example": "nn.MaxPool2d(..., return_indices=True)(x)[0] slices batch 0 when converter drops tuple",
+  "fix_example": "Return a tuple from the converter or reject unsupported tuple projections before indexing.",
+  "trap": "Caller does not index the result as a tuple.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/tvm",
+    "pr_number": 20991,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/tvm/pull/20991#discussion_r4641907233 at python/tvm/relax/frontend/torch/base_fx_graph_translator.py:3080.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

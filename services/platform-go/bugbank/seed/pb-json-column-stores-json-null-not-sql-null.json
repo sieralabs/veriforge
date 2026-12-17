@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-column-stores-json-null-not-sql-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-column-stores-json-null-not-sql-null",
+  "category": "data-integrity",
+  "trigger": "Passing app null into a Postgres json/jsonb parameter",
+  "guard_missing": "Convert null to SQL NULL before storing in a json column",
+  "root_cause": "Passing app null into a Postgres json parameter stores JSON 'null' instead of SQL NULL, breaking IS NULL.",
+  "example": "Passing null to a Postgres json[] parameter stores the JSON value 'null' instead of SQL NULL, breaking IS NULL queries.",
+  "fix_example": "Map null values to SQL NULL (or use NULLIF/CASE) before binding to a Postgres json/jsonb parameter.",
+  "trap": "Not a bug if queries check for JSON null or never use IS NULL",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gristlabs/grist-core",
+    "pr_number": 2772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by paulfitz (Apache-2.0); verbatim comment not stored. Source: https://github.com/gristlabs/grist-core/pull/2772#discussion_r4760000635 at app/gen-server/lib/homedb/HomeDBManager.ts:2947.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-value-skips-persisted-override-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "default-value-skips-persisted-override-cleanup",
+  "category": "data-integrity",
+  "trigger": "Persisting a custom override, then reverting to default where save skips writing defaults",
+  "guard_missing": "Delete any previously persisted override when the new value equals the default",
+  "root_cause": "Returning early when saving a default value leaves any previously persisted custom override in the database",
+  "example": "saveListKind returns early for default <kind>List, leaving stale custom kind in DB after restart",
+  "fix_example": "Delete any previously persisted override from storage when the new value equals the default.",
+  "trap": "Default value is never persisted and no prior custom override can exist",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubeedge/kubeedge",
+    "pr_number": 7348,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DoisLONG (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubeedge/kubeedge/pull/7348#discussion_r4301140961 at edge/pkg/metamanager/metaserver/kubernetes/storage/sqlite/imitator/imitator.go:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

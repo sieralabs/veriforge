@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-fallback-path-masks-missing-file",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unvalidated-fallback-path-masks-missing-file",
+  "category": "error-handling",
+  "trigger": "Primary file path does not exist and fallback path also does not exist",
+  "guard_missing": "Existence check on fallback path before returning it to caller",
+  "root_cause": "Path resolver returns unverified fallback path when primary path is missing, turning 404 into an open error.",
+  "example": "Path resolver returns legacy_path when new_path is missing without checking legacy_path.exists(), turning 404 into open error",
+  "fix_example": "Check fallback_path.exists() and return NotFound if neither primary nor fallback exists.",
+  "trap": "Caller explicitly handles NotFound from opening the returned fallback path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "szabodanika/microbin",
+    "pr_number": 335,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/szabodanika/microbin/pull/335#discussion_r3008921229 at src/endpoints/file.rs:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

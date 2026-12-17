@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bytes-param-breaks-json-trace-serialization",
+  "bank": "production",
+  "language": "Python",
+  "class": "bytes-param-breaks-json-trace-serialization",
+  "category": "api-contract",
+  "trigger": "Decoding a binary cursor returns bytes that are passed to a JSON-serializing request tracer",
+  "guard_missing": "No conversion or fallback serialization for non-JSON bytes values before json.dumps",
+  "root_cause": "Binary cursor decoder returns bytes passed to a tracer that calls json.dumps, raising TypeError.",
+  "example": "Passing decoded bytes as SQL parameters to a tracer that calls json.dumps raises TypeError.",
+  "fix_example": "Convert bytes parameters to a JSON-serializable representation before passing to json.dumps.",
+  "trap": "Not a bug if the tracer uses a custom JSON encoder handling bytes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "simonw/datasette",
+    "pr_number": 3057,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Muguett-DBY (Apache-2.0); verbatim comment not stored. Source: https://github.com/simonw/datasette/pull/3057#discussion_r4571819758 at datasette/views/table.py:2178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

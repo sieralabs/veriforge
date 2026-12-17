@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cjs-default-import-without-esmoduleinterop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cjs-default-import-without-esmoduleinterop",
+  "category": "api-contract",
+  "trigger": "CommonJS module imported with default import syntax when esModuleInterop is disabled",
+  "guard_missing": "namespace import syntax or esModuleInterop enabled in tsconfig",
+  "root_cause": "Default-importing a CommonJS module without esModuleInterop yields a namespace object instead of the callable export.",
+  "example": "import pkg from 'cjs-pkg' evaluates to namespace object instead of callable function at runtime",
+  "fix_example": "import * as pkg from 'cjs-pkg'; or enable esModuleInterop: true in tsconfig.",
+  "trap": "not a bug when esModuleInterop is true or module has ESM default export",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rolling-scopes/rsschool-app",
+    "pr_number": 2947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/rolling-scopes/rsschool-app/pull/2947#discussion_r2924392190 at nestjs/src/setup.ts:3.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

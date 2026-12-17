@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-item-hide-leaks-siblings",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "removed-item-hide-leaks-siblings",
+  "category": "ui-state",
+  "trigger": "User switches between sibling items while the shared outer container remains open",
+  "guard_missing": "Keep per-item hidden class when inactive so siblings do not render together",
+  "root_cause": "Removing per-item hidden class leaves inactive sibling panels visible while outer popup remains open.",
+  "example": "Removing the per-item hidden class because the outer popup hides on close leaves all open sibling panels visible",
+  "fix_example": "Keep per-item hidden class when !active, and preserve last active key only during exit animation.",
+  "trap": "Only the active item is mounted in the DOM and inactive items are unmounted immediately",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ant-design/ant-design-mobile",
+    "pr_number": 6813,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nrps9909 (MIT); verbatim comment not stored. Source: https://github.com/ant-design/ant-design-mobile/pull/6813#discussion_r3877877400 at src/components/dropdown/item.tsx:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

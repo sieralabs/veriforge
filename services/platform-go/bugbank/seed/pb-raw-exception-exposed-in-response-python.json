@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-exception-exposed-in-response-python",
+  "bank": "production",
+  "language": "Python",
+  "class": "raw-exception-exposed-in-response",
+  "category": "security",
+  "trigger": "Interpolating raw str(exc) into a status or health response exposes SQL, paths, or secrets.",
+  "guard_missing": "Sanitizing or replacing exception text with an opaque summary before returning it.",
+  "root_cause": "Formatting raw str(exc) into an unauthenticated health response leaks SQL, paths, or bound request data.",
+  "example": "An unauthenticated /health endpoint formats f'failed: {exc}' from a database exception containing bound query data.",
+  "fix_example": "log.exception(exc); error = error_summary(exc)",
+  "trap": "When the endpoint is internal-only and exceptions are already sanitized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EverMind-AI/EverOS",
+    "pr_number": 710,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gloryfromca (Apache-2.0); verbatim comment not stored. Source: https://github.com/EverMind-AI/EverOS/pull/710#discussion_r4882061785 at src/everos/service/memory/__init__.py:475. Merged near-duplicate pattern: Generalized pattern from public PR review comment by sandy2008 (Apache-2.0); verbatim comment not stored. Source: https://github.com/cortexproject/cortex/pull/7410#discussion_r4923176589 at pkg/overrides/api.go:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

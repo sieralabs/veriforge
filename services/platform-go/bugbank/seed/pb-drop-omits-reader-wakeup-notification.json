@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-omits-reader-wakeup-notification",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drop-omits-reader-wakeup-notification",
+  "category": "resource-lifecycle",
+  "trigger": "Last mux handle is dropped while background reader task is parked on socket recv",
+  "guard_missing": "Drop implementation does not notify or wake the parked reader task",
+  "root_cause": "Dropping the last mux handle leaves the background reader parked on the socket, keeping the port bound.",
+  "example": "Background reader holds strong socket ref and weak mux ref without Drop wakeup, keeping port bound.",
+  "fix_example": "impl Drop for Mux { fn drop(&mut self) { self.closed_notify.notify_waiters(); } }",
+  "trap": "Not a bug if Drop cancels the reader task or notifies its shutdown channel",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "webrtc-rs/webrtc",
+    "pr_number": 918,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rainliu (Apache-2.0); verbatim comment not stored. Source: https://github.com/webrtc-rs/webrtc/pull/918#discussion_r4304112641 at src/peer_connection/transport/udp_mux.rs:311.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

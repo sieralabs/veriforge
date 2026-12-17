@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unawaited-task-reraise-after-future-set",
+  "bank": "production",
+  "language": "Python",
+  "class": "unawaited-task-reraise-after-future-set",
+  "category": "error-handling",
+  "trigger": "Background task forwards exception to a future then re-raises inside the unawaited task",
+  "guard_missing": "Return after setting exception on the future instead of re-raising",
+  "root_cause": "Unawaited background task re-raises after setting future exception, emitting unretrieved task exception warnings.",
+  "example": "Background init task calls future.set_exception(exc) then raises, emitting Task exception was never retrieved",
+  "fix_example": "except BaseException as exc: future.set_exception(exc); return without re-raising.",
+  "trap": "When the background task itself is awaited or inspected by a supervisor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/playwright-python",
+    "pr_number": 3168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dcrousso (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/playwright-python/pull/3168#discussion_r3714576637 at playwright/_impl/_connection.py:347.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

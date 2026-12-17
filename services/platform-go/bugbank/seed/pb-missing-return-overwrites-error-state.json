@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-return-overwrites-error-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-return-overwrites-error-state",
+  "category": "error-handling",
+  "trigger": "An error handler records an error field without returning before the next request",
+  "guard_missing": "Return immediately after recording the setup error",
+  "root_cause": "Error handler records failure without returning, allowing a subsequent successful request to overwrite the error state with nil.",
+  "example": "if err != nil { s.err = err }; nextResp, err := fetch(); s.err = err",
+  "fix_example": "if err != nil { state.err = err; return } before issuing the next request.",
+  "trap": "Non-fatal warnings that are intentionally overwritten later",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/scorecard",
+    "pr_number": 5359,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ossf/scorecard/pull/5359#discussion_r4365501434 at clients/gitlabrepo/branches.go:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

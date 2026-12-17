@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-quote-regex-misses-double-and-escaped",
+  "bank": "production",
+  "language": "Python",
+  "class": "single-quote-regex-misses-double-and-escaped",
+  "category": "api-contract",
+  "trigger": "SQL statement uses double quotes or contains escaped internal quotes",
+  "guard_missing": "Use proper SQL tokenizer or handle double quotes and escapes",
+  "root_cause": "Regex matching only single-quoted literals fails on double-quoted strings or escaped internal quotes in SQL statements.",
+  "example": "Regex matching '([^']*)' fails on double-quoted strings or escaped quotes",
+  "fix_example": "Use a dialect-aware SQL tokenizer instead of a single-quote regex to extract string literals.",
+  "trap": "Input grammar strictly forbids double quotes and escaped quotes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbcli/mycli",
+    "pr_number": 1829,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rolandwalker (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/dbcli/mycli/pull/1829#discussion_r3063661311 at mycli/main_modes/repl.py:552.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

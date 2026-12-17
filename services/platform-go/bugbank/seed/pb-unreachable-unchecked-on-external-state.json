@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unreachable-unchecked-on-external-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unreachable-unchecked-on-external-state",
+  "category": "error-handling",
+  "trigger": "Kernel or external completion events arrive in an unexpected state transition.",
+  "guard_missing": "Use unreachable!() panic or defensive fallback instead of std::hint::unreachable_unchecked().",
+  "root_cause": "Using unreachable_unchecked() on state driven by external kernel events turns unexpected transitions",
+  "example": "Matching runtime lifecycle states with _ => std::hint::unreachable_unchecked() turns unexpected kernel CQEs",
+  "fix_example": "Replace _ => unreachable_unchecked() with unreachable!() or a defensive error/cleanup fallback.",
+  "trap": "Not a bug if the state invariant is mathematically proven locally without",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "monoio-rs/monoio",
+    "pr_number": 386,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/monoio-rs/monoio/pull/386#discussion_r2996381319 at monoio/src/driver/uring/lifecycle.rs:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
