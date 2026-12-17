@@ -161,3 +161,184 @@
   --vf-sidebar-width: var(--sidebar-width);
   --vf-topbar-height: var(--topbar-height);
 }
+
+/* Dashboard Light Theme (Default for .vf-app-shell — Crisp Enterprise SaaS) */
+.vf-app-shell[data-theme='light'] {
+  color-scheme: light;
+
+  --topbar-height: 48px;
+
+  --bg-canvas: #f5f6f8;
+  --bg-base: #f5f6f8;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f9fafb;
+  --bg-interactive: #f1f3f5;
+  --bg-active: #e9ecef;
+  --bg-glass: rgba(255, 255, 255, 0.88);
+  --bg-scrim: rgba(17, 24, 39, 0.42);
+
+  --border-subtle: #e5e7eb;
+  --border-hover: #d1d5db;
+  --border-strong: #9ca3af;
+  --border-highlight: rgba(17, 24, 39, 0.04);
+
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-tertiary: #5a616f;
+  --text-disabled: #9ca3af;
+
+  --accent: #059669;
+  --accent-bright: #047857;
+  --accent-dim: #10b981;
+  --accent-soft: rgba(5, 150, 105, 0.09);
+  --accent-border: rgba(5, 150, 105, 0.28);
+  --accent-ring: rgba(5, 150, 105, 0.32);
+
+  --cta-primary-bg: #111827;
+  --cta-primary-fg: #ffffff;
+  --cta-primary-hover: #1f2937;
+  --cta-bg: #111827;
+  --cta-bg-hover: #1f2937;
+  --cta-text: #ffffff;
+
+  --status-ok: #047857;
+  --status-ok-bg: #ecfdf5;
+  --status-ok-border: #a7f3d0;
+
+  --status-warn: #b45309;
+  --status-warn-bg: #fffbeb;
+  --status-warn-border: #fde68a;
+
+  --status-danger: #b91c1c;
+  --status-danger-bg: #fef2f2;
+  --status-danger-border: #fecaca;
+
+  --status-info: #2563eb;
+  --status-info-bg: #eff6ff;
+  --status-info-border: #bfdbfe;
+
+  --status-neutral: #4b5563;
+  --status-neutral-bg: #f3f4f6;
+  --status-neutral-border: #e5e7eb;
+
+  --diff-add-bg: #ecfdf5;
+  --diff-add-text: #065f46;
+  --diff-del-bg: #fef2f2;
+  --diff-del-text: #991b1b;
+  --diff-hunk-bg: #eff6ff;
+  --diff-hunk-text: #1d4ed8;
+
+  --shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.06);
+  --shadow-md: 0 8px 24px rgba(17, 24, 39, 0.1);
+  --shadow-lg: 0 20px 48px rgba(17, 24, 39, 0.16);
+  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent);
+}
+
+/* Dashboard Dark Theme (Opt-in Toggle for .vf-app-shell — Sleek Obsidian Dark) */
+.vf-app-shell[data-theme='dark'] {
+  color-scheme: dark;
+
+  --topbar-height: 48px;
+
+  --bg-canvas: #09090b;
+  --bg-base: #09090b;
+  --bg-surface: #111114;
+  --bg-elevated: #18181b;
+  --bg-interactive: rgba(255, 255, 255, 0.06);
+  --bg-active: rgba(255, 255, 255, 0.09);
+  --bg-glass: rgba(9, 9, 11, 0.84);
+  --bg-scrim: rgba(0, 0, 0, 0.72);
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-highlight: rgba(255, 255, 255, 0.04);
+
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-tertiary: #8a8a96;
+  --text-disabled: #52525b;
+
+  --accent: #10b981;
+  --accent-bright: #34d399;
+  --accent-dim: #059669;
+  --accent-soft: rgba(52, 211, 153, 0.12);
+  --accent-border: rgba(52, 211, 153, 0.32);
+  --accent-ring: rgba(52, 211, 153, 0.36);
+
+  --cta-primary-bg: #10b981;
+  --cta-primary-fg: #03150e;
+  --cta-primary-hover: #34d399;
+  --cta-bg: #f4f4f5;
+  --cta-bg-hover: #ffffff;
+  --cta-text: #09090b;
+
+  --status-ok: #34d399;
+  --status-ok-bg: rgba(52, 211, 153, 0.1);
+  --status-ok-border: rgba(52, 211, 153, 0.26);
+
+  --status-warn: #eab308;
+  --status-warn-bg: rgba(234, 179, 8, 0.1);
+  --status-warn-border: rgba(234, 179, 8, 0.26);
+
+  --status-danger: #f25c66;
+  --status-danger-bg: rgba(242, 92, 102, 0.11);
+  --status-danger-border: rgba(242, 92, 102, 0.28);
+
+  --status-info: #6ca6ff;
+  --status-info-bg: rgba(108, 166, 255, 0.1);
+  --status-info-border: rgba(108, 166, 255, 0.26);
+
+  --status-neutral: #a1a1aa;
+  --status-neutral-bg: rgba(255, 255, 255, 0.045);
+  --status-neutral-border: rgba(255, 255, 255, 0.09);
+
+  --diff-add-bg: rgba(52, 211, 153, 0.1);
+  --diff-add-text: #6ee7b7;
+  --diff-del-bg: rgba(242, 92, 102, 0.11);
+  --diff-del-text: #fda4af;
+  --diff-hunk-bg: rgba(108, 166, 255, 0.08);
+  --diff-hunk-text: #93c5fd;
+
+  --shadow-xs: none;
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.38);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.62);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.78);
+  --focus-ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-bright);
+}
+
+/* Re-bind compatibility aliases inside themed dashboard shell so inner modules inherit active theme */
+.vf-app-shell[data-theme='light'],
+.vf-app-shell[data-theme='dark'] {
+  --vf-bg: var(--bg-base);
+  --vf-surface: var(--bg-surface);
+  --vf-surface-subtle: var(--bg-interactive);
+  --vf-surface-muted: var(--bg-elevated);
+  --vf-border: var(--border-subtle);
+  --vf-border-strong: var(--border-hover);
+  --vf-text: var(--text-primary);
+  --vf-text-secondary: var(--text-secondary);
+  --vf-text-muted: var(--text-tertiary);
+  --vf-accent: var(--accent);
+  --vf-accent-hover: var(--accent-bright);
+  --vf-accent-soft: var(--accent-soft);
+  --vf-accent-border: var(--accent-border);
+  --vf-primary: var(--cta-primary-bg);
+  --vf-primary-hover: var(--cta-primary-hover);
+  --vf-danger-bg: var(--status-danger-bg);
+  --vf-danger-border: var(--status-danger-border);
+  --vf-danger-text: var(--status-danger);
+  --vf-warn-bg: var(--status-warn-bg);
+  --vf-warn-border: var(--status-warn-border);
+  --vf-warn-text: var(--status-warn);
+  --vf-ok-bg: var(--status-ok-bg);
+  --vf-ok-border: var(--status-ok-border);
+  --vf-ok-text: var(--status-ok);
+  --vf-info-bg: var(--status-info-bg);
+  --vf-info-border: var(--status-info-border);
+  --vf-info-text: var(--status-info);
+  --vf-shadow-sm: var(--shadow-xs);
+  --vf-shadow-md: var(--shadow-md);
+  --vf-topbar-height: var(--topbar-height);
+}

@@ -18,6 +18,9 @@ import { showToast } from './toast'
 export { GITHUB_APP_INSTALL_URL }
 
 export const SIDEBAR_COLLAPSE_STORAGE_KEY = 'veriforge.sidebar.collapsed'
+export const DASHBOARD_THEME_STORAGE_KEY = 'veriforge.dashboard.theme'
+
+export type DashboardTheme = 'light' | 'dark'
 
 export type ShellRoute =
   | AppRoute
@@ -58,6 +61,8 @@ export type ShellIconName =
   | 'expand'
   | 'chevron-down'
   | 'logout'
+  | 'sun'
+  | 'moon'
 
 export type ShellNavItem = Readonly<{
   id: ShellNavId
@@ -95,7 +100,7 @@ export type CommandPaletteItem = Readonly<{
   section: 'Workspace' | 'Security & Settings' | 'Resources' | 'Actions'
   keywords: readonly string[]
   href?: string
-  action?: 'toggle-sidebar' | 'open-quick-docs'
+  action?: 'toggle-sidebar' | 'open-quick-docs' | 'toggle-theme'
 }>
 
 export type QuickDocSnippet = Readonly<{
@@ -263,7 +268,7 @@ export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
     return [
       {
         id: 'secure-deep-scan',
-        label: 'Deep Scan',
+        label: 'Deep Scan Findings',
         href: '/secure',
         isActive: route.page === 'secure',
       },
@@ -386,9 +391,9 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
     case 'secure':
       return {
         eyebrow: 'Security',
-        title: 'Deep Scan',
+        title: 'Deep Scan Findings',
         subtitle: 'OSV.dev dependency lookups, static runtime checks, and security-mode review.',
-        documentTitle: 'Deep Scan — Veriforge',
+        documentTitle: 'Deep Scan Findings — Veriforge',
       }
     case 'secure-attack-surface':
       return {
@@ -498,7 +503,10 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
   }
 }
 
-export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly CommandPaletteItem[] {
+export function buildCommandPaletteItems(
+  sidebarCollapsed: boolean,
+  theme: DashboardTheme = 'light',
+): readonly CommandPaletteItem[] {
   const workspaceItems: CommandPaletteItem[] = [
     {
       id: 'nav-dashboard',
@@ -553,10 +561,10 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
   const securityAndSettingsItems: CommandPaletteItem[] = [
     {
       id: 'nav-secure',
-      label: 'Deep Scan',
-      description: 'Security audit: OSV.dev dependency lookups, static runtime rules, and deep scan',
+      label: 'Deep Scan Findings',
+      description: 'Security audit: OSV.dev dependency lookups, static runtime rules, and deep scan findings',
       section: 'Security & Settings',
-      keywords: ['secure', 'security', 'deep', 'scan', 'deep scan', 'audit', 'osv', 'live'],
+      keywords: ['secure', 'security', 'deep', 'scan', 'findings', 'deep scan', 'deep scan findings', 'audit', 'osv', 'live'],
       href: '/secure',
     },
     {
@@ -679,6 +687,17 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
       keywords: ['collapse', 'expand', 'sidebar', 'rail', 'layout', 'toggle'],
       action: 'toggle-sidebar',
     },
+    {
+      id: 'action-toggle-theme',
+      label: theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+      description:
+        theme === 'dark'
+          ? 'Switch the dashboard workspace to crisp light mode'
+          : 'Switch the dashboard workspace to obsidian dark mode',
+      section: 'Actions',
+      keywords: ['theme', 'dark', 'light', 'mode', 'appearance', 'toggle'],
+      action: 'toggle-theme',
+    },
   ]
 
   return [...workspaceItems, ...securityAndSettingsItems, ...resourceItems, ...actionItems]
@@ -697,7 +716,6 @@ export function filterCommandPaletteItems(
       item.description,
       item.section,
       item.href ?? '',
-      'live',
       ...item.keywords,
     ]
       .join(' ')
@@ -722,6 +740,27 @@ export function writeSidebarCollapsed(
   try {
     const target = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined)
     target?.setItem(SIDEBAR_COLLAPSE_STORAGE_KEY, collapsed ? '1' : '0')
+  } catch {
+    // Ignore storage quota or private-mode access errors.
+  }
+}
+
+export function readDashboardTheme(storage?: Pick<Storage, 'getItem'>): DashboardTheme {
+  try {
+    const target = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined)
+    return target?.getItem(DASHBOARD_THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
+export function writeDashboardTheme(
+  theme: DashboardTheme,
+  storage?: Pick<Storage, 'setItem'>,
+): void {
+  try {
+    const target = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined)
+    target?.setItem(DASHBOARD_THEME_STORAGE_KEY, theme)
   } catch {
     // Ignore storage quota or private-mode access errors.
   }
@@ -844,6 +883,13 @@ function createIcon(name: ShellIconName): SVGSVGElement {
     case 'logout':
       addPath('M12.5 6l4 4-4 4M16 10H8M8.5 16H5a1.5 1.5 0 01-1.5-1.5v-9A1.5 1.5 0 015 4h3.5')
       break
+    case 'sun':
+      addPath('M10 6.75a3.25 3.25 0 100 6.5 3.25 3.25 0 000-6.5z')
+      addPath('M10 2.5v1.75M10 15.75v1.75M4.7 4.7l1.24 1.24M14.06 14.06l1.24 1.24M2.5 10h1.75M15.75 10h1.75M4.7 15.3l1.24-1.24M14.06 5.94l1.24-1.24')
+      break
+    case 'moon':
+      addPath('M15.8 11.9A6 6 0 018.1 4.2a6.25 6.25 0 107.7 7.7z')
+      break
   }
 
   return svg
@@ -873,9 +919,12 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const { signal } = controller
 
   let sidebarCollapsed = readSidebarCollapsed()
+  let dashboardTheme: DashboardTheme = readDashboardTheme()
 
   const shell = el('div', undefined, 'vf-app-shell')
   shell.dataset.routePage = options.route.page
+  shell.dataset.theme = dashboardTheme
+  shell.setAttribute('data-theme', dashboardTheme)
 
   const skipLink = el('a', 'Skip to main content', 'vf-skip-link')
   skipLink.href = '#vf-main-content'
@@ -1032,7 +1081,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const nav = el('nav', undefined, 'vf-sidebar-nav')
   nav.setAttribute('aria-label', 'Primary')
 
-  // Quick Docs button (injected into compact bottom utility group)
+  // Quick Docs button + compact Theme Toggle button (injected into compact bottom utility group)
   const quickDocsBtn = el('button', undefined, 'vf-nav-item vf-nav-action') as HTMLButtonElement
   quickDocsBtn.type = 'button'
   quickDocsBtn.dataset.action = 'open-quick-docs'
@@ -1041,6 +1090,28 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   quickDocsBtn.setAttribute('aria-expanded', 'false')
   quickDocsBtn.setAttribute('aria-controls', 'vf-quick-docs-drawer')
   quickDocsBtn.append(createIcon('docs'), el('span', 'Quick Docs', 'vf-nav-item-label'))
+
+  const themeToggleBtn = el('button', undefined, 'vf-icon-button vf-theme-toggle') as HTMLButtonElement
+  themeToggleBtn.type = 'button'
+  themeToggleBtn.dataset.action = 'toggle-theme'
+
+  function syncThemeUi(): void {
+    shell.dataset.theme = dashboardTheme
+    shell.setAttribute('data-theme', dashboardTheme)
+    const label = dashboardTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+    themeToggleBtn.setAttribute('aria-label', label)
+    themeToggleBtn.title = label
+    themeToggleBtn.replaceChildren(createIcon(dashboardTheme === 'dark' ? 'sun' : 'moon'))
+  }
+
+  function toggleDashboardTheme(): void {
+    dashboardTheme = dashboardTheme === 'dark' ? 'light' : 'dark'
+    writeDashboardTheme(dashboardTheme)
+    syncThemeUi()
+  }
+
+  themeToggleBtn.addEventListener('click', toggleDashboardTheme, { signal })
+  syncThemeUi()
 
   for (const group of SHELL_NAV_GROUPS) {
     const groupWrap = el('div', undefined, 'vf-nav-group')
@@ -1080,8 +1151,8 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     }
 
     if (group.section === 'secondary') {
-      const docsLi = el('li')
-      docsLi.append(quickDocsBtn)
+      const docsLi = el('li', undefined, 'vf-nav-utility-row')
+      docsLi.append(quickDocsBtn, themeToggleBtn)
       list.append(docsLi)
     }
 
@@ -1285,8 +1356,8 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   collapseBtn.addEventListener('click', toggleSidebarCollapse, { signal })
   syncSidebarCollapseUi()
 
-  // Right column: contextual top bar + optional sub-tabs + main content
-  const workspaceCol = el('div', undefined, 'vf-shell-body')
+  // Right column: framed rounded white sheet with topbar + optional sub-tabs + main content
+  const workspaceCol = el('div', undefined, 'vf-shell-body vf-main-sheet')
 
   const topbar = el('header', undefined, 'vf-topbar')
   const topbarLeft = el('div', undefined, 'vf-topbar-left')
@@ -1310,7 +1381,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   // Horizontal sub-tab strip for unified Security & Settings hubs
   if (subTabs.length > 0) {
-    const subTabsNav = el('nav', undefined, 'vf-subtabs-bar')
+    const subTabsNav = el('nav', undefined, 'vf-subtabs-bar vf-subbar')
     subTabsNav.setAttribute(
       'aria-label',
       activeNavId === 'secure'
@@ -1344,7 +1415,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     workspaceCol.append(subTabsNav)
   }
 
-  const main = el('main', undefined, 'vf-shell-main')
+  const main = el('main', undefined, 'vf-shell-main vf-content')
   main.id = 'vf-main-content'
   main.tabIndex = -1
 
@@ -1647,6 +1718,16 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       }
       return
     }
+    if (item.action === 'toggle-theme') {
+      closePalette(false)
+      toggleDashboardTheme()
+      if (mobileMedia?.matches && sidebar.inert) {
+        menuBtn.focus()
+      } else {
+        themeToggleBtn.focus()
+      }
+      return
+    }
     if (item.action === 'open-quick-docs') {
       const handoffFocus = resolveSafeFocusReturn(previouslyFocused)
       closePalette(false)
@@ -1662,7 +1743,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   function renderPaletteList(): void {
     paletteItems = filterCommandPaletteItems(
-      buildCommandPaletteItems(sidebarCollapsed),
+      buildCommandPaletteItems(sidebarCollapsed, dashboardTheme),
       paletteInput.value,
     )
     if (paletteActiveIndex >= paletteItems.length) {

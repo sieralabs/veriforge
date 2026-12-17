@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCommandPaletteItems,
   createAsyncRouteLoader,
+  DASHBOARD_THEME_STORAGE_KEY,
   filterCommandPaletteItems,
   GITHUB_APP_INSTALL_URL,
   mountAppShell,
   pageMetaForRoute,
+  readDashboardTheme,
   readSidebarCollapsed,
   resolveActiveNavId,
   resolveAppRoute,
@@ -17,6 +19,7 @@ import {
   SHELL_NAV_GROUPS,
   SHELL_RESOURCE_LINKS,
   SIDEBAR_COLLAPSE_STORAGE_KEY,
+  writeDashboardTheme,
   writeSidebarCollapsed,
 } from './app-shell'
 import { resetAuthClientState, setCachedAuthUser } from './auth-client'
@@ -386,7 +389,7 @@ describe('app-shell navigation model', () => {
 
   it('provides unified 4-tab Security subbar and 5-tab Settings subbar across all hub routes', () => {
     const expectedSecurityTabs = [
-      { label: 'Deep Scan', href: '/secure' },
+      { label: 'Deep Scan Findings', href: '/secure' },
       { label: 'Verify Code', href: '/verify' },
       { label: 'Attack Surface', href: '/secure/attack-surface' },
       { label: 'Supply Chain', href: '/secure/supply-chain' },
@@ -464,7 +467,7 @@ describe('app-shell navigation model', () => {
 
       const secSubTabs = root.findAll((el) => el.classList.contains('vf-subtab'))
       expect(secSubTabs.map((el) => el.textContent)).toEqual([
-        'Deep Scan',
+        'Deep Scan Findings',
         'Verify Code',
         'Attack Surface',
         'Supply Chain',
@@ -548,7 +551,7 @@ describe('app-shell navigation model', () => {
       expect(meta).not.toHaveProperty('ctaHref')
     }
 
-    expect(pageMetaForRoute({ page: 'secure' })).toMatchObject({ eyebrow: 'Security', title: 'Deep Scan' })
+    expect(pageMetaForRoute({ page: 'secure' })).toMatchObject({ eyebrow: 'Security', title: 'Deep Scan Findings' })
     expect(pageMetaForRoute({ page: 'verify' })).toMatchObject({ eyebrow: 'Security', title: 'Verify Code' })
     expect(pageMetaForRoute({ page: 'secure-attack-surface' })).toMatchObject({
       eyebrow: 'Security',
@@ -587,6 +590,7 @@ describe('app-shell navigation model', () => {
       { query: 'issues', href: '/triage' },
       { query: 'triage', href: '/triage' },
       { query: 'deep scan', href: '/secure' },
+      { query: 'deep scan findings', href: '/secure' },
       { query: 'verify code', href: '/verify' },
       { query: 'attack surface', href: '/secure/attack-surface' },
       { query: 'supply chain', href: '/secure/supply-chain' },
@@ -615,6 +619,9 @@ describe('app-shell navigation model', () => {
 
     const collapsedItems = buildCommandPaletteItems(true)
     expect(collapsedItems.some((item) => item.action === 'toggle-sidebar' && item.label === 'Expand Sidebar')).toBe(true)
+    expect(items.some((item) => item.action === 'toggle-theme' && item.label === 'Switch to Dark Mode')).toBe(true)
+    const darkItems = buildCommandPaletteItems(false, 'dark')
+    expect(darkItems.some((item) => item.action === 'toggle-theme' && item.label === 'Switch to Light Mode')).toBe(true)
 
     const mockupMatches = filterCommandPaletteItems(items, 'mockup')
     expect(mockupMatches).toHaveLength(0)
@@ -687,11 +694,125 @@ describe('app-shell navigation model', () => {
     // Nav group label uses accessible --text-secondary contrast
     expect(shellCss).toMatch(/\.vf-nav-group-label\s*\{[^}]*color:\s*var\(--text-secondary\)/s)
 
-    // Horizontal subbar tabs scroll cleanly on narrow viewports with white-space: nowrap & Emerald underline
-    expect(shellCss).toMatch(/\.vf-subtabs-bar\s*\{[^}]*overflow-x:\s*auto;/s)
+    // Horizontal subbar tabs scroll cleanly on narrow viewports with white-space: nowrap & accent underline
+    expect(shellCss).toMatch(/\.vf-subtabs-bar[^{]*\{[^}]*overflow-x:\s*auto;/s)
     expect(shellCss).toMatch(/\.vf-subtab\s*\{[^}]*white-space:\s*nowrap;/s)
-    expect(shellCss).toMatch(/\.vf-subtab\.is-active::after\s*\{[^}]*background:\s*var\(--accent-bright,\s*#34d399\);/s)
+    expect(shellCss).toMatch(/\.vf-subtab\.is-active::after\s*\{[^}]*background:\s*var\(--accent\);/s)
     expect(shellCss).toContain('.vf-subtabs-bar[hidden]')
+
+    // Wave 1: Public :root remains Dark Obsidian while .vf-app-shell defines Light (default) + Dark tokens
+    expect(tokensCss).toMatch(/:root\s*\{[^}]*color-scheme:\s*dark;/s)
+    expect(tokensCss).toMatch(/\.vf-app-shell\[data-theme='light'\]\s*\{[^}]*--bg-canvas:\s*#f5f6f8;/s)
+    expect(tokensCss).toMatch(/\.vf-app-shell\[data-theme='light'\]\s*\{[^}]*--bg-surface:\s*#ffffff;/s)
+    expect(tokensCss).toMatch(/\.vf-app-shell\[data-theme='light'\]\s*\{[^}]*--cta-primary-bg:\s*#111827;/s)
+    expect(tokensCss).toMatch(/\.vf-app-shell\[data-theme='light'\]\s*\{[^}]*color-scheme:\s*light;/s)
+    expect(tokensCss).toMatch(/\.vf-app-shell\[data-theme='dark'\]\s*\{[^}]*--bg-canvas:\s*#09090b;/s)
+    expect(tokensCss).toMatch(/\.vf-app-shell\[data-theme='dark'\]\s*\{[^}]*--bg-surface:\s*#111114;/s)
+    expect(tokensCss).toMatch(/\.vf-app-shell\[data-theme='dark'\]\s*\{[^}]*--cta-primary-bg:\s*#10b981;/s)
+    expect(tokensCss).toMatch(/\.vf-app-shell\[data-theme='dark'\]\s*\{[^}]*color-scheme:\s*dark;/s)
+
+    // Wave 1: Framed rounded white sheet shell geometry on desktop & full-bleed on mobile
+    expect(shellCss).toMatch(/\.vf-shell-body,\s*\.vf-main-sheet\s*\{[^}]*border-radius:\s*12px;[^}]*overflow:\s*clip;/s)
+    expect(shellCss).toContain('.vf-theme-toggle[hidden]')
+
+    // Wave 1: Shared design system primitives & theme-inheriting select controls in components.css
+    const componentsCss = readFileSync(fileURLToPath(new URL('./styles/components.css', import.meta.url)), 'utf8')
+    expect(componentsCss).toMatch(/\.vf-app-shell select[^{]*\{[^}]*color-scheme:\s*inherit;/s)
+    for (const selector of [
+      '.vf-ds-split',
+      '.vf-ds-subnav',
+      '.vf-ds-subnav-btn',
+      '.vf-ds-toolbar',
+      '.vf-ds-table-wrap',
+      '.vf-ds-table',
+      '.vf-ds-sev-meter',
+      '.vf-ds-sev-bar',
+      '.vf-ds-btn',
+      '.vf-ds-btn-primary',
+      '.vf-ds-btn-outline',
+      '.vf-ds-card',
+    ]) {
+      expect(componentsCss).toContain(selector)
+    }
+  })
+
+  it('defaults dashboard shell to data-theme="light", toggles Light <-> Dark instantaneously, and persists via localStorage', () => {
+    const store = new Map<string, string>()
+    const memoryStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value)
+      },
+    }
+
+    expect(DASHBOARD_THEME_STORAGE_KEY).toBe('veriforge.dashboard.theme')
+    expect(readDashboardTheme(memoryStorage)).toBe('light')
+    store.set(DASHBOARD_THEME_STORAGE_KEY, 'invalid')
+    expect(readDashboardTheme(memoryStorage)).toBe('light')
+    writeDashboardTheme('dark', memoryStorage)
+    expect(store.get(DASHBOARD_THEME_STORAGE_KEY)).toBe('dark')
+    expect(readDashboardTheme(memoryStorage)).toBe('dark')
+    writeDashboardTheme('light', memoryStorage)
+    expect(readDashboardTheme(memoryStorage)).toBe('light')
+
+    const throwingStorage = {
+      getItem: () => {
+        throw new Error('denied')
+      },
+      setItem: () => {
+        throw new Error('denied')
+      },
+    }
+    expect(readDashboardTheme(throwingStorage)).toBe('light')
+    expect(() => writeDashboardTheme('dark', throwingStorage)).not.toThrow()
+
+    const origLocalStorage = globalThis.localStorage
+    store.clear()
+    ;(globalThis as unknown as { localStorage: unknown }).localStorage = memoryStorage
+    try {
+      withInteractiveFakeDom(({ root }) => {
+        // 1. Fresh mount with no saved preference defaults to data-theme="light"
+        const disposeFirst = mountAppShell(root as unknown as HTMLElement, {
+          route: { page: 'dashboard' },
+          onNavigate: () => {},
+          mountContent: () => {},
+        })
+        const shell1 = root.findAll((el) => el.classList.contains('vf-app-shell'))[0]!
+        const toggleBtn1 = root.findAll((el) => el.classList.contains('vf-theme-toggle'))[0]!
+        expect(shell1.dataset.theme).toBe('light')
+        expect(shell1.getAttribute('data-theme')).toBe('light')
+        expect(toggleBtn1.getAttribute('aria-label')).toBe('Switch to dark mode')
+        expect(toggleBtn1.title).toBe('Switch to dark mode')
+
+        // 2. Click toggles instantaneously to dark and persists to localStorage
+        toggleBtn1.dispatchEvent(makeEvent('click'))
+        expect(shell1.dataset.theme).toBe('dark')
+        expect(shell1.getAttribute('data-theme')).toBe('dark')
+        expect(toggleBtn1.getAttribute('aria-label')).toBe('Switch to light mode')
+        expect(toggleBtn1.title).toBe('Switch to light mode')
+        expect(store.get(DASHBOARD_THEME_STORAGE_KEY)).toBe('dark')
+        disposeFirst()
+
+        // 3. Re-mounting picks up persisted 'dark' preference and can toggle back to 'light'
+        const disposeSecond = mountAppShell(root as unknown as HTMLElement, {
+          route: { page: 'secure' },
+          onNavigate: () => {},
+          mountContent: () => {},
+        })
+        const shell2 = root.findAll((el) => el.classList.contains('vf-app-shell'))[0]!
+        const toggleBtn2 = root.findAll((el) => el.classList.contains('vf-theme-toggle'))[0]!
+        expect(shell2.dataset.theme).toBe('dark')
+        expect(toggleBtn2.getAttribute('aria-label')).toBe('Switch to light mode')
+
+        toggleBtn2.dispatchEvent(makeEvent('click'))
+        expect(shell2.dataset.theme).toBe('light')
+        expect(toggleBtn2.getAttribute('aria-label')).toBe('Switch to dark mode')
+        expect(store.get(DASHBOARD_THEME_STORAGE_KEY)).toBe('light')
+        disposeSecond()
+      })
+    } finally {
+      ;(globalThis as unknown as { localStorage: unknown }).localStorage = origLocalStorage
+    }
   })
 
   it('traps Tab/Shift+Tab inside command palette, scrolls active option into view, and restores focus on toggle & mobile nav', () => {
@@ -1003,7 +1124,7 @@ describe('app-shell navigation model', () => {
     const shellCss = readFileSync(fileURLToPath(new URL('./styles/shell.css', import.meta.url)), 'utf-8')
     const topbarMatch = shellCss.match(/\.vf-topbar\s*\{[^}]*\}/)
     expect(topbarMatch).not.toBeNull()
-    expect(topbarMatch![0]).toContain('background: var(--bg-canvas, #050608);')
+    expect(topbarMatch![0]).toContain('background: var(--bg-surface);')
     expect(topbarMatch![0]).not.toContain('backdrop-filter')
     expect(topbarMatch![0]).not.toContain('var(--bg-glass)')
     expect(shellCss).toContain('.vf-sidebar-auth-loading[hidden]')
