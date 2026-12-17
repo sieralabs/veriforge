@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-new-code-path-misses-type-routing-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "new-code-path-misses-type-routing-guard",
+  "trigger": "New parallel/fast path lacks special-type dispatch sibling path has",
+  "guard_missing": "Same type guard, rerouting, special cases at entry, or shortcut after them",
+  "example": "Restart planner misses provider check start has; cache before self-name check breaks resolution",
+  "trap": "new path handles all types uniformly by design",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/compose",
+    "pr_number": 14573,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/compose/pull/14573#discussion_r4860080202 at pkg/compose/reconcile.go:1817. Merged near-duplicate pattern: Generalized pattern from public PR review comment by jakebailey (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/TypeScript/pull/65873#discussion_r4936998250 at tsc/internal/module/resolver.go:802.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

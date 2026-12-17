@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-socket-metadata-read-after-stream-close",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "socket-metadata-read-after-stream-close",
+  "trigger": "request metadata read lazily from socket after the underlying stream has closed",
+  "guard_missing": "snapshot remote address and TLS flag from session socket at construction time",
+  "example": "HTTP/2 finish handler reads req.ip after stream close, falling back to the dead stream instead of session socket",
+  "trap": "when the property is only read while the stream is still open",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nestjs/nest",
+    "pr_number": 18380,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thekhegay (MIT); verbatim comment not stored. Source: https://github.com/nestjs/nest/pull/18380#discussion_r4454746955 at packages/platform-node/adapters/node-http2.ts:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

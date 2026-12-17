@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-empty-row-heuristic-misclassifies-data",
+  "bank": "production",
+  "language": "Python",
+  "class": "empty-row-heuristic-misclassifies-data",
+  "trigger": "Parser treats nonempty but blank rows as metadata instead of data",
+  "guard_missing": "Distinguish zero-length rows from rows with separators or placeholders",
+  "example": "CSV row with only comma skipped in index inference, shifting values to wrong columns",
+  "trap": "format defines such rows as structural metadata",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pandas-dev/pandas",
+    "pr_number": 72414,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rhshadrach (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/pandas-dev/pandas/pull/72414#discussion_r4955884468 at pandas/io/parsers/python_parser.py:1191.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1226,7 +1226,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedEntries() failed: %v", err)
 	}
-	const wantTotalSeeds = 26
+	const wantTotalSeeds = 108
 	if len(seeds) != wantTotalSeeds {
 		t.Fatalf("len(SeedEntries()) = %d, want %d", len(seeds), wantTotalSeeds)
 	}
@@ -1241,10 +1241,10 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	}
 	wantLangCounts := map[string]int{
 		"Markdown":   2,
-		"TypeScript": 19,
-		"Python":     2,
-		"Go":         2,
-		"Rust":       1,
+		"TypeScript": 58,
+		"Python":     8,
+		"Go":         31,
+		"Rust":       9,
 	}
 	gotLangCounts := make(map[string]int, len(wantLangCounts))
 	seenIDs := make(map[string]bool, len(seeds))

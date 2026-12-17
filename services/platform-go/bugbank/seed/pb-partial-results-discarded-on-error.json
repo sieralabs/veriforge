@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-partial-results-discarded-on-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-results-discarded-on-error",
+  "trigger": "Loop accumulates items across calls; one later failure returns nil error pair",
+  "guard_missing": "Return already-collected partial results alongside the error",
+  "example": "Batch listing helper drops earlier pages of results when a later page request fails, leaking resources",
+  "trap": "When partial results are unusable or invalid without the complete set",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/compose",
+    "pr_number": 14626,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/compose/pull/14626#discussion_r4949072057 at pkg/compose/down.go:431.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

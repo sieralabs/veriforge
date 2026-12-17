@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-global-state-mutation-never-restored",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-state-mutation-never-restored",
+  "trigger": "code mutates process-global setting with no reset or restore in cleanup",
+  "guard_missing": "snapshot and restore global state, or isolate in a subprocess",
+  "example": "test installs a global custom CA with no reset form, silently breaking all later consumers in the process",
+  "trap": "when the process exits immediately or the mutation is intended permanent configuration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno",
+    "pr_number": 36592,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno/pull/36592#discussion_r3861786387 at tests/unit_node/tls_test.ts:1691.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

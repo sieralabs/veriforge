@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-full-buffer-stops-close-detection",
+  "bank": "production",
+  "language": "Rust",
+  "class": "full-buffer-stops-close-detection",
+  "trigger": "Polling loop returns when buffer full, no waker or disconnect check",
+  "guard_missing": "Keep readiness/peek check registered even with no room to read",
+  "example": "Client disconnects, read-ahead buffer full; server never notices, handler never cancelled",
+  "trap": "something else drains buffer or detects close",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno",
+    "pr_number": 36869,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno/pull/36869#discussion_r4120127876 at libs/http_h1/conn.rs:1472.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

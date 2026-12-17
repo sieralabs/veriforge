@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-unpaired-restore-clobbers-user-context",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unpaired-restore-clobbers-user-context",
+  "trigger": "Exit restores state unconditionally though enter bailed early, reverting user changes",
+  "guard_missing": "Sentinel so restore no-ops when enter never happened",
+  "example": "Tracing enter skips span, exit restores snapshot, undoing user context",
+  "trap": "no user code runs between enter and exit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno",
+    "pr_number": 36757,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno/pull/36757#discussion_r3905680711 at ext/telemetry/telemetry.ts:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

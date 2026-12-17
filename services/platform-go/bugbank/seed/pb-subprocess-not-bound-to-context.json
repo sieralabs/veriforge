@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-subprocess-not-bound-to-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "subprocess-not-bound-to-context",
+  "trigger": "spawning long-running child process with exec.Command instead of CommandContext",
+  "guard_missing": "bind child process lifetime to caller context cancellation",
+  "example": "daemon launcher started with exec.Command ignores ctx cancel/deadline, blocking a held lock indefinitely",
+  "trap": "short-lived child guaranteed to exit before any cancellation matters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/containerd",
+    "pr_number": 14779,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/containerd/pull/14779#discussion_r4931419464 at plugins/mount/erofs/fuse_linux.go:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

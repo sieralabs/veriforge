@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-stall-watchdog-misses-uninstrumented-requests",
+  "bank": "production",
+  "language": "Go",
+  "class": "stall-watchdog-misses-uninstrumented-requests",
+  "trigger": "Watchdog tracks only requests through instrumented client",
+  "guard_missing": "Instrument or track all request paths, including default/shared client",
+  "example": "http.DefaultClient downloads bypass hook; stalled transfer never trips timeout",
+  "trap": "every path covered by same instrumentation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/containerd",
+    "pr_number": 14791,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/containerd/pull/14791#discussion_r4943653109 at internal/cri/server/images/image_pull.go:387.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

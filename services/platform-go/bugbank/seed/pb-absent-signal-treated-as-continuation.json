@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-absent-signal-treated-as-continuation",
+  "bank": "production",
+  "language": "Python",
+  "class": "absent-signal-treated-as-continuation",
+  "trigger": "absence of optional input is used to infer continuation of prior state",
+  "guard_missing": "positive continuation marker instead of inferring from missing data",
+  "example": "any next request lacking optional audio is treated as follow-up, bypassing duplicate suppression",
+  "trap": "when the protocol guarantees only continuations ever omit the signal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "home-assistant/core",
+    "pr_number": 198720,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/home-assistant/core/pull/198720#discussion_r4954929685 at homeassistant/components/esphome/assist_satellite.py:677.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

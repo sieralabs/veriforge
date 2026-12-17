@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-concurrent-write-into-shared-config-map",
+  "bank": "production",
+  "language": "Go",
+  "class": "concurrent-write-into-shared-config-map",
+  "trigger": "Per-replica concurrent operations write into a map owned by shared service config",
+  "guard_missing": "Clone the shared map before adding per-operation keys",
+  "example": "Replicas connect concurrently, each writing interface name into shared DriverOpts map, causing fatal concurrent map writes",
+  "trap": "Not a bug when operations are serialized or each gets its own copy",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/compose",
+    "pr_number": 14596,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by glours (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/compose/pull/14596#discussion_r4852874747 at pkg/compose/executor_ops.go:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
