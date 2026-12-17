@@ -545,16 +545,50 @@ describe('settings-page account security, export & deletion controls', () => {
     })
   })
 
-  it('emailsMatchForDeletion and settings.css enforce strict email matching and [hidden] display:none', () => {
+  it('emailsMatchForDeletion and settings.css enforce strict email matching, flat horizontal rows, and [hidden] display:none', () => {
     expect(emailsMatchForDeletion('ada@veriforge.dev', 'ada@veriforge.dev')).toBe(true)
     expect(emailsMatchForDeletion(' ADA@Veriforge.dev ', 'ada@veriforge.dev')).toBe(true)
     expect(emailsMatchForDeletion('other@veriforge.dev', 'ada@veriforge.dev')).toBe(false)
     expect(emailsMatchForDeletion('', '')).toBe(false)
 
+    expect(settingsCss).toContain('.vf-settings-row')
+    expect(settingsCss).toContain('grid-template-columns: minmax(220px, 310px) minmax(0, 1fr);')
     expect(settingsCss).toContain('.vf-settings-page [hidden]')
     expect(settingsCss).toContain('display: none !important;')
     expect(settingsCss).toContain('.vf-settings-danger-card')
     expect(settingsCss).toContain('.vf-settings-danger-btn')
     expect(settingsCss).toContain('.vf-settings-danger-btn[hidden]')
+  })
+
+  it('renders horizontal hairline-divided settings rows without boxed card-grid clutter', async () => {
+    await withFakeDom(async (root) => {
+      const user: AuthUser = {
+        id: 'usr_flat',
+        email: 'flat@veriforge.dev',
+        display_name: 'Flat Console',
+        workspace_slug: 'flat-ws',
+        plan: 'pro',
+        created_at: '2026-12-01T00:00:00Z',
+        auth_provider: 'password',
+      }
+      setCachedAuthUser(user, true, true)
+
+      const mockFetch: typeof fetch = async () =>
+        new Response(JSON.stringify({ service: 'dashboard', status: 'ok' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountSettingsPage(root as unknown as HTMLElement, { fetchImpl: mockFetch })
+      await flushMicrotasks()
+
+      const rows = root.findAll((el) => el.className.includes('vf-settings-row'))
+      expect(rows.length).toBeGreaterThanOrEqual(6)
+      expect(root.findAll((el) => el.className.includes('vf-card-grid'))).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.settingsSection === 'integrations')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.settingsSection === 'health')).toHaveLength(1)
+
+      cleanup()
+    })
   })
 })

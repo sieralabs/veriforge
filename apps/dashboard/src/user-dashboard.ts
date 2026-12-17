@@ -583,6 +583,8 @@ export function mountUserDashboardPage(
   let busyPrefs = false
   let deletingReviewId: string | null = null
   let deletingRepoId: string | null = null
+  let quickStartCollapsed = false
+  let quickStartDismissed = false
   let renderController: AbortController | null = null
   let pickerListController: AbortController | null = null
   let pickerFetchController: AbortController | null = null
@@ -772,8 +774,9 @@ export function mountUserDashboardPage(
     identity.append(titleRow, metaRow)
     header.append(identity)
 
-    // 2. 4 Live KPI Cards
+    // 2. Single Hairline-Divided Horizontal KPI Strip
     const kpis = el('section', undefined, 'vf-ud-kpis')
+    kpis.dataset.kpiStrip = 'true'
     kpis.setAttribute('aria-label', 'Personal workspace metrics')
     const kpiDefs = [
       {
@@ -783,22 +786,22 @@ export function mountUserDashboardPage(
         tone: '',
       },
       {
-        label: 'Findings Verified',
+        label: 'Open Findings',
         value: String(safeSummary.total_findings),
-        hint: 'Citation-checked across your reviews',
-        tone: 'is-emerald',
+        hint: `${safeSummary.high_critical_findings} high/critical`,
+        tone: safeSummary.high_critical_findings > 0 ? 'is-amber' : 'is-emerald',
       },
       {
-        label: 'High / Critical',
-        value: String(safeSummary.high_critical_findings),
-        hint: 'Priority security & reliability defects',
-        tone: 'is-amber',
-      },
-      {
-        label: 'Tracked Repos',
+        label: 'Repositories',
         value: String(safeSummary.repositories_count),
-        hint: 'Scoped to your isolated workspace',
+        hint: 'Tracked in workspace',
         tone: '',
+      },
+      {
+        label: 'Current Plan',
+        value: planDisplayLabel(safePlan),
+        hint: 'Isolated personal tenant',
+        tone: 'is-emerald',
       },
     ] as const
     for (const item of kpiDefs) {
@@ -811,20 +814,15 @@ export function mountUserDashboardPage(
       kpis.append(card)
     }
 
-    // 3. Quick PR Review Launcher
-    const launcherPanel = el('section', undefined, 'vf-ud-panel')
+    // 3. Clean Inline Quick PR Review Action Bar
+    const launcherPanel = el('section', undefined, 'vf-ud-launcher-bar')
     launcherPanel.dataset.focusSection = 'launcher'
     launcherPanel.setAttribute('aria-label', 'Quick PR review launcher')
-    const launcherHead = el('div', undefined, 'vf-ud-panel-head')
-    const launcherHeadText = el('div')
-    launcherHeadText.append(
-      el('h2', 'Quick PR Review Launcher'),
-      el(
-        'p',
-        'Paste any public GitHub pull request URL to run a verified review — results sync automatically into your personal dashboard.',
-      ),
+    const launcherCopy = el('div', undefined, 'vf-ud-launcher-copy')
+    launcherCopy.append(
+      el('h2', 'Run a PR Review'),
+      el('p', 'Paste a public GitHub pull request URL — results sync straight into your workspace.'),
     )
-    launcherHead.append(launcherHeadText)
 
     const launcherForm = el('form', undefined, 'vf-ud-launcher-form') as HTMLFormElement
     launcherForm.noValidate = true
@@ -834,11 +832,18 @@ export function mountUserDashboardPage(
     launcherInput.type = 'url'
     launcherInput.name = 'pr_url'
     launcherInput.value = launcherDraft
-    launcherInput.placeholder = 'https://github.com/owner/repo/pull/123'
+    launcherInput.placeholder = 'Paste GitHub PR URL (https://github.com/owner/repo/pull/123)'
     launcherInput.setAttribute('aria-label', 'GitHub pull request URL')
+    launcherInput.addEventListener(
+      'input',
+      () => {
+        launcherDraft = launcherInput.value
+      },
+      { signal: rSignal },
+    )
     const launcherBtn = el(
       'button',
-      'Run Verified Review →',
+      'Run Review',
       'vf-ud-btn vf-ud-btn-primary',
     ) as HTMLButtonElement
     launcherBtn.type = 'submit'
@@ -870,7 +875,9 @@ export function mountUserDashboardPage(
       },
       { signal: rSignal },
     )
-    launcherPanel.append(launcherHead, launcherForm)
+    const launcherRow = el('div', undefined, 'vf-ud-launcher-row')
+    launcherRow.append(launcherCopy, launcherForm)
+    launcherPanel.append(launcherRow)
     if (launcherFeedback) {
       const fb = el('div', launcherFeedback.message, 'vf-ud-feedback is-error')
       fb.setAttribute('role', 'alert')
@@ -1272,35 +1279,68 @@ export function mountUserDashboardPage(
     rightStack.append(reposPanel, prefsPanel)
     grid.append(reviewsPanel, rightStack)
 
-    // Optional 3-Step Getting Started Checklist (shown when 0 reviews OR 0 repositories)
+    // Optional Collapsible / Dismissible 3-Step Onboarding Strip (shown when 0 reviews OR 0 repositories)
     const hasRepos = safeRepos.length > 0
     const hasReviews = safeReviews.length > 0
-    const showQuickStart = !hasRepos || !hasReviews
+    const showQuickStart = (!hasRepos || !hasReviews) && !quickStartDismissed
 
     const children: HTMLElement[] = [header, kpis]
     if (showQuickStart) {
-      const quickStart = el('section', undefined, 'vf-ud-quickstart')
+      const quickStart = el(
+        'section',
+        undefined,
+        quickStartCollapsed ? 'vf-ud-quickstart is-collapsed' : 'vf-ud-quickstart',
+      )
       quickStart.dataset.section = 'quick-start'
+      quickStart.dataset.focusSection = 'quick-start'
       quickStart.setAttribute('aria-label', 'Quick Start · 3 Steps')
 
       const qsHead = el('div', undefined, 'vf-ud-quickstart-head')
-      const qsTitleGroup = el('div')
-      qsTitleGroup.append(
-        el('h2', 'Quick Start · 3 Steps'),
-        el(
-          'p',
-          'Complete these steps to connect a repository and run your first citation-verified PR review.',
-        ),
-      )
+      const qsTitleGroup = el('div', undefined, 'vf-ud-quickstart-title-wrap')
       const completedCore = (hasRepos ? 1 : 0) + (hasReviews ? 1 : 0)
       const progressBadge = el(
         'span',
         `${completedCore}/2 core steps complete`,
         'vf-ud-quickstart-progress',
       )
-      qsHead.append(qsTitleGroup, progressBadge)
+      qsTitleGroup.append(el('h2', 'Quick Start · 3 Steps'), progressBadge)
+
+      const qsControls = el('div', undefined, 'vf-ud-quickstart-controls')
+      const toggleQsBtn = el(
+        'button',
+        quickStartCollapsed ? 'Show steps' : 'Hide steps',
+        'vf-ud-quickstart-ctrl',
+      ) as HTMLButtonElement
+      toggleQsBtn.type = 'button'
+      toggleQsBtn.dataset.action = 'toggle-quickstart'
+      toggleQsBtn.dataset.focusKey = 'qs-toggle'
+      toggleQsBtn.setAttribute('aria-expanded', quickStartCollapsed ? 'false' : 'true')
+      toggleQsBtn.addEventListener(
+        'click',
+        () => {
+          quickStartCollapsed = !quickStartCollapsed
+          renderDashboard()
+        },
+        { signal: rSignal },
+      )
+      const dismissQsBtn = el('button', 'Dismiss', 'vf-ud-quickstart-ctrl') as HTMLButtonElement
+      dismissQsBtn.type = 'button'
+      dismissQsBtn.dataset.action = 'dismiss-quickstart'
+      dismissQsBtn.dataset.focusKey = 'qs-dismiss'
+      dismissQsBtn.setAttribute('aria-label', 'Dismiss quick start checklist')
+      dismissQsBtn.addEventListener(
+        'click',
+        () => {
+          quickStartDismissed = true
+          renderDashboard()
+        },
+        { signal: rSignal },
+      )
+      qsControls.append(toggleQsBtn, dismissQsBtn)
+      qsHead.append(qsTitleGroup, qsControls)
 
       const stepList = el('ol', undefined, 'vf-ud-quickstart-list')
+      stepList.hidden = quickStartCollapsed
 
       // Step 1: Track a repository
       const step1 = el(
