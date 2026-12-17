@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-utf8-scan-aborts-before-lossy-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "strict-utf8-scan-aborts-before-lossy-fallback",
+  "category": "api-contract",
+  "trigger": "Scanning raw bytes with a strict UTF-8 parser before lossy UTF-8 conversion.",
+  "guard_missing": "Payload is not converted with lossy UTF-8 before scanning for structural boundaries.",
+  "root_cause": "Scanning raw bytes with strict UTF-8 parser aborts on invalid bytes before lossy conversion runs.",
+  "example": "One invalid UTF-8 byte in a large JSON body aborts scanning, truncating the JSON.",
+  "fix_example": "Convert raw bytes with lossy UTF-8 first, then scan the resulting string for JSON boundaries.",
+  "trap": "Strict UTF-8 validation is required and invalid byte sequences must be rejected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/alloy",
+    "pr_number": 4522,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mablr (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/alloy/pull/4522#discussion_r4911670816 at crates/transport-http/src/lib.rs:88.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-all-3xx-treated-as-http-redirect",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "all-3xx-treated-as-http-redirect",
+  "category": "api-contract",
+  "trigger": "HTTP redirect check matches all 3xx status codes, misclassifying 304 Not Modified as a redirect.",
+  "guard_missing": "Restrict redirect status check to actual redirect codes 301, 302, 303, 307, and 308.",
+  "root_cause": "HTTP redirect check matches all 3xx status codes, misclassifying 304 Not Modified as a redirect.",
+  "example": "A fetch wrapper checks status >= 300 && status < 400, throwing on 304 without Location.",
+  "fix_example": "Restrict the redirect check to actual redirect codes: 301, 302, 303, 307, and 308.",
+  "trap": "The caller only uses this for logging or never sends conditional requests.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goniszewski/grimoire",
+    "pr_number": 201,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/goniszewski/grimoire/pull/201#discussion_r3765032779 at daemon/src/lib/safe-fetch.ts:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

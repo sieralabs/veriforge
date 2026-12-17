@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-struct-string-conflates-absent-with-empty",
+  "bank": "production",
+  "language": "Go",
+  "class": "struct-string-conflates-absent-with-empty",
+  "category": "api-contract",
+  "trigger": "Deserializing into non-pointer string struct field erases whether empty string was present.",
+  "guard_missing": "Check raw input presence before deserialization or use a pointer/optional wrapper.",
+  "root_cause": "Deserializing into non-pointer string erases key presence, letting explicit empty strings bypass validation.",
+  "example": "Checking ai.TokenFile != \"\" passes when tokenFile: \"\" is explicitly provided.",
+  "fix_example": "Validate key presence on raw YAML/JSON or decode into *string and check field != nil.",
+  "trap": "Not a bug when empty string and omitted field behave identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/fleet",
+    "pr_number": 6205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/fleet/pull/6205#discussion_r4855986216 at internal/cmd/controller/agentmanagement/controllers/cluster/import.go:917.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ulp-absorbed-offset-causes-div-zero",
+  "bank": "production",
+  "language": "Python",
+  "class": "ulp-absorbed-offset-causes-div-zero",
+  "category": "data-integrity",
+  "trigger": "A small offset is added to a large base float whose ULP exceeds the offset.",
+  "guard_missing": "Ensure the offset magnitude is at least proportional to the base magnitude.",
+  "root_cause": "Adding a small offset to a large float rounds to base, causing zero divisor.",
+  "example": "Computing loc + scale with loc=1e10 and scale=100 in float32 rounds to loc, causing division by zero.",
+  "fix_example": "safe_value = loc + max(scale, abs(loc)) keeps the offset above the float ULP at loc.",
+  "trap": "Not a bug when the base and offset are guaranteed to have comparable magnitudes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pyro-ppl/numpyro",
+    "pr_number": 2388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by juanitorduz (Apache-2.0); verbatim comment not stored. Source: https://github.com/pyro-ppl/numpyro/pull/2388#discussion_r4597130324 at numpyro/distributions/continuous.py:6231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

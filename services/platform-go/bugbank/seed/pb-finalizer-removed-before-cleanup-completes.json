@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finalizer-removed-before-cleanup-completes",
+  "bank": "production",
+  "language": "Go",
+  "class": "finalizer-removed-before-cleanup-completes",
+  "category": "resource-lifecycle",
+  "trigger": "Controller removes a resource finalizer before executing remaining cleanup steps.",
+  "guard_missing": "Remove the finalizer only after all finalization and cleanup steps succeed.",
+  "root_cause": "Removing a finalizer before cleanup completes allows premature deletion and prevents retries if cleanup fails.",
+  "example": "Reconcile loop removes job finalizer, then fails to uncordon node, allowing premature deletion.",
+  "fix_example": "Run cleanup steps first and remove the finalizer only after all cleanup operations succeed.",
+  "trap": "Finalizer removal is the last step after all external cleanup has succeeded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openyurtio/openyurt",
+    "pr_number": 2645,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openyurtio/openyurt/pull/2645#discussion_r3756368090 at pkg/yurtmanager/controller/yurtnodeconversion/yurt_node_conversion_controller.go:376.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-closure-captures-mutable-caller-container",
+  "bank": "production",
+  "language": "Python",
+  "class": "cached-closure-captures-mutable-caller-container",
+  "category": "data-integrity",
+  "trigger": "Cache key snapshots leaf object ids while cached closure captures mutable caller containers.",
+  "guard_missing": "Build immutable copy or pass arguments at call time instead of closing over them.",
+  "root_cause": "Cache key snapshots leaf object ids while cached closure captures mutable caller containers that can rebind.",
+  "example": "Caching partial function over caller containers keyed by leaf ids serves stale data after mutation.",
+  "fix_example": "Rebuild immutable copy from keyed leaves instead of closing over caller containers.",
+  "trap": "Cached closure receives fresh arguments on every invocation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pyro-ppl/numpyro",
+    "pr_number": 2436,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by juanitorduz (Apache-2.0); verbatim comment not stored. Source: https://github.com/pyro-ppl/numpyro/pull/2436#discussion_r4597165492 at numpyro/infer/mcmc.py:482.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

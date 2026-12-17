@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clamp-with-inverted-bounds-causes-divzero",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "clamp-with-inverted-bounds-causes-divzero",
+  "category": "error-handling",
+  "trigger": "Clamping a count with upper bound 1 below lower bound 2 yields 1, causing 0/0.",
+  "guard_missing": "Guard against count < 2 before dividing by (count - 1).",
+  "root_cause": "Clamping with upper bound 1 below lower bound 2 returns 1, causing 0/0 NaN and TypeError.",
+  "example": "When defined.length is 1, clamp(x, 2, 1) returns 1 and (length - 1) / (count - 1) produces NaN.",
+  "fix_example": "Guard against count < 2 before dividing by (count - 1) and return early.",
+  "trap": "An earlier check guarantees the upper bound is at least 2 before clamping.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "f5/unovis",
+    "pr_number": 931,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lee00678 (Apache-2.0); verbatim comment not stored. Source: https://github.com/f5/unovis/pull/931#discussion_r4299578804 at packages/ts/src/components/line/marker.ts:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

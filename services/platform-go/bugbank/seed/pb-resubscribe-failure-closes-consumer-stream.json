@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resubscribe-failure-closes-consumer-stream",
+  "bank": "production",
+  "language": "Rust",
+  "class": "resubscribe-failure-closes-consumer-stream",
+  "category": "concurrency",
+  "trigger": "Transient resubscribe failure after reconnect closes the subscription stream.",
+  "guard_missing": "Service does not separate transient resubscribe errors from permanent termination.",
+  "root_cause": "Closing subscription on transient resubscribe failure makes EOF-watching consumers exit permanently.",
+  "example": "Failed resubscribe closes stream, causing long-lived consumers to exit permanently.",
+  "fix_example": "Separate transient resubscribe errors from permanent termination and retry or keep stream open.",
+  "trap": "Consumers explicitly reconnect by watching stream termination and opening a new subscription.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/alloy",
+    "pr_number": 4674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/alloy/pull/4674#discussion_r4945033472 at crates/pubsub/src/service.rs:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

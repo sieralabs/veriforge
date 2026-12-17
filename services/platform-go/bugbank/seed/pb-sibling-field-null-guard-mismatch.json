@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sibling-field-null-guard-mismatch",
+  "bank": "production",
+  "language": "Python",
+  "class": "sibling-field-null-guard-mismatch",
+  "category": "api-contract",
+  "trigger": "Serializing a field checks whether a different sibling field is null instead of itself.",
+  "guard_missing": "Null check on the field being serialized before calling the serializer.",
+  "root_cause": "Serializing a field checks whether a different sibling field is None instead of checking itself.",
+  "example": "Checking if self.a is None before json.dumps(self.b) drops b or serializes None as null.",
+  "fix_example": "Guard serialization with a null check on the same field being serialized: None if self.b is None else serialize(self.b).",
+  "trap": "Both sibling fields are guaranteed by invariant to be null together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/restler-fuzzer",
+    "pr_number": 876,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wilbaker (MIT); verbatim comment not stored. Source: https://github.com/microsoft/restler-fuzzer/pull/876#discussion_r1531257788 at restler/utils/logging/ndjson_serializer.py:130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

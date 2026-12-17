@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-object-hasown-coerces-nonstring-lookup-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "object-hasown-coerces-nonstring-lookup-key",
+  "category": "api-contract",
+  "trigger": "Passing an unvalidated value to Object.hasOwn coerces arrays or objects into matching string keys.",
+  "guard_missing": "Check typeof key === \"string\" before calling Object.hasOwn on untrusted or deserialized input.",
+  "root_cause": "Passing an unvalidated value to Object.hasOwn coerces arrays or objects into matching string keys.",
+  "example": "Passing a one-element array like [\"good\"] to Object.hasOwn coerces it to \"good\" and matches.",
+  "fix_example": "return typeof key === \"string\" && Object.hasOwn(map, key)",
+  "trap": "Not a bug when callers are strictly typed and cannot pass non-string values at runtime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/chat",
+    "pr_number": 1237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bensabic (MIT); verbatim comment not stored. Source: https://github.com/vercel/chat/pull/1237#discussion_r4902731388 at packages/adapter-teams/src/cards-primitives/text-color.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

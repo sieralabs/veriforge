@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-request-body-read",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-request-body-read",
+  "category": "security",
+  "trigger": "An HTTP handler decodes a request body without a size limit.",
+  "guard_missing": "Wrap the request body with http.MaxBytesReader or io.LimitReader before decoding.",
+  "root_cause": "HTTP handler decodes the request body without a size limit, allowing a client to exhaust server memory.",
+  "example": "Handler passes r.Body directly to json.NewDecoder, allowing a malicious client to exhaust server memory.",
+  "fix_example": "Wrap r.Body with http.MaxBytesReader(w, r.Body, limit) or io.LimitReader before decoding.",
+  "trap": "Not a bug when upstream middleware already enforces a strict body size limit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openilink/openilink-hub",
+    "pr_number": 227,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Bowl42 (MIT); verbatim comment not stored. Source: https://github.com/openilink/openilink-hub/pull/227#discussion_r3081082203 at internal/api/mcp_import.go:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

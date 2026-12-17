@@ -23,7 +23,7 @@ export type PricingTier = Readonly<{
 
 export const PRICING_HERO_GUARANTEES: readonly string[] = [
   'Verified code citations',
-  '2,664 curated Bug Bank patterns',
+  '2,906 curated Bug Bank patterns',
   'Isolated per-user dashboard',
   'Cancel anytime via Dodo Portal',
 ] as const
@@ -79,7 +79,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       `Automatic GitHub App reviews on private repos (${PRICING_FACTS.githubAppReviewsPerHour} reviews / hr / installation)`,
       'Managed LLM inference with priority review queue (4 workers, depth 32)',
       `E2B Cloud Sandbox execution for Coding Agent turns (${PRICING_FACTS.sandboxTimeoutSeconds}s isolated runs)`,
-      'Team Self-Learning Bug Bank (2,664 curated patterns) + custom defect adjudications',
+      'Team Self-Learning Bug Bank (2,906 curated patterns) + custom defect adjudications',
       'Private repo protection: omits public review links & skips public comparators',
       'Live usage meters, spend alerts & Personal API Keys (/settings/billing)',
     ],
@@ -100,7 +100,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       'Dedicated VPS/cluster deployment or self-hosted Docker stack (Go + Rust + Python + E2B) with your own model keys and custom limits.',
     bullets: [
       'Dedicated deployment or full self-hosted stack from GitHub (Docker Compose ready)',
-      'Bring Your Own Model Keys (BYOK) & private isolated Self-Learning Bug Bank (2,664 curated patterns)',
+      'Bring Your Own Model Keys (BYOK) & private isolated Self-Learning Bug Bank (2,906 curated patterns)',
       'Configurable rate limits, IP allowlists, and enforced tenant bearer auth',
       'Rust Security Gateway policies + full operator /v1/missed-findings access',
       'Live Triage, Automations, Slack Bot & Analytics included',

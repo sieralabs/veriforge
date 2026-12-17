@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-policy-check-before-config-merge",
+  "bank": "production",
+  "language": "Go",
+  "class": "policy-check-before-config-merge",
+  "category": "security",
+  "trigger": "Policy evaluation reads active configuration before newly activated items are merged",
+  "guard_missing": "Build policy request from pending configuration or pass prebuilt metadata",
+  "root_cause": "Policy check reads active config before merging new items, omitting metadata so policy rules fail to match.",
+  "example": "Activating profile checks policy using old config, omitting new server metadata so rules miss",
+  "fix_example": "Build the policy request from the pending configuration or pass prebuilt item metadata into the policy check.",
+  "trap": "Policy engine only inspects item names and requires no pending metadata.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/mcp-gateway",
+    "pr_number": 665,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by copilot-pull-request-reviewer (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/mcp-gateway/pull/665#discussion_r3462838849 at pkg/gateway/activateprofile.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

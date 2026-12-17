@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-slot-overwrites-pipelined-request-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "single-slot-overwrites-pipelined-request-state",
+  "category": "concurrency",
+  "trigger": "Single scalar field tracks in-flight pipelined protocol requests across async responses",
+  "guard_missing": "Maintain a FIFO queue of pending requests matched in response order",
+  "root_cause": "Single scalar field overwrites prior in-flight pipelined request state before earlier asynchronous responses arrive.",
+  "example": "Pipelining two Describe messages overwrites lastDescribeStmt before the first response arrives",
+  "fix_example": "pending.PushBack(reqName) on send; reqName := pending.PopFront() on response to match FIFO order.",
+  "trap": "Protocol or client strictly serializes one request at a time",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "proto-tap/sql-tap",
+    "pr_number": 25,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/proto-tap/sql-tap/pull/25#discussion_r2898587986 at proxy/postgres/conn.go:343.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

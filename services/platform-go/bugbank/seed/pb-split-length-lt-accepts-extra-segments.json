@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-length-lt-accepts-extra-segments",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "split-length-lt-accepts-extra-segments",
+  "category": "api-contract",
+  "trigger": "Delimited pair validation checks split.length < 2 instead of strict equality.",
+  "guard_missing": "Require split.length === 2 to reject inputs with extra trailing segments.",
+  "root_cause": "Checking split.length < 2 accepts inputs with extra dot-separated segments and silently ignores trailing parts.",
+  "example": "Splitting \"1.2.3\" on \".\" passes length < 2 and silently ignores the third segment.",
+  "fix_example": "Require split.length === 2 before parsing the split segments.",
+  "trap": "Not a bug when trailing delimited segments are intentionally optional or ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "homebridge/hap-nodejs",
+    "pr_number": 1113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/homebridge/hap-nodejs/pull/1113#discussion_r3143900985 at src/lib/HAPServer.ts:923.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

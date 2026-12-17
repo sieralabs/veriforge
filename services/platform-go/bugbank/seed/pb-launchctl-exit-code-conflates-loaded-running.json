@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-launchctl-exit-code-conflates-loaded-running",
+  "bank": "production",
+  "language": "Go",
+  "class": "launchctl-exit-code-conflates-loaded-running",
+  "category": "api-contract",
+  "trigger": "Service status check treats zero exit code from launchctl print as running",
+  "guard_missing": "Inspecting command output for actual running state instead of only exit status",
+  "root_cause": "launchctl print exits zero for any loaded job, so checking only exit status misreports crashed jobs as running.",
+  "example": "A crashed or throttled KeepAlive job remains loaded and is falsely reported as running",
+  "fix_example": "Parse launchctl print output to verify the job state is actually running rather than relying on exit code.",
+  "trap": "Not a bug when checking only whether the service is loaded rather than running",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/once",
+    "pr_number": 80,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/once/pull/80#discussion_r3705908704 at internal/service/launchd.go:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

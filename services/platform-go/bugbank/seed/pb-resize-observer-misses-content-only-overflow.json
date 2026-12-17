@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resize-observer-misses-content-only-overflow",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "resize-observer-misses-content-only-overflow",
+  "category": "ui-state",
+  "trigger": "Displayed text changes inside a fixed-width container without changing outer dimensions.",
+  "guard_missing": "Remeasure overflow or truncation state when the rendered content prop changes.",
+  "root_cause": "ResizeObserver never fires on content-only changes in fixed-width boxes, leaving truncation stale.",
+  "example": "Updating a label in a 100%-width box leaves truncation stale because ResizeObserver never fires.",
+  "fix_example": "Remeasure overflow or truncation state in an effect when the rendered content prop changes.",
+  "trap": "Container size always changes with content, or truncation uses pure CSS.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudscape-design/components",
+    "pr_number": 5416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudscape-design/components/pull/5416#discussion_r4885821991 at src/file-token-group/file-token.tsx:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

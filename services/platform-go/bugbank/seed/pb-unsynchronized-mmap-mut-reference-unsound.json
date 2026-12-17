@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-mmap-mut-reference-unsound",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsynchronized-mmap-mut-reference-unsound",
+  "category": "concurrency",
+  "trigger": "Safe open API creates mutable reference into memory-mapped file without locking.",
+  "guard_missing": "File lock or atomic temporary-file publication before creating references into the mapping.",
+  "root_cause": "Safe open API creates mutable reference into memory-mapped file without synchronization, allowing concurrent-opener races.",
+  "example": "Two processes open and mmap same file concurrently while one writes the header.",
+  "fix_example": "Acquire file lock or publish via atomic temporary file before creating mapping references.",
+  "trap": "Exclusive access is guaranteed by external lock or single-writer invariant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflyoss/nydus",
+    "pr_number": 2131,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflyoss/nydus/pull/2131#discussion_r4237080153 at storage/src/cache/state/persist_map.rs:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

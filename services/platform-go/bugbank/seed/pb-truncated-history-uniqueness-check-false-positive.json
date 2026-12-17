@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truncated-history-uniqueness-check-false-positive",
+  "bank": "production",
+  "language": "Go",
+  "class": "truncated-history-uniqueness-check-false-positive",
+  "category": "data-integrity",
+  "trigger": "Uniqueness lookup checks only a truncated in-memory history slice and returns early.",
+  "guard_missing": "Verify uniqueness against full persisted history when in-memory window is truncated.",
+  "root_cause": "Uniqueness lookup checks only truncated in-memory history and returns early without checking persisted history.",
+  "example": "Looking up reused call ID in recent events returns wrong event when older duplicates are truncated.",
+  "fix_example": "if !isFullHistory || !isUniqueInStore(id) { return err }",
+  "trap": "Not a bug when in-memory slice holds the complete history.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-agent-go",
+    "pr_number": 2875,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by liuzengh (Apache-2.0); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-go/pull/2875#discussion_r4940234099 at internal/session/tool/recall/load.go:240.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

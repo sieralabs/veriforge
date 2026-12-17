@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inverted-equality-in-size-assertion",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inverted-equality-in-size-assertion",
+  "category": "api-contract",
+  "trigger": "Using equality instead of inequality in a compile-time or runtime size assertion guard",
+  "guard_missing": "Negate the comparison so the panic fires when sizes differ rather than match",
+  "root_cause": "Size assertion uses == instead of !=, panicking when types have matching sizes instead of differing sizes.",
+  "example": "AssertSameSize panics when size_of::<Self>() == size_of::<T>() instead of when they differ.",
+  "fix_example": "Change the assertion condition from size_of::<Self>() == size_of::<T>() to !=.",
+  "trap": "When the assertion intentionally forbids equal sizes, such as a strict-subset check",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lokathor/bytemuck",
+    "pr_number": 184,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zachs18 (Apache-2.0); verbatim comment not stored. Source: https://github.com/Lokathor/bytemuck/pull/184#discussion_r1152745131 at src/static_assert.rs:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

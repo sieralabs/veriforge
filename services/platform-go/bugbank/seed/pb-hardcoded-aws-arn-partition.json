@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-aws-arn-partition",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-aws-arn-partition",
+  "category": "api-contract",
+  "trigger": "IAM policy or resource builder hardcodes 'arn:aws:' when formatting an ARN.",
+  "guard_missing": "No partition-aware ARN formatter or Stack.partition token is used.",
+  "root_cause": "Hardcoding 'aws' partition prefix produces mismatched ARNs in aws-us-gov or aws-cn.",
+  "example": "Building 'arn:aws:cognito-idp:...' fails to match in aws-us-gov or aws-cn, causing AccessDenied.",
+  "fix_example": "Format ARNs using a partition-aware helper or token instead of hardcoded 'arn:aws:'.",
+  "trap": "Deployment explicitly targets only standard commercial AWS regions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-cli",
+    "pr_number": 14909,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sharonyajain (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-cli/pull/14909#discussion_r3853746602 at packages/amplify-cli/src/commands/gen2-migration/generate/amplify/rest-api/rest-api.renderer.ts:615.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

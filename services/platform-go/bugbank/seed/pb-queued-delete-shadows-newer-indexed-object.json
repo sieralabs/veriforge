@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-queued-delete-shadows-newer-indexed-object",
+  "bank": "production",
+  "language": "Go",
+  "class": "queued-delete-shadows-newer-indexed-object",
+  "category": "data-integrity",
+  "trigger": "Queued delete is checked only against queued inserts, ignoring indexed timestamp.",
+  "guard_missing": "Require delete timestamp to be newer than both queued inserts and indexed entry.",
+  "root_cause": "Queued delete is checked only against queued inserts without comparing against indexed object timestamp.",
+  "example": "Older queued delete hides newer indexed object on read even though compaction keeps it.",
+  "fix_example": "if deleteTs > insertTs && deleteTs > indexedTs { return ErrNotFound }",
+  "trap": "Not a bug when deletes always carry timestamps newer than any indexed object.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vdaas/vald",
+    "pr_number": 3642,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kpango (Apache-2.0); verbatim comment not stored. Source: https://github.com/vdaas/vald/pull/3642#discussion_r4776245776 at pkg/agent/internal/memstore/data_manager.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-then-cleanup-leaks-on-reject",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-then-cleanup-leaks-on-reject",
+  "category": "resource-lifecycle",
+  "trigger": "Tracked resource is removed only in `Promise.then` fulfillment callback.",
+  "guard_missing": "Use `Promise.finally` or rejection handler so cancelled or failed promises clean up.",
+  "root_cause": "Tracked item is removed only in `Promise.then` fulfillment, so rejected or cancelled promises leak entries.",
+  "example": "Adding animation to `Set` and deleting in `finished.then()` leaks it when cancelled.",
+  "fix_example": "Attach cleanup in `Promise.finally` or both resolve and reject handlers so settled promises delete entries.",
+  "trap": "Promise never rejects or rejection cleanup happens elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arcsin1/oh-my-ppt",
+    "pr_number": 70,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arcsin1/oh-my-ppt/pull/70#discussion_r3265127622 at resources/ppt-runtime.js:457.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

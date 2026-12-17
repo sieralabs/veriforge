@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-switch-default-rejects-unset-empty-option",
+  "bank": "production",
+  "language": "Go",
+  "class": "switch-default-rejects-unset-empty-option",
+  "category": "api-contract",
+  "trigger": "Switch on an optional string flag adds a default error branch",
+  "guard_missing": "Explicit empty-string case to allow the unset optional value",
+  "root_cause": "Adding a default error branch to a switch on an optional flag rejects unset empty values.",
+  "example": "Switching on profileType with default: return error rejects normal runs when --profile is omitted",
+  "fix_example": "Add an explicit case \"\": branch to allow the unset optional value before default.",
+  "trap": "Flag is required and empty string is genuinely invalid input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/aztfexport",
+    "pr_number": 696,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/Azure/aztfexport/pull/696#discussion_r4939163776 at main.go:764.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

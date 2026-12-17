@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-second-param-breaks-array-map",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-second-param-breaks-array-map",
+  "category": "api-contract",
+  "trigger": "Replacing single-argument signature with optional second parameter breaks TypeScript array.map callbacks.",
+  "guard_missing": "Retain single-argument overload alongside two-argument overload for callback compatibility.",
+  "root_cause": "Adding an optional second parameter causes array.map index arguments to fail TypeScript typechecking.",
+  "example": "Passing function with optional options parameter to array.map fails typechecking on index.",
+  "fix_example": "(items: Item[]): Result; (items: Item[], opts?: Options): Result;",
+  "trap": "Not a bug when function is never passed directly as higher-order callback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/chat",
+    "pr_number": 1126,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bensabic (MIT); verbatim comment not stored. Source: https://github.com/vercel/chat/pull/1126#discussion_r4961463699 at packages/chat/src/jsx-runtime.ts:408.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

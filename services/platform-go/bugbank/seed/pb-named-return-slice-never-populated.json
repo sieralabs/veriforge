@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-named-return-slice-never-populated",
+  "bank": "production",
+  "language": "Go",
+  "class": "named-return-slice-never-populated",
+  "category": "api-contract",
+  "trigger": "A helper appends elements to a local slice or named return without updating the returned variable",
+  "guard_missing": "Appending to and assigning back to the actual returned slice variable",
+  "root_cause": "Function declares named return ret but appends to a local slice, leaving the returned slice empty.",
+  "example": "Filter declares named return ret and local returnArray, then assigns append(ret, s) to returnArray",
+  "fix_example": "Append directly to the named return slice or remove the named return and return the local slice.",
+  "trap": "The function returns the local slice explicitly rather than using a named return",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BetterDiscord/Installer",
+    "pr_number": 381,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/BetterDiscord/Installer/pull/381#discussion_r2819995937 at utils/paths.go:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

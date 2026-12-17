@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-regular-file-blocks-read",
+  "bank": "production",
+  "language": "Go",
+  "class": "non-regular-file-blocks-read",
+  "category": "security",
+  "trigger": "Reading a file in a mutable directory with os.ReadFile without checking for a regular file.",
+  "guard_missing": "Stat the file and verify Mode().IsRegular() before opening or reading its contents.",
+  "root_cause": "Reading a file in a mutable directory without checking IsRegular() blocks indefinitely if replaced with a FIFO.",
+  "example": "A container replaces a cached file with a FIFO, causing os.ReadFile to block indefinitely.",
+  "fix_example": "Stat the file and verify Mode().IsRegular() before opening or reading its contents.",
+  "trap": "The directory is trusted and cannot contain FIFOs, sockets, or device nodes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kimdre/doco-cd",
+    "pr_number": 1933,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kimdre (Apache-2.0); verbatim comment not stored. Source: https://github.com/kimdre/doco-cd/pull/1933#discussion_r4205897577 at internal/source/store/decrypt.go:203.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

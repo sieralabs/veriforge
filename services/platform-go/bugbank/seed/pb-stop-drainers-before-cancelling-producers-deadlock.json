@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stop-drainers-before-cancelling-producers-deadlock",
+  "bank": "production",
+  "language": "Go",
+  "class": "stop-drainers-before-cancelling-producers-deadlock",
+  "category": "concurrency",
+  "trigger": "Deferring done-channel closure stops consumer drainers before upstream producers are cancelled.",
+  "guard_missing": "Cancelling upstream producers while drainers still run before closing done.",
+  "root_cause": "Deferring done closure stops consumer drainers before cancelling producers, deadlocking shutdown on a full channel.",
+  "example": "Producer fills channel under mutex while shutdown blocks in cancel waiting for that mutex.",
+  "fix_example": "Cancel upstream producers while drainers are still running, then close the done channel.",
+  "trap": "Producers use non-blocking sends or select on the same done channel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "envoyproxy/go-control-plane",
+    "pr_number": 1613,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/envoyproxy/go-control-plane/pull/1613#discussion_r4964463480 at pkg/server/sotw/v3/ads.go:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

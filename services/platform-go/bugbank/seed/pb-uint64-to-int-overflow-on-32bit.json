@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uint64-to-int-overflow-on-32bit",
+  "bank": "production",
+  "language": "Go",
+  "class": "uint64-to-int-overflow-on-32bit",
+  "category": "data-integrity",
+  "trigger": "Casting a uint64 limit to int before comparing against a slice length on 32-bit platforms.",
+  "guard_missing": "Cast the non-negative slice length to uint64 instead of narrowing the uint64 limit.",
+  "root_cause": "Narrowing a uint64 limit to int overflows to negative on 32-bit platforms when the limit exceeds MaxInt32.",
+  "example": "Comparing len(buf) > int(maxLen) wraps maxLen negative on 32-bit systems when maxLen exceeds MaxInt32.",
+  "fix_example": "if uint64(len(buf)) > maxLen { return err }",
+  "trap": "Not a bug when the limit is statically bounded below MaxInt32 or targets 64-bit only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tinylib/msgp",
+    "pr_number": 394,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tinylib/msgp/pull/394#discussion_r2163926673 at msgp/read.go:466.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uninitialized-variable-returned-instead-of-computed",
+  "bank": "production",
+  "language": "Go",
+  "class": "uninitialized-variable-returned-instead-of-computed",
+  "category": "api-contract",
+  "trigger": "Function declares a zero-value result variable and returns it instead of the computed local.",
+  "guard_missing": "Assign the computed value to the returned variable or return the computed variable directly.",
+  "root_cause": "Function declares an uninitialized result variable and returns it instead of the computed local path.",
+  "example": "Loop finds a matching file path in filePath, but returns an unassigned cfgFile string.",
+  "fix_example": "Return the computed local variable directly or assign it before returning.",
+  "trap": "Zero value is intentionally returned as a sentinel for a missing result.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helm/chart-testing",
+    "pr_number": 291,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by scottrigby (Apache-2.0); verbatim comment not stored. Source: https://github.com/helm/chart-testing/pull/291#discussion_r515739884 at pkg/config/config.go:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

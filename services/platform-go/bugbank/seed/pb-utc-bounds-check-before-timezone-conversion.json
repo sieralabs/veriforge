@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-utc-bounds-check-before-timezone-conversion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "utc-bounds-check-before-timezone-conversion",
+  "category": "api-contract",
+  "trigger": "A date bounds check inspects UTC year before converting timestamp to the target timezone.",
+  "guard_missing": "Convert the timestamp to target timezone before validating calendar year bounds.",
+  "root_cause": "Bounds check inspects UTC year before timezone conversion, rejecting valid dates shifted into supported years.",
+  "example": "getUTCFullYear() >= 1 rejects 0000-12-31T22:30Z even when +90m offset places it in year 1.",
+  "fix_example": "Construct the timezone-converted date first, then validate its local calendar year against bounds.",
+  "trap": "Not a bug when the API contract defines bounds in UTC rather than local.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Hexagon/croner",
+    "pr_number": 460,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Hexagon/croner/pull/460#discussion_r4569657701 at src/croner.ts:827.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

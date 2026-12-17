@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-settimeout-loop-omits-reschedule-call",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "settimeout-loop-omits-reschedule-call",
+  "category": "concurrency",
+  "trigger": "Periodic timer callback clears its timeout handle but never schedules next timeout.",
+  "guard_missing": "Call timer-scheduling helper at end of refresh callback.",
+  "root_cause": "Periodic timer callback clears timeout handle without calling scheduling helper, so updates fire once.",
+  "example": "Clearing `this._updateTimeout` in `_updateRefresh` without calling `_updateTimer` makes updates fire once.",
+  "fix_example": "Call timer-scheduling helper at end of refresh callback after clearing timeout handle.",
+  "trap": "Timer is intentionally a one-shot delay rather than recurring periodic refresh.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "custom-cards/button-card",
+    "pr_number": 981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/custom-cards/button-card/pull/981#discussion_r2312296451 at src/button-card.ts:1426.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-writable-wake-used-as-progress-signal",
+  "bank": "production",
+  "language": "Rust",
+  "class": "writable-wake-used-as-progress-signal",
+  "category": "concurrency",
+  "trigger": "Using socket writable wakeups as a write progress timeout signal with a slow-reading peer",
+  "guard_missing": "Tracking actual bytes written or using OS-level socket write timeouts",
+  "root_cause": "Resetting a write timeout only on socket writable wakeups falsely times out slow-reading peers.",
+  "example": "An async writer resets its idle deadline only on writable wakeups, timing out a slow peer.",
+  "fix_example": "if bytesWritten > 0 { deadline = now + timeout }",
+  "trap": "Not a bug when writable events are paired with actual byte-count progress tracking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/alloy",
+    "pr_number": 4510,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mablr (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/alloy/pull/4510#discussion_r4911838859 at crates/transport-ws/src/native.rs:348.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

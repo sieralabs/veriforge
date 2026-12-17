@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unary-expression-allowlist-includes-distinct",
+  "bank": "production",
+  "language": "Python",
+  "class": "unary-expression-allowlist-includes-distinct",
+  "category": "data-integrity",
+  "trigger": "Query fusion treats all UnaryExpression nodes as row-by-row, including distinct().",
+  "guard_missing": "Exclude distinct operators from row-by-row allowlist to force a query boundary.",
+  "root_cause": "Treating all UnaryExpression nodes as row-by-row lets fusion overwrite distinct() and restore duplicates.",
+  "example": "Fusing a mutate after .distinct() drops DISTINCT and returns duplicate rows.",
+  "fix_example": "Exclude distinct operators from the row-by-row allowlist so they force a SELECT boundary.",
+  "trap": "DISTINCT is handled at the SELECT clause level rather than as UnaryExpression.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datachain-ai/datachain",
+    "pr_number": 2372,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shcheklein (Apache-2.0); verbatim comment not stored. Source: https://github.com/datachain-ai/datachain/pull/2372#discussion_r4965349878 at src/datachain/query/select_scope.py:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

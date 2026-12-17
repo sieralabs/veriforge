@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-interval-disables-flush-without-inline",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-interval-disables-flush-without-inline",
+  "category": "data-integrity",
+  "trigger": "Setting flush interval to zero skips background task without flushing inline.",
+  "guard_missing": "Flush buffered counters synchronously on increment when interval is zero.",
+  "root_cause": "Skipping the background flush task when interval is zero without flushing inline prevents counters from persisting.",
+  "example": "Configuring flush_interval=0 to flush every download disables the background flusher, losing all updates.",
+  "fix_example": "Flush counters synchronously on each increment when the configured flush interval is zero.",
+  "trap": "Not a bug when zero is documented to disable persistence.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kellnr/kellnr",
+    "pr_number": 1093,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by secana (Apache-2.0); verbatim comment not stored. Source: https://github.com/kellnr/kellnr/pull/1093#discussion_r2837601435 at crates/kellnr/src/main.rs:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

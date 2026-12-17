@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-implicit-string-concatenation-missing-comma",
+  "bank": "production",
+  "language": "Python",
+  "class": "implicit-string-concatenation-missing-comma",
+  "category": "api-contract",
+  "trigger": "A list or tuple literal omits a comma between adjacent string literals",
+  "guard_missing": "No comma separator or lint check prevents implicit adjacent string literal concatenation",
+  "root_cause": "Omitting a comma between adjacent string literals in a Python list implicitly concatenates them.",
+  "example": "In Python, `[\"a\", \"b\" \"c\"]` becomes `[\"a\", \"bc\"]`, breaking validation for \"b\" and \"c\".",
+  "fix_example": "Insert the missing comma between adjacent string literals in the list or tuple definition.",
+  "trap": "Not a bug when adjacent string literals are intentionally split across lines for formatting",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "autodistill/autodistill",
+    "pr_number": 197,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/autodistill/autodistill/pull/197#discussion_r3215685741 at autodistill/cli.py:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

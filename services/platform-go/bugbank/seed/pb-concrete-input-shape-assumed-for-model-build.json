@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concrete-input-shape-assumed-for-model-build",
+  "bank": "production",
+  "language": "Python",
+  "class": "concrete-input-shape-assumed-for-model-build",
+  "category": "api-contract",
+  "trigger": "Deserializing a model with None dimensions, nested shapes, or dict-based build config.",
+  "guard_missing": "Using build_from_config helper instead of assuming a flat concrete input_shape tuple.",
+  "root_cause": "Assuming a flat concrete input_shape tuple fails on None dimensions, nested shapes, or shapes_dict.",
+  "example": "model(ones(tuple(build_config[\"input_shape\"]))) fails on None, nested tuples, or shapes_dict.",
+  "fix_example": "Pass saved config to model.build_from_config(build_config) instead of allocating jnp.ones(input_shape).",
+  "trap": "Not a bug when config guarantees a flat, static integer input_shape.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "intel/neural-compressor",
+    "pr_number": 2691,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/intel/neural-compressor/pull/2691#discussion_r4827892001 at neural_compressor/jax/quantization/saving.py:282.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

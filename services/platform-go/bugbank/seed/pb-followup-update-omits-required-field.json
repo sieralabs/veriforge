@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-followup-update-omits-required-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "followup-update-omits-required-field",
+  "category": "ui-state",
+  "trigger": "Follow-up state update omits required field passed to callbacks by update helper.",
+  "guard_missing": "Pass required field in follow-up call or preserve it inside helper.",
+  "root_cause": "Deferred follow-up state update omits required field that update helper passes to callbacks.",
+  "example": "Deferred animation frame calls selectItem with loop false, omitting selectedItem needed by onChange.",
+  "fix_example": "Include required field in follow-up update payload or preserve it in helper.",
+  "trap": "Update helper merges partial payloads with existing state before invoking callbacks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "leandrowd/react-responsive-carousel",
+    "pr_number": 267,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by driskell (MIT); verbatim comment not stored. Source: https://github.com/leandrowd/react-responsive-carousel/pull/267#discussion_r220834970 at src/components/Carousel.js:493.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

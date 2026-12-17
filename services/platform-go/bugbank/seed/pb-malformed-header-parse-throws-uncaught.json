@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-malformed-header-parse-throws-uncaught",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "malformed-header-parse-throws-uncaught",
+  "category": "error-handling",
+  "trigger": "Parsing an untrusted HTTP header and throwing on malformed values instead of returning null",
+  "guard_missing": "Returning null or undefined when the header value fails validation",
+  "root_cause": "Throwing a TypeError on a malformed Host header port crashes the request handler instead of returning null.",
+  "example": "A request with a non-numeric port in the Host header throws TypeError and crashes the handler.",
+  "fix_example": "Return undefined or null when Number.isNaN(port) instead of throwing an uncaught error.",
+  "trap": "Not a bug when the caller expects a throwing parser and catches validation errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tinyhttp/tinyhttp",
+    "pr_number": 439,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aarontravass (MIT); verbatim comment not stored. Source: https://github.com/tinyhttp/tinyhttp/pull/439#discussion_r1702876777 at packages/app/src/request.ts:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

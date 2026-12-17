@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serde-ignored-any-bypasses-recursion-limit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serde-ignored-any-bypasses-recursion-limit",
+  "category": "api-contract",
+  "trigger": "Custom Serde Visitor skips unknown fields using `IgnoredAny` on deeply nested input.",
+  "guard_missing": "Preserve `serde_json` recursion depth checks when skipping unknown fields.",
+  "root_cause": "Custom Serde Visitor uses `IgnoredAny` for unknown fields, bypassing `serde_json` recursion depth checks.",
+  "example": "Custom deserializer uses `IgnoredAny` for unknown keys, accepting 32768-deep arrays without recursion limits.",
+  "fix_example": "Deserialize unknown fields with depth-preserving `Value` or bounded visitor instead of `IgnoredAny`.",
+  "trap": "Depth-bounded `Value` deserialization is not required for untrusted input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/alloy",
+    "pr_number": 4651,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 0xKarl98 (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/alloy/pull/4651#discussion_r4865848069 at crates/rpc-types-eth/src/pubsub.rs:324.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

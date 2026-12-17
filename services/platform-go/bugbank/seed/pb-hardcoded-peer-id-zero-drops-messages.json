@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-peer-id-zero-drops-messages",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hardcoded-peer-id-zero-drops-messages",
+  "category": "api-contract",
+  "trigger": "Sending to a hardcoded peer ID 0 when peers receive dynamic IDs at connect time.",
+  "guard_missing": "Pass and use the connected peer assigned ID instead of assuming slot 0.",
+  "root_cause": "Hardcoding peer ID 0 drops outgoing messages when ENet assigns a non-zero peer ID at connect time.",
+  "example": "host.peer_mut(PeerId(0)) silently drops packets after reconnect assigns PeerId(1).",
+  "fix_example": "Pass the connected peer's assigned ID into the send helper instead of hardcoding peer ID 0.",
+  "trap": "Protocol guarantees a single fixed peer at slot 0 for the entire process.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hgaiser/moonshine",
+    "pr_number": 114,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/hgaiser/moonshine/pull/114#discussion_r3409889034 at moonshine-core/src/session/stream/control/mod.rs:409.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

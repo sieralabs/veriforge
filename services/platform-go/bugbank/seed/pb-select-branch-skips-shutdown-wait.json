@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-branch-skips-shutdown-wait",
+  "bank": "production",
+  "language": "Go",
+  "class": "select-branch-skips-shutdown-wait",
+  "category": "concurrency",
+  "trigger": "A select statement handles shutdown wait only in ctx.Done() while sibling channel also closes",
+  "guard_missing": "Move the shutdown wait into a defer or shared post-select cleanup path",
+  "root_cause": "Select waits for responder shutdown only in ctx.Done(), skipping wait if sibling channel closes first.",
+  "example": "When cancellation closes ctx.Done() and event channel, taking !ok skips waiting for responders.",
+  "fix_example": "Move the bounded shutdown wait into a defer or post-select cleanup path on all exits.",
+  "trap": "When the sibling channel closure cannot occur during cancellation or requires no cleanup",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/Personal-AI-Router",
+    "pr_number": 235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nvrithik (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA/Personal-AI-Router/pull/235#discussion_r4709998437 at services/nvpair-node-scanner/daemon.go:446.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

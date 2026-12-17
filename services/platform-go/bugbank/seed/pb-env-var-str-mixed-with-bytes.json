@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-var-str-mixed-with-bytes",
+  "bank": "production",
+  "language": "Python",
+  "class": "env-var-str-mixed-with-bytes",
+  "category": "api-contract",
+  "trigger": "Environment variable string used as fallback for byte-typed cryptographic key without encoding.",
+  "guard_missing": "Encode the environment variable string to bytes before using it as a key.",
+  "root_cause": "Using an unencoded environment variable string as fallback for a bytes key raises TypeError in HMAC.",
+  "example": "LOG_KEY = os.environ.get('KEY') or secrets.token_bytes(32); hmac.new(LOG_KEY, msg)",
+  "fix_example": "Encode the environment variable string to bytes before using it as a cryptographic key.",
+  "trap": "Not a bug if downstream consumers accept both str and bytes keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oauthlib/oauthlib",
+    "pr_number": 985,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by md-info (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/oauthlib/oauthlib/pull/985#discussion_r4179471606 at oauthlib/common.py:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

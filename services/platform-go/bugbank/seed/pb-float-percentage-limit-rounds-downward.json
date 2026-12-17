@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float-percentage-limit-rounds-downward",
+  "bank": "production",
+  "language": "Go",
+  "class": "float-percentage-limit-rounds-downward",
+  "category": "api-contract",
+  "trigger": "Integer baseline is multiplied by float percentage factor to compute threshold",
+  "guard_missing": "Compare percentage increase directly or use exact integer/rational arithmetic",
+  "root_cause": "Multiplying an integer baseline by a float percentage factor rounds the threshold downward, rejecting exact-limit increases.",
+  "example": "Computing 100 * 1.13 in float64 yields 112.99999999999999 and rejects 113",
+  "fix_example": "Compare percentage increase using exact integer or rational arithmetic instead of float multiplication.",
+  "trap": "Comparison uses an explicit epsilon or exact integer math.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "proto-tap/sql-tap",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/proto-tap/sql-tap/pull/42#discussion_r4660413671 at ci/diff.go:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

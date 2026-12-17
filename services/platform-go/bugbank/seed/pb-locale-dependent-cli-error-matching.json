@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-locale-dependent-cli-error-matching",
+  "bank": "production",
+  "language": "Go",
+  "class": "locale-dependent-cli-error-matching",
+  "category": "api-contract",
+  "trigger": "Matching English subprocess error messages without forcing a C locale on the child process.",
+  "guard_missing": "Setting LC_ALL=C on the subprocess environment before parsing its error output.",
+  "root_cause": "Matching English subprocess error strings without forcing LC_ALL=C fails when the user locale translates messages.",
+  "example": "Checking git stderr for an English error string fails when the user locale is non-English.",
+  "fix_example": "Set LC_ALL=C on the subprocess environment before inspecting its error output.",
+  "trap": "The subprocess ignores locale settings or emits machine-readable error codes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/gh-stack",
+    "pr_number": 562,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/gh-stack/pull/562#discussion_r4327520847 at internal/git/gitops.go:295.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

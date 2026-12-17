@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-categorical-check-misses-arrow-dictionary-dtype",
+  "bank": "production",
+  "language": "Python",
+  "class": "categorical-check-misses-arrow-dictionary-dtype",
+  "category": "api-contract",
+  "trigger": "Grouping casts categorical columns to object but skips Arrow dictionary dtypes",
+  "guard_missing": "Check both categorical and Arrow dictionary dtypes before grouping",
+  "root_cause": "Checking only CategoricalDtype skips Arrow dictionary dtypes that pandas 2 misgroups",
+  "example": "Arrow dictionary column groups null rows under another group in pandas",
+  "fix_example": "Check CategoricalDtype or dictionary dtype prefix before casting key to object",
+  "trap": "Dataframe library natively handles null keys in Arrow dictionary dtypes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "posit-dev/great-tables",
+    "pr_number": 1042,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FBruzzesi (MIT); verbatim comment not stored. Source: https://github.com/posit-dev/great-tables/pull/1042#discussion_r4401912047 at great_tables/_tbl_data.py:480.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

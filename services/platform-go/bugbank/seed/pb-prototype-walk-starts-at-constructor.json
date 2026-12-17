@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prototype-walk-starts-at-constructor",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "prototype-walk-starts-at-constructor",
+  "category": "api-contract",
+  "trigger": "Walking getPrototypeOf from a constructor instead of its prototype",
+  "guard_missing": "Start the prototype chain walk at obj.prototype, not the constructor",
+  "root_cause": "Walking from constructor hits Function.prototype, whose .prototype is undefined, throwing TypeError",
+  "example": "getOwnPropertyDescriptor(cur.prototype, prop) hits Function.prototype.prototype and throws TypeError",
+  "fix_example": "Start currentObj at obj.prototype and pass it directly to getOwnPropertyDescriptor in the loop",
+  "trap": "Intentionally inspecting static properties on the constructor chain",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stephenh/ts-proto",
+    "pr_number": 1169,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dhananjay6561 (Apache-2.0); verbatim comment not stored. Source: https://github.com/stephenh/ts-proto/pull/1169#discussion_r4656784294 at src/generate-nestjs.ts:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-dividend-truncates-to-zero",
+  "bank": "production",
+  "language": "Go",
+  "class": "negative-dividend-truncates-to-zero",
+  "category": "data-integrity",
+  "trigger": "Subtracting a header size from a smaller total size before integer division",
+  "guard_missing": "Checking that total size is at least header size before subtracting",
+  "root_cause": "Subtracting a header size from a smaller total size produces a negative dividend that truncates to zero.",
+  "example": "A truncated 8-byte file passes a 12-byte header check because (-4)/16 truncates to zero",
+  "fix_example": "if size < headerSize { return 0, false }",
+  "trap": "Not a bug when total size is already validated to exceed header size.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vshulcz/deja-vu",
+    "pr_number": 6678,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vshulcz (MIT); verbatim comment not stored. Source: https://github.com/vshulcz/deja-vu/pull/6678#discussion_r4919625694 at internal/evidence/store.go:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

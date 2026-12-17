@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interface-assertion-misses-embedded-wrapper",
+  "bank": "production",
+  "language": "Go",
+  "class": "interface-assertion-misses-embedded-wrapper",
+  "category": "api-contract",
+  "trigger": "Caller wraps a base interface by embedding it in a struct",
+  "guard_missing": "Optional extension interface methods are not promoted by embedding",
+  "root_cause": "Type-asserting an optional extension interface fails when a caller embeds only the base interface.",
+  "example": "Type-asserting rp.(OptionalChecker) fails when rp is a wrapper struct embedding only the base interface.",
+  "fix_example": "func (w *Wrapper) OptionalCheck() bool { return w.Base.OptionalCheck() }",
+  "trap": "Not a bug if the wrapper explicitly delegates the optional interface or does not embed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zitadel/oidc",
+    "pr_number": 1046,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wim07101993 (Apache-2.0); verbatim comment not stored. Source: https://github.com/zitadel/oidc/pull/1046#discussion_r4911360387 at pkg/client/rp/relying_party.go:697.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

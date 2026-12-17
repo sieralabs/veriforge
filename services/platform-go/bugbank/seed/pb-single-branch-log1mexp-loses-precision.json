@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-branch-log1mexp-loses-precision",
+  "bank": "production",
+  "language": "Python",
+  "class": "single-branch-log1mexp-loses-precision",
+  "category": "data-integrity",
+  "trigger": "Computing log(-expm1(x)) for negative x below -log(2) evaluates 1 - exp(x) before taking log.",
+  "guard_missing": "Missing two-branch log1mexp switching to log1p(-exp(x)) for x below -log(2).",
+  "root_cause": "Evaluating log(-expm1(x)) for large negative inputs forms 1 - exp(x) first and rounds to zero.",
+  "example": "Using log(-expm1(x)) across all negative inputs rounds to zero for large negative x.",
+  "fix_example": "Use a two-branch log1mexp helper switching to log1p(-exp(x)) below -log(2).",
+  "trap": "Input x is guaranteed to stay near zero above -log(2).",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pyro-ppl/numpyro",
+    "pr_number": 2457,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by juanitorduz (Apache-2.0); verbatim comment not stored. Source: https://github.com/pyro-ppl/numpyro/pull/2457#discussion_r4791082429 at numpyro/distributions/kl.py:302.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

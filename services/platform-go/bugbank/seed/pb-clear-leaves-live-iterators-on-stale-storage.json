@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clear-leaves-live-iterators-on-stale-storage",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "clear-leaves-live-iterators-on-stale-storage",
+  "category": "data-integrity",
+  "trigger": "Calling clear on a collection while a live iterator is active",
+  "guard_missing": "Updating or linking live iterator backing storage on collection clear",
+  "root_cause": "Collection clear replaces internal backing tables without updating live iterators, causing them to yield stale entries.",
+  "example": "Collection clear replaces internal arrays without redirecting active iterators, causing them to yield cleared items.",
+  "fix_example": "for _, it := range activeIterators { it.resetToNewStorage() }",
+  "trap": "Not a bug when collection semantics forbid mutation during iteration or snapshot on creation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TypeScriptToLua/TypeScriptToLua",
+    "pr_number": 1728,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (MIT); verbatim comment not stored. Source: https://github.com/TypeScriptToLua/TypeScriptToLua/pull/1728#discussion_r4613190972 at src/lualib/Map.ts:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

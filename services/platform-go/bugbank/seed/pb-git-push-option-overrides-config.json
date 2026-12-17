@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-push-option-overrides-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "git-push-option-overrides-config",
+  "category": "api-contract",
+  "trigger": "Passing -o to git push, which replaces user-configured push.pushOption values.",
+  "guard_missing": "Using command-local configuration or merging configured push options instead of -o.",
+  "root_cause": "Passing -o to git push replaces user-configured push.pushOption values instead of supplementing them.",
+  "example": "Adding a push option via -o silently drops server-hook options from git config.",
+  "fix_example": "Pass the extra push option via command-local -c push.pushOption=... configuration instead of -o.",
+  "trap": "Replacing configured push options is intentional for this command.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/gh-stack",
+    "pr_number": 562,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/gh-stack/pull/562#discussion_r4327520781 at internal/git/gitops.go:294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-label-denylist-omits-reserved-prefix-filter",
+  "bank": "production",
+  "language": "Go",
+  "class": "label-denylist-omits-reserved-prefix-filter",
+  "category": "security",
+  "trigger": "Copying user-controlled metadata strips only a few named keys instead of the reserved prefix.",
+  "guard_missing": "Filter out all keys matching the reserved controller-managed prefixes.",
+  "root_cause": "Denylist removes only four named keys, allowing other reserved controller-prefix labels from user objects.",
+  "example": "Stripping four specific internal labels lets other reserved-prefix labels propagate from user objects.",
+  "fix_example": "if strings.HasPrefix(k, reservedPrefix) { delete(copied, k) } instead of enumerating only four keys.",
+  "trap": "Not a bug if all other keys under the prefix are safe for users to set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/fleet",
+    "pr_number": 6230,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/fleet/pull/6230#discussion_r4886856418 at internal/cmd/controller/reconciler/bundle_controller.go:779.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

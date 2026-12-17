@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-host-path-check-misses-relative-slash",
+  "bank": "production",
+  "language": "Go",
+  "class": "prefix-host-path-check-misses-relative-slash",
+  "category": "security",
+  "trigger": "Host-path classifier checks only leading prefixes like /, ./, or ../",
+  "guard_missing": "Treat any source with embedded path separators or .. segments as a host path",
+  "root_cause": "Host-path classifier only checks leading prefixes, so relative paths with embedded slashes bypass validation.",
+  "example": "A relative mount subdir/../../etc:/data lacks leading prefix and bypasses host-path validation",
+  "fix_example": "Classify any source containing path separators or dot-dot segments as a host path.",
+  "trap": "Underlying runtime strictly rejects relative paths containing slashes as invalid identifiers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/mcp-gateway",
+    "pr_number": 510,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jchangx (MIT); verbatim comment not stored. Source: https://github.com/docker/mcp-gateway/pull/510#discussion_r3438203587 at pkg/gateway/docker_binds.go:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

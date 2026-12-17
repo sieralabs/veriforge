@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-gap-snapshot-evicts-new-entry",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lock-gap-snapshot-evicts-new-entry",
+  "category": "concurrency",
+  "trigger": "Concurrent insertion occurs between reading protected keys and acquiring eviction lock",
+  "guard_missing": "Protected-key check is not performed under a consistent lock",
+  "root_cause": "Releasing the delayed-pool read lock before acquiring the eviction write lock allows concurrent insertions to be evicted.",
+  "example": "Copying active IDs under a read lock, releasing it, then evicting missing IDs drops newly added entries.",
+  "fix_example": "Hold both locks consistently during eviction, or re-check protected keys under the write lock.",
+  "trap": "Eviction is serialized with insertions by an outer lock or single-threaded actor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tempoxyz/tempo",
+    "pr_number": 10021,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tempoxyz/tempo/pull/10021#discussion_r4964222578 at crates/transaction-pool/src/tempo_pool.rs:224.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

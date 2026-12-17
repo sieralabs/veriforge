@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-any-slice-switch-omits-supported-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "any-slice-switch-omits-supported-type",
+  "category": "api-contract",
+  "trigger": "A dynamic []any slice holds homogeneous elements of a scalar type supported by the converter",
+  "guard_missing": "No type-switch branch for that element type in the []any conversion helper",
+  "root_cause": "Type switch in []any converter omits int64, causing homogeneous int64 slices to fall through to string formatting.",
+  "example": "Passing []any{int64(1), int64(2)} falls through to string formatting despite []int64 support",
+  "fix_example": "Add a case int64 branch in the []any type switch returning the typed int64 slice attribute.",
+  "trap": "Not a bug if the caller only accepts heterogeneous slices as stringified fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-go-contrib",
+    "pr_number": 10625,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-go-contrib/pull/10625#discussion_r4937641678 at otelconf/internal/kv/keyvalue.go:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

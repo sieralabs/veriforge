@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-utf8-valid-skips-legacy-charset-decode",
+  "bank": "production",
+  "language": "Go",
+  "class": "utf8-valid-skips-legacy-charset-decode",
+  "category": "api-contract",
+  "trigger": "Short legacy 8-bit text contains byte pairs that happen to be valid UTF-8",
+  "guard_missing": "Do not use utf8.Valid to bypass decoding when legacy encoding is known",
+  "root_cause": "Checking utf8.Valid skips legacy charset decoding when short 8-bit text forms valid UTF-8 byte pairs.",
+  "example": "Skipping cp1251 decoding when utf8.Valid passes garbles short Cyrillic pairs into wrong Unicode characters",
+  "fix_example": "Decode using the known legacy charset unless sender metadata indicates UTF-8 support.",
+  "trap": "Input is genuinely UTF-8 or encoding metadata is absent and UTF-8 is expected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mk6i/open-oscar-server",
+    "pr_number": 237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mk6i (MIT); verbatim comment not stored. Source: https://github.com/mk6i/open-oscar-server/pull/237#discussion_r4851466382 at foodgroup/icbm.go:357.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

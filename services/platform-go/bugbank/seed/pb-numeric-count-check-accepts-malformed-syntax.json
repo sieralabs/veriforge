@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numeric-count-check-accepts-malformed-syntax",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "numeric-count-check-accepts-malformed-syntax",
+  "category": "api-contract",
+  "trigger": "Validator checks only extracted number count instead of full string syntax.",
+  "guard_missing": "Validation does not verify command letters or structural grammar of input string.",
+  "root_cause": "Checking only extracted number count accepts non-linear SVG path commands containing four or more numbers.",
+  "example": "Matching all numbers in SVG path and checking length >= 4 accepts curve commands.",
+  "fix_example": "Validate full string against strict linear path regex /^M\\s+0\\s+0\\s+L\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)$/.",
+  "trap": "Not a bug when upstream parsing already guarantees the exact syntactic structure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arcsin1/oh-my-ppt",
+    "pr_number": 107,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arcsin1/oh-my-ppt/pull/107#discussion_r3401545628 at src/main/tools/html-utils.ts:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subclass-drops-super-constructor-on-inject-migration",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "subclass-drops-super-constructor-on-inject-migration",
+  "category": "api-contract",
+  "trigger": "Subclass drops super constructor when migrating dependencies to field-level inject().",
+  "guard_missing": "Keep explicit constructor passing injected dependencies to super().",
+  "root_cause": "Removing subclass constructor during inject() migration drops super(), leaving parent args undefined.",
+  "example": "Migrating subclass to inject() deletes super(...), leaving parent constructor args undefined.",
+  "fix_example": "Keep subclass constructor calling super(...) with dependencies resolved via inject().",
+  "trap": "Parent class also uses field-level inject() with a zero-arg constructor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mattlewis92/angular-calendar",
+    "pr_number": 1771,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mattlewis92/angular-calendar/pull/1771#discussion_r2298464274 at projects/demos/app/demo-modules/day-view-scheduler/day-view-scheduler.component.ts:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

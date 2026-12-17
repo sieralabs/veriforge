@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-source-revision-reported-as-presented-revision",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "source-revision-reported-as-presented-revision",
+  "category": "ui-state",
+  "trigger": "Paused view receives data update advancing source revision without re-rendering.",
+  "guard_missing": "Check view state before reporting source revision as presented.",
+  "root_cause": "Paused view updates source revision without re-rendering, yet reports it presented.",
+  "example": "Paused chart reports sourceRevision as presentedRevision, placing callouts on stale geometry.",
+  "fix_example": "Read presented revision and paused state from view; match both before painting.",
+  "trap": "Every source revision update is synchronously rendered to the view.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nteract/semiotic",
+    "pr_number": 1853,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/nteract/semiotic/pull/1853#discussion_r4858894949 at experiments/semiotic-4/packages/layout-feed/chart-answers.mjs:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

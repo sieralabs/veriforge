@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-step-timeout-exceeds-overall-budget",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-step-timeout-exceeds-overall-budget",
+  "category": "concurrency",
+  "trigger": "A multi-step operation passes an unbounded parent context to calls and applies full timeout per wait.",
+  "guard_missing": "No single `context.WithTimeout` wraps the entire operation to bound all steps together.",
+  "root_cause": "Multi-step operation passes an unbounded parent context and applies full timeout per wait, exceeding overall budget.",
+  "example": "Create handler runs four API calls with unbounded `ctx` and gives each wait the full timeout.",
+  "fix_example": "Derive one context with timeout at operation start and pass it to all calls and waits.",
+  "trap": "Each step intentionally has an independent timeout budget.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/terraform-provider-kubernetes",
+    "pr_number": 2993,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rigalGit (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/terraform-provider-kubernetes/pull/2993#discussion_r4708970601 at internal/framework/provider/corev1/service_account_v1_resource_crud.go:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

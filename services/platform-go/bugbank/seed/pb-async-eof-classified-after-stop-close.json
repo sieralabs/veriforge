@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-eof-classified-after-stop-close",
+  "bank": "production",
+  "language": "Go",
+  "class": "async-eof-classified-after-stop-close",
+  "category": "concurrency",
+  "trigger": "A consumer classifies a received EOF against a stop channel that may close concurrently.",
+  "guard_missing": "Classify the EOF against the stop channel state at receive time.",
+  "root_cause": "Classifying EOF against a stop channel in the consumer races with concurrent channel closure.",
+  "example": "A goroutine receives EOF while stop is open, but the collector checks stop after closing.",
+  "fix_example": "Classify EOF against the stop channel state inside the receive goroutine and pass it with the event.",
+  "trap": "EOF classification is captured atomically when the receive occurs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "proto-tap/sql-tap",
+    "pr_number": 44,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/proto-tap/sql-tap/pull/44#discussion_r4660881667 at ci/watcher.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

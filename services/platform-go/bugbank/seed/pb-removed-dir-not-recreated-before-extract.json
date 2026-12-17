@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-dir-not-recreated-before-extract",
+  "bank": "production",
+  "language": "Go",
+  "class": "removed-dir-not-recreated-before-extract",
+  "category": "api-contract",
+  "trigger": "Directory is removed for cleanup and passed directly to an archive extractor.",
+  "guard_missing": "Recreate target directory before extraction when the extractor assumes it exists.",
+  "root_cause": "Removing staging directory without recreating it violates the archive extractor's destination-exists precondition.",
+  "example": "`RemoveAll(stagingDir)` followed by archive unpacker fails on missing directory.",
+  "fix_example": "Recreate `stagingDir` with `MkdirAll` after `RemoveAll` and before calling the extractor.",
+  "trap": "Safe when the extractor itself creates missing destination directories with `MkdirAll`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kairos-io/kairos",
+    "pr_number": 6350,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kairos-io/kairos/pull/6350#discussion_r4945419277 at agent/pkg/uki/upgrade.go:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

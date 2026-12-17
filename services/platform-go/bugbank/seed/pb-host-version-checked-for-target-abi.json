@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-host-version-checked-for-target-abi",
+  "bank": "production",
+  "language": "Python",
+  "class": "host-version-checked-for-target-abi",
+  "category": "api-contract",
+  "trigger": "Cross-compilation validates target ABI using host sys.version_info instead of target Python version.",
+  "guard_missing": "Look up target Python version from sysconfig instead of host sys.version_info.",
+  "root_cause": "Cross-compilation checks host interpreter version instead of target Python version alongside target sysconfig flags.",
+  "example": "Checking sys.version_info with target sysconfig flags rejects valid targets when versions differ.",
+  "fix_example": "Read target Python version from target sysconfig metadata with a native-build fallback.",
+  "trap": "Cross-compilation is unsupported and host interpreter always equals target.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pypa/setuptools",
+    "pr_number": 5193,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jameshilliard (MIT); verbatim comment not stored. Source: https://github.com/pypa/setuptools/pull/5193#discussion_r4305684467 at setuptools/command/bdist_wheel.py:314.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
