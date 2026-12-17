@@ -125,18 +125,24 @@ type SpendAlertConfig struct {
 type BillingInvoice struct {
 	ID        string    `json:"id"`
 	Period    string    `json:"period"`
-	AmountUSD int       `json:"amount_usd"`
+	AmountUSD float64   `json:"amount_usd"`
 	Status    string    `json:"status"`
 	IssuedAt  time.Time `json:"issued_at"`
 }
 
 type BillingPayload struct {
-	Plan            string           `json:"plan"`
-	PlanLabel       string           `json:"plan_label"`
-	MonthlyPriceUSD int              `json:"monthly_price_usd"`
-	Usage           BillingUsage     `json:"usage"`
-	SpendAlert      SpendAlertConfig `json:"spend_alert"`
-	Invoices        []BillingInvoice `json:"invoices"`
+	Plan               string           `json:"plan"`
+	PlanLabel          string           `json:"plan_label"`
+	MonthlyPriceUSD    int              `json:"monthly_price_usd"`
+	Usage              BillingUsage     `json:"usage"`
+	SpendAlert         SpendAlertConfig `json:"spend_alert"`
+	Invoices           []BillingInvoice `json:"invoices"`
+	Provider           string           `json:"provider"`
+	CheckoutEnabled    bool             `json:"checkout_enabled"`
+	CheckoutMode       string           `json:"checkout_mode"`
+	PortalEnabled      bool             `json:"portal_enabled"`
+	SubscriptionStatus string           `json:"subscription_status"`
+	CurrentPeriodEnd   *time.Time       `json:"current_period_end,omitempty"`
 }
 
 // C. Workspace Rules, Language Presets & Scopes types
@@ -255,6 +261,12 @@ type userCompleteRecord struct {
 	SpendAlert           SpendAlertConfig  `json:"spend_alert"`
 	SpendAlertSet        bool              `json:"spend_alert_set,omitempty"`
 	LastSpendAlertMarker string            `json:"last_spend_alert_marker,omitempty"`
+	DodoCustomerID       string            `json:"dodo_customer_id,omitempty"`
+	DodoSubscriptionID   string            `json:"dodo_subscription_id,omitempty"`
+	SubscriptionStatus   string            `json:"subscription_status,omitempty"`
+	CurrentPeriodEnd     *time.Time        `json:"current_period_end,omitempty"`
+	Invoices             []BillingInvoice  `json:"invoices,omitempty"`
+	ProcessedWebhookIDs  []string          `json:"processed_webhook_ids,omitempty"`
 	Scopes               []WorkspaceScope  `json:"scopes"`
 	ScopesSeeded         bool              `json:"scopes_seeded,omitempty"`
 	SurfacePoints        []SurfacePoint    `json:"surface_points"`
@@ -325,6 +337,12 @@ func cloneUserCompleteRecord(in *userCompleteRecord) *userCompleteRecord {
 		SpendAlert:           in.SpendAlert,
 		SpendAlertSet:        in.SpendAlertSet,
 		LastSpendAlertMarker: in.LastSpendAlertMarker,
+		DodoCustomerID:       in.DodoCustomerID,
+		DodoSubscriptionID:   in.DodoSubscriptionID,
+		SubscriptionStatus:   in.SubscriptionStatus,
+		CurrentPeriodEnd:     cloneTimePtr(in.CurrentPeriodEnd),
+		Invoices:             cloneBillingInvoices(in.Invoices),
+		ProcessedWebhookIDs:  cloneStringSlice(in.ProcessedWebhookIDs),
 		Scopes:               cloneWorkspaceScopes(in.Scopes),
 		ScopesSeeded:         in.ScopesSeeded,
 		SurfacePoints:        make([]SurfacePoint, len(in.SurfacePoints)),
@@ -421,6 +439,12 @@ func normalizeCompleteRecordLocked(userID string, rec *userCompleteRecord) {
 	}
 	if rec.SupplyChainItems == nil {
 		rec.SupplyChainItems = []SupplyChainItem{}
+	}
+	if len(rec.Invoices) > 0 {
+		rec.Invoices = normalizeBillingInvoices(rec.Invoices)
+	}
+	if len(rec.ProcessedWebhookIDs) > maxProcessedWebhookIDs {
+		rec.ProcessedWebhookIDs = rec.ProcessedWebhookIDs[len(rec.ProcessedWebhookIDs)-maxProcessedWebhookIDs:]
 	}
 }
 
@@ -716,6 +740,10 @@ func planSpecFor(plan string) billingPlanSpec {
 }
 
 func buildBillingPayloadLocked(acct *userAccountRecord, dash *userTenantDashboard, comp *userCompleteRecord) BillingPayload {
+	return buildBillingPayloadWithMetaLocked(acct, dash, comp, manualBillingProviderMeta())
+}
+
+func buildBillingPayloadWithMetaLocked(acct *userAccountRecord, dash *userTenantDashboard, comp *userCompleteRecord, meta billingProviderMeta) BillingPayload {
 	spec := planSpecFor(acct.Plan)
 
 	reviewsUsed := 0
@@ -742,6 +770,21 @@ func buildBillingPayloadLocked(acct *userAccountRecord, dash *userTenantDashboar
 		spendAlert = comp.SpendAlert
 	}
 
+	if meta.Provider == "" {
+		meta = manualBillingProviderMeta()
+	}
+
+	invoices := []BillingInvoice{}
+	subStatus := "none"
+	var periodEnd *time.Time
+	hasCustomerID := false
+	if comp != nil {
+		invoices = cloneBillingInvoices(comp.Invoices)
+		subStatus = normalizeSubscriptionStatus(comp.SubscriptionStatus)
+		periodEnd = cloneTimePtr(comp.CurrentPeriodEnd)
+		hasCustomerID = strings.TrimSpace(comp.DodoCustomerID) != ""
+	}
+
 	return BillingPayload{
 		Plan:            spec.Plan,
 		PlanLabel:       spec.Label,
@@ -756,12 +799,22 @@ func buildBillingPayloadLocked(acct *userAccountRecord, dash *userTenantDashboar
 			RepositoriesCount:  reposCount,
 			RepositoriesLimit:  spec.RepositoriesLimit,
 		},
-		SpendAlert: spendAlert,
-		Invoices:   []BillingInvoice{},
+		SpendAlert:         spendAlert,
+		Invoices:           invoices,
+		Provider:           meta.Provider,
+		CheckoutEnabled:    meta.CheckoutEnabled,
+		CheckoutMode:       meta.CheckoutMode,
+		PortalEnabled:      meta.CheckoutEnabled && hasCustomerID,
+		SubscriptionStatus: subStatus,
+		CurrentPeriodEnd:   periodEnd,
 	}
 }
 
 func (s *userAccountStore) getBilling(userID string) (BillingPayload, error) {
+	return s.getBillingWithMeta(userID, manualBillingProviderMeta())
+}
+
+func (s *userAccountStore) getBillingWithMeta(userID string, meta billingProviderMeta) (BillingPayload, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -777,7 +830,7 @@ func (s *userAccountStore) getBilling(userID string) (BillingPayload, error) {
 	if err != nil {
 		return BillingPayload{}, err
 	}
-	return buildBillingPayloadLocked(acct, dash, comp), nil
+	return buildBillingPayloadWithMetaLocked(acct, dash, comp, meta), nil
 }
 
 type billingPatch struct {
@@ -789,10 +842,12 @@ type billingPatch struct {
 	AlertEmail    *string
 }
 
-// updateBilling persists spend-alert and plan updates atomically with rollback.
-// Self-serve plan switching is enabled here for staging tier verification;
-// billing checkout integration will gate paid tier upgrades in production.
 func (s *userAccountStore) updateBilling(userID string, patch billingPatch) (BillingPayload, error) {
+	return s.updateBillingWithMeta(userID, patch, manualBillingProviderMeta())
+}
+
+// updateBillingWithMeta persists spend-alert and plan updates atomically with rollback.
+func (s *userAccountStore) updateBillingWithMeta(userID string, patch billingPatch, meta billingProviderMeta) (BillingPayload, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -866,7 +921,7 @@ func (s *userAccountStore) updateBilling(userID string, patch billingPatch) (Bil
 		}
 	}
 
-	return buildBillingPayloadLocked(acct, dash, comp), nil
+	return buildBillingPayloadWithMetaLocked(acct, dash, comp, meta), nil
 }
 
 type spendAlertNotification struct {
@@ -2081,6 +2136,9 @@ func (svc *userAccountService) registerCompleteWorkspaceRoutes(mux *http.ServeMu
 
 	mux.HandleFunc("GET /v1/me/billing", svc.withNoStore(svc.handleGetBilling))
 	mux.HandleFunc("PATCH /v1/me/billing", svc.withNoStore(svc.handleUpdateBilling))
+	mux.HandleFunc("POST /v1/me/billing/checkout", svc.withNoStore(svc.handleCreateBillingCheckout))
+	mux.HandleFunc("POST /v1/me/billing/portal", svc.withNoStore(svc.handleCreateBillingPortal))
+	mux.HandleFunc("POST /v1/webhooks/dodo", svc.withNoStore(svc.handleDodoWebhook))
 
 	mux.HandleFunc("GET /v1/me/scopes", svc.withNoStore(svc.handleListScopes))
 	mux.HandleFunc("POST /v1/me/scopes", svc.withNoStore(svc.handleCreateScope))
@@ -2182,7 +2240,7 @@ func (svc *userAccountService) handleGetBilling(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	payload, err := svc.store.getBilling(user.ID)
+	payload, err := svc.store.getBillingWithMeta(user.ID, svc.billingProviderMeta())
 	if err != nil {
 		writeUserError(w, http.StatusInternalServerError, "failed to load billing summary")
 		return
@@ -2218,7 +2276,11 @@ func (svc *userAccountService) handleUpdateBilling(w http.ResponseWriter, r *htt
 		writeUserError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	payload, err := svc.store.updateBilling(user.ID, patch)
+	if svc.dodoCheckoutEnabled() && patch.Plan != nil && *patch.Plan != "free" {
+		writeUserError(w, http.StatusPaymentRequired, "paid plan upgrades require checkout")
+		return
+	}
+	payload, err := svc.store.updateBillingWithMeta(user.ID, patch, svc.billingProviderMeta())
 	if err != nil {
 		writeUserError(w, http.StatusInternalServerError, "failed to update billing settings")
 		return

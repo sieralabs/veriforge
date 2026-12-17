@@ -83,6 +83,13 @@ services:
       VERIFORGE_GITHUB_OAUTH_CLIENT_ID: "${VERIFORGE_GITHUB_OAUTH_CLIENT_ID:-}"
       VERIFORGE_GITHUB_OAUTH_CLIENT_SECRET: "${VERIFORGE_GITHUB_OAUTH_CLIENT_SECRET:-}"
       VERIFORGE_GITHUB_OAUTH_REDIRECT_URI: "${VERIFORGE_GITHUB_OAUTH_REDIRECT_URI:-https://veriforge.sieralabs.com/v1/auth/github/callback}"
+      # Optional Dodo Payments billing checkout, customer portal, and webhooks.
+      # Empty key/product defaults keep staging bootable in manual mode.
+      VERIFORGE_DODO_ENV: "${VERIFORGE_DODO_ENV:-test}"
+      VERIFORGE_DODO_API_KEY: "${VERIFORGE_DODO_API_KEY:-}"
+      VERIFORGE_DODO_WEBHOOK_SECRET: "${VERIFORGE_DODO_WEBHOOK_SECRET:-}"
+      VERIFORGE_DODO_PRODUCT_PRO_ID: "${VERIFORGE_DODO_PRODUCT_PRO_ID:-}"
+      VERIFORGE_DODO_PRODUCT_TEAM_ID: "${VERIFORGE_DODO_PRODUCT_TEAM_ID:-}"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
       - sandbox_sock:/run/veriforge-sandbox
