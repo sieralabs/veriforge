@@ -1,0 +1,645 @@
+/* Mockup Views — Obsidian Surfaces + Unmistakable Amber Dashed Mockup Chrome */
+
+.vf-mockup-page {
+  display: grid;
+  gap: 20px;
+}
+
+.vf-mockup-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: var(--radius-lg);
+  border: 1.5px dashed var(--status-warn-border);
+  background:
+    linear-gradient(135deg, rgba(234, 179, 8, 0.09), rgba(232, 139, 72, 0.04) 55%, rgba(12, 12, 14, 0.92));
+  box-shadow: var(--shadow-xs);
+}
+
+.vf-mockup-banner-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 360px;
+}
+
+.vf-mockup-banner-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.vf-mockup-banner-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
+  color: var(--status-warn);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.vf-mockup-banner-hint {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.vf-mockup-banner-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+.vf-mockup-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.vf-mockup-header {
+  display: grid;
+  gap: 8px;
+}
+
+.vf-mockup-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vf-mockup-header-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.vf-mockup-eyebrow {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+}
+
+.vf-mockup-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.2vw, 1.85rem);
+  font-weight: 650;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+
+.vf-mockup-subtitle {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+.vf-mockup-sample-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--status-warn-bg);
+  border: 1px dashed var(--status-warn-border);
+  color: var(--status-warn);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vf-mockup-content {
+  display: grid;
+  gap: 18px;
+}
+
+.vf-mockup-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.vf-mockup-kpi-card,
+.vf-mockup-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-xs);
+  min-width: 0;
+}
+
+.vf-mockup-kpi-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.vf-mockup-kpi-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.vf-mockup-kpi-value {
+  font-size: 1.45rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+}
+
+.vf-mockup-kpi-detail {
+  font-size: 0.76rem;
+  color: var(--text-tertiary);
+}
+
+.vf-mockup-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vf-mockup-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vf-mockup-filter-btn {
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.vf-mockup-filter-btn:hover {
+  background: var(--bg-interactive);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.vf-mockup-filter-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+}
+
+.vf-mockup-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.vf-mockup-card {
+  display: grid;
+  gap: 14px;
+}
+
+.vf-mockup-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vf-mockup-section-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.vf-mockup-card-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.vf-mockup-pr-card {
+  gap: 10px;
+}
+
+.vf-mockup-pr-top,
+.vf-mockup-pr-footer,
+.vf-mockup-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vf-mockup-pr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vf-mockup-mono {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.vf-mockup-muted {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.vf-mockup-diff-stat {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--status-ok);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 2px 6px;
+}
+
+.vf-mockup-sev {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 650;
+  border: 1px solid var(--border-subtle);
+}
+
+.vf-mockup-sev.is-p1 {
+  color: var(--status-danger);
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+}
+
+.vf-mockup-sev.is-p2 {
+  color: var(--status-warn);
+  background: var(--status-warn-bg);
+  border-color: var(--status-warn-border);
+}
+
+.vf-mockup-sev.is-p3 {
+  color: var(--status-ok);
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+}
+
+.vf-mockup-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--status-neutral-bg);
+  border: 1px solid var(--status-neutral-border);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.vf-mockup-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vf-mockup-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+}
+
+.vf-mockup-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.vf-mockup-inline-link {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent-bright);
+  text-decoration: none;
+}
+
+.vf-mockup-inline-link:hover {
+  text-decoration: underline;
+}
+
+/* Automations pipeline */
+.vf-mockup-pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.vf-mockup-pipeline-node {
+  flex: 1 1 165px;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.vf-mockup-pipeline-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  font-weight: 600;
+}
+
+.vf-mockup-toggle-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vf-mockup-toggle-btn.is-on {
+  color: var(--status-ok);
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+}
+
+/* Tables */
+.vf-mockup-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.vf-mockup-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.vf-mockup-table th,
+.vf-mockup-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.vf-mockup-table th {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+}
+
+.vf-mockup-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Two-column Slack layout */
+.vf-mockup-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 16px;
+}
+
+.vf-mockup-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.vf-mockup-step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.vf-mockup-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.vf-mockup-step-body {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+}
+
+.vf-mockup-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vf-mockup-slack-card {
+  background: var(--bg-elevated);
+}
+
+.vf-mockup-slack-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vf-mockup-slack-msg {
+  display: grid;
+  gap: 6px;
+}
+
+.vf-mockup-slack-msg p {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.vf-mockup-slack-msg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.vf-mockup-slack-attachment {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent);
+  background: var(--bg-surface);
+}
+
+.vf-mockup-slack-attach-title {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.vf-mockup-code-pill {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+  color: var(--accent-bright);
+  overflow-x: auto;
+}
+
+/* Bars & meters */
+.vf-mockup-bars {
+  display: grid;
+  gap: 12px;
+}
+
+.vf-mockup-bar-row {
+  display: grid;
+  gap: 6px;
+}
+
+.vf-mockup-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+}
+
+.vf-mockup-bar-track {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.vf-mockup-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, var(--accent-dim), var(--accent-bright));
+}
+
+/* Attack surface matrix */
+.vf-mockup-matrix-cell {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vf-mockup-matrix-cell.is-covered {
+  color: var(--status-ok);
+  background: var(--status-ok-bg);
+  border: 1px solid var(--status-ok-border);
+}
+
+.vf-mockup-matrix-cell.is-risk {
+  color: var(--status-danger);
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger-border);
+}
+
+.vf-mockup-matrix-cell.is-partial {
+  color: var(--status-warn);
+  background: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
+}
+
+.vf-mockup-matrix-cell.is-na {
+  color: var(--text-tertiary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.vf-mockup-entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.vf-mockup-entry-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.vf-mockup-plan-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.vf-mockup-plan-copy {
+  display: grid;
+  gap: 6px;
+  max-width: 64ch;
+}
+
+.vf-mockup-callout {
+  border-color: var(--accent-border);
+  background: linear-gradient(135deg, rgba(232, 139, 72, 0.07), var(--bg-surface) 60%);
+}

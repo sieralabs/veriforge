@@ -14,6 +14,7 @@ import './styles/open-review.css'
 import './styles/workspace.css'
 import './styles/missed-findings.css'
 import './styles/settings.css'
+import './styles/mockup.css'
 
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
 import { installAppShellStyles, mountAppShell } from './app-shell'
@@ -21,6 +22,7 @@ import { mountDocsPage } from './docs-page'
 import { mountEvalPage } from './eval-page'
 import { mountLandingPage, routeForPath, type LandingRoute } from './landing'
 import { mountMissedFindingsPage } from './missed-findings'
+import { matchMockupRoute, mountMockupView } from './mockup-views'
 import { mountOpenReviewPage } from './open-review'
 import { mountPricingPage } from './pricing-page'
 import { mountSettingsPage } from './settings-page'
@@ -512,12 +514,27 @@ function navigateTo(targetPath: string): void {
     })
     return
   }
-  if (routeForPath(window.location.pathname).page !== 'landing') {
+  if (matchMockupRoute(window.location.pathname) || routeForPath(window.location.pathname).page !== 'landing') {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }
 }
 
 function mountCurrentRoute(): void {
+  const mockupPage = matchMockupRoute(window.location.pathname)
+  if (mockupPage) {
+    if (activeCleanup) {
+      activeCleanup()
+      activeCleanup = undefined
+    }
+    activeLandingUpdater = undefined
+    activeCleanup = mountAppShell(root, {
+      route: { page: mockupPage, mockup: true },
+      onNavigate: navigateTo,
+      mountContent: (container) => mountMockupView(container, mockupPage, navigateTo),
+    })
+    return
+  }
+
   const route = routeForPath(window.location.pathname)
   if (route.page === 'landing' && activeLandingUpdater) {
     activeLandingUpdater(route)
