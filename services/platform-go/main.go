@@ -1259,6 +1259,7 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	codingAgent := newCodingAgentService(openReviews)
 	bugReports := newBugReportService(openReviews)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
+	userAccounts := newUserAccountServiceFromEnv()
 	// Missed-finding reads use the review_read authorization and mutations
 	// use the owner/operator missed_adjudicate authorization, gated like the
 	// other privileged review endpoints. There is no public mutation path.
@@ -1279,6 +1280,7 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, webhookConfig))
 	mux.HandleFunc("POST /v1/webhooks/github-app", githubApp.webhookHandler())
+	userAccounts.registerRoutes(mux)
 	return observeMiddleware(platformMetrics, mux)
 }
 
