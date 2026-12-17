@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-reqwest-default-redirect-forwards-signed-payload",
+  "bank": "production",
+  "language": "Rust",
+  "class": "reqwest-default-redirect-forwards-signed-payload",
+  "category": "security",
+  "trigger": "reqwest client with default redirect policy sends signed payment payload to facilitator endpoint",
+  "guard_missing": "Disable redirects with redirect::Policy::none() for signed or credentialed requests",
+  "root_cause": "Default reqwest policy follows 307/308 redirects, forwarding signed payloads and headers to a different origin.",
+  "example": "Rail402Client built from reqwest::Client::new() posts signed x402 payload; 307 redirect replays it elsewhere",
+  "fix_example": "Client::builder().redirect(reqwest::redirect::Policy::none()).build()",
+  "trap": "Requests carry no credentials or signed payload and redirect target is same trusted origin",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-5847034b02b1c1d0eed2c343: CodeRabbit CWE-201 at crates/encore-stellar/src/facilitator.rs:18, missed by Veriforge review open-c7738e845426cc886f63d56d. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

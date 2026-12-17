@@ -37,7 +37,8 @@
         "Python",
         "Gno",
         "Markdown",
-        "CSS"
+        "CSS",
+        "TOML"
       ]
     },
     "class": {

@@ -59,6 +59,7 @@ var (
 		"Gno":        true,
 		"Markdown":   true,
 		"CSS":        true,
+		"TOML":       true,
 	}
 	// heldOutPRNumbers lists held-out measurement PR numbers that must NEVER
 	// be loaded into or retrieved from the production bug bank.

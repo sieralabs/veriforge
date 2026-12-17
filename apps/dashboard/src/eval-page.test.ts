@@ -158,11 +158,11 @@ describe('eval-results.json verified snapshot and invariants', () => {
       { language: 'Python', count: 10 },
     ])
 
-    expect(bank.indexed_entries).toBe(2906)
-    expect(bank.embedded_seed).toBe(2906)
+    expect(bank.indexed_entries).toBe(2911)
+    expect(bank.embedded_seed).toBe(2911)
     expect(bank.promoted_public_pr_review).toBe(2904)
     expect(bank.adjudicated_pr92_misses).toBe(0)
-    expect(bank.embedded_seed - bank.promoted_public_pr_review).toBe(2)
+    expect(bank.embedded_seed - bank.promoted_public_pr_review).toBe(7)
     expect(bank.embedded_seed + bank.adjudicated_pr92_misses).toBe(bank.indexed_entries)
     expect(bank.max_hints_injected_per_review).toBe(5)
   })
@@ -182,7 +182,7 @@ describe('eval-results.json verified snapshot and invariants', () => {
     expect(stats[3]?.value).toBe('58')
   })
 
-  it('includes an honest Python scope row in Round 4 table and comma-formats 2,906 without +', () => {
+  it('includes an honest Python scope row in Round 4 table and comma-formats 2,911 without +', () => {
     const rows = buildRound4TableRows(EVAL_RESULTS)
     expect(rows).toHaveLength(4)
     expect(rows.map((r) => r.cells[0])).toEqual(['TypeScript', 'Go', 'Rust', 'Python'])
@@ -195,7 +195,7 @@ describe('eval-results.json verified snapshot and invariants', () => {
     expect(pythonRow.cells[3]).toContain('held-out replay')
     expect(pythonRow.cells[3]).toContain('3 Python entries')
 
-    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.indexed_entries)).toBe('2,906')
+    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.indexed_entries)).toBe('2,911')
     expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.promoted_public_pr_review)).toBe('2,904')
   })
 

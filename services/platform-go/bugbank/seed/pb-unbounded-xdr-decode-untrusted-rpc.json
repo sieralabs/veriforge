@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-xdr-decode-untrusted-rpc",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbounded-xdr-decode-untrusted-rpc",
+  "category": "security",
+  "trigger": "XDR from untrusted RPC decoded with Limits::none() via from_xdr_base64",
+  "guard_missing": "Bound decode depth and length with explicit Limits for untrusted payloads",
+  "root_cause": "Unbounded XDR decoding of untrusted RPC payloads allows deep recursion and excessive allocation from malformed input.",
+  "example": "decode_transaction_envelope, decode_auth_entry, decode_soroban_transaction_data all call from_xdr_base64 with Limits::none()",
+  "fix_example": "let limits = Limits { depth: 64, len: 1_000_000 }; T::from_xdr_base64(input, limits)",
+  "trap": "Payload is locally generated and trusted, or size and depth already bounded before decode",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-12f7e85885df142aa174802e: CodeRabbit CWE-674 at crates/encore-stellar/src/xdr_auth.rs:44-63, missed by Veriforge review open-c7738e845426cc886f63d56d. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}
