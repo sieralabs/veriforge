@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tokio-handle-current-panics-outside-runtime",
+  "bank": "production",
+  "language": "Rust",
+  "class": "tokio-handle-current-panics-outside-runtime",
+  "category": "error-handling",
+  "trigger": "Synchronous Result-returning method calls tokio::runtime::Handle::current()",
+  "guard_missing": "Using Handle::try_current() and returning an error when no runtime is active",
+  "root_cause": "Calling tokio::runtime::Handle::current() inside a Result-returning method panics instead of returning an error outside Tokio.",
+  "example": "fn create(&self) -> Result<(), Error> calls Handle::current().block_on(...), panicking outside Tokio.",
+  "fix_example": "Use Handle::try_current().map_err(...)? to return an Error when no runtime is active.",
+  "trap": "Not a bug if the method is documented to require an active multi-thread Tokio",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stakpak/agent",
+    "pr_number": 746,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stakpak/agent/pull/746#discussion_r3355638712 at libs/ak/src/store.rs:498.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

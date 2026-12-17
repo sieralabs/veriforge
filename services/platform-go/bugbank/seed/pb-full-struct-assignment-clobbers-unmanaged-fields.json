@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-full-struct-assignment-clobbers-unmanaged-fields",
+  "bank": "production",
+  "language": "Go",
+  "class": "full-struct-assignment-clobbers-unmanaged-fields",
+  "category": "data-integrity",
+  "trigger": "Reconciler overwrites an entire Spec struct with a freshly constructed struct",
+  "guard_missing": "Assign only specific managed fields instead of replacing the entire struct.",
+  "root_cause": "Whole-struct assignment overwrites unmanaged fields with zero values.",
+  "example": "podGroup.Spec = desiredPodGroup.Spec clears externally set fields like scheduleTimeoutSeconds to nil",
+  "fix_example": "Assign managed fields individually, e.g. Spec.MinMember and Spec.MinResources.",
+  "trap": "Controller owns every field and external mutations are impossible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kuberay-project/kuberay",
+    "pr_number": 5220,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrewsykim (Apache-2.0); verbatim comment not stored. Source: https://github.com/kuberay-project/kuberay/pull/5220#discussion_r4866215151 at ray-operator/controllers/ray/batchscheduler/scheduler-plugins/scheduler_plugins.go:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-paired-update-omits-staleness-predicate",
+  "bank": "production",
+  "language": "Go",
+  "class": "paired-update-omits-staleness-predicate",
+  "category": "concurrency",
+  "trigger": "Two separate SQL updates modify paired tables, second omits staleness check",
+  "guard_missing": "Repeat staleness predicate on second update or lock both rows atomically",
+  "root_cause": "Second paired UPDATE omits the staleness predicate, so concurrent heartbeats between statements get overwritten to pending.",
+  "example": "Workflow UPDATE checks timestamp, but paired execution UPDATE only checks status",
+  "fix_example": "Repeat the staleness predicate on the second UPDATE or lock/update both rows atomically.",
+  "trap": "Single atomic transaction with row lock or single-table update.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Agent-Field/agentfield",
+    "pr_number": 1051,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by santoshkumarradha (Apache-2.0); verbatim comment not stored. Source: https://github.com/Agent-Field/agentfield/pull/1051#discussion_r3996301983 at control-plane/internal/storage/execution_records.go:1667.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

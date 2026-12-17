@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-terminal-size-queries-stdout-for-stderr",
+  "bank": "production",
+  "language": "Python",
+  "class": "terminal-size-queries-stdout-for-stderr",
+  "category": "api-contract",
+  "trigger": "os.get_terminal_size() defaults to stdout when formatting output written to stderr",
+  "guard_missing": "Pass sys.stderr.fileno() to os.get_terminal_size() when sizing stderr output",
+  "root_cause": "os.get_terminal_size() defaults to stdout (fd 1), returning wrong columns or failing when formatting output for stderr.",
+  "example": "width = os.get_terminal_size().columns; sys.stderr.write(msg[:width])",
+  "fix_example": "os.get_terminal_size(sys.stderr.fileno()).columns inside try/except (OSError, ValueError) returning default.",
+  "trap": "When the formatted output is actually written to stdout",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "54yyyu/zotero-mcp",
+    "pr_number": 585,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/54yyyu/zotero-mcp/pull/585#discussion_r4071703941 at src/zotero_mcp/semantic_search.py:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-internal-jsdoc-breaks-unannotated-reexport",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "internal-jsdoc-breaks-unannotated-reexport",
+  "category": "api-contract",
+  "trigger": "A symbol marked @internal with stripInternal enabled is re-exported without @internal.",
+  "guard_missing": "Removing @internal or also marking the re-export @internal.",
+  "root_cause": "@internal with stripInternal: true omits the declaration from .d.ts while its unannotated re-export remains, breaking tsc with TS2724.",
+  "example": "export /** @internal */ fn; with export { fn } from \"./mod\" fails TS2724.",
+  "fix_example": "Remove @internal from symbols that are re-exported publicly, or also mark the re-export @internal.",
+  "trap": "When stripInternal is disabled or the symbol is not re-exported.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openai/openai-agents-js",
+    "pr_number": 2629,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jbeckwith-oai (MIT); verbatim comment not stored. Source: https://github.com/openai/openai-agents-js/pull/2629#discussion_r4570974359 at packages/agents-core/src/editor.ts:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

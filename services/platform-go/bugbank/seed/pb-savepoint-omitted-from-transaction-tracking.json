@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-savepoint-omitted-from-transaction-tracking",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "savepoint-omitted-from-transaction-tracking",
+  "category": "data-integrity",
+  "trigger": "Batch opens an implicit transaction using SAVEPOINT without BEGIN and then fails",
+  "guard_missing": "Track outermost SAVEPOINT and RELEASE in transaction ownership state",
+  "root_cause": "Transaction-ownership tracker only recognizes BEGIN, missing implicit transactions opened by an outermost SAVEPOINT in SQLite.",
+  "example": "Tracking only BEGIN/COMMIT/ROLLBACK misses SAVEPOINT-started transactions, leaking writes on failure",
+  "fix_example": "Track outermost SAVEPOINT as opening a transaction and RELEASE (when not nested) as closing it.",
+  "trap": "When SQLite dialect is not used or SAVEPOINT is disallowed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytebase/dbhub",
+    "pr_number": 555,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bytebase/dbhub/pull/555#discussion_r4873667266 at src/connectors/sqlite/index.ts:529.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

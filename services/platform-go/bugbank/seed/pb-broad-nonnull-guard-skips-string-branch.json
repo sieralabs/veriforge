@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-nonnull-guard-skips-string-branch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "broad-nonnull-guard-skips-string-branch",
+  "category": "api-contract",
+  "trigger": "A !value.is_null() early return intercepts JSON strings before string-specific parsing logic",
+  "guard_missing": "Check for object/array variants rather than !is_null() before falling through to string handling",
+  "root_cause": "Checking !value.is_null() returns early for JSON strings, making subsequent as_str() parsing and recovery",
+  "example": "Returning early on !arguments.is_null() formats raw JSON strings as quoted literals and makes",
+  "fix_example": "if value.is_object() || value.is_array() { return format(value); } else if let Some(s) =",
+  "trap": "The JSON value is guaranteed to be an object or array, never a string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stakpak/agent",
+    "pr_number": 732,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stakpak/agent/pull/732#discussion_r3214665495 at tui/src/services/message.rs:2516.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

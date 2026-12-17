@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keyof-unknown-collapses-return-to-never",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "keyof-unknown-collapses-return-to-never",
+  "category": "api-contract",
+  "trigger": "Generic interface instantiated with unknown when method return type depends on keyof T",
+  "guard_missing": "Provide a non-generic fallback type returning unknown instead of keyof unknown",
+  "root_cause": "Instantiating with unknown turns keyof T into never, collapsing returns.",
+  "example": "Changing Context<any> to Context<unknown> turns getField(k: keyof T): T[keyof T] into returning never",
+  "fix_example": "Provide a non-generic fallback returning unknown instead of keyof unknown.",
+  "trap": "The generic type parameter is not used with keyof in any public method signature",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ant-design/pro-components",
+    "pr_number": 9831,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ant-design/pro-components/pull/9831#discussion_r4904565152 at src/utils/components/ProFormContext/index.tsx:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

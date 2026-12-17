@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unordered-map-iteration-nondeterministic-first-match",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unordered-map-iteration-nondeterministic-first-match",
+  "category": "api-contract",
+  "trigger": "Iterating over an unordered HashMap and returning on the first matching entry",
+  "guard_missing": "Deterministic ordering before selecting the first matching entry from a HashMap",
+  "root_cause": "Iterating an unordered HashMap and returning on the first match produces non-deterministic results when multiple entries match.",
+  "example": "Looping over HashMap entries to return the first failing item yields non-deterministic results when multiple fail",
+  "fix_example": "Sort keys or use an ordered map before returning the first matching entry",
+  "trap": "When at most one entry can match or callers only check pass/fail",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fabro-sh/fabro",
+    "pr_number": 713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/fabro-sh/fabro/pull/713#discussion_r3696013809 at lib/components/fabro-workflow/src/graph/routing.rs:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

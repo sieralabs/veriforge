@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-validation-blocks-noop-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eager-validation-blocks-noop-fallback",
+  "category": "api-contract",
+  "trigger": "A required field is validated before checking whether auto-detection produces any output.",
+  "guard_missing": "Defer the requirement check until auto-detection actually yields a result.",
+  "root_cause": "Validating a required name before auto-detection runs throws even when auto-detection yields no output.",
+  "example": "Throwing on missing `pkg.name` when `bin === undefined` breaks packages that have no `bin` files.",
+  "fix_example": "Defer the if (!pkg.name) check until after auto-detection produces a non-empty result.",
+  "trap": "Not a bug when the feature was explicitly enabled by the user.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rolldown/tsdown",
+    "pr_number": 931,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rolldown/tsdown/pull/931#discussion_r3143152691 at src/features/pkg/exports.ts:524.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

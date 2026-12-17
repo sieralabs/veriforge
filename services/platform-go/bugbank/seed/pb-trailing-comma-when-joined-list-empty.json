@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trailing-comma-when-joined-list-empty",
+  "bank": "production",
+  "language": "Go",
+  "class": "trailing-comma-when-joined-list-empty",
+  "category": "api-contract",
+  "trigger": "All optional entries are filtered out after a prefix that already includes a trailing comma",
+  "guard_missing": "Only append the comma when the joined slice is non-empty or include prefix in the slice",
+  "root_cause": "Prefix ends with a comma, so when all entries are filtered out, strings.Join leaves an invalid trailing comma.",
+  "example": "Prefix ends with '\"k\":\"v\",' and strings.Join(emptySlice, \",\") produces invalid JSON with trailing comma",
+  "fix_example": "items := []string{prefixItem}; ...; spec += strings.Join(items, \",\")",
+  "trap": "Not a bug when at least one entry is guaranteed or the prefix omits the trailing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubearmor/KubeArmor",
+    "pr_number": 3096,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubearmor/KubeArmor/pull/3096#discussion_r4852277318 at KubeArmor/core/k8sHandler.go:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

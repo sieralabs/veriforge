@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-bypasses-error-handler",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-return-bypasses-error-handler",
+  "category": "error-handling",
+  "trigger": "Inlining a closure turns ? into an early return from the outer function",
+  "guard_missing": "Update state or run error-path cleanup before propagating error",
+  "root_cause": "Inlining a closure turns `?` into an outer function return, bypassing the error handler that updates iterator state.",
+  "example": "Inlining a closure causes ? on a failing step to bypass the outer error-cleanup handler.",
+  "fix_example": "Match the fallible call, update or clean up state on `Err`, then propagate the error.",
+  "trap": "Not a bug if the outer caller handles the cleanup or no state update is needed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trynova/nova",
+    "pr_number": 995,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/trynova/nova/pull/995#discussion_r4366570310 at nova_vm/src/engine/bytecode/vm/binding_methods.rs:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-length-derived-id-collides-after-deletion",
+  "bank": "production",
+  "language": "Python",
+  "class": "length-derived-id-collides-after-deletion",
+  "category": "data-integrity",
+  "trigger": "Assigning sequence IDs from collection length after deleting earlier items.",
+  "guard_missing": "Monotonic counter or max-existing-ID tracking instead of current collection length.",
+  "root_cause": "Assigning sequence IDs from `len(entries)` after non-tail deletion reuses IDs, colliding with surviving entries.",
+  "example": "Deleting items 0 and 1 then appending assigns ID len(items)==2, colliding with surviving item",
+  "fix_example": "Use a monotonic sequence counter or renumber surviving entries on deletion instead of using `len(entries)`.",
+  "trap": "Items are only ever popped from the tail or IDs are renumbered on deletion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EverMind-AI/Raven",
+    "pr_number": 1588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gloryfromca (Apache-2.0); verbatim comment not stored. Source: https://github.com/EverMind-AI/Raven/pull/1588#discussion_r4870888576 at raven/agent/window/turn_log.py:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-caller-receives-superseded-inflight-result",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "caller-receives-superseded-inflight-result",
+  "category": "concurrency",
+  "trigger": "In-flight load is superseded, but callers still await the original.",
+  "guard_missing": "Forward callers to the replacement observable or promise when superseding an in-flight load",
+  "root_cause": "Supersession switches generation while callers keep the original in-flight observable.",
+  "example": "Activation helper switches to new generation while returning the old pending observable to callers",
+  "fix_example": "Return the replacement observable so callers receive only the superseding result.",
+  "trap": "When superseding an in-flight load also cancels or redirects the returned observable",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ngx-translate/core",
+    "pr_number": 1696,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rbalet (MIT); verbatim comment not stored. Source: https://github.com/ngx-translate/core/pull/1696#discussion_r4958552156 at projects/ngx-translate/src/lib/translate.service.ts:570.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

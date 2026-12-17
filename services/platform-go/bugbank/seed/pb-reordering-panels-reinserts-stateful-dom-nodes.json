@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reordering-panels-reinserts-stateful-dom-nodes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reordering-panels-reinserts-stateful-dom-nodes",
+  "category": "ui-state",
+  "trigger": "Rendering tabpanels in tab order so tab reordering moves mounted panel DOM nodes",
+  "guard_missing": "No stable DOM order for tabpanels independent of visual tab order",
+  "root_cause": "Rendering tabpanels in user-reorderable tab order causes React to re-insert DOM nodes, reloading stateful iframes.",
+  "example": "Reordering tabs re-inserts keyed tabpanel nodes in React, reloading iframes and resetting scroll",
+  "fix_example": "Render tabpanels in a stable DOM order independent of the visual tab strip order.",
+  "trap": "Tabpanels are unmounted when inactive or contain no stateful DOM elements",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gptme/gptme",
+    "pr_number": 6447,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MIT); verbatim comment not stored. Source: https://github.com/gptme/gptme/pull/6447#discussion_r4962992567 at webui/src/components/RightSidebarContent.tsx:288.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

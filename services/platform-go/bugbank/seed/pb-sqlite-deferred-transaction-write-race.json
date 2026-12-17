@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sqlite-deferred-transaction-write-race",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sqlite-deferred-transaction-write-race",
+  "category": "concurrency",
+  "trigger": "SQLite transaction started with default DEFERRED mode reads state before writing",
+  "guard_missing": "Use BEGIN IMMEDIATE for read-then-write transactions and handle SQLITE_BUSY",
+  "root_cause": "pool.begin() issues DEFERRED transaction, taking a read snapshot without write lock, causing",
+  "example": "let mut tx = pool.begin().await?; let state = read(&mut tx).await?; write(&mut tx",
+  "fix_example": "let mut tx = pool.begin_with(\"BEGIN IMMEDIATE\").await?; on all competing read-then-write paths, plus SQLITE_BUSY",
+  "trap": "When the transaction is strictly read-only or single-writer serialization is enforced externally",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "security-union/videocall-rs",
+    "pr_number": 802,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by darioalessandro (Apache-2.0); verbatim comment not stored. Source: https://github.com/security-union/videocall-rs/pull/802#discussion_r3621834676 at meeting-api/src/db/sqlite/participants.rs:63. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/security-union/videocall-rs/pull/802#discussion_r3011290961 at meeting-api/src/db/sqlite/participants.rs:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

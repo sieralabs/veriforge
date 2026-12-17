@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-newline-collapse-extends-line-comments",
+  "bank": "production",
+  "language": "Go",
+  "class": "newline-collapse-extends-line-comments",
+  "category": "api-contract",
+  "trigger": "Newlines are collapsed into spaces before stripping // line comments from source text.",
+  "guard_missing": "Strip line comments before collapsing newlines into a single line.",
+  "root_cause": "Collapsing newlines before stripping // line comments causes inline comments to swallow the rest of the signature.",
+  "example": "Signature builder collapses newlines, causing an inline // comment to swallow the closing parenthesis.",
+  "fix_example": "Strip // line comments from source text before collapsing newlines into spaces.",
+  "trap": "Input is guaranteed to contain no line comments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zzet/gortex",
+    "pr_number": 2224,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zzet (Apache-2.0); verbatim comment not stored. Source: https://github.com/zzet/gortex/pull/2224#discussion_r4890765513 at internal/analysis/contracts.go:228.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

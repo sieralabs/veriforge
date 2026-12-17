@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-empty-registration-field-silently-drops",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-empty-registration-field-silently-drops",
+  "category": "api-contract",
+  "trigger": "Required-in-practice slice field on registration struct is left empty.",
+  "guard_missing": "Validating non-empty registration patterns at startup and failing fast with an error",
+  "root_cause": "No startup validation lets callers omit the field, silently dropping routes.",
+  "example": "External callers constructing NamedVirtualWorkspace without Patterns compile fine but all routes 404",
+  "fix_example": "Validate len(entry.Patterns) > 0 during registration and return an error or panic if empty.",
+  "trap": "Empty slice is a valid opt-out that intentionally disables routing for that entry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kcp-dev/kcp",
+    "pr_number": 4543,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mjudeikis-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kcp-dev/kcp/pull/4543#discussion_r4458863554 at staging/src/github.com/kcp-dev/virtual-workspace-framework/pkg/rootapiserver/config.go:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

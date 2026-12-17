@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-map-dedup-length-check-breaks-equality",
+  "bank": "production",
+  "language": "Go",
+  "class": "map-dedup-length-check-breaks-equality",
+  "category": "data-integrity",
+  "trigger": "Input slices contain duplicate keys when compared via map-based equality",
+  "guard_missing": "Deduplicate keys or compare frequencies instead of rejecting len(map) != len(slice)",
+  "root_cause": "Comparing `len(map) != len(slice)` rejects valid slices containing duplicate keys, breaking set equality.",
+  "example": "Building map[k]=v from slice a and returning false when len(m) != len(a) fails on duplicates",
+  "fix_example": "Remove the `len(m) != len(a)` check or deduplicate keys before comparing.",
+  "trap": "When duplicate keys in the slice are genuinely invalid and must be rejected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubearmor/KubeArmor",
+    "pr_number": 3002,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by achrefbensaad (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubearmor/KubeArmor/pull/3002#discussion_r4765818392 at KubeArmor/networkPolicyEnforcer/networkPolicyEnforcer.go:1102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-pathname-compared-case-sensitively",
+  "bank": "production",
+  "language": "Python",
+  "class": "raw-pathname-compared-case-sensitively",
+  "category": "api-contract",
+  "trigger": "URL pathname is compared against a mixed-case or non-ASCII username without decoding or lowercasing",
+  "guard_missing": "Decode percent-encoding and normalize case on both pathname and target",
+  "root_cause": "Comparing raw a.pathname case-sensitively without percent-decoding fails when hrefs are lowercased or percent-encoded.",
+  "example": "Comparing raw a.pathname to profilePath fails when href is lowercase or percent-encoded",
+  "fix_example": "Compare decodeURIComponent(a.pathname).toLowerCase() against the lowercased target path.",
+  "trap": "Not a bug if the target identifier is already ASCII lowercase and URL-encoded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stickerdaniel/linkedin-mcp-server",
+    "pr_number": 1619,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ConnorMoss02 (Apache-2.0); verbatim comment not stored. Source: https://github.com/stickerdaniel/linkedin-mcp-server/pull/1619#discussion_r4918234712 at linkedin_mcp_server/linkedin/connection_actions.py:218.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-persisted-counter-increment-overflow",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-persisted-counter-increment-overflow",
+  "category": "error-handling",
+  "trigger": "A sequence or counter read from disk is incremented with plain + instead of checked_add",
+  "guard_missing": "Using checked_add and returning an error when the persisted counter is at MAX",
+  "root_cause": "Incrementing a persisted u64 counter with + 1 panics in debug or wraps to 0 on u64::MAX.",
+  "example": "Reading seq = u64::MAX from an on-disk log and doing seq + 1 panics in debug or wraps to 0 in release",
+  "fix_example": "let next = seq.checked_add(1).ok_or(OverflowError)?;",
+  "trap": "Not a bug if the counter is validated to be below MAX during deserialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-governance-toolkit",
+    "pr_number": 4730,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MohammadHaroonAbuomar (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-governance-toolkit/pull/4730#discussion_r4921385727 at agent-governance-rust/agentmesh/src/audit.rs:426.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

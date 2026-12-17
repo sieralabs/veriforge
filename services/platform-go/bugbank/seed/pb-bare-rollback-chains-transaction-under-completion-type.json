@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-rollback-chains-transaction-under-completion-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "bare-rollback-chains-transaction-under-completion-type",
+  "category": "resource-lifecycle",
+  "trigger": "MySQL session has completion_type=1 and error cleanup runs bare ROLLBACK",
+  "guard_missing": "Use ROLLBACK NO CHAIN or disable chaining during error cleanup",
+  "root_cause": "With MySQL completion_type=1, bare ROLLBACK chains a new transaction instead of ending it, leaking an open transaction.",
+  "example": "Error-path ROLLBACK implicitly opens a new chained transaction on pooled connection",
+  "fix_example": "Use ROLLBACK NO CHAIN (or disable completion_type chaining) during error cleanup on pooled connections.",
+  "trap": "Session completion_type is default (0) or engine does not support chaining",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytebase/dbhub",
+    "pr_number": 556,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bytebase/dbhub/pull/556#discussion_r4873673870 at src/utils/readonly-transaction.ts:217.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

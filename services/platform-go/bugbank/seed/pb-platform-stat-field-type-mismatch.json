@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-platform-stat-field-type-mismatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "platform-stat-field-type-mismatch",
+  "category": "api-contract",
+  "trigger": "fstatat or stat st_dev/st_ino field assigned to u64 tuple on macOS",
+  "guard_missing": "cast or use libc::dev_t/ino_t instead of assuming u64",
+  "root_cause": "stat.st_dev is i32 on macOS but u64 on Linux, causing a type mismatch against (u64, u64) during macOS compilation.",
+  "example": "Returning (stat.st_dev, stat.st_ino) as (u64, u64) fails to compile on macOS where st_dev is i32.",
+  "fix_example": "Use libc::dev_t/libc::ino_t or explicitly cast stat.st_dev as u64 for cross-platform compatibility.",
+  "trap": "Not a bug when the crate is Linux-only or explicitly casts st_dev to u64.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "perplexityai/SPACE",
+    "pr_number": 3341,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shrikant-pplx (Apache-2.0); verbatim comment not stored. Source: https://github.com/perplexityai/SPACE/pull/3341#discussion_r4957194228 at crates/l40_api/node/mgr/server/src/service/commit_exchange.rs:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

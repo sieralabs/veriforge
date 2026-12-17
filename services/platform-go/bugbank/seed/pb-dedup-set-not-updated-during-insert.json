@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dedup-set-not-updated-during-insert",
+  "bank": "production",
+  "language": "Python",
+  "class": "dedup-set-not-updated-during-insert",
+  "category": "data-integrity",
+  "trigger": "Iterating over undeduplicated items and checking a seen set without adding inserted items",
+  "guard_missing": "Add each newly inserted key to the seen set or deduplicate input before looping",
+  "root_cause": "Membership set existing is not updated when adding new rows, so duplicate items in targets insert duplicate records.",
+  "example": "for t in targets: if t not in existing: db.add(Row(t)) fails on duplicate t",
+  "fix_example": "if t not in existing: db.add(Row(t)); existing.add(t)",
+  "trap": "Not a bug if targets is guaranteed unique by construction before the loop",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openagents-org/openagents",
+    "pr_number": 319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openagents-org/openagents/pull/319#discussion_r2969358952 at workspace/backend/app/mods/workspace_mod.py:605.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

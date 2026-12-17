@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-panicking-check-latches-unrelated-panic",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drop-panicking-check-latches-unrelated-panic",
+  "category": "error-handling",
+  "trigger": "Drop guard checks thread::panicking() and latches a permanent fault flag.",
+  "guard_missing": "Checking whether the guarded operation itself panicked rather than global thread::panicking()",
+  "root_cause": "Drop checks global panicking state, latching faults during unrelated outer panics.",
+  "example": "StateGuard::drop poisons a valid logger during an unrelated outer panic.",
+  "fix_example": "Track operation-local completion (completed: bool) instead of std::thread::panicking() in Drop.",
+  "trap": "Not a bug if the guard is never constructed during stack unwinding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-governance-toolkit",
+    "pr_number": 4730,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MohammadHaroonAbuomar (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-governance-toolkit/pull/4730#discussion_r4921385747 at agent-governance-rust/agentmesh/src/audit.rs:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

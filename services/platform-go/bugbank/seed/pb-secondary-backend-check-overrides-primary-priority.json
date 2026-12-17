@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-secondary-backend-check-overrides-primary-priority",
+  "bank": "production",
+  "language": "Python",
+  "class": "secondary-backend-check-overrides-primary-priority",
+  "category": "api-contract",
+  "trigger": "Auto-selecting a secondary backend whenever available without checking primary backend availability",
+  "guard_missing": "Check that higher-priority backends (e.g., CUDA) are unavailable before selecting fallback",
+  "root_cause": "Checking secondary availability without excluding primary overrides primary priority.",
+  "example": "if accel == \"auto\" and xpu.is_available(): accel = \"xpu\" overrides CUDA",
+  "fix_example": "if accel == \"auto\" and not primary_available() and secondary_available(): select_secondary()",
+  "trap": "Secondary backend is intentionally higher priority than the primary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-edge-platform/anomalib",
+    "pr_number": 4018,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-edge-platform/anomalib/pull/4018#discussion_r4915421617 at src/anomalib/engine/engine.py:325.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

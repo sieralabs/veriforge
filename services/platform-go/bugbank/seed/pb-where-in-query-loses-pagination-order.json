@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-where-in-query-loses-pagination-order",
+  "bank": "production",
+  "language": "Go",
+  "class": "where-in-query-loses-pagination-order",
+  "category": "data-integrity",
+  "trigger": "Paginated IDs are re-fetched with SQL WHERE id IN without preserving order.",
+  "guard_missing": "ORDER BY FIELD/CASE or in-memory reordering matching the original ID sequence.",
+  "root_cause": "Re-fetching paginated IDs with SQL WHERE IN without ORDER BY lets the database return rows in arbitrary order.",
+  "example": "Querying paginated IDs then loading rows via WHERE id IN (...) returns rows in arbitrary order.",
+  "fix_example": "Add ORDER BY CASE/FIELD matching the ID list or reorder the fetched rows in memory by ID.",
+  "trap": "Not a bug if the outer query has an explicit ORDER BY or order is irrelevant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "realworld-apps/golang-gin-realworld-example-app",
+    "pr_number": 47,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/realworld-apps/golang-gin-realworld-example-app/pull/47#discussion_r2659128042 at articles/models.go:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

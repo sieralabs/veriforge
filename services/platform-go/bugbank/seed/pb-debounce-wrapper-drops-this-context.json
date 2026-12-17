@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-debounce-wrapper-drops-this-context",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "debounce-wrapper-drops-this-context",
+  "category": "api-contract",
+  "trigger": "Debounced wrapper invokes wrapped method directly without forwarding receiver context",
+  "guard_missing": "Capture outer this and invoke wrapped function via fn.apply(this, args)",
+  "root_cause": "debounce invokes fn(...args) inside an arrow callback without forwarding the wrapper's this receiver.",
+  "example": "function debounce(fn, ms) { return (...args) => setTimeout(() => fn(...args), ms); }",
+  "fix_example": "Capture const self = this in the wrapper and invoke fn.apply(self, args) inside setTimeout.",
+  "trap": "Safe when wrapped function is an arrow function or standalone function not using this",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ferdium/ferdium-app",
+    "pr_number": 2370,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ferdium/ferdium-app/pull/2370#discussion_r3000371772 at src/helpers/async-helpers.ts:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

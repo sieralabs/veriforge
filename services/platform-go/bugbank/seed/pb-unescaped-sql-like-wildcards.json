@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-sql-like-wildcards",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unescaped-sql-like-wildcards",
+  "category": "api-contract",
+  "trigger": "Interpolating user input into SQL LIKE pattern without escaping % and _",
+  "guard_missing": "Escape %, _, and escape char with ESCAPE clause",
+  "root_cause": "Unescaped % and _ in user input act as SQL LIKE wildcards, matching unintended entries.",
+  "example": "Querying LIKE ?1 || '%' with input 'ab_%' matches 'ab é' unexpectedly",
+  "fix_example": "escaped = escape_like(term); query(\"... LIKE ?1 || '%' ESCAPE '\\\\'\")",
+  "trap": "Wildcard matching on user input is intentionally supported.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kkawakam/rustyline",
+    "pr_number": 989,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kkawakam/rustyline/pull/989#discussion_r4302075019 at src/sqlite_history.rs:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

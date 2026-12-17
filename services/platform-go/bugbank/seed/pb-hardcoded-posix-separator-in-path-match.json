@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-posix-separator-in-path-match",
+  "bank": "production",
+  "language": "Go",
+  "class": "hardcoded-posix-separator-in-path-match",
+  "category": "api-contract",
+  "trigger": "Pattern or path uses OS-native backslash separators on Windows.",
+  "guard_missing": "Normalize paths with filepath.ToSlash or use filepath.Separator before matching.",
+  "root_cause": "matchWildcard hardcodes forward slashes (/**, /), failing when Windows callers or ExpandHome supply backslash-separated paths.",
+  "example": "Checking strings.HasSuffix(pattern, \"/**\") fails when pattern uses Windows backslashes.",
+  "fix_example": "normPat, normPath := filepath.ToSlash(pattern), filepath.ToSlash(path); if strings.HasSuffix(normPat, \"/**\") { ... }",
+  "trap": "Not a bug when inputs are already normalized to forward slashes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "joshmedeski/sesh",
+    "pr_number": 351,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/joshmedeski/sesh/pull/351#discussion_r2919518578 at lister/config_wildcard.go:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

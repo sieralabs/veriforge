@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-poll-aborts-on-rate-limit-429",
+  "bank": "production",
+  "language": "Python",
+  "class": "poll-aborts-on-rate-limit-429",
+  "category": "error-handling",
+  "trigger": "Idempotent status polling loop raises fatal error on HTTP 429 or 408",
+  "guard_missing": "Treating 429/408 as retryable within the polling deadline",
+  "root_cause": "Raising immediately on HTTP 429 or 408 during idempotent status polling abandons an active job.",
+  "example": "Polling GET /predictions/{id}/result raises immediately on 429, abandoning an active job.",
+  "fix_example": "Treat 429 and 408 as retryable in the polling loop, honoring Retry-After within deadline.",
+  "trap": "When 429 occurs on a non-idempotent creation POST without idempotency keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Agent-Field/agentfield",
+    "pr_number": 1224,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AbirAbbas (Apache-2.0); verbatim comment not stored. Source: https://github.com/Agent-Field/agentfield/pull/1224#discussion_r4666603548 at sdk/python/agentfield/media_providers.py:3294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

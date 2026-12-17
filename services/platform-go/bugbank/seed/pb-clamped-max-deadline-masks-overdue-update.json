@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clamped-max-deadline-masks-overdue-update",
+  "bank": "production",
+  "language": "Rust",
+  "class": "clamped-max-deadline-masks-overdue-update",
+  "category": "concurrency",
+  "trigger": "Distant future deadline is clamped to max instant, then updated with an overdue",
+  "guard_missing": "Check whether the new deadline is already overdue against current time before comparing.",
+  "root_cause": "Clamping distant future deadlines to u64::MAX without checking overdue status first masks newly overdue",
+  "example": "Clamping a far-future timer to u64::MAX causes a newly overdue timeout to compare later.",
+  "fix_example": "Check whether the updated deadline is already overdue against current time before comparing cached",
+  "trap": "Overdue deadlines are detected against current time before comparing cached host instants.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/openvmm",
+    "pr_number": 5483,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/openvmm/pull/5483#discussion_r4949951373 at vm/vmcore/src/vmtime.rs:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

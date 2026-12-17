@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-import-path-mismatch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "case-sensitive-import-path-mismatch",
+  "category": "api-contract",
+  "trigger": "Module import path uses different letter casing than the target filename on disk.",
+  "guard_missing": "Match import path casing exactly to the filename for case-sensitive filesystems.",
+  "root_cause": "Import path casing differs from the filename on disk, causing module resolution failure on case-sensitive filesystems.",
+  "example": "Importing \"./pages/contributing\" when the file is \"Contributing.tsx\" fails on Linux.",
+  "fix_example": "import Component from \"./pages/Component\"; // match exact filename casing",
+  "trap": "When the filesystem and bundler are case-insensitive or the file is lowercase.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CodeGraphContext/CodeGraphContext",
+    "pr_number": 1280,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/CodeGraphContext/CodeGraphContext/pull/1280#discussion_r3433638896 at website/src/App.tsx:13.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

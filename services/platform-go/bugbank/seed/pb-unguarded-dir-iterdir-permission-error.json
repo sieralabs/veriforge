@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-dir-iterdir-permission-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "unguarded-dir-iterdir-permission-error",
+  "category": "error-handling",
+  "trigger": "Fallback directory scan checks is_dir() then calls iterdir() on an unreadable directory",
+  "guard_missing": "try/except OSError around directory iteration to skip unreadable paths",
+  "root_cause": "Checking is_dir() then calling iterdir() without try/except OSError crashes on unreadable directories.",
+  "example": "if candidate_dir.is_dir():\n    for entry in sorted(candidate_dir.iterdir()): ...",
+  "fix_example": "Wrap directory iterdir() scans in try/except OSError and continue to the next candidate on failure.",
+  "trap": "PermissionError is intentionally propagated to fail fast on required directories",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openagents-org/openagents",
+    "pr_number": 317,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openagents-org/openagents/pull/317#discussion_r2961195014 at src/openagents/registry/loader.py:298.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

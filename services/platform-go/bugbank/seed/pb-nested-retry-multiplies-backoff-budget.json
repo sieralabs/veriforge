@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-retry-multiplies-backoff-budget",
+  "bank": "production",
+  "language": "Go",
+  "class": "nested-retry-multiplies-backoff-budget",
+  "category": "error-handling",
+  "trigger": "A retrying helper is invoked inside an outer retry loop on a best-effort path.",
+  "guard_missing": "Use a non-retrying client or cap total retry duration across nested loops.",
+  "root_cause": "Calling a retrying helper inside an outer retry loop multiplies total backoff duration and widens conflict windows.",
+  "example": "Outer loop retries 50 times calling CreateWithRetry (75s each), blocking worker for an hour.",
+  "fix_example": "Use a non-retrying client inside outer retry loops, or cap total retry budget across layers.",
+  "trap": "When the outer loop does not retry or the inner helper is non-retrying.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Altinity/clickhouse-operator",
+    "pr_number": 2103,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Slach (Apache-2.0); verbatim comment not stored. Source: https://github.com/Altinity/clickhouse-operator/pull/2103#discussion_r4363085922 at pkg/controller/chi/kube/config-map.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

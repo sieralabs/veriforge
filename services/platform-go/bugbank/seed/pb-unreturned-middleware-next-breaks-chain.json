@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unreturned-middleware-next-breaks-chain",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unreturned-middleware-next-breaks-chain",
+  "category": "concurrency",
+  "trigger": "Middleware handler invokes next() without returning its promise or result",
+  "guard_missing": "Return the next() call so upstream middleware awaits downstream completion",
+  "root_cause": "Calling Koa `next()` without returning its promise prevents upstream middleware from awaiting downstream async completion.",
+  "example": "Calling options.next() without return in Koa middleware breaks async promise chaining",
+  "fix_example": "Return the `next()` call: `return options.next();`.",
+  "trap": "Framework uses synchronous callback-style next() where return value is ignored",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typestack/routing-controllers",
+    "pr_number": 286,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MichalLytek (MIT); verbatim comment not stored. Source: https://github.com/typestack/routing-controllers/pull/286#discussion_r137921234 at src/driver/koa/KoaDriver.ts:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

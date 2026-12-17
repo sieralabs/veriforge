@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-legacy-enum-fallback-overwrites-valid-variant",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "legacy-enum-fallback-overwrites-valid-variant",
+  "category": "data-integrity",
+  "trigger": "Legacy numeric enum migration uses an if/else chain with a default else branch",
+  "guard_missing": "Missing check that value is not already a valid new-format enum variant",
+  "root_cause": "Legacy enum migration else-branch overwrites valid new-format enum strings with the default variant.",
+  "example": "if (val === 1) type = 'a'; else type = 'default'; overwrites valid 'b' strings",
+  "fix_example": "if (isValidEnum(val)) return val; // before legacy numeric fallback",
+  "trap": "When all valid values are exclusively legacy numeric codes and never new-format strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Authenticator-Extension/Authenticator",
+    "pr_number": 1283,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mymindstorm (MIT); verbatim comment not stored. Source: https://github.com/Authenticator-Extension/Authenticator/pull/1283#discussion_r1759923346 at src/models/otp.ts:271.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

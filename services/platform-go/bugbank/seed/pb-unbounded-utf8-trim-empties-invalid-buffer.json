@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-utf8-trim-empties-invalid-buffer",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-utf8-trim-empties-invalid-buffer",
+  "category": "data-integrity",
+  "trigger": "Binary payload ends with many invalid UTF-8 bytes",
+  "guard_missing": "Cap trailing incomplete-rune trimming to at most UTFMax-1 bytes",
+  "root_cause": "Unbounded trailing `RuneError` trimming can empty a buffer of invalid bytes, causing `utf8.Valid` to return true.",
+  "example": "Looping while DecodeLastRune returns RuneError consumes all 0xFF bytes, passing utf8.Valid",
+  "fix_example": "Bound the trailing incomplete-rune trimming loop to at most `utf8.UTFMax - 1` iterations.",
+  "trap": "Loop is bounded to UTFMax-1 bytes to handle only a single split rune",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bootdotdev/bootdev",
+    "pr_number": 158,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bootdotdev/bootdev/pull/158#discussion_r2940645630 at checks/http.go:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

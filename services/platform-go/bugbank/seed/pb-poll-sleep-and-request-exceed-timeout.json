@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-poll-sleep-and-request-exceed-timeout",
+  "bank": "production",
+  "language": "Python",
+  "class": "poll-sleep-and-request-exceed-timeout",
+  "category": "concurrency",
+  "trigger": "Polling loop sleeps full interval and uses fixed request timeout after deadline check.",
+  "guard_missing": "Bound sleep duration and per-request timeout by remaining time until overall deadline.",
+  "root_cause": "Polling loop checks deadline before sleeping full poll_interval and issues HTTP requests with fixed 60s",
+  "example": "A 1s timeout with 5s poll interval and 60s socket timeout waits 60s+ instead of 1s.",
+  "fix_example": "Clamp asyncio.sleep(min(poll_interval, remaining)) and wrap each poll request in asyncio.wait_for(..., timeout=remaining).",
+  "trap": "Sleep and request timeout are both clamped to remaining deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Agent-Field/agentfield",
+    "pr_number": 1224,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AbirAbbas (Apache-2.0); verbatim comment not stored. Source: https://github.com/Agent-Field/agentfield/pull/1224#discussion_r4666603537 at sdk/python/agentfield/media_providers.py:3289.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-separate-setter-fields-ignore-call-order",
+  "bank": "production",
+  "language": "Go",
+  "class": "separate-setter-fields-ignore-call-order",
+  "category": "api-contract",
+  "trigger": "Typed setter and generic header setter store to separate fields",
+  "guard_missing": "Store both setters in the same map so last write wins",
+  "root_cause": "Typed and raw header setters write to separate fields, so the typed field always overrides regardless of call order.",
+  "example": "Calling SetRange(0,9) then Set(\"Range\",\"bytes=10-19\") still sends bytes=0-9",
+  "fix_example": "Store typed setter values in the shared header map so the last setter call wins.",
+  "trap": "Typed setter is documented as always taking precedence over raw headers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "minio/minio-go",
+    "pr_number": 2369,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rraulinio (Apache-2.0); verbatim comment not stored. Source: https://github.com/minio/minio-go/pull/2369#discussion_r4767728958 at api-get-part.go:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

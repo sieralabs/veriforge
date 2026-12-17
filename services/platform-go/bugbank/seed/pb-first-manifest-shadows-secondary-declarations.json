@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-manifest-shadows-secondary-declarations",
+  "bank": "production",
+  "language": "Python",
+  "class": "first-manifest-shadows-secondary-declarations",
+  "category": "security",
+  "trigger": "A minimal primary manifest exists alongside a secondary manifest with declarations",
+  "guard_missing": "Union declarations across all supported manifests instead of breaking on the first",
+  "root_cause": "Breaking on the first valid manifest dict ignores skill declarations in secondary manifest files.",
+  "example": "Looping over manifest paths with `break` on the first valid file drops secondary manifest entries.",
+  "fix_example": "Collect and union skill roots across all present manifest files instead of breaking on the first.",
+  "trap": "Manifests are intentionally mutually exclusive with strict precedence.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/apm",
+    "pr_number": 6940,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/apm/pull/6940#discussion_r4965727768 at src/apm_cli/security/trust.py:803.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

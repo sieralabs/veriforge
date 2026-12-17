@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-separate-reads-desync-preview-and-digest",
+  "bank": "production",
+  "language": "Python",
+  "class": "separate-reads-desync-preview-and-digest",
+  "category": "security",
+  "trigger": "Mapping or property returns different values between digest computation and preview derivation",
+  "guard_missing": "Snapshot mapping once and derive both digest and preview from the same copy",
+  "root_cause": "Deriving digest and preview from separate reads of a mutable/custom Mapping lets an attacker show different values.",
+  "example": "Compute action_digest from mapping, then call derive_preview(mapping) on second read",
+  "fix_example": "snap = canonical_copy(params); digest = hash(snap); preview = derive(snap)",
+  "trap": "Mapping is an immutable dict or frozen snapshot already.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-governance-toolkit",
+    "pr_number": 4758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MohammadHaroonAbuomar (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-governance-toolkit/pull/4758#discussion_r4964468939 at agent-governance-python/agent-mesh/src/agentmesh/governance/approval_protocol/coordinator.py:319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

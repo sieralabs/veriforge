@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resize-observer-leaks-unmounted-nodes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "resize-observer-leaks-unmounted-nodes",
+  "category": "resource-lifecycle",
+  "trigger": "Tracking observed DOM elements in a Set without unobserving or deleting removed nodes",
+  "guard_missing": "Unobserve and remove elements from the Set when they leave the active DOM",
+  "root_cause": "observed Set retains strong references to unmounted DOM nodes because update() never unobserves or deletes removed",
+  "example": "ResizeObserver callback adds elements to a Set on mount but never unobserves on rebuild.",
+  "fix_example": "for (const el of observed) { if (!active.has(el)) { observer.unobserve(el); observed.delete(el) } }",
+  "trap": "Elements are stored in a WeakSet and observer.unobserve is called on cleanup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "liguobao/ds-harness-remote",
+    "pr_number": 1017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dreamfarer-space (MIT); verbatim comment not stored. Source: https://github.com/liguobao/ds-harness-remote/pull/1017#discussion_r4940674376 at packages/plugin/src/client/header-clearance.ts:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

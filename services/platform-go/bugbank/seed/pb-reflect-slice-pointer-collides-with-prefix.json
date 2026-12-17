@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-slice-pointer-collides-with-prefix",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-slice-pointer-collides-with-prefix",
+  "category": "data-integrity",
+  "trigger": "Cycle-detection map keys reflect.Value slices only by backing-array Pointer(), omitting Len and Cap.",
+  "guard_missing": "Include slice length and capacity in the deduplication key alongside backing pointer.",
+  "root_cause": "Pointer-only cycle key collides slices with subslice prefixes.",
+  "example": "A slice s and subslice s[:1] share a backing pointer, so deep-copy returns wrong length.",
+  "fix_example": "Include length: value.Len() and cap: value.Cap() in the slice deduplication key alongside ptr.",
+  "trap": "Map key includes Len() and Cap() or only tracks maps/pointers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Agent-Field/agentfield",
+    "pr_number": 1044,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AbirAbbas (Apache-2.0); verbatim comment not stored. Source: https://github.com/Agent-Field/agentfield/pull/1044#discussion_r3969479663 at sdk/go/agent/session.go:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

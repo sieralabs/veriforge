@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expiry-check-blocked-by-slow-await",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "expiry-check-blocked-by-slow-await",
+  "category": "concurrency",
+  "trigger": "Async poll awaits a slow network call before checking the local expiration deadline.",
+  "guard_missing": "Independent timer or pre-await deadline check to expire state regardless of network latency.",
+  "root_cause": "Awaiting a slow network call before checking local expiration leaves expired state active until the request resolves.",
+  "example": "await fetchStatus(); if (Date.now() > expiresAt) expire();",
+  "fix_example": "Drive expiration with an independent timer and guard late async completions against stale state.",
+  "trap": "The awaited call has a strict timeout shorter than the remaining expiry window.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EverMind-AI/Raven",
+    "pr_number": 1583,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gloryfromca (Apache-2.0); verbatim comment not stored. Source: https://github.com/EverMind-AI/Raven/pull/1583#discussion_r4867549791 at ui-web/src/features/settings/store.ts:548.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

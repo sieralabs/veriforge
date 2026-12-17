@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-misindented-return-after-raise",
+  "bank": "production",
+  "language": "Python",
+  "class": "misindented-return-after-raise",
+  "category": "api-contract",
+  "trigger": "A return statement is indented inside an error-raising if block instead of function body",
+  "guard_missing": "Dedent the return statement to function level so valid inputs return the value",
+  "root_cause": "Return statement is indented inside the error-raising if block, causing valid inputs to fall off and return None.",
+  "example": "if bad(x): raise ValueError(); return x leaves valid paths returning None",
+  "fix_example": "Dedent return value to function body level outside the validation if block.",
+  "trap": "The function is intentionally void and the return statement is dead code",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudtools/troposphere",
+    "pr_number": 1536,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by markpeek (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/cloudtools/troposphere/pull/1536#discussion_r361231613 at troposphere/cloudwatch.py:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

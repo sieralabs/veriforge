@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsafe-send-sync-on-unsynchronized-rc",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsafe-send-sync-on-unsynchronized-rc",
+  "category": "concurrency",
+  "trigger": "Implementing Send/Sync on a reference-counted handle with unsynchronized mutable state",
+  "guard_missing": "Mutex or atomic synchronization before marking an RC handle Send/Sync",
+  "root_cause": "Marking an RCHandle with unsynchronized mutable state as Send + Sync allows cross-thread data races.",
+  "example": "unsafe_send_sync!(DomSVG) marks an RCHandle with mutable unsynchronized attributes as Send+Sync, causing data races",
+  "fix_example": "Omit unsafe_send_sync! or wrap mutable shared state in a Mutex or atomic.",
+  "trap": "When the underlying refcounted type is internally synchronized with atomics or mutexes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-skia/rust-skia",
+    "pr_number": 1025,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pragmatrix (MIT); verbatim comment not stored. Source: https://github.com/rust-skia/rust-skia/pull/1025#discussion_r1758374001 at skia-safe/src/modules/svg.rs:232. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-rocksdb/rust-rocksdb/pull/1117#discussion_r4512282962 at src/sst_file_manager.rs:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

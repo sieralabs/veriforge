@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-continue-skips-loop-sleep-on-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "continue-skips-loop-sleep-on-error",
+  "category": "concurrency",
+  "trigger": "A polling loop's error branch executes continue, bypassing the sleep at the loop tail",
+  "guard_missing": "Sleep or apply backoff before continuing, or place the sleep at the start of the loop",
+  "root_cause": "An error branch executes continue before the loop-tail time.Sleep, causing a tight busy-loop on persistent errors.",
+  "example": "An unexpected API error hits a continue branch without sleeping, causing a tight busy-loop",
+  "fix_example": "if err != nil { time.Sleep(backoff); continue } before continuing the polling loop.",
+  "trap": "Not a bug when the loop uses a ticker or sleeps at iteration start.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubearmor/KubeArmor",
+    "pr_number": 2912,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sanskarzz (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubearmor/KubeArmor/pull/2912#discussion_r4887463259 at pkg/KubeArmorOperator/internal/controller/resources.go:1093.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

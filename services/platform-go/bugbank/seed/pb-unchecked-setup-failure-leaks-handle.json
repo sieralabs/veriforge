@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-setup-failure-leaks-handle",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-setup-failure-leaks-handle",
+  "category": "resource-lifecycle",
+  "trigger": "A newly allocated OS handle fails a subsequent initialization or association call.",
+  "guard_missing": "Check return status of setup calls and release the handle on failure.",
+  "root_cause": "Allocating an IME context without checking ImmAssociateContext or ImmSetOpenStatus return values leaks the handle on failure.",
+  "example": "ImmCreateContext succeeds, ImmSetOpenStatus fails, and ImmReleaseContext is never called.",
+  "fix_example": "Check return values of ImmAssociateContext and ImmSetOpenStatus and call ImmReleaseContext if either fails.",
+  "trap": "Setup return values are checked and the handle is released on any failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "not-fl3/miniquad",
+    "pr_number": 591,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/not-fl3/miniquad/pull/591#discussion_r2573742266 at src/native/windows.rs:782.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

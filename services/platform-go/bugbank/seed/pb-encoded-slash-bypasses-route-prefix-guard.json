@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-encoded-slash-bypasses-route-prefix-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "encoded-slash-bypasses-route-prefix-guard",
+  "category": "security",
+  "trigger": "Request path contains percent-encoded slashes before a prefix route match",
+  "guard_missing": "Decode and normalize URL path before prefix matching or proxy fallback",
+  "root_cause": "ServeMux matches raw encoded slashes literally, letting /_internal%2f... bypass the prefix guard to the proxy.",
+  "example": "Path /_internal%2fv0 skips /_internal/ handler and reaches backend proxy which decodes it",
+  "fix_example": "Decode r.URL.Path before prefix matching and reject protected prefixes in the catch-all handler before proxying.",
+  "trap": "Not a bug if the downstream server also leaves %2f encoded",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "emissary-ingress/emissary",
+    "pr_number": 6002,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/emissary-ingress/emissary/pull/6002#discussion_r4223652560 at cmd/entrypoint/healthcheck_server.go:95. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/stripe/stripe-go/pull/2499#discussion_r4648325859 at stripe.go:760.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

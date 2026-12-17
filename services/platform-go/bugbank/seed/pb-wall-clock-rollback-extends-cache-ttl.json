@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wall-clock-rollback-extends-cache-ttl",
+  "bank": "production",
+  "language": "Rust",
+  "class": "wall-clock-rollback-extends-cache-ttl",
+  "category": "data-integrity",
+  "trigger": "SystemTime::now().duration_since(loaded_at).unwrap_or_default() is used to check cache expiry",
+  "guard_missing": "Use monotonic Instant for elapsed-time checks or treat duration_since errors as",
+  "root_cause": "SystemTime::now().duration_since(loaded_at) fails on backward clock jumps, and unwrap_or_default() returns zero age, extending",
+  "example": "Clock steps back 1 hour; duration_since fails and unwrap_or_default() yields 0s age",
+  "fix_example": "Track loaded_at with monotonic Instant::now() and compute elapsed() instead of SystemTime.",
+  "trap": "When monotonic time is used or duration_since error is treated as expired",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nisshi-io/solace-nisshi",
+    "pr_number": 1522,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by solace-aross (Apache-2.0); verbatim comment not stored. Source: https://github.com/nisshi-io/solace-nisshi/pull/1522#discussion_r4964435037 at nisshi-schema/src/lib.rs:554.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
