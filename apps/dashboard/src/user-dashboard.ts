@@ -608,7 +608,7 @@ export function mountUserDashboardPage(
   function renderLoading(): void {
     resetRenderListeners()
     const root = el('div', undefined, 'vf-ud-root vf-user-dash')
-    const panel = el('section', undefined, 'vf-ud-panel')
+    const panel = el('section', undefined, 'vf-ds-card vf-ud-panel')
     const head = el('div', undefined, 'vf-ud-panel-head')
     const copyWrap = el('div')
     copyWrap.append(
@@ -624,7 +624,7 @@ export function mountUserDashboardPage(
   function renderLoadError(error: unknown): void {
     const rSignal = resetRenderListeners()
     const root = el('div', undefined, 'vf-ud-root vf-user-dash')
-    const panel = el('section', undefined, 'vf-ud-panel')
+    const panel = el('section', undefined, 'vf-ds-card vf-ud-panel')
     const head = el('div', undefined, 'vf-ud-panel-head')
     const copyWrap = el('div')
     const message =
@@ -632,7 +632,11 @@ export function mountUserDashboardPage(
         ? error.message
         : 'Could not load your personal dashboard right now.'
     copyWrap.append(el('h2', 'Unable to load personal dashboard'), el('p', message))
-    const retryBtn = el('button', 'Try again', 'vf-ud-btn vf-ud-btn-primary') as HTMLButtonElement
+    const retryBtn = el(
+      'button',
+      'Try again',
+      'vf-ds-btn vf-ds-btn-primary vf-ud-btn vf-ud-btn-primary',
+    ) as HTMLButtonElement
     retryBtn.type = 'button'
     retryBtn.dataset.focusKey = 'dashboard-retry'
     retryBtn.addEventListener('click', () => void loadDashboard(), { signal: rSignal })
@@ -778,7 +782,7 @@ export function mountUserDashboardPage(
       const launcherBtn = el(
         'button',
         'Review PR →',
-        'vf-ud-btn vf-ud-btn-primary',
+        'vf-ds-btn vf-ds-btn-primary vf-ud-btn vf-ud-btn-primary',
       ) as HTMLButtonElement
       launcherBtn.type = 'submit'
       launcherBtn.dataset.focusKey = 'launcher-submit'
@@ -813,7 +817,7 @@ export function mountUserDashboardPage(
     }
 
     // Connected Repositories Panel (shared across First-Run & Active states)
-    const reposPanel = el('section', undefined, 'vf-ud-panel')
+    const reposPanel = el('section', undefined, 'vf-ds-card vf-ud-panel')
     reposPanel.dataset.section = 'repos'
     reposPanel.dataset.focusSection = 'repos'
     reposPanel.setAttribute('aria-label', 'Connected repositories')
@@ -831,7 +835,9 @@ export function mountUserDashboardPage(
     const importToggleBtn = el(
       'button',
       pickerOpen ? 'Hide GitHub Picker' : 'Import from GitHub',
-      pickerOpen ? 'vf-ud-btn is-active' : 'vf-ud-btn vf-ud-btn-github',
+      pickerOpen
+        ? 'vf-ds-btn vf-ds-btn-outline vf-ud-btn is-active'
+        : 'vf-ds-btn vf-ds-btn-outline vf-ud-btn vf-ud-btn-github',
     ) as HTMLButtonElement
     importToggleBtn.type = 'button'
     importToggleBtn.dataset.focusKey = 'github-picker-toggle'
@@ -879,7 +885,7 @@ export function mountUserDashboardPage(
     const addRepoBtn = el(
       'button',
       busyRepo ? 'Adding…' : 'Add Repo',
-      'vf-ud-btn vf-ud-btn-secondary',
+      'vf-ds-btn vf-ds-btn-outline vf-ud-btn vf-ud-btn-secondary',
     ) as HTMLButtonElement
     addRepoBtn.type = 'submit'
     addRepoBtn.dataset.focusKey = 'repo-add-btn'
@@ -950,7 +956,7 @@ export function mountUserDashboardPage(
     }
 
     if (safeRepos.length > 0) {
-      const repoList = el('div', undefined, 'vf-ud-list')
+      const repoList = el('div', undefined, 'vf-ds-table-wrap vf-ud-list')
       for (const repo of safeRepos) {
         repoList.append(buildRepoRow(repo, rSignal))
       }
@@ -1007,7 +1013,7 @@ export function mountUserDashboardPage(
 
     if (isFirstRun) {
       // First-Run Focused Welcome Hero (zero 0/0/0 KPI noise, zero debug identity pills, single primary CTA)
-      const welcomeHero = el('header', undefined, 'vf-ud-welcome-hero')
+      const welcomeHero = el('header', undefined, 'vf-ds-card vf-ud-welcome-hero')
       welcomeHero.dataset.section = 'welcome-hero'
       welcomeHero.dataset.focusSection = 'launcher'
 
@@ -1052,7 +1058,7 @@ export function mountUserDashboardPage(
       header.append(identity)
 
       // 4-Column Horizontal Hairline KPI Strip
-      const kpis = el('section', undefined, 'vf-ud-kpis')
+      const kpis = el('section', undefined, 'vf-ds-card vf-ud-kpis')
       kpis.dataset.kpiStrip = 'true'
       kpis.setAttribute('aria-label', 'Personal workspace metrics')
       const kpiDefs = [
@@ -1092,7 +1098,7 @@ export function mountUserDashboardPage(
       }
 
       // Compact Inline Run PR Review Bar
-      const launcherPanel = el('section', undefined, 'vf-ud-launcher-bar')
+      const launcherPanel = el('section', undefined, 'vf-ds-card vf-ud-launcher-bar')
       launcherPanel.dataset.focusSection = 'launcher'
       launcherPanel.setAttribute('aria-label', 'Run PR review')
       const launcherCopy = el('div', undefined, 'vf-ud-launcher-copy')
@@ -1110,7 +1116,7 @@ export function mountUserDashboardPage(
       }
 
       // Recent Reviews Panel
-      const reviewsPanel = el('section', undefined, 'vf-ud-panel')
+      const reviewsPanel = el('section', undefined, 'vf-ds-card vf-ud-panel')
       reviewsPanel.dataset.section = 'reviews'
       reviewsPanel.dataset.focusSection = 'reviews'
       reviewsPanel.setAttribute('aria-label', 'Recent reviews')
@@ -1138,7 +1144,7 @@ export function mountUserDashboardPage(
           ),
         )
       } else {
-        const reviewList = el('div', undefined, 'vf-ud-list')
+        const reviewList = el('div', undefined, 'vf-ds-table-wrap vf-ud-list')
         for (const review of safeReviews) {
           reviewList.append(buildReviewRow(review, rSignal))
         }
@@ -1206,7 +1212,11 @@ export function mountUserDashboardPage(
     main.append(meta)
 
     const actions = el('div', undefined, 'vf-ud-item-actions')
-    const openBtn = el('button', safePrUrl ? 'Open' : 'Review', 'vf-ud-btn') as HTMLButtonElement
+    const openBtn = el(
+      'button',
+      safePrUrl ? 'Open' : 'Review',
+      'vf-ds-btn vf-ds-btn-outline vf-ud-btn',
+    ) as HTMLButtonElement
     openBtn.type = 'button'
     openBtn.dataset.focusKey = `open-review-btn-${review.job_id}`
     openBtn.addEventListener(
@@ -1229,7 +1239,7 @@ export function mountUserDashboardPage(
     const delBtn = el(
       'button',
       deletingReviewId === review.job_id ? 'Deleting…' : 'Delete',
-      'vf-ud-btn vf-ud-btn-danger',
+      'vf-ds-btn vf-ds-btn-outline vf-ud-btn vf-ud-btn-danger',
     ) as HTMLButtonElement
     delBtn.type = 'button'
     delBtn.dataset.deleteReview = review.job_id
@@ -1284,7 +1294,7 @@ export function mountUserDashboardPage(
     const delBtn = el(
       'button',
       deletingRepoId === repo.id ? 'Removing…' : 'Remove',
-      'vf-ud-btn vf-ud-btn-danger',
+      'vf-ds-btn vf-ds-btn-outline vf-ud-btn vf-ud-btn-danger',
     ) as HTMLButtonElement
     delBtn.type = 'button'
     delBtn.dataset.deleteRepo = repo.id
@@ -1444,7 +1454,7 @@ export function mountUserDashboardPage(
         const connectBtn = el(
           'button',
           isConnecting ? 'Connecting…' : '+ Connect',
-          'vf-ud-btn vf-ud-btn-github vf-ud-picker-connect-btn',
+          'vf-ds-btn vf-ds-btn-outline vf-ud-btn vf-ud-btn-github vf-ud-picker-connect-btn',
         ) as HTMLButtonElement
         connectBtn.type = 'button'
         connectBtn.disabled = isConnecting
@@ -1472,7 +1482,7 @@ export function mountUserDashboardPage(
     safeRepos: readonly UserRepository[],
     rSignal: AbortSignal,
   ): HTMLElement {
-    const picker = el('div', undefined, 'vf-ud-picker')
+    const picker = el('div', undefined, 'vf-ds-card vf-ud-picker')
     picker.id = 'vf-ud-github-picker'
     picker.dataset.githubPicker = 'true'
     picker.setAttribute('role', 'region')
@@ -1542,7 +1552,7 @@ export function mountUserDashboardPage(
     const loadBtn = el(
       'button',
       pickerLoading ? 'Loading…' : 'Load repos',
-      'vf-ud-btn vf-ud-btn-secondary',
+      'vf-ds-btn vf-ds-btn-outline vf-ud-btn vf-ud-btn-secondary',
     ) as HTMLButtonElement
     loadBtn.type = 'submit'
     loadBtn.disabled = pickerLoading
@@ -1590,7 +1600,7 @@ export function mountUserDashboardPage(
       safeRepos.map((repo) => repo.full_name.trim().toLowerCase()),
     )
 
-    const listEl = el('div', undefined, 'vf-ud-picker-list')
+    const listEl = el('div', undefined, 'vf-ds-table-wrap vf-ud-picker-list')
     listEl.dataset.githubPickerList = 'true'
 
     let countEl: HTMLElement | null = null

@@ -1368,20 +1368,27 @@ describe('user-dashboard personal isolated tenant UI', () => {
     })
   })
 
-  it('enforces dark color-scheme, [hidden] display:none !important, AA placeholders, flat hairlines, and :focus-visible in user-dashboard.css', () => {
+  it('enforces Light/Dark semantic tokens, color-scheme: inherit, [hidden] display:none !important, :focus-visible, and zero hardcoded dark colors in user-dashboard.css', () => {
     const userDashCss = readFileSync(
       new URL('./styles/user-dashboard.css', import.meta.url),
       'utf-8',
     )
-    expect(userDashCss).toContain('color-scheme: dark;')
+    expect(userDashCss).toContain('color-scheme: inherit;')
+    expect(userDashCss).not.toContain('color-scheme: dark')
     expect(userDashCss).toMatch(/\.vf-ud-picker\[hidden\][\s\S]*?display:\s*none\s*!important/)
-    expect(userDashCss).toContain('#9ca3af')
+    expect(userDashCss).toContain('var(--bg-surface)')
+    expect(userDashCss).toContain('var(--bg-elevated)')
+    expect(userDashCss).toContain('var(--border-subtle)')
+    expect(userDashCss).toContain('var(--text-primary)')
+    expect(userDashCss).toContain('var(--text-tertiary)')
+    expect(userDashCss).toContain('var(--cta-primary-bg')
     expect(userDashCss).toContain(':focus-visible')
-    expect(userDashCss).toContain('rgba(255, 255, 255, 0.06)')
-    expect(userDashCss).toContain('rgba(255, 255, 255, 0.03)')
+    expect(userDashCss).toContain('outline: 2px solid var(--accent-bright);')
+    expect(userDashCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(userDashCss).not.toContain('rgba(')
   })
 
-  it('uses a full-width single-column flow (max-width: 1080px) with calm active layout and zero duplicate preferences', async () => {
+  it('uses a full-width single-column flow (max-width: 1080px) with .vf-ds-* primitives and zero duplicate preferences', async () => {
     const userDashCss = readFileSync(
       new URL('./styles/user-dashboard.css', import.meta.url),
       'utf-8',
@@ -1417,11 +1424,17 @@ describe('user-dashboard personal isolated tenant UI', () => {
         .map((child) => child.className)
       expect(topClasses).toEqual([
         'vf-ud-header',
-        'vf-ud-kpis',
-        'vf-ud-launcher-bar',
+        'vf-ds-card vf-ud-kpis',
+        'vf-ds-card vf-ud-launcher-bar',
         'vf-ud-sections',
         'vf-ud-footer',
       ])
+
+      // Shared .vf-ds-* primitives wired cleanly on /dashboard
+      expect(root.findAll((el) => el.className.includes('vf-ds-card')).length).toBeGreaterThanOrEqual(4)
+      expect(root.findAll((el) => el.className.includes('vf-ds-table-wrap')).length).toBeGreaterThanOrEqual(1)
+      expect(root.findAll((el) => el.className.includes('vf-ds-btn-primary'))).toHaveLength(1)
+      expect(root.findAll((el) => el.className.includes('vf-ds-btn-outline')).length).toBeGreaterThanOrEqual(2)
 
       // Single-column KPI strip with unified 4 metrics
       const kpiStrip = root.findAll((el) => el.dataset.kpiStrip === 'true')[0]!

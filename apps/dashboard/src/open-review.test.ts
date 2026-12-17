@@ -538,20 +538,34 @@ describe('normalizeOpenReviewMode', () => {
 })
 
 describe('assertOpenReviewPayload and isSafeHttpUrl', () => {
-  it('validates https pull request URLs and rejects javascript/http schemes', () => {
+  it('validates https github.com pull request URLs and rejects javascript, http, credentials, and non-github hosts', () => {
     expect(isSafeHttpUrl('https://github.com/veriforgeai/veriforge/pull/89')).toBe(true)
+    expect(isSafeHttpUrl('HTTPS://GITHUB.COM/veriforgeai/veriforge/pull/89')).toBe(true)
     expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false)
     expect(isSafeHttpUrl('http://github.com/veriforgeai/veriforge/pull/89')).toBe(false)
+    expect(isSafeHttpUrl('https://evil.example/veriforgeai/veriforge/pull/89')).toBe(false)
+    expect(isSafeHttpUrl('https://user:pass@github.com/veriforgeai/veriforge/pull/89')).toBe(false)
     expect(isSafeHttpUrl(undefined)).toBe(false)
   })
 
-  it('validates open review payload shape and rejects malformed payloads', () => {
+  it('validates open review payload shape, sanitizes malformed findings/warnings/pr_url, and rejects malformed payloads', () => {
     expect(() => assertOpenReviewPayload(null)).toThrow()
     expect(() => assertOpenReviewPayload({ status: 'completed' })).toThrow(/job_id/)
     expect(() => assertOpenReviewPayload({ job_id: 'open-1', status: 'bogus' })).toThrow(/status/)
-    const parsed = assertOpenReviewPayload({ job_id: 'open-1', status: 'queued' })
+    const parsed = assertOpenReviewPayload({
+      job_id: 'open-1',
+      status: 'queued',
+      findings: [null, 'bad', { severity: 'bogus', title: 123, file: 42 }, { severity: 'HIGH', title: 'Valid bug', file: 'a.ts', line: 7 }],
+      warnings: 'not-an-array',
+      pull_request_url: 'https://evil.example/a/b/pull/1',
+    })
     expect(parsed.job_id).toBe('open-1')
-    expect(parsed.findings).toEqual([])
+    expect(parsed.findings).toEqual([
+      { severity: 'info', title: 'Untitled finding' },
+      { severity: 'high', title: 'Valid bug', file: 'a.ts', line: 7 },
+    ])
+    expect(parsed.warnings).toBeUndefined()
+    expect(parsed.pull_request_url).toBeUndefined()
     expect(parsed.mode).toBe('review')
   })
 })
@@ -626,8 +640,10 @@ describe('buildOpenReviewFixPrompt and buildOpenReviewMarkdown', () => {
 
     const backtickMd = buildOpenReviewMarkdown({
       ...sampleResult,
+      repository: 'org/[injected](https://evil.test)',
       findings: [{ severity: 'high', file: 'src/`weird`.ts', line: 3, title: 'Check <script> & [link]' }],
     })
+    expect(backtickMd).toContain('# Veriforge PR Review — org/\\[injected\\]\\(https://evil.test\\) · PR #107')
     expect(backtickMd).toContain('- Location: ``src/`weird`.ts:3``')
     expect(backtickMd).toContain('Check \\<script\\> & \\[link\\]')
 
@@ -934,7 +950,14 @@ describe('mountOpenReviewPage streamlined UI & flows', () => {
     unmount()
   })
 
-  it('ships streamlined flat-hairline CSS primitives', () => {
+  it('ships Light/Dark semantic token CSS primitives and .vf-ds-* classes with zero hardcoded dark colors', () => {
+    expect(openReviewCss).toContain('color-scheme: inherit;')
+    expect(openReviewCss).not.toContain('color-scheme: dark')
+    expect(openReviewCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(openReviewCss).not.toContain('rgba(')
+    expect(openReviewCss).toContain('var(--bg-surface)')
+    expect(openReviewCss).toContain('var(--border-subtle)')
+    expect(openReviewCss).toContain('var(--status-warn)')
     expect(openReviewCss).toContain('.open-segmented')
     expect(openReviewCss).toContain('.open-mode-wrap')
     expect(openReviewCss).toContain('.open-mode-group')
@@ -944,6 +967,10 @@ describe('mountOpenReviewPage streamlined UI & flows', () => {
     expect(openReviewCss).toContain('.open-session-panel:not([hidden])')
     expect(openReviewCss).toContain('.open-automation-details:not([open]) > .open-automation-body')
     expect(openReviewCss).toContain('.open-kpi-grid')
+    expect(openReviewSource).toContain('vf-ds-card')
+    expect(openReviewSource).toContain('vf-ds-table-wrap')
+    expect(openReviewSource).toContain('vf-ds-btn-primary')
+    expect(openReviewSource).toContain('vf-ds-btn-outline')
     expect(openReviewSource).toContain('Automate reviews on GitHub or run from CLI')
   })
 })
