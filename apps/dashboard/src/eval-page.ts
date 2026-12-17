@@ -115,6 +115,10 @@ export type EvalResults = Readonly<{
 
 export const EVAL_RESULTS: EvalResults = evalResultsData
 
+export function formatCount(value: number): string {
+  return value.toLocaleString('en-US')
+}
+
 export function formatPercent(numerator: number, denominator: number): string {
   if (denominator <= 0) return '0%'
   const pct = (numerator / denominator) * 100
@@ -181,14 +185,14 @@ export function buildEvalHeadlineStats(data: EvalResults): readonly EvalHeadline
       id: 'held-out-replay',
       kicker: `HELD-OUT REPLAY · N=${data.held_out_replay.sample_size}`,
       value:
-        replayBefore && replayRun1 && replayRun2
-          ? `${formatRatio(replayBefore.caught, replayBefore.total)} → ${formatRatio(replayRun1.caught, replayRun1.total)} / ${formatRatio(replayRun2.caught, replayRun2.total)}`
+        replayBefore && replayRun1
+          ? `${formatRatio(replayBefore.caught, replayBefore.total)} → ${formatRatio(replayRun1.caught, replayRun1.total)}`
           : '—',
       sub:
         replayBefore && replayRun1 && replayRun2
-          ? `${formatPercent(replayBefore.caught, replayBefore.total)} → ${formatPercent(replayRun1.caught, replayRun1.total)} / ${formatPercent(replayRun2.caught, replayRun2.total)}`
+          ? `${formatRatio(replayRun2.caught, replayRun2.total)} (${formatPercent(replayRun2.caught, replayRun2.total)}) run 2 · ${formatPercent(replayBefore.caught, replayBefore.total)} → ${formatPercent(replayRun1.caught, replayRun1.total)}`
           : '',
-      label: 'Stratified replay (run 1 / run 2 final deployed, bug bank OFF).',
+      label: 'Stratified replay across Go, TS, Python, and Rust (bug bank OFF).',
     },
     {
       id: 'ts-round4-bugs',
@@ -226,22 +230,34 @@ function attachInternalLink(
   link: HTMLAnchorElement,
   href: string,
   onNavigate?: (path: string) => void,
+  signal?: AbortSignal,
 ): void {
   link.href = href
   if (!onNavigate) return
-  link.addEventListener('click', (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-    event.preventDefault()
-    onNavigate(href)
-  })
+  link.addEventListener(
+    'click',
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate(href)
+    },
+    signal ? { signal } : undefined,
+  )
 }
+
+type EvalTableRow = Readonly<{
+  cells: readonly string[]
+  className?: string
+}>
 
 function createTable(
   headers: readonly string[],
-  rows: readonly (readonly string[])[],
+  rows: readonly (readonly string[] | EvalTableRow)[],
+  nowrapColumns: readonly number[] = [],
 ): HTMLElement {
-  const wrap = el('div', undefined, 'vf-pricing-table-wrap')
-  const table = el('table', undefined, 'vf-pricing-table')
+  const nowrapSet = new Set(nowrapColumns)
+  const wrap = el('div', undefined, 'vf-eval-table-wrap')
+  const table = el('table', undefined, 'vf-eval-table')
 
   const thead = el('thead')
   const headRow = el('tr')
@@ -252,9 +268,14 @@ function createTable(
 
   const tbody = el('tbody')
   for (const row of rows) {
-    const tr = el('tr')
-    row.forEach((cell, idx) => {
-      const td = el('td', cell, idx === 0 ? 'vf-pricing-td-cap' : undefined)
+    const cells = Array.isArray(row) ? row : (row as EvalTableRow).cells
+    const rowClass = Array.isArray(row) ? undefined : (row as EvalTableRow).className
+    const tr = el('tr', undefined, rowClass)
+    cells.forEach((cell, idx) => {
+      const classes: string[] = []
+      if (idx === 0) classes.push('vf-eval-td-cap')
+      if (nowrapSet.has(idx)) classes.push('vf-eval-td-nowrap')
+      const td = el('td', cell, classes.length > 0 ? classes.join(' ') : undefined)
       td.dataset.label = headers[idx] ?? ''
       tr.append(td)
     })
@@ -313,6 +334,40 @@ export function formatRound4Note(lang: EvalRound4Language, data: EvalResults): s
     return 'All planted bugs caught and all clean traps clean'
   }
   return `${formatRatio(lang.bugs_caught_strict, lang.bugs_total)} planted bugs caught; ${formatRatio(lang.traps_clean, lang.traps_total)} clean traps clean`
+}
+
+export function buildRound4TableRows(data: EvalResults): readonly EvalTableRow[] {
+  const languageRows: EvalTableRow[] = data.round4_fixtures.languages.map((lang) => ({
+    cells: [
+      lang.language,
+      formatRound4BugCell(lang),
+      formatRatioWithPercent(lang.traps_clean, lang.traps_total),
+      formatRound4Note(lang, data),
+    ],
+  }))
+
+  const hasPythonInRound4 = data.round4_fixtures.languages.some(
+    (lang) => lang.language.toLowerCase() === 'python',
+  )
+  if (!hasPythonInRound4) {
+    const replayPython =
+      data.held_out_replay.per_language.find((l) => l.language.toLowerCase() === 'python')?.count ?? 0
+    const datasetPython =
+      data.dataset_counts.measurement_dataset.by_language.find(
+        (l) => l.language.toLowerCase() === 'python',
+      )?.count ?? 0
+    languageRows.push({
+      className: 'is-scope-note',
+      cells: [
+        'Python',
+        'Held-out suite',
+        'Held-out suite',
+        `Covered in Section 02 n=${data.held_out_replay.sample_size} held-out replay (${replayPython} Python entries) and Section 04 measurement dataset (${datasetPython} Python entries) — not part of the ${data.round4_fixtures.languages.length}-language Round 4 synthetic trap set`,
+      ],
+    })
+  }
+
+  return languageRows
 }
 
 export type MountEvalOptions = Readonly<{
@@ -425,6 +480,7 @@ export function mountEvalPage(
       formatPercent(run.caught, run.total),
       formatPr92RunDetails(run),
     ]),
+    [1, 2],
   )
   pr92Container.append(pr92Head, pr92Table)
   pr92Section.append(pr92Container)
@@ -454,6 +510,7 @@ export function mountEvalPage(
       formatPercent(run.caught, run.total),
       formatReplayRunDetails(run),
     ]),
+    [1, 2],
   )
 
   const run1 = data.held_out_replay.runs.find((r) => r.id === 'after-run-1')
@@ -483,18 +540,14 @@ export function mountEvalPage(
     el('h2', 'Per-language Round 4 sets & ts-round4 variance'),
     el(
       'p',
-      `Each language fixture set contains ${data.round4_fixtures.planted_bugs_per_language} planted bugs and ${data.round4_fixtures.clean_traps_per_language} clean traps evaluated under the ${data.round4_fixtures.prompt_variant}. Clean traps are scored strictly: any finding on a clean trap counts against precision.`,
+      `The Round 4 synthetic trap suite covers ${data.round4_fixtures.languages.map((l) => l.language).join(', ')} (${data.round4_fixtures.planted_bugs_per_language} planted bugs and ${data.round4_fixtures.clean_traps_per_language} clean traps per language under the ${data.round4_fixtures.prompt_variant}); Python is evaluated in Section 02's stratified held-out replay. Clean traps are scored strictly: any finding on a clean trap counts against precision.`,
     ),
   )
 
   const round4Table = createTable(
     ['Language', 'Planted Bugs', 'Clean Traps', 'Notes'],
-    data.round4_fixtures.languages.map((lang) => [
-      lang.language,
-      formatRound4BugCell(lang),
-      formatRatioWithPercent(lang.traps_clean, lang.traps_total),
-      formatRound4Note(lang, data),
-    ]),
+    buildRound4TableRows(data),
+    [2],
   )
 
   const tsSubhead = el(
@@ -520,6 +573,7 @@ export function mountEvalPage(
         formatTsRound4FalsePositives(run),
       ]
     }),
+    [1, 2, 3],
   )
 
   round4Container.append(round4Head, round4Table, tsSubhead, tsSubcopy, tsTable)
@@ -573,18 +627,18 @@ export function mountEvalPage(
   const embeddedMarkdownSeed = bank.embedded_seed - bank.promoted_public_pr_review
   bankCard.append(
     el('span', 'PRODUCTION BUG BANK (CURRENT)', 'vf-eval-stat-kicker'),
-    el('h3', `${bank.indexed_entries} indexed entries`),
+    el('h3', `${formatCount(bank.indexed_entries)} curated patterns`),
     el(
       'p',
-      `Current production bank counts: ${bank.embedded_seed} embedded seed entries (${embeddedMarkdownSeed} adjudicated Markdown + ${bank.promoted_public_pr_review} promoted public PR-review patterns) plus ${bank.adjudicated_pr92_misses} adjudicated PR #${data.pr92_first_catch.pr_number} misses = ${bank.indexed_entries} indexed. Audit runs above remain the dated ${data.snapshot.audit_date_label} bug-bank-OFF snapshot. Capped at ${bank.max_hints_injected_per_review} compressed hints injected per review.`,
+      `Current production bank counts: ${formatCount(bank.embedded_seed)} embedded seed entries (${formatCount(embeddedMarkdownSeed)} adjudicated Markdown + ${formatCount(bank.promoted_public_pr_review)} promoted public PR-review patterns) plus ${formatCount(bank.adjudicated_pr92_misses)} adjudicated PR #${data.pr92_first_catch.pr_number} misses = ${formatCount(bank.indexed_entries)} indexed. Audit runs above remain the dated ${data.snapshot.audit_date_label} bug-bank-OFF snapshot. Capped at ${bank.max_hints_injected_per_review} compressed hints injected per review.`,
     ),
   )
   const bankKv = el('ul', undefined, 'vf-eval-kv-list')
   const bankRows: readonly (readonly [string, string])[] = [
-    ['Indexed entries', String(bank.indexed_entries)],
-    ['Embedded seed entries', `${bank.embedded_seed} (${embeddedMarkdownSeed} Markdown + ${bank.promoted_public_pr_review} promoted)`],
-    ['Promoted public PR-review patterns', String(bank.promoted_public_pr_review)],
-    [`Adjudicated PR #${data.pr92_first_catch.pr_number} misses`, String(bank.adjudicated_pr92_misses)],
+    ['Indexed entries', formatCount(bank.indexed_entries)],
+    ['Embedded seed entries', `${formatCount(bank.embedded_seed)} (${formatCount(embeddedMarkdownSeed)} Markdown + ${formatCount(bank.promoted_public_pr_review)} promoted)`],
+    ['Promoted public PR-review patterns', formatCount(bank.promoted_public_pr_review)],
+    [`Adjudicated PR #${data.pr92_first_catch.pr_number} misses`, formatCount(bank.adjudicated_pr92_misses)],
     ['Max hints injected per review', `At most ${bank.max_hints_injected_per_review} compressed hints`],
     ['Measurement entries in prompts', data.dataset_counts.measurement_dataset.injected_into_prompts ? 'Yes' : 'Never (0)'],
   ]
@@ -713,9 +767,9 @@ export function mountEvalPage(
   )
   const ctaActions = el('div', undefined, 'vf-pricing-cta-actions')
   const startReview = el('a', 'Start a PR review', 'vf-landing-btn vf-landing-btn-primary')
-  attachInternalLink(startReview, '/review', options.onNavigate)
+  attachInternalLink(startReview, '/review', options.onNavigate, signal)
   const readDocs = el('a', 'Read documentation', 'vf-landing-btn vf-landing-btn-secondary')
-  attachInternalLink(readDocs, '/docs', options.onNavigate)
+  attachInternalLink(readDocs, '/docs', options.onNavigate, signal)
   ctaActions.append(startReview, readDocs)
   ctaBand.append(ctaCopy, ctaActions)
   ctaContainer.append(ctaBand)
