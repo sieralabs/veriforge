@@ -18,10 +18,10 @@ import {
   type UserReviewRecord,
 } from './auth-client'
 
-const GITHUB_OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
+const GITHUB_OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 const GITHUB_REPO_PATTERN = /^[A-Za-z0-9._-]{1,100}$/
 const GITHUB_PR_URL_PATTERN =
-  /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})\/pull\/[1-9][0-9]*\/?$/
+  /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})\/([A-Za-z0-9._-]{1,100})\/pull\/[1-9][0-9]*\/?$/
 const BRANCH_FORBIDDEN_CHARS = /[\u0000-\u0020\u007F~^:?*[\\\s]/
 
 function isValidRepoSegment(repo: string): boolean {
@@ -50,12 +50,23 @@ export function isValidGitHubPrUrl(value: string): boolean {
 }
 
 export function isValidGitBranchName(value: string): boolean {
+  if (/[\u0000-\u001F\u007F]/.test(value)) return false
   const trimmed = value.trim()
   if (!trimmed || trimmed.length > 120) return false
+  if (trimmed === '@') return false
   if (BRANCH_FORBIDDEN_CHARS.test(trimmed)) return false
   if (trimmed.startsWith('-') || trimmed.startsWith('/') || trimmed.endsWith('/')) return false
   if (trimmed.includes('..') || trimmed.includes('//') || trimmed.includes('@{')) return false
-  if (trimmed.endsWith('.') || trimmed.endsWith('.lock')) return false
+  for (const segment of trimmed.split('/')) {
+    if (
+      !segment ||
+      segment.startsWith('.') ||
+      segment.endsWith('.') ||
+      segment.endsWith('.lock')
+    ) {
+      return false
+    }
+  }
   return true
 }
 
@@ -82,6 +93,13 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
+export function formatReviewMode(mode: unknown): string {
+  if (typeof mode !== 'string') return 'REVIEW'
+  const cleaned = mode.replace(/[\u0000-\u001F\u007F]/g, '').trim()
+  if (!cleaned || !/^[A-Za-z0-9_-]{1,32}$/.test(cleaned)) return 'REVIEW'
+  return cleaned.toUpperCase()
+}
+
 function statusPillClass(status: string): string {
   if (status === 'completed') return 'vf-ud-status-pill is-completed'
   if (status === 'failed' || status === 'cancelled') return 'vf-ud-status-pill is-failed'
@@ -91,7 +109,29 @@ function statusPillClass(status: string): string {
 type FocusSnapshot = Readonly<{
   focusKey?: string
   id?: string
+  sectionKey?: string
 }>
+
+function findEnclosingFocusSection(container: HTMLElement, target: unknown): string | undefined {
+  let found: string | undefined
+  const walk = (node: unknown, currentSection: string | undefined): boolean => {
+    if (!node || typeof node !== 'object') return false
+    const elNode = node as HTMLElement & { children?: ArrayLike<unknown>; dataset?: Record<string, string> }
+    const nextSection = elNode.dataset?.focusSection?.trim() || currentSection
+    if (elNode === target) {
+      found = nextSection
+      return true
+    }
+    if (elNode.children) {
+      for (let i = 0; i < elNode.children.length; i += 1) {
+        if (walk(elNode.children[i], nextSection)) return true
+      }
+    }
+    return false
+  }
+  walk(container, undefined)
+  return found
+}
 
 function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
   if (typeof document === 'undefined') return null
@@ -104,8 +144,18 @@ function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
   if (!isInside) return null
   const focusKey = active.dataset?.focusKey?.trim() || undefined
   const id = typeof active.id === 'string' && active.id.trim() ? active.id.trim() : undefined
-  if (!focusKey && !id) return null
-  return { focusKey, id }
+  const sectionKey = findEnclosingFocusSection(container, active)
+  if (!focusKey && !id && !sectionKey) return null
+  return { focusKey, id, sectionKey }
+}
+
+function isEnabledFocusable(node: HTMLElement | null): node is HTMLElement {
+  if (!node || typeof node.focus !== 'function') return false
+  if (node.hidden) return false
+  const maybeDisableable = node as HTMLElement & { disabled?: boolean }
+  if (maybeDisableable.disabled) return false
+  if (node.getAttribute?.('aria-disabled') === 'true') return false
+  return true
 }
 
 function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HTMLElement | null {
@@ -139,11 +189,63 @@ function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HT
   return walk(root)
 }
 
+function findFocusSectionContainer(root: HTMLElement, sectionKey: string | undefined): HTMLElement | null {
+  if (!sectionKey) return null
+  const walk = (node: unknown): HTMLElement | null => {
+    if (!node || typeof node !== 'object') return null
+    const candidate = node as HTMLElement & { children?: ArrayLike<unknown>; dataset?: Record<string, string> }
+    if (candidate.dataset?.focusSection === sectionKey) return candidate
+    if (candidate.children) {
+      for (let i = 0; i < candidate.children.length; i += 1) {
+        const hit = walk(candidate.children[i])
+        if (hit) return hit
+      }
+    }
+    return null
+  }
+  return walk(root)
+}
+
+function findFirstEnabledButton(scope: HTMLElement, exclude: HTMLElement | null): HTMLElement | null {
+  const walk = (node: unknown): HTMLElement | null => {
+    if (!node || typeof node !== 'object') return null
+    const candidate = node as HTMLElement & { children?: ArrayLike<unknown> }
+    if (
+      candidate !== exclude &&
+      candidate.tagName === 'BUTTON' &&
+      isEnabledFocusable(candidate)
+    ) {
+      return candidate
+    }
+    if (candidate.children) {
+      for (let i = 0; i < candidate.children.length; i += 1) {
+        const hit = walk(candidate.children[i])
+        if (hit) return hit
+      }
+    }
+    return null
+  }
+  return walk(scope)
+}
+
 function restoreActiveFocus(root: HTMLElement, snapshot: FocusSnapshot | null): void {
   if (!snapshot) return
   const target = findFocusableBySnapshot(root, snapshot)
-  if (target && typeof target.focus === 'function') {
+  if (isEnabledFocusable(target)) {
     target.focus({ preventScroll: true })
+    return
+  }
+  const section = findFocusSectionContainer(root, snapshot.sectionKey)
+  const fallbackButton = findFirstEnabledButton(section ?? root, target)
+  if (fallbackButton) {
+    fallbackButton.focus({ preventScroll: true })
+    return
+  }
+  const fallbackContainer = section ?? root
+  if (typeof fallbackContainer.focus === 'function') {
+    fallbackContainer.tabIndex = -1
+    fallbackContainer.setAttribute?.('tabindex', '-1')
+    fallbackContainer.focus({ preventScroll: true })
   }
 }
 
@@ -163,8 +265,21 @@ export function mountUserDashboardPage(
 
   let data: UserDashboardPayload | null = null
   let loadEpoch = 0
+  type PrefsDraft = {
+    displayName: string
+    plan: AuthPlan
+    severityThreshold: SeverityThreshold
+    autoReviewPrs: boolean
+    emailDigest: boolean
+  }
   let launcherFeedback: { tone: 'error'; message: string } | null = null
   let launcherDraft = ''
+  let repoNameDraft = ''
+  let repoBranchDraft = 'main'
+  let repoDraftRevision = 0
+  let prefsDraft: PrefsDraft | null = null
+  let prefsDirty = false
+  let prefsDraftRevision = 0
   let repoFeedback: { tone: 'ok' | 'error'; message: string } | null = null
   let reviewFeedback: { tone: 'ok' | 'error'; message: string } | null = null
   let prefsFeedback: { tone: 'ok' | 'error'; message: string } | null = null
@@ -381,6 +496,7 @@ export function mountUserDashboardPage(
 
     // 3. Quick PR Review Launcher
     const launcherPanel = el('section', undefined, 'vf-ud-panel')
+    launcherPanel.dataset.focusSection = 'launcher'
     launcherPanel.setAttribute('aria-label', 'Quick PR review launcher')
     const launcherHead = el('div', undefined, 'vf-ud-panel-head')
     const launcherHeadText = el('div')
@@ -449,6 +565,7 @@ export function mountUserDashboardPage(
 
     // 4a. My Review History Panel
     const reviewsPanel = el('section', undefined, 'vf-ud-panel')
+    reviewsPanel.dataset.focusSection = 'reviews'
     reviewsPanel.setAttribute('aria-label', 'My review history')
     const reviewsHead = el('div', undefined, 'vf-ud-panel-head')
     const reviewsHeadText = el('div')
@@ -486,6 +603,7 @@ export function mountUserDashboardPage(
 
     // My Repositories Panel
     const reposPanel = el('section', undefined, 'vf-ud-panel')
+    reposPanel.dataset.focusSection = 'repos'
     reposPanel.setAttribute('aria-label', 'My repositories')
     const reposHead = el('div', undefined, 'vf-ud-panel-head')
     const reposHeadText = el('div')
@@ -503,16 +621,33 @@ export function mountUserDashboardPage(
     repoInput.dataset.focusKey = 'repo-name-input'
     repoInput.type = 'text'
     repoInput.name = 'full_name'
+    repoInput.value = repoNameDraft
     repoInput.placeholder = 'owner/repo'
     repoInput.setAttribute('aria-label', 'Repository owner/repo')
+    repoInput.addEventListener(
+      'input',
+      () => {
+        repoNameDraft = repoInput.value
+        repoDraftRevision += 1
+      },
+      { signal: rSignal },
+    )
     const branchInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
     branchInput.id = 'vf-ud-repo-branch'
     branchInput.dataset.focusKey = 'repo-branch-input'
     branchInput.type = 'text'
     branchInput.name = 'default_branch'
-    branchInput.value = 'main'
+    branchInput.value = repoBranchDraft
     branchInput.placeholder = 'main'
     branchInput.setAttribute('aria-label', 'Default branch')
+    branchInput.addEventListener(
+      'input',
+      () => {
+        repoBranchDraft = branchInput.value
+        repoDraftRevision += 1
+      },
+      { signal: rSignal },
+    )
     const addRepoBtn = el(
       'button',
       busyRepo ? 'Adding…' : 'Add Repo',
@@ -527,6 +662,8 @@ export function mountUserDashboardPage(
       (event) => {
         event.preventDefault()
         if (busyRepo) return
+        repoNameDraft = repoInput.value
+        repoBranchDraft = branchInput.value
         const fullName = repoInput.value.trim()
         const defaultBranch = branchInput.value.trim() || 'main'
         if (!isValidRepoFullName(fullName)) {
@@ -541,11 +678,12 @@ export function mountUserDashboardPage(
           repoFeedback = {
             tone: 'error',
             message:
-              'Enter a valid git branch name (max 120 chars, no spaces, "..", "@{", leading "-"/"/", or trailing "."/".lock").',
+              'Enter a valid git branch name (max 120 chars, no spaces, "..", "@{", bare "@", leading "-"/"/", or dot-prefixed/".lock" segments).',
           }
           renderDashboard()
           return
         }
+        const submitRevision = repoDraftRevision
         busyRepo = true
         repoFeedback = null
         renderDashboard()
@@ -556,6 +694,10 @@ export function mountUserDashboardPage(
           .then(() => {
             if (signal.aborted) return
             busyRepo = false
+            if (repoDraftRevision === submitRevision) {
+              repoNameDraft = ''
+              repoBranchDraft = 'main'
+            }
             repoFeedback = { tone: 'ok', message: `Added ${fullName} to your workspace.` }
             return loadDashboard(true)
           })
@@ -597,6 +739,7 @@ export function mountUserDashboardPage(
 
     // Workspace Preferences Panel
     const prefsPanel = el('section', undefined, 'vf-ud-panel')
+    prefsPanel.dataset.focusSection = 'prefs'
     prefsPanel.setAttribute('aria-label', 'Workspace preferences')
     const prefsHead = el('div', undefined, 'vf-ud-panel-head')
     const prefsHeadText = el('div')
@@ -605,6 +748,15 @@ export function mountUserDashboardPage(
       el('p', 'Customize your display profile, plan tier, and alert thresholds.'),
     )
     prefsHead.append(prefsHeadText)
+
+    const effectiveDisplayName = prefsDirty && prefsDraft ? prefsDraft.displayName : rawDisplayName
+    const effectivePlan = prefsDirty && prefsDraft ? prefsDraft.plan : safePlan
+    const effectiveSeverity =
+      prefsDirty && prefsDraft ? prefsDraft.severityThreshold : safePrefs.severity_threshold
+    const effectiveAutoReview =
+      prefsDirty && prefsDraft ? prefsDraft.autoReviewPrs : safePrefs.auto_review_prs
+    const effectiveEmailDigest =
+      prefsDirty && prefsDraft ? prefsDraft.emailDigest : safePrefs.email_digest
 
     const prefsForm = el('form', undefined, 'vf-ud-prefs-form') as HTMLFormElement
 
@@ -616,7 +768,7 @@ export function mountUserDashboardPage(
     nameInput.dataset.focusKey = 'prefs-display-name'
     nameInput.name = 'display_name'
     nameInput.type = 'text'
-    nameInput.value = rawDisplayName
+    nameInput.value = effectiveDisplayName
     nameField.append(nameLabel, nameInput)
 
     const planField = el('div', undefined, 'vf-auth-field')
@@ -633,10 +785,10 @@ export function mountUserDashboardPage(
     ] as const) {
       const opt = el('option', label) as HTMLOptionElement
       opt.value = val
-      if (safePlan === val) opt.selected = true
+      if (effectivePlan === val) opt.selected = true
       planSelect.append(opt)
     }
-    planSelect.value = safePlan
+    planSelect.value = effectivePlan
     planField.append(planLabel, planSelect)
 
     const sevField = el('div', undefined, 'vf-auth-field')
@@ -654,10 +806,10 @@ export function mountUserDashboardPage(
     ] as const) {
       const opt = el('option', label) as HTMLOptionElement
       opt.value = val
-      if (safePrefs.severity_threshold === val) opt.selected = true
+      if (effectiveSeverity === val) opt.selected = true
       sevSelect.append(opt)
     }
-    sevSelect.value = safePrefs.severity_threshold
+    sevSelect.value = effectiveSeverity
     sevField.append(sevLabel, sevSelect)
 
     const autoRow = el('label', undefined, 'vf-ud-toggle-row') as HTMLLabelElement
@@ -665,7 +817,7 @@ export function mountUserDashboardPage(
     autoCheck.type = 'checkbox'
     autoCheck.name = 'auto_review_prs'
     autoCheck.dataset.focusKey = 'prefs-auto-review'
-    autoCheck.checked = safePrefs.auto_review_prs
+    autoCheck.checked = effectiveAutoReview
     autoRow.append(el('span', 'Auto-review incoming pull requests'), autoCheck)
 
     const digestRow = el('label', undefined, 'vf-ud-toggle-row') as HTMLLabelElement
@@ -673,8 +825,25 @@ export function mountUserDashboardPage(
     digestCheck.type = 'checkbox'
     digestCheck.name = 'email_digest'
     digestCheck.dataset.focusKey = 'prefs-email-digest'
-    digestCheck.checked = safePrefs.email_digest
+    digestCheck.checked = effectiveEmailDigest
     digestRow.append(el('span', 'Weekly findings email digest'), digestCheck)
+
+    const syncPrefsDraft = (): void => {
+      prefsDirty = true
+      prefsDraftRevision += 1
+      prefsDraft = {
+        displayName: nameInput.value,
+        plan: normalizePlan(planSelect.value),
+        severityThreshold: normalizeSeverityThreshold(sevSelect.value),
+        autoReviewPrs: autoCheck.checked,
+        emailDigest: digestCheck.checked,
+      }
+    }
+    nameInput.addEventListener('input', syncPrefsDraft, { signal: rSignal })
+    planSelect.addEventListener('change', syncPrefsDraft, { signal: rSignal })
+    sevSelect.addEventListener('change', syncPrefsDraft, { signal: rSignal })
+    autoCheck.addEventListener('change', syncPrefsDraft, { signal: rSignal })
+    digestCheck.addEventListener('change', syncPrefsDraft, { signal: rSignal })
 
     const savePrefsBtn = el(
       'button',
@@ -691,6 +860,8 @@ export function mountUserDashboardPage(
       (event) => {
         event.preventDefault()
         if (busyPrefs) return
+        syncPrefsDraft()
+        const submitRevision = prefsDraftRevision
         const nextName = nameInput.value.trim()
         const nextPlan: AuthPlan = normalizePlan(planSelect.value)
         const nextSeverity: SeverityThreshold = normalizeSeverityThreshold(sevSelect.value)
@@ -713,6 +884,10 @@ export function mountUserDashboardPage(
           .then((updated) => {
             if (signal.aborted) return
             busyPrefs = false
+            if (prefsDraftRevision === submitRevision) {
+              prefsDirty = false
+              prefsDraft = null
+            }
             if (data) {
               data = {
                 ...data,
@@ -937,7 +1112,7 @@ export function mountUserDashboardPage(
     meta.append(
       el('span', review.status, statusPillClass(review.status)),
       el('span', `${review.findings_count} findings · ${review.high_critical_count} high/crit`),
-      el('span', review.mode.toUpperCase()),
+      el('span', formatReviewMode(review.mode)),
       el('span', formatDate(review.recorded_at)),
     )
     main.append(meta)
@@ -1062,6 +1237,9 @@ export function mountUserDashboardPage(
       const payload = await fetchMyDashboard({ fetchImpl: options.fetchImpl, signal })
       if (signal.aborted || requestEpoch !== loadEpoch) return
       data = payload
+      if (!prefsDirty) {
+        prefsDraft = null
+      }
       renderDashboard()
     } catch (error) {
       if (signal.aborted || requestEpoch !== loadEpoch) return

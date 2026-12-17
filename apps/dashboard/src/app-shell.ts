@@ -1631,6 +1631,23 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       menuBtn.focus()
     } else if (focusTarget === 'main') {
       main.focus()
+    } else if (focusTarget === 'none' && typeof document !== 'undefined') {
+      const active = document.activeElement as HTMLElement | null
+      const activeInMobileDrawer =
+        active !== null &&
+        (active === closeNavBtn ||
+          active === sidebar ||
+          (typeof sidebar.contains === 'function' && sidebar.contains(active)))
+      if (activeInMobileDrawer) {
+        if (typeof active.blur === 'function') {
+          active.blur()
+        }
+        if (typeof main.focus === 'function') {
+          main.tabIndex = -1
+          main.setAttribute('tabindex', '-1')
+          main.focus()
+        }
+      }
     }
   }
 

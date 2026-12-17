@@ -1132,6 +1132,60 @@ describe('true zero-code SaaS product homepage', () => {
     })
   })
 
+  it('skips queued initial section scroll microtask if unmounted before it runs', async () => {
+    const scrollCalls: unknown[] = []
+    const origDocument = globalThis.document
+    const origWindow = globalThis.window
+    const root = new StubElement('div')
+    const stubDocument = {
+      title: '',
+      activeElement: null as unknown,
+      createElement: (tag: string) => new StubElement(tag),
+      createElementNS: (_ns: string, tag: string) => new StubElement(tag),
+      createTextNode: (text: string) => new StubNode(text),
+      getElementById: (id: string) => {
+        const match = findStubElements(root, (el) => el.id === id)[0] ?? null
+        if (match) {
+          ;(match as unknown as { scrollIntoView: (arg: unknown) => void }).scrollIntoView = (arg) => {
+            scrollCalls.push(arg)
+          }
+        }
+        return match
+      },
+    }
+    const stubWindow = {
+      location: { pathname: '/features', hash: '' },
+      history: { pushState: () => {} },
+      sessionStorage: { getItem: () => null, setItem: () => {} },
+      matchMedia: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }),
+      scrollTo: (arg: unknown) => {
+        scrollCalls.push(arg)
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+    }
+    ;(globalThis as unknown as { document: unknown }).document = stubDocument
+    ;(globalThis as unknown as { window: unknown }).window = stubWindow
+    try {
+      const cleanup = mountLandingPage(root as unknown as HTMLElement, {
+        page: 'landing',
+        notFound: false,
+        pathname: '/pricing',
+        section: 'pricing',
+      })
+      // Dispose immediately before the queued microtask executes
+      cleanup()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(scrollCalls).toHaveLength(0)
+    } finally {
+      ;(globalThis as unknown as { document: unknown }).document = origDocument
+      ;(globalThis as unknown as { window: unknown }).window = origWindow
+    }
+  })
+
   it('enforces solid opaque sticky header (#050608), real focus-visible outlines, and [hidden] rules', () => {
     expect(landingCss).not.toContain('outline: none')
     expect(publicChromeCss).not.toContain('outline: none')
@@ -1143,6 +1197,9 @@ describe('true zero-code SaaS product homepage', () => {
     expect(landingCss).toContain('.vf-roadmap-tag.is-live')
     expect(landingCss).toMatch(/\.vf-pricing-badge\s*\{[^}]*white-space:\s*nowrap;[^}]*flex-shrink:\s*0;/s)
     expect(landingCss).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.vf-hero-secondary-sep\s*\{[^}]*display:\s*none;/)
+    expect(landingCss).not.toContain('.vf-landing-menu-btn')
+    expect(publicChromeCss).toMatch(/\.vf-landing-menu-btn\s*\{[^}]*display:\s*none;/)
+    expect(publicChromeCss).toMatch(/@media \(max-width: 960px\)[\s\S]*?\.vf-landing-menu-btn\s*\{[^}]*display:\s*inline-flex;/)
 
     const pricingCopy = JSON.stringify(LANDING_PRICING_TIERS)
     expect(pricingCopy.toLowerCase()).not.toContain('mockup')
