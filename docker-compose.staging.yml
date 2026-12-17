@@ -6,7 +6,7 @@ services:
     command:
       - sh
       - -c
-      - mkdir -p /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports && chown 10001:10001 /var/lib/veriforge/eval-dataset && chown -R 10001:10001 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports && chmod 0700 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports
+      - mkdir -p /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users && chown 10001:10001 /var/lib/veriforge/eval-dataset && chown -R 10001:10001 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users && chmod 0700 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     network_mode: none
@@ -45,6 +45,7 @@ services:
       # and the replay CLI reads the same files.
       VERIFORGE_EVAL_DATASET_DIR: "/var/lib/veriforge/eval-dataset"
       VERIFORGE_BUG_REPORTS_DIR: "/var/lib/veriforge/eval-dataset/bug-reports"
+      VERIFORGE_USERS_DIR: "/var/lib/veriforge/eval-dataset/users"
       # Production bug-bank retrieval defaults to enabled in the staging/production
       # bundle (override to false in the staging env to disable). The reviewed seed
       # ships embedded in the binary so no host production/ directory is required;
