@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "cancel-func-never-called-on-completion",
+  "category": "resource-lifecycle",
   "trigger": "context.WithCancel cancel func only invoked on abort paths, not natural completion",
   "guard_missing": "call cancel (or defer it) on every exit path including success",
+  "root_cause": "context.WithCancel cancel function only runs on abort paths, leaking child context resources on normal completion.",
   "example": "each finished viewer command leaks its child context because cancel runs only on user interrupt",
+  "fix_example": "`ctx, cancel := context.WithCancel(parent); defer cancel()`",
   "trap": "when parent context is canceled immediately after, reclaiming children",
   "provenance": {
     "source": "public-github-pr-review-comment",

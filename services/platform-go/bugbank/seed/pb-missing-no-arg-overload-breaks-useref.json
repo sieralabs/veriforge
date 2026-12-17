@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "missing-no-arg-overload-breaks-useref",
+  "category": "api-contract",
   "trigger": "useRef type definition lacks a zero-argument overload with default undefined",
   "guard_missing": "Add overload export function useRef<T = undefined>(): RefObject<T | undefined>",
+  "root_cause": "Omitting a zero-argument useRef overload breaks type-checking for useRef<T>() calls.",
   "example": "Calling useRef<HTMLDivElement>() with no arguments fails type-checking when only useRef<T>(initialValue: T)",
+  "fix_example": "export function useRef<T = undefined>(): RefObject<T | undefined>;",
   "trap": "The API intentionally requires an explicit initialValue argument.",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "async-retry-unbounded-by-teardown-signal",
+  "category": "concurrency",
   "trigger": "Component unmounts while an async retry/polling helper is in flight",
   "guard_missing": "Pass an AbortSignal tied to component teardown into the retryable request",
+  "root_cause": "Checking disposal only after fetchWithRetry() resolves lets retries continue after unmount and trigger global side effects.",
   "example": "Checking isDisposed only after fetchWithRetry() resolves lets retries continue after unmount and fire global toasts",
+  "fix_example": "fetchWithRetry(url, { signal: teardownController.signal }); // on unmount: teardownController.abort();",
   "trap": "Not a bug if the helper already accepts and honors a lifecycle AbortSignal",
   "provenance": {
     "source": "public-github-pr-review-comment",

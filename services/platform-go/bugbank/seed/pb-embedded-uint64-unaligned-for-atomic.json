@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "embedded-uint64-unaligned-for-atomic",
+  "category": "concurrency",
   "trigger": "Struct with leading uint64 is embedded after a smaller field on 32-bit platforms",
   "guard_missing": "Use atomic.Uint64 instead of raw uint64 to guarantee 64-bit alignment",
+  "root_cause": "Embedding a struct with a leading uint64 after a smaller field misaligns it for 32-bit atomics.",
   "example": "Embedding BasicSampler after a bool puts uint64 at offset 4, panicking sync/atomic on 32-bit",
+  "fix_example": "Replace raw uint64 field with atomic.Uint64 to guarantee 64-bit alignment.",
   "trap": "Only 64-bit architectures are targeted or atomic.Uint64 is already used",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "retry-wrapper-loses-last-app-error-details",
+  "category": "error-handling",
   "trigger": "Resiliency wrapper returns circuit-breaker or timeout error after earlier attempts failed",
   "guard_missing": "Record last application error details inside the retry callback",
+  "root_cause": "Resiliency wrapper returns breaker/timeout error after prior failures, losing the last application error details.",
   "example": "Retries fail with app errors, then the breaker opens and dead-lettering reads empty details from",
+  "fix_example": "var lastErr error; retry(func() error { err := fn(); if err != nil { lastErr = err }; return err })",
   "trap": "No prior attempt reached the application or returned error details.",
   "provenance": {
     "source": "public-github-pr-review-comment",

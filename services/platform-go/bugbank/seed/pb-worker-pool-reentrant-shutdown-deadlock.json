@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "worker-pool-reentrant-shutdown-deadlock",
+  "category": "concurrency",
   "trigger": "Callback on bounded worker pool calls Shutdown while pool waits for another task",
   "guard_missing": "Bypass worker pool or use non-blocking shutdown for final tasks",
+  "root_cause": "Task running on a bounded worker pool calls blocking Shutdown, deadlocking while waiting for another pool task.",
   "example": "A callback on a 1-worker pool calls Shutdown, which blocks waiting for a task on the same pool.",
+  "fix_example": "go pool.ShutdownNonBlocking() // or run finalization outside worker pool",
   "trap": "Shutdown does not wait on tasks queued on the same worker pool",
   "provenance": {
     "source": "public-github-pr-review-comment",

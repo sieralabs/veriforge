@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "reused-instance-discards-prop-updates",
+  "category": "ui-state",
   "trigger": "Reusing existing child/instance with null props drops concurrent prop updates",
   "guard_missing": "Render new props into the reused instance or re-render fallback on updates",
+  "root_cause": "Reusing an existing child instance with null pending props drops concurrent prop updates.",
   "example": "Suspense fallback keeps old message because dehydrated fragment is reused with null pending props",
+  "fix_example": "if (instance) { renderProps(instance, nextProps); }",
   "trap": "When the reused instance genuinely cannot accept any prop changes",
   "provenance": {
     "source": "public-github-pr-review-comment",

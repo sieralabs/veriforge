@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "fmt-errorf-uses-s-instead-of-w",
+  "category": "error-handling",
   "trigger": "An error is wrapped with fmt.Errorf using %s instead of %w",
   "guard_missing": "Use %w verb so the error chain preserves the underlying cause",
+  "root_cause": "Wrapping an error with fmt.Errorf(\"%s\", err) formats it as a string and breaks the error chain for errors.Is/As.",
   "example": "fmt.Errorf(\"failed to create watcher: %s\", err) breaks callers using errors.Is or errors.As",
+  "fix_example": "fmt.Errorf(\"failed to create watcher: %w\", err)",
   "trap": "The error is intentionally opaque to prevent callers from matching internal sentinel errors",
   "provenance": {
     "source": "public-github-pr-review-comment",

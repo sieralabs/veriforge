@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "unbounded-drain-outlives-shutdown-timeout",
+  "category": "concurrency",
   "trigger": "In-flight operation stalls longer than the outer shutdown grace period",
   "guard_missing": "Bind drain wait to a context or deadline shorter than shutdown timeout",
+  "root_cause": "Draining in-flight operations without a timeout stalls longer than the outer shutdown grace period.",
   "example": "PauseSync() blocks without timeout in Leave(), causing ShutdownAgent() to run before delegate.Leave()",
+  "fix_example": "ctx, cancel := context.WithTimeout(ctx, drainTimeout); defer cancel(); err := PauseSync(ctx)",
   "trap": "Drain is already bounded by an internal RPC timeout shorter than shutdown",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "dropped-error-skips-sensitive-data-masking",
+  "category": "error-handling",
   "trigger": "error return ignored on a mutation that strips sensitive fields",
   "guard_missing": "no error check on the field-clearing or masking call",
+  "root_cause": "Ignoring the error from a field-masking call leaves sensitive data unstripped in the output.",
   "example": "ignored PipeE error leaves .sops block in output, exposing secrets and breaking apply",
+  "fix_example": "if err := maskSensitive(&out); err != nil { return err }",
   "trap": "the clearing operation cannot fail for the inputs involved",
   "provenance": {
     "source": "public-github-pr-review-comment",

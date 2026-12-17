@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "fresh-promise-breaks-identity-stability",
+  "category": "api-contract",
   "trigger": "completed-state shortcut returns a new Promise/object each call",
   "guard_missing": "return the cached promise/object to preserve referential identity",
+  "root_cause": "Returning a fresh Promise.resolve() on each completed-state call breaks referential identity checks for callers.",
   "example": "getOrCreate returns Promise.resolve() fresh; identity checks break",
+  "fix_example": "if (!cached) cached = Promise.resolve(); return cached;",
   "trap": "callers never compare identity or memoize on the result",
   "provenance": {
     "source": "public-github-pr-review-comment",

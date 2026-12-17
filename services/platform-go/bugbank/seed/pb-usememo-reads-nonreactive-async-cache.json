@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "usememo-reads-nonreactive-async-cache",
+  "category": "ui-state",
   "trigger": "useMemo reads async-populated external cache not in dependency array",
   "guard_missing": "Subscribe to reactive cache state/version, include in dependencies",
+  "root_cause": "useMemo reads non-reactive async cache without dependency tracking, caching stale fallback permanently.",
   "example": "Render before prefetch resolves; useMemo caches fallback, never recomputes",
+  "fix_example": "const ver = useCacheVersion(); return useMemo(() => readCache(), [ver]);",
   "trap": "cache populated before component can mount",
   "provenance": {
     "source": "public-github-pr-review-comment",

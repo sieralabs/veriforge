@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "shadow-column-inherits-wrong-nullability",
+  "category": "data-integrity",
   "trigger": "derived bookkeeping column copies nullability from the logical field",
   "guard_missing": "no override making the auxiliary column nullable for preexisting rows",
+  "root_cause": "Derived bookkeeping column copies NOT NULL from the logical field, breaking migrations on existing rows.",
   "example": "required field's new key column generated NOT NULL, breaking migration fallback for old rows",
+  "fix_example": "col := NewColumn(name, type); col.Nullable = true",
   "trap": "the column is added only for new tables with no existing rows",
   "provenance": {
     "source": "public-github-pr-review-comment",

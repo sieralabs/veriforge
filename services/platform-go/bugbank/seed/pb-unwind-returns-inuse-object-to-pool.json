@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "unwind-returns-inuse-object-to-pool",
+  "category": "resource-lifecycle",
   "trigger": "abnormal exit returns shared object to pool before users finish",
   "guard_missing": "no join ensuring users done before recycling pooled object",
+  "root_cause": "Abnormal goroutine exit recycles shared pooled object before concurrent workers finish using it.",
   "example": "Goexit before wait recycles batch while workers still write it",
+  "fix_example": "defer func() { wg.Wait(); pool.Put(obj) }()",
   "trap": "when pooled object use is complete before the unwind point",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Python",
   "class": "broad-typeerror-catch-masks-numeric-trap",
+  "category": "error-handling",
   "trigger": "except TypeError around arithmetic swallows numeric trap errors",
   "guard_missing": "no re-raise of specific numeric exception before broad catch",
+  "root_cause": "A broad except TypeError around arithmetic catches numeric trap errors like FloatOperation, masking calculation failures.",
   "example": "decimal FloatOperation caught as TypeError, max diff underreported",
+  "fix_example": "except decimal.FloatOperation: raise # before except TypeError:",
   "trap": "when every TypeError in the block truly means unsupported types",
   "provenance": {
     "source": "public-github-pr-review-comment",

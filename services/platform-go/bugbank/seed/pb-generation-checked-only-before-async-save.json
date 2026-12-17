@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "generation-checked-only-before-async-save",
+  "category": "concurrency",
   "trigger": "staleness token checked once before awaits but not again before the write or retries",
   "guard_missing": "no re-check of the generation immediately before setItem and before each retry",
+  "root_cause": "Checking a staleness generation token only before async awaits allows a concurrent removal to be overwritten by the delayed save.",
   "example": "removeClient during a slow async serialize still writes the client back after removal",
+  "fix_example": "if (gen !== currentGen) return; // re-check right before setItem and each retry",
   "trap": "when the save operation is fully synchronous so no interleaving is possible",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "client-registration-dependent-ssr-layout-shift",
+  "category": "ui-state",
   "trigger": "layout depends on client-only effect registration absent during SSR",
   "guard_missing": "no SSR-stable initial layout independent of registration",
+  "root_cause": "Layout depends on client-only effect registration absent during SSR, causing hydration layout shifts.",
   "example": "server render lacks padding flags, hydration shifts layout and spinner",
+  "fix_example": "Render SSR-stable initial layout independent of client effect registration.",
   "trap": "when component is client-only or layout is registration-independent",
   "provenance": {
     "source": "public-github-pr-review-comment",

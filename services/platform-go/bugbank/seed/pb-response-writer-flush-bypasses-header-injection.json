@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "response-writer-flush-bypasses-header-injection",
+  "category": "api-contract",
   "trigger": "Calling Flush on a ResponseWriter wrapper before WriteHeader or Write commits headers",
   "guard_missing": "Ensure the wrapper's header-injection logic runs in Flush before delegating.",
+  "root_cause": "Calling Flush on a ResponseWriter wrapper commits headers before WriteHeader injects required headers.",
   "example": "An embedded http.ResponseWriter wrapper sets CSP in WriteHeader, but Flush commits headers without",
+  "fix_example": "func (w *wrapper) Flush() { w.injectHeaders(); w.flusher.Flush() }",
   "trap": "Not a bug when Flush is not exposed or headers are always set",
   "provenance": {
     "source": "public-github-pr-review-comment",

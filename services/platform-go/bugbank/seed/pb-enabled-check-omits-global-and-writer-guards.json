@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "enabled-check-omits-global-and-writer-guards",
+  "category": "api-contract",
   "trigger": "Logger Enabled() checks only the instance level, omitting global level overrides and nil-writer checks",
   "guard_missing": "Mirror Handle() global level and non-nil writer checks in Enabled().",
+  "root_cause": "Enabled() checks only instance level, ignoring global level overrides and nil-writer checks enforced by Handle().",
   "example": "Enabled() returns true for a zero-value logger with nil writer or disabled GlobalLevel(), which",
+  "fix_example": "if l.writer == nil || level < GlobalLevel() { return false } in Enabled().",
   "trap": "When Handle() itself only checks the instance local level.",
   "provenance": {
     "source": "public-github-pr-review-comment",

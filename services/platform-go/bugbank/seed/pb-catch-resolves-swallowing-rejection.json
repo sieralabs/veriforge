@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "catch-resolves-swallowing-rejection",
+  "category": "error-handling",
   "trigger": "catch handler resolves a promise whose rejection drives recovery/fallback",
   "guard_missing": "rethrow after handling when callers branch on rejection",
+  "root_cause": "Catch handler resolves a promise whose rejection drives fallback recovery, causing callers to take the success path.",
   "example": "CSS error catch resolves; boundary takes success path, no recovery",
+  "fix_example": "Rethrow after handling: `catch (err) { handle(err); throw err; }`",
   "trap": "all callers treat resolution and rejection identically",
   "provenance": {
     "source": "public-github-pr-review-comment",

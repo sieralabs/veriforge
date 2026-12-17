@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "nonempty-check-accepts-semver-range",
+  "category": "api-contract",
   "trigger": "A semver range or invalid nonempty string is passed where an exact version is",
   "guard_missing": "Validate that the version string matches an exact version format, not just nonempty",
+  "root_cause": "Checking only non-empty string lets semver ranges or invalid strings pass where exact versions are required.",
   "example": "Checking `typeof v === 'string' && v.length > 0` lets `^1.2.3` pass into a literal",
+  "fix_example": "if (!semver.valid(v)) throw new Error('invalid exact version')",
   "trap": "Downstream consumers intentionally accept semver ranges or arbitrary version strings.",
   "provenance": {
     "source": "public-github-pr-review-comment",

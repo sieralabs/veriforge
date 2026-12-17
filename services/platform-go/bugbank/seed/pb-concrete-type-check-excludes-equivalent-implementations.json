@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "concrete-type-check-excludes-equivalent-implementations",
+  "category": "api-contract",
   "trigger": "capability gate implemented as a type assertion against one concrete",
   "guard_missing": "no interface- or behavior-based check covering all implementations with the same",
+  "root_cause": "Capability gate type-asserts against one concrete type, excluding other implementations that satisfy the same behavior.",
   "example": "asserting *Hash excludes other single-destination vindexes, degrading valid joins to per-row",
+  "fix_example": "Assert against a capability interface or behavior method instead of concrete `*Type`.",
   "trap": "when only that concrete type genuinely provides the required guarantee",
   "provenance": {
     "source": "public-github-pr-review-comment",

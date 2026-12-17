@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "wrapped-decoder-hides-eof-from-tracker",
+  "category": "resource-lifecycle",
   "trigger": "decompression wrapper finishes without underlying reader observing EOF lifecycle signal",
   "guard_missing": "release request tracking on decoded-stream completion, not only raw EOF",
+  "root_cause": "Decompression wrapper finishes without underlying reader observing EOF, leaving request tracking active until timeout.",
   "example": "deflate decoder completes without raw body EOF, leaving request active so timeout cancels later commit",
+  "fix_example": "if err == io.EOF { tracker.Release(); } // release on decoded-stream completion",
   "trap": "when wrapper always forwards EOF or close to the underlying stream",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "validation-format-broader-than-transfer",
+  "category": "api-contract",
   "trigger": "Payload validated with structuredClone is serialized through JSON, turning Map or Date into {}",
   "guard_missing": "Use the same encoding for validation and transfer or reject non-JSON types upfront",
+  "root_cause": "Validating with structuredClone allows Map/Date that JSON serialization silently turns into empty objects.",
   "example": "structuredClone(data); sendAsJson(data); // Map/Date pass validation but arrive as {}",
+  "fix_example": "JSON.stringify(data); // validate with same JSON encoder used for transfer",
   "trap": "When the transfer layer uses structured cloning or a lossless encoder",
   "provenance": {
     "source": "public-github-pr-review-comment",

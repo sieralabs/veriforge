@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "required-utility-preserves-explicit-undefined",
+  "category": "api-contract",
   "trigger": "Applying Required<T> to an interface with optional properties typed as T | undefined",
   "guard_missing": "Exclude undefined from property types when strict non-undefined values are required",
+  "root_cause": "Required<T> removes optionality ? but preserves explicit | undefined in property types.",
   "example": "Required<{ a?: string | undefined }> yields { a: string | undefined }",
+  "fix_example": "type StrictRequired<T> = { [K in keyof T]-?: Exclude<T[K], undefined> }",
   "trap": "Properties only use optional ? without explicit | undefined",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "clear-deadline-disarms-inflight-idle-timeout",
+  "category": "concurrency",
   "trigger": "Calling SetReadDeadline(zero) while a read is blocked overwrites the armed idle deadline",
   "guard_missing": "Preserve the active idle deadline until the in-flight read completes",
+  "root_cause": "Calling SetReadDeadline(zero) during a blocked read overwrites and disarms the connection's active idle deadline.",
   "example": "Handler clears its deadline during a blocked read, unintentionally removing the connection's",
+  "fix_example": "Restore or preserve the active idle deadline instead of clearing to zero mid-read.",
   "trap": "When handlers are explicitly permitted to disable the idle timeout mid-read",
   "provenance": {
     "source": "public-github-pr-review-comment",

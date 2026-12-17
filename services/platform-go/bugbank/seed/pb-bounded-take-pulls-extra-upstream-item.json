@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "bounded-take-pulls-extra-upstream-item",
+  "category": "concurrency",
   "trigger": "Bounded stream slice checks remaining count only after pulling the next upstream item",
   "guard_missing": "Stop pulling upstream immediately once the requested row count is reached or if limit",
+  "root_cause": "Checking remaining count only after pulling the next item causes take(n) to pull an extra upstream batch.",
   "example": "take(1) pulls a second batch after receiving 1 row, hanging or failing if upstream",
+  "fix_example": "if (remaining <= 0) break; // check before await upstream.next()",
   "trap": "When upstream is finite, non-blocking, and side-effect-free on extra pulls",
   "provenance": {
     "source": "public-github-pr-review-comment",

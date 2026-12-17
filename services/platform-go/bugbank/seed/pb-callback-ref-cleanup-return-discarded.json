@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "callback-ref-cleanup-return-discarded",
+  "category": "resource-lifecycle",
   "trigger": "composed callback ref drops inner ref's returned cleanup function",
   "guard_missing": "wrapper fails to return forwarded ref invocation result",
+  "root_cause": "Composed callback ref invokes inner ref without returning its cleanup function, leaking React 19 cleanup.",
   "example": "wrapping a consumer ref without returning its result leaks React 19 cleanup",
+  "fix_example": "Return the forwarded ref call result: `return innerRef(node);`",
   "trap": "when inner ref is object ref or returns nothing",
   "provenance": {
     "source": "public-github-pr-review-comment",

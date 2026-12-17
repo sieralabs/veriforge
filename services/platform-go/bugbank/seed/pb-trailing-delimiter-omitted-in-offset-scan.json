@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "trailing-delimiter-omitted-in-offset-scan",
+  "category": "api-contract",
   "trigger": "Input string ends with a delimiter, leaving a trailing empty segment",
   "guard_missing": "Loop terminates at length instead of recording trailing empty segment",
+  "root_cause": "Offset scanner stops at len(s), omitting the trailing empty segment after a final delimiter.",
   "example": "Offset scanner stops at len(s) and omits final empty element, causing out-of-bounds index",
+  "fix_example": "for i <= len(s) { if i == len(s) || s[i] == delim { emit(start, i) } }",
   "trap": "Trailing empty segments are intentionally ignored by both scanner and caller",
   "provenance": {
     "source": "public-github-pr-review-comment",

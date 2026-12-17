@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "async-result-after-dismiss-steals-focus",
+  "category": "ui-state",
   "trigger": "dismiss/escape only sets a hidden flag; pending async result still acts on UI",
   "guard_missing": "cancel pending request on dismiss and check flag before focusing/acting",
+  "root_cause": "Dismissing only sets a hidden flag without cancelling the request, so a delayed response still steals focus.",
   "example": "Escape during pending request; delayed response steals focus anyway",
+  "fix_example": "onDismiss() { dismissed = true; controller.abort(); } // in handler: if (dismissed) return;",
   "trap": "result handler checks dismissed flag before any side effect",
   "provenance": {
     "source": "public-github-pr-review-comment",

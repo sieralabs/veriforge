@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "deferred-conversion-reorders-batch",
+  "category": "data-integrity",
   "trigger": "Same-batch entries transformed to side collection, committed after newer plain entries",
   "guard_missing": "Preserve original sequence converting and committing mixed types",
+  "root_cause": "Deferring escaped records to a side collection causes them to commit after newer plain records.",
   "example": "Escaped records converted to side list commit after later plain records, breaking order",
+  "fix_example": "for (item of batch) { out.push(needsEscape(item) ? convert(item) : item); } commit(out);",
   "trap": "format permits reordering or commutatively merges entries",
   "provenance": {
     "source": "public-github-pr-review-comment",

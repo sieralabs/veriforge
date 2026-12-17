@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "revocation-not-signalling-running-task",
+  "category": "concurrency",
   "trigger": "permission revoked while long task runs; handler only marks restart for later",
   "guard_missing": "signal running tasks to stop on revocation, not just future runs",
+  "root_cause": "Revoking permission only marks future runs, leaving already-running tasks executing without cancellation.",
   "example": "telemetry off during reindex; upload of older sessions continues",
+  "fix_example": "onRevoke() { this.abortController.abort(); this.needsRestart = true; }",
   "trap": "task checks revocation flag between every unit of work",
   "provenance": {
     "source": "public-github-pr-review-comment",

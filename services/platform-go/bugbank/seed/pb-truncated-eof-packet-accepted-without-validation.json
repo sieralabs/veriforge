@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Go",
   "class": "truncated-eof-packet-accepted-without-validation",
+  "category": "api-contract",
   "trigger": "Stream reader accepts 1-byte EOF marker without validating full packet",
   "guard_missing": "Validate EOF/OK terminator packet and close connection on decode error",
+  "root_cause": "Accepting a 1-byte 0xfe EOF marker without validating the full packet desynchronizes subsequent stream reads.",
   "example": "A truncated 0xfe byte returns (nil, nil), leaving unread rows and desynchronizing next query.",
+  "fix_example": "if err := validateEOFPacket(pkt); err != nil { conn.Close(); return err }",
   "trap": "Protocol guarantees EOF markers are single-byte without payload",
   "provenance": {
     "source": "public-github-pr-review-comment",

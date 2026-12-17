@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "TypeScript",
   "class": "undefined-into-nonoptional-masks-cancel",
+  "category": "concurrency",
   "trigger": "possibly-undefined value passed to non-optional parameter on async path",
   "guard_missing": "accept absent value explicitly; preserve cancellation instead of throwing TypeError",
+  "root_cause": "Passing possibly-undefined value to non-optional parameter throws TypeError, masking async cancellation.",
   "example": "sign-out during connect makes comparison throw, masking cancellation",
+  "fix_example": "function fn(val: T | undefined) { if (val === undefined) return; ... }",
   "trap": "caller guarantees presence with a check that cannot race",
   "provenance": {
     "source": "public-github-pr-review-comment",

@@ -4,9 +4,12 @@
   "bank": "production",
   "language": "Rust",
   "class": "early-pending-return-skips-waker-registration",
+  "category": "concurrency",
   "trigger": "A manual Future::poll returns Poll::Pending early before polling cancellation or close channels",
   "guard_missing": "Poll all remaining wake sources or break to outer loop instead of",
+  "root_cause": "Returning Poll::Pending before polling cancellation or close channels skips waker registration, hanging the future.",
   "example": "Returning Poll::Pending when capacity is unavailable skips polling the close channel, hanging",
+  "fix_example": "Poll close_rx.poll_recv(cx) before returning Poll::Pending when capacity is unavailable.",
   "trap": "Single-future pollers with no other wake sources or channels to monitor",
   "provenance": {
     "source": "public-github-pr-review-comment",
