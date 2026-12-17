@@ -294,6 +294,10 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   input.autocomplete = 'off'
   input.spellcheck = false
   input.setAttribute('aria-label', 'GitHub pull request URL')
+  if (typeof window !== 'undefined' && window.location?.search) {
+    const prefillPr = new URLSearchParams(window.location.search).get('pr')?.trim()
+    if (prefillPr) input.value = prefillPr
+  }
 
   const modeSelect = el('select', undefined, 'open-mode-select') as HTMLSelectElement
   modeSelect.name = 'mode'

@@ -101,15 +101,13 @@
   border-color: var(--border-subtle);
 }
 
-/* Opaque frosted sticky header so scrolled content never bleeds behind nav */
+/* Solid 100% opaque sticky header so scrolled content never bleeds behind nav */
 .vf-landing-header {
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  background: rgba(5, 6, 8, 0.94);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border-bottom: 1px solid var(--border-subtle);
+  background: #050608;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 /* Sticky Navbar Center Links, GitHub Link & Pill CTA */
@@ -172,6 +170,9 @@
   .vf-landing-mobile-menu.is-open {
     display: grid;
     gap: 4px;
+    background: rgba(5, 6, 8, 0.94);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
   }
 }
 

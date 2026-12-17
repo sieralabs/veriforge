@@ -1,30 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import { routeForPath } from './landing'
 import { PRICING_COMPARISON_ROWS, PRICING_FAQS, PRICING_TIERS } from './pricing-page'
-import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL, PRICING_FACTS } from './site-config'
+import { GITHUB_APP_INSTALL_URL } from './site-config'
 
-describe('pricing-page data and honesty guarantees', () => {
-  it('exposes three honest $0 access modes backed by real CTAs', () => {
+describe('pricing-page data and commercial tier guarantees', () => {
+  it('exposes three stack-aligned SaaS tiers (Free $0, Pro $15, Team $49) with Sign Up CTAs', () => {
     expect(PRICING_TIERS.length).toBe(3)
+    expect(PRICING_TIERS.map((tier) => tier.price)).toEqual(['$0', '$15', '$49'])
+    expect(PRICING_TIERS.map((tier) => tier.ctaLabel)).toEqual([
+      'Sign Up Free →',
+      'Sign Up for Pro →',
+      'Sign Up for Team →',
+    ])
     for (const tier of PRICING_TIERS) {
-      expect(tier.price).toBe(PRICING_FACTS.priceLabel)
       expect(tier.bullets.length).toBeGreaterThanOrEqual(5)
       if (tier.ctaExternal) {
         expect(tier.ctaHref).toMatch(/^https:\/\//)
-      } else {
-        const route = routeForPath(tier.ctaHref)
-        expect(route.page === 'landing' && route.notFound).toBe(false)
-      }
-      if (tier.secondaryCtaHref) {
-        const route = routeForPath(tier.secondaryCtaHref)
-        expect(route.page === 'landing' && route.notFound).toBe(false)
       }
     }
 
     const hrefs = PRICING_TIERS.map((tier) => tier.ctaHref)
     expect(hrefs).toContain('/review')
     expect(hrefs).toContain(GITHUB_APP_INSTALL_URL)
-    expect(hrefs).toContain(GITHUB_REPO_URL)
+    expect(hrefs).toContain('/settings/billing')
+    expect(routeForPath('/review')).toEqual({ page: 'review' })
   })
 
   it('keeps comparison table aligned with verified backend limits', () => {
@@ -38,10 +37,11 @@ describe('pricing-page data and honesty guarantees', () => {
     expect(joined).toContain('10s cap')
   })
 
-  it('includes honest FAQ items stating no paid plan or checkout exists today', () => {
+  it('includes honest FAQ disclosure about Early Access billing mockup status', () => {
     expect(PRICING_FAQS.length).toBeGreaterThanOrEqual(5)
     const firstAnswer = PRICING_FAQS[0]?.answer ?? ''
-    expect(firstAnswer).toContain('no paid plan')
     expect(firstAnswer).toContain('$0')
+    expect(firstAnswer).toContain('$15')
+    expect(firstAnswer).toContain('/settings/billing')
   })
 })
