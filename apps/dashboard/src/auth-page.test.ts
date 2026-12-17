@@ -2,7 +2,13 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetAuthClientState, type AuthUser } from './auth-client'
-import { mountAuthGate, mountAuthPage, validateAuthForm } from './auth-page'
+import {
+  mountAuthGate,
+  mountAuthPage,
+  mountForgotPasswordPage,
+  mountResetPasswordPage,
+  validateAuthForm,
+} from './auth-page'
 
 const authCss = readFileSync(new URL('./styles/auth.css', import.meta.url), 'utf-8')
 
@@ -463,5 +469,226 @@ describe('auth-page validation, rendering, and submission', () => {
     expect(authCss).toContain('display: none !important;')
     expect(authCss).toContain(':focus-visible')
     expect(authCss).not.toContain('outline: none')
+  })
+
+
+  it('renders Forgot password? link on /login and hides it in /signup mode', async () => {
+    await withFakeDom(async (root) => {
+      const navigated: string[] = []
+      const providersFetch: typeof fetch = async () =>
+        new Response(JSON.stringify({ github: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountAuthPage(root as unknown as HTMLElement, {
+        mode: 'login',
+        probeHealth: false,
+        fetchImpl: providersFetch,
+        onNavigate: (path) => navigated.push(path),
+      })
+
+      const forgotLink = root.findAll((el) => el.dataset.authAction === 'forgot-password')[0]!
+      expect(forgotLink).toBeDefined()
+      expect(forgotLink.hidden).toBe(false)
+      expect(forgotLink.href).toBe('/forgot-password')
+
+      forgotLink.click()
+      expect(navigated).toEqual(['/forgot-password'])
+
+      const signupTab = root.findAll((el) => el.dataset.authMode === 'signup')[0]!
+      signupTab.click()
+      expect(forgotLink.hidden).toBe(true)
+
+      cleanup()
+    })
+  })
+
+  it('renders /forgot-password, validates email, and shows neutral reset confirmation', async () => {
+    await withFakeDom(async (root) => {
+      const navigated: string[] = []
+      let seenBody: Record<string, unknown> | undefined
+      const mockFetch: typeof fetch = async (input, init) => {
+        expect(String(input)).toBe('/v1/auth/password-reset/request')
+        expect(init?.method).toBe('POST')
+        seenBody = JSON.parse(String(init?.body)) as Record<string, unknown>
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            message: 'If an account matches that email, a reset link has been sent.',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+
+      const cleanup = mountForgotPasswordPage(root as unknown as HTMLElement, {
+        probeHealth: false,
+        fetchImpl: mockFetch,
+        onNavigate: (path) => navigated.push(path),
+      })
+
+      const form = root.findAll((el) => el.tagName === 'FORM')[0]!
+      const emailInput = root.findAll((el) => el.id === 'vf-forgot-email')[0]!
+      const errBanner = root.findAll((el) => el.className.includes('vf-auth-error'))[0]!
+      const okBanner = root.findAll((el) => el.className.includes('vf-auth-success'))[0]!
+
+      // Invalid email shows validation error without hitting network
+      emailInput.value = 'invalid'
+      form.submit()
+      expect(errBanner.hidden).toBe(false)
+      expect(seenBody).toBeUndefined()
+
+      // Valid email submits and displays neutral confirmation
+      emailInput.value = '  Ada@Veriforge.dev '
+      form.submit()
+      await flushMicrotasks()
+
+      expect(seenBody).toEqual({ email: 'ada@veriforge.dev' })
+      expect(errBanner.hidden).toBe(true)
+      expect(okBanner.hidden).toBe(false)
+      expect(okBanner.textContent).toContain('If an account matches that email')
+
+      const returnLink = root.findAll((el) => el.tagName === 'A' && el.textContent === 'Return to Sign In')[0]!
+      returnLink.click()
+      expect(navigated).toEqual(['/login'])
+
+      cleanup()
+    })
+  })
+
+  it('/reset-password reads ?token=, immediately scrubs it from browser URL, validates passwords, and confirms reset', async () => {
+    await withFakeDom(async (root) => {
+      const replaceCalls: string[] = []
+      const win = globalThis.window as unknown as {
+        location: { search: string; pathname: string; hash?: string }
+        history: { replaceState: (_s: unknown, _t: string, url: string) => void }
+      }
+      win.location.pathname = '/reset-password'
+      win.location.search = '?token=secret-reset-token-123&source=email'
+      win.location.hash = ''
+      win.history.replaceState = (_s, _t, url) => {
+        replaceCalls.push(url)
+        const parsed = new URL(url, 'https://veriforge.sieralabs.com')
+        win.location.pathname = parsed.pathname
+        win.location.search = parsed.search
+        win.location.hash = parsed.hash
+      }
+
+      const navigated: string[] = []
+      let confirmBody: Record<string, unknown> | undefined
+      const mockFetch: typeof fetch = async (input, init) => {
+        expect(String(input)).toBe('/v1/auth/password-reset/confirm')
+        expect(init?.method).toBe('POST')
+        confirmBody = JSON.parse(String(init?.body)) as Record<string, unknown>
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+
+      const cleanup = mountResetPasswordPage(root as unknown as HTMLElement, {
+        probeHealth: false,
+        fetchImpl: mockFetch,
+        onNavigate: (path) => navigated.push(path),
+      })
+
+      // Token must be scrubbed immediately from browser URL bar while preserving other query params
+      expect(replaceCalls).toEqual(['/reset-password?source=email'])
+      expect(win.location.search).toBe('?source=email')
+
+      const tokenField = root.findAll((el) => el.id === 'vf-reset-token')[0]!
+      expect(tokenField).toBeDefined()
+      const tokenPill = root.findAll((el) => el.className.includes('vf-auth-token-pill'))[0]!
+      expect(tokenPill.hidden).toBe(false)
+
+      const form = root.findAll((el) => el.tagName === 'FORM')[0]!
+      const newPw = root.findAll((el) => el.id === 'vf-reset-new-password')[0]!
+      const confirmPw = root.findAll((el) => el.id === 'vf-reset-confirm-password')[0]!
+      const errBanner = root.findAll((el) => el.className.includes('vf-auth-error'))[0]!
+      const okBanner = root.findAll((el) => el.className.includes('vf-auth-success'))[0]!
+
+      // Short password blocked client-side
+      newPw.value = 'short'
+      confirmPw.value = 'short'
+      form.submit()
+      expect(errBanner.hidden).toBe(false)
+      expect(errBanner.textContent).toMatch(/at least 8/i)
+      expect(confirmBody).toBeUndefined()
+
+      // Mismatch blocked client-side
+      newPw.value = 'strong-password-1'
+      confirmPw.value = 'strong-password-2'
+      form.submit()
+      expect(errBanner.hidden).toBe(false)
+      expect(errBanner.textContent).toMatch(/do not match/i)
+      expect(confirmBody).toBeUndefined()
+
+      // Matching strong password submits with in-memory token
+      confirmPw.value = 'strong-password-1'
+      form.submit()
+      await flushMicrotasks()
+
+      expect(confirmBody).toEqual({
+        token: 'secret-reset-token-123',
+        new_password: 'strong-password-1',
+      })
+      expect(errBanner.hidden).toBe(true)
+      expect(okBanner.hidden).toBe(false)
+      expect(form.hidden).toBe(true)
+      expect(newPw.value).toBe('')
+      expect(confirmPw.value).toBe('')
+
+      const signInBtn = root.findAll((el) => el.tagName === 'A' && el.textContent === 'Sign In with New Password')[0]!
+      signInBtn.click()
+      expect(navigated).toEqual(['/login'])
+
+      cleanup()
+    })
+  })
+
+  it('/reset-password shows manual token input when no ?token= query param is present', async () => {
+    await withFakeDom(async (root) => {
+      let confirmBody: Record<string, unknown> | undefined
+      const mockFetch: typeof fetch = async (_input, init) => {
+        confirmBody = JSON.parse(String(init?.body)) as Record<string, unknown>
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+
+      const cleanup = mountResetPasswordPage(root as unknown as HTMLElement, {
+        search: '',
+        probeHealth: false,
+        fetchImpl: mockFetch,
+      })
+
+      const tokenPill = root.findAll((el) => el.className.includes('vf-auth-token-pill'))[0]!
+      expect(tokenPill.hidden).toBe(true)
+
+      const form = root.findAll((el) => el.tagName === 'FORM')[0]!
+      const tokenInput = root.findAll((el) => el.id === 'vf-reset-token')[0]!
+      const newPw = root.findAll((el) => el.id === 'vf-reset-new-password')[0]!
+      const confirmPw = root.findAll((el) => el.id === 'vf-reset-confirm-password')[0]!
+      const errBanner = root.findAll((el) => el.className.includes('vf-auth-error'))[0]!
+
+      // Missing token shows inline error
+      newPw.value = 'manual-pass-1234'
+      confirmPw.value = 'manual-pass-1234'
+      form.submit()
+      expect(errBanner.hidden).toBe(false)
+      expect(confirmBody).toBeUndefined()
+
+      // Filling token succeeds
+      tokenInput.value = 'manual-tok-xyz'
+      form.submit()
+      await flushMicrotasks()
+
+      expect(confirmBody).toEqual({
+        token: 'manual-tok-xyz',
+        new_password: 'manual-pass-1234',
+      })
+      cleanup()
+    })
   })
 })

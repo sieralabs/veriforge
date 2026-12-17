@@ -2,12 +2,16 @@ import {
   AuthApiError,
   buildAuthHref,
   buildGitHubAuthStartUrl,
+  confirmPasswordReset,
   describeOAuthError,
   fetchAuthProviders,
   loginAccount,
   normalizePlan,
+  requestPasswordReset,
   sanitizeNextPath,
   signupAccount,
+  validateEmailAddress,
+  validateNewPasswordPair,
   type AuthPlan,
   type AuthUser,
 } from './auth-client'
@@ -306,17 +310,21 @@ export function mountAuthPage(
 
   // Password
   const passwordField = el('div', undefined, 'vf-auth-field')
-  const passwordLabel = el('label', 'Password', 'vf-auth-label') as HTMLLabelElement
+  const passwordLabelRow = el('div', undefined, 'vf-auth-label')
+  const passwordLabel = el('label', 'Password', 'vf-auth-label-text') as HTMLLabelElement
   passwordLabel.htmlFor = 'vf-auth-password'
   const passwordHint = el('span', 'Min 8 characters', 'vf-auth-label-hint')
-  passwordLabel.append(passwordHint)
+  const forgotPasswordLink = el('a', 'Forgot password?', 'vf-auth-forgot-link') as HTMLAnchorElement
+  forgotPasswordLink.dataset.authAction = 'forgot-password'
+  bindInternalLink(forgotPasswordLink, '/forgot-password', options.onNavigate, signal)
+  passwordLabelRow.append(passwordLabel, passwordHint, forgotPasswordLink)
   const passwordInput = el('input', undefined, 'vf-auth-input') as HTMLInputElement
   passwordInput.id = 'vf-auth-password'
   passwordInput.name = 'password'
   passwordInput.type = 'password'
   passwordInput.required = true
   passwordInput.placeholder = '••••••••'
-  passwordField.append(passwordLabel, passwordInput)
+  passwordField.append(passwordLabelRow, passwordInput)
 
   // Plan tier pills (signup only)
   const planField = el('div', undefined, 'vf-auth-field')
@@ -434,6 +442,7 @@ export function mountAuthPage(
     nameField.hidden = !isSignup
     planField.hidden = !isSignup
     passwordHint.hidden = !isSignup
+    forgotPasswordLink.hidden = isSignup
     passwordInput.autocomplete = isSignup ? 'new-password' : 'current-password'
 
     submitBtn.textContent = submitting
@@ -604,6 +613,420 @@ export function mountAuthGate(
   container.replaceChildren(wrap)
 
   return () => {
+    controller.abort()
+  }
+}
+
+export type MountPasswordRecoveryOptions = Readonly<{
+  search?: string
+  onNavigate?: (path: string) => void
+  fetchImpl?: typeof fetch
+  probeHealth?: boolean
+}>
+
+function recoveryErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof AuthApiError && error.message.trim()) {
+    return error.message.trim()
+  }
+  if (error instanceof Error && error.message.trim()) {
+    return error.message.trim()
+  }
+  return fallback
+}
+
+function createRecoveryShell(options: Readonly<{
+  activePath: string
+  pillLabel: string
+  headingText: string
+  subtitleText: string
+  ariaLabel: string
+  signal: AbortSignal
+  onNavigate?: (path: string) => void
+  fetchImpl?: typeof fetch
+  probeHealth?: boolean
+}>): Readonly<{
+  wrapper: HTMLDivElement
+  card: HTMLElement
+  errorBanner: HTMLDivElement
+  successBanner: HTMLDivElement
+}> {
+  const wrapper = el('div', undefined, 'vf-landing-root vf-auth-root')
+  const header = createPublicHeader({
+    activePath: options.activePath,
+    signal: options.signal,
+    onNavigate: options.onNavigate,
+  })
+
+  const main = el('main', undefined, 'vf-auth-main')
+  const shell = el('div', undefined, 'vf-auth-shell')
+  const card = el('section', undefined, 'vf-auth-card')
+  card.setAttribute('aria-label', options.ariaLabel)
+
+  const head = el('div', undefined, 'vf-auth-card-head')
+  const kickerRow = el('div', undefined, 'vf-auth-kicker-row')
+  const pill = el('span', undefined, 'vf-auth-isolation-pill')
+  const dot = el('span', undefined, 'vf-auth-isolation-dot')
+  dot.setAttribute('aria-hidden', 'true')
+  pill.append(dot, document.createTextNode(options.pillLabel))
+  kickerRow.append(pill)
+
+  head.append(kickerRow, el('h1', options.headingText), el('p', options.subtitleText, 'vf-auth-subtitle'))
+
+  const errorBanner = el('div', undefined, 'vf-auth-error')
+  errorBanner.setAttribute('role', 'alert')
+  errorBanner.setAttribute('aria-live', 'assertive')
+  errorBanner.hidden = true
+
+  const successBanner = el('div', undefined, 'vf-auth-success')
+  successBanner.setAttribute('role', 'status')
+  successBanner.setAttribute('aria-live', 'polite')
+  successBanner.hidden = true
+
+  card.append(head, errorBanner, successBanner)
+  shell.append(card)
+  main.append(shell)
+
+  const footer = createPublicFooter({
+    signal: options.signal,
+    onNavigate: options.onNavigate,
+    fetchImpl: options.fetchImpl,
+    probeHealth: options.probeHealth,
+  })
+
+  wrapper.append(header, main, footer)
+  return { wrapper, card, errorBanner, successBanner }
+}
+
+export function mountForgotPasswordPage(
+  root: HTMLElement,
+  options: MountPasswordRecoveryOptions = {},
+): () => void {
+  const controller = new AbortController()
+  const { signal } = controller
+  let submitting = false
+
+  document.title = 'Reset Password — Veriforge'
+
+  const { wrapper, card, errorBanner, successBanner } = createRecoveryShell({
+    activePath: '/forgot-password',
+    pillLabel: 'Account Recovery',
+    headingText: 'Reset your password',
+    subtitleText:
+      'Enter the email address for your Veriforge account and we will send a one-time reset link.',
+    ariaLabel: 'Forgot password',
+    signal,
+    onNavigate: options.onNavigate,
+    fetchImpl: options.fetchImpl,
+    probeHealth: options.probeHealth,
+  })
+
+  const form = el('form', undefined, 'vf-auth-form') as HTMLFormElement
+  form.noValidate = true
+
+  const emailField = el('div', undefined, 'vf-auth-field')
+  const emailLabel = el('label', 'Email address', 'vf-auth-label') as HTMLLabelElement
+  emailLabel.htmlFor = 'vf-forgot-email'
+  const emailInput = el('input', undefined, 'vf-auth-input') as HTMLInputElement
+  emailInput.id = 'vf-forgot-email'
+  emailInput.name = 'email'
+  emailInput.type = 'email'
+  emailInput.required = true
+  emailInput.placeholder = 'you@company.com'
+  emailInput.autocomplete = 'email'
+  emailField.append(emailLabel, emailInput)
+
+  const submitBtn = el('button', 'Send Reset Link', 'vf-auth-submit') as HTMLButtonElement
+  submitBtn.type = 'submit'
+
+  form.append(emailField, submitBtn)
+
+  const backActionRow = el('div', undefined, 'vf-auth-recovery-actions')
+  backActionRow.hidden = true
+  const returnLoginBtn = el('a', 'Return to Sign In', 'vf-auth-submit vf-auth-submit-link') as HTMLAnchorElement
+  bindInternalLink(returnLoginBtn, '/login', options.onNavigate, signal)
+  backActionRow.append(returnLoginBtn)
+
+  const footerLinks = el('div', undefined, 'vf-auth-card-footer')
+  const backLoginLink = el('a', '← Back to Sign In', 'vf-auth-link') as HTMLAnchorElement
+  bindInternalLink(backLoginLink, '/login', options.onNavigate, signal)
+  const createAccountLink = el('a', 'Create an account', 'vf-auth-link-muted') as HTMLAnchorElement
+  bindInternalLink(createAccountLink, '/signup', options.onNavigate, signal)
+  footerLinks.append(backLoginLink, createAccountLink)
+
+  card.append(form, backActionRow, footerLinks)
+
+  function showError(message: string): void {
+    errorBanner.textContent = message
+    errorBanner.hidden = false
+  }
+
+  function clearMessages(): void {
+    errorBanner.textContent = ''
+    errorBanner.hidden = true
+    successBanner.textContent = ''
+    successBanner.hidden = true
+  }
+
+  function syncSubmitting(): void {
+    submitBtn.disabled = submitting
+    emailInput.disabled = submitting
+    submitBtn.textContent = submitting ? 'Sending reset link…' : 'Send Reset Link'
+  }
+
+  form.addEventListener(
+    'submit',
+    (event) => {
+      event.preventDefault()
+      if (submitting) return
+      clearMessages()
+      backActionRow.hidden = true
+
+      const validation = validateEmailAddress(emailInput.value)
+      if (!validation.ok) {
+        showError(validation.error)
+        return
+      }
+
+      submitting = true
+      syncSubmitting()
+
+      void requestPasswordReset(validation.email, {
+        fetchImpl: options.fetchImpl,
+        signal,
+      })
+        .then((result) => {
+          if (signal.aborted) return
+          submitting = false
+          syncSubmitting()
+          successBanner.textContent = result.message
+          successBanner.hidden = false
+          backActionRow.hidden = false
+        })
+        .catch((error: unknown) => {
+          if (signal.aborted) return
+          submitting = false
+          syncSubmitting()
+          showError(
+            recoveryErrorMessage(
+              error,
+              'Could not send a password reset link right now. Please try again.',
+            ),
+          )
+        })
+    },
+    { signal },
+  )
+
+  root.replaceChildren(wrapper)
+  return () => {
+    controller.abort()
+  }
+}
+
+function scrubResetTokenFromBrowserUrl(): void {
+  if (
+    typeof window === 'undefined' ||
+    !window.location ||
+    !window.history ||
+    typeof window.history.replaceState !== 'function'
+  ) {
+    return
+  }
+  const currentSearch = window.location.search ?? ''
+  if (!currentSearch) return
+  const params = new URLSearchParams(currentSearch)
+  if (!params.has('token')) return
+  params.delete('token')
+  const remaining = params.toString()
+  const pathname = window.location.pathname || '/reset-password'
+  const hash = window.location.hash || ''
+  const cleanedUrl = `${pathname}${remaining ? `?${remaining}` : ''}${hash}`
+  window.history.replaceState(null, '', cleanedUrl)
+}
+
+export function mountResetPasswordPage(
+  root: HTMLElement,
+  options: MountPasswordRecoveryOptions = {},
+): () => void {
+  const controller = new AbortController()
+  const { signal } = controller
+  let submitting = false
+
+  document.title = 'Choose New Password — Veriforge'
+
+  const rawSearch =
+    options.search !== undefined
+      ? options.search
+      : typeof window !== 'undefined' && window.location
+        ? window.location.search
+        : ''
+  const initialParams = new URLSearchParams(rawSearch)
+  let memoryToken = (initialParams.get('token') ?? '').trim()
+
+  // Strip ?token= from the address bar immediately so reset tokens never linger in history/Referer.
+  scrubResetTokenFromBrowserUrl()
+
+  const { wrapper, card, errorBanner, successBanner } = createRecoveryShell({
+    activePath: '/reset-password',
+    pillLabel: 'Password Reset',
+    headingText: 'Choose a new password',
+    subtitleText:
+      'Pick a strong password (minimum 8 characters). Completing a reset signs out all existing sessions.',
+    ariaLabel: 'Reset password',
+    signal,
+    onNavigate: options.onNavigate,
+    fetchImpl: options.fetchImpl,
+    probeHealth: options.probeHealth,
+  })
+
+  const tokenNotice = el(
+    'p',
+    'Reset token loaded from link and removed from the browser URL bar for your security.',
+    'vf-auth-token-pill',
+  )
+  tokenNotice.hidden = !memoryToken
+
+  const form = el('form', undefined, 'vf-auth-form') as HTMLFormElement
+  form.noValidate = true
+
+  const tokenField = el('div', undefined, 'vf-auth-field')
+  const tokenLabel = el('label', 'Reset token', 'vf-auth-label') as HTMLLabelElement
+  tokenLabel.htmlFor = 'vf-reset-token'
+  const tokenInput = el('input', undefined, 'vf-auth-input') as HTMLInputElement
+  tokenInput.id = 'vf-reset-token'
+  tokenInput.name = 'token'
+  tokenInput.type = 'text'
+  tokenInput.placeholder = 'Paste the reset token from your email'
+  tokenInput.autocomplete = 'off'
+  tokenInput.required = !memoryToken
+  tokenField.append(tokenLabel, tokenInput)
+  tokenField.hidden = Boolean(memoryToken)
+
+  const newPwField = el('div', undefined, 'vf-auth-field')
+  const newPwLabel = el('label', 'New password', 'vf-auth-label') as HTMLLabelElement
+  newPwLabel.htmlFor = 'vf-reset-new-password'
+  newPwLabel.append(el('span', 'Min 8 characters', 'vf-auth-label-hint'))
+  const newPwInput = el('input', undefined, 'vf-auth-input') as HTMLInputElement
+  newPwInput.id = 'vf-reset-new-password'
+  newPwInput.name = 'new_password'
+  newPwInput.type = 'password'
+  newPwInput.required = true
+  newPwInput.placeholder = '••••••••'
+  newPwInput.autocomplete = 'new-password'
+  newPwField.append(newPwLabel, newPwInput)
+
+  const confirmPwField = el('div', undefined, 'vf-auth-field')
+  const confirmPwLabel = el('label', 'Confirm new password', 'vf-auth-label') as HTMLLabelElement
+  confirmPwLabel.htmlFor = 'vf-reset-confirm-password'
+  const confirmPwInput = el('input', undefined, 'vf-auth-input') as HTMLInputElement
+  confirmPwInput.id = 'vf-reset-confirm-password'
+  confirmPwInput.name = 'confirm_password'
+  confirmPwInput.type = 'password'
+  confirmPwInput.required = true
+  confirmPwInput.placeholder = '••••••••'
+  confirmPwInput.autocomplete = 'new-password'
+  confirmPwField.append(confirmPwLabel, confirmPwInput)
+
+  const submitBtn = el('button', 'Reset Password', 'vf-auth-submit') as HTMLButtonElement
+  submitBtn.type = 'submit'
+
+  form.append(tokenField, newPwField, confirmPwField, submitBtn)
+
+  const postResetActions = el('div', undefined, 'vf-auth-recovery-actions')
+  postResetActions.hidden = true
+  const signInBtn = el('a', 'Sign In with New Password', 'vf-auth-submit vf-auth-submit-link') as HTMLAnchorElement
+  bindInternalLink(signInBtn, '/login', options.onNavigate, signal)
+  postResetActions.append(signInBtn)
+
+  const footerLinks = el('div', undefined, 'vf-auth-card-footer')
+  const requestNewLink = el('a', 'Request a new reset link', 'vf-auth-link') as HTMLAnchorElement
+  bindInternalLink(requestNewLink, '/forgot-password', options.onNavigate, signal)
+  const backLoginLink = el('a', 'Back to Sign In', 'vf-auth-link-muted') as HTMLAnchorElement
+  bindInternalLink(backLoginLink, '/login', options.onNavigate, signal)
+  footerLinks.append(requestNewLink, backLoginLink)
+
+  card.append(tokenNotice, form, postResetActions, footerLinks)
+
+  function showError(message: string): void {
+    errorBanner.textContent = message
+    errorBanner.hidden = false
+  }
+
+  function clearMessages(): void {
+    errorBanner.textContent = ''
+    errorBanner.hidden = true
+    successBanner.textContent = ''
+    successBanner.hidden = true
+  }
+
+  function syncSubmitting(): void {
+    submitBtn.disabled = submitting
+    tokenInput.disabled = submitting
+    newPwInput.disabled = submitting
+    confirmPwInput.disabled = submitting
+    submitBtn.textContent = submitting ? 'Updating password…' : 'Reset Password'
+  }
+
+  form.addEventListener(
+    'submit',
+    (event) => {
+      event.preventDefault()
+      if (submitting) return
+      clearMessages()
+
+      const effectiveToken = (memoryToken || tokenInput.value).trim()
+      if (!effectiveToken) {
+        tokenField.hidden = false
+        showError('Enter or paste your password reset token.')
+        return
+      }
+
+      const pwValidation = validateNewPasswordPair(newPwInput.value, confirmPwInput.value)
+      if (!pwValidation.ok) {
+        showError(pwValidation.error)
+        return
+      }
+
+      submitting = true
+      syncSubmitting()
+
+      void confirmPasswordReset(
+        { token: effectiveToken, new_password: pwValidation.password },
+        { fetchImpl: options.fetchImpl, signal },
+      )
+        .then(() => {
+          if (signal.aborted) return
+          submitting = false
+          memoryToken = ''
+          tokenInput.value = ''
+          newPwInput.value = ''
+          confirmPwInput.value = ''
+          syncSubmitting()
+          form.hidden = true
+          tokenNotice.hidden = true
+          successBanner.textContent =
+            'Your password has been updated. All previous sessions were signed out — you can now sign in with your new password.'
+          successBanner.hidden = false
+          postResetActions.hidden = false
+        })
+        .catch((error: unknown) => {
+          if (signal.aborted) return
+          submitting = false
+          syncSubmitting()
+          showError(
+            recoveryErrorMessage(
+              error,
+              'Could not reset your password. The link may have expired — request a new one.',
+            ),
+          )
+        })
+    },
+    { signal },
+  )
+
+  root.replaceChildren(wrapper)
+  return () => {
+    memoryToken = ''
     controller.abort()
   }
 }

@@ -4,13 +4,18 @@ import {
   AuthApiError,
   buildAuthHref,
   buildGitHubAuthStartUrl,
+  changeAccountPassword,
+  confirmPasswordReset,
+  deleteAccount,
   deleteUserRepository,
   deleteUserReview,
   describeOAuthError,
   fetchAuthMe,
   fetchAuthProviders,
+  exportAccountData,
   fetchMyDashboard,
   getCachedAuthUser,
+  getCachedHasPassword,
   isAuthBootstrapped,
   isAuthHydrated,
   isAuthLoading,
@@ -19,6 +24,7 @@ import {
   normalizePlan,
   parseAuthUser,
   planDisplayLabel,
+  requestPasswordReset,
   resetAuthClientState,
   sanitizeGitHubLogin,
   sanitizeNextPath,
@@ -28,6 +34,8 @@ import {
   syncUserReview,
   updateUserPreferences,
   userInitials,
+  validateEmailAddress,
+  validateNewPasswordPair,
   type AuthUser,
 } from './auth-client'
 import {
@@ -559,5 +567,244 @@ describe('GitHub OAuth helpers, provider discovery, and user parsing', () => {
       throw abortErr
     }
     await expect(fetchAuthProviders(abortingFetch, controller.signal)).rejects.toBe(abortErr)
+  })
+
+
+  it('fetchAuthMe preserves has_password boolean for email and GitHub-only accounts', async () => {
+    const emailUser: AuthUser = {
+      id: 'usr_email',
+      email: 'ada@veriforge.dev',
+      display_name: 'Ada',
+      workspace_slug: 'ada-ws',
+      plan: 'pro',
+      created_at: '2026-12-01T00:00:00Z',
+      auth_provider: 'password',
+    }
+    const emailFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ authenticated: true, user: emailUser, has_password: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+    const me1 = await fetchAuthMe({ fetchImpl: emailFetch })
+    expect(me1.authenticated).toBe(true)
+    expect(me1.has_password).toBe(true)
+    expect(getCachedHasPassword()).toBe(true)
+
+    const ghUser: AuthUser = {
+      id: 'usr_gh',
+      email: 'octo@veriforge.dev',
+      display_name: 'Octo',
+      workspace_slug: 'octo-ws',
+      plan: 'free',
+      created_at: '2026-12-01T00:00:00Z',
+      github_login: 'octocat',
+      auth_provider: 'github',
+    }
+    const ghFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ authenticated: true, user: ghUser, has_password: false }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+    const me2 = await fetchAuthMe({ fetchImpl: ghFetch })
+    expect(me2.authenticated).toBe(true)
+    expect(me2.has_password).toBe(false)
+    expect(getCachedHasPassword()).toBe(false)
+
+    const unauthFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ authenticated: false, user: null }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    const me3 = await fetchAuthMe({ fetchImpl: unauthFetch })
+    expect(me3.authenticated).toBe(false)
+    expect(me3.has_password).toBeUndefined()
+    expect(getCachedHasPassword()).toBeUndefined()
+  })
+
+  it('sanitizeNextPath rejects /forgot-password and /reset-password redirect loops', () => {
+    expect(sanitizeNextPath('/forgot-password')).toBe('/dashboard')
+    expect(sanitizeNextPath('/reset-password?token=secret')).toBe('/dashboard')
+    expect(sanitizeNextPath('/settings')).toBe('/settings')
+  })
+
+  it('changeAccountPassword supports both password updates and GitHub-only password setup', async () => {
+    const ghUser: AuthUser = {
+      id: 'usr_gh2',
+      email: 'gh@veriforge.dev',
+      display_name: 'GH User',
+      workspace_slug: 'gh-ws',
+      plan: 'free',
+      created_at: '2026-12-01T00:00:00Z',
+      github_login: 'ghuser',
+      auth_provider: 'github',
+    }
+    setCachedAuthUser(ghUser, true, false)
+    expect(getCachedHasPassword()).toBe(false)
+
+    const seenBodies: Array<Record<string, unknown>> = []
+    const mockFetch: typeof fetch = async (input, init) => {
+      expect(String(input)).toBe('/v1/me/account/password')
+      expect(init?.method).toBe('POST')
+      seenBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+      return new Response(JSON.stringify({ ok: true, revoked_sessions: 2 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+
+    const firstSet = await changeAccountPassword(
+      { new_password: 'new-strong-pass-1' },
+      { fetchImpl: mockFetch },
+    )
+    expect(firstSet).toEqual({ ok: true, revoked_sessions: 2 })
+    expect(seenBodies[0]).toEqual({ new_password: 'new-strong-pass-1' })
+    expect(getCachedHasPassword()).toBe(true)
+
+    const updated = await changeAccountPassword(
+      { current_password: 'new-strong-pass-1', new_password: 'newer-strong-pass-2' },
+      { fetchImpl: mockFetch },
+    )
+    expect(updated).toEqual({ ok: true, revoked_sessions: 2 })
+    expect(seenBodies[1]).toEqual({
+      current_password: 'new-strong-pass-1',
+      new_password: 'newer-strong-pass-2',
+    })
+  })
+
+  it('requestPasswordReset and confirmPasswordReset call expected endpoints and clear session on confirm', async () => {
+    const user: AuthUser = {
+      id: 'usr_reset',
+      email: 'reset@veriforge.dev',
+      display_name: 'Resetter',
+      workspace_slug: 'reset-ws',
+      plan: 'free',
+      created_at: '2026-12-01T00:00:00Z',
+    }
+    setCachedAuthUser(user, true, true)
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+      if (url === '/v1/auth/password-reset/request') {
+        expect(body).toEqual({ email: 'reset@veriforge.dev' })
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            message: 'If an account matches that email, a reset link has been sent.',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url === '/v1/auth/password-reset/confirm') {
+        expect(body).toEqual({ token: 'tok_abc123', new_password: 'reset-pass-999' })
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response('not found', { status: 404 })
+    }
+
+    const reqRes = await requestPasswordReset('  RESET@Veriforge.dev  ', { fetchImpl: mockFetch })
+    expect(reqRes.ok).toBe(true)
+    expect(reqRes.message).toContain('If an account matches that email')
+
+    const confirmRes = await confirmPasswordReset(
+      { token: '  tok_abc123  ', new_password: 'reset-pass-999' },
+      { fetchImpl: mockFetch },
+    )
+    expect(confirmRes).toEqual({ ok: true })
+    expect(getCachedAuthUser()).toBeNull()
+    expect(getCachedHasPassword()).toBeUndefined()
+  })
+
+  it('exportAccountData downloads JSON, sanitizes unsafe filenames, and rethrows AbortError', async () => {
+    const snapshot = { schema_version: 1, account: { email: 'ada@veriforge.dev' }, reviews: [] }
+    const goodFetch: typeof fetch = async (input, init) => {
+      expect(String(input)).toBe('/v1/me/account/export')
+      expect(init?.method).toBe('GET')
+      return new Response(JSON.stringify(snapshot), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="veriforge-account-export.json"',
+        },
+      })
+    }
+
+    const exported = await exportAccountData({ fetchImpl: goodFetch })
+    expect(exported.filename).toBe('veriforge-account-export.json')
+    expect(exported.data).toEqual(snapshot)
+    expect(exported.bytes).toBeGreaterThan(20)
+
+    // Path traversal or non-json filename falls back to safe default
+    const traversalFetch: typeof fetch = async () =>
+      new Response(JSON.stringify(snapshot), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Disposition': 'attachment; filename="../../evil.html"',
+        },
+      })
+    const safeFallback = await exportAccountData({ fetchImpl: traversalFetch })
+    expect(safeFallback.filename).toBe('veriforge-account-export.json')
+
+    // Rethrows AbortError cleanly
+    const controller = new AbortController()
+    const abortErr = new DOMException('Aborted', 'AbortError')
+    const abortFetch: typeof fetch = async () => {
+      controller.abort()
+      throw abortErr
+    }
+    await expect(
+      exportAccountData({ fetchImpl: abortFetch, signal: controller.signal }),
+    ).rejects.toBe(abortErr)
+  })
+
+  it('deleteAccount sends confirm_email, clears cached auth state, and validates response', async () => {
+    const user: AuthUser = {
+      id: 'usr_del',
+      email: 'delete-me@veriforge.dev',
+      display_name: 'Del',
+      workspace_slug: 'del-ws',
+      plan: 'free',
+      created_at: '2026-12-01T00:00:00Z',
+    }
+    setCachedAuthUser(user, true, true)
+
+    const delFetch: typeof fetch = async (input, init) => {
+      expect(String(input)).toBe('/v1/me/account')
+      expect(init?.method).toBe('DELETE')
+      expect(JSON.parse(String(init?.body))).toEqual({
+        confirm_email: 'delete-me@veriforge.dev',
+      })
+      return new Response(JSON.stringify({ deleted: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+
+    const res = await deleteAccount('  delete-me@veriforge.dev ', { fetchImpl: delFetch })
+    expect(res).toEqual({ deleted: true })
+    expect(getCachedAuthUser()).toBeNull()
+    expect(getCachedHasPassword()).toBeUndefined()
+  })
+
+  it('validateEmailAddress and validateNewPasswordPair enforce password policy bounds', () => {
+    expect(validateEmailAddress('not-an-email').ok).toBe(false)
+    expect(validateEmailAddress('  Ada@Veriforge.dev ' )).toEqual({
+      ok: true,
+      email: 'ada@veriforge.dev',
+    })
+
+    expect(validateNewPasswordPair('short', 'short').ok).toBe(false)
+    expect(validateNewPasswordPair('a'.repeat(129), 'a'.repeat(129)).ok).toBe(false)
+    expect(validateNewPasswordPair('validpass1', 'validpass2').ok).toBe(false)
+    expect(validateNewPasswordPair('validpass1', 'validpass1')).toEqual({
+      ok: true,
+      password: 'validpass1',
+    })
   })
 })

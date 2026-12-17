@@ -19,7 +19,10 @@ export { GITHUB_APP_INSTALL_URL }
 
 export const SIDEBAR_COLLAPSE_STORAGE_KEY = 'veriforge.sidebar.collapsed'
 
-export type ShellRoute = AppRoute
+export type ShellRoute =
+  | AppRoute
+  | Readonly<{ page: 'forgot-password' }>
+  | Readonly<{ page: 'reset-password' }>
 
 export type ShellNavId =
   | 'dashboard'
@@ -258,6 +261,8 @@ export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
     case 'eval':
     case 'login':
     case 'signup':
+    case 'forgot-password':
+    case 'reset-password':
       return undefined
   }
 }
@@ -482,6 +487,20 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Create Account',
         subtitle: 'Create your isolated personal Veriforge dashboard.',
         documentTitle: 'Create Personal Dashboard — Veriforge',
+      }
+    case 'forgot-password':
+      return {
+        eyebrow: 'Account',
+        title: 'Reset Password',
+        subtitle: 'Request a one-time password reset link for your Veriforge account.',
+        documentTitle: 'Reset Password — Veriforge',
+      }
+    case 'reset-password':
+      return {
+        eyebrow: 'Account',
+        title: 'Choose New Password',
+        subtitle: 'Set a new password for your isolated Veriforge account.',
+        documentTitle: 'Choose New Password — Veriforge',
       }
     case 'landing':
       return {
@@ -1724,7 +1743,7 @@ function resolveDocsSlugLightweight(slug: string | undefined): string | undefine
  * Lightweight pathname matcher used by the main entrypoint so static route
  * matching does not pull `landing.ts` or `docs-page.ts` into the entry bundle.
  */
-export function resolveAppRoute(pathname: string): AppRoute {
+export function resolveAppRoute(pathname: string): ShellRoute {
   if (pathname === '/') return { page: 'landing', notFound: false, pathname }
   if (pathname === '/pricing' || pathname === '/pricing/') return { page: 'pricing' }
   if (pathname === '/eval' || pathname === '/eval/') return { page: 'eval' }
@@ -1761,6 +1780,12 @@ export function resolveAppRoute(pathname: string): AppRoute {
   }
   if (pathname === '/login' || pathname === '/login/') return { page: 'login' }
   if (pathname === '/signup' || pathname === '/signup/') return { page: 'signup' }
+  if (pathname === '/forgot-password' || pathname === '/forgot-password/') {
+    return { page: 'forgot-password' }
+  }
+  if (pathname === '/reset-password' || pathname === '/reset-password/') {
+    return { page: 'reset-password' }
+  }
   return { page: 'landing', notFound: true, pathname }
 }
 

@@ -1,4 +1,19 @@
 import { GITHUB_APP_INSTALL_URL } from './app-shell'
+import {
+  AuthApiError,
+  changeAccountPassword,
+  deleteAccount,
+  exportAccountData,
+  fetchAuthMe,
+  getCachedAuthUser,
+  getCachedHasPassword,
+  planDisplayLabel,
+  sanitizeGitHubLogin,
+  subscribeAuthState,
+  userInitials,
+  validateNewPasswordPair,
+  type AuthUser,
+} from './auth-client'
 import { HEALTH_PROBE_TIMEOUT_MS, probeServiceHealth, type HealthCheckState } from './health'
 import { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './landing'
 import { showToast } from './toast'
@@ -63,6 +78,15 @@ export const CAPABILITY_MATRIX: readonly CapabilityRow[] = [
   },
 ] as const
 
+export type MountSettingsPageOptions = Readonly<{
+  onNavigate?: (path: string) => void
+  onAccountDeleted?: () => void
+  fetchImpl?: typeof fetch
+  initialUser?: AuthUser | null
+  initialHasPassword?: boolean
+  triggerDownload?: (filename: string, text: string, contentType: string) => void
+}>
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   text?: string,
@@ -74,7 +98,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-function copyableCommandRow(label: string, command: string): HTMLElement {
+function copyableCommandRow(label: string, command: string, signal: AbortSignal): HTMLElement {
   const wrap = el('div', undefined, 'vf-settings-cmd')
   const head = el('div', undefined, 'vf-settings-cmd-head')
   head.append(el('span', label, 'vf-settings-cmd-label'))
@@ -82,25 +106,31 @@ function copyableCommandRow(label: string, command: string): HTMLElement {
   const copyBtn = el('button', 'Copy', 'secondary-button vf-settings-copy-btn') as HTMLButtonElement
   copyBtn.type = 'button'
   copyBtn.setAttribute('aria-label', `Copy ${label} command`)
-  copyBtn.addEventListener('click', () => {
-    void (async () => {
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(command)
-          copyBtn.textContent = 'Copied'
-          showToast(`${label} command copied`, 'ok')
-          window.setTimeout(() => {
-            copyBtn.textContent = 'Copy'
-          }, 1800)
-          return
+  copyBtn.addEventListener(
+    'click',
+    () => {
+      void (async () => {
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(command)
+            if (signal.aborted) return
+            copyBtn.textContent = 'Copied'
+            showToast(`${label} command copied`, 'ok')
+            window.setTimeout(() => {
+              if (!signal.aborted) copyBtn.textContent = 'Copy'
+            }, 1800)
+            return
+          }
+        } catch {
+          // Fallback below
         }
-      } catch {
-        // Fallback below
-      }
-      copyBtn.textContent = 'Select text'
-      showToast('Clipboard unavailable — select text to copy', 'error')
-    })()
-  })
+        if (signal.aborted) return
+        copyBtn.textContent = 'Select text'
+        showToast('Clipboard unavailable — select text to copy', 'error')
+      })()
+    },
+    { signal },
+  )
   head.append(copyBtn)
 
   const pre = el('pre', command, 'vf-settings-pre')
@@ -114,22 +144,547 @@ function formatCheckedTime(iso: string): string {
   return new Intl.DateTimeFormat('en', { timeStyle: 'medium' }).format(parsed)
 }
 
-export function mountSettingsPage(root: HTMLElement): () => void {
+function formatByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 1024) {
+    return `${Math.max(0, Math.round(bytes))} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function formatSettingsError(error: unknown, fallback: string): string {
+  if (error instanceof AuthApiError && error.message.trim()) {
+    return error.message.trim()
+  }
+  if (error instanceof Error && error.message.trim()) {
+    return error.message.trim()
+  }
+  return fallback
+}
+
+export function triggerFileDownload(filename: string, text: string, contentType: string): void {
+  if (
+    typeof document === 'undefined' ||
+    typeof Blob === 'undefined' ||
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  ) {
+    return
+  }
+  const blob = new Blob([text], { type: contentType || 'application/json; charset=utf-8' })
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = filename
+  link.style.display = 'none'
+  const parent = document.body
+  if (parent && typeof parent.appendChild === 'function') {
+    parent.appendChild(link)
+  }
+  try {
+    link.click()
+  } finally {
+    if (typeof link.remove === 'function') {
+      link.remove()
+    } else if (parent && typeof parent.removeChild === 'function' && link.parentNode === parent) {
+      parent.removeChild(link)
+    }
+    if (typeof URL.revokeObjectURL === 'function') {
+      if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+      } else {
+        URL.revokeObjectURL(objectUrl)
+      }
+    }
+  }
+}
+
+export function emailsMatchForDeletion(typedEmail: string, accountEmail: string): boolean {
+  const normalizedTyped = typedEmail.trim().toLowerCase()
+  const normalizedAccount = accountEmail.trim().toLowerCase()
+  return Boolean(normalizedAccount) && normalizedTyped === normalizedAccount
+}
+
+export function mountSettingsPage(
+  root: HTMLElement,
+  options: MountSettingsPageOptions = {},
+): () => void {
   installSettingsStyle()
 
   const controller = new AbortController()
+  const { signal } = controller
+  const fetchFn = options.fetchImpl ?? (typeof fetch === 'function' ? fetch : undefined)
+  const downloadFn = options.triggerDownload ?? triggerFileDownload
+
+  let currentUser: AuthUser | null =
+    options.initialUser !== undefined ? options.initialUser : getCachedAuthUser()
+  let hasPassword: boolean | undefined =
+    options.initialHasPassword !== undefined
+      ? options.initialHasPassword
+      : currentUser
+        ? getCachedHasPassword()
+        : undefined
+  let passwordSubmitting = false
+  let exportingData = false
+  let deletingAccount = false
+
   const wrapper = el('div', undefined, 'shell vf-settings-page')
 
   const header = el('header', undefined, 'page-header')
   header.append(
-    el('p', 'VERIFORGE / INTEGRATIONS & SETUP'),
+    el('p', 'VERIFORGE / ACCOUNT SECURITY & INTEGRATIONS'),
     el('h1', 'Settings & Integrations'),
     el(
       'p',
-      'Install the live GitHub App, connect CLI/SDK/MCP tools, check service health, and inspect what Veriforge supports today.',
+      'Manage your account security, workspace data exports, GitHub App installation, CLI/SDK/MCP setup, and live service health.',
     ),
   )
 
+  // --- Account Security & Data Controls Section ---
+  const accountSection = el('div', undefined, 'vf-settings-account-section')
+
+  // Card A: Identity & Connected Accounts
+  const identityCard = el('section', undefined, 'panel vf-settings-card')
+  identityCard.dataset.settingsSection = 'identity'
+  const identityHead = el('div', undefined, 'vf-settings-card-head')
+  const identityTitle = el('h2', 'Identity & Connected Accounts')
+  const planBadge = el('span', 'Free', 'badge status-completed')
+  identityHead.append(identityTitle, planBadge)
+
+  const identityProfile = el('div', undefined, 'vf-settings-identity-row')
+  const avatarBadge = el('span', 'VF', 'vf-settings-avatar')
+  avatarBadge.setAttribute('aria-hidden', 'true')
+  const identityMeta = el('div', undefined, 'vf-settings-identity-meta')
+  const identityName = el('strong', '', 'vf-settings-identity-name')
+  const identityEmail = el('span', '', 'vf-settings-identity-email')
+  const identitySlug = el('span', '', 'vf-settings-meta')
+  identityMeta.append(identityName, identityEmail, identitySlug)
+  identityProfile.append(avatarBadge, identityMeta)
+
+  const identityBadges = el('div', undefined, 'vf-settings-badge-row')
+  const providerBadge = el('span', '', 'badge vf-settings-provider-badge')
+  providerBadge.dataset.badgeKind = 'auth-provider'
+  const passwordStatusBadge = el('span', '', 'badge vf-settings-password-badge')
+  passwordStatusBadge.dataset.badgeKind = 'password-status'
+  identityBadges.append(providerBadge, passwordStatusBadge)
+
+  const identityNote = el(
+    'p',
+    'Your Veriforge workspace is isolated to this account. Review history, tracked repositories, and preferences stay scoped to your personal tenant.',
+    'muted',
+  )
+  identityCard.append(identityHead, identityProfile, identityBadges, identityNote)
+
+  // Card B: Password Security
+  const passwordCard = el('section', undefined, 'panel vf-settings-card')
+  passwordCard.dataset.settingsSection = 'password'
+  const passwordHead = el('div', undefined, 'vf-settings-card-head')
+  const passwordHeading = el('h2', 'Password Security')
+  const passwordModeBadge = el('span', 'Protected', 'badge status-completed')
+  passwordHead.append(passwordHeading, passwordModeBadge)
+  const passwordSubtitle = el('p', '', 'muted')
+
+  const passwordFeedback = el('div', undefined, 'vf-settings-banner')
+  passwordFeedback.hidden = true
+
+  const passwordForm = el('form', undefined, 'vf-settings-form') as HTMLFormElement
+  passwordForm.noValidate = true
+  passwordForm.dataset.formKind = 'password-security'
+
+  const currentPwField = el('div', undefined, 'vf-settings-field')
+  const currentPwLabel = el('label', 'Current password', 'vf-settings-label') as HTMLLabelElement
+  currentPwLabel.htmlFor = 'vf-settings-current-password'
+  const currentPwInput = el('input', undefined, 'vf-settings-input') as HTMLInputElement
+  currentPwInput.id = 'vf-settings-current-password'
+  currentPwInput.name = 'current_password'
+  currentPwInput.type = 'password'
+  currentPwInput.placeholder = '••••••••'
+  currentPwInput.autocomplete = 'current-password'
+  currentPwField.append(currentPwLabel, currentPwInput)
+
+  const newPwField = el('div', undefined, 'vf-settings-field')
+  const newPwLabel = el('label', 'New password', 'vf-settings-label') as HTMLLabelElement
+  newPwLabel.htmlFor = 'vf-settings-new-password'
+  newPwLabel.append(el('span', 'Min 8 characters', 'vf-settings-label-hint'))
+  const newPwInput = el('input', undefined, 'vf-settings-input') as HTMLInputElement
+  newPwInput.id = 'vf-settings-new-password'
+  newPwInput.name = 'new_password'
+  newPwInput.type = 'password'
+  newPwInput.required = true
+  newPwInput.placeholder = '••••••••'
+  newPwInput.autocomplete = 'new-password'
+  newPwField.append(newPwLabel, newPwInput)
+
+  const confirmPwField = el('div', undefined, 'vf-settings-field')
+  const confirmPwLabel = el('label', 'Confirm new password', 'vf-settings-label') as HTMLLabelElement
+  confirmPwLabel.htmlFor = 'vf-settings-confirm-password'
+  const confirmPwInput = el('input', undefined, 'vf-settings-input') as HTMLInputElement
+  confirmPwInput.id = 'vf-settings-confirm-password'
+  confirmPwInput.name = 'confirm_password'
+  confirmPwInput.type = 'password'
+  confirmPwInput.required = true
+  confirmPwInput.placeholder = '••••••••'
+  confirmPwInput.autocomplete = 'new-password'
+  confirmPwField.append(confirmPwLabel, confirmPwInput)
+
+  const passwordActions = el('div', undefined, 'vf-settings-actions')
+  const passwordSubmitBtn = el('button', 'Update Password', 'primary-button') as HTMLButtonElement
+  passwordSubmitBtn.type = 'submit'
+  passwordSubmitBtn.dataset.action = 'submit-password'
+  passwordActions.append(passwordSubmitBtn)
+
+  passwordForm.append(currentPwField, newPwField, confirmPwField, passwordActions)
+  passwordCard.append(passwordHead, passwordSubtitle, passwordFeedback, passwordForm)
+
+  const accountTopGrid = el('div', undefined, 'vf-card-grid')
+  accountTopGrid.append(identityCard, passwordCard)
+
+  // Card C: Export My Data
+  const exportCard = el('section', undefined, 'panel vf-settings-card')
+  exportCard.dataset.settingsSection = 'export'
+  const exportHead = el('div', undefined, 'vf-settings-card-head')
+  exportHead.append(el('h2', 'Export My Data'), el('span', 'JSON Snapshot', 'badge severity-info'))
+  const exportCopy = el(
+    'p',
+    'Download a portable JSON archive of your Veriforge account profile, preferences, tracked repositories, review history, and isolated workspace records.',
+    'muted',
+  )
+  const exportMeta = el(
+    'p',
+    'Endpoint: GET /v1/me/account/export · Output file: veriforge-account-export.json',
+    'vf-settings-meta',
+  )
+  const exportFeedback = el('div', undefined, 'vf-settings-banner')
+  exportFeedback.hidden = true
+
+  const exportActions = el('div', undefined, 'vf-settings-actions')
+  const exportBtn = el(
+    'button',
+    'Download Workspace Export (.json)',
+    'secondary-button',
+  ) as HTMLButtonElement
+  exportBtn.type = 'button'
+  exportBtn.dataset.action = 'export-account'
+  exportActions.append(exportBtn)
+  exportCard.append(exportHead, exportCopy, exportMeta, exportFeedback, exportActions)
+
+  // Card D: Danger Zone — Delete Account
+  const dangerCard = el('section', undefined, 'panel vf-settings-card vf-settings-danger-card')
+  dangerCard.dataset.settingsSection = 'danger-zone'
+  const dangerHead = el('div', undefined, 'vf-settings-card-head')
+  dangerHead.append(
+    el('h2', 'Danger Zone — Delete Account'),
+    el('span', 'Irreversible', 'badge status-failed'),
+  )
+  const dangerCopy = el(
+    'p',
+    'Permanently delete your Veriforge account, revoke all active sessions and personal API keys, and erase your isolated personal workspace data. This action cannot be undone.',
+    'muted',
+  )
+  const dangerFeedback = el('div', undefined, 'vf-settings-banner')
+  dangerFeedback.hidden = true
+
+  const deleteForm = el('form', undefined, 'vf-settings-form') as HTMLFormElement
+  deleteForm.noValidate = true
+  deleteForm.dataset.formKind = 'delete-account'
+
+  const deleteField = el('div', undefined, 'vf-settings-field')
+  const deleteLabel = el('label', 'Confirm your account email', 'vf-settings-label') as HTMLLabelElement
+  deleteLabel.htmlFor = 'vf-settings-delete-email'
+  const deleteHint = el('span', '', 'vf-settings-label-hint')
+  deleteLabel.append(deleteHint)
+  const deleteEmailInput = el('input', undefined, 'vf-settings-input') as HTMLInputElement
+  deleteEmailInput.id = 'vf-settings-delete-email'
+  deleteEmailInput.name = 'confirm_email'
+  deleteEmailInput.type = 'email'
+  deleteEmailInput.autocomplete = 'off'
+  deleteEmailInput.placeholder = 'Type your exact account email'
+  deleteField.append(deleteLabel, deleteEmailInput)
+
+  const dangerActions = el('div', undefined, 'vf-settings-actions')
+  const deleteBtn = el(
+    'button',
+    'Delete Account Permanently',
+    'vf-settings-danger-btn',
+  ) as HTMLButtonElement
+  deleteBtn.type = 'submit'
+  deleteBtn.disabled = true
+  deleteBtn.dataset.action = 'delete-account'
+  dangerActions.append(deleteBtn)
+
+  deleteForm.append(deleteField, dangerActions)
+  dangerCard.append(dangerHead, dangerCopy, dangerFeedback, deleteForm)
+
+  const accountBottomGrid = el('div', undefined, 'vf-card-grid')
+  accountBottomGrid.append(exportCard, dangerCard)
+  accountSection.append(accountTopGrid, accountBottomGrid)
+
+  function setBanner(
+    node: HTMLElement,
+    tone: 'ok' | 'error' | 'none',
+    message = '',
+  ): void {
+    if (tone === 'none' || !message) {
+      node.hidden = true
+      node.textContent = ''
+      node.className = 'vf-settings-banner'
+      node.removeAttribute('role')
+      node.removeAttribute('aria-live')
+      return
+    }
+    node.hidden = false
+    node.textContent = message
+    node.className =
+      tone === 'ok'
+        ? 'vf-settings-banner vf-settings-banner-ok'
+        : 'vf-settings-banner vf-settings-banner-error'
+    node.setAttribute('role', tone === 'error' ? 'alert' : 'status')
+    node.setAttribute('aria-live', tone === 'error' ? 'assertive' : 'polite')
+  }
+
+  function effectiveHasPassword(): boolean {
+    if (typeof hasPassword === 'boolean') return hasPassword
+    if (currentUser?.auth_provider === 'github') return false
+    return true
+  }
+
+  function syncDeleteButtonState(): void {
+    const emailMatches =
+      currentUser !== null && emailsMatchForDeletion(deleteEmailInput.value, currentUser.email)
+    deleteBtn.disabled = deletingAccount || !emailMatches
+    deleteEmailInput.disabled = deletingAccount || !currentUser
+    deleteBtn.textContent = deletingAccount
+      ? 'Deleting account…'
+      : 'Delete Account Permanently'
+  }
+
+  function syncAccountUi(): void {
+    accountSection.hidden = !currentUser
+    if (!currentUser) return
+
+    const safeGitHub = sanitizeGitHubLogin(currentUser.github_login)
+    const pwConfigured = effectiveHasPassword()
+
+    avatarBadge.textContent = userInitials(currentUser)
+    identityName.textContent = currentUser.display_name || currentUser.email
+    identityEmail.textContent = currentUser.email
+    identitySlug.textContent = currentUser.workspace_slug
+      ? `Workspace tenant: ${currentUser.workspace_slug}`
+      : 'Isolated personal workspace'
+    planBadge.textContent = `${planDisplayLabel(currentUser.plan)} plan`
+
+    if (safeGitHub) {
+      providerBadge.textContent = `GitHub @${safeGitHub}`
+      providerBadge.className = 'badge status-completed vf-settings-provider-badge'
+    } else {
+      providerBadge.textContent = 'Email & Password'
+      providerBadge.className = 'badge severity-info vf-settings-provider-badge'
+    }
+
+    if (hasPassword === true) {
+      passwordStatusBadge.textContent = 'Password configured'
+      passwordStatusBadge.className = 'badge status-completed vf-settings-password-badge'
+    } else if (hasPassword === false) {
+      passwordStatusBadge.textContent = 'GitHub-only (no password set)'
+      passwordStatusBadge.className = 'badge status-running vf-settings-password-badge'
+    } else if (currentUser.auth_provider === 'github') {
+      passwordStatusBadge.textContent = 'Checking password status…'
+      passwordStatusBadge.className = 'badge status-queued vf-settings-password-badge'
+    } else {
+      passwordStatusBadge.textContent = 'Password configured'
+      passwordStatusBadge.className = 'badge status-completed vf-settings-password-badge'
+    }
+
+    currentPwField.hidden = !pwConfigured
+    currentPwInput.required = pwConfigured
+    currentPwInput.disabled = passwordSubmitting
+    newPwInput.disabled = passwordSubmitting
+    confirmPwInput.disabled = passwordSubmitting
+    passwordSubmitBtn.disabled = passwordSubmitting
+
+    if (pwConfigured) {
+      passwordModeBadge.textContent = 'Password Configured'
+      passwordModeBadge.className = 'badge status-completed'
+      passwordSubtitle.textContent =
+        'Change your password at any time. Updating your password signs out all other active sessions.'
+      passwordSubmitBtn.textContent = passwordSubmitting ? 'Updating password…' : 'Update Password'
+    } else {
+      passwordModeBadge.textContent = 'No Password Set'
+      passwordModeBadge.className = 'badge status-running'
+      passwordSubtitle.textContent =
+        'Your account currently uses GitHub OAuth only. Set a password to also sign in with your email address.'
+      passwordSubmitBtn.textContent = passwordSubmitting ? 'Setting password…' : 'Set Password'
+    }
+
+    exportBtn.disabled = exportingData
+    exportBtn.textContent = exportingData
+      ? 'Preparing JSON export…'
+      : 'Download Workspace Export (.json)'
+
+    deleteHint.textContent = `Type ${currentUser.email}`
+    deleteEmailInput.placeholder = currentUser.email
+    syncDeleteButtonState()
+  }
+
+  passwordForm.addEventListener(
+    'submit',
+    (event) => {
+      event.preventDefault()
+      if (passwordSubmitting || !currentUser) return
+      setBanner(passwordFeedback, 'none')
+
+      const requiresCurrent = effectiveHasPassword()
+      if (requiresCurrent && !currentPwInput.value) {
+        setBanner(passwordFeedback, 'error', 'Enter your current password.')
+        return
+      }
+
+      const pwValidation = validateNewPasswordPair(newPwInput.value, confirmPwInput.value)
+      if (!pwValidation.ok) {
+        setBanner(passwordFeedback, 'error', pwValidation.error)
+        return
+      }
+
+      const wasSettingFirstPassword = !requiresCurrent
+      passwordSubmitting = true
+      syncAccountUi()
+
+      void changeAccountPassword(
+        {
+          ...(requiresCurrent ? { current_password: currentPwInput.value } : {}),
+          new_password: pwValidation.password,
+        },
+        { fetchImpl: fetchFn, signal },
+      )
+        .then((result) => {
+          if (signal.aborted) return
+          passwordSubmitting = false
+          hasPassword = true
+          currentPwInput.value = ''
+          newPwInput.value = ''
+          confirmPwInput.value = ''
+          syncAccountUi()
+
+          const sessionSuffix =
+            result.revoked_sessions > 0
+              ? ` Signed out ${result.revoked_sessions} other active ${
+                  result.revoked_sessions === 1 ? 'session' : 'sessions'
+                }.`
+              : ''
+          const msg = wasSettingFirstPassword
+            ? `Password set successfully.${sessionSuffix}`
+            : `Password updated successfully.${sessionSuffix}`
+          setBanner(passwordFeedback, 'ok', msg)
+          showToast(wasSettingFirstPassword ? 'Account password set.' : 'Password updated.', 'ok')
+        })
+        .catch((error: unknown) => {
+          if (signal.aborted) return
+          passwordSubmitting = false
+          syncAccountUi()
+          setBanner(
+            passwordFeedback,
+            'error',
+            formatSettingsError(error, 'Could not update your password. Please try again.'),
+          )
+        })
+    },
+    { signal },
+  )
+
+  exportBtn.addEventListener(
+    'click',
+    () => {
+      if (exportingData || !currentUser) return
+      setBanner(exportFeedback, 'none')
+      exportingData = true
+      syncAccountUi()
+
+      void exportAccountData({ fetchImpl: fetchFn, signal })
+        .then((result) => {
+          if (signal.aborted) return
+          downloadFn(result.filename, result.text, result.contentType)
+          exportingData = false
+          syncAccountUi()
+          setBanner(
+            exportFeedback,
+            'ok',
+            `Downloaded ${result.filename} (${formatByteSize(result.bytes)}).`,
+          )
+          showToast(`Exported ${result.filename}`, 'ok')
+        })
+        .catch((error: unknown) => {
+          if (signal.aborted) return
+          exportingData = false
+          syncAccountUi()
+          setBanner(
+            exportFeedback,
+            'error',
+            formatSettingsError(error, 'Could not export your account data right now.'),
+          )
+        })
+    },
+    { signal },
+  )
+
+  deleteEmailInput.addEventListener('input', syncDeleteButtonState, { signal })
+  deleteEmailInput.addEventListener('change', syncDeleteButtonState, { signal })
+
+  deleteForm.addEventListener(
+    'submit',
+    (event) => {
+      event.preventDefault()
+      if (deletingAccount || !currentUser) return
+      setBanner(dangerFeedback, 'none')
+
+      if (!emailsMatchForDeletion(deleteEmailInput.value, currentUser.email)) {
+        setBanner(
+          dangerFeedback,
+          'error',
+          `Type your exact account email (${currentUser.email}) to confirm permanent deletion.`,
+        )
+        syncDeleteButtonState()
+        return
+      }
+
+      deletingAccount = true
+      syncDeleteButtonState()
+
+      void deleteAccount(deleteEmailInput.value, { fetchImpl: fetchFn, signal })
+        .then(() => {
+          if (signal.aborted) return
+          deletingAccount = false
+          currentUser = null
+          hasPassword = undefined
+          deleteEmailInput.value = ''
+          if (options.onAccountDeleted) {
+            options.onAccountDeleted()
+          } else if (options.onNavigate) {
+            options.onNavigate('/')
+          } else if (
+            typeof window !== 'undefined' &&
+            window.location &&
+            typeof window.location.assign === 'function'
+          ) {
+            window.location.assign('/')
+          }
+        })
+        .catch((error: unknown) => {
+          if (signal.aborted) return
+          deletingAccount = false
+          syncDeleteButtonState()
+          setBanner(
+            dangerFeedback,
+            'error',
+            formatSettingsError(error, 'Could not delete your account. Please try again.'),
+          )
+        })
+    },
+    { signal },
+  )
+
+  // --- Existing Integrations, Service Health, CLI/SDK/MCP, Capabilities ---
   const topGrid = el('div', undefined, 'vf-card-grid')
 
   // Card 1: GitHub App
@@ -204,10 +759,10 @@ export function mountSettingsPage(root: HTMLElement): () => void {
   )
   const cmdGrid = el('div', undefined, 'vf-settings-cmd-grid')
   cmdGrid.append(
-    copyableCommandRow('CLI (npx)', INSTALL_COMMANDS.cliNpx),
-    copyableCommandRow('CLI (global)', INSTALL_COMMANDS.cliGlobal),
-    copyableCommandRow('MCP Server (stdio)', INSTALL_COMMANDS.mcpNpx),
-    copyableCommandRow('TypeScript SDK', INSTALL_COMMANDS.sdk),
+    copyableCommandRow('CLI (npx)', INSTALL_COMMANDS.cliNpx, signal),
+    copyableCommandRow('CLI (global)', INSTALL_COMMANDS.cliGlobal, signal),
+    copyableCommandRow('MCP Server (stdio)', INSTALL_COMMANDS.mcpNpx, signal),
+    copyableCommandRow('TypeScript SDK', INSTALL_COMMANDS.sdk, signal),
   )
   toolsPanel.append(cmdGrid)
 
@@ -248,14 +803,45 @@ export function mountSettingsPage(root: HTMLElement): () => void {
   tableWrap.append(table)
   capPanel.append(tableWrap)
 
-  wrapper.append(header, topGrid, toolsPanel, capPanel)
+  wrapper.append(header, accountSection, topGrid, toolsPanel, capPanel)
+  syncAccountUi()
   root.replaceChildren(wrapper)
 
+  const unsubscribeAuth = subscribeAuthState((nextUser) => {
+    if (signal.aborted) return
+    currentUser = nextUser
+    hasPassword = nextUser ? getCachedHasPassword() : undefined
+    syncAccountUi()
+  })
+
+  if (
+    options.initialHasPassword === undefined &&
+    currentUser &&
+    hasPassword === undefined &&
+    fetchFn
+  ) {
+    void fetchAuthMe({ fetchImpl: fetchFn, signal })
+      .then((session) => {
+        if (signal.aborted) return
+        if (session.authenticated && session.user) {
+          currentUser = session.user
+          if (typeof session.has_password === 'boolean') {
+            hasPassword = session.has_password
+          }
+          syncAccountUi()
+        }
+      })
+      .catch(() => {
+        // Keep current cached state if session metadata refresh fails.
+      })
+  }
+
   async function runHealthProbe(): Promise<void> {
+    if (!fetchFn) return
     checkNowBtn.disabled = true
     setHealthBadge('Checking…', 'status-queued', true)
-    const result = await probeServiceHealth(fetch, controller.signal)
-    if (controller.signal.aborted) return
+    const result = await probeServiceHealth(fetchFn, signal)
+    if (signal.aborted) return
     checkNowBtn.disabled = false
     if (result.kind === 'ok') {
       setHealthBadge('Healthy', 'status-completed', false)
@@ -266,17 +852,22 @@ export function mountSettingsPage(root: HTMLElement): () => void {
     }
   }
 
-  checkNowBtn.addEventListener('click', () => {
-    void runHealthProbe()
-  })
+  checkNowBtn.addEventListener(
+    'click',
+    () => {
+      void runHealthProbe()
+    },
+    { signal },
+  )
 
   void runHealthProbe()
 
   return () => {
+    unsubscribeAuth()
     controller.abort()
   }
 }
 
 function installSettingsStyle(): void {
-  // Settings styles are loaded statically via src/styles/settings.css in src/main.ts.
+  // Settings styles are loaded dynamically via src/styles/settings.css in src/main.ts.
 }
