@@ -1,0 +1,265 @@
+/* 1-Click GitHub Repo Picker inside /dashboard Repositories panel */
+.vf-ud-btn-github {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(16, 185, 129, 0.08);
+  color: #a7f3d0;
+}
+
+.vf-ud-btn-github:hover:not(:disabled) {
+  border-color: rgba(52, 211, 153, 0.56);
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.vf-ud-btn.is-active {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.14);
+  color: #ecfdf5;
+}
+
+.vf-ud-picker {
+  color-scheme: dark;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md, 10px);
+  background: rgba(8, 10, 15, 0.94);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.vf-ud-picker-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vf-ud-picker-head-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vf-ud-picker-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--text-primary, #f4f4f5);
+}
+
+.vf-ud-picker-subtitle {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #a1a1aa;
+  line-height: 1.4;
+}
+
+.vf-ud-picker-app-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  background: rgba(16, 185, 129, 0.08);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #6ee7b7;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.vf-ud-picker-app-link:hover {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.56);
+  text-decoration: underline;
+}
+
+.vf-ud-picker-owner-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.vf-ud-picker-filter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.vf-ud-picker-input {
+  width: 100%;
+  min-width: 0;
+  color-scheme: dark;
+}
+
+.vf-ud-picker-input::placeholder {
+  color: #9ca3af;
+  opacity: 1;
+}
+
+.vf-ud-picker-count {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.74rem;
+  color: #9ca3af;
+  white-space: nowrap;
+}
+
+.vf-ud-picker-list {
+  display: grid;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.vf-ud-picker-state {
+  padding: 14px 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 0.8rem;
+  color: #a1a1aa;
+  text-align: center;
+}
+
+.vf-ud-picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vf-ud-picker-row-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vf-ud-picker-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vf-ud-picker-repo-name {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--text-primary, #f4f4f5);
+  word-break: break-word;
+}
+
+.vf-ud-picker-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #a1a1aa;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.vf-ud-picker-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.73rem;
+  color: #9ca3af;
+}
+
+.vf-ud-picker-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.vf-ud-picker-badge.is-lang {
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.34);
+  color: #93c5fd;
+}
+
+.vf-ud-picker-badge.is-private {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  color: #fcd34d;
+}
+
+.vf-ud-picker-stat,
+.vf-ud-picker-branch {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.72rem;
+  color: #9ca3af;
+}
+
+.vf-ud-picker-row-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.vf-ud-picker-connect-btn {
+  white-space: nowrap;
+}
+
+.vf-ud-picker-connected {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.73rem;
+  font-weight: 650;
+  color: #6ee7b7;
+  white-space: nowrap;
+}
+
+.vf-ud-picker-app-link:focus-visible,
+.vf-ud-picker-input:focus-visible,
+.vf-ud-picker-connect-btn:focus-visible,
+.vf-ud-btn-github:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+
+.vf-ud-picker[hidden],
+.vf-ud-picker [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 600px) {
+  .vf-ud-picker-owner-form,
+  .vf-ud-picker-filter-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vf-ud-picker-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vf-ud-picker-row-actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-ud-picker-app-link {
+    transition: none;
+  }
+}

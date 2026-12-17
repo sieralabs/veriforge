@@ -1,3 +1,5 @@
+import './styles/user-dashboard.css'
+
 import {
   addUserRepository,
   AuthApiError,
@@ -73,6 +75,300 @@ export function isValidGitBranchName(value: string): boolean {
 function isSafeHttpsGitHubUrl(raw: string | undefined): raw is string {
   if (!raw) return false
   return isValidGitHubPrUrl(raw)
+}
+
+export type GitHubRepoPickerItem = Readonly<{
+  full_name: string
+  description: string
+  default_branch: string
+  language: string
+  stargazers_count: number
+  private: boolean
+  html_url: string
+  updated_at: string
+  already_connected: boolean
+}>
+
+export type GitHubRepoPickerResponse = Readonly<{
+  owner: string
+  github_linked: boolean
+  github_app_install_url: string
+  repositories: readonly GitHubRepoPickerItem[]
+}>
+
+export type FetchGitHubReposOptions = Readonly<{
+  owner?: string
+  fetchImpl?: typeof fetch
+  signal?: AbortSignal
+}>
+
+const MAX_PICKER_ERROR_CHARS = 240
+const MAX_PICKER_DESC_CHARS = 140
+
+function stripControlChars(value: string): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+}
+
+function truncateCodePoints(value: string, maxChars: number): string {
+  if (!Number.isFinite(maxChars)) return ''
+  const limit = Math.trunc(maxChars)
+  if (limit <= 0) return ''
+  const chars = Array.from(value)
+  if (chars.length <= limit) return value
+  if (limit === 1) return '…'
+  return `${chars.slice(0, limit - 1).join('').trimEnd()}…`
+}
+
+export function isValidGitHubOwner(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > 39) return false
+  return GITHUB_OWNER_PATTERN.test(trimmed)
+}
+
+export function sanitizeGitHubAppInstallUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return undefined
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:') return undefined
+    if (parsed.hostname.toLowerCase() !== 'github.com') return undefined
+    if (parsed.username || parsed.password || parsed.port) return undefined
+    if (!parsed.pathname.startsWith('/') || parsed.pathname.length <= 1) return undefined
+    return parsed.toString()
+  } catch {
+    return undefined
+  }
+}
+
+export function truncatePickerDescription(raw: string, maxCodePoints = MAX_PICKER_DESC_CHARS): string {
+  const normalized = stripControlChars(raw).replace(/\s+/g, ' ').trim()
+  if (!normalized) return ''
+  return truncateCodePoints(normalized, maxCodePoints)
+}
+
+function sanitizeGitHubRepoHtmlUrl(raw: unknown): string {
+  const safe = sanitizeGitHubAppInstallUrl(raw)
+  return safe ?? ''
+}
+
+function sanitizePlainPickerError(raw: string): string {
+  const cleaned = stripControlChars(raw).replace(/\s+/g, ' ').trim()
+  if (!cleaned) return ''
+  if (
+    /^(?:<!doctype\b|<\?xml\b)/i.test(cleaned) ||
+    /<\/?(?:html|head|body|title|h[1-6]|p|div|section|main|script|style)\b[^>]*>/i.test(cleaned)
+  ) {
+    return ''
+  }
+  return truncateCodePoints(cleaned, MAX_PICKER_ERROR_CHARS)
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (typeof DOMException !== 'undefined' &&
+      error instanceof DOMException &&
+      error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  )
+}
+
+export function parseGitHubRepoPickerResponse(
+  raw: unknown,
+  status = 502,
+): GitHubRepoPickerResponse {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new AuthApiError(
+      'Received an invalid GitHub repository payload from Veriforge.',
+      status,
+      'invalid_response',
+    )
+  }
+  const obj = raw as Record<string, unknown>
+  if (!Array.isArray(obj.repositories)) {
+    throw new AuthApiError(
+      'GitHub repository response is missing repositories list.',
+      status,
+      'invalid_response',
+    )
+  }
+
+  const rawOwner = typeof obj.owner === 'string' ? stripControlChars(obj.owner).trim() : ''
+  const owner = rawOwner && isValidGitHubOwner(rawOwner) ? rawOwner : ''
+  const githubLinked = obj.github_linked === true
+  const githubAppInstallUrl = sanitizeGitHubAppInstallUrl(obj.github_app_install_url) ?? ''
+
+  const repositories: GitHubRepoPickerItem[] = []
+  for (const entry of obj.repositories) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const item = entry as Record<string, unknown>
+    const fullName = typeof item.full_name === 'string' ? item.full_name.trim() : ''
+    if (!isValidRepoFullName(fullName)) continue
+
+    const rawBranch = typeof item.default_branch === 'string' ? item.default_branch.trim() : ''
+    if (rawBranch && !isValidGitBranchName(rawBranch)) continue
+    const defaultBranch = rawBranch || 'main'
+    const description =
+      typeof item.description === 'string'
+        ? stripControlChars(item.description).replace(/\s+/g, ' ').trim()
+        : ''
+    const language =
+      typeof item.language === 'string'
+        ? truncateCodePoints(stripControlChars(item.language).trim(), 48)
+        : ''
+    const stargazersCount =
+      typeof item.stargazers_count === 'number' &&
+      Number.isFinite(item.stargazers_count) &&
+      item.stargazers_count >= 0
+        ? Math.trunc(item.stargazers_count)
+        : 0
+    const updatedAt = typeof item.updated_at === 'string' ? stripControlChars(item.updated_at).trim() : ''
+
+    repositories.push({
+      full_name: fullName,
+      description,
+      default_branch: defaultBranch,
+      language,
+      stargazers_count: stargazersCount,
+      private: item.private === true,
+      html_url: sanitizeGitHubRepoHtmlUrl(item.html_url),
+      updated_at: updatedAt,
+      already_connected: item.already_connected === true,
+    })
+  }
+
+  return {
+    owner,
+    github_linked: githubLinked,
+    github_app_install_url: githubAppInstallUrl,
+    repositories,
+  }
+}
+
+async function parsePickerErrorBody(
+  response: Response,
+): Promise<{ message: string; code?: string }> {
+  let rawMessage = ''
+  let code: string | undefined
+  try {
+    const text = await response.text()
+    if (text) {
+      try {
+        const rawParsed: unknown = JSON.parse(text)
+        if (rawParsed && typeof rawParsed === 'object' && !Array.isArray(rawParsed)) {
+          const parsed = rawParsed as Record<string, unknown>
+          if (typeof parsed.error === 'string' && parsed.error.trim()) {
+            rawMessage = sanitizePlainPickerError(parsed.error)
+          } else if (
+            parsed.error &&
+            typeof parsed.error === 'object' &&
+            !Array.isArray(parsed.error) &&
+            typeof (parsed.error as Record<string, unknown>).message === 'string'
+          ) {
+            rawMessage = sanitizePlainPickerError(
+              String((parsed.error as Record<string, unknown>).message),
+            )
+          } else if (typeof parsed.message === 'string' && parsed.message.trim()) {
+            rawMessage = sanitizePlainPickerError(parsed.message)
+          }
+          if (typeof parsed.code === 'string' && parsed.code.trim()) {
+            code = parsed.code.trim()
+          }
+        }
+      } catch {
+        const contentType = response.headers?.get?.('content-type')?.toLowerCase() ?? ''
+        rawMessage = contentType.includes('text/html') ? '' : sanitizePlainPickerError(text)
+      }
+    }
+  } catch {
+    // Ignore error body read failures.
+  }
+
+  if (rawMessage) return { message: rawMessage, code }
+  if (response.status === 400) {
+    return { message: 'Invalid GitHub username or organization.', code: code ?? 'invalid_owner' }
+  }
+  if (response.status === 401) {
+    return { message: 'Your session has expired. Please sign in again.', code: code ?? 'unauthorized' }
+  }
+  if (response.status === 404) {
+    return { message: 'GitHub user or organization not found.', code: code ?? 'not_found' }
+  }
+  if (response.status === 429) {
+    return {
+      message: 'GitHub rate limit exceeded. Please wait a moment and try again.',
+      code: code ?? 'rate_limited',
+    }
+  }
+  if (response.status === 502 || response.status === 503 || response.status === 504) {
+    return {
+      message: 'Could not reach GitHub right now. Please try again shortly.',
+      code: code ?? 'upstream_error',
+    }
+  }
+  return {
+    message: `Could not load GitHub repositories (HTTP ${response.status}).`,
+    code,
+  }
+}
+
+export async function fetchGitHubRepos(
+  options: FetchGitHubReposOptions = {},
+): Promise<GitHubRepoPickerResponse> {
+  const fetchFn = options.fetchImpl ?? (typeof fetch === 'function' ? fetch : undefined)
+  if (!fetchFn) {
+    throw new AuthApiError('Network client is unavailable in this environment.', 0, 'no_fetch')
+  }
+
+  const trimmedOwner = typeof options.owner === 'string' ? options.owner.trim() : ''
+  if (trimmedOwner && !isValidGitHubOwner(trimmedOwner)) {
+    throw new AuthApiError(
+      'Enter a valid GitHub username or organization (letters, numbers, and single hyphens, max 39 chars).',
+      400,
+      'invalid_owner',
+    )
+  }
+
+  const url = trimmedOwner
+    ? `/v1/me/github/repos?owner=${encodeURIComponent(trimmedOwner)}`
+    : '/v1/me/github/repos'
+
+  let response: Response
+  try {
+    response = await fetchFn(url, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      ...(options.signal ? { signal: options.signal } : {}),
+    })
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
+    throw new AuthApiError(
+      'Could not reach Veriforge to load GitHub repositories.',
+      0,
+      'network_error',
+    )
+  }
+
+  if (!response.ok) {
+    const parsed = await parsePickerErrorBody(response)
+    throw new AuthApiError(parsed.message, response.status, parsed.code)
+  }
+
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new AuthApiError(
+      'Received an invalid JSON response from GitHub repository picker.',
+      response.status,
+      'invalid_json',
+    )
+  }
+
+  return parseGitHubRepoPickerResponse(body, response.status)
 }
 
 function formatDate(iso: string | undefined): string {
@@ -288,18 +584,39 @@ export function mountUserDashboardPage(
   let deletingReviewId: string | null = null
   let deletingRepoId: string | null = null
   let renderController: AbortController | null = null
+  let pickerListController: AbortController | null = null
+  let pickerFetchController: AbortController | null = null
+
+  let pickerOpen = false
+  let pickerLoading = false
+  let pickerLoaded = false
+  let pickerOwnerDraft = ''
+  let pickerOwnerTouched = false
+  let pickerLoadedOwner = ''
+  let pickerFilterDraft = ''
+  let pickerGithubLinked = false
+  let pickerAppInstallUrl = ''
+  let pickerRepos: GitHubRepoPickerItem[] = []
+  let pickerError: string | null = null
+  let pickerLoadEpoch = 0
+  const connectingPickerRepos = new Set<string>()
+  const justConnectedPickerRepos = new Set<string>()
 
   // Register a single mount-level abort listener so re-renders never accumulate listeners.
   signal.addEventListener(
     'abort',
     () => {
       renderController?.abort()
+      pickerListController?.abort()
+      pickerFetchController?.abort()
     },
     { once: true },
   )
 
   function resetRenderListeners(): AbortSignal {
     renderController?.abort()
+    pickerListController?.abort()
+    pickerListController = null
     renderController = new AbortController()
     return renderController.signal
   }
@@ -611,7 +928,38 @@ export function mountUserDashboardPage(
       el('h2', 'My Repositories'),
       el('p', 'Track GitHub repositories in owner/repo format for your personal workspace.'),
     )
-    reposHead.append(reposHeadText)
+    const importToggleBtn = el(
+      'button',
+      pickerOpen ? 'Hide GitHub Picker' : 'Import from GitHub',
+      pickerOpen ? 'vf-ud-btn is-active' : 'vf-ud-btn vf-ud-btn-github',
+    ) as HTMLButtonElement
+    importToggleBtn.type = 'button'
+    importToggleBtn.dataset.focusKey = 'github-picker-toggle'
+    importToggleBtn.dataset.githubPickerToggle = 'true'
+    importToggleBtn.setAttribute('aria-expanded', pickerOpen ? 'true' : 'false')
+    importToggleBtn.setAttribute('aria-controls', 'vf-ud-github-picker')
+    importToggleBtn.addEventListener(
+      'click',
+      () => {
+        pickerOpen = !pickerOpen
+        if (pickerOpen) {
+          pickerError = null
+          if (!pickerLoaded && !pickerLoading) {
+            void loadGitHubRepos()
+            return
+          }
+          renderDashboard()
+        } else {
+          pickerLoadEpoch += 1
+          pickerFetchController?.abort()
+          pickerFetchController = null
+          pickerLoading = false
+          renderDashboard()
+        }
+      },
+      { signal: rSignal },
+    )
+    reposHead.append(reposHeadText, importToggleBtn)
 
     const repoForm = el('form', undefined, 'vf-ud-repo-form') as HTMLFormElement
     repoForm.id = 'repo-form'
@@ -720,6 +1068,8 @@ export function mountUserDashboardPage(
       fb.setAttribute('role', repoFeedback.tone === 'error' ? 'alert' : 'status')
       reposPanel.append(fb)
     }
+
+    reposPanel.append(buildGitHubPickerSection(safeRepos, rSignal))
 
     if (safeRepos.length === 0) {
       reposPanel.append(
@@ -1208,6 +1558,15 @@ export function mountUserDashboardPage(
           .then(() => {
             if (signal.aborted) return
             deletingRepoId = null
+            const removedKey = repo.full_name.trim().toLowerCase()
+            justConnectedPickerRepos.delete(removedKey)
+            if (pickerRepos.some((item) => item.full_name.trim().toLowerCase() === removedKey)) {
+              pickerRepos = pickerRepos.map((item) =>
+                item.full_name.trim().toLowerCase() === removedKey
+                  ? { ...item, already_connected: false }
+                  : item,
+              )
+            }
             repoFeedback = { tone: 'ok', message: `Removed ${repo.full_name}.` }
             return loadDashboard(true)
           })
@@ -1227,6 +1586,406 @@ export function mountUserDashboardPage(
 
     item.append(main, actions)
     return item
+  }
+
+  function renderPickerRepoList(
+    listEl: HTMLElement,
+    countEl: HTMLElement | null,
+    connectedRepoNames: ReadonlySet<string>,
+  ): void {
+    pickerListController?.abort()
+    pickerListController = new AbortController()
+    const listSignal = pickerListController.signal
+
+    if (pickerLoading) {
+      if (countEl) countEl.textContent = ''
+      const loadingEl = el('div', 'Loading GitHub repositories…', 'vf-ud-picker-state')
+      loadingEl.setAttribute('role', 'status')
+      listEl.replaceChildren(loadingEl)
+      return
+    }
+
+    if (!pickerLoaded) {
+      if (countEl) countEl.textContent = ''
+      if (pickerError) {
+        listEl.replaceChildren()
+      } else {
+        listEl.replaceChildren(
+          el(
+            'div',
+            'Enter a GitHub username or organization above and click Load repos to browse public repositories.',
+            'vf-ud-picker-state',
+          ),
+        )
+      }
+      return
+    }
+
+    if (pickerRepos.length === 0) {
+      if (countEl) countEl.textContent = ''
+      const emptyMsg =
+        !pickerLoadedOwner && !pickerGithubLinked
+          ? 'Enter a GitHub username or organization above and click Load repos to browse public repositories.'
+          : pickerLoadedOwner
+            ? `No public repositories found for @${pickerLoadedOwner}.`
+            : 'No GitHub repositories found.'
+      listEl.replaceChildren(el('div', emptyMsg, 'vf-ud-picker-state'))
+      return
+    }
+
+    const query = pickerFilterDraft.trim().toLowerCase()
+    const filtered = query
+      ? pickerRepos.filter((item) => {
+          const haystack = `${item.full_name} ${item.description} ${item.language} ${item.default_branch}`.toLowerCase()
+          return haystack.includes(query)
+        })
+      : pickerRepos
+
+    if (countEl) {
+      countEl.textContent =
+        pickerRepos.length > 0
+          ? query
+            ? `${filtered.length} of ${pickerRepos.length}`
+            : `${pickerRepos.length} repos`
+          : ''
+    }
+
+    if (filtered.length === 0) {
+      listEl.replaceChildren(
+        el('div', `No repositories match "${pickerFilterDraft.trim()}".`, 'vf-ud-picker-state'),
+      )
+      return
+    }
+
+    const rows: HTMLElement[] = []
+    for (const item of filtered) {
+      const normalizedKey = item.full_name.trim().toLowerCase()
+      const isConnected =
+        item.already_connected ||
+        connectedRepoNames.has(normalizedKey) ||
+        justConnectedPickerRepos.has(normalizedKey)
+      const isConnecting = connectingPickerRepos.has(normalizedKey)
+
+      const row = el('article', undefined, 'vf-ud-picker-row')
+      row.dataset.pickerRepo = item.full_name
+
+      const main = el('div', undefined, 'vf-ud-picker-row-main')
+      const headLine = el('div', undefined, 'vf-ud-picker-row-head')
+      headLine.append(el('span', item.full_name, 'vf-ud-picker-repo-name'))
+      if (item.private) {
+        headLine.append(el('span', 'Private', 'vf-ud-picker-badge is-private'))
+      }
+      main.append(headLine)
+
+      const truncatedDesc = truncatePickerDescription(item.description)
+      if (truncatedDesc) {
+        main.append(el('p', truncatedDesc, 'vf-ud-picker-desc'))
+      }
+
+      const meta = el('div', undefined, 'vf-ud-picker-meta')
+      if (item.language) {
+        meta.append(el('span', item.language, 'vf-ud-picker-badge is-lang'))
+      }
+      meta.append(
+        el('span', `★ ${item.stargazers_count}`, 'vf-ud-picker-stat'),
+        el('span', `branch: ${item.default_branch}`, 'vf-ud-picker-branch'),
+      )
+      main.append(meta)
+
+      const actions = el('div', undefined, 'vf-ud-picker-row-actions')
+      if (isConnected) {
+        const badge = el('span', 'Connected', 'vf-ud-picker-connected')
+        badge.dataset.pickerConnected = item.full_name
+        actions.append(badge)
+      } else {
+        const connectBtn = el(
+          'button',
+          isConnecting ? 'Connecting…' : '+ Connect',
+          'vf-ud-btn vf-ud-btn-primary vf-ud-picker-connect-btn',
+        ) as HTMLButtonElement
+        connectBtn.type = 'button'
+        connectBtn.disabled = isConnecting
+        connectBtn.dataset.pickerConnect = item.full_name
+        connectBtn.dataset.focusKey = `picker-connect-${item.full_name}`
+        connectBtn.setAttribute('aria-label', `Connect ${item.full_name}`)
+        connectBtn.addEventListener(
+          'click',
+          () => {
+            void handleConnectPickerRepo(item)
+          },
+          { signal: listSignal },
+        )
+        actions.append(connectBtn)
+      }
+
+      row.append(main, actions)
+      rows.push(row)
+    }
+
+    listEl.replaceChildren(...rows)
+  }
+
+  function buildGitHubPickerSection(
+    safeRepos: readonly UserRepository[],
+    rSignal: AbortSignal,
+  ): HTMLElement {
+    const picker = el('div', undefined, 'vf-ud-picker')
+    picker.id = 'vf-ud-github-picker'
+    picker.dataset.githubPicker = 'true'
+    picker.setAttribute('role', 'region')
+    picker.setAttribute('aria-label', 'Import repositories from GitHub')
+    picker.hidden = !pickerOpen
+    if (!pickerOpen) {
+      return picker
+    }
+
+    const head = el('div', undefined, 'vf-ud-picker-head')
+    const headCopy = el('div', undefined, 'vf-ud-picker-head-copy')
+    const subtitle =
+      pickerLoadedOwner
+        ? pickerGithubLinked
+          ? `Showing GitHub repositories for @${pickerLoadedOwner}. Connect any repo in 1 click.`
+          : `Showing public GitHub repositories for @${pickerLoadedOwner}. Connect any repo in 1 click.`
+        : 'Enter any GitHub username or organization to browse and connect repositories in 1 click.'
+    headCopy.append(
+      el('h3', 'Import from GitHub', 'vf-ud-picker-title'),
+      el('p', subtitle, 'vf-ud-picker-subtitle'),
+    )
+    head.append(headCopy)
+
+    const safeInstallUrl = sanitizeGitHubAppInstallUrl(pickerAppInstallUrl)
+    if (safeInstallUrl) {
+      const appLink = el(
+        'a',
+        'Auto-review PRs with GitHub App ↗',
+        'vf-ud-picker-app-link',
+      ) as HTMLAnchorElement
+      appLink.href = safeInstallUrl
+      appLink.target = '_blank'
+      appLink.rel = 'noopener noreferrer'
+      appLink.setAttribute('href', safeInstallUrl)
+      appLink.setAttribute('target', '_blank')
+      appLink.setAttribute('rel', 'noopener noreferrer')
+      appLink.dataset.githubAppLink = 'true'
+      appLink.dataset.focusKey = 'github-picker-app-link'
+      head.append(appLink)
+    }
+
+    const ownerForm = el('form', undefined, 'vf-ud-picker-owner-form') as HTMLFormElement
+    ownerForm.noValidate = true
+    ownerForm.dataset.githubPickerOwnerForm = 'true'
+    const ownerInput = el(
+      'input',
+      undefined,
+      'vf-ud-input vf-ud-picker-input',
+    ) as HTMLInputElement
+    ownerInput.id = 'vf-ud-picker-owner'
+    ownerInput.type = 'text'
+    ownerInput.name = 'owner'
+    ownerInput.value = pickerOwnerDraft
+    ownerInput.placeholder = 'GitHub username or org'
+    ownerInput.setAttribute('aria-label', 'GitHub username or org')
+    ownerInput.dataset.focusKey = 'github-picker-owner-input'
+    ownerInput.dataset.githubPickerOwner = 'true'
+    ownerInput.addEventListener(
+      'input',
+      () => {
+        pickerOwnerDraft = ownerInput.value
+        pickerOwnerTouched = true
+      },
+      { signal: rSignal },
+    )
+
+    const loadBtn = el(
+      'button',
+      pickerLoading ? 'Loading…' : 'Load repos',
+      'vf-ud-btn vf-ud-btn-primary',
+    ) as HTMLButtonElement
+    loadBtn.type = 'submit'
+    loadBtn.disabled = pickerLoading
+    loadBtn.dataset.focusKey = 'github-picker-load-btn'
+    loadBtn.dataset.githubPickerLoad = 'true'
+    ownerForm.append(ownerInput, loadBtn)
+    ownerForm.addEventListener(
+      'submit',
+      (event) => {
+        event.preventDefault()
+        if (pickerLoading) return
+        pickerOwnerDraft = ownerInput.value
+        pickerOwnerTouched = true
+        const trimmedOwner = ownerInput.value.trim()
+        if (!trimmedOwner) {
+          if (pickerGithubLinked) {
+            void loadGitHubRepos()
+            return
+          }
+          pickerError = 'Enter a GitHub username or organization to load repositories.'
+          renderDashboard()
+          return
+        }
+        if (!isValidGitHubOwner(trimmedOwner)) {
+          pickerError =
+            'Enter a valid GitHub username or organization (letters, numbers, and single hyphens, max 39 chars).'
+          renderDashboard()
+          return
+        }
+        void loadGitHubRepos(trimmedOwner)
+      },
+      { signal: rSignal },
+    )
+
+    picker.append(head, ownerForm)
+
+    if (pickerError) {
+      const errEl = el('div', pickerError, 'vf-ud-feedback is-error')
+      errEl.setAttribute('role', 'alert')
+      errEl.dataset.githubPickerError = 'true'
+      picker.append(errEl)
+    }
+
+    const connectedRepoNames = new Set(
+      safeRepos.map((repo) => repo.full_name.trim().toLowerCase()),
+    )
+
+    const listEl = el('div', undefined, 'vf-ud-picker-list')
+    listEl.dataset.githubPickerList = 'true'
+
+    let countEl: HTMLElement | null = null
+    if (pickerRepos.length > 0 || pickerFilterDraft.length > 0) {
+      const filterRow = el('div', undefined, 'vf-ud-picker-filter-row')
+      const filterInput = el(
+        'input',
+        undefined,
+        'vf-ud-input vf-ud-picker-input',
+      ) as HTMLInputElement
+      filterInput.id = 'vf-ud-picker-filter'
+      filterInput.type = 'search'
+      filterInput.name = 'repo_filter'
+      filterInput.value = pickerFilterDraft
+      filterInput.placeholder = 'Filter repositories...'
+      filterInput.setAttribute('aria-label', 'Filter repositories')
+      filterInput.dataset.focusKey = 'github-picker-filter-input'
+      filterInput.dataset.githubPickerFilter = 'true'
+
+      countEl = el('span', '', 'vf-ud-picker-count')
+      countEl.dataset.githubPickerCount = 'true'
+
+      filterInput.addEventListener(
+        'input',
+        () => {
+          pickerFilterDraft = filterInput.value
+          renderPickerRepoList(listEl, countEl, connectedRepoNames)
+        },
+        { signal: rSignal },
+      )
+
+      filterRow.append(filterInput, countEl)
+      picker.append(filterRow)
+    }
+
+    renderPickerRepoList(listEl, countEl, connectedRepoNames)
+    picker.append(listEl)
+    return picker
+  }
+
+  async function loadGitHubRepos(ownerOverride?: string): Promise<void> {
+    if (signal.aborted) return
+    const requestEpoch = ++pickerLoadEpoch
+    pickerFetchController?.abort()
+    const fetchController = new AbortController()
+    pickerFetchController = fetchController
+
+    pickerLoading = true
+    pickerError = null
+    renderDashboard()
+
+    try {
+      const response = await fetchGitHubRepos({
+        ...(ownerOverride !== undefined ? { owner: ownerOverride } : {}),
+        fetchImpl: options.fetchImpl,
+        signal: fetchController.signal,
+      })
+      if (signal.aborted || requestEpoch !== pickerLoadEpoch) return
+      pickerFetchController = null
+      pickerLoading = false
+      pickerLoaded = true
+      pickerError = null
+      pickerRepos = [...response.repositories]
+      pickerGithubLinked = response.github_linked
+      pickerLoadedOwner = response.owner
+      pickerAppInstallUrl = response.github_app_install_url
+      if (!pickerOwnerTouched && response.owner) {
+        pickerOwnerDraft = response.owner
+      }
+      renderDashboard()
+    } catch (error) {
+      if (signal.aborted || requestEpoch !== pickerLoadEpoch) return
+      if (isAbortError(error)) return
+      pickerFetchController = null
+      pickerLoading = false
+      if (error instanceof AuthApiError && error.status === 401 && options.onUnauthorized) {
+        options.onUnauthorized()
+        return
+      }
+      pickerError =
+        error instanceof AuthApiError
+          ? error.message
+          : 'Could not load GitHub repositories right now.'
+      renderDashboard()
+    }
+  }
+
+  async function handleConnectPickerRepo(item: GitHubRepoPickerItem): Promise<void> {
+    if (signal.aborted) return
+    const normalizedKey = item.full_name.trim().toLowerCase()
+    if (connectingPickerRepos.has(normalizedKey)) return
+
+    if (!isValidRepoFullName(item.full_name)) {
+      pickerError = `Repository name "${item.full_name}" is invalid.`
+      renderDashboard()
+      return
+    }
+    const defaultBranch = item.default_branch.trim()
+    if (!isValidGitBranchName(defaultBranch)) {
+      pickerError = `Repository "${item.full_name}" has an invalid default branch name.`
+      renderDashboard()
+      return
+    }
+
+    connectingPickerRepos.add(normalizedKey)
+    pickerError = null
+    repoFeedback = null
+    renderDashboard()
+
+    try {
+      await addUserRepository(
+        { full_name: item.full_name, default_branch: defaultBranch, auto_review: true },
+        { fetchImpl: options.fetchImpl, signal },
+      )
+      if (signal.aborted) return
+      connectingPickerRepos.delete(normalizedKey)
+      justConnectedPickerRepos.add(normalizedKey)
+      pickerRepos = pickerRepos.map((repo) =>
+        repo.full_name.trim().toLowerCase() === normalizedKey
+          ? { ...repo, already_connected: true }
+          : repo,
+      )
+      repoFeedback = { tone: 'ok', message: `Added ${item.full_name} to your workspace.` }
+      renderDashboard()
+      void loadDashboard(true)
+    } catch (error) {
+      if (signal.aborted) return
+      connectingPickerRepos.delete(normalizedKey)
+      if (error instanceof AuthApiError && error.status === 401 && options.onUnauthorized) {
+        options.onUnauthorized()
+        return
+      }
+      pickerError =
+        error instanceof AuthApiError
+          ? error.message
+          : `Could not connect ${item.full_name}.`
+      renderDashboard()
+    }
   }
 
   async function loadDashboard(silent = false): Promise<void> {
@@ -1256,5 +2015,7 @@ export function mountUserDashboardPage(
   return () => {
     controller.abort()
     renderController?.abort()
+    pickerListController?.abort()
+    pickerFetchController?.abort()
   }
 }

@@ -496,11 +496,48 @@ async function requestBillingJson(
   return parsed
 }
 
+const OPEN_REVIEWS_API_ENDPOINT = 'https://veriforge.sieralabs.com/v1/open/reviews'
+
+function escapeForDoubleQuotedShell(value: string): string {
+  return value
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\$/g, '\\$')
+    .replace(/`/g, '\\`')
+    .replace(/!/g, '"\'!\'"')
+}
+
+export function buildApiKeyCurlCommand(secret: string): string {
+  const safeToken = escapeForDoubleQuotedShell(secret.trim()) || 'vf_live_••••••••'
+  return [
+    `curl -sS -X POST ${OPEN_REVIEWS_API_ENDPOINT} \\`,
+    `  -H "Authorization: Bearer ${safeToken}" \\`,
+    '  -H "Content-Type: application/json" \\',
+    '  -d \'{"pull_request_url":"https://github.com/owner/repo/pull/1","mode":"review"}\'',
+  ].join('\n')
+}
+
 function formatDateLabel(iso: string | undefined): string {
   if (!iso || !iso.trim()) return 'Unknown'
   const parsed = new Date(iso)
-  if (Number.isNaN(parsed.valueOf())) return 'Unknown'
-  return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(parsed)
+  if (!Number.isFinite(parsed.valueOf())) return 'Unknown'
+  try {
+    return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(parsed)
+  } catch {
+    return 'Unknown'
+  }
+}
+
+export function formatLastUsedLabel(iso: string | undefined): string {
+  if (!iso || !iso.trim()) return 'Never used'
+  const parsed = new Date(iso)
+  if (!Number.isFinite(parsed.valueOf())) return 'Last used Unknown'
+  try {
+    return `Last used ${new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(parsed)}`
+  } catch {
+    return 'Last used Unknown'
+  }
 }
 
 function formatUsd(amount: number): string {
@@ -668,6 +705,7 @@ type RevealedSecretState = {
   keyName: string
   secret: string
   copyStatus: 'idle' | 'copied' | 'failed'
+  curlCopyStatus: 'idle' | 'copied' | 'failed'
 }
 
 function createFeedbackBanner(feedback: FeedbackMessage | null, dataRole: string): HTMLElement {
@@ -750,6 +788,7 @@ export function mountBillingPage(
   let switchingPlan: BillingPlan | null = null
   let savingSpendAlert = false
   let creatingKey = false
+  let apiUsageOpen = false
   const revokingKeyIds = new Set<string>()
 
   let spendDraftDirty = false
@@ -1295,9 +1334,38 @@ export function mountBillingPage(
         { signal: renderSignal },
       )
 
-      secretActions.append(copyBtn, dismissBtn)
+      const copyCurlBtn = el(
+        'button',
+        activeSecret.curlCopyStatus === 'copied' ? 'Copied cURL!' : 'Copy cURL Command',
+        'vf-billing-btn',
+      )
+      copyCurlBtn.type = 'button'
+      copyCurlBtn.dataset.focusKey = 'billing-copy-curl'
+      copyCurlBtn.dataset.copyCurl = 'true'
+      copyCurlBtn.setAttribute(
+        'aria-label',
+        'Copy ready-to-run cURL command with this API key',
+      )
+      copyCurlBtn.addEventListener(
+        'click',
+        () => {
+          void handleCopyCurlCommand(activeSecret.keyId, activeSecret.secret)
+        },
+        { signal: renderSignal },
+      )
+
+      secretActions.append(copyBtn, copyCurlBtn, dismissBtn)
       codeRow.append(secretCode, secretActions)
-      secretBanner.append(secretHead, codeRow)
+
+      const syncHint = el('p', undefined, 'vf-billing-secret-hint')
+      syncHint.dataset.secretSyncHint = 'true'
+      syncHint.append(
+        'Reviews run with ',
+        el('code', 'Authorization: Bearer vf_live_…', 'vf-billing-inline-code'),
+        ' automatically sync to your Dashboard, Analytics, and Triage queue.',
+      )
+
+      secretBanner.append(secretHead, codeRow, syncHint)
     }
 
     // Create Key Form
@@ -1407,11 +1475,13 @@ export function mountBillingPage(
         metaRow.append(
           el('span', `Created ${formatDateLabel(key.created_at)}`, 'vf-billing-key-date'),
         )
-        if (key.last_used_at) {
-          metaRow.append(
-            el('span', `Last used ${formatDateLabel(key.last_used_at)}`, 'vf-billing-key-date'),
-          )
-        }
+        const lastUsedEl = el(
+          'span',
+          formatLastUsedLabel(key.last_used_at),
+          key.last_used_at ? 'vf-billing-key-date is-used' : 'vf-billing-key-date is-unused',
+        )
+        lastUsedEl.dataset.apiKeyLastUsed = key.last_used_at ? 'used' : 'never'
+        metaRow.append(lastUsedEl)
         main.append(titleRow, metaRow)
 
         const revokeBtn = el(
@@ -1437,7 +1507,42 @@ export function mountBillingPage(
       }
     }
 
-    panel.append(head, feedbackBox, secretBanner, createForm, listWrap)
+    // Quick CLI / API Usage collapsible snippet
+    const usageDetails = el('details', undefined, 'vf-billing-usage-details') as HTMLDetailsElement
+    usageDetails.dataset.apiUsageDetails = 'true'
+    usageDetails.open = apiUsageOpen
+    if (apiUsageOpen) {
+      usageDetails.setAttribute('open', '')
+    }
+    usageDetails.addEventListener(
+      'toggle',
+      () => {
+        apiUsageOpen = Boolean(usageDetails.open)
+      },
+      { signal: renderSignal },
+    )
+
+    const usageSummary = el('summary', 'Quick CLI / API Usage', 'vf-billing-usage-summary')
+    usageSummary.dataset.focusKey = 'billing-api-usage-toggle'
+
+    const usageBody = el('div', undefined, 'vf-billing-usage-body')
+    const usageNote = el('p', undefined, 'vf-billing-usage-note')
+    usageNote.append(
+      'Pass your personal API key via ',
+      el('code', 'Authorization: Bearer vf_live_••••••••', 'vf-billing-inline-code'),
+      ' to auto-sync reviews into your Dashboard, Analytics, and Triage queue. ',
+      el('code', 'last_used_at', 'vf-billing-inline-code'),
+      ' updates automatically on first use.',
+    )
+
+    const usagePre = el('pre', undefined, 'vf-billing-usage-pre')
+    const usageCode = el('code', buildApiKeyCurlCommand('vf_live_••••••••'), 'vf-billing-usage-code')
+    usageCode.dataset.apiUsageSnippet = 'true'
+    usagePre.append(usageCode)
+    usageBody.append(usageNote, usagePre)
+    usageDetails.append(usageSummary, usageBody)
+
+    panel.append(head, feedbackBox, secretBanner, createForm, usageDetails, listWrap)
     return panel
   }
 
@@ -1812,6 +1917,7 @@ export function mountBillingPage(
         keyName: created.key.name,
         secret: created.secret,
         copyStatus: 'idle',
+        curlCopyStatus: 'idle',
       }
       keyFormDraft.name = ''
       creatingKey = false
@@ -1862,6 +1968,42 @@ export function mountBillingPage(
       keysFeedback = {
         tone: 'error',
         message: 'Could not copy automatically. Select the key above and copy it manually.',
+      }
+      renderPage()
+    }
+  }
+
+  async function handleCopyCurlCommand(keyId: string, secret: string): Promise<void> {
+    if (signal.aborted || !revealedSecret || revealedSecret.keyId !== keyId) return
+    const clipboard =
+      typeof navigator !== 'undefined' && navigator.clipboard ? navigator.clipboard : undefined
+    if (!clipboard || typeof clipboard.writeText !== 'function') {
+      revealedSecret = { ...revealedSecret, curlCopyStatus: 'failed' }
+      keysFeedback = {
+        tone: 'error',
+        message:
+          'Clipboard access is unavailable here. Copy the key above and use the Quick CLI / API Usage snippet below.',
+      }
+      renderPage()
+      return
+    }
+    try {
+      await clipboard.writeText(buildApiKeyCurlCommand(secret))
+      if (signal.aborted || !revealedSecret || revealedSecret.keyId !== keyId) return
+      revealedSecret = { ...revealedSecret, curlCopyStatus: 'copied' }
+      keysFeedback = {
+        tone: 'ok',
+        message:
+          'cURL command copied to clipboard — reviews auto-sync to your Dashboard, Analytics, and Triage queue.',
+      }
+      renderPage()
+    } catch {
+      if (signal.aborted || !revealedSecret || revealedSecret.keyId !== keyId) return
+      revealedSecret = { ...revealedSecret, curlCopyStatus: 'failed' }
+      keysFeedback = {
+        tone: 'error',
+        message:
+          'Could not copy cURL command automatically. Copy the key above and paste it into the Quick CLI / API Usage snippet.',
       }
       renderPage()
     }

@@ -657,6 +657,75 @@
   flex-wrap: wrap;
 }
 
+.vf-billing-secret-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #a7f3d0;
+  line-height: 1.45;
+}
+
+.vf-billing-inline-code {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm, 5px);
+  background: rgba(5, 6, 8, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  color: #6ee7b7;
+}
+
+/* Quick CLI / API Usage Details */
+.vf-billing-usage-details {
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+
+.vf-billing-usage-summary {
+  padding: 11px 14px;
+  font-size: 0.83rem;
+  font-weight: 620;
+  color: #e4e4e7;
+  cursor: pointer;
+  user-select: none;
+}
+
+.vf-billing-usage-summary:hover {
+  color: #6ee7b7;
+}
+
+.vf-billing-usage-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 14px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.vf-billing-usage-note {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: #a1a1aa;
+  line-height: 1.5;
+}
+
+.vf-billing-usage-pre {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm, 6px);
+  background: #050608;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow-x: auto;
+}
+
+.vf-billing-usage-code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: #d4d4d8;
+  white-space: pre;
+}
+
 /* Active API Keys List */
 .vf-billing-keys-list {
   display: grid;
@@ -728,6 +797,14 @@
   color: #9ca3af;
 }
 
+.vf-billing-key-date.is-used {
+  color: #a7f3d0;
+}
+
+.vf-billing-key-date.is-unused {
+  color: #9ca3af;
+}
+
 .vf-billing-empty {
   padding: 18px;
   border-radius: var(--radius-md, 10px);
@@ -790,6 +867,7 @@
 .vf-billing-btn:focus-visible,
 .vf-billing-input:focus-visible,
 .vf-billing-checkbox:focus-visible,
+.vf-billing-usage-summary:focus-visible,
 .vf-billing-panel:focus-visible,
 .vf-billing-root:focus-visible {
   outline: 2px solid #34d399;
