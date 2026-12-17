@@ -223,83 +223,146 @@ function classifyNpmVersionSpec(rawSpec: string): Readonly<{
   return {}
 }
 
-function findJsonSectionLineMap(lines: readonly string[], sectionName: string): Map<string, number> {
-  const result = new Map<string, number>()
-  const sectionPattern = new RegExp(`"${escapeRegExp(sectionName)}"\\s*:\\s*\\{`)
-  let sectionLineIndex = -1
-  let sectionBraceCol = 0
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = sectionPattern.exec(lines[i]!)
-    if (match) {
-      sectionLineIndex = i
-      sectionBraceCol = match.index + match[0].lastIndexOf('{')
-      break
-    }
-  }
-  if (sectionLineIndex === -1) return result
+const MAX_JSON_LINE_SCAN_CHARS = 512_000
 
-  let braceDepth = 0
-  let started = false
-  for (let i = sectionLineIndex; i < lines.length; i += 1) {
-    const line = lines[i]!
-    const depthBeforeLine = braceDepth
-    const startCol = i === sectionLineIndex ? sectionBraceCol : 0
-    let inString = false
-    let escaped = false
-    for (let c = Math.max(0, startCol); c < line.length; c += 1) {
-      const ch = line[c]!
-      if (escaped) {
-        escaped = false
-        continue
-      }
-      if (ch === '\\' && inString) {
-        escaped = true
-        continue
-      }
-      if (ch === '"') {
-        inString = !inString
-        continue
-      }
-      if (!inString) {
-        if (ch === '{') {
-          braceDepth += 1
-          started = true
-        } else if (ch === '}') {
-          braceDepth -= 1
-        }
-      }
+/**
+ * Single-pass linear scanner for top-level JSON object sections and their direct
+ * child key line numbers. Handles both pretty-printed and minified single-line
+ * package.json documents in O(N) time without per-key fallback rescans.
+ */
+function indexPackageJsonKeyLines(
+  text: string,
+  targetSections: ReadonlySet<string>,
+): {
+  sectionKeys: Map<string, Map<string, number>>
+  anyKeyLine: Map<string, number>
+} {
+  const sectionKeys = new Map<string, Map<string, number>>()
+  const anyKeyLine = new Map<string, number>()
+  const limit = Math.min(text.length, MAX_JSON_LINE_SCAN_CHARS)
+
+  type ContainerKind = '{' | '['
+  const stack: ContainerKind[] = []
+  let line = 1
+  let activeTopSection: string | null = null
+  let pendingKeyAtDepth1: string | null = null
+
+  let i = 0
+  while (i < limit) {
+    const ch = text[i]!
+    if (ch === '\n') {
+      line += 1
+      i += 1
+      continue
     }
-    if (i > sectionLineIndex && (depthBeforeLine >= 1 || braceDepth >= 1)) {
-      const keyMatch = /^\s*"((?:\\.|[^"\\])+)"\s*:/.exec(line)
-      if (keyMatch) {
+    if (ch === '"') {
+      const start = i
+      const keyLine = line
+      i += 1
+      let escaped = false
+      while (i < limit) {
+        const c = text[i]!
+        if (c === '\n') {
+          line += 1
+        }
+        if (escaped) {
+          escaped = false
+          i += 1
+          continue
+        }
+        if (c === '\\') {
+          escaped = true
+          i += 1
+          continue
+        }
+        if (c === '"') {
+          i += 1
+          break
+        }
+        i += 1
+      }
+      // Look ahead past whitespace to see if this string is an object property key (':').
+      let look = i
+      let lookLines = 0
+      while (look < limit) {
+        const wc = text[look]!
+        if (wc === ' ' || wc === '\t' || wc === '\r') {
+          look += 1
+          continue
+        }
+        if (wc === '\n') {
+          lookLines += 1
+          look += 1
+          continue
+        }
+        break
+      }
+      if (look < limit && text[look] === ':') {
+        const rawLiteral = text.slice(start, i)
+        let decoded: string
         try {
-          const decoded = JSON.parse(`"${keyMatch[1]!}"`) as string
-          if (!result.has(decoded)) {
-            result.set(decoded, i + 1)
-          }
+          decoded = JSON.parse(rawLiteral) as string
         } catch {
-          if (!result.has(keyMatch[1]!)) {
-            result.set(keyMatch[1]!, i + 1)
+          decoded = rawLiteral.slice(1, -1)
+        }
+        if (!anyKeyLine.has(decoded)) {
+          anyKeyLine.set(decoded, keyLine)
+        }
+        if (stack.length === 1 && stack[0] === '{') {
+          pendingKeyAtDepth1 = decoded
+        } else if (
+          stack.length === 2 &&
+          stack[0] === '{' &&
+          stack[1] === '{' &&
+          activeTopSection !== null
+        ) {
+          let map = sectionKeys.get(activeTopSection)
+          if (!map) {
+            map = new Map<string, number>()
+            sectionKeys.set(activeTopSection, map)
+          }
+          if (!map.has(decoded)) {
+            map.set(decoded, keyLine)
           }
         }
+        line += lookLines
+        i = look + 1
       }
+      continue
     }
-    if (started && braceDepth <= 0) {
-      break
+    if (ch === '{') {
+      if (stack.length === 1 && pendingKeyAtDepth1 !== null && targetSections.has(pendingKeyAtDepth1)) {
+        activeTopSection = pendingKeyAtDepth1
+      }
+      if (stack.length === 1) {
+        pendingKeyAtDepth1 = null
+      }
+      stack.push('{')
+      i += 1
+      continue
     }
+    if (ch === '[') {
+      if (stack.length === 1) {
+        pendingKeyAtDepth1 = null
+      }
+      stack.push('[')
+      i += 1
+      continue
+    }
+    if (ch === '}' || ch === ']') {
+      stack.pop()
+      if (stack.length < 2) {
+        activeTopSection = null
+      }
+      i += 1
+      continue
+    }
+    if (ch === ',' && stack.length === 1) {
+      pendingKeyAtDepth1 = null
+    }
+    i += 1
   }
-  return result
-}
-
-function findJsonKeyLineFallback(lines: readonly string[], key: string): number {
-  const escaped = escapeRegExp(JSON.stringify(key).slice(1, -1))
-  const pattern = new RegExp(`"${escaped}"\\s*:`)
-  for (let i = 0; i < lines.length; i += 1) {
-    if (pattern.test(lines[i]!)) {
-      return i + 1
-    }
-  }
-  return 1
+  return { sectionKeys, anyKeyLine }
 }
 
 type PackageJsonInstallScript = Readonly<{
@@ -357,7 +420,11 @@ export function parsePackageJsonManifest(text: string): PackageJsonManifestParse
     }
   }
 
-  const lines = normalizeNewlines(cleanText).split('\n')
+  const normalizedText = normalizeNewlines(cleanText)
+  const indexedLines = indexPackageJsonKeyLines(
+    normalizedText,
+    new Set<string>([...NPM_DEP_SECTIONS, 'scripts']),
+  )
   const record = parsed as Record<string, unknown>
   const dependencies: ParsedDependency[] = []
 
@@ -375,12 +442,12 @@ export function parsePackageJsonManifest(text: string): PackageJsonManifestParse
   for (const section of NPM_DEP_SECTIONS) {
     const rawSection = record[section]
     if (rawSection === null || typeof rawSection !== 'object' || Array.isArray(rawSection)) continue
-    const sectionLines = findJsonSectionLineMap(lines, section)
+    const sectionLines = indexedLines.sectionKeys.get(section)
     for (const [name, rawVersion] of Object.entries(rawSection as Record<string, unknown>)) {
       if (typeof rawVersion !== 'string') continue
       if (section === 'dependencies' && shadowedByOptional.has(name.toLowerCase())) continue
       const classified = classifyNpmVersionSpec(rawVersion)
-      const line = sectionLines.get(name) ?? findJsonKeyLineFallback(lines, name)
+      const line = sectionLines?.get(name) ?? indexedLines.anyKeyLine.get(name) ?? 1
       dependencies.push({
         name,
         versionSpec: rawVersion,
@@ -397,7 +464,7 @@ export function parsePackageJsonManifest(text: string): PackageJsonManifestParse
   const installScripts: PackageJsonInstallScript[] = []
   const rawScripts = record.scripts
   if (rawScripts !== null && typeof rawScripts === 'object' && !Array.isArray(rawScripts)) {
-    const scriptLines = findJsonSectionLineMap(lines, 'scripts')
+    const scriptLines = indexedLines.sectionKeys.get('scripts')
     const scriptsObj = rawScripts as Record<string, unknown>
     for (const key of NPM_INSTALL_SCRIPT_KEYS) {
       const value = scriptsObj[key]
@@ -405,7 +472,7 @@ export function parsePackageJsonManifest(text: string): PackageJsonManifestParse
         installScripts.push({
           key,
           command: value,
-          line: scriptLines.get(key) ?? findJsonKeyLineFallback(lines, key),
+          line: scriptLines?.get(key) ?? indexedLines.anyKeyLine.get(key) ?? 1,
         })
       }
     }
@@ -695,22 +762,25 @@ export function parseGoModManifest(text: string): GoModManifestParseResult {
   let localReplaceCount = 0
   let moduleReplaceCount = 0
 
-  for (const dep of requiredDeps) {
-    let exactMatchIdx = -1
-    let unversionedMatchIdx = -1
-    const depNormVer = normalizeGoModVersionForMatch(dep.versionSpec)
-    for (let idx = 0; idx < replaceDirectives.length; idx += 1) {
-      const rep = replaceDirectives[idx]!
-      if (rep.oldName !== dep.name) continue
-      if (rep.oldVersion !== undefined) {
-        if (normalizeGoModVersionForMatch(rep.oldVersion) === depNormVer) {
-          exactMatchIdx = idx
-        }
-      } else {
-        unversionedMatchIdx = idx
-      }
+  // Pre-index replace directives once (O(M)) so lookup per required module is O(1).
+  const exactReplaceIndex = new Map<string, number>()
+  const unversionedReplaceIndex = new Map<string, number>()
+  for (let idx = 0; idx < replaceDirectives.length; idx += 1) {
+    const rep = replaceDirectives[idx]!
+    if (rep.oldVersion !== undefined) {
+      exactReplaceIndex.set(`${rep.oldName}\0${normalizeGoModVersionForMatch(rep.oldVersion)}`, idx)
+    } else {
+      unversionedReplaceIndex.set(rep.oldName, idx)
     }
-    const matchIdx = exactMatchIdx >= 0 ? exactMatchIdx : unversionedMatchIdx
+  }
+
+  for (const dep of requiredDeps) {
+    const depNormVer = normalizeGoModVersionForMatch(dep.versionSpec)
+    const exactMatchIdx = exactReplaceIndex.get(`${dep.name}\0${depNormVer}`)
+    const matchIdx =
+      exactMatchIdx !== undefined
+        ? exactMatchIdx
+        : (unversionedReplaceIndex.get(dep.name) ?? -1)
     if (matchIdx < 0) {
       dependencies.push(dep)
       continue
@@ -2556,9 +2626,19 @@ function matchXssSink(line: string): boolean {
   return false
 }
 
+function hasSqlSelectFrom(line: string): boolean {
+  const selectMatch = /\bSELECT\s+/i.exec(line)
+  if (!selectMatch) return false
+  const afterSelect = line.slice(selectMatch.index + selectMatch[0].length)
+  const nonWsIdx = afterSelect.search(/\S/)
+  if (nonWsIdx < 0) return false
+  return /\s+FROM\b/i.test(afterSelect.slice(nonWsIdx + 1))
+}
+
 function matchSqlInjection(line: string): boolean {
   const hasSqlKeyword =
-    /\b(?:SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i.test(line)
+    hasSqlSelectFrom(line) ||
+    /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i.test(line)
   if (!hasSqlKeyword) return false
   const hasQueryCallOrVar =
     /\.(?:query|queryRow|queryContext|exec|execContext|execute|raw|prepare)\s*\(/i.test(line) ||

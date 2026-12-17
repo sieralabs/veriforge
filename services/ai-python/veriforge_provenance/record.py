@@ -22,23 +22,23 @@ _SENSITIVE_KEY = re.compile(
     r"(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|"
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
-_SENSITIVE_NAME = r"(?:[a-z0-9_]*(?:secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key)[a-z0-9_]*)"
-_SENSITIVE_ASSIGNMENT = re.compile(
-    rf"(?i)([\"']?\b{_SENSITIVE_NAME}\b[\"']?\s*[:=]\s*)"
-    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
+MAX_REDACT_TEXT_LENGTH = 1_048_576
+_SENSITIVE_NAME_SUBSTR = re.compile(
+    r"(?:secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key)",
+    re.I,
+)
+# Linear-time candidate assignment prefix: captures one full identifier token
+# without overlapping quantifiers, then checks _SENSITIVE_NAME_SUBSTR in Python.
+_CANDIDATE_ASSIGNMENT = re.compile(r"""(["']?)\b([A-Za-z0-9_-]+)\b\1(\s*[:=]\s*)""")
+_CANDIDATE_OPTION = re.compile(
+    r"(?i)(--(?:secret|token|credential|password|passwd|api[-_]?key|authorization|private[-_]?key|access[-_]?key))(=|\s+)"
 )
 _DIGEST_AUTHORIZATION = re.compile(
-    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
-    r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
-    r'''(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)'''
+    r"""(?i)(["']?\bauthorization["']?\s*[:=]\s*)"""
+    r"""(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)"""
+    r"""(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+))*)?)"""
 )
-_SENSITIVE_OPTION = re.compile(
-    r"(?i)(--(?:secret|token|credential|password|passwd|api[-_]?key|authorization|private[-_]?key|access[-_]?key))(=|\s+)"
-    r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
-)
-_AUTHORIZATION = re.compile(
-    r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\s,;}]+(?:\s+[^\s,;}]+)?)'''
-)
+_AUTHORIZATION = re.compile(r"""(?i)(["']?\bauthorization["']?\s*[:=]\s*)""")
 # A bearer-like credential is one contiguous non-whitespace value. It may be
 # embedded in a diagnostic label (for example, ``api_bearer``), so no leading
 # word boundary is required; punctuation remains part of the opaque value.
@@ -191,6 +191,152 @@ def sha256_digest(value: Any) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _consume_quoted_or_unquoted_value(
+    text: str,
+    start: int,
+    *,
+    stop_chars: str = ";",
+    allow_auth_scheme_space: bool = False,
+) -> int:
+    """Consume a complete credential value starting at *start* in linear time.
+
+    Handles triple-quoted strings (including multiline and unclosed), adjacent
+    quoted/unquoted fragments (e.g. ``""secret``, ``"part1""part2"``,
+    ``'a'"b"``), and escaped quotes without regex backtracking.
+    """
+    n = len(text)
+    i = start
+    if i >= n:
+        return i
+
+    def _consume_one_word(pos: int) -> int:
+        j = pos
+        while j < n:
+            ch = text[j]
+            if ch in ('"', "'"):
+                if j + 2 < n and text[j : j + 3] == ch * 3:
+                    quote3 = ch * 3
+                    j += 3
+                    while j < n:
+                        if text[j] == "\\" and j + 1 < n:
+                            j += 2
+                            continue
+                        if text[j : j + 3] == quote3:
+                            j += 3
+                            break
+                        j += 1
+                    continue
+                quote = ch
+                j += 1
+                while j < n:
+                    if text[j] == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if text[j] == quote:
+                        j += 1
+                        break
+                    j += 1
+                continue
+            if ch.isspace() or ch in stop_chars:
+                break
+            if j > pos and text[j - 1] in ('"', "'") and ch in ",)}]":
+                break
+            j += 1
+        return j
+
+    first_end = _consume_one_word(i)
+    if allow_auth_scheme_space and first_end > i and text[i] not in ('"', "'"):
+        ws = first_end
+        while ws < n and text[ws] in (" ", "\t"):
+            ws += 1
+        if ws > first_end and ws < n and not text[ws].isspace() and text[ws] not in stop_chars:
+            second_end = _consume_one_word(ws)
+            if second_end > ws:
+                return second_end
+    return first_end
+
+
+def _redact_assignments_and_options(text: str) -> str:
+    """Linear-time redaction for sensitive key=value assignments and --option flags."""
+    out: list[str] = []
+    pos = 0
+    n = len(text)
+    for match in _CANDIDATE_ASSIGNMENT.finditer(text):
+        if match.start() < pos:
+            continue
+        name = match.group(2)
+        if not _SENSITIVE_NAME_SUBSTR.search(name):
+            continue
+        val_start = match.end()
+        if val_start >= n:
+            continue
+        val_end = _consume_quoted_or_unquoted_value(text, val_start, stop_chars=";")
+        if val_end <= val_start:
+            continue
+        out.append(text[pos:val_start])
+        out.append("[REDACTED]")
+        pos = val_end
+    if out:
+        out.append(text[pos:])
+        text = "".join(out)
+
+    out = []
+    pos = 0
+    n = len(text)
+    for match in _CANDIDATE_OPTION.finditer(text):
+        if match.start() < pos:
+            continue
+        val_start = match.end()
+        if val_start >= n:
+            continue
+        val_end = _consume_quoted_or_unquoted_value(text, val_start, stop_chars=";")
+        if val_end <= val_start:
+            continue
+        out.append(text[pos:val_start])
+        out.append("[REDACTED]")
+        pos = val_end
+    if out:
+        out.append(text[pos:])
+        text = "".join(out)
+    return text
+
+
+def _redact_authorization_headers(text: str) -> str:
+    out: list[str] = []
+    pos = 0
+    n = len(text)
+    for match in _AUTHORIZATION.finditer(text):
+        if match.start() < pos:
+            continue
+        val_start = match.end()
+        if val_start >= n:
+            continue
+        val_end = _consume_quoted_or_unquoted_value(
+            text,
+            val_start,
+            stop_chars=",;}",
+            allow_auth_scheme_space=True,
+        )
+        if val_end <= val_start:
+            continue
+        credential = text[val_start:val_end]
+        out.append(text[pos:val_start])
+        if (
+            len(credential) >= 2
+            and credential[0] in {'"', "'"}
+            and credential[-1] == credential[0]
+            and credential.count(credential[0]) == 2
+        ):
+            out.append(f"{credential[0]}[REDACTED]{credential[0]}")
+        else:
+            out.append("[REDACTED]")
+        pos = val_end
+    if not out:
+        return text
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def redact(value: Any) -> Any:
     """Redact secret-bearing keys and common inline credentials recursively."""
     if isinstance(value, Mapping):
@@ -200,19 +346,20 @@ def redact(value: Any) -> Any:
     if isinstance(value, tuple):
         return [redact(item) for item in value]
     if isinstance(value, str):
+        if len(value) > MAX_REDACT_TEXT_LENGTH:
+            value = value[:MAX_REDACT_TEXT_LENGTH] + "...[TRUNCATED]"
+
         def mask_authorization(match: re.Match[str]) -> str:
             prefix, credential = match.groups()
-            if credential[:1] in {"\"", "'"} and credential[-1:] == credential[:1]:
+            if credential[:1] in {'"', "'"} and credential[-1:] == credential[:1]:
                 return f"{prefix}{credential[:1]}[REDACTED]{credential[:1]}"
             return f"{prefix}[REDACTED]"
 
         result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
-        result = _AUTHORIZATION.sub(mask_authorization, result)
+        result = _redact_authorization_headers(result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
-        result = _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
-        return _SENSITIVE_OPTION.sub(r"\1\2[REDACTED]", result)
+        return _redact_assignments_and_options(result)
     return value
-
 
 def verify(record: ProvenanceRecord | Mapping[str, Any]) -> bool:
     """Return true only when shape, digests, and canonical record evidence agree."""

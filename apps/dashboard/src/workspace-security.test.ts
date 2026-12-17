@@ -1896,4 +1896,27 @@ describe('Devin review round 2 regressions', () => {
     expect(jsonFinding).toBeDefined()
     expect(buildFixPrompt(jsonFinding!)).not.toContain(fakeCredFragment)
   })
+
+  it('9. handles SQL SELECT whitespace pathological input and minified package.json in linear time', async () => {
+    const startSql = performance.now()
+    const pathologicalLine = `const sql = "SELECT${' '.repeat(40_000)}"; db.query(sql + userInput)`
+    const sqlRes = await runWorkspaceSecurityChecks({
+      mode: 'code',
+      filename: 'query.ts',
+      text: pathologicalLine,
+    })
+    expect(performance.now() - startSql).toBeLessThan(1000)
+    expect(sqlRes.findings).toBeDefined()
+
+    const deps: Record<string, string> = {}
+    for (let i = 0; i < 300; i += 1) {
+      deps[`pkg-${i}`] = '1.0.0'
+    }
+    const minified = JSON.stringify({ dependencies: deps })
+    const startJson = performance.now()
+    const parsed = parsePackageJsonManifest(minified)
+    expect(performance.now() - startJson).toBeLessThan(500)
+    expect(parsed.dependencies.length).toBe(300)
+    expect(parsed.dependencies[0]?.line).toBe(1)
+  })
 })

@@ -1152,3 +1152,34 @@ test("--no-context sends only the unified diff without full_files or context_fil
   assert.equal(sentBody.context_files, undefined);
   assert.match(stderr, /Only that diff leaves this machine/);
 });
+
+test("sanitizeLine handles many unterminated OSC prefixes in linear time", () => {
+  const payload = "\x1b]".repeat(25_000) + "clean";
+  const started = Date.now();
+  const out = sanitizeLine(payload);
+  assert.ok(Date.now() - started < 500, "sanitizeLine took too long on unterminated OSC sequences");
+  assert.ok(out.endsWith("clean"));
+  assert.ok(!out.includes("\x1b"));
+});
+
+test("--json emits compact JSON without indentation amplification", async (t) => {
+  const dir = await makeRepo(t, { "a.txt": "before\n" });
+  await writeFile(path.join(dir, "a.txt"), "after\n");
+  let nested: unknown = "leaf";
+  for (let i = 0; i < 40; i += 1) {
+    nested = { next: nested };
+  }
+  const { code, stdout } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ ...completedResult([]), extra: nested }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+  assert.equal(code, 0);
+  assert.ok(!stdout.trimEnd().includes("\n"), "JSON output should be compact single-line");
+  const parsed = JSON.parse(stdout) as { extra: unknown; cli_summary: { exit_code: number } };
+  assert.equal(parsed.cli_summary.exit_code, 0);
+  assert.ok(parsed.extra !== undefined);
+});

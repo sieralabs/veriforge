@@ -175,23 +175,103 @@ func confirmingCommit(gitDir, entrySHA, path string, line int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Candidates share most of their history, so each commit's patch is
-	// computed once and reused across candidates.
+	// Candidates share most of their first-parent history. Memoize first-parent
+	// links, descendancy, patches, and translated line positions per commit so
+	// each commit along any shared first-parent chain is processed at most once,
+	// bounded by a work budget.
+	const maxConfirmCommitsVisited = 4096
 	patches := make(map[string]string)
+	firstParent := make(map[string]string)
+	descendantCache := map[string]bool{entrySHA: true}
+	lineBefore := make(map[string]int)
+	lineAfter := map[string]int{entrySHA: line}
+	commitsVisited := 0
+
+	getFirstParent := func(commit string) (string, error) {
+		if p, ok := firstParent[commit]; ok {
+			return p, nil
+		}
+		lineOut, err := gitOutput(gitDir, "rev-list", "--parents", "-n", "1", commit)
+		if err != nil {
+			return "", err
+		}
+		fields := strings.Fields(lineOut)
+		p := ""
+		if len(fields) >= 2 {
+			p = fields[1]
+		}
+		firstParent[commit] = p
+		return p, nil
+	}
+
+	// resolveCommit checks whether commit sits on a first-parent chain rooted at
+	// entrySHA and computes the translated defect line at commit's parent,
+	// caching every intermediate commit so shared prefixes are never rewalked.
+	resolveCommit := func(commit string) (bool, int, error) {
+		if desc, ok := descendantCache[commit]; ok {
+			if !desc {
+				return false, 0, nil
+			}
+			return true, lineBefore[commit], nil
+		}
+		var uncomputed []string
+		cur := commit
+		rootDescendant := false
+		baseLine := line
+		for {
+			if desc, ok := descendantCache[cur]; ok {
+				rootDescendant = desc
+				if desc {
+					baseLine = lineAfter[cur]
+				}
+				break
+			}
+			commitsVisited++
+			if commitsVisited > maxConfirmCommitsVisited {
+				return false, 0, fmt.Errorf("confirm history walk exceeded budget of %d commits", maxConfirmCommitsVisited)
+			}
+			uncomputed = append(uncomputed, cur)
+			p, err := getFirstParent(cur)
+			if err != nil {
+				return false, 0, err
+			}
+			if p == "" {
+				rootDescendant = false
+				break
+			}
+			cur = p
+		}
+		if !rootDescendant {
+			for _, c := range uncomputed {
+				descendantCache[c] = false
+			}
+			return false, 0, nil
+		}
+		curLine := baseLine
+		for i := len(uncomputed) - 1; i >= 0; i-- {
+			c := uncomputed[i]
+			descendantCache[c] = true
+			lineBefore[c] = curLine
+			patch, err := patchFor(gitDir, path, c, patches)
+			if err != nil {
+				return false, 0, err
+			}
+			curLine = shiftLine(patch, curLine)
+			lineAfter[c] = curLine
+		}
+		return true, lineBefore[commit], nil
+	}
+
 	// rev-list returns newest first; walking newest first prefers the most
 	// recent confirming fix when several exist.
 	var confirmed string
 	for _, commit := range strings.Fields(candidates) {
-		descendant, err := isDescendant(gitDir, entrySHA, commit)
+		descendant, lineAtParent, err := resolveCommit(commit)
 		if err != nil {
 			return "", err
 		}
 		if !descendant {
 			continue
-		}
-		lineAtParent, err := translatedLine(gitDir, entrySHA, commit, path, line, patches)
-		if err != nil {
-			return "", err
 		}
 		patch, err := patchFor(gitDir, path, commit, patches)
 		if err != nil {
@@ -1484,14 +1564,22 @@ func printGroupTable(out *os.File, label string, groups map[string]GroupSummary)
 	}
 }
 
-// runGit executes git with the given arguments and returns stdout. Git is a
-// CLI-only dependency (confirm), never used by the HTTP server.
+const defaultGitCommandTimeout = 30 * time.Second
+
+// runGit executes git with the given arguments and returns stdout under a
+// bounded deadline. Git is a CLI-only dependency (confirm), never used by the
+// HTTP server.
 func runGit(args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), defaultGitCommandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return "", fmt.Errorf("git %s: timed out after %s", args[0], defaultGitCommandTimeout)
+		}
 		reason := strings.TrimSpace(stderr.String())
 		if reason != "" {
 			return "", fmt.Errorf("git %s: %w: %s", args[0], err, reason)

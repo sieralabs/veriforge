@@ -271,7 +271,8 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
         ...result,
         cli_summary: buildCliSummary(result, failOn, exitCode),
       };
-      stdout(JSON.stringify(output, null, 2));
+      // Use compact JSON so deeply nested untrusted remote fields cannot amplify output memory via indentation.
+      stdout(JSON.stringify(output));
     } else {
       stdout(formatHumanReport(result));
     }

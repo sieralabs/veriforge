@@ -32,6 +32,8 @@ const MAX_RATE_LIMIT_BUCKETS: usize = 1024;
 const AUTH_ENV: &str = "VERIFORGE_SECURITY_TOKEN";
 const ADMIN_AUTH_ENV: &str = "VERIFORGE_SECURITY_ADMIN_TOKEN";
 
+const MAX_CONCURRENT_SCANS: usize = 8;
+
 #[derive(Clone)]
 struct AppState {
     token: Arc<RwLock<Arc<str>>>,
@@ -41,6 +43,7 @@ struct AppState {
     admin_rate_limit: Arc<Mutex<RateLimitBuckets>>,
     auth_failure_rate_limit: Arc<Mutex<RateLimitState>>,
     public_rate_limit: Arc<Mutex<RateLimitState>>,
+    scan_slots: Arc<tokio::sync::Semaphore>,
     audit: Arc<Mutex<Vec<AuditEvent>>>,
     request_sequence: Arc<std::sync::atomic::AtomicU64>,
 }
@@ -197,9 +200,16 @@ async fn scan(
         authorization_id,
     )?;
     let Json(request) = json.map_err(map_json_rejection)?;
-    Ok(Json(ScanResponse {
-        findings: scan_path_traversal(&request.source),
-    }))
+    let _permit = state
+        .scan_slots
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| ApiError::RateLimited)?;
+    let source = request.source;
+    let findings = tokio::task::spawn_blocking(move || scan_path_traversal(&source))
+        .await
+        .map_err(|_| ApiError::InvalidRequest)?;
+    Ok(Json(ScanResponse { findings }))
 }
 
 async fn rotate(
@@ -586,12 +596,19 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     let go = !python && looks_like_go(&structural_common);
     let javascript = !python && !go && looks_like_javascript(&probed);
     let (masked, uncommented) = mask_source(source, python, go, javascript, true);
+    const MAX_CONDITIONAL_FRAMES: usize = 128;
+    const MAX_CONDITIONAL_SNAPSHOT_ENTRIES: usize = 8_192;
+    const MAX_TRACKED_PATHS: usize = 1_024;
+    const MAX_SCAN_PARSE_BUDGET: usize = 250_000;
+
     let mut tracked: Vec<TrackedPath> = Vec::new();
     let mut findings: Vec<ScanFinding> = Vec::new();
     // Each conditional opener snapshots incoming provenance. Statements in
     // its body use the active branch-local value; when indentation leaves
     // the body, the active and incoming states are joined conservatively.
     let mut conditional_frames: Vec<ConditionalFrame> = Vec::new();
+    let mut retained_snapshot_entries: usize = 0;
+    let mut parse_budget: usize = MAX_SCAN_PARSE_BUDGET;
     for (line_number, start, end, _physical_start, indent) in logical_statements(&masked) {
         let code = masked[start..end].replace('\n', " ");
         let raw = uncommented[start..end].replace('\n', " ");
@@ -603,12 +620,13 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
             if split_after_semicolon || indent > frame.indent {
                 break;
             }
-            merge_conditional_frame(
-                conditional_frames.pop().expect("frame checked"),
-                &mut tracked,
-            );
+            let popped = conditional_frames.pop().expect("frame checked");
+            retained_snapshot_entries =
+                retained_snapshot_entries.saturating_sub(popped.incoming.len());
+            merge_conditional_frame(popped, &mut tracked);
         }
-        let (sinks, sinks_truncated) = sink_operation(&code, &raw, python);
+        let (sinks, sinks_truncated) =
+            sink_operation_budgeted(&code, &raw, python, &mut parse_budget);
         let kind = statement_kind(&code);
         let guard_sanitizer = rejects_parent_segments(&code, &raw)
             || (matches!(kind, StatementKind::Guard) && sanitizer_marked(&code));
@@ -667,9 +685,34 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
                     .to_owned(),
             });
         }
+        if tracked.len() > MAX_TRACKED_PATHS {
+            tracked.truncate(MAX_TRACKED_PATHS);
+        }
+        if parse_budget == 0 {
+            findings.push(ScanFinding {
+                severity: "medium",
+                line: line_number,
+                message: "path traversal scan incomplete: argument parsing work budget exceeded, so remaining statements were not analyzed"
+                    .to_owned(),
+            });
+            break;
+        }
         let opens_conditional_block =
             CONDITIONAL_BLOCK_OPENERS.contains(&first_word(&code).as_str());
         if python && opens_conditional_block {
+            if conditional_frames.len() >= MAX_CONDITIONAL_FRAMES
+                || retained_snapshot_entries.saturating_add(tracked.len())
+                    > MAX_CONDITIONAL_SNAPSHOT_ENTRIES
+            {
+                findings.push(ScanFinding {
+                    severity: "medium",
+                    line: line_number,
+                    message: "path traversal scan incomplete: conditional provenance state budget exceeded, so remaining statements were not analyzed"
+                        .to_owned(),
+                });
+                break;
+            }
+            retained_snapshot_entries = retained_snapshot_entries.saturating_add(tracked.len());
             conditional_frames.push(ConditionalFrame {
                 indent,
                 incoming: tracked.clone(),
@@ -1212,7 +1255,20 @@ fn push_sink_limited<'a>(sinks: &mut Vec<SinkCall<'a>>, call: SinkCall<'a>) -> b
     true
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCall<'a>>, bool) {
+    let mut budget = 250_000usize;
+    sink_operation_budgeted(code, raw, python, &mut budget)
+}
+
+fn sink_operation_budgeted<'a>(
+    code: &'a str,
+    raw: &'a str,
+    python: bool,
+    parse_budget: &mut usize,
+) -> (Vec<SinkCall<'a>>, bool) {
+    let mut angle_cache: HashMap<usize, Option<usize>> = HashMap::new();
     // Every sink in the statement is evaluated, including calls nested inside
     // another sink's arguments, so a fixed-path write cannot hide a
     // user-controlled read (or vice versa) later in the same statement.
@@ -1252,7 +1308,15 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
                 } else {
                     truncated |= !push_sink_limited(
                         &mut sinks,
-                        write_or_openfile_sink(code, raw, marker, open_index, python),
+                        write_or_openfile_sink(
+                            code,
+                            raw,
+                            marker,
+                            open_index,
+                            python,
+                            &mut angle_cache,
+                            parse_budget,
+                        ),
                     );
                 }
             }
@@ -1268,7 +1332,17 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
             truncated = true;
             break;
         }
-        truncated |= !push_sink_limited(&mut sinks, open_sink(code, raw, open_index, python));
+        truncated |= !push_sink_limited(
+            &mut sinks,
+            open_sink(
+                code,
+                raw,
+                open_index,
+                python,
+                &mut angle_cache,
+                parse_budget,
+            ),
+        );
         search = open_index + 5;
     }
     for marker in PATH_SINK_READ_MARKERS {
@@ -1290,7 +1364,17 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
             } else {
                 truncated |= !push_sink_limited(
                     &mut sinks,
-                    call_sink(code, raw, marker, open_index, "medium", "read", python),
+                    call_sink(
+                        code,
+                        raw,
+                        marker,
+                        open_index,
+                        "medium",
+                        "read",
+                        python,
+                        &mut angle_cache,
+                        parse_budget,
+                    ),
                 );
             }
             search = position + marker.len();
@@ -1336,9 +1420,14 @@ fn sink_operation<'a>(code: &'a str, raw: &'a str, python: bool) -> (Vec<SinkCal
                     "medium",
                     "construction",
                     python,
+                    &mut angle_cache,
+                    parse_budget,
                 ),
             );
         }
+    }
+    if *parse_budget == 0 {
+        truncated = true;
     }
     (sinks, truncated)
 }
@@ -1349,19 +1438,41 @@ fn write_or_openfile_sink<'a>(
     marker: &str,
     open_index: usize,
     python: bool,
+    angle_cache: &mut HashMap<usize, Option<usize>>,
+    parse_budget: &mut usize,
 ) -> SinkCall<'a> {
     if marker == "os.OpenFile(" {
         if let Some((start, end)) = group_bounds(code, open_index) {
-            let flags = arg_bounds(code, start, end, !python)
+            let flags = arg_bounds_with_cache(code, start, end, !python, angle_cache, parse_budget)
                 .get(1)
                 .map(|&(argument_start, argument_end)| &raw[argument_start..argument_end])
                 .unwrap_or("");
             if !openfile_permits_write(flags) {
-                return call_sink(code, raw, marker, open_index, "medium", "read", python);
+                return call_sink(
+                    code,
+                    raw,
+                    marker,
+                    open_index,
+                    "medium",
+                    "read",
+                    python,
+                    angle_cache,
+                    parse_budget,
+                );
             }
         }
     }
-    call_sink(code, raw, marker, open_index, "high", "write", python)
+    call_sink(
+        code,
+        raw,
+        marker,
+        open_index,
+        "high",
+        "write",
+        python,
+        angle_cache,
+        parse_budget,
+    )
 }
 
 fn openfile_permits_write(flags: &str) -> bool {
@@ -1464,6 +1575,7 @@ fn receiver_bounds(code: &str, method_start: usize) -> (usize, usize) {
     (index, method_start)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn call_sink<'a>(
     code: &'a str,
     raw: &'a str,
@@ -1472,6 +1584,8 @@ fn call_sink<'a>(
     severity: &'static str,
     operation: &'static str,
     python: bool,
+    angle_cache: &mut HashMap<usize, Option<usize>>,
+    parse_budget: &mut usize,
 ) -> SinkCall<'a> {
     let Some((start, end)) = group_bounds(code, open_index) else {
         return SinkCall {
@@ -1484,7 +1598,7 @@ fn call_sink<'a>(
             operand_end: code.len(),
         };
     };
-    let bounds = arg_bounds(code, start, end, !python);
+    let bounds = arg_bounds_with_cache(code, start, end, !python, angle_cache, parse_budget);
     let (first, count) = path_arg_range(marker, bounds.len(), operation == "construction");
     let Some((operand_start, operand_end)) = operand_span(&bounds, first, count) else {
         return SinkCall {
@@ -1508,7 +1622,14 @@ fn call_sink<'a>(
     }
 }
 
-fn open_sink<'a>(code: &'a str, raw: &'a str, open_index: usize, python: bool) -> SinkCall<'a> {
+fn open_sink<'a>(
+    code: &'a str,
+    raw: &'a str,
+    open_index: usize,
+    python: bool,
+    angle_cache: &mut HashMap<usize, Option<usize>>,
+    parse_budget: &mut usize,
+) -> SinkCall<'a> {
     let Some((start, end)) = group_bounds(code, open_index + 4) else {
         return SinkCall {
             severity: "medium",
@@ -1520,7 +1641,7 @@ fn open_sink<'a>(code: &'a str, raw: &'a str, open_index: usize, python: bool) -
             operand_end: code.len(),
         };
     };
-    let bounds = arg_bounds(code, start, end, !python);
+    let bounds = arg_bounds_with_cache(code, start, end, !python, angle_cache, parse_budget);
     // Bind file= and mode= by keyword so argument order does not matter;
     // positional defaults remain the first and second arguments. The keyword
     // name is excluded from the path operand so it cannot match a tracked
@@ -1651,7 +1772,19 @@ fn generic_angle_callee_end(bytes: &[u8], index: usize) -> Option<usize> {
         .then_some(callee_end)
 }
 
+const MAX_GENERIC_ANGLE_LOOKAHEAD: usize = 2_048;
+
 fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
+    let mut budget = MAX_GENERIC_ANGLE_LOOKAHEAD;
+    generic_angle_end_budgeted(bytes, index, end, &mut budget)
+}
+
+fn generic_angle_end_budgeted(
+    bytes: &[u8],
+    index: usize,
+    end: usize,
+    budget: &mut usize,
+) -> Option<usize> {
     // TypeScript permits whitespace between a callee and its type argument
     // list. Skip that whitespace for the callee check without skipping the
     // comparison validation performed on the list contents.
@@ -1671,6 +1804,10 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
     let mut scan = index + 1;
     let mut conditional_type_extends = false;
     while scan < end {
+        if *budget == 0 {
+            return None;
+        }
+        *budget -= 1;
         if (turbofish && bytes[scan] == b'-' || !turbofish && bytes[scan] == b'=')
             && scan + 1 < end
             && bytes[scan + 1] == b'>'
@@ -1784,22 +1921,64 @@ fn generic_angle_end(bytes: &[u8], index: usize, end: usize) -> Option<usize> {
     None
 }
 
+#[cfg(test)]
+const MAX_ARG_BOUNDS_ANGLE_STEPS: usize = 16_384;
+
+#[cfg(test)]
 fn arg_bounds(text: &str, start: usize, end: usize, angle_nests: bool) -> Vec<(usize, usize)> {
+    let mut budget = MAX_ARG_BOUNDS_ANGLE_STEPS;
+    let mut angle_cache: HashMap<usize, Option<usize>> = HashMap::new();
+    arg_bounds_with_cache(text, start, end, angle_nests, &mut angle_cache, &mut budget)
+}
+
+fn arg_bounds_with_cache(
+    text: &str,
+    start: usize,
+    end: usize,
+    angle_nests: bool,
+    angle_cache: &mut HashMap<usize, Option<usize>>,
+    parse_budget: &mut usize,
+) -> Vec<(usize, usize)> {
     let bytes = text.as_bytes();
     let mut bounds = Vec::new();
     let mut depth = 0usize;
     let mut argument_start = start;
     let mut index = start;
+    // Track the rightmost position already proven to have no closing '>' within
+    // this slice so repeated unclosed '<' tokens cannot trigger quadratic rescans.
+    let mut unclosed_angle_tail: Option<usize> = None;
     while index <= end {
+        if *parse_budget == 0 {
+            break;
+        }
+        *parse_budget -= 1;
         let byte = if index == end { b',' } else { bytes[index] };
         match byte {
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth = depth.saturating_sub(1),
             b'<' if angle_nests => {
-                if let Some(close) = generic_angle_end(bytes, index, end) {
-                    // Skip the complete type list so nested delimiters and
-                    // type commas cannot affect argument splitting.
-                    index = close;
+                let skip_unclosed = unclosed_angle_tail.is_some_and(|limit| index < limit);
+                if !skip_unclosed {
+                    let cached = if let Some(&entry) = angle_cache.get(&index) {
+                        entry.filter(|&close| close < end)
+                    } else {
+                        let before = *parse_budget;
+                        let step_cap = before.min(MAX_GENERIC_ANGLE_LOOKAHEAD);
+                        let mut local_budget = step_cap;
+                        let res = generic_angle_end_budgeted(bytes, index, end, &mut local_budget);
+                        let spent = step_cap - local_budget;
+                        *parse_budget = parse_budget.saturating_sub(spent);
+                        angle_cache.insert(index, res);
+                        if res.is_none() && local_budget == 0 {
+                            unclosed_angle_tail = Some(end);
+                        }
+                        res
+                    };
+                    if let Some(close) = cached {
+                        // Skip the complete type list so nested delimiters and
+                        // type commas cannot affect argument splitting.
+                        index = close;
+                    }
                 }
             }
             b',' if depth == 0 => {
@@ -4086,6 +4265,7 @@ fn new_state_with_admin(token: String, admin_token: Option<String>) -> AppState 
             window_started: Instant::now(),
             requests: 0,
         })),
+        scan_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_SCANS)),
         audit: Arc::new(Mutex::new(Vec::new())),
         request_sequence: Arc::new(std::sync::atomic::AtomicU64::new(1)),
     }
@@ -5365,6 +5545,43 @@ fs::write(path, b"data");
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, "high");
         assert!(findings[0].message.contains("environment variable"));
+    }
+
+    #[test]
+    fn scan_bounds_conditional_snapshot_memory_on_semicolon_chains() {
+        let mut source = String::from("import sys\n");
+        for i in 0..200 {
+            source.push_str(&format!("p{i} = sys.argv[1]\n"));
+        }
+        source.push_str(&"if cond: x = 1; ".repeat(200));
+        let findings = scan_path_traversal(&source);
+        assert!(
+            findings.iter().any(|f| f
+                .message
+                .contains("conditional provenance state budget exceeded")),
+            "expected incomplete conditional state finding, got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn scan_bounds_repeated_angle_lookahead_work() {
+        let mut payload = String::from("fs.writeFileSync(");
+        payload.push_str(&"a<".repeat(8000));
+        payload.push_str("path, data)");
+        let start = Instant::now();
+        let findings = scan_path_traversal(&payload);
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "scan took too long: {:?}",
+            start.elapsed()
+        );
+        assert!(
+            findings.is_empty()
+                || findings
+                    .iter()
+                    .any(|f| f.message.contains("scan incomplete")),
+            "unexpected findings: {findings:?}"
+        );
     }
 
     #[test]

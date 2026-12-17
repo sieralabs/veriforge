@@ -3,11 +3,105 @@ import type { CliSummary, OpenReviewResult, ReviewFinding, Severity } from "./ty
 
 export const FAIL_ON_VALUES: readonly string[] = ["critical", "high", "medium", "low", "info", "never"];
 
+const MAX_SANITIZE_INPUT_CHARS = 65_536;
+
+/**
+ * Linear-time terminal control stripper. Bounds input length and avoids
+ * backtracking on unterminated OSC (ESC ]) sequences.
+ */
+function stripTerminalControls(text: string, stripNewlines: boolean): string {
+  const bounded =
+    text.length > MAX_SANITIZE_INPUT_CHARS
+      ? `${text.slice(0, MAX_SANITIZE_INPUT_CHARS)}…`
+      : text;
+  const len = bounded.length;
+  const out: string[] = [];
+  let i = 0;
+  let noBelAfter = len;
+  let noStAfter = len;
+
+  while (i < len) {
+    const code = bounded.charCodeAt(i);
+    if (code === 0x1b) {
+      const next = i + 1 < len ? bounded.charCodeAt(i + 1) : -1;
+      if (next === 0x5b /* "[" CSI */) {
+        let j = i + 2;
+        while (j < len) {
+          const c = bounded.charCodeAt(j);
+          if ((c >= 0x30 && c <= 0x39) || c === 0x3b) {
+            j += 1;
+            continue;
+          }
+          break;
+        }
+        if (j < len) {
+          const fin = bounded.charCodeAt(j);
+          if ((fin >= 0x41 && fin <= 0x5a) || (fin >= 0x61 && fin <= 0x7a)) {
+            i = j + 1;
+            continue;
+          }
+        }
+        i += 1;
+        continue;
+      }
+      if (next === 0x5d /* "]" OSC */) {
+        let endIdx = -1;
+        let skipLen = 0;
+        if (i + 2 < noBelAfter) {
+          const bel = bounded.indexOf("\x07", i + 2);
+          if (bel === -1) {
+            noBelAfter = i + 2;
+          } else {
+            endIdx = bel;
+            skipLen = 1;
+          }
+        }
+        if (i + 2 < noStAfter) {
+          const st = bounded.indexOf("\x1b\\", i + 2);
+          if (st === -1) {
+            noStAfter = i + 2;
+          } else if (endIdx === -1 || st < endIdx) {
+            endIdx = st;
+            skipLen = 2;
+          }
+        }
+        if (endIdx !== -1) {
+          i = endIdx + skipLen;
+          continue;
+        }
+        // Unterminated OSC: drop the ESC byte without rescanning suffixes.
+        i += 1;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (code === 0x7f || code < 0x20) {
+      if (!stripNewlines && (code === 0x09 || code === 0x0a)) {
+        out.push(bounded[i]!);
+      }
+      i += 1;
+      continue;
+    }
+
+    const start = i;
+    i += 1;
+    while (i < len) {
+      const c = bounded.charCodeAt(i);
+      if (c === 0x1b || c === 0x7f || c < 0x20) {
+        break;
+      }
+      i += 1;
+    }
+    out.push(bounded.slice(start, i));
+  }
+  return out.join("");
+}
+
 /** Strips terminal control sequences from server-derived text before printing to a TTY. */
 export function sanitize(text: string): string {
-  return text
-    .replace(/\x1B(?:\[[0-9;]*[A-Za-z]|\][^\x07]*\x07)/g, "")
-    .replace(/[\x00-\x08\x0B\x0C\x0D\x0E-\x1F\x7F]/g, "");
+  return stripTerminalControls(text, false);
 }
 
 export function severityCounts(findings: ReviewFinding[]): Record<string, number> {
@@ -38,13 +132,7 @@ export function findingsAtOrAbove(findings: ReviewFinding[], threshold: Severity
 
 /** Like sanitize, but for single-line fields: strips every control character including newlines. */
 export function sanitizeLine(text: string): string {
-  // Strip whole terminal escape sequences first: removing the ESC byte alone
-  // would leave fragments like "[31m" behind, which a later pass cannot recognize.
-  return text
-    // eslint-disable-next-line no-control-regex
-    .replace(/\x1B(?:\[[0-9;]*[A-Za-z]|\][^\x07]*\x07)/g, "")
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\x00-\x1F\x7F]/g, "");
+  return stripTerminalControls(text, true);
 }
 
 export function describeFinding(finding: ReviewFinding): string {
