@@ -1,25 +1,26 @@
-/* Sleek Flat Hairline Dashboard Overview (/dashboard)
+/* Sleek Flat Hairline Single-Column Dashboard Overview (/dashboard)
  * Scoped under .vf-user-dash to cleanly supersede legacy boxed rules without modifying auth.css.
  */
 
 .vf-user-dash.vf-ud-root {
   color-scheme: dark;
   width: 100%;
-  max-width: var(--container-app, 1200px);
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 0;
+  padding: 0 0 28px;
   display: grid;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
 }
 
-/* Flat Header */
+/* 1. Flat Header */
 .vf-user-dash .vf-ud-header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 0 0 16px;
+  padding: 0 0 20px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -144,9 +145,56 @@
   color: var(--text-tertiary, #8a8a96);
 }
 
-/* Compact Collapsible/Dismissible 3-Step Onboarding Strip */
+/* 2a. Clean Inline Quick PR Review Action Bar */
+.vf-user-dash .vf-ud-launcher-bar {
+  display: grid;
+  gap: 10px;
+  padding: 20px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.vf-user-dash .vf-ud-launcher-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 310px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.vf-user-dash .vf-ud-launcher-copy {
+  display: grid;
+  gap: 3px;
+}
+
+.vf-user-dash .vf-ud-launcher-copy h2 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-primary, #f4f4f5);
+}
+
+.vf-user-dash .vf-ud-launcher-copy p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-secondary, #a1a1aa);
+}
+
+.vf-user-dash .vf-ud-launcher-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.vf-user-dash .vf-ud-launcher-form .vf-ud-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+}
+
+/* 2b. Compact Collapsible/Dismissible 3-Step Onboarding Strip */
 .vf-user-dash .vf-ud-quickstart {
-  padding: 14px 0 18px;
+  padding: 18px 0 20px;
   border: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 0;
@@ -156,7 +204,7 @@
 }
 
 .vf-user-dash .vf-ud-quickstart.is-collapsed {
-  padding: 10px 0 12px;
+  padding: 12px 0;
   gap: 0;
 }
 
@@ -268,98 +316,54 @@
   font-size: 0.72rem;
 }
 
-/* Clean Inline PR Review Action Bar (replaces boxed panel) */
-.vf-user-dash .vf-ud-launcher-bar {
+/* 3-5. Full-Width Single-Column Stacked Sections (zero lopsided 2-column split) */
+.vf-user-dash .vf-ud-sections {
   display: grid;
-  gap: 10px;
-  padding: 4px 0 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.vf-user-dash .vf-ud-launcher-row {
-  display: grid;
-  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
-  gap: 18px;
-  align-items: center;
-}
-
-.vf-user-dash .vf-ud-launcher-copy {
-  display: grid;
-  gap: 3px;
-}
-
-.vf-user-dash .vf-ud-launcher-copy h2 {
-  margin: 0;
-  font-size: 0.94rem;
-  font-weight: 600;
-  color: var(--text-primary, #f4f4f5);
-}
-
-.vf-user-dash .vf-ud-launcher-copy p {
-  margin: 0;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--text-secondary, #a1a1aa);
-}
-
-.vf-user-dash .vf-ud-launcher-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: nowrap;
-}
-
-.vf-user-dash .vf-ud-launcher-form .vf-ud-input {
-  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   min-width: 0;
-  height: 36px;
-}
-
-/* De-Boxified Main Content Grid & Flat Sections */
-.vf-user-dash .vf-ud-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 36px;
-  align-items: start;
-}
-
-.vf-user-dash .vf-ud-stack {
-  display: grid;
-  gap: 28px;
 }
 
 .vf-user-dash .vf-ud-panel {
-  padding: 0;
+  padding: 26px 0;
   border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   display: grid;
-  gap: 12px;
+  gap: 14px;
   align-content: start;
+  min-width: 0;
+}
+
+.vf-user-dash .vf-ud-sections > .vf-ud-panel:last-child {
+  border-bottom: 0;
+  padding-bottom: 8px;
 }
 
 .vf-user-dash .vf-ud-panel-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
-  padding-bottom: 6px;
+  padding-bottom: 2px;
 }
 
 .vf-user-dash .vf-ud-panel-head h2 {
   margin: 0;
-  font-size: 0.96rem;
+  font-size: 0.98rem;
   font-weight: 620;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.018em;
   color: var(--text-primary, #f4f4f5);
 }
 
 .vf-user-dash .vf-ud-panel-head p {
-  margin: 3px 0 0;
-  font-size: 0.79rem;
+  margin: 4px 0 0;
+  font-size: 0.8rem;
   color: var(--text-secondary, #a1a1aa);
+  line-height: 1.45;
 }
 
 /* Flat Hairline-Divided Row Tables */
@@ -373,8 +377,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 8px;
+  gap: 16px;
+  padding: 13px 8px;
   border: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 0;
@@ -386,38 +390,55 @@
   background: rgba(255, 255, 255, 0.03);
 }
 
+.vf-user-dash .vf-ud-item-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .vf-user-dash .vf-ud-item-title {
-  font-size: 0.85rem;
-  font-weight: 580;
+  font-size: 0.86rem;
+  font-weight: 590;
+  font-family: var(--font-mono, monospace);
   color: var(--text-primary, #f4f4f5);
 }
 
 .vf-user-dash .vf-ud-item-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--text-tertiary, #8a8a96);
 }
 
 .vf-user-dash .vf-ud-empty {
-  padding: 20px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 15px 10px;
   border: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 0;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.015);
   font-size: 0.82rem;
   color: var(--text-secondary, #a1a1aa);
   text-align: left;
+  line-height: 1.45;
 }
 
-/* Compact Inline Repo Form */
+/* Slim Single-Row Repo Form */
 .vf-user-dash .vf-ud-repo-form {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(90px, 0.65fr) auto;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 220px) auto;
+  gap: 10px;
   align-items: center;
 }
 
@@ -428,7 +449,7 @@
 .vf-user-dash .vf-ud-input,
 .vf-user-dash .vf-ud-select {
   height: 36px;
-  padding: 0 10px;
+  padding: 0 11px;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: #0d0d10;
@@ -457,6 +478,7 @@
   color: var(--text-primary, #f4f4f5);
   font-size: 0.8rem;
   font-weight: 580;
+  white-space: nowrap;
 }
 
 .vf-user-dash .vf-ud-btn:hover:not(:disabled) {
@@ -496,28 +518,137 @@
   font-size: 0.74rem;
 }
 
-/* Workspace Preferences — Clean Flat Hairline Section */
-.vf-user-dash .vf-ud-stack > .vf-ud-panel:nth-child(2) {
-  padding-top: 22px;
+/* 5. Workspace Preferences — 2-Column Label-on-Left / Control-on-Right Rows (matching /settings) */
+.vf-user-dash .vf-ud-prefs-form {
+  display: grid;
+  gap: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.vf-user-dash .vf-ud-prefs-form {
+.vf-user-dash .vf-ud-pref-row {
   display: grid;
-  gap: 12px;
-}
-
-.vf-user-dash .vf-ud-toggle-row {
-  padding: 10px 4px;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 16px 4px;
   border: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 0;
   background: transparent;
-  font-size: 0.82rem;
+  transition: background-color 140ms ease;
 }
 
-.vf-user-dash .vf-ud-toggle-row:hover {
+.vf-user-dash .vf-ud-pref-row:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.vf-user-dash .vf-ud-pref-label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vf-user-dash .vf-ud-pref-title {
+  font-size: 0.85rem;
+  font-weight: 580;
+  color: var(--text-primary, #f4f4f5);
+  line-height: 1.35;
+}
+
+.vf-user-dash .vf-ud-pref-desc {
+  font-size: 0.76rem;
+  color: var(--text-tertiary, #8a8a96);
+  line-height: 1.45;
+}
+
+.vf-user-dash .vf-ud-pref-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vf-user-dash .vf-ud-pref-control .vf-ud-input,
+.vf-user-dash .vf-ud-pref-control .vf-ud-select {
+  width: 100%;
+  max-width: 420px;
+}
+
+.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  justify-content: initial;
+  padding: 16px 4px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row:hover {
   background: rgba(255, 255, 255, 0.03);
+}
+
+.vf-user-dash .vf-ud-toggle-state {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.73rem;
+  color: var(--text-secondary, #a1a1aa);
+  min-width: 58px;
+  text-align: right;
+}
+
+.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #e4e4e7;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]:checked {
+  background: #10b981;
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]:checked::after {
+  transform: translateX(16px);
+  background: #03150e;
+}
+
+.vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+
+.vf-user-dash .vf-ud-prefs-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 18px;
 }
 
 /* 1-Click GitHub Repo Picker inside /dashboard Repositories section */
@@ -784,6 +915,9 @@
 .vf-ud-picker-badge[hidden],
 .vf-ud-btn[hidden],
 .vf-ud-btn-github[hidden],
+.vf-user-dash .vf-ud-sections[hidden],
+.vf-user-dash .vf-ud-pref-row[hidden],
+.vf-user-dash .vf-ud-prefs-actions[hidden],
 .vf-user-dash .vf-ud-quickstart-list[hidden],
 .vf-user-dash .vf-ud-launcher-bar[hidden],
 .vf-user-dash .vf-ud-launcher-row[hidden],
@@ -827,14 +961,39 @@
   .vf-user-dash .vf-ud-quickstart-step:last-child {
     border-bottom: 0;
   }
+}
 
-  .vf-user-dash .vf-ud-grid {
+@media (max-width: 720px) {
+  .vf-user-dash .vf-ud-pref-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .vf-user-dash .vf-ud-pref-control {
+    justify-content: flex-start;
+  }
+
+  .vf-user-dash .vf-ud-pref-control .vf-ud-input,
+  .vf-user-dash .vf-ud-pref-control .vf-ud-select {
+    max-width: none;
+  }
+
+  .vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row .vf-ud-pref-control {
+    justify-content: flex-end;
   }
 }
 
 @media (max-width: 600px) {
+  .vf-user-dash.vf-ud-root {
+    padding: 0 0 24px;
+  }
+
   .vf-user-dash .vf-ud-launcher-form {
     flex-direction: column;
     align-items: stretch;
@@ -842,6 +1001,16 @@
 
   .vf-user-dash .vf-ud-repo-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vf-user-dash .vf-ud-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .vf-user-dash .vf-ud-item-actions {
+    justify-content: flex-end;
   }
 
   .vf-ud-picker-owner-form,
@@ -862,6 +1031,9 @@
 @media (prefers-reduced-motion: reduce) {
   .vf-ud-picker-app-link,
   .vf-user-dash .vf-ud-item,
+  .vf-user-dash .vf-ud-pref-row,
+  .vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"],
+  .vf-user-dash .vf-ud-pref-row.vf-ud-toggle-row input[type="checkbox"]::after,
   .vf-ud-picker-row {
     transition: none;
   }

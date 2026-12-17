@@ -884,49 +884,13 @@ export function mountUserDashboardPage(
       launcherPanel.append(fb)
     }
 
-    // 4. Main 2-column grid: Left = My Review History, Right = My Repositories + Preferences
-    const grid = el('div', undefined, 'vf-ud-grid')
+    // 3-5. Full-width single-column sections stack: Repositories -> Review History -> Preferences
+    const sections = el('div', undefined, 'vf-ud-sections')
+    sections.dataset.layout = 'single-column'
 
-    // 4a. My Review History Panel
-    const reviewsPanel = el('section', undefined, 'vf-ud-panel')
-    reviewsPanel.dataset.focusSection = 'reviews'
-    reviewsPanel.setAttribute('aria-label', 'My review history')
-    const reviewsHead = el('div', undefined, 'vf-ud-panel-head')
-    const reviewsHeadText = el('div')
-    reviewsHeadText.append(
-      el('h2', 'My Review History'),
-      el('p', 'Reviews run while signed in are stored privately inside your tenant.'),
-    )
-    reviewsHead.append(reviewsHeadText)
-    reviewsPanel.append(reviewsHead)
-
-    if (reviewFeedback) {
-      const fb = el('div', reviewFeedback.message, `vf-ud-feedback is-${reviewFeedback.tone}`)
-      fb.setAttribute('role', reviewFeedback.tone === 'error' ? 'alert' : 'status')
-      reviewsPanel.append(fb)
-    }
-
-    if (safeReviews.length === 0) {
-      reviewsPanel.append(
-        el(
-          'div',
-          'No personal reviews yet. Launch a public PR review above and it will appear here automatically.',
-          'vf-ud-empty',
-        ),
-      )
-    } else {
-      const reviewList = el('div', undefined, 'vf-ud-list')
-      for (const review of safeReviews) {
-        reviewList.append(buildReviewRow(review, rSignal))
-      }
-      reviewsPanel.append(reviewList)
-    }
-
-    // 4b. Right column stack: Repositories + Preferences
-    const rightStack = el('div', undefined, 'vf-ud-stack')
-
-    // My Repositories Panel
+    // 3. My Repositories Panel
     const reposPanel = el('section', undefined, 'vf-ud-panel')
+    reposPanel.dataset.section = 'repos'
     reposPanel.dataset.focusSection = 'repos'
     reposPanel.setAttribute('aria-label', 'My repositories')
     const reposHead = el('div', undefined, 'vf-ud-panel-head')
@@ -1094,8 +1058,45 @@ export function mountUserDashboardPage(
       reposPanel.append(repoList)
     }
 
-    // Workspace Preferences Panel
+    // 4. My Review History Panel
+    const reviewsPanel = el('section', undefined, 'vf-ud-panel')
+    reviewsPanel.dataset.section = 'reviews'
+    reviewsPanel.dataset.focusSection = 'reviews'
+    reviewsPanel.setAttribute('aria-label', 'My review history')
+    const reviewsHead = el('div', undefined, 'vf-ud-panel-head')
+    const reviewsHeadText = el('div')
+    reviewsHeadText.append(
+      el('h2', 'My Review History'),
+      el('p', 'Reviews run while signed in are stored privately inside your tenant.'),
+    )
+    reviewsHead.append(reviewsHeadText)
+    reviewsPanel.append(reviewsHead)
+
+    if (reviewFeedback) {
+      const fb = el('div', reviewFeedback.message, `vf-ud-feedback is-${reviewFeedback.tone}`)
+      fb.setAttribute('role', reviewFeedback.tone === 'error' ? 'alert' : 'status')
+      reviewsPanel.append(fb)
+    }
+
+    if (safeReviews.length === 0) {
+      reviewsPanel.append(
+        el(
+          'div',
+          'No personal reviews yet. Launch a public PR review above and it will appear here automatically.',
+          'vf-ud-empty',
+        ),
+      )
+    } else {
+      const reviewList = el('div', undefined, 'vf-ud-list')
+      for (const review of safeReviews) {
+        reviewList.append(buildReviewRow(review, rSignal))
+      }
+      reviewsPanel.append(reviewList)
+    }
+
+    // 5. Workspace Preferences Panel (2-column label-on-left / control-on-right matching /settings)
     const prefsPanel = el('section', undefined, 'vf-ud-panel')
+    prefsPanel.dataset.section = 'prefs'
     prefsPanel.dataset.focusSection = 'prefs'
     prefsPanel.setAttribute('aria-label', 'Workspace preferences')
     const prefsHead = el('div', undefined, 'vf-ud-panel-head')
@@ -1117,20 +1118,33 @@ export function mountUserDashboardPage(
 
     const prefsForm = el('form', undefined, 'vf-ud-prefs-form') as HTMLFormElement
 
-    const nameField = el('div', undefined, 'vf-auth-field')
-    const nameLabel = el('label', 'Display name', 'vf-auth-label') as HTMLLabelElement
+    const nameRow = el('div', undefined, 'vf-ud-pref-row')
+    const nameLabelWrap = el('div', undefined, 'vf-ud-pref-label')
+    const nameLabel = el('label', 'Display name', 'vf-ud-pref-title') as HTMLLabelElement
     nameLabel.htmlFor = 'vf-ud-display-name'
+    nameLabelWrap.append(
+      nameLabel,
+      el('span', 'Shown on your personal dashboard header and activity.', 'vf-ud-pref-desc'),
+    )
+    const nameControl = el('div', undefined, 'vf-ud-pref-control')
     const nameInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
     nameInput.id = 'vf-ud-display-name'
     nameInput.dataset.focusKey = 'prefs-display-name'
     nameInput.name = 'display_name'
     nameInput.type = 'text'
     nameInput.value = effectiveDisplayName
-    nameField.append(nameLabel, nameInput)
+    nameControl.append(nameInput)
+    nameRow.append(nameLabelWrap, nameControl)
 
-    const planField = el('div', undefined, 'vf-auth-field')
-    const planLabel = el('label', 'Plan tier', 'vf-auth-label') as HTMLLabelElement
+    const planRow = el('div', undefined, 'vf-ud-pref-row')
+    const planLabelWrap = el('div', undefined, 'vf-ud-pref-label')
+    const planLabel = el('label', 'Plan tier', 'vf-ud-pref-title') as HTMLLabelElement
     planLabel.htmlFor = 'vf-ud-plan'
+    planLabelWrap.append(
+      planLabel,
+      el('span', 'Controls personal workspace quotas and collaboration limits.', 'vf-ud-pref-desc'),
+    )
+    const planControl = el('div', undefined, 'vf-ud-pref-control')
     const planSelect = el('select', undefined, 'vf-ud-select') as HTMLSelectElement
     planSelect.id = 'vf-ud-plan'
     planSelect.dataset.focusKey = 'prefs-plan'
@@ -1146,11 +1160,18 @@ export function mountUserDashboardPage(
       planSelect.append(opt)
     }
     planSelect.value = effectivePlan
-    planField.append(planLabel, planSelect)
+    planControl.append(planSelect)
+    planRow.append(planLabelWrap, planControl)
 
-    const sevField = el('div', undefined, 'vf-auth-field')
-    const sevLabel = el('label', 'Severity threshold', 'vf-auth-label') as HTMLLabelElement
+    const sevRow = el('div', undefined, 'vf-ud-pref-row')
+    const sevLabelWrap = el('div', undefined, 'vf-ud-pref-label')
+    const sevLabel = el('label', 'Severity threshold', 'vf-ud-pref-title') as HTMLLabelElement
     sevLabel.htmlFor = 'vf-ud-severity'
+    sevLabelWrap.append(
+      sevLabel,
+      el('span', 'Minimum finding severity highlighted in review summaries.', 'vf-ud-pref-desc'),
+    )
+    const sevControl = el('div', undefined, 'vf-ud-pref-control')
     const sevSelect = el('select', undefined, 'vf-ud-select') as HTMLSelectElement
     sevSelect.id = 'vf-ud-severity'
     sevSelect.dataset.focusKey = 'prefs-severity'
@@ -1167,27 +1188,48 @@ export function mountUserDashboardPage(
       sevSelect.append(opt)
     }
     sevSelect.value = effectiveSeverity
-    sevField.append(sevLabel, sevSelect)
+    sevControl.append(sevSelect)
+    sevRow.append(sevLabelWrap, sevControl)
 
-    const autoRow = el('label', undefined, 'vf-ud-toggle-row') as HTMLLabelElement
+    const autoRow = el('label', undefined, 'vf-ud-pref-row vf-ud-toggle-row') as HTMLLabelElement
+    const autoLabelWrap = el('span', undefined, 'vf-ud-pref-label')
+    autoLabelWrap.append(
+      el('span', 'Auto-review incoming pull requests', 'vf-ud-pref-title'),
+      el('span', 'Trigger verified reviews automatically when pull requests open.', 'vf-ud-pref-desc'),
+    )
+    const autoControl = el('span', undefined, 'vf-ud-pref-control')
+    const autoState = el('span', effectiveAutoReview ? 'Enabled' : 'Disabled', 'vf-ud-toggle-state')
     const autoCheck = el('input') as HTMLInputElement
+    autoCheck.id = 'vf-ud-auto-review'
     autoCheck.type = 'checkbox'
     autoCheck.name = 'auto_review_prs'
     autoCheck.dataset.focusKey = 'prefs-auto-review'
     autoCheck.checked = effectiveAutoReview
-    autoRow.append(el('span', 'Auto-review incoming pull requests'), autoCheck)
+    autoControl.append(autoState, autoCheck)
+    autoRow.append(autoLabelWrap, autoControl)
 
-    const digestRow = el('label', undefined, 'vf-ud-toggle-row') as HTMLLabelElement
+    const digestRow = el('label', undefined, 'vf-ud-pref-row vf-ud-toggle-row') as HTMLLabelElement
+    const digestLabelWrap = el('span', undefined, 'vf-ud-pref-label')
+    digestLabelWrap.append(
+      el('span', 'Weekly findings email digest', 'vf-ud-pref-title'),
+      el('span', 'Receive a weekly summary of verified findings across tracked repos.', 'vf-ud-pref-desc'),
+    )
+    const digestControl = el('span', undefined, 'vf-ud-pref-control')
+    const digestState = el('span', effectiveEmailDigest ? 'Enabled' : 'Disabled', 'vf-ud-toggle-state')
     const digestCheck = el('input') as HTMLInputElement
+    digestCheck.id = 'vf-ud-email-digest'
     digestCheck.type = 'checkbox'
     digestCheck.name = 'email_digest'
     digestCheck.dataset.focusKey = 'prefs-email-digest'
     digestCheck.checked = effectiveEmailDigest
-    digestRow.append(el('span', 'Weekly findings email digest'), digestCheck)
+    digestControl.append(digestState, digestCheck)
+    digestRow.append(digestLabelWrap, digestControl)
 
     const syncPrefsDraft = (): void => {
       prefsDirty = true
       prefsDraftRevision += 1
+      autoState.textContent = autoCheck.checked ? 'Enabled' : 'Disabled'
+      digestState.textContent = digestCheck.checked ? 'Enabled' : 'Disabled'
       prefsDraft = {
         displayName: nameInput.value,
         plan: normalizePlan(planSelect.value),
@@ -1211,7 +1253,10 @@ export function mountUserDashboardPage(
     savePrefsBtn.dataset.focusKey = 'prefs-save-btn'
     savePrefsBtn.disabled = busyPrefs
 
-    prefsForm.append(nameField, planField, sevField, autoRow, digestRow, savePrefsBtn)
+    const prefsActions = el('div', undefined, 'vf-ud-prefs-actions')
+    prefsActions.append(savePrefsBtn)
+
+    prefsForm.append(nameRow, planRow, sevRow, autoRow, digestRow, prefsActions)
     prefsForm.addEventListener(
       'submit',
       (event) => {
@@ -1276,15 +1321,14 @@ export function mountUserDashboardPage(
       prefsPanel.append(fb)
     }
 
-    rightStack.append(reposPanel, prefsPanel)
-    grid.append(reviewsPanel, rightStack)
+    sections.append(reposPanel, reviewsPanel, prefsPanel)
 
     // Optional Collapsible / Dismissible 3-Step Onboarding Strip (shown when 0 reviews OR 0 repositories)
     const hasRepos = safeRepos.length > 0
     const hasReviews = safeReviews.length > 0
     const showQuickStart = (!hasRepos || !hasReviews) && !quickStartDismissed
 
-    const children: HTMLElement[] = [header, kpis]
+    const children: HTMLElement[] = [header, kpis, launcherPanel]
     if (showQuickStart) {
       const quickStart = el(
         'section',
@@ -1481,7 +1525,7 @@ export function mountUserDashboardPage(
       children.push(quickStart)
     }
 
-    children.push(launcherPanel, grid)
+    children.push(sections)
     root.append(...children)
     container.replaceChildren(root)
     restoreActiveFocus(root, focusSnapshot)
