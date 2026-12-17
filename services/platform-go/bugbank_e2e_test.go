@@ -1072,13 +1072,19 @@ func TestBugBankE2E_EmbeddedSeedActivatedWithEmptyOrMissingDir(t *testing.T) {
 	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", missingDir)
 	t.Setenv("VERIFORGE_AI_ANALYZE_URL", aiServer.URL)
 
+	seeds, err := bugbank.SeedEntries()
+	if err != nil {
+		t.Fatalf("bugbank.SeedEntries() failed: %v", err)
+	}
+	seedCount := len(seeds)
+
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	w := newReviewWorkerFromEnv(o)
 	if w.bugBank == nil {
 		t.Fatal("expected non-nil bugBank retriever from embedded seed when VERIFORGE_BUGBANK_ENABLED=true")
 	}
-	if got := w.bugBank.EntryCount(); got != 2 {
-		t.Fatalf("bugBank.EntryCount() = %d, want 2 (embedded Markdown seed)", got)
+	if got := w.bugBank.EntryCount(); got != seedCount {
+		t.Fatalf("bugBank.EntryCount() = %d, want %d (embedded seed)", got, seedCount)
 	}
 
 	// Case 1: Realistic Markdown docs excerpt (PR #58 docs/configuration.md webhook + TLS proxy lines)
@@ -1194,7 +1200,13 @@ internal networks.`
 }
 
 func TestBugBankRetrieverEnvDedupeOverrideForbiddenDirAndSeedErrorFallback(t *testing.T) {
-	// 1. On-disk production entry with same ID as embedded seed wins (deduped to 2 entries).
+	seeds, err := bugbank.SeedEntries()
+	if err != nil {
+		t.Fatalf("bugbank.SeedEntries() failed: %v", err)
+	}
+	seedCount := len(seeds)
+
+	// 1. On-disk production entry with same ID as embedded seed wins (deduped to seed count).
 	prodDir := filepath.Join(t.TempDir(), "production")
 	override := bugbank.Entry{
 		Version:      bugbank.EntryVersion,
@@ -1222,8 +1234,8 @@ func TestBugBankRetrieverEnvDedupeOverrideForbiddenDirAndSeedErrorFallback(t *te
 	if r == nil {
 		t.Fatal("expected non-nil retriever")
 	}
-	if r.EntryCount() != 2 {
-		t.Fatalf("EntryCount() = %d, want 2 (1 override + 1 remaining seed)", r.EntryCount())
+	if r.EntryCount() != seedCount {
+		t.Fatalf("EntryCount() = %d, want %d (1 override + %d remaining seeds)", r.EntryCount(), seedCount, seedCount-1)
 	}
 	res := r.Retrieve([]bugbank.QueryItem{{
 		Path:    "docs/configuration.md",
@@ -1291,10 +1303,16 @@ func TestBugBankRetrieverSeedSurvivesHotReloadRefresh(t *testing.T) {
 	t.Setenv("VERIFORGE_BUGBANK_ENABLED", "true")
 	t.Setenv("VERIFORGE_BUGBANK_PRODUCTION_DIR", prodDir)
 
+	seeds, err := bugbank.SeedEntries()
+	if err != nil {
+		t.Fatalf("bugbank.SeedEntries() failed: %v", err)
+	}
+	seedCount := len(seeds)
+
 	o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
 	w := newReviewWorkerFromEnv(o)
-	if w.bugBank == nil || w.bugBank.EntryCount() != 2 {
-		t.Fatalf("initial retriever = %v, want non-nil with 2 embedded seed entries", w.bugBank)
+	if w.bugBank == nil || w.bugBank.EntryCount() != seedCount {
+		t.Fatalf("initial retriever = %v, want non-nil with %d embedded seed entries", w.bugBank, seedCount)
 	}
 
 	mdJob := ReviewJob{
@@ -1320,7 +1338,7 @@ internal networks.`,
 	// 1. Before any disk promotion, embedded Markdown seed entries match without reloading.
 	_, metaBefore := w.attachBugBankHints(mdJob)
 	if metaBefore == nil || !metaBefore.Assisted || len(metaBefore.Entries) != 2 {
-		t.Fatalf("before-reload Markdown meta = %+v, want Assisted with 2 seed entries", metaBefore)
+		t.Fatalf("before-reload Markdown meta = %+v, want Assisted with 2 Markdown seed entries", metaBefore)
 	}
 	if w.bugBankReloadCount != 0 {
 		t.Fatalf("bugBankReloadCount before promotion = %d, want 0", w.bugBankReloadCount)
@@ -1339,14 +1357,14 @@ internal networks.`,
 	if w.bugBankReloadCount != 1 {
 		t.Fatalf("bugBankReloadCount after Go promotion = %d, want 1", w.bugBankReloadCount)
 	}
-	if got := w.bugBank.EntryCount(); got != 3 {
-		t.Fatalf("post-reload EntryCount() = %d, want 3 (1 promoted Go + 2 embedded Markdown seeds)", got)
+	if got := w.bugBank.EntryCount(); got != seedCount+1 {
+		t.Fatalf("post-reload EntryCount() = %d, want %d (1 promoted Go + %d embedded seeds)", got, seedCount+1, seedCount)
 	}
 
 	// 3. After hot-reload, matching Markdown job still retrieves both embedded seed hints without another reload.
 	jobMD, metaAfter := w.attachBugBankHints(mdJob)
 	if metaAfter == nil || !metaAfter.Assisted || len(metaAfter.Entries) != 2 {
-		t.Fatalf("post-reload Markdown meta = %+v, want Assisted with 2 seed entries", metaAfter)
+		t.Fatalf("post-reload Markdown meta = %+v, want Assisted with 2 Markdown seed entries", metaAfter)
 	}
 	if len(jobMD.BugBankHints) != 2 {
 		t.Fatalf("post-reload Markdown hints = %d, want 2", len(jobMD.BugBankHints))
@@ -1395,8 +1413,8 @@ internal networks.`,
 	if w.bugBankReloadCount != 2 {
 		t.Fatalf("bugBankReloadCount after override promotion = %d, want 2", w.bugBankReloadCount)
 	}
-	if got := w.bugBank.EntryCount(); got != 3 {
-		t.Fatalf("post-override EntryCount() = %d, want 3 (1 Go + 1 Markdown override + 1 remaining Markdown seed)", got)
+	if got := w.bugBank.EntryCount(); got != seedCount+1 {
+		t.Fatalf("post-override EntryCount() = %d, want %d (1 Go + 1 Markdown override + %d remaining embedded seeds)", got, seedCount+1, seedCount-1)
 	}
 	if metaOverride == nil || !metaOverride.Assisted || len(metaOverride.Entries) == 0 ||
 		metaOverride.Entries[0].ID != override.ID || metaOverride.Entries[0].Class != override.Class {

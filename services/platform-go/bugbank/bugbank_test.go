@@ -1226,8 +1226,9 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedEntries() failed: %v", err)
 	}
-	if len(seeds) != 2 {
-		t.Fatalf("len(SeedEntries()) = %d, want 2", len(seeds))
+	const wantTotalSeeds = 26
+	if len(seeds) != wantTotalSeeds {
+		t.Fatalf("len(SeedEntries()) = %d, want %d", len(seeds), wantTotalSeeds)
 	}
 
 	wantCommentIDs := map[string]string{
@@ -1238,6 +1239,14 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		"pb-md-webhook-tenant-identity":    "docs/configuration.md:32",
 		"pb-md-tls-proxy-external-network": "docs/configuration.md:36",
 	}
+	wantLangCounts := map[string]int{
+		"Markdown":   2,
+		"TypeScript": 19,
+		"Python":     2,
+		"Go":         2,
+		"Rust":       1,
+	}
+	gotLangCounts := make(map[string]int, len(wantLangCounts))
 	seenIDs := make(map[string]bool, len(seeds))
 
 	for _, entry := range seeds {
@@ -1245,6 +1254,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 			t.Fatalf("duplicate seed ID %q", entry.ID)
 		}
 		seenIDs[entry.ID] = true
+		gotLangCounts[entry.Language]++
 
 		if entry.Version != EntryVersion {
 			t.Errorf("%s: Version = %d, want %d", entry.ID, entry.Version, EntryVersion)
@@ -1252,58 +1262,99 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		if entry.Bank != BankProduction {
 			t.Errorf("%s: Bank = %q, want %q", entry.ID, entry.Bank, BankProduction)
 		}
-		if entry.Language != "Markdown" {
-			t.Errorf("%s: Language = %q, want Markdown", entry.ID, entry.Language)
-		}
 		if err := entry.Validate(); err != nil {
 			t.Errorf("%s: Validate() failed: %v", entry.ID, err)
 		}
 
-		// Verify offline provenance carries PR #58 + comparator comment IDs.
+		// Verify offline provenance on every embedded seed entry.
 		if entry.Provenance == nil {
 			t.Fatalf("%s: Provenance is nil", entry.ID)
 		}
-		if entry.Provenance.Repository != "sieralabs/veriforge" {
-			t.Errorf("%s: Provenance.Repository = %q, want sieralabs/veriforge", entry.ID, entry.Provenance.Repository)
+		if entry.Provenance.Source == "" {
+			t.Errorf("%s: Provenance.Source is empty", entry.ID)
 		}
-		if entry.Provenance.CommitSHA != "5fc5722344e3d8c58014dacfcc9c71b9d1aef7ee" {
-			t.Errorf("%s: Provenance.CommitSHA = %q", entry.ID, entry.Provenance.CommitSHA)
+		if entry.Provenance.Repository == "" {
+			t.Errorf("%s: Provenance.Repository is empty", entry.ID)
 		}
-		if entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber != 58 {
-			t.Errorf("%s: Provenance.PRNumber = %v, want 58", entry.ID, entry.Provenance.PRNumber)
+		if entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber < 1 {
+			t.Errorf("%s: Provenance.PRNumber = %v, want >= 1", entry.ID, entry.Provenance.PRNumber)
 		}
 		if entry.Provenance.HeldOut {
 			t.Errorf("%s: Provenance.HeldOut = true, want false", entry.ID)
 		}
-		wantComment, ok := wantCommentIDs[entry.ID]
-		if !ok {
-			t.Fatalf("unexpected seed ID %q", entry.ID)
+		if entry.Provenance.Note == "" {
+			t.Errorf("%s: Provenance.Note is empty", entry.ID)
 		}
-		if !strings.Contains(entry.Provenance.Note, wantComment) {
-			t.Errorf("%s: Provenance.Note %q missing comment ID %s", entry.ID, entry.Provenance.Note, wantComment)
-		}
-		if !strings.Contains(entry.Provenance.Note, wantLines[entry.ID]) {
-			t.Errorf("%s: Provenance.Note %q missing %s", entry.ID, entry.Provenance.Note, wantLines[entry.ID])
+
+		wantComment, isMarkdownSeed := wantCommentIDs[entry.ID]
+		if isMarkdownSeed {
+			if entry.Language != "Markdown" {
+				t.Errorf("%s: Language = %q, want Markdown", entry.ID, entry.Language)
+			}
+			if entry.Provenance.Repository != "sieralabs/veriforge" {
+				t.Errorf("%s: Provenance.Repository = %q, want sieralabs/veriforge", entry.ID, entry.Provenance.Repository)
+			}
+			if entry.Provenance.CommitSHA != "5fc5722344e3d8c58014dacfcc9c71b9d1aef7ee" {
+				t.Errorf("%s: Provenance.CommitSHA = %q", entry.ID, entry.Provenance.CommitSHA)
+			}
+			if entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber != 58 {
+				t.Errorf("%s: Provenance.PRNumber = %v, want 58", entry.ID, entry.Provenance.PRNumber)
+			}
+			if !strings.Contains(entry.Provenance.Note, wantComment) {
+				t.Errorf("%s: Provenance.Note %q missing comment ID %s", entry.ID, entry.Provenance.Note, wantComment)
+			}
+			if !strings.Contains(entry.Provenance.Note, wantLines[entry.ID]) {
+				t.Errorf("%s: Provenance.Note %q missing %s", entry.ID, entry.Provenance.Note, wantLines[entry.ID])
+			}
+		} else {
+			if entry.Provenance.Source != "public-github-pr-review-comment" {
+				t.Errorf("%s: Provenance.Source = %q, want public-github-pr-review-comment", entry.ID, entry.Provenance.Source)
+			}
+			if entry.Provenance.AdjudicatedBy == "" {
+				t.Errorf("%s: Provenance.AdjudicatedBy is empty", entry.ID)
+			}
+			if entry.Provenance.AdjudicatedAt == nil {
+				t.Errorf("%s: Provenance.AdjudicatedAt is nil", entry.ID)
+			}
+			hasPublicTag := false
+			hasLangTag := false
+			wantLangTag := strings.ToLower(entry.Language)
+			for _, tag := range entry.Provenance.Tags {
+				if tag == "public-pr-review" {
+					hasPublicTag = true
+				}
+				if tag == wantLangTag {
+					hasLangTag = true
+				}
+			}
+			if !hasPublicTag || !hasLangTag {
+				t.Errorf("%s: Provenance.Tags = %v, want tags public-pr-review and %q", entry.ID, entry.Provenance.Tags, wantLangTag)
+			}
 		}
 
 		// Prompt hint and embedding text MUST NOT contain provenance, comment ID, PR marker, or entry ID.
 		hint := entry.ToPromptHint()
 		formatted := hint.FormatCompressed()
 		tokens := EstimateTokens(formatted)
-		t.Logf("seed %s: estimated_tokens=%d\n%s", entry.ID, tokens, formatted)
+		t.Logf("seed %s (%s): estimated_tokens=%d\n%s", entry.ID, entry.Language, tokens, formatted)
 		if tokens > MaxEntryPromptTokens {
 			t.Errorf("%s: estimated tokens = %d > max %d", entry.ID, tokens, MaxEntryPromptTokens)
 		}
-		for _, secret := range []string{
+		secrets := []string{
 			entry.ID,
 			entry.Provenance.Source,
 			entry.Provenance.Repository,
 			entry.Provenance.CommitSHA,
-			wantComment,
-			"docs/configuration.md",
-			"PR #58",
+			entry.Provenance.AdjudicatedBy,
 			"pr_number",
-		} {
+		}
+		if isMarkdownSeed {
+			secrets = append(secrets, wantComment, "docs/configuration.md", "PR #58")
+		}
+		for _, secret := range secrets {
+			if secret == "" {
+				continue
+			}
 			if strings.Contains(formatted, secret) {
 				t.Errorf("%s: provenance marker %q leaked into FormatCompressed():\n%s", entry.ID, secret, formatted)
 			}
@@ -1312,8 +1363,18 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 			}
 		}
 	}
-	if len(seenIDs) != len(wantCommentIDs) {
-		t.Fatalf("seen seed IDs = %v, want %v", seenIDs, wantCommentIDs)
+	for id := range wantCommentIDs {
+		if !seenIDs[id] {
+			t.Fatalf("missing expected Markdown seed ID %q in seen seed IDs", id)
+		}
+	}
+	if len(gotLangCounts) != len(wantLangCounts) {
+		t.Fatalf("seed language counts = %v, want %v", gotLangCounts, wantLangCounts)
+	}
+	for lang, wantCount := range wantLangCounts {
+		if gotLangCounts[lang] != wantCount {
+			t.Errorf("seed language %q count = %d, want %d", lang, gotLangCounts[lang], wantCount)
+		}
 	}
 }
 
@@ -1376,8 +1437,8 @@ func TestEmbeddedSeedMarkdownRetrievalMatchesAndRejectsWeakDiffs(t *testing.T) {
 	}
 	emb := NewHashedNGramEmbedder()
 	retriever := NewRetriever(emb, seeds, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
-	if retriever.EntryCount() != 2 {
-		t.Fatalf("EntryCount() = %d, want 2", retriever.EntryCount())
+	if retriever.EntryCount() != len(seeds) {
+		t.Fatalf("EntryCount() = %d, want %d", retriever.EntryCount(), len(seeds))
 	}
 
 	// 1. Realistic Markdown diff about webhook secret/allowlist/tenant docs missing identity requirement.
@@ -1447,13 +1508,16 @@ func TestEmbeddedSeedMarkdownRetrievalMatchesAndRejectsWeakDiffs(t *testing.T) {
 	if len(resChangelog.Entries) != 0 {
 		t.Fatalf("unrelated changelog Markdown diff unexpectedly injected entries: %+v", resChangelog.Entries)
 	}
-	// Log raw cosine similarities against both seeds for reporting honesty.
+	// Log raw cosine similarities against Markdown seeds for reporting honesty.
 	changelogChunks := SplitContentChunksWithKind(changelogDiff, ContentKindDiff)
 	if len(changelogChunks) == 0 {
 		t.Fatalf("SplitContentChunksWithKind returned 0 chunks for changelog diff")
 	}
 	changelogVec := emb.Embed(changelogChunks[0])
 	for _, s := range seeds {
+		if s.Language != "Markdown" {
+			continue
+		}
 		sim := CosineSimilarity(changelogVec, emb.Embed(s.EmbeddingText()))
 		t.Logf("weak changelog diff vs %s: similarity=%.4f", s.ID, sim)
 		if sim >= DefaultMinSimilarity {
@@ -1543,13 +1607,13 @@ func TestMergeEntriesOnDiskWinsOnIDCollision(t *testing.T) {
 	}
 
 	merged := MergeEntries([]Entry{override}, seeds)
-	if len(merged) != 2 {
-		t.Fatalf("len(merged) = %d, want 2 (deduplicated)", len(merged))
+	if len(merged) != len(seeds) {
+		t.Fatalf("len(merged) = %d, want %d (deduplicated)", len(merged), len(seeds))
 	}
 
 	r := NewRetriever(NewHashedNGramEmbedder(), merged, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
-	if r.EntryCount() != 2 {
-		t.Fatalf("EntryCount() = %d, want 2", r.EntryCount())
+	if r.EntryCount() != len(seeds) {
+		t.Fatalf("EntryCount() = %d, want %d", r.EntryCount(), len(seeds))
 	}
 
 	res := r.Retrieve([]QueryItem{{
