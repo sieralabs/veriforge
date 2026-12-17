@@ -27,6 +27,7 @@ export type AuthProviders = Readonly<{
 export type AuthSessionState = Readonly<{
   authenticated: boolean
   user: AuthUser | null
+  has_password?: boolean
 }>
 
 export type DashboardSummary = Readonly<{
@@ -83,6 +84,42 @@ export type UpdatePreferencesPayload = Readonly<{
   display_name?: string
   plan?: AuthPlan
   preferences?: Partial<UserPreferences>
+}>
+
+export type ChangePasswordPayload = Readonly<{
+  current_password?: string
+  new_password: string
+}>
+
+export type ChangePasswordResult = Readonly<{
+  ok: boolean
+  revoked_sessions: number
+}>
+
+export type PasswordResetRequestResult = Readonly<{
+  ok: boolean
+  message: string
+}>
+
+export type ConfirmPasswordResetPayload = Readonly<{
+  token: string
+  new_password: string
+}>
+
+export type ConfirmPasswordResetResult = Readonly<{
+  ok: boolean
+}>
+
+export type AccountExportResult = Readonly<{
+  filename: string
+  contentType: string
+  text: string
+  bytes: number
+  data: Record<string, unknown>
+}>
+
+export type DeleteAccountResult = Readonly<{
+  deleted: boolean
 }>
 
 export type AuthRequestOptions = Readonly<{
@@ -157,7 +194,14 @@ export function sanitizeNextPath(
     if (parsed.origin !== 'https://veriforge.local') return fallback
     if (!parsed.pathname.startsWith('/') || parsed.pathname.startsWith('//')) return fallback
     const cleanPath = parsed.pathname.replace(/\/+$/, '') || '/'
-    if (cleanPath === '/login' || cleanPath === '/signup') return fallback
+    if (
+      cleanPath === '/login' ||
+      cleanPath === '/signup' ||
+      cleanPath === '/forgot-password' ||
+      cleanPath === '/reset-password'
+    ) {
+      return fallback
+    }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`
   } catch {
     return fallback
@@ -348,11 +392,29 @@ export function parseUserDashboardPayload(raw: unknown, status = 502): UserDashb
 type AuthListener = (user: AuthUser | null) => void
 
 let cachedAuthUser: AuthUser | null = null
+let cachedHasPassword: boolean | undefined = undefined
 let authBootstrapped = false
 const authListeners = new Set<AuthListener>()
 
 export function getCachedAuthUser(): AuthUser | null {
   return cachedAuthUser
+}
+
+export function getCachedHasPassword(): boolean | undefined {
+  return cachedHasPassword
+}
+
+export function setCachedHasPassword(hasPassword: boolean | undefined): void {
+  const nextHasPassword = cachedAuthUser ? hasPassword : undefined
+  if (cachedHasPassword === nextHasPassword) return
+  cachedHasPassword = nextHasPassword
+  for (const listener of authListeners) {
+    try {
+      listener(cachedAuthUser)
+    } catch {
+      // Ignore subscriber errors so auth state stays consistent.
+    }
+  }
 }
 
 export function isAuthBootstrapped(): boolean {
@@ -367,11 +429,26 @@ export function isAuthLoading(): boolean {
   return !authBootstrapped
 }
 
-export function setCachedAuthUser(user: AuthUser | null, bootstrapped = true): void {
+export function setCachedAuthUser(
+  user: AuthUser | null,
+  bootstrapped = true,
+  hasPassword?: boolean,
+): void {
   const prev = cachedAuthUser
+  const prevHasPassword = cachedHasPassword
   const prevBootstrapped = authBootstrapped
+  const nextHasPassword =
+    user === null
+      ? undefined
+      : typeof hasPassword === 'boolean'
+        ? hasPassword
+        : prev?.id !== user.id
+          ? undefined
+          : cachedHasPassword
+
   const changed =
     prevBootstrapped !== bootstrapped ||
+    prevHasPassword !== nextHasPassword ||
     (prev?.id ?? null) !== (user?.id ?? null) ||
     (prev?.email ?? null) !== (user?.email ?? null) ||
     (prev?.display_name ?? null) !== (user?.display_name ?? null) ||
@@ -382,6 +459,7 @@ export function setCachedAuthUser(user: AuthUser | null, bootstrapped = true): v
     (prev?.auth_provider ?? null) !== (user?.auth_provider ?? null)
 
   cachedAuthUser = user
+  cachedHasPassword = nextHasPassword
   authBootstrapped = bootstrapped
   setActiveReviewStorageUser(user?.id)
 
@@ -405,9 +483,42 @@ export function subscribeAuthState(listener: AuthListener): () => void {
 
 export function resetAuthClientState(): void {
   cachedAuthUser = null
+  cachedHasPassword = undefined
   authBootstrapped = false
   setActiveReviewStorageUser(undefined)
   authListeners.clear()
+}
+
+function isAbortError(error: unknown, signal?: AbortSignal): boolean {
+  return Boolean(
+    signal?.aborted ||
+      (error instanceof DOMException && error.name === 'AbortError') ||
+      (typeof error === 'object' &&
+        error !== null &&
+        (error as { name?: unknown }).name === 'AbortError'),
+  )
+}
+
+const DEFAULT_EXPORT_FILENAME = 'veriforge-account-export.json'
+const SAFE_EXPORT_FILENAME_PATTERN = /^[A-Za-z0-9._-]{1,120}\.json$/
+
+function sanitizeExportFilename(contentDisposition: string | null | undefined): string {
+  if (typeof contentDisposition !== 'string' || !contentDisposition.trim()) {
+    return DEFAULT_EXPORT_FILENAME
+  }
+  const quoted = /filename="([^"]+)"/i.exec(contentDisposition)
+  const bare = !quoted ? /filename=([^;\s]+)/i.exec(contentDisposition) : null
+  const candidate = (quoted?.[1] ?? bare?.[1] ?? '').trim()
+  if (
+    !candidate ||
+    candidate.includes('..') ||
+    candidate.includes('/') ||
+    candidate.includes('\\') ||
+    !SAFE_EXPORT_FILENAME_PATTERN.test(candidate)
+  ) {
+    return DEFAULT_EXPORT_FILENAME
+  }
+  return candidate
 }
 
 function resolveFetch(fetchImpl?: typeof fetch): typeof fetch {
@@ -503,7 +614,7 @@ async function requestJson(
       ...(options.signal ? { signal: options.signal } : {}),
     })
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') {
+    if (isAbortError(error, options.signal)) {
       throw error
     }
     throw new AuthApiError('Could not reach Veriforge authentication service.', 0, 'network_error')
@@ -565,8 +676,14 @@ export async function fetchAuthMe(options: AuthRequestOptions = {}): Promise<Aut
     const user = data.authenticated && data.user !== null && data.user !== undefined
       ? parseAuthUser(data.user, status)
       : null
-    setCachedAuthUser(user, true)
-    return { authenticated: Boolean(user), user }
+    const hasPassword =
+      user && typeof data.has_password === 'boolean' ? data.has_password : undefined
+    setCachedAuthUser(user, true, hasPassword)
+    return {
+      authenticated: Boolean(user),
+      user,
+      ...(typeof hasPassword === 'boolean' ? { has_password: hasPassword } : {}),
+    }
   } catch (error) {
     if (error instanceof AuthApiError && error.status === 401) {
       setCachedAuthUser(null, true)
@@ -589,7 +706,7 @@ export async function signupAccount(
     throw new AuthApiError('Invalid signup response.', status, 'invalid_response')
   }
   const user = parseAuthUser(data.user, status)
-  setCachedAuthUser(user, true)
+  setCachedAuthUser(user, true, true)
   return user
 }
 
@@ -606,7 +723,7 @@ export async function loginAccount(
     throw new AuthApiError('Invalid login response.', status, 'invalid_response')
   }
   const user = parseAuthUser(data.user, status)
-  setCachedAuthUser(user, true)
+  setCachedAuthUser(user, true, true)
   return user
 }
 
@@ -718,4 +835,217 @@ export async function updateUserPreferences(
   const preferences = parseUserPreferences(data.preferences, status)
   setCachedAuthUser(user, true)
   return { user, preferences }
+}
+
+const DEFAULT_PASSWORD_RESET_MESSAGE =
+  'If an account matches that email, a reset link has been sent.'
+
+export async function changeAccountPassword(
+  payload: ChangePasswordPayload,
+  options: AuthRequestOptions = {},
+): Promise<ChangePasswordResult> {
+  const body: { current_password?: string; new_password: string } = {
+    new_password: payload.new_password,
+  }
+  if (typeof payload.current_password === 'string' && payload.current_password.length > 0) {
+    body.current_password = payload.current_password
+  }
+  const { status, data } = await requestJson(
+    '/v1/me/account/password',
+    { method: 'POST', body },
+    options,
+  )
+  if (!isRecord(data) || data.ok !== true) {
+    throw new AuthApiError('Invalid password update response.', status, 'invalid_response')
+  }
+  if (cachedAuthUser) {
+    setCachedAuthUser(cachedAuthUser, authBootstrapped, true)
+  }
+  return {
+    ok: true,
+    revoked_sessions: nonNegInt(data.revoked_sessions),
+  }
+}
+
+export async function requestPasswordReset(
+  email: string,
+  options: AuthRequestOptions = {},
+): Promise<PasswordResetRequestResult> {
+  const { status, data } = await requestJson(
+    '/v1/auth/password-reset/request',
+    { method: 'POST', body: { email: email.trim().toLowerCase() } },
+    options,
+  )
+  if (!isRecord(data) || data.ok !== true) {
+    throw new AuthApiError(
+      'Invalid password reset request response.',
+      status,
+      'invalid_response',
+    )
+  }
+  const message =
+    typeof data.message === 'string' && data.message.trim()
+      ? data.message.trim()
+      : DEFAULT_PASSWORD_RESET_MESSAGE
+  return { ok: true, message }
+}
+
+export async function confirmPasswordReset(
+  payload: ConfirmPasswordResetPayload,
+  options: AuthRequestOptions = {},
+): Promise<ConfirmPasswordResetResult> {
+  const { status, data } = await requestJson(
+    '/v1/auth/password-reset/confirm',
+    {
+      method: 'POST',
+      body: {
+        token: payload.token.trim(),
+        new_password: payload.new_password,
+      },
+    },
+    options,
+  )
+  if (!isRecord(data) || data.ok !== true) {
+    throw new AuthApiError(
+      'Invalid password reset confirmation response.',
+      status,
+      'invalid_response',
+    )
+  }
+  setCachedAuthUser(null, true)
+  return { ok: true }
+}
+
+export async function exportAccountData(
+  options: AuthRequestOptions = {},
+): Promise<AccountExportResult> {
+  const fetchFn = resolveFetch(options.fetchImpl)
+  let response: Response
+  try {
+    response = await fetchFn('/v1/me/account/export', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      ...(options.signal ? { signal: options.signal } : {}),
+    })
+  } catch (error) {
+    if (isAbortError(error, options.signal)) {
+      throw error
+    }
+    throw new AuthApiError(
+      'Could not reach Veriforge account export service.',
+      0,
+      'network_error',
+    )
+  }
+
+  if (!response.ok) {
+    const parsed = await parseErrorBody(response)
+    throw new AuthApiError(parsed.message, response.status, parsed.code)
+  }
+
+  let text: string
+  try {
+    text = await response.text()
+  } catch (error) {
+    if (isAbortError(error, options.signal)) {
+      throw error
+    }
+    throw new AuthApiError(
+      'Failed to read account export payload.',
+      response.status,
+      'invalid_response',
+    )
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new AuthApiError(
+      'Received an invalid JSON account export from Veriforge.',
+      response.status,
+      'invalid_json',
+    )
+  }
+  if (!isRecord(parsed)) {
+    throw new AuthApiError(
+      'Received a malformed account export snapshot from Veriforge.',
+      response.status,
+      'invalid_response',
+    )
+  }
+
+  const filename = sanitizeExportFilename(response.headers?.get?.('content-disposition'))
+  const contentType =
+    response.headers?.get?.('content-type') ?? 'application/json; charset=utf-8'
+  const bytes = new TextEncoder().encode(text).byteLength
+  return {
+    filename,
+    contentType,
+    text,
+    bytes,
+    data: parsed,
+  }
+}
+
+export async function deleteAccount(
+  confirmEmail: string,
+  options: AuthRequestOptions = {},
+): Promise<DeleteAccountResult> {
+  const { status, data } = await requestJson(
+    '/v1/me/account',
+    { method: 'DELETE', body: { confirm_email: confirmEmail.trim().toLowerCase() } },
+    options,
+  )
+  if (!isRecord(data) || data.deleted !== true) {
+    throw new AuthApiError('Invalid account deletion response.', status, 'invalid_response')
+  }
+  setCachedAuthUser(null, true)
+  return { deleted: true }
+}
+
+const ACCOUNT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const MIN_PASSWORD_RUNES = 8
+const MAX_PASSWORD_RUNES = 128
+const MAX_PASSWORD_BYTES = 512
+
+export type EmailValidationResult =
+  | Readonly<{ ok: true; email: string }>
+  | Readonly<{ ok: false; error: string }>
+
+export function validateEmailAddress(raw: string): EmailValidationResult {
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  if (!email || !ACCOUNT_EMAIL_PATTERN.test(email)) {
+    return { ok: false, error: 'Enter a valid email address.' }
+  }
+  return { ok: true, email }
+}
+
+export type PasswordPairValidationResult =
+  | Readonly<{ ok: true; password: string }>
+  | Readonly<{ ok: false; error: string }>
+
+export function validateNewPasswordPair(
+  newPassword: string,
+  confirmPassword: string,
+): PasswordPairValidationResult {
+  if (typeof newPassword !== 'string' || !newPassword) {
+    return { ok: false, error: 'Enter a new password.' }
+  }
+  if (typeof confirmPassword !== 'string') {
+    return { ok: false, error: 'New password and confirmation do not match.' }
+  }
+  const runeCount = Array.from(newPassword).length
+  const byteCount = new TextEncoder().encode(newPassword).byteLength
+  if (runeCount < MIN_PASSWORD_RUNES) {
+    return { ok: false, error: 'Password must be at least 8 characters long.' }
+  }
+  if (runeCount > MAX_PASSWORD_RUNES || byteCount > MAX_PASSWORD_BYTES) {
+    return { ok: false, error: 'Password must be 128 characters or fewer.' }
+  }
+  if (newPassword !== confirmPassword) {
+    return { ok: false, error: 'New password and confirmation do not match.' }
+  }
+  return { ok: true, password: newPassword }
 }

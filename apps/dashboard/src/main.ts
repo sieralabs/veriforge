@@ -18,6 +18,7 @@ import {
   pageMetaForRoute,
   resolveAppRoute,
   type AsyncRouteCleanup,
+  type ShellRoute,
 } from './app-shell'
 import {
   fetchAuthMe,
@@ -27,7 +28,7 @@ import {
   sanitizeNextPath,
   setCachedAuthUser,
 } from './auth-client'
-import type { AppRoute, LandingRoute } from './landing'
+import type { LandingRoute } from './landing'
 import { showToast } from './toast'
 
 const rootElement = document.querySelector<HTMLDivElement>('#app')
@@ -122,7 +123,7 @@ function isProtectedPathname(pathname: string): boolean {
 }
 
 function loadShellRouteModule(
-  route: AppRoute,
+  route: ShellRoute,
   container: HTMLElement,
 ): Promise<() => AsyncRouteCleanup> {
   switch (route.page) {
@@ -166,7 +167,14 @@ function loadShellRouteModule(
       )
     case 'settings':
       return Promise.all([import('./styles/settings.css'), import('./settings-page')]).then(
-        ([, mod]) => () => mod.mountSettingsPage(container),
+        ([, mod]) => () =>
+          mod.mountSettingsPage(container, {
+            onNavigate: navigateTo,
+            onAccountDeleted: () => {
+              showToast('Your account and isolated workspace have been permanently deleted.', 'neutral')
+              navigateTo('/')
+            },
+          }),
       )
     case 'settings-billing':
       return Promise.all([import('./styles/billing.css'), import('./billing-page')]).then(
@@ -310,6 +318,41 @@ function mountCurrentRoute(): void {
               navigateTo(nextPath)
             },
           }),
+        ),
+      onMounted: scrollToCurrentHash,
+    })
+    return
+  }
+
+  if (route.page === 'forgot-password' || route.page === 'reset-password') {
+    const recoveryPage = route.page
+    let scrubbedResetToken: string | undefined
+    if (recoveryPage === 'reset-password' && window.location.search) {
+      const resetParams = new URLSearchParams(window.location.search)
+      if (resetParams.has('token')) {
+        scrubbedResetToken = (resetParams.get('token') ?? '').trim()
+        resetParams.delete('token')
+        const remaining = resetParams.toString()
+        const cleanedUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`
+        try {
+          window.history.replaceState(null, '', cleanedUrl)
+        } catch {
+          // Ignore SecurityError in restricted history environments.
+        }
+      }
+    }
+    void routeLoader.loadInto(token, {
+      container: root,
+      label: recoveryPage === 'forgot-password' ? 'Reset Password' : 'Choose New Password',
+      fullPage: true,
+      load: () =>
+        import('./auth-page').then((mod) => () =>
+          recoveryPage === 'forgot-password'
+            ? mod.mountForgotPasswordPage(root, { onNavigate: navigateTo })
+            : mod.mountResetPasswordPage(root, {
+                initialToken: scrubbedResetToken,
+                onNavigate: navigateTo,
+              }),
         ),
       onMounted: scrollToCurrentHash,
     })

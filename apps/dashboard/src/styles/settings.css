@@ -1,4 +1,9 @@
-/* Settings & Integrations (/settings) */
+/* Settings, Account Security & Integrations (/settings) */
+
+.vf-settings-account-section {
+  display: grid;
+  gap: 16px;
+}
 
 .vf-settings-card {
   display: flex;
@@ -22,6 +27,188 @@
   color: var(--text-primary);
 }
 
+.vf-settings-identity-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.vf-settings-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #ecfdf5;
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+}
+
+.vf-settings-identity-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vf-settings-identity-name {
+  font-size: 0.96rem;
+  font-weight: 640;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-settings-identity-email {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-settings-badge-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vf-settings-form {
+  display: grid;
+  gap: 12px;
+}
+
+.vf-settings-field {
+  display: grid;
+  gap: 6px;
+}
+
+.vf-settings-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 560;
+  color: var(--text-primary);
+}
+
+.vf-settings-label-hint {
+  font-size: 0.72rem;
+  font-weight: 450;
+  font-family: var(--font-mono);
+  color: var(--text-tertiary);
+}
+
+.vf-settings-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hover);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.vf-settings-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.vf-settings-input:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.vf-settings-input:focus-visible {
+  outline: 2px solid var(--status-ok);
+  outline-offset: 2px;
+  border-color: var(--status-ok-border);
+}
+
+.vf-settings-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.vf-settings-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 0.83rem;
+  line-height: 1.48;
+  border: 1px solid var(--border-subtle);
+}
+
+.vf-settings-banner-ok {
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+  color: #a7f3d0;
+}
+
+.vf-settings-banner-error {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: #fda4af;
+}
+
+.vf-settings-danger-card {
+  border-color: var(--status-danger-border);
+  background:
+    radial-gradient(420px 180px at 100% 0%, rgba(242, 92, 102, 0.08), transparent 72%),
+    var(--bg-surface);
+}
+
+.vf-settings-danger-btn:not([hidden]) {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(242, 92, 102, 0.48);
+  background: linear-gradient(180deg, rgba(242, 92, 102, 0.24) 0%, rgba(220, 38, 38, 0.22) 100%);
+  color: #fecdd3;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 640;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.vf-settings-danger-btn:hover:not(:disabled) {
+  border-color: rgba(242, 92, 102, 0.78);
+  filter: brightness(1.12);
+}
+
+.vf-settings-danger-btn:focus-visible {
+  outline: 2px solid var(--status-danger);
+  outline-offset: 2px;
+}
+
+.vf-settings-danger-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .vf-settings-meta {
   margin: 0;
   font-family: var(--font-mono);
@@ -38,7 +225,7 @@
   padding-top: 6px;
 }
 
-.vf-settings-link-btn {
+.vf-settings-link-btn:not([hidden]) {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
@@ -113,6 +300,18 @@
 
 .vf-settings-page td {
   vertical-align: top;
+}
+
+/* Ensure HTML [hidden] always wins over author display rules */
+.vf-settings-page [hidden],
+.vf-settings-account-section[hidden],
+.vf-settings-card[hidden],
+.vf-settings-field[hidden],
+.vf-settings-banner[hidden],
+.vf-settings-actions[hidden],
+.vf-settings-link-btn[hidden],
+.vf-settings-danger-btn[hidden] {
+  display: none !important;
 }
 
 @media (max-width: 820px) {

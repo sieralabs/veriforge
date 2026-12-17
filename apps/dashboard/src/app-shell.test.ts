@@ -894,6 +894,24 @@ describe('resolveAppRoute parity and zero-mockup shell rendering', () => {
     }
   })
 
+  it('resolves /forgot-password and /reset-password as public auth routes with metadata', () => {
+    expect(resolveAppRoute('/forgot-password')).toEqual({ page: 'forgot-password' })
+    expect(resolveAppRoute('/forgot-password/')).toEqual({ page: 'forgot-password' })
+    expect(resolveAppRoute('/reset-password')).toEqual({ page: 'reset-password' })
+    expect(resolveAppRoute('/reset-password/')).toEqual({ page: 'reset-password' })
+
+    expect(resolveActiveNavId({ page: 'forgot-password' })).toBeUndefined()
+    expect(resolveActiveNavId({ page: 'reset-password' })).toBeUndefined()
+
+    const forgotMeta = pageMetaForRoute({ page: 'forgot-password' })
+    expect(forgotMeta.title).toContain('Reset Password')
+    expect(forgotMeta.documentTitle).toContain('Veriforge')
+
+    const resetMeta = pageMetaForRoute({ page: 'reset-password' })
+    expect(resetMeta.title).toContain('Choose New Password')
+    expect(resetMeta.documentTitle).toContain('Veriforge')
+  })
+
   it('renders zero mockup pills or dataset.mockup attributes anywhere in the mounted app shell', () => {
     withInteractiveFakeDom(({ root }) => {
       const dispose = mountAppShell(root as unknown as HTMLElement, {
