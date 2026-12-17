@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-stale-write-after-lock-loss",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-write-after-lock-loss",
+  "trigger": "async refresh writes old token/state back after losing its lock mid-request",
+  "guard_missing": "recheck lock/ownership and current state immediately before persisting",
+  "example": "sign-out happens during refresh; stale token restores signed-out session",
+  "trap": "write is conditional on a version/epoch that changed during the race",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode",
+    "pr_number": 353944,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode/pull/353944#discussion_r4955792311 at src/vs/workbench/api/common/extHostAuthentication.ts:710.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

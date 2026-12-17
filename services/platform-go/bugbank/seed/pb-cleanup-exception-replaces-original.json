@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-exception-replaces-original",
+  "bank": "production",
+  "language": "Python",
+  "class": "cleanup-exception-replaces-original",
+  "trigger": "cleanup/finally call can raise and replace the in-flight exception",
+  "guard_missing": "wrap cleanup in its own try and route its errors to handler/log",
+  "example": "threadsafe callback raises, masking the original task exception",
+  "trap": "cleanup is a no-throw operation by construction",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "python/cpython",
+    "pr_number": 145343,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dlech (PSF-2.0); verbatim comment not stored. Source: https://github.com/python/cpython/pull/145343#discussion_r4939818728 at Lib/asyncio/guest.py:413.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

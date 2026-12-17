@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-cancellation-swallowed-by-catch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cancellation-swallowed-by-catch",
+  "trigger": "catch block records success after the operation was deliberately cancelled/disabled",
+  "guard_missing": "recheck enabled/cancelled state after await and inside catch before success",
+  "example": "feature disabled mid-connect; catch swallows cancel, cleanup proceeds as success",
+  "trap": "catch rethrows cancellation errors specifically",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode",
+    "pr_number": 348954,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode/pull/348954#discussion_r4955163454 at src/vs/workbench/contrib/chat/browser/aiCustomization/customizationMarketplaceInstallService.ts:908.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -967,8 +967,8 @@ function buildDifferentiators(): HTMLElement {
     },
     {
       kicker: 'HONEST BASELINE',
-      title: 'Production missed-finding bank (2 seeded entries)',
-      body: 'The production missed-finding bank is seeded with only 2 adjudicated entries — young, and growing through adjudication of real misses.',
+      title: 'Production bug bank (26 embedded seed entries)',
+      body: 'The production bug bank ships with 26 embedded seed entries (2 adjudicated Markdown + 24 promoted public PR-review patterns) — still small, and growing through adjudication of real misses.',
     },
   ]
 
@@ -1469,7 +1469,7 @@ function buildLandingFaq(onNavigate?: (path: string) => void): HTMLElement {
     },
     {
       q: 'What are the real limits and gaps today?',
-      a: 'Reviews cap at 50 files / 2,000,000 chars / 20 chunks; E2B runs Python 3.11 or Node 20 stdlib for up to 10s with no internet; the embedded Bug Bank has 2 Markdown seed entries and uses a 384-dim non-neural hashed n-gram embedder.',
+      a: 'Reviews cap at 50 files / 2,000,000 chars / 20 chunks; E2B runs Python 3.11 or Node 20 stdlib for up to 10s with no internet; the embedded Bug Bank has 26 seed entries (2 adjudicated Markdown + 24 promoted public PR-review patterns) and uses a 384-dim non-neural hashed n-gram embedder.',
     },
   ]
 

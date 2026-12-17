@@ -103,6 +103,7 @@ export type EvalResults = Readonly<{
     production_bug_bank: Readonly<{
       indexed_entries: number
       embedded_seed: number
+      promoted_public_pr_review: number
       adjudicated_pr92_misses: number
       max_hints_injected_per_review: number
     }>
@@ -569,18 +570,20 @@ export function mountEvalPage(
   bankCard.dataset.reveal = ''
   bankCard.style.setProperty('--stagger-index', '1')
   const bank = data.dataset_counts.production_bug_bank
+  const embeddedMarkdownSeed = bank.embedded_seed - bank.promoted_public_pr_review
   bankCard.append(
-    el('span', 'PRODUCTION BUG BANK', 'vf-eval-stat-kicker'),
+    el('span', 'PRODUCTION BUG BANK (CURRENT)', 'vf-eval-stat-kicker'),
     el('h3', `${bank.indexed_entries} indexed entries`),
     el(
       'p',
-      `Built strictly from ${bank.embedded_seed} embedded seed entries plus ${bank.adjudicated_pr92_misses} adjudicated PR #${data.pr92_first_catch.pr_number} misses. Capped at ${bank.max_hints_injected_per_review} compressed hints injected per review.`,
+      `Current production bank counts: ${bank.embedded_seed} embedded seed entries (${embeddedMarkdownSeed} adjudicated Markdown + ${bank.promoted_public_pr_review} promoted public PR-review patterns) plus ${bank.adjudicated_pr92_misses} adjudicated PR #${data.pr92_first_catch.pr_number} misses = ${bank.indexed_entries} indexed. Audit runs above remain the dated ${data.snapshot.audit_date_label} bug-bank-OFF snapshot. Capped at ${bank.max_hints_injected_per_review} compressed hints injected per review.`,
     ),
   )
   const bankKv = el('ul', undefined, 'vf-eval-kv-list')
   const bankRows: readonly (readonly [string, string])[] = [
     ['Indexed entries', String(bank.indexed_entries)],
-    ['Embedded seed entries', String(bank.embedded_seed)],
+    ['Embedded seed entries', `${bank.embedded_seed} (${embeddedMarkdownSeed} Markdown + ${bank.promoted_public_pr_review} promoted)`],
+    ['Promoted public PR-review patterns', String(bank.promoted_public_pr_review)],
     [`Adjudicated PR #${data.pr92_first_catch.pr_number} misses`, String(bank.adjudicated_pr92_misses)],
     ['Max hints injected per review', `At most ${bank.max_hints_injected_per_review} compressed hints`],
     ['Measurement entries in prompts', data.dataset_counts.measurement_dataset.injected_into_prompts ? 'Yes' : 'Never (0)'],
@@ -599,7 +602,7 @@ export function mountEvalPage(
   splitP.append(
     el('strong', 'Bank split policy: '),
     document.createTextNode(
-      `Measurement and held-out entries are NEVER injected into review prompts. Only adjudicated production misses are indexed into the production bug bank, and at most ${bank.max_hints_injected_per_review} compressed hints may be injected per review. Held-out entry contents are not published.`,
+      `Measurement and held-out entries are NEVER injected into review prompts. Only adjudicated production misses and promoted public PR-review patterns are indexed into the production bug bank, and at most ${bank.max_hints_injected_per_review} compressed hints may be injected per review. Held-out entry contents are not published.`,
     ),
   )
   splitNote.append(splitP)

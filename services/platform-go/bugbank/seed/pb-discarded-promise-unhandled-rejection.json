@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-discarded-promise-unhandled-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "discarded-promise-unhandled-rejection",
+  "trigger": "background async call's returned promise is discarded; finally propagates rejection",
+  "guard_missing": "attach catch handling to fire-and-forget promises",
+  "example": "catalog load rejects on HTTP 403; discarded promise = unhandled rejection",
+  "trap": "callee internally catches all errors and never rejects",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode",
+    "pr_number": 348954,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode/pull/348954#discussion_r4955163674 at src/vs/workbench/contrib/sessions/browser/chat/newChatConnectorRecommendations.ts:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

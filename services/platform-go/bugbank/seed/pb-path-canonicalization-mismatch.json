@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-path-canonicalization-mismatch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "path-canonicalization-mismatch",
+  "trigger": "grant/allowlist stores a path verbatim while lookups use canonical/resolved paths",
+  "guard_missing": "canonicalize (symlinks, ..) at store time, same form as lookup",
+  "example": "stored /alias/allowed never matches resolved /real/allowed/file",
+  "trap": "both sides store and compare the identical verbatim form",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode",
+    "pr_number": 353958,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode/pull/353958#discussion_r4957426090 at src/vs/workbench/contrib/chat/common/tools/builtinTools/chatExternalPathConfirmation.ts:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

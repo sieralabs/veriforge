@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-regression-test-insensitive-to-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "regression-test-insensitive-to-guard",
+  "trigger": "new regression test still passes when the guard it protects is removed",
+  "guard_missing": "verify test fails on base code without the fix",
+  "example": "test passes with guard removed, so losing protection goes uncaught",
+  "trap": "test targets behavior that only exists with the fix present",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "facebook/react",
+    "pr_number": 36436,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sameerihs (MIT); verbatim comment not stored. Source: https://github.com/react/react/pull/36436#discussion_r4507918267 at packages/scheduler/src/__tests__/Scheduler-test.js:345.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
