@@ -9,6 +9,8 @@ import {
   BillingApiError,
   buildApiKeyCurlCommand,
   computeUsagePercent,
+  createDodoCheckoutSession,
+  createDodoPortalSession,
   formatLastUsedLabel,
   formatMaskedKeyPrefix,
   mountBillingPage,
@@ -17,6 +19,7 @@ import {
   parseCreateApiKeyResponse,
   parseDeleteApiKeyResponse,
   truncateCodePoints,
+  validateDodoRedirectUrl,
   type ApiKeyRecord,
   type BillingPayload,
 } from './billing-page'
@@ -380,6 +383,98 @@ describe('billing-page pure helpers and runtime parsers', () => {
       BillingApiError,
     )
     expect(() => parseDeleteApiKeyResponse({ deleted: false })).toThrow(BillingApiError)
+  })
+
+  it('validates Dodo Payments redirect URLs strictly (HTTPS dodopayments.com subdomains only)', () => {
+    expect(validateDodoRedirectUrl('https://dodopayments.com/pay/123')).toBe(
+      'https://dodopayments.com/pay/123',
+    )
+    expect(validateDodoRedirectUrl('https://checkout.dodopayments.com/session/cs_123')).toBe(
+      'https://checkout.dodopayments.com/session/cs_123',
+    )
+    expect(validateDodoRedirectUrl('https://test.checkout.dodopayments.com/session/cs_test')).toBe(
+      'https://test.checkout.dodopayments.com/session/cs_test',
+    )
+    expect(validateDodoRedirectUrl('https://customer.dodopayments.com/portal/abc?t=1')).toBe(
+      'https://customer.dodopayments.com/portal/abc?t=1',
+    )
+
+    const unsafeUrls = [
+      '',
+      '   ',
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'http://checkout.dodopayments.com/session/cs_123',
+      'https://evildodopayments.com/session/cs_123',
+      'https://dodopayments.com.evil.com/session/cs_123',
+      'https://dodopayments.com@evil.com/session/cs_123',
+      'https://user:pass@checkout.dodopayments.com/session/cs_123',
+      'https://checkout.dodopayments.com:8443/session/cs_123',
+      'https://checkout.dodopayments.com./session/cs_123',
+      'https://example.com/checkout',
+      '/relative/path',
+    ]
+    for (const unsafe of unsafeUrls) {
+      expect(() => validateDodoRedirectUrl(unsafe), `should reject ${unsafe}`).toThrow(
+        BillingApiError,
+      )
+    }
+  })
+
+  it('creates Dodo checkout and portal sessions with credentials: include and strict URL validation', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      calls.push({ url, init })
+      if (url === '/v1/me/billing/checkout') {
+        return jsonResponse({
+          session_id: 'cs_live_1',
+          checkout_url: 'https://checkout.dodopayments.com/session/cs_live_1',
+          plan: 'pro',
+          mode: 'live',
+        })
+      }
+      if (url === '/v1/me/billing/portal') {
+        return jsonResponse({
+          url: 'https://customer.dodopayments.com/portal/p_123',
+        })
+      }
+      return jsonResponse({ error: 'unexpected' }, 404)
+    }
+
+    const checkout = await createDodoCheckoutSession('pro', { fetchImpl: fetchMock })
+    expect(checkout).toEqual({
+      session_id: 'cs_live_1',
+      checkout_url: 'https://checkout.dodopayments.com/session/cs_live_1',
+      plan: 'pro',
+      mode: 'live',
+    })
+
+    const portal = await createDodoPortalSession({ fetchImpl: fetchMock })
+    expect(portal).toEqual({ url: 'https://customer.dodopayments.com/portal/p_123' })
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.url).toBe('/v1/me/billing/checkout')
+    expect(calls[0]?.init?.method).toBe('POST')
+    expect(calls[0]?.init?.credentials).toBe('include')
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ plan: 'pro' })
+
+    expect(calls[1]?.url).toBe('/v1/me/billing/portal')
+    expect(calls[1]?.init?.method).toBe('POST')
+    expect(calls[1]?.init?.credentials).toBe('include')
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({})
+
+    // Rejects untrusted redirect URL returned from server
+    const badFetch: typeof fetch = async () =>
+      jsonResponse({
+        session_id: 'cs_bad',
+        checkout_url: 'https://evil.example.com/phish',
+        plan: 'team',
+        mode: 'test',
+      })
+    await expect(createDodoCheckoutSession('team', { fetchImpl: badFetch })).rejects.toThrow(
+      BillingApiError,
+    )
   })
 })
 
@@ -1169,6 +1264,395 @@ describe('mountBillingPage interactive flows', () => {
     expect(
       findFirst(dom.container, (el) => el.dataset.apiUsageSnippet === 'true')?.textContent,
     ).not.toContain('vf_live_rel123_supersecret')
+  })
+
+  it('starts Dodo Checkout with loading state, credentials: include, and rejects unsafe redirect URLs', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const redirectedUrls: string[] = []
+    const checkoutDeferred = createDeferred<Response>()
+    let checkoutCallCount = 0
+    const checkoutRequests: Array<{ init?: RequestInit }> = []
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') {
+        return jsonResponse(
+          makeBillingPayload({
+            plan: 'free',
+            plan_label: 'Free',
+            monthly_price_usd: 0,
+            provider: 'dodo',
+            checkout_enabled: true,
+            checkout_mode: 'test',
+            portal_enabled: false,
+            subscription_status: 'none',
+          }),
+        )
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') {
+        return jsonResponse({ keys: [] })
+      }
+      if (url === '/v1/me/billing/checkout' && method === 'POST') {
+        checkoutCallCount += 1
+        checkoutRequests.push({ init })
+        if (checkoutCallCount === 1) {
+          return checkoutDeferred.promise
+        }
+        return jsonResponse({
+          session_id: 'cs_unsafe',
+          checkout_url: 'javascript:alert(1)',
+          plan: 'team',
+          mode: 'test',
+        })
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+      onExternalRedirect: (url) => redirectedUrls.push(url),
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    // Provider pill + TEST MODE badge + Free Tier status shown
+    expect(findFirst(dom.container, (el) => el.dataset.paymentProvider === 'dodo')?.textContent).toBe(
+      'Secured by Dodo Payments',
+    )
+    expect(findFirst(dom.container, (el) => el.dataset.checkoutMode === 'test')?.textContent).toBe(
+      'TEST MODE',
+    )
+    expect(findFirst(dom.container, (el) => el.dataset.subscriptionStatus === 'free')?.textContent).toBe(
+      'Free Tier',
+    )
+    expect(findFirst(dom.container, (el) => el.dataset.openPortal === 'true')).toBeUndefined()
+
+    const proBtn = findFirst(dom.container, (el) => el.dataset.planCheckout === 'pro')!
+    const teamBtn = findFirst(dom.container, (el) => el.dataset.planCheckout === 'team')!
+    expect(proBtn.textContent).toBe('Upgrade to Pro ($15/mo)')
+    expect(teamBtn.textContent).toBe('Upgrade to Team ($49/mo)')
+
+    // Click Upgrade to Pro -> shows loading state while pending
+    proBtn.click()
+    const loadingProBtn = findFirst(dom.container, (el) => el.dataset.planCheckout === 'pro')!
+    expect(loadingProBtn.textContent).toBe('Redirecting to Dodo Checkout…')
+    expect(loadingProBtn.disabled).toBe(true)
+
+    checkoutDeferred.resolve(
+      jsonResponse({
+        session_id: 'cs_test_1',
+        checkout_url: 'https://test.checkout.dodopayments.com/session/cs_test_1',
+        plan: 'pro',
+        mode: 'test',
+      }),
+    )
+    await flushMicrotasks()
+
+    expect(checkoutRequests[0]?.init?.credentials).toBe('include')
+    expect(JSON.parse(String(checkoutRequests[0]?.init?.body))).toEqual({ plan: 'pro' })
+    expect(redirectedUrls).toEqual(['https://test.checkout.dodopayments.com/session/cs_test_1'])
+
+    // Checkout success re-renders button back to enabled idle state (no stuck disabled button)
+    const restoredProBtn = findFirst(dom.container, (el) => el.dataset.planCheckout === 'pro')!
+    expect(restoredProBtn.disabled).toBe(false)
+    expect(restoredProBtn.textContent).toBe('Upgrade to Pro ($15/mo)')
+
+    // Test unsafe redirect URL rejection directly
+    findFirst(dom.container, (el) => el.dataset.planCheckout === 'team')!.click()
+    await flushMicrotasks()
+
+    // Must NOT redirect to javascript: URL and must surface assertive error banner
+    expect(redirectedUrls).toEqual(['https://test.checkout.dodopayments.com/session/cs_test_1'])
+    const globalErr = findFirst(dom.container, (el) => el.dataset.billingFeedback === 'global')
+    expect(globalErr?.hidden).toBe(false)
+    expect(globalErr?.getAttribute('role')).toBe('alert')
+    expect(globalErr?.textContent).toContain('HTTPS')
+  })
+
+  it('opens Dodo Customer Portal when portal_enabled is true, routes Free downgrade to portal, and renders invoices table', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const redirectedUrls: string[] = []
+    let portalCalls = 0
+    const portalDeferred = createDeferred<Response>()
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') {
+        return jsonResponse(
+          makeBillingPayload({
+            plan: 'pro',
+            plan_label: 'Pro',
+            monthly_price_usd: 15,
+            provider: 'dodo',
+            checkout_enabled: true,
+            checkout_mode: 'live',
+            portal_enabled: true,
+            subscription_status: 'active',
+            current_period_end: '2027-01-17T00:00:00Z',
+            invoices: [
+              {
+                id: 'inv_dodo_1',
+                period: 'Dec 2026',
+                amount_usd: 15,
+                status: 'paid',
+                issued_at: '2026-12-17T00:00:00Z',
+              },
+            ],
+          }),
+        )
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') {
+        return jsonResponse({ keys: [] })
+      }
+      if (url === '/v1/me/billing/portal' && method === 'POST') {
+        portalCalls += 1
+        expect(init?.credentials).toBe('include')
+        expect(JSON.parse(String(init?.body))).toEqual({})
+        if (portalCalls === 1) return portalDeferred.promise
+        return jsonResponse({ error: 'Portal temporarily unavailable.' }, 503)
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+      onExternalRedirect: (url) => redirectedUrls.push(url),
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    // Live mode does NOT show TEST MODE badge
+    expect(findFirst(dom.container, (el) => el.dataset.checkoutMode === 'test')).toBeUndefined()
+    expect(findFirst(dom.container, (el) => el.dataset.subscriptionStatus === 'active')?.textContent).toBe(
+      'Active',
+    )
+    expect(findFirst(dom.container, (el) => el.dataset.subscriptionRenewal === 'true')?.textContent).toContain(
+      'Renews',
+    )
+
+    // Free plan button guides paid Dodo subscriber to Billing Portal
+    const freePortalBtn = findFirst(dom.container, (el) => el.dataset.planPortalCancel === 'true')!
+    expect(freePortalBtn.textContent).toBe('Manage / Cancel in Billing Portal ↗')
+
+    // Invoices table renders real paid invoice row
+    const invoiceTable = findFirst(dom.container, (el) => el.dataset.invoicesTable === 'true')!
+    expect(invoiceTable.tagName).toBe('TABLE')
+    const invRow = findFirst(invoiceTable, (el) => el.dataset.invoiceId === 'inv_dodo_1')!
+    expect(invRow.textContent).toContain('Dec 2026')
+    expect(invRow.textContent).toContain('$15')
+    expect(invRow.textContent).toContain('Paid')
+
+    // Click Manage Subscription & Invoices -> loading state -> redirect
+    const portalBtn = findFirst(dom.container, (el) => el.dataset.openPortal === 'true')!
+    expect(portalBtn.textContent).toBe('Manage Subscription & Invoices ↗')
+    portalBtn.click()
+    expect(
+      findFirst(dom.container, (el) => el.dataset.openPortal === 'true')?.textContent,
+    ).toBe('Opening Billing Portal…')
+
+    portalDeferred.resolve(
+      jsonResponse({ url: 'https://customer.dodopayments.com/portal/sess_live_99' }),
+    )
+    await flushMicrotasks()
+    expect(redirectedUrls).toEqual(['https://customer.dodopayments.com/portal/sess_live_99'])
+
+    // Portal success re-renders button back to enabled idle state
+    const restoredPortalBtn = findFirst(dom.container, (el) => el.dataset.openPortal === 'true')!
+    expect(restoredPortalBtn.disabled).toBe(false)
+    expect(restoredPortalBtn.textContent).toBe('Manage Subscription & Invoices ↗')
+
+    // Test inline error handling on portal failure directly
+    restoredPortalBtn.click()
+    await flushMicrotasks()
+
+    const portalErr = findFirst(dom.container, (el) => el.dataset.billingFeedback === 'portal')
+    expect(portalErr?.hidden).toBe(false)
+    expect(portalErr?.getAttribute('role')).toBe('alert')
+    expect(portalErr?.textContent).toBe('Portal temporarily unavailable.')
+  })
+
+  it('handles ?checkout=success&plan=pro with syncing banner, history.replaceState scrub, polling until active, and unmount abort safety', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const replacedUrls: string[] = []
+    const prevWindow = (globalThis as Record<string, unknown>).window
+    ;(globalThis as Record<string, unknown>).window = {
+      location: {
+        pathname: '/settings/billing',
+        search: '?checkout=success&plan=pro&tab=overview',
+        hash: '#plans',
+        assign: () => {},
+      },
+      history: {
+        state: { idx: 1 },
+        replaceState: (_state: unknown, _title: string, url: string) => {
+          replacedUrls.push(url)
+        },
+      },
+    }
+    cleanups.push(() => {
+      ;(globalThis as Record<string, unknown>).window = prevWindow
+    })
+
+    let billingGetCount = 0
+    const fetchMock: typeof fetch = async (input) => {
+      const url = String(input)
+      if (url === '/v1/me/billing') {
+        billingGetCount += 1
+        // 1st + 2nd calls still show free; 3rd call (2nd poll) reflects webhook activation!
+        if (billingGetCount < 3) {
+          return jsonResponse(
+            makeBillingPayload({
+              plan: 'free',
+              plan_label: 'Free',
+              monthly_price_usd: 0,
+              checkout_enabled: true,
+              subscription_status: 'none',
+            }),
+          )
+        }
+        return jsonResponse(
+          makeBillingPayload({
+            plan: 'pro',
+            plan_label: 'Pro',
+            monthly_price_usd: 15,
+            checkout_enabled: true,
+            portal_enabled: true,
+            subscription_status: 'active',
+          }),
+        )
+      }
+      if (url === '/v1/me/api-keys') return jsonResponse({ keys: [] })
+      return jsonResponse({ error: 'unexpected' }, 404)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+      pollIntervalMs: 5,
+    })
+    cleanups.push(unmount)
+
+    // Immediately scrubbed checkout & plan params while keeping tab=overview and #plans
+    expect(replacedUrls).toEqual(['/settings/billing?tab=overview#plans'])
+
+    // Syncing emerald banner shown immediately even during initial loading
+    const initialBanner = findFirst(dom.container, (el) => el.dataset.checkoutBanner === 'true')!
+    expect(initialBanner.dataset.checkoutBannerState).toBe('syncing')
+    expect(initialBanner.textContent).toContain(
+      'Payment received — syncing your Veriforge Pro subscription…',
+    )
+
+    // Wait for short poll cycles to complete
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    await flushMicrotasks()
+
+    expect(billingGetCount).toBe(3)
+    const activeBanner = findFirst(dom.container, (el) => el.dataset.checkoutBanner === 'true')!
+    expect(activeBanner.dataset.checkoutBannerState).toBe('active')
+    expect(activeBanner.textContent).toContain('Veriforge Pro subscription is now active')
+
+    // Dismissing checkout banner removes it and restores keyboard focus to H1
+    const dismissBannerBtn = findFirst(
+      activeBanner,
+      (el) => el.dataset.dismissCheckoutBanner === 'true',
+    )!
+    dom.setActiveElement(dismissBannerBtn)
+    dismissBannerBtn.click()
+    expect(findFirst(dom.container, (el) => el.dataset.checkoutBanner === 'true')).toBeUndefined()
+    expect(dom.getActiveElement()?.tagName).toBe('H1')
+
+    // Verify unmount aborts pending checkout sync poll cleanly without firing extra fetches
+    let abortedPollCount = 0
+    const abortDom = createFakeDom()
+    cleanups.push(abortDom.restore)
+    const abortFetch: typeof fetch = async (input) => {
+      const url = String(input)
+      if (url === '/v1/me/billing') {
+        abortedPollCount += 1
+        return jsonResponse(makeBillingPayload({ plan: 'free', checkout_enabled: true }))
+      }
+      if (url === '/v1/me/api-keys') return jsonResponse({ keys: [] })
+      return jsonResponse({ error: 'unexpected' }, 404)
+    }
+    const unmountAbort = mountBillingPage(abortDom.container as unknown as HTMLElement, {
+      fetchImpl: abortFetch,
+      search: '?checkout=success&plan=team',
+      pollIntervalMs: 25,
+    })
+    await flushMicrotasks()
+    expect(abortedPollCount).toBe(1)
+    unmountAbort()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(abortedPollCount).toBe(1)
+  })
+
+  it('highlights and focuses the target upgrade card for ?upgrade=team and preserves legacy PATCH when checkout_enabled is false', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const patchBodies: unknown[] = []
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') {
+        return jsonResponse(
+          makeBillingPayload({
+            plan: 'free',
+            plan_label: 'Free',
+            monthly_price_usd: 0,
+            checkout_enabled: false,
+            provider: 'manual',
+          }),
+        )
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') return jsonResponse({ keys: [] })
+      if (url === '/v1/me/billing' && method === 'PATCH') {
+        patchBodies.push(JSON.parse(String(init?.body)))
+        return jsonResponse(
+          makeBillingPayload({
+            plan: 'team',
+            plan_label: 'Team',
+            monthly_price_usd: 49,
+            checkout_enabled: false,
+            provider: 'manual',
+          }),
+        )
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+      search: '?upgrade=team',
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    const teamCard = findFirst(dom.container, (el) => el.dataset.planCard === 'team')!
+    expect(teamCard.className).toContain('is-upgrade-target')
+    expect(teamCard.dataset.upgradeHighlight).toBe('true')
+    expect(teamCard.textContent).toContain('Selected Upgrade')
+
+    // Auto-focused the Team CTA button on initial load
+    expect(dom.getActiveElement()?.dataset.planSwitch).toBe('team')
+
+    // checkout_enabled: false keeps legacy PATCH /v1/me/billing behavior
+    const teamBtn = findFirst(dom.container, (el) => el.dataset.planSwitch === 'team')!
+    expect(teamBtn.textContent).toBe('Switch Plan')
+    teamBtn.click()
+    await flushMicrotasks()
+
+    expect(patchBodies).toEqual([{ plan: 'team' }])
+    expect(findFirst(dom.container, (el) => el.dataset.planCard === 'team')?.className).toContain(
+      'is-active',
+    )
   })
 })
 

@@ -196,6 +196,99 @@
   color: #fbbf24;
 }
 
+.vf-billing-pill.is-danger {
+  background: rgba(242, 92, 102, 0.14);
+  border-color: rgba(242, 92, 102, 0.38);
+  color: #fca5a5;
+}
+
+.vf-billing-pill.is-dodo {
+  background: rgba(52, 211, 153, 0.1);
+  border-color: rgba(52, 211, 153, 0.32);
+  color: #a7f3d0;
+}
+
+.vf-billing-pill.is-test-mode {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fcd34d;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Checkout Return Confirmation Banner */
+.vf-billing-checkout-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: var(--radius-md, 10px);
+  background:
+    radial-gradient(360px 140px at 0% 0%, rgba(52, 211, 153, 0.18), transparent 72%),
+    rgba(10, 24, 19, 0.94);
+  border: 1px solid rgba(52, 211, 153, 0.44);
+  color: #a7f3d0;
+  font-size: 0.87rem;
+  font-weight: 550;
+  line-height: 1.45;
+  box-shadow: 0 10px 26px rgba(52, 211, 153, 0.1);
+}
+
+.vf-billing-checkout-banner.is-pending {
+  border-color: rgba(245, 158, 11, 0.42);
+  background:
+    radial-gradient(360px 140px at 0% 0%, rgba(245, 158, 11, 0.14), transparent 72%),
+    rgba(20, 17, 11, 0.94);
+  color: #fde68a;
+}
+
+.vf-billing-checkout-banner-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vf-billing-btn-compact {
+  padding: 6px 11px;
+  font-size: 0.78rem;
+}
+
+/* Payment Provider & Subscription Status Bar */
+.vf-billing-subscription-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: var(--radius-md, 10px);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vf-billing-subscription-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vf-billing-subscription-renewal {
+  font-size: 0.8rem;
+  color: #a1a1aa;
+  font-family: var(--font-mono, monospace);
+}
+
+.vf-billing-subscription-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* Usage Meter Grid (4 cards) */
 .vf-billing-usage-grid {
   display: grid;
@@ -315,6 +408,16 @@
   box-shadow:
     inset 0 1px 0 rgba(52, 211, 153, 0.2),
     0 12px 32px rgba(52, 211, 153, 0.08);
+}
+
+.vf-billing-plan-card.is-upgrade-target {
+  background:
+    radial-gradient(320px 140px at 0% 0%, rgba(245, 158, 11, 0.15), transparent 74%),
+    rgba(16, 17, 22, 0.96);
+  border-color: rgba(245, 158, 11, 0.56);
+  box-shadow:
+    inset 0 1px 0 rgba(245, 158, 11, 0.22),
+    0 12px 32px rgba(245, 158, 11, 0.12);
 }
 
 .vf-billing-plan-head {
@@ -816,22 +919,49 @@
 }
 
 /* Invoices */
-.vf-billing-invoice-list {
-  display: grid;
-  gap: 8px;
+.vf-billing-invoice-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
 }
 
-.vf-billing-invoice-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: var(--radius-md, 10px);
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.vf-billing-invoice-table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
   font-size: 0.84rem;
+  text-align: left;
+}
+
+.vf-billing-invoice-table th {
+  padding: 11px 14px;
+  font-size: 0.74rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9ca3af;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.vf-billing-invoice-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+}
+
+.vf-billing-invoice-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.vf-billing-invoice-date {
+  color: #a1a1aa;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 .vf-billing-invoice-period {
@@ -843,6 +973,11 @@
   font-family: var(--font-mono, monospace);
   font-weight: 650;
   color: #e4e4e7;
+  white-space: nowrap;
+}
+
+.vf-billing-invoice-status {
+  white-space: nowrap;
 }
 
 /* Loading & Error States */
