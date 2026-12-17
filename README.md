@@ -457,11 +457,12 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
   in v1 and ships with a small embedded seed.** Setting
   `VERIFORGE_BUGBANK_ENABLED=true` enables pre-model retrieval over compressed
   production entries (`class` / `trigger` / `guard-missing` / `example` /
-  `trap`, ~60–90 tokens each, capped at 5 entries / ~450 tokens; offline
+  `trap`, ~60–90 tokens each; curated entries also carry `category` /
+  `root_cause` / `fix_example`, capped at 5 entries / ~750 tokens; offline
   provenance is never sent in prompts). The binary/local default remains opt-in
   `false`, while `docker-compose.staging.yml` enables it by default
   (overridable to `false`). When enabled, the platform merges a small embedded
-  reviewed seed shipped in the binary (362 entries: 2 adjudicated Markdown + 360
+  reviewed seed shipped in the binary (557 entries: 2 adjudicated Markdown + 360
   promoted public PR-review patterns) with any
   optional on-disk entries under `<VERIFORGE_EVAL_DATASET_DIR>/production/`
   (on-disk entries win on ID collision). The v1 local embedder

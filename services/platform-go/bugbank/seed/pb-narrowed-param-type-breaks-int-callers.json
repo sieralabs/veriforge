@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrowed-param-type-breaks-int-callers",
+  "bank": "production",
+  "language": "Python",
+  "class": "narrowed-param-type-breaks-int-callers",
+  "category": "api-contract",
+  "trigger": "An existing caller passes an integer to a function refactored to call string methods.",
+  "guard_missing": "Accepting int | str and coercing with str() before calling string methods.",
+  "root_cause": "Narrowing parameter type from int to str and calling string methods crashes existing integer callers with AttributeError.",
+  "example": "Changing param: int to param: str and calling param.replace() raises AttributeError for integer callers.",
+  "fix_example": "Accept int | str and coerce with str(param) before calling string normalization methods.",
+  "trap": "The function is private and all callers were updated to pass strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "joke2k/faker",
+    "pr_number": 2373,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/joke2k/faker/pull/2373#discussion_r3211082653 at faker/providers/ssn/fr_FR/__init__.py:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

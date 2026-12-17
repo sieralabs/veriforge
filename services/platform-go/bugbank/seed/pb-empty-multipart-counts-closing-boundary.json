@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-multipart-counts-closing-boundary",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-multipart-counts-closing-boundary",
+  "category": "api-contract",
+  "trigger": "Content-Length calculation unconditionally adds closing boundary size even when form has zero parts",
+  "guard_missing": "Size calculation does not return zero when parts list is empty",
+  "root_cause": "content_length() unconditionally adds the closing boundary size even when the form has zero parts, mismatching empty EOF serialization.",
+  "example": "Empty multipart form reports Content-Length 58 while serializer emits EOF and zero bytes",
+  "fix_example": "if self.parts.is_empty() { return Some(0); } before adding boundary overhead.",
+  "trap": "Serializer actually writes the closing boundary for empty forms too",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algesten/ureq",
+    "pr_number": 1235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by algesten (Apache-2.0); verbatim comment not stored. Source: https://github.com/algesten/ureq/pull/1235#discussion_r4658220356 at src/multipart.rs:358.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

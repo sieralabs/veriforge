@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-variant-swaps-rejected-evicted-item",
+  "bank": "production",
+  "language": "Rust",
+  "class": "error-variant-swaps-rejected-evicted-item",
+  "category": "api-contract",
+  "trigger": "Lossy send returns displaced old item inside TrySendError::Full",
+  "guard_missing": "Use distinct return variant for evicted items instead of rejected-item error",
+  "root_cause": "Lossy channel send returns the evicted old item inside TrySendError::Full, reversing the variant's rejected-item contract for callers.",
+  "example": "Callers matching TrySendError::Full(item) handle the evicted item thinking it was rejected",
+  "fix_example": "Return a dedicated Evicted(T) outcome or variant instead of reusing TrySendError::Full(evicted)",
+  "trap": "Callers explicitly opt into a lossy API documented to return evicted items",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "crossbeam-rs/crossbeam",
+    "pr_number": 1247,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sid-baral (Apache-2.0); verbatim comment not stored. Source: https://github.com/crossbeam-rs/crossbeam/pull/1247#discussion_r3080907387 at crossbeam-channel/src/flavors/array.rs:353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-policy-published-before-async-engine-rebuild",
+  "bank": "production",
+  "language": "Go",
+  "class": "policy-published-before-async-engine-rebuild",
+  "category": "concurrency",
+  "trigger": "Client policy referencing newly enabled rules is published before async engine rebuild finishes",
+  "guard_missing": "Preparing and swapping the updated enforcement engine atomically with publishing the policy",
+  "root_cause": "Publishing client policy before async engine rebuild finishes causes requests to match neither",
+  "example": "Requests during async filter rebuild use new client IDs against old engine, matching",
+  "fix_example": "Prepare and swap the updated enforcement engine atomically with publishing the new client policy.",
+  "trap": "Old engine already contains all rules referenced by the newly published policy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AdguardTeam/AdGuardHome",
+    "pr_number": 8274,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sil3ntVip3r (GPL-3.0); verbatim comment not stored. Source: https://github.com/AdguardTeam/AdGuardHome/pull/8274#discussion_r3709487697 at internal/home/clientshttp.go:526.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

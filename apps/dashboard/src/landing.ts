@@ -881,10 +881,10 @@ export const HERO_SHOWCASE_TABS: readonly HeroShowcaseTab[] = [
     id: 'bug-bank',
     num: '04',
     label: 'Self-Learning Bug Bank',
-    shortCaption: '362+ learned patterns',
+    shortCaption: '557+ learned patterns',
     status: 'live',
     badgeLabel: 'Live',
-    windowTitle: 'Closed-Loop Bug Memory · 362+ Patterns',
+    windowTitle: 'Closed-Loop Bug Memory · 557+ Patterns',
     ctaLabel: 'Explore Bug Bank →',
     ctaHref: '/missed-findings',
   },
@@ -913,7 +913,7 @@ export const VERIFIED_PROOF_METRICS: readonly ProofMetric[] = [
     detail: 'Hallucinated lines auto-dropped',
   },
   {
-    value: '362+',
+    value: '557+',
     countTarget: 108,
     countSuffix: '+',
     label: 'Learned Bug Patterns',
@@ -940,7 +940,7 @@ export type PipelineStep = Readonly<{
 export const PIPELINE_STEPS: readonly PipelineStep[] = [
   { num: '1', title: 'PR Opened', caption: 'GitHub App or paste diff' },
   { num: '2', title: 'Rust Security & SCA', caption: 'Secrets, paths & OSV.dev' },
-  { num: '3', title: 'Bug Bank + AI Review', caption: '362+ learned defect patterns' },
+  { num: '3', title: 'Bug Bank + AI Review', caption: '557+ learned defect patterns' },
   { num: '4', title: 'Verified PR Comment', caption: 'Every citation checked' },
 ] as const
 
@@ -1024,7 +1024,7 @@ export const ARCHITECTURE_TABS: readonly ArchitectureTab[] = [
   {
     id: 'bug-bank',
     title: 'Self-Learning Bug Bank',
-    shortDesc: '362+ learned defect patterns recalled automatically',
+    shortDesc: '557+ learned defect patterns recalled automatically',
   },
   {
     id: 'rust-security',
@@ -1372,7 +1372,7 @@ function buildShowcaseBugBankView(): HTMLElement {
   const loopSteps: readonly { step: string; title: string }[] = [
     { step: '01', title: 'Missed Bug Reported' },
     { step: '02', title: 'Human Adjudication' },
-    { step: '03', title: 'Pattern Indexed (362+)' },
+    { step: '03', title: 'Pattern Indexed (557+)' },
     { step: '04', title: 'Auto-Caught in Future PRs' },
   ]
   loopSteps.forEach((node, idx) => {
@@ -1748,7 +1748,7 @@ function buildBentoMicroWidget(kind: ProductPillar['widgetKind']): HTMLElement {
     row.append(
       el('span', 'Missed Bug', 'vf-sv-chip is-danger'),
       el('span', '→', 'vf-bento-arrow'),
-      el('span', '362+ Patterns', 'vf-sv-chip is-accent'),
+      el('span', '557+ Patterns', 'vf-sv-chip is-accent'),
       el('span', '→', 'vf-bento-arrow'),
       el('span', 'Blocked Next PR', 'vf-sv-chip is-ok'),
     )
@@ -2234,7 +2234,7 @@ function buildPricing(mountSignal: AbortSignal, onNavigate?: (path: string) => v
       benefits: [
         'Zero account, credit card, or API key required',
         '100% citation verification with zero hallucinated lines',
-        '362+ Self-Learning Bug Bank patterns included',
+        '557+ Self-Learning Bug Bank patterns included',
         'GitHub App, CLI, MCP Server, and web reviewer ready now',
       ],
       ctaLabel: 'Review a PR Free →',

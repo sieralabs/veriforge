@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overlapping-quantifiers-cause-redos-backtracking",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "overlapping-quantifiers-cause-redos-backtracking",
+  "category": "security",
+  "trigger": "A regex has adjacent quantifiers that both match the same character before a missing",
+  "guard_missing": "Make the character classes disjoint or use a negative lookahead to prevent backtracking.",
+  "root_cause": "Adjacent overlapping quantifiers both match backslashes, causing quadratic ReDoS backtracking on long URLs without",
+  "example": "`/^([a-z]+:[\\\\/]*)([^/?#]*)@/` takes quadratic time on `https:\\\\\\\\...` without `@`.",
+  "fix_example": "Make the character classes disjoint or add a negative lookahead to prevent backtracking into the",
+  "trap": "Not a bug when the regex engine is linear-time (e.g., RE2) or input length is",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/azure-sdk-for-js",
+    "pr_number": 41154,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/azure-sdk-for-js/pull/41154#discussion_r4957023517 at sdk/core/ts-http-runtime/src/util/sanitizer.ts:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

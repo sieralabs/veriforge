@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ansi-string-scanner-misses-c1-terminator",
+  "bank": "production",
+  "language": "Go",
+  "class": "ansi-string-scanner-misses-c1-terminator",
+  "category": "api-contract",
+  "trigger": "A terminal using 8-bit controls sends C1 ST (0x9c) to terminate an OSC/DCS/APC sequence.",
+  "guard_missing": "Recognizing 0x9c alongside ESC \\ and BEL as a valid string sequence terminator.",
+  "root_cause": "String sequence scanner only checks BEL and ESC \\, leaving 8-bit C1 ST (0x9c) sequences incomplete until timeout.",
+  "example": "Scanning only for BEL or ESC \\ leaves 0x9c-terminated sequences incomplete until timeout.",
+  "fix_example": "Recognize 0x9c alongside BEL and ESC \\ as a valid string sequence terminator.",
+  "trap": "The parser only supports 7-bit control sequences and never receives 8-bit C1 bytes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "junegunn/fzf",
+    "pr_number": 4926,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/junegunn/fzf/pull/4926#discussion_r4115343589 at src/tui/light.go:387.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

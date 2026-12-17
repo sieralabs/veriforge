@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-html-entities-option-decodes-non-xml",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "html-entities-option-decodes-non-xml",
+  "category": "api-contract",
+  "trigger": "Enabling an HTML entity option on an XML parser to support numeric character",
+  "guard_missing": "Configure an XML-only entity decoder supporting only the five predefined XML entities and",
+  "root_cause": "Enabling htmlEntities: true decodes 35 non-XML HTML named entities, diverging from standard XML parsers.",
+  "example": "Setting htmlEntities: true in fast-xml-parser silently decodes &nbsp; and &euro;, diverging from XML parsers",
+  "fix_example": "Configure an XML-only entity decoder supporting only the five predefined XML entities and numeric",
+  "trap": "When parsing HTML or intentionally supporting HTML named entities in XML.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/azure-sdk-for-js",
+    "pr_number": 41124,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xirzec (MIT); verbatim comment not stored. Source: https://github.com/Azure/azure-sdk-for-js/pull/41124#discussion_r4954448361 at sdk/core/core-xml/src/xml.ts:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

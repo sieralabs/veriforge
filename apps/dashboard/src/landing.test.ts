@@ -952,7 +952,7 @@ describe('visual product-first commercial landing page', () => {
     expect(VERIFIED_PROOF_METRICS.map((m) => m.value)).toEqual([
       '$0',
       '100%',
-      '362+',
+      '557+',
       '4 Core',
       'Open Source',
     ])

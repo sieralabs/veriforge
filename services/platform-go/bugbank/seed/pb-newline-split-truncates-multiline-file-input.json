@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-newline-split-truncates-multiline-file-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "newline-split-truncates-multiline-file-input",
+  "category": "api-contract",
+  "trigger": "Input file contains embedded newlines in secret or value",
+  "guard_missing": "Reader cuts at first newline instead of trimming trailing line endings",
+  "root_cause": "Splitting file input at the first newline silently truncates multi-line secrets instead of preserving embedded newlines.",
+  "example": "strings.Cut(data, \"\\n\") silently truncates a multi-line password file at the first newline",
+  "fix_example": "Read the full file and trim only trailing CR/LF line endings: `strings.TrimRight(string(data), \"\\r\\n\")`.",
+  "trap": "File format is explicitly specified as single-line with trailing comments",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-gitea/gitea",
+    "pr_number": 40929,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-gitea/gitea/pull/40929#discussion_r4957750333 at cmd/helper.go:179.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

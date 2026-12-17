@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pool-key-omits-proxy-distinction",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pool-key-omits-proxy-distinction",
+  "category": "data-integrity",
+  "trigger": "Connection pool keys a forwarded proxy connection only by scheme and proxy authority",
+  "guard_missing": "Pool key does not distinguish proxied connections from direct connections to the same authority",
+  "root_cause": "Keying pooled proxy connections only by scheme and proxy authority lets NO_PROXY direct requests reuse forwarded",
+  "example": "Direct request to proxy host via NO_PROXY reuses an existing forwarded connection from pool",
+  "fix_example": "Include a proxy-vs-direct distinction (e.g. Option<Proxy> or target host) in the pool key.",
+  "trap": "Direct and forwarded connections use separate pools or include proxy flag in key",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algesten/ureq",
+    "pr_number": 1242,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by algesten (Apache-2.0); verbatim comment not stored. Source: https://github.com/algesten/ureq/pull/1242#discussion_r4842468802 at src/pool.rs:418.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

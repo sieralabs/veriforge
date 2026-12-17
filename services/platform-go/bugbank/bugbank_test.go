@@ -179,6 +179,48 @@ func TestCompressedEntryFormatAndNoProvenanceInPrompt(t *testing.T) {
 	}
 }
 
+func TestCurationFieldsValidationAndHintRendering(t *testing.T) {
+	legacy := testOnlyGoPathTraversalEntry()
+	if err := legacy.Validate(); err != nil {
+		t.Fatalf("legacy entry without curation fields must stay valid: %v", err)
+	}
+	if strings.Contains(legacy.ToPromptHint().FormatCompressed(), "category:") {
+		t.Fatalf("legacy hint must not render curation lines")
+	}
+
+	curated := legacy
+	curated.Category = "security"
+	curated.RootCause = "user-controlled path is joined without containment check"
+	curated.FixExample = "clean path, then verify strings.HasPrefix(resolved, baseDir+separator)"
+	if err := curated.Validate(); err != nil {
+		t.Fatalf("curated entry Validate() unexpected error: %v", err)
+	}
+	formatted := curated.ToPromptHint().FormatCompressed()
+	for _, want := range []string{"category: security", "root-cause: user-controlled", "fix: clean path"} {
+		if !strings.Contains(formatted, want) {
+			t.Fatalf("curated hint missing %q:\n%s", want, formatted)
+		}
+	}
+	if tokens := EstimateTokens(formatted); tokens > MaxEntryPromptTokens {
+		t.Fatalf("curated hint tokens = %d > max %d", tokens, MaxEntryPromptTokens)
+	}
+	if !strings.Contains(curated.EmbeddingText(), "security") ||
+		!strings.Contains(curated.EmbeddingText(), "containment check") {
+		t.Fatalf("embedding text must include category and root cause")
+	}
+
+	partial := legacy
+	partial.Category = "security"
+	if err := partial.Validate(); err == nil {
+		t.Fatalf("partial curation (category only) must be rejected")
+	}
+	freeText := curated
+	freeText.Category = "performance"
+	if err := freeText.Validate(); err == nil {
+		t.Fatalf("free-text category outside taxonomy must be rejected")
+	}
+}
+
 func TestLoadProductionDirEmptyMissingAndIsolation(t *testing.T) {
 	// Missing production directory is valid and returns empty safely.
 	missingDir := filepath.Join(t.TempDir(), "does-not-exist", "production")
@@ -398,7 +440,7 @@ func TestRetrieverLanguageFilterThresholdDedupeAndCaps(t *testing.T) {
 		t.Fatalf("expected 1 deduplicated entry for same class, got %d: %+v", len(resDedupe.Entries), resDedupe.Entries)
 	}
 
-	// 4. Cap at 5 entries AND <= 450 tokens max.
+	// 4. Cap at 5 entries AND <= 750 tokens max.
 	var many []Entry
 	classes := []string{"class-a", "class-b", "class-c", "class-d", "class-e", "class-f", "class-g"}
 	for i, cls := range classes {
@@ -496,7 +538,7 @@ func TestConfigFromEnvDefaultsSafe(t *testing.T) {
 	}
 
 	// Out-of-range values for MAX_ENTRIES and MAX_TOKENS fall back to defaults
-	// (5 and 450), not clamped to 1.
+	// (5 and 750), not clamped to 1.
 	for _, raw := range []string{"0", "-1", "6", "999"} {
 		badEntriesCfg := ConfigFromEnv(func(k string) string {
 			if k == "VERIFORGE_BUGBANK_MAX_ENTRIES" {
@@ -508,7 +550,7 @@ func TestConfigFromEnvDefaultsSafe(t *testing.T) {
 			t.Fatalf("VERIFORGE_BUGBANK_MAX_ENTRIES=%q: got MaxEntries=%d, want default %d", raw, badEntriesCfg.MaxEntries, MaxInjectedEntries)
 		}
 	}
-	for _, raw := range []string{"0", "-1", "451", "999"} {
+	for _, raw := range []string{"0", "-1", "751", "999"} {
 		badTokensCfg := ConfigFromEnv(func(k string) string {
 			if k == "VERIFORGE_BUGBANK_MAX_TOKENS" {
 				return raw
@@ -1226,7 +1268,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedEntries() failed: %v", err)
 	}
-	const wantTotalSeeds = 362
+	const wantTotalSeeds = 557
 	if len(seeds) != wantTotalSeeds {
 		t.Fatalf("len(SeedEntries()) = %d, want %d", len(seeds), wantTotalSeeds)
 	}
@@ -1241,12 +1283,13 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	}
 	wantLangCounts := map[string]int{
 		"Markdown":   2,
-		"TypeScript": 148,
-		"Python":     37,
-		"Go":         140,
-		"Rust":       35,
+		"TypeScript": 204,
+		"Python":     65,
+		"Go":         215,
+		"Rust":       71,
 	}
 	gotLangCounts := make(map[string]int, len(wantLangCounts))
+	curatedCount := 0
 	seenIDs := make(map[string]bool, len(seeds))
 
 	for _, entry := range seeds {
@@ -1255,6 +1298,12 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		}
 		seenIDs[entry.ID] = true
 		gotLangCounts[entry.Language]++
+		if entry.Category != "" {
+			curatedCount++
+			if !Categories[entry.Category] || entry.RootCause == "" || entry.FixExample == "" {
+				t.Errorf("%s: curated entry must carry taxonomy category, root_cause, and fix_example", entry.ID)
+			}
+		}
 
 		if entry.Version != EntryVersion {
 			t.Errorf("%s: Version = %d, want %d", entry.ID, entry.Version, EntryVersion)
@@ -1375,6 +1424,10 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		if gotLangCounts[lang] != wantCount {
 			t.Errorf("seed language %q count = %d, want %d", lang, gotLangCounts[lang], wantCount)
 		}
+	}
+	// Wave-3 curated entries; legacy entries await a separate backfill pass.
+	if curatedCount != 195 {
+		t.Errorf("curated seed count = %d, want 195", curatedCount)
 	}
 }
 

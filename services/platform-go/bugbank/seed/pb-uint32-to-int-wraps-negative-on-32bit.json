@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uint32-to-int-wraps-negative-on-32bit",
+  "bank": "production",
+  "language": "Go",
+  "class": "uint32-to-int-wraps-negative-on-32bit",
+  "category": "api-contract",
+  "trigger": "Casting uint32 to signed int on 32-bit platforms wraps values >= 2^31 negative",
+  "guard_missing": "Check for negative length after uint32-to-int cast or compare as unsigned",
+  "root_cause": "Casting uint32 to signed int wraps values >= 2^31 negative on 32-bit builds, bypassing length > remaining.",
+  "example": "Negative checksumLen passes checksumLen > readPos and advances readPos past EOF",
+  "fix_example": "if length < 0 || length > remaining { return nil, errCorrupted }",
+  "trap": "Target platform is strictly 64-bit or length is already bounded",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dgraph-io/badger",
+    "pr_number": 2333,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matthewmcneely (Apache-2.0); verbatim comment not stored. Source: https://github.com/dgraph-io/badger/pull/2333#discussion_r3857616333 at table/table.go:438.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-short-circuit-on-count-ignores-payload",
+  "bank": "production",
+  "language": "Go",
+  "class": "short-circuit-on-count-ignores-payload",
+  "category": "api-contract",
+  "trigger": "Batch write short-circuits on zero row count while caller supplies non-empty payload fields",
+  "guard_missing": "Verify payload field slices are also empty before returning early",
+  "root_cause": "Short-circuiting on NumRows == 0 silently drops non-empty payload fields when custom options omit setting count.",
+  "example": "if req.GetNumRows() == 0 { return nil }",
+  "fix_example": "if req.GetNumRows() == 0 && len(req.GetFieldsData()) == 0 { return nil }",
+  "trap": "Not a bug when all callers construct requests through builders that always set count",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "milvus-io/milvus",
+    "pr_number": 57040,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by congqixia (Apache-2.0); verbatim comment not stored. Source: https://github.com/milvus-io/milvus/pull/57040#discussion_r4958213940 at client/milvusclient/write.go:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subnet-bit-or-without-mask",
+  "bank": "production",
+  "language": "Go",
+  "class": "subnet-bit-or-without-mask",
+  "category": "api-contract",
+  "trigger": "Caller passes IPNet with host bits set or mismatched IP/mask length to subnetting",
+  "guard_missing": "Mask network IP with network mask before ORing subnet index bits",
+  "root_cause": "ORing subnet bits onto an unmasked IP with host bits set or mismatched length produces duplicate or wrong subnets.",
+  "example": "Cloning unmasked IP and ORing subnet bits produces duplicate subnets or writes wrong byte",
+  "fix_example": "base := network.IP.Mask(network.Mask); ip := slices.Clone(base); ip[idx] |= byte(i) << shift",
+  "trap": "When all callers parse CIDRs via net.ParseCIDR which already masks IP",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coredns/coredns",
+    "pr_number": 8916,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by johnbelamaric (Apache-2.0); verbatim comment not stored. Source: https://github.com/coredns/coredns/pull/8916#discussion_r4954464627 at plugin/pkg/cidr/cidr.go:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

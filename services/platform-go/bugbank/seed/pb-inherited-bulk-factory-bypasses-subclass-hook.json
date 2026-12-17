@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inherited-bulk-factory-bypasses-subclass-hook",
+  "bank": "production",
+  "language": "Python",
+  "class": "inherited-bulk-factory-bypasses-subclass-hook",
+  "category": "api-contract",
+  "trigger": "Base class bulk factory bypasses subclass-overridden per-item validation or normalization",
+  "guard_missing": "Use per-item wrapper for subclasses unless they explicitly opt into bulk mode",
+  "root_cause": "Inherited bulk factory returns a wrapper that skips subclass-overridden per-item validation, silently bypassing",
+  "example": "PrimaryKeyRelatedField.many_init returns bulk field that skips overridden to_internal_value() in subclasses",
+  "fix_example": "Use the default per-item wrapper for subclasses unless they explicitly opt into bulk",
+  "trap": "Subclass does not override the per-item method or opts into bulk",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "encode/django-rest-framework",
+    "pr_number": 9984,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/encode/django-rest-framework/pull/9984#discussion_r3947167928 at rest_framework/relations.py:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

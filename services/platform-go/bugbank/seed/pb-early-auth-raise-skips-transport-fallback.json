@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-auth-raise-skips-transport-fallback",
+  "bank": "production",
+  "language": "Python",
+  "class": "early-auth-raise-skips-transport-fallback",
+  "category": "error-handling",
+  "trigger": "Auth error on primary transport mode aborts before trying fallback transport with different auth",
+  "guard_missing": "Record the error and re-raise only after all transport fallbacks fail",
+  "root_cause": "Re-raising InvalidPasswordError immediately on SSL connect aborts before trying non-SSL fallback, which may use different",
+  "example": "Re-raising InvalidPasswordError on SSL connect skips non-SSL fallback where hostnossl auth differs.",
+  "fix_example": "Save the first auth exception and re-raise it only after all transport fallbacks fail.",
+  "trap": "When all transport fallbacks share identical authentication requirements",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MagicStack/asyncpg",
+    "pr_number": 1331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by elprans (Apache-2.0); verbatim comment not stored. Source: https://github.com/MagicStack/asyncpg/pull/1331#discussion_r4052410078 at asyncpg/connect_utils.py:1112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

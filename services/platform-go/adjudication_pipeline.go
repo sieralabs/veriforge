@@ -1101,8 +1101,14 @@ func trimOneProductionWordProtected(fieldIdx int, val string, triggerProtectedRu
 }
 
 func enforceProductionTokenBudgetWithProtection(entry *bugbank.Entry, triggerProtectedRunes int, exampleProtectedRunes int) {
+	// Missed-finding promotions carry no curation fields yet, so they keep
+	// the legacy compact budget; curated entries may use the full cap.
+	budget := bugbank.MaxEntryPromptTokens
+	if entry.Category == "" {
+		budget = bugbank.LegacyMaxEntryPromptTokens
+	}
 	fields := []*string{&entry.Example, &entry.GuardMissing, &entry.Trigger, &entry.Class}
-	for bugbank.EstimateTokens(entry.ToPromptHint().FormatCompressed()) > bugbank.MaxEntryPromptTokens {
+	for bugbank.EstimateTokens(entry.ToPromptHint().FormatCompressed()) > budget {
 		// Pass 1: trim prose tails first while preserving extracted diff_hunk code tokens.
 		bestIdx := -1
 		bestNext := ""

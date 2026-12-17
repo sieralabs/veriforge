@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-singleflight-key-omits-echoed-fields",
+  "bank": "production",
+  "language": "Go",
+  "class": "singleflight-key-omits-echoed-fields",
+  "category": "concurrency",
+  "trigger": "Singleflight deduplication key omits request fields that are echoed back in the response",
+  "guard_missing": "Include all echoed request fields in the key or rewrite them per caller",
+  "root_cause": "Singleflight key omits echoed fields like name case and RD flag, returning mismatched responses to coalesced callers.",
+  "example": "Coalescing DNS queries by lowercased name returns wrong question case or RD flag to second caller",
+  "fix_example": "Include all echoed request fields in the singleflight key or rewrite them per caller.",
+  "trap": "Response is rebuilt per caller or the omitted fields are never echoed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tailscale/tailscale",
+    "pr_number": 23238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bcreane (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/tailscale/tailscale/pull/23238#discussion_r4939517486 at net/dns/resolver/tsdns.go:511.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

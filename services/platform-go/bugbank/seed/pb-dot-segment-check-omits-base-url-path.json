@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dot-segment-check-omits-base-url-path",
+  "bank": "production",
+  "language": "Python",
+  "class": "dot-segment-check-omits-base-url-path",
+  "category": "security",
+  "trigger": "Dot-segment traversal check inspects only relative path, ignoring base_url path.",
+  "guard_missing": "Check the assembled URL path after joining base_url and relative path.",
+  "root_cause": "Checking only the relative path misses dot-segment traversal embedded in the base_url path.",
+  "example": "base_url has /openai/deployments/foo and path ../../other; checking path alone misses traversal.",
+  "fix_example": "full_path = urlsplit(join_url(base_url, path)).path; if has_dot_segment(full_path): raise HTTPException(400)",
+  "trap": "When base_url is static and has no path prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mlflow/mlflow",
+    "pr_number": 28993,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mlflow/mlflow/pull/28993#discussion_r4952458903 at mlflow/gateway/providers/utils.py:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

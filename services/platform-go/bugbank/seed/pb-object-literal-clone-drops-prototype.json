@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-object-literal-clone-drops-prototype",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "object-literal-clone-drops-prototype",
+  "category": "api-contract",
+  "trigger": "Cloning an object into {} discards its prototype chain and inherited properties",
+  "guard_missing": "Preserve source prototype via Object.create(Object.getPrototypeOf(src))",
+  "root_cause": "Cloning an object into a plain {} literal discards its prototype chain and inherited properties.",
+  "example": "cloneDeep(Object.create({ where: { id: 1 } })) returns {} without inherited where",
+  "fix_example": "Initialize the clone with Object.create(Object.getPrototypeOf(src)) instead of {} (handling null-prototype and special objects).",
+  "trap": "When only plain own-property objects are valid inputs by contract",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sequelize/sequelize",
+    "pr_number": 18635,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sequelize/sequelize/pull/18635#discussion_r4753202255 at packages/core/src/utils/object.ts:179.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

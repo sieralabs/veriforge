@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parent-element-stops-at-shadow-root",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "parent-element-stops-at-shadow-root",
+  "category": "ui-state",
+  "trigger": "Element inside Shadow DOM has ancestor styles or properties on shadow host",
+  "guard_missing": "Ancestor traversal does not cross ShadowRoot host boundary",
+  "root_cause": "Walking ancestors with parentElement stops at ShadowRoot, missing CSS zoom styles on shadow hosts and outer ancestors.",
+  "example": "Walking DOM with current.parentElement stops at ShadowRoot, missing CSS zoom on host",
+  "fix_example": "Traverse ancestors with a shadow-crossing helper like getParentNode() until the document root, reading styles only on HTMLElements.",
+  "trap": "Code intentionally scopes traversal to the current shadow tree",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "floating-ui/floating-ui",
+    "pr_number": 3463,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/floating-ui/floating-ui/pull/3463#discussion_r3121694118 at packages/dom/src/utils/getCSSZoom.ts:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

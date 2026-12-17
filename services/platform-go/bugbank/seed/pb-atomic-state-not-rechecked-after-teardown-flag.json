@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-atomic-state-not-rechecked-after-teardown-flag",
+  "bank": "production",
+  "language": "Rust",
+  "class": "atomic-state-not-rechecked-after-teardown-flag",
+  "category": "concurrency",
+  "trigger": "Producer writes slot state then sets teardown flag between consumer's two atomic loads",
+  "guard_missing": "Re-check slot state after observing teardown flag before panicking or aborting",
+  "root_cause": "Producer writes slot state then sets teardown flag between consumer's two loads, causing false panic on valid send.",
+  "example": "Loop checks state == 0 then teardown_flag == true and panics despite concurrent write",
+  "fix_example": "if teardown.load(Acquire) { if slot.state.load(Acquire) & WRITE == 0 { panic!(); } }",
+  "trap": "When teardown flag is only set after all slot writes are globally visible",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "crossbeam-rs/crossbeam",
+    "pr_number": 1375,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by taiki-e (Apache-2.0); verbatim comment not stored. Source: https://github.com/crossbeam-rs/crossbeam/pull/1375#discussion_r4817569660 at crossbeam-channel/src/flavors/list.rs:656.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

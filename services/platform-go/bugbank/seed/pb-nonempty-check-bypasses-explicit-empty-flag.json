@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonempty-check-bypasses-explicit-empty-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonempty-check-bypasses-explicit-empty-flag",
+  "category": "api-contract",
+  "trigger": "Caller passes --flag=\"\" (e.g. from an unset shell variable)",
+  "guard_missing": "Check whether the flag was explicitly supplied rather than value != \"\"",
+  "root_cause": "Checking value != \"\" skips validation when --flag=\"\" is explicitly passed, silently bypassing the required check.",
+  "example": "Validating `if opts.Sha != \"\" && !isValid(opts.Sha)` lets `--sha=\"\"` bypass the check.",
+  "fix_example": "if cmd.Flags().Changed(\"flag\") && !isValid(opts.Flag) { return err }",
+  "trap": "Empty string is intentionally documented as equivalent to omitting the flag",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cli/cli",
+    "pr_number": 15334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/cli/cli/pull/15334#discussion_r4910314548 at pkg/cmd/pr/merge/merge.go:146. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-gitea/gitea/pull/40929#discussion_r4957699801 at cmd/admin_user_create.go:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

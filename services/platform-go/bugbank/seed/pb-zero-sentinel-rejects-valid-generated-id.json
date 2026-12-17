@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-sentinel-rejects-valid-generated-id",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-sentinel-rejects-valid-generated-id",
+  "category": "error-handling",
+  "trigger": "Code treats a zero return value as a failure sentinel for an integer ID",
+  "guard_missing": "Detect failure via an explicit status or boolean rather than checking for ID == 0",
+  "root_cause": "Treating last_insert_rowid() == 0 as a failure sentinel rejects valid inserts that legitimately generate rowid 0.",
+  "example": "An insert helper checks last_insert_rowid() == 0 as an error, failing when rowid 0 is validly generated",
+  "fix_example": "Detect insertion failure via statement metadata or execution status instead of checking if rowid == 0 { return",
+  "trap": "The ID domain is strictly positive and zero can never be produced",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rusqlite/rusqlite",
+    "pr_number": 1918,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rusqlite/rusqlite/pull/1918#discussion_r4307174599 at src/statement.rs:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

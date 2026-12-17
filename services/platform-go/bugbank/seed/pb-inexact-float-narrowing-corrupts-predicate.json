@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inexact-float-narrowing-corrupts-predicate",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inexact-float-narrowing-corrupts-predicate",
+  "category": "data-integrity",
+  "trigger": "Predicate compares a narrower float column against an inexactly rounded wider literal",
+  "guard_missing": "Widen the column to the literal type when narrowing is inexact",
+  "root_cause": "Narrowing a wider float literal to Float16 rounds inexactly, causing predicates to match wrong rows.",
+  "example": "Coercing `float16_col = 3.15_f64` rounds 3.15 to 3.150390625, matching wrong rows.",
+  "fix_example": "if !fitsExact(lit, colType) { widenColumn(col, litType) } else { narrowLiteral(lit, colType) }",
+  "trap": "The wider literal is exactly representable in the narrower float type",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "delta-io/delta-rs",
+    "pr_number": 5243,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/delta-io/delta-rs/pull/5243#discussion_r4955990638 at crates/core/src/delta_datafusion/utils.rs:514.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

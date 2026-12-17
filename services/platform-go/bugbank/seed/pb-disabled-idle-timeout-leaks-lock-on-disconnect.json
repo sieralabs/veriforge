@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-disabled-idle-timeout-leaks-lock-on-disconnect",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "disabled-idle-timeout-leaks-lock-on-disconnect",
+  "category": "resource-lifecycle",
+  "trigger": "Client host loses power or network while holding a",
+  "guard_missing": "TCP keepalive settings when idle_in_transaction_session_timeout is disabled on the",
+  "root_cause": "Disabling idle_in_transaction_session_timeout without configuring TCP keepalives leaves database locks",
+  "example": "Setting idle_in_transaction_session_timeout to 0 without tcp_keepalives_idle leaves locks held",
+  "fix_example": "Set transaction-local tcp_keepalives_idle, tcp_keepalives_interval, and tcp_keepalives_count alongside disabling idle_in_transaction_session_timeout.",
+  "trap": "TCP keepalives are configured or the lock is released on",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "strapi/strapi",
+    "pr_number": 29172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by giu1io (NOASSERTION); verbatim comment not stored. Source: https://github.com/strapi/strapi/pull/29172#discussion_r4946446346 at packages/core/database/src/dialects/postgresql/index.ts:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

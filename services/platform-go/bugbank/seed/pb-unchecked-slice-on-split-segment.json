@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-slice-on-split-segment",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-slice-on-split-segment",
+  "category": "api-contract",
+  "trigger": "Splitting an empty or delimiter-terminated string yields an empty segment that is sliced",
+  "guard_missing": "Missing emptiness or strip_prefix check before slicing s[1..]",
+  "root_cause": "Splitting empty or delimiter-terminated strings yields empty segments, causing out-of-bounds panic when slicing s[1..].",
+  "example": "env::var(\"PATHEXT\").unwrap_or_default().split(';').map(|s| s[1..].to_string())",
+  "fix_example": "input.split(';').filter_map(|s| { let s = s.trim().strip_prefix('.').unwrap_or(s); (!s.is_empty()).then(|| s.to_uppercase()) })",
+  "trap": "Not a bug if empty segments are filtered out before slicing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eza-community/eza",
+    "pr_number": 1318,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (EUPL-1.2); verbatim comment not stored. Source: https://github.com/eza-community/eza/pull/1318#discussion_r3108507710 at src/fs/file.rs:371.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

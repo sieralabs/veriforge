@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refcount-ignores-active-cached-instances",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "refcount-ignores-active-cached-instances",
+  "category": "resource-lifecycle",
+  "trigger": "A payload refcount only tracks installed factories while dropping factories before cached instances",
+  "guard_missing": "Counting active cached module instances in the payload refcount until they are evicted",
+  "root_cause": "Payload refcount only counts installed factories, releasing the payload while active cached module instances",
+  "example": "Marking a module stale drops its factory and releases its payload while cached code",
+  "fix_example": "Increment payload refcount on module instance init and decrement/release on cache removal",
+  "trap": "Dropping the factory immediately tears down all associated cached instances",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rolldown/rolldown",
+    "pr_number": 12198,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shulaoda (MIT); verbatim comment not stored. Source: https://github.com/rolldown/rolldown/pull/12198#discussion_r4851396623 at crates/rolldown_plugin_hmr/src/runtime/runtime-extra-dev-common.js:883.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

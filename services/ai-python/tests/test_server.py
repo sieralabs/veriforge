@@ -77,26 +77,34 @@ class ValidationTests(unittest.TestCase):
         five = validate_review_job({**VALID_JOB, "bug_bank_hints": [VALID_HINT] * 5})
         self.assertEqual(len(five["bug_bank_hints"]), 5)
         self.assertEqual(five["bug_bank_hints"][0], VALID_HINT)
-        # Exactly 3000 total characters across 5 hints (600 chars per hint).
+        # Exactly 4500 total characters across 5 hints (900 chars per hint).
         at_total_cap = {
             "class": "c" * 120,
-            "trigger": "t" * 120,
-            "guard_missing": "g" * 120,
-            "example": "e" * 120,
-            "trap": "p" * 120,
+            "trigger": "t" * 240,
+            "guard_missing": "g" * 240,
+            "example": "e" * 240,
+            "trap": "p" * 60,
         }
         validated = validate_review_job({**VALID_JOB, "bug_bank_hints": [at_total_cap] * 5})
         self.assertEqual(len(validated["bug_bank_hints"]), 5)
+        curated = {
+            **VALID_HINT,
+            "category": "resource-lifecycle",
+            "root_cause": "close error discarded after buffered writes",
+            "fix_example": "err := f.Close(); return err",
+        }
+        validated = validate_review_job({**VALID_JOB, "bug_bank_hints": [curated]})
+        self.assertEqual(validated["bug_bank_hints"][0], curated)
 
     def test_bug_bank_hints_invalid_cases_are_rejected(self):
         at_total_cap = {
             "class": "c" * 120,
-            "trigger": "t" * 120,
-            "guard_missing": "g" * 120,
-            "example": "e" * 120,
-            "trap": "p" * 120,
+            "trigger": "t" * 240,
+            "guard_missing": "g" * 240,
+            "example": "e" * 240,
+            "trap": "p" * 60,
         }
-        over_total_cap = {**at_total_cap, "trap": "p" * 121}
+        over_total_cap = {**at_total_cap, "trap": "p" * 61}
         invalid_cases = [
             None,
             "not-a-list",
@@ -116,6 +124,9 @@ class ValidationTests(unittest.TestCase):
             [{**VALID_HINT, "example": "e" * 241}],
             [{**VALID_HINT, "trap": "p" * 241}],
             [at_total_cap, at_total_cap, at_total_cap, at_total_cap, over_total_cap],
+            [{**VALID_HINT, "category": "security"}],
+            [{**VALID_HINT, "category": "performance", "root_cause": "r", "fix_example": "f"}],
+            [{**VALID_HINT, "root_cause": "r", "fix_example": "f"}],
         ]
         for hints in invalid_cases:
             with self.subTest(hints=hints):

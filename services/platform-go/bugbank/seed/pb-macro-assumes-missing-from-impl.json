@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-macro-assumes-missing-from-impl",
+  "bank": "production",
+  "language": "Rust",
+  "class": "macro-assumes-missing-from-impl",
+  "category": "api-contract",
+  "trigger": "A conversion macro is invoked for a type that lacks the underlying trait implementation",
+  "guard_missing": "Provide a dedicated trait implementation for types not convertible via the macro's target trait",
+  "root_cause": "Invoking a conversion macro that calls i64::from(x) on bool fails compilation because From<bool> for i64",
+  "example": "Invoking a macro that calls i64::from(x) on bool fails to compile because From<bool> for i64",
+  "fix_example": "Implement From<bool> for Target explicitly (mapping false/true to 0/1) instead of invoking the integer macro.",
+  "trap": "A custom From<bool> for the target integer type is already in scope",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rusqlite/rusqlite",
+    "pr_number": 1896,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rusqlite/rusqlite/pull/1896#discussion_r3889096207 at src/types/value.rs:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

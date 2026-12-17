@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-validation-silently-drops-unlisted-option",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "removed-validation-silently-drops-unlisted-option",
+  "category": "api-contract",
+  "trigger": "Validation against an incomplete driver allowlist is removed instead of completing the allowlist",
+  "guard_missing": "Keeping validation for supported types or populating the allowlist with all capable types",
+  "root_cause": "Removing length validation against an incomplete driver allowlist silently creates a 1-char column",
+  "example": "Dropping the length-support check causes char(10) on a driver missing char from its",
+  "fix_example": "Populate driver allowlists with all length-capable types before removing the validation check",
+  "trap": "The allowlist is guaranteed complete and the driver truly ignores the option",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typeorm/typeorm",
+    "pr_number": 12742,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alumni (MIT); verbatim comment not stored. Source: https://github.com/typeorm/typeorm/pull/12742#discussion_r4740800808 at packages/typeorm/src/metadata-builder/EntityMetadataValidator.ts:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-param-object-lost-on-partial",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "default-param-object-lost-on-partial",
+  "category": "api-contract",
+  "trigger": "Function uses options = { a: true, b: true } default parameter for optional config",
+  "guard_missing": "Merge options with defaults ({ ...DEFAULTS, ...options }) or destructure with per-property defaults",
+  "root_cause": "Default parameter objects only apply when undefined, so passing a partial object drops defaults for omitted",
+  "example": "Calling fn(x, { a: true }) leaves options.b as undefined instead of its default true",
+  "fix_example": "Merge options with defaults ({ ...DEFAULTS, ...options }) or destructure with per-property defaults.",
+  "trap": "Not a bug if undefined is intended to mean false for all omitted boolean options",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mantinedev/mantine",
+    "pr_number": 8890,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mantinedev/mantine/pull/8890#discussion_r3240034580 at packages/@mantine/core/src/components/Highlight/highlighter/highlighter.ts:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

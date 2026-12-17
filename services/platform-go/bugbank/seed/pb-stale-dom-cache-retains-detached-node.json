@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-dom-cache-retains-detached-node",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-dom-cache-retains-detached-node",
+  "category": "resource-lifecycle",
+  "trigger": "Cached DOM node fails containment check but module-level reference is not cleared",
+  "guard_missing": "Reset cached reference to null when document.body.contains(cached) returns false",
+  "root_cause": "Module-level cached DOM node is not cleared when containment check fails, retaining detached nodes and",
+  "example": "A singleton cachedNode is checked with body.contains, but on false it stays referenced, leaking the detached",
+  "fix_example": "Set cachedNode = null when !document.body.contains(cachedNode) before querying or creating a new node.",
+  "trap": "Not a bug if the cache is immediately overwritten on the next line",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mantinedev/mantine",
+    "pr_number": 9101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mantinedev/mantine/pull/9101#discussion_r3733326090 at packages/@mantine/core/src/components/Portal/Portal.tsx:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

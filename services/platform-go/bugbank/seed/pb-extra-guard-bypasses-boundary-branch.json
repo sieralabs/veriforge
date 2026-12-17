@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-extra-guard-bypasses-boundary-branch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "extra-guard-bypasses-boundary-branch",
+  "category": "api-contract",
+  "trigger": "Adding secondary check to boundary equality lets invalid variants fall through",
+  "guard_missing": "Keep boundary check unconditional and validate secondary constraints inside the branch",
+  "root_cause": "Adding a secondary fraction check to the hours === 24 guard lets 24.x inputs fall through to hours < 25.",
+  "example": "Checking hours === 24 && !hasNonzeroFraction lets 24.1 fall through to hours < 25",
+  "fix_example": "if (hours === 24) { return minutes === 0 && seconds === 0 && !hasNonzeroFraction(hFrac, mFrac, sFrac); }",
+  "trap": "Fallback branch also rejects the invalid secondary values",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "date-fns/date-fns",
+    "pr_number": 4416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TARUNTEjjjj (unknown); verbatim comment not stored. Source: https://github.com/date-fns/date-fns/pull/4416#discussion_r4604335834 at pkgs/core/src/parseISO/index.ts:344.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

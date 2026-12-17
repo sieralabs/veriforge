@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-nil-return-from-copy-helper",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-nil-return-from-copy-helper",
+  "category": "error-handling",
+  "trigger": "Code mutates result of a copy helper without checking for nil return",
+  "guard_missing": "Nil check on copy helper return value before dereferencing",
+  "root_cause": "Copy helper returns nil for bare header types, causing a nil pointer dereference when mutating the copied result.",
+  "example": "dns.Copy(b) returns nil for bare RR_Header, panicking on b.Header().Class assignment",
+  "fix_example": "if isBareHeader(a) || isBareHeader(b) { return false }; copied := copy(b); if copied == nil { return false }",
+  "trap": "Copy helper is guaranteed non-nil for all types reaching this branch",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coredns/coredns",
+    "pr_number": 8844,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houyuwushang (Apache-2.0); verbatim comment not stored. Source: https://github.com/coredns/coredns/pull/8844#discussion_r4735649331 at plugin/dynupdate/zone.go:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

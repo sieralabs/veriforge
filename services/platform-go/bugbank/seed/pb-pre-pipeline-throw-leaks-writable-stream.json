@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-pipeline-throw-leaks-writable-stream",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pre-pipeline-throw-leaks-writable-stream",
+  "category": "resource-lifecycle",
+  "trigger": "Source stream factory throws synchronously before pipeline() is invoked",
+  "guard_missing": "Destroy caller-provided writable stream in catch block before pipeline",
+  "root_cause": "Synchronous throw in source factory before pipeline() leaves caller-provided writable stream open, leaking its descriptor.",
+  "example": "Calling pipeline(createSource(), dst) leaks dst's file descriptor if createSource() throws synchronously.",
+  "fix_example": "try { await pipeline(createSrc(), dst); } catch (err) { dst.destroy(err); throw err; }",
+  "trap": "Caller retains ownership of dst and destroys it on any thrown error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "appium/appium",
+    "pr_number": 23338,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/appium/appium/pull/23338#discussion_r4928175519 at packages/support/lib/zip.ts:356.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

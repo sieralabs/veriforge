@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fast-path-skips-context-cancellation",
+  "bank": "production",
+  "language": "Go",
+  "class": "fast-path-skips-context-cancellation",
+  "category": "concurrency",
+  "trigger": "A fast-path option skips the only call that receives the caller context",
+  "guard_missing": "No context cancellation check or observer when the fast-path branch is taken",
+  "root_cause": "A fast-path branch skips the only blocking call that receives the context, ignoring caller cancellation and leaking resources.",
+  "example": "StartContext calls non-blocking StartDial and skips AwaitConnect(ctx) when early-start is enabled",
+  "fix_example": "Observe context cancellation in the fast-path branch and trigger cleanup/shutdown when canceled.",
+  "trap": "When the fast-path call itself accepts and honors the caller context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pion/webrtc",
+    "pr_number": 3362,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Awuqing (MIT); verbatim comment not stored. Source: https://github.com/pion/webrtc/pull/3362#discussion_r4365797126 at icetransport.go:210.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

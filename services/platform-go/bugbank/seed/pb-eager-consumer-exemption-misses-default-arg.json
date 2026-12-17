@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-consumer-exemption-misses-default-arg",
+  "bank": "production",
+  "language": "Python",
+  "class": "eager-consumer-exemption-misses-default-arg",
+  "category": "api-contract",
+  "trigger": "A static check exempts all arguments of min or max as eager consumers.",
+  "guard_missing": "Restrict the exemption to the key argument instead of all call arguments.",
+  "root_cause": "min/max return default= uncalled when the iterable is empty, so exempting all arguments misses escaping closures.",
+  "example": "Exempting min(items, default=lambda: x) treats default as eagerly called, missing loop-variable capture.",
+  "fix_example": "Restrict the eager-consumer exemption for min/max to the key= keyword argument, excluding default=.",
+  "trap": "When the lambda is passed to key= or to functions like sorted() with no default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pylint-dev/pylint",
+    "pr_number": 11727,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agustin18 (GPL-2.0); verbatim comment not stored. Source: https://github.com/pylint-dev/pylint/pull/11727#discussion_r4362739697 at pylint/checkers/variables.py:3203.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

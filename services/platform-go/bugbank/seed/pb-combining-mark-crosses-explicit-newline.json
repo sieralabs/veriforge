@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-combining-mark-crosses-explicit-newline",
+  "bank": "production",
+  "language": "Rust",
+  "class": "combining-mark-crosses-explicit-newline",
+  "category": "ui-state",
+  "trigger": "Combining mark arrives at column zero after an explicit newline rather than a line wrap",
+  "guard_missing": "Missing check that the current row is a wrapped continuation before indexing previous row",
+  "root_cause": "Cursor at column zero unconditionally indexes previous row, attaching combining marks across explicit newlines instead of wraps.",
+  "example": "if cursor.x == 0 && cursor.y > 0 { return prev_row.last_mut(); }",
+  "fix_example": "if cursor.x == 0 && cursor.y > 0 && is_wrapped(row) { return prev_row.last_mut(); } return None;",
+  "trap": "Not a bug when the current row is a soft-wrapped continuation of the previous row",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zellij-org/zellij",
+    "pr_number": 4793,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zellij-org/zellij/pull/4793#discussion_r2883697787 at zellij-server/src/panes/grid.rs:1501.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

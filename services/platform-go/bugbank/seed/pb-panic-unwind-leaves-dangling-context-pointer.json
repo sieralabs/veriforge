@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-panic-unwind-leaves-dangling-context-pointer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "panic-unwind-leaves-dangling-context-pointer",
+  "category": "resource-lifecycle",
+  "trigger": "A callback panics while mutable state holds a pointer to a stack-local",
+  "guard_missing": "RAII drop guard to restore previous context pointer on panic unwind",
+  "root_cause": "Panic during callback skips manual state restoration, leaving a dangling pointer to a destroyed stack-local variable.",
+  "example": "Store &local_ctx in state, call user callback, restore after; panic skips restore",
+  "fix_example": "Use an RAII drop guard (struct with Drop impl) to restore the previous pointer on unwind.",
+  "trap": "When the inner call cannot panic or the pointer is never reused",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "parcel-bundler/lightningcss",
+    "pr_number": 1289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/parcel-bundler/lightningcss/pull/1289#discussion_r4439579823 at src/rules/style.rs:316.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

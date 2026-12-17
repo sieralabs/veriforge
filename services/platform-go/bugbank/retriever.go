@@ -26,7 +26,7 @@ type Config struct {
 
 // ConfigFromEnv parses bug-bank retrieval settings from environment variables.
 // Defaults are safe: Enabled=false, MinSimilarity=0.25, MaxEntries=5,
-// MaxTokens=450.
+// MaxTokens=750.
 func ConfigFromEnv(getenv func(string) string) Config {
 	cfg := Config{
 		Enabled:       parseBoolFlag(getenv("VERIFORGE_BUGBANK_ENABLED")),

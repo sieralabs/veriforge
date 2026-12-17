@@ -2147,8 +2147,8 @@ func TestReplayBugBankDisabledIgnoresPopulatedProductionDir(t *testing.T) {
 	entry.FileContext = eval.FileContext{
 		Path: "pkg/files.go",
 		Excerpt: `target := filepath.Join(baseDir, r.URL.Query().Get("file"))
-data, err := os.ReadFile(target)
-if err != nil { return err }`,
+data := mustReadFile(target)
+serveBytes(data)`,
 	}
 	_, datasetDir := confirmDataset(t, entry)
 	ai, captured, rawBodies, mu := newReplayCapturingAIServer(t)
@@ -2235,8 +2235,8 @@ func TestReplayBugBankEnabledInjectsOnlyProductionHintsAndExcludesMeasurementAnd
 	evalProdMatch.FileContext = eval.FileContext{
 		Path: "pkg/files.go",
 		Excerpt: `target := filepath.Join(baseDir, r.URL.Query().Get("file"))
-data, err := os.ReadFile(target)
-if err != nil { return err }`,
+data := mustReadFile(target)
+serveBytes(data)`,
 	}
 
 	evalMeas := cliEntry("vb-replay-meas-pr52")

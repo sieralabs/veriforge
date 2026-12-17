@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-ctx-check-misses-final-iteration",
+  "bank": "production",
+  "language": "Go",
+  "class": "loop-ctx-check-misses-final-iteration",
+  "category": "concurrency",
+  "trigger": "Context cancellation occurs during the final iteration of a loop checking ctx.Err() only at top.",
+  "guard_missing": "Check ctx.Err() after the iteration work completes, including after the last item.",
+  "root_cause": "Checking ctx.Err() only at loop top misses cancellation during the final iteration, returning nil.",
+  "example": "Loop checks ctx.Err() at start; final Reconcile hits cancellation, logs error, loop exits returning nil.",
+  "fix_example": "for _, k := range keys { err := work(ctx, k); if ctx.Err() != nil { return ctx.Err() }; log(err)",
+  "trap": "When the work function itself returns ctx.Err() and the loop propagates it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kyverno/kyverno",
+    "pr_number": 19284,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kyverno/kyverno/pull/19284#discussion_r4942156260 at pkg/cel/engine/warmup.go:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

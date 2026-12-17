@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trailing-props-spread-overwrites-internal-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "trailing-props-spread-overwrites-internal-handler",
+  "category": "ui-state",
+  "trigger": "JSX element spreads {...others} after an internal event handler like onMouseLeave",
+  "guard_missing": "Destructure the handler from props and compose both internal and consumer callbacks",
+  "root_cause": "Spreading {...others} after an internal event handler lets consumer props overwrite it and skip",
+  "example": "<Box onMouseLeave={reset} {...others} /> drops reset whenever a caller passes onMouseLeave",
+  "fix_example": "Destructure onMouseLeave from props and compose both internal reset and consumer callback in one handler.",
+  "trap": "Not a bug when consumer props are intentionally allowed to replace the default handler",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mantinedev/mantine",
+    "pr_number": 8768,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mantinedev/mantine/pull/8768#discussion_r3067945289 at packages/@mantine/charts/src/ChartLegend/ChartLegend.tsx:130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

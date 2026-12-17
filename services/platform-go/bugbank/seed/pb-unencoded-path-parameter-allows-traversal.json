@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unencoded-path-parameter-allows-traversal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unencoded-path-parameter-allows-traversal",
+  "category": "security",
+  "trigger": "A user-supplied identifier containing %2e%2e or ../.. is interpolated unencoded into a URL path.",
+  "guard_missing": "URL-encode the parameter as a single path segment before interpolating it into the URL.",
+  "root_cause": "Interpolating an unencoded path parameter into a URL allows %2e%2e or ../.. to traverse and",
+  "example": "Constructing a signed URL with `/hubs/${hubName}/client` lets `../..` normalize to `/`.",
+  "fix_example": "Encode the parameter as a single path segment with encodeURIComponent before constructing the URL.",
+  "trap": "Not a bug when the parameter is passed through encodeURIComponent before URL construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/azure-sdk-for-js",
+    "pr_number": 41168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/azure-sdk-for-js/pull/41168#discussion_r4958595626 at sdk/web-pubsub/web-pubsub/src/hubClient.ts:411.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

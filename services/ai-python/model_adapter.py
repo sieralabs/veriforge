@@ -60,7 +60,7 @@ MAX_CONTEXT_FILE_CHARS = 100_000
 MAX_CONTEXT_TOTAL_CHARS = 200_000
 MAX_DIFF_CONTEXT_CHARS = 65_536
 MAX_BUG_BANK_HINTS = 5
-MAX_BUG_BANK_HINT_CHARS_TOTAL = 3_000
+MAX_BUG_BANK_HINT_CHARS_TOTAL = 4_500
 _BUG_BANK_HINT_FIELD_LIMITS: dict[str, int] = {
     "class": 120,
     "trigger": 240,
@@ -68,6 +68,23 @@ _BUG_BANK_HINT_FIELD_LIMITS: dict[str, int] = {
     "example": 240,
     "trap": 240,
 }
+# Curation fields (wave-3+): present together or not at all (legacy hints).
+_BUG_BANK_HINT_CURATION_LIMITS: dict[str, int] = {
+    "category": 32,
+    "root_cause": 240,
+    "fix_example": 240,
+}
+_BUG_BANK_HINT_CATEGORIES = frozenset(
+    {
+        "concurrency",
+        "error-handling",
+        "security",
+        "resource-lifecycle",
+        "api-contract",
+        "ui-state",
+        "data-integrity",
+    }
+)
 _BUG_BANK_HINT_FIELDS = frozenset(_BUG_BANK_HINT_FIELD_LIMITS)
 MAX_FINDINGS = 50
 MAX_RESPONSE_BYTES = 1_048_576
@@ -511,10 +528,17 @@ def _validated_bug_bank_hints(value: Any) -> list[dict[str, str]]:
     validated: list[dict[str, str]] = []
     total_chars = 0
     for item in value:
-        if not isinstance(item, dict) or set(item) != _BUG_BANK_HINT_FIELDS:
+        if not isinstance(item, dict) or not (
+            set(item) == _BUG_BANK_HINT_FIELDS
+            or set(item) == _BUG_BANK_HINT_FIELDS | set(_BUG_BANK_HINT_CURATION_LIMITS)
+        ):
+            raise ModelAdapterError("invalid_input", "invalid bug_bank_hints", retryable=False)
+        if "category" in item and item["category"] not in _BUG_BANK_HINT_CATEGORIES:
             raise ModelAdapterError("invalid_input", "invalid bug_bank_hints", retryable=False)
         validated_item: dict[str, str] = {}
-        for field, max_len in _BUG_BANK_HINT_FIELD_LIMITS.items():
+        for field, max_len in {**_BUG_BANK_HINT_FIELD_LIMITS, **_BUG_BANK_HINT_CURATION_LIMITS}.items():
+            if field not in item:
+                continue
             field_value = item[field]
             if not isinstance(field_value, str) or not field_value.strip() or len(field_value) > max_len:
                 raise ModelAdapterError("invalid_input", "invalid bug_bank_hints", retryable=False)
@@ -618,12 +642,22 @@ def _build_messages(
                 [
                     f"[pattern {index}]",
                     f"class: {_sanitize_hint_field(hint['class'])}",
-                    f"trigger: {_sanitize_hint_field(hint['trigger'])}",
-                    f"guard-missing: {_sanitize_hint_field(hint['guard_missing'])}",
-                    f"example: {_sanitize_hint_field(hint['example'])}",
-                    f"trap: {_sanitize_hint_field(hint['trap'])}",
                 ]
             )
+            if "category" in hint:
+                hint_lines.append(f"category: {_sanitize_hint_field(hint['category'])}")
+            hint_lines.extend(
+                [
+                    f"trigger: {_sanitize_hint_field(hint['trigger'])}",
+                    f"guard-missing: {_sanitize_hint_field(hint['guard_missing'])}",
+                ]
+            )
+            if "root_cause" in hint:
+                hint_lines.append(f"root-cause: {_sanitize_hint_field(hint['root_cause'])}")
+            hint_lines.append(f"example: {_sanitize_hint_field(hint['example'])}")
+            if "fix_example" in hint:
+                hint_lines.append(f"fix: {_sanitize_hint_field(hint['fix_example'])}")
+            hint_lines.append(f"trap: {_sanitize_hint_field(hint['trap'])}")
         parts.append("\n".join(hint_lines))
     return [
         {"role": "system", "content": _SYSTEM_PROMPT},

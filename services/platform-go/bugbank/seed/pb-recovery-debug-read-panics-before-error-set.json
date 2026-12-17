@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recovery-debug-read-panics-before-error-set",
+  "bank": "production",
+  "language": "Go",
+  "class": "recovery-debug-read-panics-before-error-set",
+  "category": "error-handling",
+  "trigger": "Panic recovery sets return error only after unguarded debug reads that can panic",
+  "guard_missing": "Set return error first or wrap debug reads in nested recover",
+  "root_cause": "Deferred panic recovery performs unguarded debug reads before assigning the return error, so a secondary panic escapes.",
+  "example": "defer recover() reads corrupt slice for debug log before assigning err; second panic escapes",
+  "fix_example": "Assign the return error before debug reads or wrap debug reads in a nested defer recover().",
+  "trap": "When debug formatting cannot panic or error is assigned before logging",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dgraph-io/badger",
+    "pr_number": 2333,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matthewmcneely (Apache-2.0); verbatim comment not stored. Source: https://github.com/dgraph-io/badger/pull/2333#discussion_r3815153301 at table/table.go:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

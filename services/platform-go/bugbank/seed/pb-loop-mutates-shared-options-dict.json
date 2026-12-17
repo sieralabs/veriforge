@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-mutates-shared-options-dict",
+  "bank": "production",
+  "language": "Python",
+  "class": "loop-mutates-shared-options-dict",
+  "category": "data-integrity",
+  "trigger": "A loop mutates a shared options dictionary in-place while also reading per-iteration defaults",
+  "guard_missing": "Copy the options dictionary per iteration or store resolved values in a local",
+  "root_cause": "Mutating a shared options dictionary in-place inside a loop overwrites defaults for all subsequent",
+  "example": "In a loop, setting `opts['color'] = opts.get('color', item_color)` overwrites `opts` on iteration 1, shadowing",
+  "fix_example": "Copy the options dict per iteration or store the resolved value in a local",
+  "trap": "When the caller intentionally wants the first iteration's resolved value to persist across iterations",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mwaskom/seaborn",
+    "pr_number": 3691,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MaozGelbart (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/mwaskom/seaborn/pull/3691#discussion_r1603803469 at seaborn/distributions.py:655.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

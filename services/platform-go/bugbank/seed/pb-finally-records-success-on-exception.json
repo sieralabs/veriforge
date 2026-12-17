@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finally-records-success-on-exception",
+  "bank": "production",
+  "language": "Python",
+  "class": "finally-records-success-on-exception",
+  "category": "error-handling",
+  "trigger": "A close or cleanup wrapper calls a success-recording finalizer in a finally block",
+  "guard_missing": "Catch exceptions in the wrapper and pass the error to the finalizer before re-raising",
+  "root_cause": "Calling a success-recording finalizer in a finally block records OK even when the wrapped close call raises.",
+  "example": "try: return close() finally: finish() records an OK status even when close() raises",
+  "fix_example": "Catch BaseException, call _finish(error=e) and re-raise; call _finish() only after close succeeds.",
+  "trap": "When the finalizer inspects sys.exc_info() or only records timing without status",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mlflow/mlflow",
+    "pr_number": 29003,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mlflow/mlflow/pull/29003#discussion_r4954819235 at mlflow/openai/autolog.py:554.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

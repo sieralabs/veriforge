@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-unescape-corrupts-dialect-literal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-unescape-corrupts-dialect-literal",
+  "category": "data-integrity",
+  "trigger": "Applying MySQL metadata unescape to MariaDB CHECK_CLAUSE strips valid backslashes",
+  "guard_missing": "Gate metadata unescaping on dialect version rather than applying unconditionally",
+  "root_cause": "Applying MySQL metadata unescaping to MariaDB CHECK_CLAUSE strips valid backslashes from SQL literals.",
+  "example": "Unescaping MariaDB CHECK_CLAUSE turns literal a\\b into ab in generated SQL",
+  "fix_example": "const value = isMySQL ? clause.replace(/\\\\(.)/gs, '$1') : clause;",
+  "trap": "Both dialects escape information_schema metadata identically",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "drizzle-team/drizzle-orm",
+    "pr_number": 6785,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Hugo510 (Apache-2.0); verbatim comment not stored. Source: https://github.com/drizzle-team/drizzle-orm/pull/6785#discussion_r4832020508 at drizzle-kit/src/dialects/mysql/introspect.ts:489.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

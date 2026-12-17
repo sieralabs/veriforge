@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-cleanup-error-fails-completion",
+  "bank": "production",
+  "language": "Go",
+  "class": "deferred-cleanup-error-fails-completion",
+  "category": "error-handling",
+  "trigger": "A completion handler runs deferred cleanup and returns any cleanup error to the",
+  "guard_missing": "Log deferred cleanup errors and retry in background instead of failing the completed operation",
+  "root_cause": "Returning a transient deferred-cleanup error from a completion handler turns an otherwise successful operation",
+  "example": "On COMPLETE event, deleting a pending record returns an error, failing an otherwise successful",
+  "fix_example": "Log deferred cleanup errors and retry pending deletions in the background instead of failing",
+  "trap": "When cleanup failure is fatal to data integrity and must abort the operation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "moby/buildkit",
+    "pr_number": 7473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/moby/buildkit/pull/7473#discussion_r4855577117 at solver/llbsolver/history/buildhistory.go:759.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

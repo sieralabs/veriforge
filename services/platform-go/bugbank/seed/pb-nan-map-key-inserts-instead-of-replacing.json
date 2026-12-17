@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nan-map-key-inserts-instead-of-replacing",
+  "bank": "production",
+  "language": "Go",
+  "class": "nan-map-key-inserts-instead-of-replacing",
+  "category": "security",
+  "trigger": "Map contains a NaN float key when updated in-place",
+  "guard_missing": "In-place map update does not check for non-reflexive NaN keys",
+  "root_cause": "NaN keys are non-reflexive, so updating a map entry in place inserts a new key and leaves the original secret.",
+  "example": "m.SetMapIndex(k, redacted) inserts a new entry for NaN key, leaving original secret",
+  "fix_example": "Reject non-reflexive NaN map keys with an error, or rebuild map entries while preserving map identity.",
+  "trap": "Map keys are non-float types or NaN keys are rejected earlier",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "influxdata/influxdb",
+    "pr_number": 27798,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/influxdata/influxdb/pull/27798#discussion_r4953598746 at pkg/redact/redact.go:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

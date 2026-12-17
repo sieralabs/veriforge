@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sync-sink-throw-leaves-source-unhandled",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sync-sink-throw-leaves-source-unhandled",
+  "category": "resource-lifecycle",
+  "trigger": "Synchronous throw creating destination stream occurs after source stream starts flowing",
+  "guard_missing": "Source stream is not destroyed or error-handled when sink creation throws",
+  "root_cause": "Synchronous throw in createWriteStream occurs after source starts flowing but before pipeline attaches handlers, leaving unhandled",
+  "example": "Invalid path in createWriteStream throws while archive PassThrough emits unhandled ENOENT",
+  "fix_example": "Attach an error listener to src and destroy it in catch if sink creation throws synchronously.",
+  "trap": "Source stream is created lazily inside pipeline or after sink succeeds",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "appium/appium",
+    "pr_number": 23338,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KazuCocoa (Apache-2.0); verbatim comment not stored. Source: https://github.com/appium/appium/pull/23338#discussion_r4942969406 at packages/support/lib/zip.ts:377.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

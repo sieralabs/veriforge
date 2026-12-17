@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ipv6-link-local-drops-zone-id",
+  "bank": "production",
+  "language": "Go",
+  "class": "ipv6-link-local-drops-zone-id",
+  "category": "api-contract",
+  "trigger": "Parsing an IPv6 link-local address without attaching its interface zone causes dial failures",
+  "guard_missing": "Attach the interface zone ID when the parsed address is link-local",
+  "root_cause": "Parsing a link-local IPv6 address without its interface zone ID causes connect to fail with EINVAL.",
+  "example": "Parsing [fe80::1]:53 from system config without %eth0 fails on connect with EINVAL",
+  "fix_example": "Attach the interface zone ID when the parsed IPv6 address is link-local and IfIndex is nonzero.",
+  "trap": "Address is already scoped with a zone or link-local entries are filtered out.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tailscale/tailscale",
+    "pr_number": 23237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bcreane (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/tailscale/tailscale/pull/23237#discussion_r4939356055 at net/dns/resolved.go:490. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Sil3ntVip3r (GPL-3.0); verbatim comment not stored. Source: https://github.com/AdguardTeam/AdGuardHome/pull/8248#discussion_r3709528197 at internal/client/storage.go:307.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

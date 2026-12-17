@@ -52,7 +52,7 @@ MAX_CONTEXT_CHARS_PER_FILE = 100_000
 MAX_CONTEXT_CHARS_TOTAL = 200_000
 MAX_DIFF_CONTEXT_CHARS = 65_536
 MAX_BUG_BANK_HINTS = 5
-MAX_BUG_BANK_HINT_CHARS_TOTAL = 3_000
+MAX_BUG_BANK_HINT_CHARS_TOTAL = 4_500
 BUG_BANK_HINT_FIELD_LIMITS = {
     "class": 120,
     "trigger": 240,
@@ -60,6 +60,23 @@ BUG_BANK_HINT_FIELD_LIMITS = {
     "example": 240,
     "trap": 240,
 }
+# Curation fields (wave-3+): present together or not at all (legacy hints).
+BUG_BANK_HINT_CURATION_LIMITS = {
+    "category": 32,
+    "root_cause": 240,
+    "fix_example": 240,
+}
+BUG_BANK_HINT_CATEGORIES = frozenset(
+    {
+        "concurrency",
+        "error-handling",
+        "security",
+        "resource-lifecycle",
+        "api-contract",
+        "ui-state",
+        "data-integrity",
+    }
+)
 BUG_BANK_HINT_FIELDS = frozenset(BUG_BANK_HINT_FIELD_LIMITS)
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
@@ -223,10 +240,17 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         validated_hints: list[dict[str, str]] = []
         total_hint_chars = 0
         for item in hints:
-            if not isinstance(item, dict) or set(item) != BUG_BANK_HINT_FIELDS:
+            if not isinstance(item, dict) or not (
+                set(item) == BUG_BANK_HINT_FIELDS
+                or set(item) == BUG_BANK_HINT_FIELDS | set(BUG_BANK_HINT_CURATION_LIMITS)
+            ):
+                raise InvalidReviewJob("invalid bug_bank_hints")
+            if "category" in item and item["category"] not in BUG_BANK_HINT_CATEGORIES:
                 raise InvalidReviewJob("invalid bug_bank_hints")
             validated_item: dict[str, str] = {}
-            for field, max_len in BUG_BANK_HINT_FIELD_LIMITS.items():
+            for field, max_len in {**BUG_BANK_HINT_FIELD_LIMITS, **BUG_BANK_HINT_CURATION_LIMITS}.items():
+                if field not in item:
+                    continue
                 field_value = item[field]
                 if not isinstance(field_value, str) or not field_value.strip() or len(field_value) > max_len:
                     raise InvalidReviewJob("invalid bug_bank_hints")

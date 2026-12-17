@@ -230,6 +230,9 @@ func validateProductionEntryForWrite(entry Entry) error {
 		{"guard_missing", entry.GuardMissing, MaxHintFieldChars},
 		{"example", entry.Example, MaxHintFieldChars},
 		{"trap", entry.Trap, MaxHintFieldChars},
+		{"category", entry.Category, MaxHintFieldChars},
+		{"root_cause", entry.RootCause, MaxHintFieldChars},
+		{"fix_example", entry.FixExample, MaxHintFieldChars},
 	} {
 		if len([]rune(field.val)) > field.maxRunes {
 			return fmt.Errorf("bug-bank entry %s raw length exceeds %d characters", field.name, field.maxRunes)

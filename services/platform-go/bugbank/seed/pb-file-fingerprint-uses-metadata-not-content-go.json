@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-fingerprint-uses-metadata-not-content-go",
+  "bank": "production",
+  "language": "Go",
+  "class": "file-fingerprint-uses-metadata-not-content",
+  "category": "data-integrity",
+  "trigger": "File is replaced with different bytes while preserving original size and mtime",
+  "guard_missing": "Include a content hash or checksum in the file fingerprint",
+  "root_cause": "Fingerprinting rule files by size and mtime misses content changes when metadata is preserved, serving stale rules.",
+  "example": "Fingerprinting a rule file by size and mtime skips reload after a metadata-preserving restore.",
+  "fix_example": "Include a SHA-256 content hash of each file in the fingerprint calculation instead of only size and mtime.",
+  "trap": "When files are immutable or mtime is guaranteed to advance on every write",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AdguardTeam/AdGuardHome",
+    "pr_number": 8498,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sil3ntVip3r (GPL-3.0); verbatim comment not stored. Source: https://github.com/AdguardTeam/AdGuardHome/pull/8498#discussion_r3700225603 at internal/filtering/filtering.go:921. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wasmerio/wasmer/pull/7243#discussion_r4900079579 at lib/wasix/src/bin_factory/mod.rs:490.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

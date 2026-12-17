@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-ca-file-falls-back-to-system-roots",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-ca-file-falls-back-to-system-roots",
+  "category": "security",
+  "trigger": "Explicitly configured CA file is empty, producing zero-length bytes treated as unset",
+  "guard_missing": "Reject empty CA file after reading instead of passing zero-length bytes downstream",
+  "root_cause": "Reading an empty CA file yields zero-length bytes, causing downstream TLS config to fall back to system roots.",
+  "example": "if caFile != \"\" { caPEM, _ = os.ReadFile(caFile) } // empty file falls back to system roots",
+  "fix_example": "If caFile != \"\" and len(caPEM) == 0, return an error instead of falling back.",
+  "trap": "Downstream TLS config rejects empty PEM bytes or caller checks len(caPEM) == 0",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kopia/kopia",
+    "pr_number": 5659,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kopia/kopia/pull/5659#discussion_r4092249719 at cli/command_server.go:98. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kopia/kopia/pull/5659#discussion_r4092249660 at cli/command_repository_connect_server.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
