@@ -1242,6 +1242,15 @@ func newHandlerWithAuthorizer(authorizer *Authorizer) http.Handler {
 }
 
 func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Handler {
+	userAccounts, err := newUserAccountServiceFromEnv()
+	if err != nil {
+		log.Printf("veriforge platform: %v", err)
+		userAccounts = newUnavailableUserAccountService(err)
+	}
+	return newHandlerWithOrchestratorAndUsers(o, authorizer, userAccounts)
+}
+
+func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer, userAccounts *userAccountService) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
@@ -1259,7 +1268,6 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	codingAgent := newCodingAgentService(openReviews)
 	bugReports := newBugReportService(openReviews)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
-	userAccounts := newUserAccountServiceFromEnv()
 	// Missed-finding reads use the review_read authorization and mutations
 	// use the owner/operator missed_adjudicate authorization, gated like the
 	// other privileged review endpoints. There is no public mutation path.
@@ -1358,8 +1366,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("platform lifecycle configuration error: %v", err)
 	}
+	userAccounts, err := newUserAccountServiceFromEnv()
+	if err != nil {
+		log.Fatalf("platform user accounts configuration error: %v", err)
+	}
 	newReviewWorkerFromEnv(orchestrator).start()
-	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestrator(orchestrator, authorizer), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
+	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestratorAndUsers(orchestrator, authorizer, userAccounts), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }

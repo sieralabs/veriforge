@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
@@ -353,7 +354,7 @@ func (s *userAccountStore) loadFromDisk() error {
 	accountsPath := filepath.Join(s.dir, "accounts.json")
 	if data, err := os.ReadFile(accountsPath); err == nil {
 		var disk userAccountsDiskFile
-		if err := json.Unmarshal(data, &disk); err != nil {
+		if err := json.Unmarshal(stripUTF8BOM(data), &disk); err != nil {
 			return fmt.Errorf("parse accounts.json: %w", err)
 		}
 		for _, acct := range disk.Accounts {
@@ -373,7 +374,7 @@ func (s *userAccountStore) loadFromDisk() error {
 	sessionsPath := filepath.Join(s.dir, "sessions.json")
 	if data, err := os.ReadFile(sessionsPath); err == nil {
 		var disk userSessionsDiskFile
-		if err := json.Unmarshal(data, &disk); err != nil {
+		if err := json.Unmarshal(stripUTF8BOM(data), &disk); err != nil {
 			return fmt.Errorf("parse sessions.json: %w", err)
 		}
 		now := s.now()
@@ -512,7 +513,7 @@ func (s *userAccountStore) ensureDashboardLocked(userID string) (*userTenantDash
 		data, err := os.ReadFile(path)
 		if err == nil {
 			var loaded userTenantDashboard
-			if err := json.Unmarshal(data, &loaded); err != nil {
+			if err := json.Unmarshal(stripUTF8BOM(data), &loaded); err != nil {
 				return nil, fmt.Errorf("parse tenant dashboard: %w", err)
 			}
 			loaded.Version = userDashboardStorageVersion
@@ -635,21 +636,38 @@ func (s *userAccountStore) signup(email, password, displayName, plan string) (Us
 	s.emailToID[email] = userID
 	s.dashboards[userID] = dash
 
-	if err := s.persistAccountsLocked(); err != nil {
+	rollbackSignup := func(accountsPersisted, dashboardPersisted bool) {
 		delete(s.accountsByID, userID)
 		delete(s.emailToID, email)
 		delete(s.dashboards, userID)
+		if dashboardPersisted && s.dir != "" {
+			if dashPath, pathErr := s.tenantDashboardPath(userID); pathErr == nil {
+				if rmErr := os.Remove(dashPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+					log.Printf("veriforge platform: failed to remove tenant dashboard during signup rollback for %s: %v", userID, rmErr)
+				}
+				if rmDirErr := os.Remove(filepath.Dir(dashPath)); rmDirErr != nil && !errors.Is(rmDirErr, os.ErrNotExist) {
+					log.Printf("veriforge platform: failed to remove tenant dir during signup rollback for %s: %v", userID, rmDirErr)
+				}
+			}
+		}
+		if accountsPersisted {
+			if rbErr := s.persistAccountsLocked(); rbErr != nil {
+				log.Printf("veriforge platform: failed to roll back accounts.json after signup failure for %s: %v", userID, rbErr)
+			}
+		}
+	}
+
+	if err := s.persistDashboardLocked(userID, dash); err != nil {
+		rollbackSignup(false, false)
 		return UserProfile{}, "", err
 	}
-	if err := s.persistDashboardLocked(userID, dash); err != nil {
-		delete(s.accountsByID, userID)
-		delete(s.emailToID, email)
-		delete(s.dashboards, userID)
-		_ = s.persistAccountsLocked()
+	if err := s.persistAccountsLocked(); err != nil {
+		rollbackSignup(false, true)
 		return UserProfile{}, "", err
 	}
 	rawToken, err := s.createSessionLocked(userID, now)
 	if err != nil {
+		rollbackSignup(true, true)
 		return UserProfile{}, "", err
 	}
 	return record.UserProfile, rawToken, nil
@@ -699,11 +717,16 @@ func (s *userAccountStore) logout(rawToken string) error {
 	tokenHash := sha256HexString(rawToken)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.sessions[tokenHash]; !ok {
+	prev, ok := s.sessions[tokenHash]
+	if !ok {
 		return nil
 	}
 	delete(s.sessions, tokenHash)
-	return s.persistSessionsLocked()
+	if err := s.persistSessionsLocked(); err != nil {
+		s.sessions[tokenHash] = prev
+		return err
+	}
+	return nil
 }
 
 func (s *userAccountStore) authenticateSession(rawToken string) (UserProfile, bool) {
@@ -725,7 +748,9 @@ func (s *userAccountStore) authenticateSession(rawToken string) (UserProfile, bo
 		s.mu.Lock()
 		if cur, exists := s.sessions[tokenHash]; exists && !cur.ExpiresAt.After(now) {
 			delete(s.sessions, tokenHash)
-			_ = s.persistSessionsLocked()
+			if err := s.persistSessionsLocked(); err != nil {
+				log.Printf("veriforge platform: failed to persist expired session cleanup: %v", err)
+			}
 		}
 		s.mu.Unlock()
 		return UserProfile{}, false
@@ -955,6 +980,7 @@ func (s *userAccountStore) updatePreferences(userID string, patch preferencesPat
 	if accountChanged {
 		if err := s.persistAccountsLocked(); err != nil {
 			*acct = prevAcct
+			s.dashboards[userID] = prevDash
 			return UserProfile{}, UserPreferences{}, err
 		}
 	}
@@ -963,7 +989,9 @@ func (s *userAccountStore) updatePreferences(userID string, patch preferencesPat
 			*acct = prevAcct
 			s.dashboards[userID] = prevDash
 			if accountChanged {
-				_ = s.persistAccountsLocked()
+				if rbErr := s.persistAccountsLocked(); rbErr != nil {
+					log.Printf("veriforge platform: failed to roll back accounts.json after preferences failure for %s: %v", userID, rbErr)
+				}
 			}
 			return UserProfile{}, UserPreferences{}, err
 		}
@@ -990,6 +1018,7 @@ type userAccountService struct {
 	store   *userAccountStore
 	limiter *authRateLimiter
 	now     func() time.Time
+	initErr error
 }
 
 func newUserAccountService(store *userAccountStore) *userAccountService {
@@ -1000,14 +1029,23 @@ func newUserAccountService(store *userAccountStore) *userAccountService {
 	}
 }
 
-func newUserAccountServiceFromEnv() *userAccountService {
+func newUnavailableUserAccountService(err error) *userAccountService {
+	if err == nil {
+		err = errors.New("user account storage unavailable")
+	}
+	return &userAccountService{
+		initErr: err,
+		now:     func() time.Time { return time.Now().UTC() },
+	}
+}
+
+func newUserAccountServiceFromEnv() (*userAccountService, error) {
 	dir := strings.TrimSpace(os.Getenv(userAccountsDirEnv))
 	store, err := newUserAccountStore(dir)
 	if err != nil {
-		log.Printf("veriforge platform: failed to initialize user accounts store at %q (%v); falling back to in-memory store", dir, err)
-		store, _ = newUserAccountStore("")
+		return nil, fmt.Errorf("initialize user accounts store at %q: %w", dir, err)
 	}
-	return newUserAccountService(store)
+	return newUserAccountService(store), nil
 }
 
 func (svc *userAccountService) registerRoutes(mux *http.ServeMux) {
@@ -1026,6 +1064,10 @@ func (svc *userAccountService) registerRoutes(mux *http.ServeMux) {
 func (svc *userAccountService) withNoStore(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		if svc.initErr != nil || svc.store == nil {
+			writeUserError(w, http.StatusServiceUnavailable, "user account storage unavailable")
+			return
+		}
 		next(w, r)
 	}
 }
@@ -1158,6 +1200,7 @@ func (svc *userAccountService) checkAuthRateLimit(w http.ResponseWriter, r *http
 func decodeUserJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUserAccountBodyBytes)
 	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
@@ -1168,7 +1211,7 @@ func decodeUserJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 		return false
 	}
 	var trailing any
-	if err := dec.Decode(&trailing); err != io.EOF {
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
 		writeUserError(w, http.StatusBadRequest, "request body must contain a single JSON object")
 		return false
 	}
@@ -1290,7 +1333,11 @@ func (svc *userAccountService) handleLogout(w http.ResponseWriter, r *http.Reque
 	}
 	token := readSessionToken(r)
 	if token != "" {
-		_ = svc.store.logout(token)
+		if err := svc.store.logout(token); err != nil {
+			log.Printf("veriforge platform: failed to revoke session on logout: %v", err)
+			writeUserError(w, http.StatusInternalServerError, "failed to revoke session")
+			return
+		}
 	}
 	clearSessionCookie(w, r)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -1878,5 +1925,12 @@ func writeFileAtomic0600(path string, data []byte) error {
 		return err
 	}
 	cleanup = false
+	if err := syncDirectory(dir); err != nil {
+		return err
+	}
 	return nil
+}
+
+func stripUTF8BOM(data []byte) []byte {
+	return bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 }

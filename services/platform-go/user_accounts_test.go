@@ -832,3 +832,243 @@ func TestUserAccountsConcurrencyAndMainWiring(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func blockFileWithNonEmptyDir(t *testing.T, target string) {
+	t.Helper()
+	_ = os.Remove(target)
+	if err := os.MkdirAll(target, 0o700); err != nil {
+		t.Fatalf("mkdir blocker %s: %v", target, err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "keep"), []byte("x"), 0o600); err != nil {
+		t.Fatalf("write blocker file: %v", err)
+	}
+}
+
+func TestUserAccountsHardeningRegressions(t *testing.T) {
+	// 1. Corrupt configured VERIFORGE_USERS_DIR must fail startup (never silently fall back to in-memory).
+	t.Run("configured_dir_error_fails_closed", func(t *testing.T) {
+		badDir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(badDir, "accounts.json"), []byte("{not-valid-json"), 0o600); err != nil {
+			t.Fatalf("write corrupt accounts.json: %v", err)
+		}
+		t.Setenv(userAccountsDirEnv, badDir)
+		if _, err := newUserAccountServiceFromEnv(); err == nil {
+			t.Fatalf("expected newUserAccountServiceFromEnv to return error for corrupt accounts.json")
+		}
+
+		auth, err := NewAuthorizer([]configuredPrincipal{{
+			Token:     "test-token",
+			Principal: Principal{ID: "p1", TenantID: "t1", Repository: "org/repo", Role: RoleOwner},
+		}})
+		if err != nil {
+			t.Fatalf("NewAuthorizer: %v", err)
+		}
+		h := newHandlerWithOrchestrator(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), auth)
+		rec := doJSONRequest(t, h, http.MethodGet, "http://veriforge.local/v1/auth/me", nil, nil, nil)
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("broken store /v1/auth/me status = %d, want 503", rec.Code)
+		}
+		assertNoStoreHeader(t, rec)
+	})
+
+	// 2. PATCH /v1/me/preferences rolls back BOTH account & dashboard state on either write failure.
+	t.Run("preferences_rollback_on_persistence_failure", func(t *testing.T) {
+		dir := t.TempDir()
+		store, err := newUserAccountStore(dir)
+		if err != nil {
+			t.Fatalf("newUserAccountStore: %v", err)
+		}
+		user, _, err := store.signup("prefs-rb@example.com", "strong-password-1", "Original Name", "free")
+		if err != nil {
+			t.Fatalf("signup: %v", err)
+		}
+
+		// Case A: accounts.json write fails while both display_name and preferences are patched.
+		accountsPath := filepath.Join(dir, "accounts.json")
+		origAccountsBytes, err := os.ReadFile(accountsPath)
+		if err != nil {
+			t.Fatalf("read accounts.json: %v", err)
+		}
+		blockFileWithNonEmptyDir(t, accountsPath)
+
+		newName := "Should Rollback"
+		newSev := "critical"
+		if _, _, err := store.updatePreferences(user.ID, preferencesPatch{
+			DisplayName:       &newName,
+			SeverityThreshold: &newSev,
+		}); err == nil {
+			t.Fatalf("expected updatePreferences error when accounts.json is blocked")
+		}
+		dash, err := store.getDashboard(user.ID)
+		if err != nil {
+			t.Fatalf("getDashboard after Case A: %v", err)
+		}
+		if dash.User.DisplayName != "Original Name" || dash.Preferences.SeverityThreshold != "medium" {
+			t.Fatalf("in-memory state diverged after accounts.json failure: user=%+v prefs=%+v", dash.User, dash.Preferences)
+		}
+
+		// Restore accounts.json for Case B.
+		if err := os.RemoveAll(accountsPath); err != nil {
+			t.Fatalf("remove accounts blocker: %v", err)
+		}
+		if err := os.WriteFile(accountsPath, origAccountsBytes, 0o600); err != nil {
+			t.Fatalf("restore accounts.json: %v", err)
+		}
+
+		// Case B: dashboard.json write fails AFTER accounts.json succeeds -> both memory & accounts.json roll back.
+		dashPath, err := store.tenantDashboardPath(user.ID)
+		if err != nil {
+			t.Fatalf("tenantDashboardPath: %v", err)
+		}
+		blockFileWithNonEmptyDir(t, dashPath)
+
+		if _, _, err := store.updatePreferences(user.ID, preferencesPatch{
+			DisplayName:       &newName,
+			SeverityThreshold: &newSev,
+		}); err == nil {
+			t.Fatalf("expected updatePreferences error when dashboard.json is blocked")
+		}
+		// Reload fresh store from disk to verify accounts.json rolled back cleanly on disk too.
+		reloaded, err := newUserAccountStore(dir)
+		if err != nil {
+			t.Fatalf("reload store: %v", err)
+		}
+		if reloaded.accountsByID[user.ID].DisplayName != "Original Name" {
+			t.Fatalf("persisted display_name = %q, want %q after rollback", reloaded.accountsByID[user.ID].DisplayName, "Original Name")
+		}
+		if store.dashboards[user.ID].Preferences.SeverityThreshold != "medium" {
+			t.Fatalf("in-memory severity_threshold = %q, want medium after rollback", store.dashboards[user.ID].Preferences.SeverityThreshold)
+		}
+	})
+
+	// 3. Signup rolls back account & tenant dashboard cleanly if session creation fails.
+	t.Run("signup_rolls_back_on_session_failure", func(t *testing.T) {
+		dir := t.TempDir()
+		store, err := newUserAccountStore(dir)
+		if err != nil {
+			t.Fatalf("newUserAccountStore: %v", err)
+		}
+		sessionsPath := filepath.Join(dir, "sessions.json")
+		blockFileWithNonEmptyDir(t, sessionsPath)
+
+		if _, _, err := store.signup("rollback@example.com", "strong-password-1", "Rollback User", "free"); err == nil {
+			t.Fatalf("expected signup error when sessions.json is blocked")
+		}
+		if len(store.accountsByID) != 0 || len(store.emailToID) != 0 || len(store.dashboards) != 0 {
+			t.Fatalf("signup left partial in-memory state: accounts=%d emails=%d dashboards=%d", len(store.accountsByID), len(store.emailToID), len(store.dashboards))
+		}
+		entries, err := os.ReadDir(filepath.Join(dir, "tenants"))
+		if err != nil {
+			t.Fatalf("readdir tenants: %v", err)
+		}
+		if len(entries) != 0 {
+			t.Fatalf("signup rollback left tenant directories behind: %d", len(entries))
+		}
+
+		// Unblock sessions.json and verify the same email can now sign up cleanly.
+		if err := os.RemoveAll(sessionsPath); err != nil {
+			t.Fatalf("remove sessions blocker: %v", err)
+		}
+		if _, _, err := store.signup("rollback@example.com", "strong-password-1", "Rollback User", "free"); err != nil {
+			t.Fatalf("retry signup after rollback failed: %v", err)
+		}
+	})
+
+	// 4. Logout returns HTTP 500 when session revocation persistence fails.
+	t.Run("logout_returns_500_on_persistence_failure", func(t *testing.T) {
+		dir := t.TempDir()
+		mux, _ := newTestUserAccountMux(t, dir)
+		signupRec := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/auth/signup", map[string]any{
+			"email":    "logout-err@example.com",
+			"password": "strong-password-1",
+		}, nil, nil)
+		if signupRec.Code != http.StatusCreated {
+			t.Fatalf("signup status = %d", signupRec.Code)
+		}
+		cookie := findSessionCookie(t, signupRec)
+
+		blockFileWithNonEmptyDir(t, filepath.Join(dir, "sessions.json"))
+
+		logoutReq := httptest.NewRequest(http.MethodPost, "http://veriforge.local/v1/auth/logout", nil)
+		logoutReq.AddCookie(cookie)
+		logoutRec := httptest.NewRecorder()
+		mux.ServeHTTP(logoutRec, logoutReq)
+		if logoutRec.Code != http.StatusInternalServerError {
+			t.Fatalf("logout persistence failure status = %d, want 500", logoutRec.Code)
+		}
+		assertNoStoreHeader(t, logoutRec)
+		// Session remains valid in memory to match unrevoked disk state.
+		meRec := doJSONRequest(t, mux, http.MethodGet, "http://veriforge.local/v1/auth/me", nil, cookie, nil)
+		if !strings.Contains(meRec.Body.String(), `"authenticated":true`) {
+			t.Fatalf("expected session to remain intact after failed revocation, got %s", meRec.Body.String())
+		}
+	})
+
+	// 5. Strict JSON decoding rejects unknown fields and trailing tokens.
+	t.Run("strict_json_decoding", func(t *testing.T) {
+		mux, _ := newTestUserAccountMux(t, "")
+		unknownReq := httptest.NewRequest(http.MethodPost, "http://veriforge.local/v1/auth/signup",
+			strings.NewReader(`{"email":"strict@example.com","password":"strong-password-1","is_admin":true}`))
+		unknownReq.Header.Set("Content-Type", "application/json")
+		unknownRec := httptest.NewRecorder()
+		mux.ServeHTTP(unknownRec, unknownReq)
+		if unknownRec.Code != http.StatusBadRequest {
+			t.Fatalf("unknown JSON field status = %d, want 400", unknownRec.Code)
+		}
+
+		trailingReq := httptest.NewRequest(http.MethodPost, "http://veriforge.local/v1/auth/login",
+			strings.NewReader(`{"email":"strict@example.com","password":"strong-password-1"}{"extra":1}`))
+		trailingReq.Header.Set("Content-Type", "application/json")
+		trailingRec := httptest.NewRecorder()
+		mux.ServeHTTP(trailingRec, trailingReq)
+		if trailingRec.Code != http.StatusBadRequest {
+			t.Fatalf("trailing JSON token status = %d, want 400", trailingRec.Code)
+		}
+	})
+
+	// 6. UTF-8 BOM stripping when loading accounts.json, sessions.json, and dashboard.json.
+	t.Run("utf8_bom_stripped_on_disk_load", func(t *testing.T) {
+		dir := t.TempDir()
+		store1, err := newUserAccountStore(dir)
+		if err != nil {
+			t.Fatalf("newUserAccountStore: %v", err)
+		}
+		user, token, err := store1.signup("bom@example.com", "strong-password-1", "BOM User", "pro")
+		if err != nil {
+			t.Fatalf("signup: %v", err)
+		}
+		if _, err := store1.addRepository(user.ID, "acme/bom-repo", "main", true); err != nil {
+			t.Fatalf("addRepository: %v", err)
+		}
+
+		bom := []byte{0xEF, 0xBB, 0xBF}
+		for _, p := range []string{
+			filepath.Join(dir, "accounts.json"),
+			filepath.Join(dir, "sessions.json"),
+			filepath.Join(dir, "tenants", user.ID, "dashboard.json"),
+		} {
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatalf("read %s: %v", p, err)
+			}
+			if err := os.WriteFile(p, append(append([]byte(nil), bom...), raw...), 0o600); err != nil {
+				t.Fatalf("write BOM %s: %v", p, err)
+			}
+		}
+
+		store2, err := newUserAccountStore(dir)
+		if err != nil {
+			t.Fatalf("reload store with UTF-8 BOM files failed: %v", err)
+		}
+		if _, ok := store2.authenticateSession(token); !ok {
+			t.Fatalf("failed to authenticate session from BOM-prefixed sessions.json")
+		}
+		dash, err := store2.getDashboard(user.ID)
+		if err != nil {
+			t.Fatalf("getDashboard from BOM-prefixed dashboard.json failed: %v", err)
+		}
+		if len(dash.Repositories) != 1 || dash.Repositories[0].FullName != "acme/bom-repo" {
+			t.Fatalf("unexpected dashboard repos after BOM load: %+v", dash.Repositories)
+		}
+	})
+}
