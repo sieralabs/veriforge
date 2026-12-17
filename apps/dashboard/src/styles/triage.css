@@ -1,6 +1,7 @@
 /* PR & Finding Triage Queue (/triage) — Dark Obsidian Glass System */
 
 .vf-triage-root {
+  color-scheme: dark;
   max-width: var(--container-app, 1240px);
   margin: 0 auto;
   padding: 24px 24px 56px;
@@ -688,6 +689,7 @@
 }
 
 /* Focus-visible outlines for every interactive control */
+.vf-triage-header h1:focus-visible,
 .vf-triage-btn:focus-visible,
 .vf-triage-tab:focus-visible,
 .vf-triage-link:focus-visible,
@@ -705,7 +707,9 @@
 }
 
 /* Ensure HTML [hidden] always wins over author display rules */
+[hidden],
 .vf-triage-root [hidden],
+.vf-triage-btn[hidden],
 .vf-triage-create-panel[hidden],
 .vf-triage-feedback[hidden],
 .vf-triage-empty[hidden],

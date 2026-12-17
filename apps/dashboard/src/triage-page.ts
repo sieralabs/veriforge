@@ -540,54 +540,86 @@ function formatDate(iso: string | undefined): string {
 type FocusSnapshot = Readonly<{
   focusKey?: string
   id?: string
+  triageId?: string
+  itemIndex?: number
   selectionStart?: number | null
   selectionEnd?: number | null
 }>
 
-function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
-  if (typeof document === 'undefined') return null
-  const active = document.activeElement as
-    | (HTMLElement & {
-        dataset?: Record<string, string>
-        id?: string
-        selectionStart?: number | null
-        selectionEnd?: number | null
-      })
-    | null
-  if (!active) return null
-  const isInside =
-    typeof container.contains === 'function' ? container.contains(active) : active === container
-  if (!isInside) return null
-  const focusKey = active.dataset?.focusKey?.trim() || undefined
-  const id = typeof active.id === 'string' && active.id.trim() ? active.id.trim() : undefined
-  if (!focusKey && !id) return null
-  const selectionStart = typeof active.selectionStart === 'number' ? active.selectionStart : null
-  const selectionEnd = typeof active.selectionEnd === 'number' ? active.selectionEnd : null
-  return { focusKey, id, selectionStart, selectionEnd }
+type WalkableElement = HTMLElement & {
+  children?: ArrayLike<unknown>
+  disabled?: boolean
+  hidden?: boolean
+  dataset?: Record<string, string>
+  id?: string
+  tagName?: string
+  selectionStart?: number | null
+  selectionEnd?: number | null
+  setSelectionRange?: (start: number, end: number) => void
 }
 
-function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HTMLElement | null {
-  if (typeof root.querySelector === 'function') {
-    const escapeCss = (val: string): string =>
-      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-        ? CSS.escape(val)
-        : val.replace(/["\\]/g, '\\$&')
-    if (snapshot.focusKey) {
-      const byKey = root.querySelector<HTMLElement>(
-        `[data-focus-key="${escapeCss(snapshot.focusKey)}"]`,
-      )
-      if (byKey) return byKey
+function isHiddenElement(node: WalkableElement): boolean {
+  return Boolean(node.hidden)
+}
+
+function isDisabledElement(node: WalkableElement): boolean {
+  return Boolean(node.disabled)
+}
+
+function collectVisibleTriageCards(root: HTMLElement): WalkableElement[] {
+  const cards: WalkableElement[] = []
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    const candidate = node as WalkableElement
+    if (isHiddenElement(candidate)) return
+    if (candidate.tagName === 'ARTICLE' && candidate.dataset?.triageId) {
+      cards.push(candidate)
+      return
     }
-    if (snapshot.id) {
-      const byId = root.querySelector<HTMLElement>(`#${escapeCss(snapshot.id)}`)
-      if (byId) return byId
+    if (candidate.children) {
+      for (let i = 0; i < candidate.children.length; i += 1) {
+        walk(candidate.children[i])
+      }
     }
   }
-  const walk = (node: unknown): HTMLElement | null => {
+  walk(root)
+  return cards
+}
+
+function findFirstInteractiveIn(node: unknown): WalkableElement | null {
+  let fallbackLink: WalkableElement | null = null
+  const walk = (current: unknown): WalkableElement | null => {
+    if (!current || typeof current !== 'object') return null
+    const candidate = current as WalkableElement
+    if (isHiddenElement(candidate)) return null
+    const tag = candidate.tagName
+    if (!isDisabledElement(candidate) && typeof candidate.focus === 'function') {
+      if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') {
+        return candidate
+      }
+      if (!fallbackLink && tag === 'A') {
+        fallbackLink = candidate
+      }
+    }
+    if (candidate.children) {
+      for (let i = 0; i < candidate.children.length; i += 1) {
+        const hit = walk(candidate.children[i])
+        if (hit) return hit
+      }
+    }
+    return null
+  }
+  return walk(node) ?? fallbackLink
+}
+
+function findFallbackHeading(root: HTMLElement): WalkableElement | null {
+  const walk = (node: unknown): WalkableElement | null => {
     if (!node || typeof node !== 'object') return null
-    const candidate = node as HTMLElement & { children?: ArrayLike<unknown> }
-    if (snapshot.focusKey && candidate.dataset?.focusKey === snapshot.focusKey) return candidate
-    if (snapshot.id && candidate.id === snapshot.id) return candidate
+    const candidate = node as WalkableElement
+    if (isHiddenElement(candidate)) return null
+    if (candidate.dataset?.focusFallback === 'heading' && typeof candidate.focus === 'function') {
+      return candidate
+    }
     if (candidate.children) {
       for (let i = 0; i < candidate.children.length; i += 1) {
         const hit = walk(candidate.children[i])
@@ -599,14 +631,85 @@ function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HT
   return walk(root)
 }
 
+function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
+  if (typeof document === 'undefined') return null
+  const active = document.activeElement as WalkableElement | null
+  if (!active) return null
+  const isInside =
+    typeof container.contains === 'function' ? container.contains(active) : active === container
+  if (!isInside) return null
+  const focusKey = active.dataset?.focusKey?.trim() || undefined
+  const id = typeof active.id === 'string' && active.id.trim() ? active.id.trim() : undefined
+  let triageId = active.dataset?.triageId?.trim() || undefined
+
+  const cards = collectVisibleTriageCards(container)
+  let itemIndex: number | undefined
+  if (triageId) {
+    const idx = cards.findIndex((card) => card.dataset?.triageId === triageId)
+    if (idx >= 0) itemIndex = idx
+  } else {
+    const idx = cards.findIndex(
+      (card) => typeof card.contains === 'function' && card.contains(active),
+    )
+    if (idx >= 0) {
+      itemIndex = idx
+      triageId = cards[idx]?.dataset?.triageId?.trim() || undefined
+    }
+  }
+  if (!focusKey && !id && !triageId) return null
+
+  const selectionStart = typeof active.selectionStart === 'number' ? active.selectionStart : null
+  const selectionEnd = typeof active.selectionEnd === 'number' ? active.selectionEnd : null
+  return { focusKey, id, triageId, itemIndex, selectionStart, selectionEnd }
+}
+
+function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): WalkableElement | null {
+  // Walk the rendered tree directly without interpolating arbitrary strings into CSS selectors,
+  // and skip hidden subtrees or disabled controls so focus never lands on an inert element.
+  let idMatch: WalkableElement | null = null
+  const walk = (node: unknown): WalkableElement | null => {
+    if (!node || typeof node !== 'object') return null
+    const candidate = node as WalkableElement
+    if (isHiddenElement(candidate)) return null
+    if (!isDisabledElement(candidate) && typeof candidate.focus === 'function') {
+      if (snapshot.focusKey && candidate.dataset?.focusKey === snapshot.focusKey) {
+        return candidate
+      }
+      if (!idMatch && snapshot.id && candidate.id === snapshot.id) {
+        idMatch = candidate
+      }
+    }
+    if (candidate.children) {
+      for (let i = 0; i < candidate.children.length; i += 1) {
+        const hit = walk(candidate.children[i])
+        if (hit) return hit
+      }
+    }
+    return null
+  }
+  return walk(root) ?? idMatch
+}
+
+function findFallbackFocusTarget(root: HTMLElement, snapshot: FocusSnapshot): WalkableElement | null {
+  if (typeof snapshot.itemIndex === 'number') {
+    const cards = collectVisibleTriageCards(root)
+    if (cards.length > 0) {
+      const nextCard = cards[Math.min(snapshot.itemIndex, cards.length - 1)]
+      const interactive = nextCard ? findFirstInteractiveIn(nextCard) : null
+      if (interactive) return interactive
+    }
+  }
+  return findFallbackHeading(root)
+}
+
 function restoreActiveFocus(root: HTMLElement, snapshot: FocusSnapshot | null): void {
   if (!snapshot) return
-  const target = findFocusableBySnapshot(root, snapshot) as
-    | (HTMLElement & { setSelectionRange?: (start: number, end: number) => void })
-    | null
+  const exact = findFocusableBySnapshot(root, snapshot)
+  const target = exact ?? findFallbackFocusTarget(root, snapshot)
   if (!target || typeof target.focus !== 'function') return
   target.focus({ preventScroll: true })
   if (
+    exact &&
     typeof target.setSelectionRange === 'function' &&
     typeof snapshot.selectionStart === 'number' &&
     typeof snapshot.selectionEnd === 'number'
@@ -665,6 +768,7 @@ export function mountTriagePage(
   const mountController = new AbortController()
   const { signal } = mountController
   let renderController: AbortController | null = null
+  let mountedRoot: HTMLElement | null = null
 
   const onExternalAbort = (): void => {
     mountController.abort()
@@ -716,7 +820,11 @@ export function mountTriagePage(
 
     const copy = el('div', undefined, 'vf-triage-header-copy')
     const titleRow = el('div', undefined, 'vf-triage-title-row')
-    titleRow.append(el('h1', 'PR & Finding Triage'))
+    const heading = el('h1', 'PR & Finding Triage')
+    heading.tabIndex = -1
+    heading.setAttribute('tabindex', '-1')
+    heading.dataset.focusFallback = 'heading'
+    titleRow.append(heading)
 
     const liveBadge = el('span', undefined, 'vf-triage-live-badge')
     liveBadge.append(
@@ -1117,6 +1225,8 @@ export function mountTriagePage(
           .then((created) => {
             if (signal.aborted) return
             loadEpoch += 1
+            loading = false
+            loadError = null
             items = [created, ...items.filter((it) => it.id !== created.id)]
             summary = computeTriageSummary(items)
             creating = false
@@ -1260,6 +1370,8 @@ export function mountTriagePage(
         if (signal.aborted) return
         busyItemIds.delete(item.id)
         loadEpoch += 1
+        loading = false
+        loadError = null
         items = items.map((existing) => (existing.id === updated.id ? updated : existing))
         summary = computeTriageSummary(items)
         bannerFeedback = { tone: 'ok', message: successMessage }
@@ -1290,6 +1402,8 @@ export function mountTriagePage(
         if (signal.aborted) return
         busyItemIds.delete(item.id)
         loadEpoch += 1
+        loading = false
+        loadError = null
         items = items.filter((existing) => existing.id !== item.id)
         summary = computeTriageSummary(items)
         bannerFeedback = { tone: 'ok', message: `Deleted "${item.title}".` }
@@ -1382,6 +1496,7 @@ export function mountTriagePage(
       btn.dataset.action = act.action
       btn.dataset.triageId = item.id
       btn.dataset.focusKey = `item-${act.action}-${item.id}`
+      btn.setAttribute('aria-label', `${act.label}: ${item.title}`)
       btn.addEventListener(
         'click',
         () => {
@@ -1440,6 +1555,7 @@ export function mountTriagePage(
     delBtn.dataset.action = 'delete'
     delBtn.dataset.triageId = item.id
     delBtn.dataset.focusKey = `item-delete-${item.id}`
+    delBtn.setAttribute('aria-label', `Delete: ${item.title}`)
     delBtn.addEventListener(
       'click',
       () => {
@@ -1540,7 +1656,8 @@ export function mountTriagePage(
       head.append(copy)
       loadingPanel.append(head)
       root.append(loadingPanel)
-      container.replaceChildren(root)
+      mountedRoot = root
+    container.replaceChildren(root)
       restoreActiveFocus(root, focusSnapshot)
       return
     }
@@ -1565,7 +1682,8 @@ export function mountTriagePage(
       head.append(copy, retryBtn)
       errorPanel.append(head)
       root.append(errorPanel)
-      container.replaceChildren(root)
+      mountedRoot = root
+    container.replaceChildren(root)
       restoreActiveFocus(root, focusSnapshot)
       return
     }
@@ -1604,6 +1722,7 @@ export function mountTriagePage(
       root.append(list)
     }
 
+    mountedRoot = root
     container.replaceChildren(root)
     restoreActiveFocus(root, focusSnapshot)
   }
@@ -1649,5 +1768,12 @@ export function mountTriagePage(
     options.signal?.removeEventListener('abort', onExternalAbort)
     mountController.abort()
     renderController?.abort()
+    if (
+      mountedRoot &&
+      (typeof container.contains !== 'function' || container.contains(mountedRoot))
+    ) {
+      container.replaceChildren()
+    }
+    mountedRoot = null
   }
 }

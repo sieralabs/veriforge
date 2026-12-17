@@ -50,6 +50,7 @@ class StubEl {
   hidden = false
   disabled = false
   selected = false
+  tabIndex = 0
   noValidate = false
   selectionStart: number | null = null
   selectionEnd: number | null = null
@@ -753,8 +754,145 @@ describe('mountTriagePage live UI and CRUD flows', () => {
     })
   })
 
-  it('enforces [hidden] display:none !important, :focus-visible outlines, and zero content:; typos in triage.css', () => {
+  it('clears loading state when create/mutation supersedes an in-flight GET load', async () => {
+    await withFakeDom(async (root) => {
+      const postResolvers: Array<(res: Response) => void> = []
+      const staleGetResolvers: Array<(res: Response) => void> = []
+      let getCalls = 0
+
+      const fetchImpl: typeof fetch = async (input, init) => {
+        const method = init?.method ?? 'GET'
+        if (method === 'GET') {
+          getCalls += 1
+          if (getCalls === 1) {
+            return jsonResponse(makeListPayload([]))
+          }
+          return new Promise<Response>((resolve) => {
+            staleGetResolvers.push(resolve)
+          })
+        }
+        if (method === 'POST' && String(input) === '/v1/me/triage') {
+          return new Promise<Response>((resolve) => {
+            postResolvers.push(resolve)
+          })
+        }
+        return jsonResponse({ error: 'unexpected' }, 500)
+      }
+
+      const cleanup = mountTriagePage(root as unknown as HTMLElement, { fetchImpl })
+      await flushMicrotasks()
+
+      // Open create form and submit POST (kept pending)
+      root.findAll((el) => el.dataset.action === 'toggle-create-form')[0]!.click()
+      root.findAll((el) => el.id === 'vf-triage-title')[0]!.value = 'Created during refresh'
+      root.findAll((el) => el.id === 'vf-triage-repo')[0]!.value = 'veriforge/core'
+      root.findAll((el) => el.dataset.form === 'create-triage')[0]!.submit()
+
+      // Trigger non-silent refresh while queue is empty -> enters loading=true with GET #2 pending
+      root.findAll((el) => el.dataset.action === 'refresh-triage')[0]!.click()
+      expect(root.textContent).toContain('Loading triage queue')
+
+      // Resolve POST -> must immediately clear loading=false and show created item
+      postResolvers[0]!(
+        jsonResponse(
+          {
+            item: makeItem({
+              id: 'tri_created',
+              title: 'Created during refresh',
+              repository: 'veriforge/core',
+            }),
+          },
+          201,
+        ),
+      )
+      await flushMicrotasks()
+
+      expect(root.textContent).not.toContain('Loading triage queue')
+      expect(root.textContent).toContain('Created during refresh')
+
+      // Stale GET #2 resolves later -> must be ignored without reverting state
+      staleGetResolvers[0]!(jsonResponse(makeListPayload([])))
+      await flushMicrotasks()
+      expect(root.textContent).toContain('Created during refresh')
+
+      cleanup()
+    })
+  })
+
+  it('moves focus to next item or heading fallback when focused item is deleted or form is hidden, and handles malformed focus keys safely', async () => {
+    await withFakeDom(async (root, getActiveElement) => {
+      const items = [
+        makeItem({ id: 'tri_1', title: 'First finding', status: 'open' }),
+        makeItem({ id: 'tri_2', title: 'Second finding', status: 'open' }),
+      ]
+      const fetchImpl: typeof fetch = async (input, init) => {
+        const method = init?.method ?? 'GET'
+        if (method === 'GET') return jsonResponse(makeListPayload(items))
+        if (method === 'DELETE') return jsonResponse({ deleted: true })
+        return jsonResponse({ error: 'unexpected' }, 500)
+      }
+
+      const cleanup = mountTriagePage(root as unknown as HTMLElement, { fetchImpl })
+      await flushMicrotasks()
+
+      // Verify item-specific accessible aria-labels on action buttons
+      const startBtn = root.findAll(
+        (el) => el.dataset.action === 'start' && el.dataset.triageId === 'tri_1',
+      )[0]!
+      const delBtn1 = root.findAll(
+        (el) => el.dataset.action === 'delete' && el.dataset.triageId === 'tri_1',
+      )[0]!
+      expect(startBtn.getAttribute('aria-label')).toBe('Start: First finding')
+      expect(delBtn1.getAttribute('aria-label')).toBe('Delete: First finding')
+
+      // Focus Delete on item 1 and delete it -> focus must fall back to item 2 interactive control
+      delBtn1.focus()
+      delBtn1.click()
+      await flushMicrotasks()
+      expect(getActiveElement()?.dataset.triageId).toBe('tri_2')
+
+      // Focus Delete on the last remaining item (item 2) and delete -> focus falls back to h1 heading
+      const delBtn2 = root.findAll(
+        (el) => el.dataset.action === 'delete' && el.dataset.triageId === 'tri_2',
+      )[0]!
+      delBtn2.focus()
+      delBtn2.click()
+      await flushMicrotasks()
+      expect(getActiveElement()?.dataset.focusFallback).toBe('heading')
+      expect(getActiveElement()?.getAttribute('tabindex')).toBe('-1')
+
+      // Malformed data-focus-key must never throw during re-render
+      const toggleBtn = root.findAll((el) => el.dataset.action === 'toggle-create-form')[0]!
+      toggleBtn.dataset.focusKey = 'malformed"]key\:invalid'
+      toggleBtn.focus()
+      expect(() => toggleBtn.click()).not.toThrow()
+      expect(getActiveElement()?.dataset.focusFallback).toBe('heading')
+
+      // Unmount cleanup clears container DOM when still mounted by this instance
+      cleanup()
+      expect(root.children).toHaveLength(0)
+    })
+
+    // Unmount cleanup must NOT wipe container if another view already replaced its DOM
+    await withFakeDom(async (root) => {
+      const fetchImpl: typeof fetch = async () => jsonResponse(makeListPayload([]))
+      const cleanup = mountTriagePage(root as unknown as HTMLElement, { fetchImpl })
+      await flushMicrotasks()
+
+      const otherView = document.createElement('section')
+      otherView.textContent = 'Another route view'
+      root.replaceChildren(otherView as unknown as StubEl)
+
+      cleanup()
+      expect(root.textContent).toContain('Another route view')
+    })
+  })
+
+  it('enforces color-scheme: dark, top-level [hidden] display:none !important, :focus-visible outlines, and zero content:; typos in triage.css', () => {
+    expect(triageCss).toContain('color-scheme: dark;')
+    expect(triageCss).toMatch(/^\[hidden\],/m)
     expect(triageCss).toContain('.vf-triage-root [hidden]')
+    expect(triageCss).toContain('.vf-triage-btn[hidden]')
     expect(triageCss).toContain('display: none !important;')
     expect(triageCss).toContain(':focus-visible')
     expect(triageCss).toContain('outline: 2px solid #34d399;')
