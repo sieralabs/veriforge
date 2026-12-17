@@ -1268,7 +1268,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedEntries() failed: %v", err)
 	}
-	const wantTotalSeeds = 2906
+	const wantTotalSeeds = 2911
 	if len(seeds) != wantTotalSeeds {
 		t.Fatalf("len(SeedEntries()) = %d, want %d", len(seeds), wantTotalSeeds)
 	}
@@ -1286,7 +1286,8 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		"TypeScript": 842,
 		"Python":     645,
 		"Go":         913,
-		"Rust":       504,
+		"Rust":       508,
+		"TOML":       1,
 	}
 	gotLangCounts := make(map[string]int, len(wantLangCounts))
 	curatedCount := 0
@@ -1325,8 +1326,8 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		if entry.Provenance.Repository == "" {
 			t.Errorf("%s: Provenance.Repository is empty", entry.ID)
 		}
-		if entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber < 1 {
-			t.Errorf("%s: Provenance.PRNumber = %v, want >= 1", entry.ID, entry.Provenance.PRNumber)
+		if (entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber < 1) && entry.Provenance.CommitSHA == "" {
+			t.Errorf("%s: Provenance needs PRNumber >= 1 or a CommitSHA, got PRNumber=%v CommitSHA=%q", entry.ID, entry.Provenance.PRNumber, entry.Provenance.CommitSHA)
 		}
 		if entry.Provenance.HeldOut {
 			t.Errorf("%s: Provenance.HeldOut = true, want false", entry.ID)
@@ -1356,8 +1357,8 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 				t.Errorf("%s: Provenance.Note %q missing %s", entry.ID, entry.Provenance.Note, wantLines[entry.ID])
 			}
 		} else {
-			if entry.Provenance.Source != "public-github-pr-review-comment" {
-				t.Errorf("%s: Provenance.Source = %q, want public-github-pr-review-comment", entry.ID, entry.Provenance.Source)
+			if entry.Provenance.Source != "public-github-pr-review-comment" && entry.Provenance.Source != "veriforge-bug-report" {
+				t.Errorf("%s: Provenance.Source = %q, want public-github-pr-review-comment or veriforge-bug-report", entry.ID, entry.Provenance.Source)
 			}
 			if entry.Provenance.AdjudicatedBy == "" {
 				t.Errorf("%s: Provenance.AdjudicatedBy is empty", entry.ID)
@@ -1369,7 +1370,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 			hasLangTag := false
 			wantLangTag := strings.ToLower(entry.Language)
 			for _, tag := range entry.Provenance.Tags {
-				if tag == "public-pr-review" {
+				if tag == "public-pr-review" || tag == "bug-report" {
 					hasPublicTag = true
 				}
 				if tag == wantLangTag {
@@ -1377,7 +1378,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 				}
 			}
 			if !hasPublicTag || !hasLangTag {
-				t.Errorf("%s: Provenance.Tags = %v, want tags public-pr-review and %q", entry.ID, entry.Provenance.Tags, wantLangTag)
+				t.Errorf("%s: Provenance.Tags = %v, want tags public-pr-review or bug-report and %q", entry.ID, entry.Provenance.Tags, wantLangTag)
 			}
 		}
 
@@ -1426,8 +1427,8 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		}
 	}
 	// Every embedded seed entry is curated after the legacy backfill pass.
-	if curatedCount != 2906 {
-		t.Errorf("curated seed count = %d, want 2906", curatedCount)
+	if curatedCount != 2911 {
+		t.Errorf("curated seed count = %d, want 2911", curatedCount)
 	}
 }
 

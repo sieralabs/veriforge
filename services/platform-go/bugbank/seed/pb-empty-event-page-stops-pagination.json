@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-empty-event-page-stops-pagination",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-event-page-stops-pagination",
+  "category": "error-handling",
+  "trigger": "Pagination loop breaks on empty event page while cursor still advances",
+  "guard_missing": "Continue paginating while cursor advances; stop only when cursor stops or page cap hit",
+  "root_cause": "Treating an empty page as end-of-results stops pagination even though the advancing cursor signals more pages.",
+  "example": "Reconcile loop breaks on empty events page, missing settlement events on later pages",
+  "fix_example": "if page.events.is_empty() && cursor_advanced { continue; } break only when cursor unchanged",
+  "trap": "API contract guarantees empty page means no further results and cursor does not advance",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-65cfdc41e7bb9f243a740763 part 1: CodeRabbit at crates/encore-stellar/src/reconcile.rs:155, missed by Veriforge review open-c7738e845426cc886f63d56d. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

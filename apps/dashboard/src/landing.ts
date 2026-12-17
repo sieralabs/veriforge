@@ -707,10 +707,10 @@ export const HERO_SHOWCASE_TABS: readonly HeroShowcaseTab[] = [
     id: 'bug-bank',
     num: '04',
     label: 'Self-Learning Bug Bank',
-    shortCaption: '2,906 curated patterns',
+    shortCaption: '2,911 curated patterns',
     status: 'live',
     badgeLabel: 'Live',
-    windowTitle: 'Closed-Loop Bug Memory · 2,906 Patterns',
+    windowTitle: 'Closed-Loop Bug Memory · 2,911 Patterns',
     ctaLabel: 'Explore Bug Bank →',
     ctaHref: '/missed-findings',
   },
@@ -739,8 +739,8 @@ export const VERIFIED_PROOF_METRICS: readonly ProofMetric[] = [
     detail: 'Hallucinated lines auto-dropped',
   },
   {
-    value: '2,906',
-    countTarget: 2906,
+    value: '2,911',
+    countTarget: 2911,
     label: 'Curated Bug Patterns',
     detail: 'Grows from real team misses',
   },
@@ -765,7 +765,7 @@ export type PipelineStep = Readonly<{
 export const PIPELINE_STEPS: readonly PipelineStep[] = [
   { num: '1', title: 'PR Opened', caption: 'GitHub App or paste diff' },
   { num: '2', title: 'Rust Security & SCA', caption: 'Secrets, paths & OSV.dev' },
-  { num: '3', title: 'Bug Bank + AI Review', caption: '2,906 curated defect patterns' },
+  { num: '3', title: 'Bug Bank + AI Review', caption: '2,911 curated defect patterns' },
   { num: '4', title: 'Verified PR Comment', caption: 'Every citation checked' },
 ] as const
 
@@ -849,7 +849,7 @@ export const ARCHITECTURE_TABS: readonly ArchitectureTab[] = [
   {
     id: 'bug-bank',
     title: 'Self-Learning Bug Bank',
-    shortDesc: '2,906 curated defect patterns recalled automatically',
+    shortDesc: '2,911 curated defect patterns recalled automatically',
   },
   {
     id: 'rust-security',
@@ -979,7 +979,7 @@ export const LANDING_PROOF_STATS: readonly LandingProofStat[] = [
     caption: 'Every alert verified against real lines before posting.',
   },
   {
-    value: '2,906',
+    value: '2,911',
     caption: 'Curated real-world bug patterns learned and growing.',
   },
 ] as const
@@ -1101,7 +1101,7 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
       'Automatic GitHub App reviews on private repositories',
       'Managed LLM inference with priority review queue',
       'E2B Cloud Sandbox execution for Coding Agent turns',
-      'Team Self-Learning Bug Bank (2,906 curated patterns) + custom adjudications',
+      'Team Self-Learning Bug Bank (2,911 curated patterns) + custom adjudications',
     ],
     ctaLabel: 'Sign Up for Pro →',
     ctaHref: '/signup?plan=pro',
@@ -1155,7 +1155,7 @@ export const LANDING_FAQS: readonly LandingFaqItem[] = [
   {
     question: 'How does the Self-Learning Bug Bank improve over time?',
     answer:
-      'When a subtle defect slips past review, mark it once. Veriforge turns it into a reusable team pattern and checks every future pull request against your growing library of 2,906 curated patterns.',
+      'When a subtle defect slips past review, mark it once. Veriforge turns it into a reusable team pattern and checks every future pull request against your growing library of 2,911 curated patterns.',
   },
 ] as const
 
@@ -1445,7 +1445,7 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
   footerDot.setAttribute('aria-hidden', 'true')
   cardFooter.append(
     footerDot,
-    document.createTextNode('Automatically checked on GitHub · Powered by 2,906 curated bug patterns'),
+    document.createTextNode('Automatically checked on GitHub · Powered by 2,911 curated bug patterns'),
   )
 
   previewCard.append(topbar, statsStrip, alertsWrap, cardFooter)
@@ -1619,14 +1619,14 @@ function buildGrowthChartVisual(): HTMLElement {
   const head = el('div', undefined, 'vf-growth-head')
   head.append(
     el('span', 'Self-Learning Team Memory', 'vf-growth-title'),
-    el('span', '2,906 Curated Patterns', 'vf-growth-pill'),
+    el('span', '2,911 Curated Patterns', 'vf-growth-pill'),
   )
 
   const svg = svgEl('svg', {
     class: 'vf-growth-svg',
     viewBox: '0 0 360 148',
     role: 'img',
-    'aria-label': 'Upward growth curve reaching 2,906 curated bug patterns',
+    'aria-label': 'Upward growth curve reaching 2,911 curated bug patterns',
   })
 
   const defs = svgEl('defs')
