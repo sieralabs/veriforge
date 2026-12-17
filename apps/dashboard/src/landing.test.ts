@@ -16,8 +16,11 @@ import {
   mergeDemoReviewResults,
   mountLandingPage,
   normalizeDemoReviewPayload,
+  ECOSYSTEM_TABS,
+  PIPELINE_STEPS,
   PRICING_FACTS,
   PRODUCT_PILLARS,
+  ROADMAP_MOCKUPS,
   routeForPath,
   runDemoReview,
   truncateNotFoundPath,
@@ -927,58 +930,70 @@ function withLandingDom<T>(fn: (root: StubElement) => T): T {
   }
 }
 
-describe('commercial landing showcase, proof metrics, pillars, and architecture tabs', () => {
-  it('defines 5 numbered hero showcase tabs with explicit Mockup badge on 05 Triage & Automations', () => {
+
+describe('visual product-first commercial landing page', () => {
+  it('defines 4 live numbered hero showcase tabs with zero mockup warnings in the hero', () => {
     expect(HERO_SHOWCASE_TABS.map((t) => `${t.num} ${t.label}`)).toEqual([
-      '01 Review',
-      '02 Verify',
-      '03 Secure',
-      '04 Coding Agent',
-      '05 Triage & Automations',
+      '01 Pull Request Review',
+      '02 Citation Verification',
+      '03 Security Audit',
+      '04 Self-Learning Bug Bank',
     ])
-    for (const liveTab of HERO_SHOWCASE_TABS.slice(0, 4)) {
-      expect(liveTab.status).toBe('live')
-      expect(liveTab.badgeLabel).toBe('Live')
+    for (const tab of HERO_SHOWCASE_TABS) {
+      expect(tab.status).toBe('live')
+      expect(tab.badgeLabel).toBe('Live')
+      const route = routeForPath(tab.ctaHref)
+      expect(route.page === 'landing' && route.notFound).toBe(false)
     }
-    const roadmapTab = HERO_SHOWCASE_TABS[4]!
-    expect(roadmapTab.status).toBe('mockup')
-    expect(roadmapTab.badgeLabel).toBe('Mockup')
-    expect(roadmapTab.roadmapNotice).toContain('Mockup')
   })
 
-  it('exports 5 honest proof metrics, 5 valid product pillars, and 5 architecture tabs', () => {
+  it('exports confident proof metrics, 4-step pipeline, 2x2 bento pillars, 5 ecosystem tabs, and roadmap mockups', () => {
     expect(VERIFIED_PROOF_METRICS).toHaveLength(5)
     expect(VERIFIED_PROOF_METRICS.map((m) => m.value)).toEqual([
       '$0',
       '100%',
-      '362',
-      '4 Languages',
-      'OSS',
+      '362+',
+      '4 Core',
+      'Open Source',
     ])
 
-    expect(PRODUCT_PILLARS.map((p) => p.num)).toEqual(['01', '02', '03', '04', '05'])
+    expect(PIPELINE_STEPS).toHaveLength(4)
+    expect(PIPELINE_STEPS.map((s) => s.title)).toEqual([
+      'PR Opened',
+      'Rust Security & SCA',
+      'Bug Bank + AI Review',
+      'Verified PR Comment',
+    ])
+
+    expect(PRODUCT_PILLARS).toHaveLength(4)
     expect(PRODUCT_PILLARS.map((p) => p.href)).toEqual([
       '/review',
-      '/verify',
       '/secure',
-      '/workspace',
       '/missed-findings',
+      '/workspace',
     ])
     for (const pillar of PRODUCT_PILLARS) {
       const route = routeForPath(pillar.href)
       expect(route.page === 'landing' && route.notFound).toBe(false)
     }
 
-    expect(ARCHITECTURE_TABS.map((t) => t.title)).toEqual([
-      'Citation Verifier',
-      'Self-Learning Bug Bank',
-      'Rust Security Gateway',
-      'Chunked Diff Pipeline',
-      'CLI · SDK · MCP',
+    expect(ARCHITECTURE_TABS).toHaveLength(5)
+    expect(ECOSYSTEM_TABS.map((t) => t.label)).toEqual([
+      'GitHub App',
+      'Local CLI',
+      'MCP Server',
+      'TypeScript SDK',
+      'HTTP API',
+    ])
+    expect(ROADMAP_MOCKUPS.map((r) => r.href)).toEqual([
+      '/triage',
+      '/automations',
+      '/slack',
+      '/analytics',
     ])
   })
 
-  it('mounts interactive 5-tab hero showcase, vertical architecture tabs, and live diff demo', () => {
+  it('mounts centered hero, 4-tab live product showcase, tabbed ecosystem, collapsible live demo, and clean marketing copy', () => {
     withLandingDom((root) => {
       const navigated: string[] = []
       const cleanup = mountLandingPage(
@@ -988,11 +1003,26 @@ describe('commercial landing showcase, proof metrics, pillars, and architecture 
       )
 
       const fullText = root.textContent
-      expect(fullText).toContain('EVIDENCE-BASED AGENTIC CODE REVIEW')
+      expect(fullText).toContain('Ship AI-speed code without shipping silent bugs.')
       expect(fullText).toContain('Fast code. Faster silent bugs.')
+      expect(fullText).toContain('Try Veriforge on a real sample — zero signup')
+      expect(fullText).toContain('Works where your team already ships')
+      expect(fullText).toContain('Free to start. Open source to self-host.')
       expect(fullText).toContain('Trust every pull request you merge.')
 
-      // 1. Verify 5-tab hero showcase switching + Mockup badge
+      // Verify NO raw endpoint dumps, internal field names, or raw route suffixes leak into marketing copy
+      expect(fullText).not.toContain('POST /v1/open/reviews')
+      expect(fullText).not.toContain('GET /v1/open/reviews/{job_id}')
+      expect(fullText).not.toContain('coverage.citations_dropped')
+      expect(fullText).not.toContain('8 MiB Max HTTP body')
+      expect(fullText).not.toMatch(/\(\/(docs|eval|pricing|healthz)\)/i)
+
+      // Verify hero has NO CLI terminal command box
+      const heroSection = findStubElements(root, (el) => el.className.includes('vf-landing-hero'))[0]!
+      expect(heroSection.textContent).not.toContain(INSTALL_COMMANDS.cliNpx)
+      expect(heroSection.textContent).not.toContain('Mockup')
+
+      // 1. Verify 4-tab live hero showcase switching + ArrowRight wrap
       const showcaseTablist = findStubElements(
         root,
         (el) => el.getAttribute('role') === 'tablist' && el.className.includes('vf-showcase-tablist'),
@@ -1003,67 +1033,83 @@ describe('commercial landing showcase, proof metrics, pillars, and architecture 
         showcaseTablist!,
         (el) => el.getAttribute('role') === 'tab',
       )
-      expect(showcaseTabs).toHaveLength(5)
+      expect(showcaseTabs).toHaveLength(4)
       expect(showcaseTabs[0]!.getAttribute('aria-selected')).toBe('true')
-      expect(showcaseTabs[4]!.textContent).toContain('Mockup')
 
       const showcasePanel = findStubElements(root, (el) => el.id === 'vf-showcase-panel')[0]
       expect(showcasePanel).toBeDefined()
       expect(showcasePanel!.getAttribute('role')).toBe('tabpanel')
       expect(showcasePanel!.dataset.activeTab).toBe('review')
+      expect(showcasePanel!.textContent).toContain('#107 · Enforce private review isolation')
+      expect(showcasePanel!.textContent).toContain('Verified Citation ✓')
 
-      // Click tab 05 (Triage & Automations) and confirm Mockup badge + banner render
-      showcaseTabs[4]!.click()
-      expect(showcaseTabs[0]!.getAttribute('aria-selected')).toBe('false')
-      expect(showcaseTabs[4]!.getAttribute('aria-selected')).toBe('true')
-      expect(showcasePanel!.dataset.activeTab).toBe('triage')
-      expect(showcasePanel!.textContent).toContain('Mockup')
-      expect(showcasePanel!.textContent).toContain('Roadmap preview')
+      showcaseTabs[1]!.click()
+      expect(showcasePanel!.dataset.activeTab).toBe('verify')
+      expect(showcasePanel!.textContent).toContain('Quote Match ✓')
 
-      // Keyboard ArrowRight wraps from tab 05 back to tab 01
-      showcaseTabs[4]!.keydown('ArrowRight')
+      showcaseTabs[2]!.click()
+      expect(showcasePanel!.dataset.activeTab).toBe('secure')
+      expect(showcasePanel!.textContent).toContain('OSV.dev')
+
+      showcaseTabs[3]!.click()
+      expect(showcaseTabs[3]!.getAttribute('aria-selected')).toBe('true')
+      expect(showcasePanel!.dataset.activeTab).toBe('bug-bank')
+      expect(showcasePanel!.textContent).toContain('Focus loss on modal close')
+
+      // Keyboard ArrowRight wraps from tab 04 back to tab 01
+      showcaseTabs[3]!.keydown('ArrowRight')
       expect(showcaseTabs[0]!.getAttribute('aria-selected')).toBe('true')
       expect(showcasePanel!.dataset.activeTab).toBe('review')
 
-      // 2. Verify vertical architecture tabs switching
-      const archTablist = findStubElements(
+      // 2. Verify compact single-card tabbed ecosystem switcher
+      const ecoTablist = findStubElements(
         root,
-        (el) => el.getAttribute('role') === 'tablist' && el.getAttribute('aria-orientation') === 'vertical',
+        (el) => el.getAttribute('role') === 'tablist' && el.className.includes('vf-eco-tablist'),
       )[0]
-      expect(archTablist).toBeDefined()
-      const archTabs = findStubElements(archTablist!, (el) => el.getAttribute('role') === 'tab')
-      expect(archTabs).toHaveLength(5)
+      expect(ecoTablist).toBeDefined()
+      const ecoTabs = findStubElements(ecoTablist!, (el) => el.getAttribute('role') === 'tab')
+      expect(ecoTabs).toHaveLength(5)
 
-      const archPanel = findStubElements(root, (el) => el.id === 'vf-arch-panel')[0]
-      expect(archPanel).toBeDefined()
-      expect(archPanel!.dataset.activeArch).toBe('citation-verifier')
+      const ecoPanel = findStubElements(root, (el) => el.id === 'vf-eco-panel')[0]!
+      expect(ecoPanel.dataset.activeEco).toBe('github-app')
+      expect(ecoPanel.textContent).toContain('Install GitHub App ↗')
 
-      archTabs[1]!.click()
-      expect(archTabs[1]!.getAttribute('aria-selected')).toBe('true')
-      expect(archPanel!.dataset.activeArch).toBe('bug-bank')
-      expect(archPanel!.textContent).toContain('362 entries')
+      ecoTabs[1]!.click()
+      expect(ecoPanel.dataset.activeEco).toBe('cli')
+      expect(ecoPanel.textContent).toContain(INSTALL_COMMANDS.cliNpx)
 
-      archTabs[4]!.click()
-      expect(archPanel!.dataset.activeArch).toBe('cli-sdk-mcp')
-      expect(archPanel!.textContent).toContain(INSTALL_COMMANDS.cliNpx)
+      ecoTabs[2]!.click()
+      expect(ecoPanel.dataset.activeEco).toBe('mcp')
+      expect(ecoPanel.textContent).toContain(INSTALL_COMMANDS.mcpNpx)
 
-      // 3. Verify live interactive diff demo stays intact
+      // 3. Verify friendly 1-click live demo stays 100% functional with collapsible editor
       const demoSection = findStubElements(root, (el) => el.id === 'demo')[0]
       expect(demoSection).toBeDefined()
       const diffTextarea = findStubElements(root, (el) => el.id === 'vf-landing-demo-diff')[0]
       expect(diffTextarea).toBeDefined()
       expect(diffTextarea!.value).toBe(DEMO_SAMPLE_DIFF)
+      const disclosure = findStubElements(demoSection!, (el) => el.tagName === 'DETAILS')[0]
+      expect(disclosure).toBeDefined()
       const submitBtn = findStubElements(
         demoSection!,
         (el) => el.tagName === 'BUTTON' && el.type === 'submit',
       )[0]
       expect(submitBtn).toBeDefined()
-      expect(submitBtn!.textContent).toBe('Run live review')
+      expect(submitBtn!.textContent).toBe('Run Live Review →')
 
-      // 4. Verify primary hero CTA navigates cleanly via SPA callback
+      // 4. Verify roadmap UI mockups strip sits cleanly outside the hero
+      const roadmapPills = findStubElements(root, (el) => el.className.includes('vf-roadmap-pill') && el.tagName === 'A')
+      expect(roadmapPills).toHaveLength(4)
+      expect(roadmapPills.map((p) => p.href)).toEqual(['/triage', '/automations', '/slack', '/analytics'])
+
+      // 5. Verify single-column FAQ list
+      const faqList = findStubElements(root, (el) => el.className.includes('vf-landing-faq-list'))[0]
+      expect(faqList).toBeDefined()
+
+      // 6. Verify primary hero CTA navigates cleanly via SPA callback
       const heroReviewLink = findStubElements(
-        root,
-        (el) => el.tagName === 'A' && el.href === '/review' && el.textContent === 'Try Free PR Review →',
+        heroSection,
+        (el) => el.tagName === 'A' && el.href === '/review' && el.textContent === 'Review a PR Free →',
       )[0]
       expect(heroReviewLink).toBeDefined()
       heroReviewLink!.click()
@@ -1098,7 +1144,7 @@ describe('commercial landing showcase, proof metrics, pillars, and architecture 
         (el) => el.getAttribute('role') === 'tab' && el.id.startsWith('vf-showcase-tab-'),
       )
       const showcasePanel = findStubElements(root, (el) => el.id === 'vf-showcase-panel')[0]!
-      expect(showcaseTabs).toHaveLength(5)
+      expect(showcaseTabs).toHaveLength(4)
       showcaseTabs[2]!.click()
       expect(showcasePanel.dataset.activeTab).toBe('secure')
 
@@ -1142,11 +1188,15 @@ describe('commercial landing showcase, proof metrics, pillars, and architecture 
     }
   })
 
-  it('uses real focus-visible outlines (never outline: none) and explicit [hidden] rules in landing.css', () => {
+  it('uses real focus-visible outlines (never outline: none), opaque sticky header, and explicit [hidden] rules in landing.css', () => {
     expect(landingCss).not.toContain('outline: none')
-    expect(landingCss).toContain('.vf-arch-tab.is-active:focus-visible')
+    expect(landingCss).toContain('.vf-showcase-tab.is-active:focus-visible')
+    expect(landingCss).toContain('.vf-eco-tab.is-active:focus-visible')
     expect(landingCss).toContain('outline: 2px solid')
+    expect(landingCss).toContain('rgba(5, 6, 8, 0.94)')
+    expect(landingCss).toContain('backdrop-filter: blur(18px)')
     expect(landingCss).toContain('.vf-landing-root .vf-landing-btn[hidden]')
     expect(landingCss).toContain('.vf-showcase-panel[hidden]')
+    expect(landingCss).toContain('.vf-eco-panel[hidden]')
   })
 })
