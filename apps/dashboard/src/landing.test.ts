@@ -963,7 +963,7 @@ describe('true zero-code SaaS product homepage', () => {
     expect(ECOSYSTEM_TABS).toHaveLength(5)
     expect(ROADMAP_MOCKUPS).toHaveLength(4)
 
-    expect(LANDING_PROOF_STATS.map((s) => s.value)).toEqual(['$0', '100%', '2664+'])
+    expect(LANDING_PROOF_STATS.map((s) => s.value)).toEqual(['$0', '100%', '2,664'])
     expect(LANDING_STORY_BLOCKS.map((s) => s.eyebrow)).toEqual([
       'ZERO NOISE',
       'BUILT-IN SECURITY',
@@ -1199,12 +1199,61 @@ describe('true zero-code SaaS product homepage', () => {
     expect(landingCss).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.vf-hero-secondary-sep\s*\{[^}]*display:\s*none;/)
     expect(landingCss).not.toContain('.vf-landing-menu-btn')
     expect(publicChromeCss).toMatch(/\.vf-landing-menu-btn\s*\{[^}]*display:\s*none;/)
-    expect(publicChromeCss).toMatch(/@media \(max-width: 960px\)[\s\S]*?\.vf-landing-menu-btn\s*\{[^}]*display:\s*inline-flex;/)
+    expect(publicChromeCss).toMatch(/@media \(max-width: 1080px\)[\s\S]*?\.vf-landing-menu-btn\s*\{[^}]*display:\s*inline-flex !important;/)
+    expect(landingCss).toMatch(/@media \(max-width: 1080px\)[\s\S]*?\.vf-landing-nav\s*\{[^}]*display:\s*none;/)
+    expect(landingCss).toMatch(/\.vf-hero-secondary-link\s*\{[^}]*color:\s*rgba\(244, 244, 245, 0\.88\);/)
+    expect(landingCss).toMatch(/\.vf-hero-secondary-link:hover\s*\{[^}]*color:\s*#34d399;/)
+    expect(landingCss).toMatch(/\.vf-integration-card\s*\{[^}]*min-height:\s*0;[^}]*height:\s*auto;/s)
+    expect(landingCss).not.toContain('#e88b48')
+    expect(landingCss).not.toContain('#f2a365')
+    expect(landingCss).not.toContain('232, 139, 72')
 
     const pricingCopy = JSON.stringify(LANDING_PRICING_TIERS)
     expect(pricingCopy.toLowerCase()).not.toContain('mockup')
     expect(pricingCopy).toContain('Live usage meters, spend alerts & Personal API Keys')
     expect(pricingCopy).toContain('View usage & API keys →')
     expect(pricingCopy).toContain('Live Triage, Automations, Slack Bot & Analytics included')
+  })
+
+  it('uses exact comma-formatted 2,664 Bug Bank counts without + and removes zero-signup copy contradictions', () => {
+    const allLandingCopy = JSON.stringify({
+      HERO_SHOWCASE_TABS,
+      VERIFIED_PROOF_METRICS,
+      PIPELINE_STEPS,
+      ARCHITECTURE_TABS,
+      LANDING_PROOF_STATS,
+      LANDING_PRICING_TIERS,
+      LANDING_FAQS,
+    })
+
+    expect(allLandingCopy).toContain('2,664')
+    expect(allLandingCopy).not.toContain('2664+')
+    expect(allLandingCopy).not.toContain('2,664+')
+    expect(allLandingCopy).not.toContain('2470+')
+    expect(allLandingCopy.toLowerCase()).not.toContain('zero signup')
+    expect(allLandingCopy.toLowerCase()).not.toContain('no account')
+
+    withLandingDom((root) => {
+      const cleanup = mountLandingPage(
+        root as unknown as HTMLElement,
+        { page: 'landing', notFound: false, pathname: '/' },
+      )
+      const main = findStubElements(root, (el) => el.tagName === 'MAIN')[0]!
+      const proofNumbers = findStubElements(main, (el) => el.className.includes('vf-proof-number'))
+      const bugBankStat = proofNumbers.find((el) => el.textContent === '2,664')
+      expect(bugBankStat).toBeDefined()
+      expect(bugBankStat!.dataset.countTarget).toBe('2664')
+      expect(bugBankStat!.dataset.countSuffix).toBeUndefined()
+
+      const growthPill = findStubElements(main, (el) => el.className.includes('vf-growth-pill'))[0]!
+      expect(growthPill).toBeDefined()
+      expect(growthPill.textContent).toBe('2,664 Curated Patterns')
+
+      const previewFooter = findStubElements(main, (el) => el.className.includes('vf-preview-footer'))[0]!
+      expect(previewFooter.textContent).toContain('2,664 curated bug patterns')
+      expect(previewFooter.textContent).not.toContain('2664+')
+
+      cleanup()
+    })
   })
 })

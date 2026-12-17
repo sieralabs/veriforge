@@ -15,6 +15,7 @@ import {
   type AuthPlan,
   type AuthUser,
 } from './auth-client'
+import { createBrandMark } from './brand-mark'
 import { createPublicFooter, createPublicHeader } from './public-chrome'
 
 export type AuthMode = 'login' | 'signup'
@@ -249,11 +250,13 @@ export function mountAuthPage(
 
   const head = el('div', undefined, 'vf-auth-card-head')
   const kickerRow = el('div', undefined, 'vf-auth-kicker-row')
+  const brandBadge = el('span', undefined, 'vf-auth-brand-badge')
+  brandBadge.append(createBrandMark(20), el('span', 'Veriforge', 'vf-auth-brand-name'))
   const isolationPill = el('span', undefined, 'vf-auth-isolation-pill')
   const isolationDot = el('span', undefined, 'vf-auth-isolation-dot')
   isolationDot.setAttribute('aria-hidden', 'true')
   isolationPill.append(isolationDot, document.createTextNode('1 User = 1 Isolated Dashboard'))
-  kickerRow.append(isolationPill)
+  kickerRow.append(brandBadge, isolationPill)
 
   const titleEl = el('h1')
   const subtitleEl = el('p', undefined, 'vf-auth-subtitle')
@@ -617,7 +620,7 @@ export function mountAuthGate(
   actions.append(signInBtn, signUpBtn)
 
   const plgRow = el('div', undefined, 'vf-auth-gate-plg')
-  const plgLink = el('a', 'Or try a free public PR review without an account →', 'vf-auth-link')
+  const plgLink = el('a', 'Explore the live PR review workspace →', 'vf-auth-link')
   bindInternalLink(plgLink, '/review', options.onNavigate, signal)
   plgRow.append(plgLink)
 
@@ -678,11 +681,13 @@ function createRecoveryShell(options: Readonly<{
 
   const head = el('div', undefined, 'vf-auth-card-head')
   const kickerRow = el('div', undefined, 'vf-auth-kicker-row')
+  const brandBadge = el('span', undefined, 'vf-auth-brand-badge')
+  brandBadge.append(createBrandMark(20), el('span', 'Veriforge', 'vf-auth-brand-name'))
   const pill = el('span', undefined, 'vf-auth-isolation-pill')
   const dot = el('span', undefined, 'vf-auth-isolation-dot')
   dot.setAttribute('aria-hidden', 'true')
   pill.append(dot, document.createTextNode(options.pillLabel))
-  kickerRow.append(pill)
+  kickerRow.append(brandBadge, pill)
 
   head.append(kickerRow, el('h1', options.headingText), el('p', options.subtitleText, 'vf-auth-subtitle'))
 

@@ -566,4 +566,23 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
       expect(label).not.toMatch(/\(\/[a-z]/i)
     }
   })
+
+  it('uses exact comma-formatted 2,664 curated patterns in announcement bar without + or zero-signup contradictions', () => {
+    expect(ANNOUNCEMENT_BAR.body).toContain('2,664 curated patterns')
+    expect(ANNOUNCEMENT_BAR.fullText).toContain('2,664 curated patterns')
+    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('2664')
+    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('2,664+')
+    expect(ANNOUNCEMENT_BAR.fullText.toLowerCase()).not.toContain('zero signup')
+    expect(ANNOUNCEMENT_BAR.fullText.toLowerCase()).not.toContain('no account')
+  })
+
+  it('switches to hamburger menu by 1080px, wraps announcement bar cleanly at 640px, and keeps unified emerald accents', () => {
+    expect(publicChromeCss).toMatch(/@media \(max-width: 1080px\)[\s\S]*?\.vf-landing-menu-btn\s*\{[^}]*display:\s*inline-flex !important;/s)
+    expect(publicChromeCss).toMatch(/@media \(max-width: 1080px\)[\s\S]*?\.vf-landing-menu-btn\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;[^}]*flex-shrink:\s*0;/s)
+    expect(publicChromeCss).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.vf-announcement-bar \.vf-announcement-inner\s*\{[^}]*padding:\s*8px 36px 8px 14px;/s)
+    expect(publicChromeCss).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.vf-announcement-link\s*\{[^}]*white-space:\s*normal;[^}]*line-height:\s*1\.4;/s)
+    expect(publicChromeCss).toMatch(/\.vf-landing-menu-btn\[hidden\][\s\S]*?display:\s*none !important;/)
+    expect(publicChromeCss).not.toContain('232, 139, 72')
+    expect(publicChromeCss).not.toContain('#e88b48')
+  })
 })

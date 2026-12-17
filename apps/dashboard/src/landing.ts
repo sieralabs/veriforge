@@ -707,10 +707,10 @@ export const HERO_SHOWCASE_TABS: readonly HeroShowcaseTab[] = [
     id: 'bug-bank',
     num: '04',
     label: 'Self-Learning Bug Bank',
-    shortCaption: '2664+ learned patterns',
+    shortCaption: '2,664 curated patterns',
     status: 'live',
     badgeLabel: 'Live',
-    windowTitle: 'Closed-Loop Bug Memory · 2664+ Patterns',
+    windowTitle: 'Closed-Loop Bug Memory · 2,664 Patterns',
     ctaLabel: 'Explore Bug Bank →',
     ctaHref: '/missed-findings',
   },
@@ -728,8 +728,8 @@ export type ProofMetric = Readonly<{
 export const VERIFIED_PROOF_METRICS: readonly ProofMetric[] = [
   {
     value: '$0',
-    label: 'Free Open Access',
-    detail: 'Try in 10 seconds with zero signup',
+    label: 'Free Personal Workspace',
+    detail: 'Start free in 1 click with GitHub — no credit card required',
   },
   {
     value: '100%',
@@ -739,10 +739,9 @@ export const VERIFIED_PROOF_METRICS: readonly ProofMetric[] = [
     detail: 'Hallucinated lines auto-dropped',
   },
   {
-    value: '2664+',
+    value: '2,664',
     countTarget: 2664,
-    countSuffix: '+',
-    label: 'Learned Bug Patterns',
+    label: 'Curated Bug Patterns',
     detail: 'Grows from real team misses',
   },
   {
@@ -766,7 +765,7 @@ export type PipelineStep = Readonly<{
 export const PIPELINE_STEPS: readonly PipelineStep[] = [
   { num: '1', title: 'PR Opened', caption: 'GitHub App or paste diff' },
   { num: '2', title: 'Rust Security & SCA', caption: 'Secrets, paths & OSV.dev' },
-  { num: '3', title: 'Bug Bank + AI Review', caption: '2664+ learned defect patterns' },
+  { num: '3', title: 'Bug Bank + AI Review', caption: '2,664 curated defect patterns' },
   { num: '4', title: 'Verified PR Comment', caption: 'Every citation checked' },
 ] as const
 
@@ -850,7 +849,7 @@ export const ARCHITECTURE_TABS: readonly ArchitectureTab[] = [
   {
     id: 'bug-bank',
     title: 'Self-Learning Bug Bank',
-    shortDesc: '2664+ learned defect patterns recalled automatically',
+    shortDesc: '2,664 curated defect patterns recalled automatically',
   },
   {
     id: 'rust-security',
@@ -972,7 +971,7 @@ export type LandingProofStat = Readonly<{
 export const LANDING_PROOF_STATS: readonly LandingProofStat[] = [
   {
     value: '$0',
-    caption: 'Start free on public repositories with GitHub sign-up.',
+    caption: 'Start free in 1 click with GitHub — no credit card required.',
   },
   {
     value: '100%',
@@ -980,8 +979,8 @@ export const LANDING_PROOF_STATS: readonly LandingProofStat[] = [
     caption: 'Every alert verified against real lines before posting.',
   },
   {
-    value: '2664+',
-    caption: 'Real-world bug patterns learned and growing.',
+    value: '2,664',
+    caption: 'Curated real-world bug patterns learned and growing.',
   },
 ] as const
 
@@ -1102,7 +1101,7 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
       'Automatic GitHub App reviews on private repositories',
       'Managed LLM inference with priority review queue',
       'E2B Cloud Sandbox execution for Coding Agent turns',
-      'Team Self-Learning Bug Bank (2664+ patterns) + custom adjudications',
+      'Team Self-Learning Bug Bank (2,664 curated patterns) + custom adjudications',
     ],
     ctaLabel: 'Sign Up for Pro →',
     ctaHref: '/signup?plan=pro',
@@ -1141,7 +1140,7 @@ export const LANDING_FAQS: readonly LandingFaqItem[] = [
   {
     question: 'How do I get started with Veriforge?',
     answer:
-      'Sign up free with GitHub or paste any public pull request link above to run a verified review in seconds. Upgrade to Pro or Team whenever you need private repositories, E2B cloud sandboxes, or dedicated hosting.',
+      'Start free in 1 click with GitHub — no credit card required — and open your free personal workspace in seconds. Upgrade to Pro or Team whenever you need private repositories, E2B cloud sandboxes, or dedicated hosting.',
   },
   {
     question: 'How does Veriforge avoid false alarms?',
@@ -1156,7 +1155,7 @@ export const LANDING_FAQS: readonly LandingFaqItem[] = [
   {
     question: 'How does the Self-Learning Bug Bank improve over time?',
     answer:
-      'When a subtle defect slips past review, mark it once. Veriforge turns it into a reusable team pattern and checks every future pull request against your growing library of 2664+ patterns.',
+      'When a subtle defect slips past review, mark it once. Veriforge turns it into a reusable team pattern and checks every future pull request against your growing library of 2,664 curated patterns.',
   },
 ] as const
 
@@ -1446,7 +1445,7 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
   footerDot.setAttribute('aria-hidden', 'true')
   cardFooter.append(
     footerDot,
-    document.createTextNode('Automatically checked on GitHub · Powered by 2664+ learned bug patterns'),
+    document.createTextNode('Automatically checked on GitHub · Powered by 2,664 curated bug patterns'),
   )
 
   previewCard.append(topbar, statsStrip, alertsWrap, cardFooter)
@@ -1460,7 +1459,7 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
       lineCrestHex: 0x2f6c58,
       sweepHex: 0x34d399,
       nodeNeutralHex: 0x4b7480,
-      nodeAccentHex: 0xf59e0b,
+      nodeAccentHex: 0x34d399,
       nodeAnchorHex: 0x6ee7b7,
     },
   })
@@ -1479,12 +1478,15 @@ function buildProofBand(): HTMLElement {
     const col = el('div', undefined, 'vf-proof-item')
     col.dataset.reveal = ''
     const numEl = el('p', item.value, item.accent ? 'vf-proof-number is-accent' : 'vf-proof-number')
-    const numericMatch = /^([^0-9]*)([0-9]+)(.*)$/.exec(item.value)
-    if (numericMatch && Number(numericMatch[2]) > 0) {
-      numEl.dataset.reveal = ''
-      numEl.dataset.countTarget = numericMatch[2]
-      if (numericMatch[1]) numEl.dataset.countPrefix = numericMatch[1]
-      if (numericMatch[3]) numEl.dataset.countSuffix = numericMatch[3]
+    const numericMatch = /^([^0-9]*)([0-9][0-9,]*)(.*)$/.exec(item.value)
+    if (numericMatch) {
+      const numericValue = Number(numericMatch[2].replace(/,/g, ''))
+      if (Number.isFinite(numericValue) && numericValue > 0) {
+        numEl.dataset.reveal = ''
+        numEl.dataset.countTarget = String(numericValue)
+        if (numericMatch[1]) numEl.dataset.countPrefix = numericMatch[1]
+        if (numericMatch[3]) numEl.dataset.countSuffix = numericMatch[3]
+      }
     }
     col.append(numEl, el('p', item.caption, 'vf-proof-caption'))
     strip.append(col)
@@ -1548,8 +1550,8 @@ function buildSecurityRingVisual(): HTMLElement {
   const defs = svgEl('defs')
   const grad = svgEl('linearGradient', { id: 'vf-sec-ring-grad', x1: '0%', y1: '0%', x2: '100%', y2: '100%' })
   grad.append(
-    svgEl('stop', { offset: '0%', 'stop-color': '#34d399' }),
-    svgEl('stop', { offset: '100%', 'stop-color': '#e88b48' }),
+    svgEl('stop', { offset: '0%', 'stop-color': '#6ee7b7' }),
+    svgEl('stop', { offset: '100%', 'stop-color': '#10b981' }),
   )
   defs.append(grad)
   svg.append(defs)
@@ -1617,14 +1619,14 @@ function buildGrowthChartVisual(): HTMLElement {
   const head = el('div', undefined, 'vf-growth-head')
   head.append(
     el('span', 'Self-Learning Team Memory', 'vf-growth-title'),
-    el('span', '2664+ Learned Patterns', 'vf-growth-pill'),
+    el('span', '2,664 Curated Patterns', 'vf-growth-pill'),
   )
 
   const svg = svgEl('svg', {
     class: 'vf-growth-svg',
     viewBox: '0 0 360 148',
     role: 'img',
-    'aria-label': 'Upward growth curve reaching 2664 plus learned bug patterns',
+    'aria-label': 'Upward growth curve reaching 2,664 curated bug patterns',
   })
 
   const defs = svgEl('defs')
@@ -1635,7 +1637,7 @@ function buildGrowthChartVisual(): HTMLElement {
   )
   const lineGrad = svgEl('linearGradient', { id: 'vf-growth-line', x1: '0%', y1: '0%', x2: '100%', y2: '0%' })
   lineGrad.append(
-    svgEl('stop', { offset: '0%', 'stop-color': '#e88b48' }),
+    svgEl('stop', { offset: '0%', 'stop-color': '#10b981' }),
     svgEl('stop', { offset: '55%', 'stop-color': '#34d399' }),
     svgEl('stop', { offset: '100%', 'stop-color': '#a7f3d0' }),
   )
@@ -1675,7 +1677,7 @@ function buildGrowthChartVisual(): HTMLElement {
     }),
   )
   svg.append(
-    svgEl('circle', { cx: '72', cy: '116', r: '4', fill: '#e88b48' }),
+    svgEl('circle', { cx: '72', cy: '116', r: '4', fill: '#10b981' }),
     svgEl('circle', { cx: '192', cy: '74', r: '4.5', fill: '#34d399' }),
     svgEl('circle', { class: 'vf-growth-peak-ripple', cx: '342', cy: '22', r: '9', fill: 'rgba(52,211,153,0.26)' }),
     svgEl('circle', { class: 'vf-growth-tracer-dot', cx: '342', cy: '22', r: '5', fill: '#a7f3d0' }),
@@ -1913,7 +1915,7 @@ function buildFinalCta(signal: AbortSignal, onNavigate?: (path: string) => void)
   ctaCard.dataset.reveal = ''
   ctaCard.append(
     el('h2', 'Ready to ship cleaner code?'),
-    el('p', 'Sign up free or paste a pull request link to see verified results in seconds.'),
+    el('p', 'Start free in 1 click with GitHub — no credit card required — and open your personal workspace in seconds.'),
   )
 
   const actions = el('div', undefined, 'vf-final-cta-actions')

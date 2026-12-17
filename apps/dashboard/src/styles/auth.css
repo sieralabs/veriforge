@@ -2,63 +2,80 @@
 
 .vf-auth-main {
   position: relative;
-  min-height: calc(100vh - 140px);
+  min-height: calc(100vh - 96px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 56px 20px 80px;
+  padding: 16px 20px 24px;
   background:
-    radial-gradient(640px 320px at 50% 0%, rgba(52, 211, 153, 0.11), transparent 70%),
-    radial-gradient(460px 260px at 85% 20%, rgba(245, 158, 11, 0.07), transparent 72%),
+    radial-gradient(680px 380px at 50% 26%, rgba(52, 211, 153, 0.14), rgba(16, 185, 129, 0.04) 48%, transparent 74%),
+    radial-gradient(520px 280px at 50% 0%, rgba(52, 211, 153, 0.09), transparent 68%),
     #050608;
 }
 
 .vf-auth-shell {
   width: 100%;
-  max-width: 480px;
+  max-width: 440px;
   display: grid;
-  gap: 20px;
+  gap: 12px;
 }
 
 .vf-auth-card {
   position: relative;
-  background: rgba(12, 13, 17, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(360px 140px at 50% 0%, rgba(52, 211, 153, 0.09), transparent 72%),
+    rgba(12, 13, 17, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: var(--radius-xl);
-  padding: 28px;
+  padding: 20px 24px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 24px 64px rgba(0, 0, 0, 0.72);
+    inset 0 1px 0 rgba(110, 231, 183, 0.14),
+    0 20px 56px rgba(0, 0, 0, 0.72),
+    0 0 60px rgba(16, 185, 129, 0.07);
   display: grid;
-  gap: 20px;
+  gap: 12px;
 }
 
 .vf-auth-card-head {
   display: grid;
-  gap: 10px;
+  gap: 6px;
 }
 
 .vf-auth-kicker-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.vf-auth-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+
+.vf-auth-brand-name {
+  line-height: 1;
 }
 
 .vf-auth-isolation-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: var(--radius-full);
   background: rgba(52, 211, 153, 0.1);
   border: 1px solid rgba(52, 211, 153, 0.28);
   color: #34d399;
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.025em;
 }
 
 .vf-auth-isolation-dot {
@@ -72,7 +89,8 @@
 
 .vf-auth-card-head h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.32rem;
+  line-height: 1.2;
   font-weight: 680;
   letter-spacing: -0.025em;
   color: var(--text-primary);
@@ -80,33 +98,35 @@
 
 .vf-auth-subtitle {
   margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  font-size: 0.83rem;
+  line-height: 1.4;
   color: var(--text-secondary);
 }
 
 .vf-auth-notice {
   margin: 0;
-  padding: 9px 12px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
   background: rgba(52, 211, 153, 0.1);
   border: 1px solid rgba(52, 211, 153, 0.28);
   color: #a7f3d0;
-  font-size: 0.84rem;
-  line-height: 1.45;
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .vf-auth-next-hint {
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 5px 9px;
   border-radius: var(--radius-sm);
-  background: rgba(245, 158, 11, 0.09);
-  border: 1px solid rgba(245, 158, 11, 0.25);
-  color: #fbbf24;
-  font-size: 0.78rem;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  color: #6ee7b7;
+  font-size: 0.74rem;
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
 .vf-auth-checking-page {
@@ -124,7 +144,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
-  padding: 4px;
+  padding: 3px;
   border-radius: var(--radius-md);
   background: #08090c;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -136,9 +156,9 @@
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  padding: 9px 12px;
+  padding: 7px 10px;
   border-radius: calc(var(--radius-md) - 3px);
   cursor: pointer;
   transition:
@@ -159,7 +179,7 @@
 
 .vf-auth-oauth {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .vf-auth-github-btn {
@@ -170,14 +190,14 @@
   gap: 10px;
   width: 100%;
   box-sizing: border-box;
-  height: 44px;
-  padding: 0 18px;
+  height: 40px;
+  padding: 0 16px;
   border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.24);
   background: linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%);
   color: #050608;
   font-family: var(--font-sans);
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 660;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -230,7 +250,7 @@
   align-items: center;
   gap: 12px;
   color: var(--text-tertiary);
-  font-size: 0.76rem;
+  font-size: 0.73rem;
   font-weight: 500;
   letter-spacing: 0.02em;
 }
@@ -245,12 +265,12 @@
 
 .vf-auth-form {
   display: grid;
-  gap: 16px;
+  gap: 11px;
 }
 
 .vf-auth-field {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
 .vf-auth-label {
@@ -258,7 +278,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 560;
   color: var(--text-primary);
 }
@@ -274,14 +294,14 @@
 .vf-ud-select {
   width: 100%;
   box-sizing: border-box;
-  height: 42px;
-  padding: 0 13px;
+  height: 38px;
+  padding: 0 12px;
   border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: #08090c;
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   transition:
     border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out),
@@ -426,14 +446,15 @@
 
 .vf-auth-submit {
   appearance: none;
-  height: 44px;
+  height: 40px;
+  margin-top: 2px;
   padding: 0 18px;
   border-radius: var(--radius-md);
   border: 1px solid rgba(52, 211, 153, 0.45);
   background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
   color: #03150e;
   font-family: var(--font-sans);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 680;
   cursor: pointer;
   transition:
@@ -457,9 +478,9 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding-top: 14px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.82rem;
+  font-size: 0.79rem;
 }
 
 .vf-auth-link {
@@ -1190,8 +1211,12 @@
 }
 
 @media (max-width: 600px) {
+  .vf-auth-main {
+    padding: 14px 14px 20px;
+  }
+
   .vf-auth-card {
-    padding: 22px 18px;
+    padding: 18px 16px;
   }
 
   .vf-plan-selector {
