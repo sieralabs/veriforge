@@ -1,6 +1,6 @@
 import { observeReveals } from './motion'
 import { createPublicFooter, createPublicHeader } from './public-chrome'
-import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL, PRICING_FACTS } from './site-config'
+import { PRICING_FACTS } from './site-config'
 
 export type PricingTier = Readonly<{
   id: string
@@ -50,7 +50,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       'Local CLI, TypeScript SDK, and MCP server access',
     ],
     ctaLabel: 'Sign Up Free →',
-    ctaHref: '/review',
+    ctaHref: '/signup?plan=free',
     secondaryCtaLabel: 'Open Workspace',
     secondaryCtaHref: '/workspace',
   },
@@ -73,8 +73,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       'Early Access: billing checkout UI is currently in mockup (/settings/billing)',
     ],
     ctaLabel: 'Sign Up for Pro →',
-    ctaHref: GITHUB_APP_INSTALL_URL,
-    ctaExternal: true,
+    ctaHref: '/signup?plan=pro',
     secondaryCtaLabel: 'Preview Billing UI',
     secondaryCtaHref: '/settings/billing',
   },
@@ -96,7 +95,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       'Zero vendor lock-in — run on your own compute and model provider',
     ],
     ctaLabel: 'Sign Up for Team →',
-    ctaHref: '/settings/billing',
+    ctaHref: '/signup?plan=team',
     secondaryCtaLabel: 'Read Self-Hosting Guide',
     secondaryCtaHref: '/docs#configuration',
   },

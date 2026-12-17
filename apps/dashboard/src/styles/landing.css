@@ -372,6 +372,31 @@
   color: transparent;
 }
 
+.vf-hero-h1-line2 {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 0.24em;
+  max-width: 100%;
+}
+
+.vf-hero-h1-prefix,
+.vf-hero-h1-suffix {
+  display: inline-block;
+  color: var(--text-primary);
+}
+
+.vf-hero-h1-rotator {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+.vf-hero-badge-text {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
 .vf-hero-subtitle {
   margin: 0 auto 32px;
   max-width: 56ch;
@@ -1544,7 +1569,7 @@
 .vf-visual-stage::after,
 .vf-pricing-card::after,
 .vf-integration-card::after {
-  content: ;
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -1762,7 +1787,7 @@
 }
 
 .vf-integration-card::before {
-  content: ;
+  content: "";
   position: absolute;
   left: 16%;
   right: 16%;

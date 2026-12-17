@@ -79,6 +79,8 @@ export type AppRoute =
   | Readonly<{ page: 'workspace' }>
   | Readonly<{ page: 'missed-findings' }>
   | Readonly<{ page: 'settings' }>
+  | Readonly<{ page: 'login' }>
+  | Readonly<{ page: 'signup' }>
 
 export function routeForPath(pathname: string): AppRoute {
   if (pathname === '/') return { page: 'landing', notFound: false, pathname }
@@ -108,6 +110,8 @@ export function routeForPath(pathname: string): AppRoute {
     return { page: 'missed-findings' }
   }
   if (pathname === '/settings' || pathname === '/settings/') return { page: 'settings' }
+  if (pathname === '/login' || pathname === '/login/') return { page: 'login' }
+  if (pathname === '/signup' || pathname === '/signup/') return { page: 'signup' }
   return { page: 'landing', notFound: true, pathname }
 }
 
@@ -1062,7 +1066,7 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
       'Up to 50 files & 2M characters per pull request',
     ],
     ctaLabel: 'Sign Up Free →',
-    ctaHref: '/review',
+    ctaHref: '/signup?plan=free',
   },
   {
     id: 'pro',
@@ -1078,8 +1082,7 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
       'Team Self-Learning Bug Bank (1037+ patterns) + custom adjudications',
     ],
     ctaLabel: 'Sign Up for Pro →',
-    ctaHref: GITHUB_APP_INSTALL_URL,
-    ctaExternal: true,
+    ctaHref: '/signup?plan=pro',
     featured: true,
     footnotePrefix: 'Early Access · Billing checkout in mockup · ',
     footnoteLinkLabel: 'Preview billing UI →',
@@ -1099,7 +1102,7 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
       'Early access to Triage, Automations, Slack Bot & Analytics mockups',
     ],
     ctaLabel: 'Sign Up for Team →',
-    ctaHref: '/settings/billing',
+    ctaHref: '/signup?plan=team',
     footnotePrefix: 'Prefer to self-host today? ',
     footnoteLinkLabel: 'Read Self-Hosting Guide →',
     footnoteLinkHref: '/docs#configuration',
@@ -1264,13 +1267,21 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
   const badge = el('div', undefined, 'vf-hero-badge')
   const badgeDot = el('span', undefined, 'vf-hero-badge-dot')
   badgeDot.setAttribute('aria-hidden', 'true')
-  badge.append(badgeDot, document.createTextNode('AI Code Review That Proves Every Finding'))
+  const badgeText = el('span', 'AI Code Review That Proves Every Finding', 'vf-hero-badge-text')
+  badge.append(badgeDot, badgeText)
 
   const h1 = el('h1')
+  const staticPrefix = el('span', 'Never ship the same', 'vf-hero-h1-prefix')
+  const rotatingWord = el('span', 'bug', 'vf-hero-h1-accent vf-hero-h1-rotator')
+  rotatingWord.dataset.heroRotateIndex = '0'
+  rotatingWord.dataset.heroCapability = 'bug-bank'
+  const staticSuffix = el('span', 'twice.', 'vf-hero-h1-suffix')
+  const line2 = el('span', undefined, 'vf-hero-h1-line2')
+  line2.append(staticPrefix, rotatingWord, staticSuffix)
   h1.append(
     document.createTextNode('Merge faster.'),
     document.createElement('br'),
-    el('span', 'Never ship the same bug twice.', 'vf-hero-h1-accent'),
+    line2,
   )
 
   const subtitle = el(
@@ -1884,7 +1895,7 @@ function buildFinalCta(signal: AbortSignal, onNavigate?: (path: string) => void)
 
   const actions = el('div', undefined, 'vf-final-cta-actions')
   const primary = el('a', 'Sign Up Free →', 'vf-landing-btn vf-landing-btn-primary vf-landing-btn-pill')
-  bindRouteLink(primary, '/review', onNavigate, signal)
+  bindRouteLink(primary, '/signup?plan=free', onNavigate, signal)
 
   const secondary = el('a', 'Install GitHub App ↗', 'vf-landing-btn vf-landing-btn-secondary vf-landing-btn-pill')
   bindExternalLink(secondary, GITHUB_APP_INSTALL_URL)

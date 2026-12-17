@@ -15,9 +15,19 @@ import './styles/workspace.css'
 import './styles/missed-findings.css'
 import './styles/settings.css'
 import './styles/mockup.css'
+import './styles/auth.css'
 
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
-import { installAppShellStyles, mountAppShell } from './app-shell'
+import { installAppShellStyles, mountAppShell, pageMetaForRoute } from './app-shell'
+import {
+  fetchAuthMe,
+  getCachedAuthUser,
+  isAuthBootstrapped,
+  logoutAccount,
+  sanitizeNextPath,
+  setCachedAuthUser,
+} from './auth-client'
+import { mountAuthGate, mountAuthPage } from './auth-page'
 import { mountDocsPage } from './docs-page'
 import { mountEvalPage } from './eval-page'
 import { mountLandingPage, routeForPath, type LandingRoute } from './landing'
@@ -27,6 +37,8 @@ import { mountOpenReviewPage } from './open-review'
 import { mountPricingPage } from './pricing-page'
 import { mountSettingsPage } from './settings-page'
 import { actionErrorMessage, clearActionError, restoreHorizontalScroll, retainActionError } from './ui-state'
+import { showToast } from './toast'
+import { mountUserDashboardPage } from './user-dashboard'
 import { mountWorkspacePage } from './workspace'
 
 type ConfiguredAdapter = ReturnType<typeof createConfiguredAdapter>
@@ -519,7 +531,44 @@ function navigateTo(targetPath: string): void {
   }
 }
 
+function mountSessionCheckingState(container: HTMLElement): void {
+  const wrap = el('div')
+  wrap.className = 'vf-auth-gate-wrap'
+  const card = el('section')
+  card.className = 'vf-auth-gate-card'
+  card.append(
+    el('h1', 'Checking your workspace session…'),
+    el('p', 'Verifying your isolated tenant session with Veriforge.'),
+  )
+  container.replaceChildren(wrap)
+  wrap.append(card)
+}
+
+async function handleSignOut(): Promise<void> {
+  try {
+    await logoutAccount()
+  } catch {
+    setCachedAuthUser(null, true)
+  }
+  showToast('Signed out of your personal workspace.', 'neutral')
+  navigateTo('/login')
+}
+
+function isProtectedPathname(pathname: string): boolean {
+  if (matchMockupRoute(pathname)) return true
+  const route = routeForPath(pathname)
+  return (
+    route.page === 'dashboard' ||
+    route.page === 'verify' ||
+    route.page === 'secure' ||
+    route.page === 'workspace' ||
+    route.page === 'missed-findings' ||
+    route.page === 'settings'
+  )
+}
+
 function mountCurrentRoute(): void {
+  const currentTarget = `${window.location.pathname}${window.location.search}${window.location.hash}`
   const mockupPage = matchMockupRoute(window.location.pathname)
   if (mockupPage) {
     if (activeCleanup) {
@@ -527,10 +576,26 @@ function mountCurrentRoute(): void {
       activeCleanup = undefined
     }
     activeLandingUpdater = undefined
+    const mockupRoute = { page: mockupPage, mockup: true } as const
+    const meta = pageMetaForRoute(mockupRoute)
     activeCleanup = mountAppShell(root, {
-      route: { page: mockupPage, mockup: true },
+      route: mockupRoute,
       onNavigate: navigateTo,
-      mountContent: (container) => mountMockupView(container, mockupPage, navigateTo),
+      onSignOut: handleSignOut,
+      mountContent: (container) => {
+        if (!isAuthBootstrapped()) {
+          mountSessionCheckingState(container)
+          return undefined
+        }
+        if (!getCachedAuthUser()) {
+          return mountAuthGate(container, {
+            targetPath: currentTarget,
+            routeTitle: meta.title,
+            onNavigate: navigateTo,
+          })
+        }
+        return mountMockupView(container, mockupPage, navigateTo)
+      },
     })
     return
   }
@@ -579,10 +644,42 @@ function mountCurrentRoute(): void {
     return
   }
 
+  if (route.page === 'login' || route.page === 'signup') {
+    if (isAuthBootstrapped() && getCachedAuthUser()) {
+      const nextParam = new URLSearchParams(window.location.search).get('next')
+      navigateTo(sanitizeNextPath(nextParam, '/dashboard'))
+      return
+    }
+    activeCleanup = mountAuthPage(root, {
+      mode: route.page,
+      onNavigate: navigateTo,
+      onAuthenticated: (user, nextPath) => {
+        showToast(`Welcome, ${user.display_name || user.email}!`, 'ok')
+        navigateTo(nextPath)
+      },
+    })
+    return
+  }
+
+  const routeMeta = pageMetaForRoute(route)
+  const requiresAuth = route.page !== 'review'
+
   activeCleanup = mountAppShell(root, {
     route,
     onNavigate: navigateTo,
+    onSignOut: handleSignOut,
     mountContent: (container) => {
+      if (requiresAuth && !isAuthBootstrapped()) {
+        mountSessionCheckingState(container)
+        return undefined
+      }
+      if (requiresAuth && !getCachedAuthUser()) {
+        return mountAuthGate(container, {
+          targetPath: currentTarget,
+          routeTitle: routeMeta.title,
+          onNavigate: navigateTo,
+        })
+      }
       if (route.page === 'review') {
         return mountOpenReviewPage(container, { onNavigate: navigateTo })
       }
@@ -603,14 +700,12 @@ function mountCurrentRoute(): void {
         return mountSettingsPage(container)
       }
       if (route.page === 'dashboard') {
-        const adapter = operatorAdapter()
-        if (adapter.source === 'http') {
-          return mountLiveOperatorQueue(container, adapter)
-        }
-        return mountOpenReviewPage(container, {
+        return mountUserDashboardPage(container, {
           onNavigate: navigateTo,
-          notice:
-            'No live operator job-list adapter is configured for this deployment. Showing real public PR review & session triage instead of demo fixtures.',
+          onUnauthorized: () => {
+            setCachedAuthUser(null, true)
+            mountCurrentRoute()
+          },
         })
       }
       return undefined
@@ -618,8 +713,28 @@ function mountCurrentRoute(): void {
   })
 }
 
+// Keep unused operator helper references cleanly typed if adapter is enabled in future.
+void operatorAdapter
+void mountLiveOperatorQueue
+
 installAppShellStyles()
 window.addEventListener('popstate', () => {
   mountCurrentRoute()
 })
 mountCurrentRoute()
+
+void fetchAuthMe()
+  .catch(() => {
+    setCachedAuthUser(null, true)
+    return { authenticated: false, user: null }
+  })
+  .then(() => {
+    const pathname = window.location.pathname
+    const route = routeForPath(pathname)
+    if (
+      isProtectedPathname(pathname) ||
+      ((route.page === 'login' || route.page === 'signup') && getCachedAuthUser())
+    ) {
+      mountCurrentRoute()
+    }
+  })
