@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 const publicChromeCss = readFileSync(new URL('./styles/public-chrome.css', import.meta.url), 'utf-8')
+import { resetAuthClientState, setCachedAuthUser } from './auth-client'
 import { routeForPath } from './landing'
 import {
   ANNOUNCEMENT_BAR,
@@ -343,7 +344,7 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
     expect(dismissAnnouncement(throwingStorage)).toBe(false)
   })
 
-  it('renders a dismissible top announcement bar linking to /review and remembers dismissal in sessionStorage', () => {
+  it('renders a dismissible top announcement bar linking to /signup?next=/review and remembers dismissal in sessionStorage', () => {
     withStubDom((store) => {
       const controller = new AbortController()
       const navigated: string[] = []
@@ -358,10 +359,10 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
 
       const barLink = findElements(bars[0]!, (node) => node.tagName === 'A')[0]
       expect(barLink).toBeDefined()
-      expect(barLink!.href).toBe('/review')
+      expect(barLink!.href).toBe('/signup?next=/review')
       expect(barLink!.textContent).toBe(ANNOUNCEMENT_BAR.fullText)
       barLink!.click()
-      expect(navigated).toEqual(['/review'])
+      expect(navigated).toEqual(['/signup?next=/review'])
 
       const dismissBtn = findElements(bars[0]!, (node) => node.className.includes('vf-announcement-dismiss'))[0]
       expect(dismissBtn).toBeDefined()
@@ -381,8 +382,9 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
     })
   })
 
-  it('renders right-aligned GitHub link and Try Free Review pill CTA in sticky navbar', () => {
+  it('renders right-aligned GitHub link and auth-aware Start Free / Open Review pill CTA in sticky navbar', () => {
     withStubDom(() => {
+      resetAuthClientState()
       const controller = new AbortController()
       const navigated: string[] = []
       const header = createPublicHeader({
@@ -402,12 +404,30 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
 
       const primaryCta = findElements(actions!, (node) => node.className.includes('vf-landing-nav-cta'))[0]
       expect(primaryCta).toBeDefined()
-      expect(primaryCta!.href).toBe('/review')
-      expect(primaryCta!.textContent).toBe('Try Free Review →')
+      expect(primaryCta!.href).toBe('/signup')
+      expect(primaryCta!.textContent).toBe('Start Free →')
       primaryCta!.click()
-      expect(navigated).toEqual(['/review'])
+      expect(navigated).toEqual(['/signup'])
+
+      // Reactively switches to Open Review -> /review once auth state hydrates
+      setCachedAuthUser(
+        {
+          id: 'usr_cta_1',
+          email: 'ada@veriforge.dev',
+          display_name: 'Ada Lovelace',
+          workspace_slug: 'ada',
+          plan: 'free',
+          created_at: '2026-12-17T10:00:00Z',
+        },
+        true,
+      )
+      expect(primaryCta!.href).toBe('/review')
+      expect(primaryCta!.textContent).toBe('Open Review →')
+      primaryCta!.click()
+      expect(navigated).toEqual(['/signup', '/review'])
 
       controller.abort()
+      resetAuthClientState()
     })
   })
 
@@ -496,9 +516,16 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
         onNavigate: (path) => navigated.push(path),
       }) as unknown as StubElement
       const anonAuth = findElements(anonHeader, (node) => node.className.includes('vf-landing-nav-auth'))[0]!
+      const anonCta = findElements(anonHeader, (node) => node.className.includes('vf-landing-nav-cta'))[0]!
+      const anonMobileCta = findElements(anonHeader, (node) => node.className.includes('is-primary'))[0]!
       expect(anonAuth.textContent).toBe('Sign In')
       expect(anonAuth.href).toBe('/login')
+      expect(anonCta.textContent).toBe('Start Free →')
+      expect(anonCta.href).toBe('/signup')
+      expect(anonMobileCta.textContent).toBe('Start Free →')
+      expect(anonMobileCta.href).toBe('/signup')
       anonAuth.click()
+      anonCta.click()
 
       const authedHeader = createPublicHeader({
         activePath: '/',
@@ -514,11 +541,18 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
         onNavigate: (path) => navigated.push(path),
       }) as unknown as StubElement
       const authedLink = findElements(authedHeader, (node) => node.className.includes('vf-landing-nav-auth'))[0]!
+      const authedCta = findElements(authedHeader, (node) => node.className.includes('vf-landing-nav-cta'))[0]!
+      const authedMobileCta = findElements(authedHeader, (node) => node.className.includes('is-primary'))[0]!
       expect(authedLink.textContent).toBe('My Dashboard')
       expect(authedLink.href).toBe('/dashboard')
+      expect(authedCta.textContent).toBe('Open Review →')
+      expect(authedCta.href).toBe('/review')
+      expect(authedMobileCta.textContent).toBe('Open Review →')
+      expect(authedMobileCta.href).toBe('/review')
       authedLink.click()
+      authedCta.click()
 
-      expect(navigated).toEqual(['/login', '/dashboard'])
+      expect(navigated).toEqual(['/login', '/signup', '/dashboard', '/review'])
       controller.abort()
     })
   })

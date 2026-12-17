@@ -200,6 +200,8 @@ function bindInternalLink(
 export type MountAuthPageOptions = Readonly<{
   mode: AuthMode
   search?: string
+  next?: string
+  notice?: string
   onNavigate?: (path: string) => void
   onAuthenticated?: (user: AuthUser, nextPath: string) => void
   fetchImpl?: typeof fetch
@@ -220,7 +222,7 @@ export function mountAuthPage(
         ? window.location.search
         : ''
   const params = new URLSearchParams(rawSearch)
-  const safeNext = sanitizeNextPath(params.get('next'), '/dashboard')
+  const safeNext = sanitizeNextPath(options.next ?? params.get('next'), '/dashboard')
   let activeMode: AuthMode = options.mode
   let selectedPlan: AuthPlan = normalizePlan(params.get('plan'))
   let submitting = false
@@ -257,9 +259,14 @@ export function mountAuthPage(
   const subtitleEl = el('p', undefined, 'vf-auth-subtitle')
   head.append(kickerRow, titleEl, subtitleEl)
 
+  const noticeText = options.notice?.trim() ?? ''
+  const noticeBanner = el('p', noticeText, 'vf-auth-notice')
+  noticeBanner.setAttribute('role', 'status')
+  noticeBanner.hidden = !noticeText
+
   const nextHint = el('p', `After sign-in, you will return to ${safeNext}`, 'vf-auth-next-hint')
   nextHint.hidden = safeNext === '/dashboard'
-  head.append(nextHint)
+  head.append(noticeBanner, nextHint)
 
   // Mode switcher tabs
   const tabs = el('div', undefined, 'vf-auth-tabs')
@@ -380,11 +387,11 @@ export function mountAuthPage(
   form.append(nameField, emailField, passwordField, planField, submitBtn)
 
   const footerLinks = el('div', undefined, 'vf-auth-card-footer')
-  const tryReviewLink = el('a', 'Try a public PR review first →', 'vf-auth-link')
-  bindInternalLink(tryReviewLink, '/review', options.onNavigate, signal)
+  const docsLink = el('a', 'Explore documentation →', 'vf-auth-link')
+  bindInternalLink(docsLink, '/docs', options.onNavigate, signal)
   const backHomeLink = el('a', 'Back to homepage', 'vf-auth-link-muted')
   bindInternalLink(backHomeLink, '/', options.onNavigate, signal)
-  footerLinks.append(tryReviewLink, backHomeLink)
+  footerLinks.append(docsLink, backHomeLink)
 
   card.append(head, tabs, errorBanner, githubBlock.container, authDivider, form, footerLinks)
   shell.append(card)

@@ -809,8 +809,8 @@ export const DOCS_LIMITATIONS: readonly DocsLimitation[] = [
     body: 'Pre-dispatch redaction masks recognized token patterns, Bearer headers, and secret-named assignments, but plain string literals (for example const x = "my-secret") are not caught. Treat every open review or coding turn as untrusted external transit and keep secrets out of diffs.',
   },
   {
-    title: 'No user accounts, GitHub OAuth, paid billing, or Slack bot today',
-    body: 'Hosted open access is stateless with no login, organization switcher, or subscription billing. Session review history lives only in your browser sessionStorage, and historical cross-user analytics are unavailable.',
+    title: 'Per-user isolated dashboards with no shared multi-seat org switcher today',
+    body: 'Veriforge provides per-user isolated dashboards with GitHub OAuth or email/password sign-in and personal API keys (vf_live_...) for CLI, SDK, and HTTP API access. Browser session reviews are scoped per signed-in user and cleared on sign-out, while multi-seat organization switchers and cross-user analytics are not yet available.',
   },
   {
     title: 'Production Bug Bank v1 uses non-neural hashed n-grams and ships with 2470 seed entries',
@@ -830,7 +830,7 @@ export const DOCS_FAQS: readonly DocsFaqItem[] = [
   {
     question: 'Do I need an account or API key to use Veriforge?',
     answer:
-      'No. Public PR reviews (/review), diff verification (/verify), browser security audits (/secure), Coding Agent & E2B sandbox (/workspace), CLI, SDK, and MCP all work with zero signup and zero API key. Only operator adjudication routes (/v1/missed-findings) require an operator bearer token.',
+      'Interactive dashboard routes (/dashboard, /review, /verify, /secure, /workspace, /settings, and more) require signing in with GitHub or email/password to keep your workspace isolated. Once signed in, you can also mint personal API keys (vf_live_...) in your dashboard for CLI, SDK, MCP, and CI API automation.',
   },
   {
     question: 'Why are some model findings dropped during citation verification?',

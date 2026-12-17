@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { OpenReviewResult } from './open-review'
 import {
+  clearAllSessionReviews,
   clearSessionReviews,
+  getSessionReviewsStorageKey,
   loadSessionReviews,
+  setActiveReviewStorageUser,
   MAX_SESSION_REVIEWS,
   normalizeSessionReviewEntry,
   SESSION_REVIEWS_STORAGE_KEY,
@@ -183,5 +186,44 @@ describe('session-reviews store', () => {
 
     clearSessionReviews(flakyStorage)
     expect(loadSessionReviews(flakyStorage)).toEqual([])
+  })
+
+  it('clearAllSessionReviews wipes active-user, legacy unscoped, and multi-user storage keys', () => {
+    const map = new Map<string, string>()
+    const fullStorage = {
+      get length() {
+        return map.size
+      },
+      key: (index: number) => Array.from(map.keys())[index] ?? null,
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        map.set(key, value)
+      },
+      removeItem: (key: string) => {
+        map.delete(key)
+      },
+    }
+
+    const entryA = sessionReviewFromOpenResult(sampleOpenResult({ job_id: 'open-aaaaaaaaaaaaaaaaaaaaaaaa' }), 'pr')
+    const entryB = sessionReviewFromOpenResult(sampleOpenResult({ job_id: 'open-bbbbbbbbbbbbbbbbbbbbbbbb' }), 'diff')
+    upsertSessionReview(entryA, fullStorage, undefined)
+    setActiveReviewStorageUser('usr_a')
+    upsertSessionReview(entryA, fullStorage, 'usr_a')
+    upsertSessionReview(entryB, fullStorage, 'usr_b')
+    fullStorage.setItem('unrelated.key', 'keep-me')
+
+    expect(map.has(SESSION_REVIEWS_STORAGE_KEY)).toBe(true)
+    expect(map.has(getSessionReviewsStorageKey('usr_a'))).toBe(true)
+    expect(map.has(getSessionReviewsStorageKey('usr_b'))).toBe(true)
+
+    clearAllSessionReviews(fullStorage)
+
+    expect(map.has(SESSION_REVIEWS_STORAGE_KEY)).toBe(false)
+    expect(map.has(getSessionReviewsStorageKey('usr_a'))).toBe(false)
+    expect(map.has(getSessionReviewsStorageKey('usr_b'))).toBe(false)
+    expect(map.get('unrelated.key')).toBe('keep-me')
+    expect(loadSessionReviews(fullStorage, 'usr_a')).toEqual([])
+    expect(loadSessionReviews(fullStorage, 'usr_b')).toEqual([])
+    setActiveReviewStorageUser(undefined)
   })
 })
