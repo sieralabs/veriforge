@@ -8,12 +8,8 @@ import {
   setCachedAuthUser,
   type AuthUser,
 } from './auth-client'
-import {
-  CAPABILITY_MATRIX,
-  emailsMatchForDeletion,
-  mountSettingsPage,
-  probeServiceHealth,
-} from './settings-page'
+import { probeServiceHealth } from './health'
+import { emailsMatchForDeletion, mountSettingsPage } from './settings-page'
 
 const settingsCss = readFileSync(new URL('./styles/settings.css', import.meta.url), 'utf-8')
 
@@ -257,10 +253,85 @@ describe('settings-page health probe & capability matrix', () => {
     }
   })
 
-  it('honestly separates live, operator-token, and unavailable capabilities', () => {
-    expect(CAPABILITY_MATRIX.some((row) => row.status === 'live')).toBe(true)
-    expect(CAPABILITY_MATRIX.some((row) => row.status === 'auth-required')).toBe(true)
-    expect(CAPABILITY_MATRIX.some((row) => row.status === 'unavailable')).toBe(true)
+  it('omits stale Service Health & Capabilities sections and purges all raw API/developer jargon', async () => {
+    await withFakeDom(async (root) => {
+      const ghUser: AuthUser = {
+        id: 'usr_clean',
+        email: 'sieralabs@gmail.com',
+        display_name: 'Siera Lab',
+        workspace_slug: 'sieralab-080b',
+        plan: 'free',
+        created_at: '2026-12-01T00:00:00Z',
+        github_login: 'sieralab',
+        auth_provider: 'github',
+      }
+      setCachedAuthUser(ghUser, true, false)
+
+      const mockFetch: typeof fetch = async () =>
+        new Response(
+          JSON.stringify({
+            user: ghUser,
+            summary: {
+              total_reviews: 0,
+              completed_reviews: 0,
+              total_findings: 0,
+              high_critical_findings: 0,
+              repositories_count: 0,
+            },
+            reviews: [],
+            repositories: [],
+            preferences: {
+              severity_threshold: 'medium',
+              auto_review_prs: true,
+              email_digest: false,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+
+      const cleanup = mountSettingsPage(root as unknown as HTMLElement, { fetchImpl: mockFetch })
+      await flushMicrotasks()
+
+      // Stale contradictory sections are completely gone
+      expect(root.findAll((el) => el.dataset.settingsSection === 'health')).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.settingsSection === 'capabilities')).toHaveLength(0)
+
+      const text = root.textContent
+      // Zero stale / internal jargon strings
+      expect(text).not.toContain('Service Health & Quotas')
+      expect(text).not.toContain('Live Capabilities & Scope')
+      expect(text).not.toContain('GET /healthz')
+      expect(text).not.toContain('stateless today')
+      expect(text).not.toContain('Not available')
+      expect(text).not.toContain('Tenant Isolated')
+      expect(text).not.toContain('Edge OK')
+      expect(text).not.toContain('Workspace tenant:')
+      expect(text).not.toContain('Endpoint: GET /v1/me/account/export')
+      expect(text).not.toContain('Webhook: POST /v1/webhooks/github-app')
+      expect(text).not.toContain('JSON Snapshot')
+      expect(text).not.toContain('GitHub-only (no password set)')
+      expect(text).not.toContain('Open access pricing')
+
+      // Clean human SaaS copy
+      expect(text).toContain('Connected with GitHub (@sieralab)')
+      expect(text).toContain('No password set')
+      expect(text).toContain('Workspace export (JSON)')
+      expect(text).toContain('GitHub App integration')
+      expect(text).toContain('Install GitHub App ↗')
+
+      // Clean text placeholders on password inputs (never •••••••• dots)
+      const currentPw = root.findAll((el) => el.id === 'vf-settings-current-password')[0]!
+      const newPw = root.findAll((el) => el.id === 'vf-settings-new-password')[0]!
+      const confirmPw = root.findAll((el) => el.id === 'vf-settings-confirm-password')[0]!
+      expect(currentPw.placeholder).toBe('Enter your current password')
+      expect(newPw.placeholder).toBe('Enter a new password (min. 8 characters)')
+      expect(confirmPw.placeholder).toBe('Re-enter your new password')
+      expect(currentPw.placeholder).not.toContain('••••')
+      expect(newPw.placeholder).not.toContain('••••')
+      expect(confirmPw.placeholder).not.toContain('••••')
+
+      cleanup()
+    })
   })
 })
 
@@ -391,8 +462,8 @@ describe('settings-page account security, export & deletion controls', () => {
       await flushMicrotasks()
 
       const identityCard = root.findAll((el) => el.dataset.settingsSection === 'identity')[0]!
-      expect(identityCard.textContent).toContain('GitHub @octocat')
-      expect(identityCard.textContent).toContain('GitHub-only (no password set)')
+      expect(identityCard.textContent).toContain('Connected with GitHub (@octocat)')
+      expect(identityCard.textContent).toContain('No password set')
 
       const pwSubmitBtn = root.findAll((el) => el.dataset.action === 'submit-password')[0]!
       expect(pwSubmitBtn.textContent).toBe('Set Password')
@@ -559,8 +630,12 @@ describe('settings-page account security, export & deletion controls', () => {
     expect(settingsCss).toContain('.vf-settings-page [hidden]')
     expect(settingsCss).toContain('display: none !important;')
     expect(settingsCss).toContain('.vf-settings-danger-card')
+    expect(settingsCss).toContain('border-top: 1px solid rgba(255, 255, 255, 0.06);')
+    expect(settingsCss).not.toContain('border-left: 2px solid')
     expect(settingsCss).toContain('.vf-settings-danger-btn')
     expect(settingsCss).toContain('.vf-settings-danger-btn[hidden]')
+    expect(settingsCss).toContain('.vf-settings-danger-section[hidden]')
+    expect(settingsCss).toContain('.vf-settings-status-pill')
     expect(settingsCss).toContain('.vf-settings-pref-row')
     expect(settingsCss).toContain('.vf-settings-toggle-row')
     expect(settingsCss).toContain('.vf-settings-inline-link')
@@ -640,14 +715,26 @@ describe('settings-page account security, export & deletion controls', () => {
       })
       await flushMicrotasks()
 
-      // Account section order: identity -> preferences -> password -> export -> danger-zone
+      // Account section order: identity -> preferences -> password -> export, with integrations and danger-zone below
       const accountSection = root.findAll((el) =>
         el.className.includes('vf-settings-account-section'),
       )[0]!
       const accountOrder = accountSection.children
         .filter((c): c is StubEl => c instanceof StubEl)
         .map((c) => c.dataset.settingsSection)
-      expect(accountOrder).toEqual(['identity', 'preferences', 'password', 'export', 'danger-zone'])
+      expect(accountOrder).toEqual(['identity', 'preferences', 'password', 'export'])
+
+      const allSectionOrder = root
+        .findAll((el) => Boolean(el.dataset.settingsSection))
+        .map((el) => el.dataset.settingsSection)
+      expect(allSectionOrder).toEqual([
+        'identity',
+        'preferences',
+        'password',
+        'export',
+        'integrations',
+        'danger-zone',
+      ])
 
       const prefsSection = root.findAll((el) => el.dataset.settingsSection === 'preferences')[0]!
       expect(prefsSection).toBeDefined()
@@ -972,7 +1059,11 @@ describe('settings-page account security, export & deletion controls', () => {
       const accountSection = root.findAll((el) =>
         el.className.includes('vf-settings-account-section'),
       )[0]!
+      const dangerSection = root.findAll((el) =>
+        el.className.includes('vf-settings-danger-section'),
+      )[0]!
       expect(accountSection.hidden).toBe(true)
+      expect(dangerSection.hidden).toBe(true)
 
       // Even if an underlying transport resolves after logout, UI remains logged out
       ;(resolveInFlightSave as ((res: Response) => void) | null)?.(
@@ -1020,12 +1111,14 @@ describe('settings-page account security, export & deletion controls', () => {
       const cleanup = mountSettingsPage(root as unknown as HTMLElement, { fetchImpl: mockFetch })
       await flushMicrotasks()
 
-      const rows = root.findAll((el) => el.className.includes('vf-settings-row'))
-      expect(rows.length).toBeGreaterThanOrEqual(7)
+      const rows = root.findAll((el) => el.className.split(/\s+/).includes('vf-settings-row'))
+      expect(rows).toHaveLength(6)
       expect(root.findAll((el) => el.className.includes('vf-card-grid'))).toHaveLength(0)
       expect(root.findAll((el) => el.dataset.settingsSection === 'preferences')).toHaveLength(1)
       expect(root.findAll((el) => el.dataset.settingsSection === 'integrations')).toHaveLength(1)
-      expect(root.findAll((el) => el.dataset.settingsSection === 'health')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.settingsSection === 'danger-zone')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.settingsSection === 'health')).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.settingsSection === 'capabilities')).toHaveLength(0)
 
       cleanup()
     })

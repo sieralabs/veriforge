@@ -520,7 +520,7 @@ describe('app-shell navigation model', () => {
     })
   })
 
-  it('returns clean hierarchical breadcrumbs, titles, and real CTAs for every live app shell route', () => {
+  it('returns clean hierarchical breadcrumbs and titles for every live app shell route with zero competing topbar CTAs', () => {
     const liveRoutes = [
       routeForPath('/review'),
       routeForPath('/dashboard'),
@@ -544,10 +544,8 @@ describe('app-shell navigation model', () => {
       expect(meta.title.length).toBeGreaterThan(0)
       expect(meta.documentTitle).toContain('Veriforge')
       expect(meta.documentTitle.toLowerCase()).not.toContain('mockup')
-      if (meta.ctaHref && !meta.ctaExternal) {
-        const ctaRoute = routeForPath(meta.ctaHref)
-        expect(ctaRoute.page).not.toBe('landing')
-      }
+      expect(meta).not.toHaveProperty('ctaLabel')
+      expect(meta).not.toHaveProperty('ctaHref')
     }
 
     expect(pageMetaForRoute({ page: 'secure' })).toMatchObject({ eyebrow: 'Security', title: 'Deep Scan' })
@@ -563,8 +561,6 @@ describe('app-shell navigation model', () => {
     expect(pageMetaForRoute({ page: 'settings' })).toMatchObject({
       eyebrow: 'Settings',
       title: 'General',
-      ctaExternal: true,
-      ctaHref: GITHUB_APP_INSTALL_URL,
     })
     expect(pageMetaForRoute({ page: 'scopes' })).toMatchObject({ eyebrow: 'Settings', title: 'Review Rules' })
     expect(pageMetaForRoute({ page: 'automations' })).toMatchObject({ eyebrow: 'Settings', title: 'Automations' })
@@ -752,7 +748,7 @@ describe('app-shell navigation model', () => {
     })
   })
 
-  it('renders authenticated user identity, plan badge, workspace slug, and working Sign Out button in sidebar footer', () => {
+  it('renders compact 2-line user footer, clean plan copy, zero Edge OK/CTA noise, and working Sign out button', () => {
     withInteractiveFakeDom(({ root }) => {
       let signedOut = false
       const dispose = mountAppShell(root as unknown as HTMLElement, {
@@ -772,14 +768,40 @@ describe('app-shell navigation model', () => {
         mountContent: () => {},
       })
 
+      const orgSub = root.findAll((el) => el.classList.contains('vf-org-sub'))[0]!
+      expect(orgSub.textContent).toBe('Pro plan')
+
       const avatar = root.findAll((el) => el.classList.contains('vf-sidebar-avatar'))[0]!
       expect(avatar.textContent).toBe('AL')
-      expect(root.textContent).toContain('Ada Lovelace')
-      expect(root.textContent).toContain('ada@veriforge.dev')
-      expect(root.textContent).toContain('ada-workspace')
-      expect(root.textContent).toContain('Pro')
+      const userCard = root.findAll((el) => el.classList.contains('vf-sidebar-user'))[0]!
+      expect(userCard.textContent).toContain('Ada Lovelace')
+      expect(userCard.textContent).toContain('ada@veriforge.dev')
+      expect(userCard.textContent).toContain('Pro')
+      expect(userCard.textContent).not.toContain('ada-workspace')
+      expect(root.findAll((el) => el.classList.contains('vf-sidebar-user-slug-row'))).toHaveLength(0)
+
+      // Topbar is calm: zero Edge OK badge and zero redundant per-page CTA; minimal Ctrl K button opens palette
+      expect(root.findAll((el) => el.classList.contains('vf-topbar-status'))).toHaveLength(0)
+      expect(root.findAll((el) => el.classList.contains('vf-topbar-cta'))).toHaveLength(0)
+      const topbarCmdk = root.findAll((el) => el.classList.contains('vf-topbar-cmdk'))[0]!
+      expect(topbarCmdk).toBeDefined()
+      expect(topbarCmdk.textContent).toContain('Ctrl K')
+      const paletteBackdrop = root.findAll((el) => el.classList.contains('vf-cmdk-backdrop'))[0]!
+      expect(paletteBackdrop.hidden).toBe(true)
+      topbarCmdk.dispatchEvent(makeEvent('click'))
+      expect(paletteBackdrop.hidden).toBe(false)
+
+      // Zero internal jargon anywhere in mounted shell
+      const fullText = root.textContent
+      expect(fullText).not.toContain('Tenant Isolated')
+      expect(fullText).not.toContain('Tenant isolated')
+      expect(fullText).not.toContain('Personal Tenant')
+      expect(fullText).not.toContain('Plan · Isolated')
+      expect(fullText).not.toContain('Edge OK')
+      expect(fullText).not.toContain('New PR Review')
 
       const signOutBtn = root.findAll((el) => el.classList.contains('vf-sidebar-signout'))[0]!
+      expect(signOutBtn.textContent).toBe('Sign out')
       signOutBtn.dispatchEvent(makeEvent('click'))
       expect(signedOut).toBe(true)
 
@@ -787,7 +809,7 @@ describe('app-shell navigation model', () => {
     })
   })
 
-  it('recovers cleanly when onSignOut rejects without leaving Sign Out disabled or unhandled', async () => {
+  it('recovers cleanly when onSignOut rejects without leaving Sign out disabled or unhandled', async () => {
     await withInteractiveFakeDom(async ({ root }) => {
       const dispose = mountAppShell(root as unknown as HTMLElement, {
         route: { page: 'dashboard' },
@@ -810,19 +832,22 @@ describe('app-shell navigation model', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 15))
       expect(signOutBtn.disabled).toBe(false)
-      expect(signOutBtn.textContent).toBe('Sign Out')
+      expect(signOutBtn.textContent).toBe('Sign out')
 
       const shellCss = readFileSync(fileURLToPath(new URL('./styles/shell.css', import.meta.url)), 'utf-8')
       expect(shellCss).toContain('var(--bg-surface')
       expect(shellCss).toContain('.vf-shell-user-card [hidden]')
       expect(shellCss).toContain('.vf-avatar-img')
       expect(shellCss).toContain('display: none !important;')
+      expect(shellCss).not.toContain('.vf-topbar-status')
+      expect(shellCss).not.toContain('.vf-topbar-cta')
+      expect(shellCss).toContain('.vf-topbar-cmdk')
 
       dispose()
     })
   })
 
-  it('renders @github_login and https:// circular avatar with automatic initials fallback on image error', () => {
+  it('renders https:// circular avatar with automatic initials fallback on image error and omits noisy footer slug/github lines', () => {
     withInteractiveFakeDom(({ root }) => {
       const dispose = mountAppShell(root as unknown as HTMLElement, {
         route: { page: 'dashboard' },
@@ -831,7 +856,7 @@ describe('app-shell navigation model', () => {
           email: 'ada@veriforge.dev',
           display_name: 'Ada Lovelace',
           workspace_slug: 'ada-workspace',
-          plan: 'pro',
+          plan: 'free',
           created_at: '2026-12-17T10:00:00Z',
           github_login: 'adalovelace',
           avatar_url: 'https://avatars.githubusercontent.com/u/99?v=4',
@@ -841,8 +866,14 @@ describe('app-shell navigation model', () => {
         mountContent: () => {},
       })
 
-      expect(root.textContent).toContain('ada-workspace')
-      expect(root.textContent).toContain('@adalovelace')
+      // Workspace switcher shows clean workspace slug + "Free plan" (never "Free Plan · Isolated")
+      expect(root.findAll((el) => el.classList.contains('vf-org-name'))[0]!.textContent).toBe('ada-workspace')
+      expect(root.findAll((el) => el.classList.contains('vf-org-sub'))[0]!.textContent).toBe('Free plan')
+
+      // Footer card keeps 2 clean lines (display name + Free pill / email) without repeating slug or @github
+      const userCard = root.findAll((el) => el.classList.contains('vf-sidebar-user'))[0]!
+      expect(userCard.textContent).not.toContain('@adalovelace')
+      expect(userCard.textContent).not.toContain('ada-workspace')
 
       const avatar = root.findAll((el) => el.classList.contains('vf-sidebar-avatar'))[0]!
       const img = avatar.findAll((el) => el.tagName === 'IMG')[0]!

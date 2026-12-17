@@ -2,15 +2,14 @@ import {
   getCachedAuthUser,
   isAuthHydrated,
   logoutAccount,
+  normalizePlan,
   planDisplayLabel,
   sanitizeAvatarUrl,
-  sanitizeGitHubLogin,
   subscribeAuthState,
   userInitials,
   type AuthUser,
 } from './auth-client'
 import { createBrandMark } from './brand-mark'
-import { probeServiceHealth } from './health'
 import type { AppRoute } from './landing'
 import { markOnboardingMilestone } from './onboarding'
 import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL, INSTALL_COMMANDS } from './site-config'
@@ -58,6 +57,7 @@ export type ShellIconName =
   | 'collapse'
   | 'expand'
   | 'chevron-down'
+  | 'logout'
 
 export type ShellNavItem = Readonly<{
   id: ShellNavId
@@ -154,7 +154,7 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
         id: 'dashboard',
         label: 'Overview',
         href: '/dashboard',
-        description: 'Personal isolated workspace overview, review history, and tracked repositories',
+        description: 'Personal workspace overview, review history, and tracked repositories',
         icon: 'dashboard',
       },
       {
@@ -215,9 +215,6 @@ export type PageMeta = Readonly<{
   title: string
   subtitle: string
   documentTitle: string
-  ctaLabel?: string
-  ctaHref?: string
-  ctaExternal?: boolean
 }>
 
 export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
@@ -343,17 +340,13 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'PR Reviews',
         subtitle: 'Submit a public GitHub pull request or inspect reviews from this browser session.',
         documentTitle: 'PR Reviews — Veriforge',
-        ctaLabel: 'Open Coding Agent',
-        ctaHref: '/workspace',
       }
     case 'dashboard':
       return {
         eyebrow: 'Workspace',
         title: 'Overview',
-        subtitle: 'Your isolated personal workspace, review history, and tracked repositories.',
+        subtitle: 'Your personal workspace, review history, and tracked repositories.',
         documentTitle: 'Overview — Veriforge',
-        ctaLabel: 'New PR Review',
-        ctaHref: '/review',
       }
     case 'triage':
       return {
@@ -361,8 +354,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Issues',
         subtitle: 'Prioritize cross-repo pull requests and citation-verified P1–P3 findings.',
         documentTitle: 'Issues — Veriforge',
-        ctaLabel: 'Open PR Reviews',
-        ctaHref: '/review',
       }
     case 'automations':
       return {
@@ -370,8 +361,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Automations',
         subtitle: 'Configure declarative review gates, alert triggers, and automated ticket sync.',
         documentTitle: 'Automations — Veriforge',
-        ctaLabel: 'Open Issues',
-        ctaHref: '/triage',
       }
     case 'slack':
       return {
@@ -379,8 +368,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Slack Bot',
         subtitle: 'Route real-time Veriforge review alerts and test webhook deliveries to Slack.',
         documentTitle: 'Slack Bot — Veriforge',
-        ctaLabel: 'Configure Automations',
-        ctaHref: '/automations',
       }
     case 'analytics':
       return {
@@ -388,8 +375,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Analytics',
         subtitle: 'Track review throughput, finding resolution rates, and security trends across windows.',
         documentTitle: 'Analytics — Veriforge',
-        ctaLabel: 'View Eval Benchmarks',
-        ctaHref: '/eval',
       }
     case 'verify':
       return {
@@ -397,8 +382,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Verify Code',
         subtitle: 'Paste code or a unified diff for deterministic citation-verified review.',
         documentTitle: 'Verify Code — Veriforge',
-        ctaLabel: 'Review a PR',
-        ctaHref: '/review',
       }
     case 'secure':
       return {
@@ -406,8 +389,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Deep Scan',
         subtitle: 'OSV.dev dependency lookups, static runtime checks, and security-mode review.',
         documentTitle: 'Deep Scan — Veriforge',
-        ctaLabel: 'Open Coding Agent',
-        ctaHref: '/workspace',
       }
     case 'secure-attack-surface':
       return {
@@ -415,8 +396,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Attack Surface',
         subtitle: 'Map HTTP entry points, auth controls, data sinks, and secret configs across tracked repositories.',
         documentTitle: 'Attack Surface — Veriforge',
-        ctaLabel: 'Run Deep Scan',
-        ctaHref: '/secure',
       }
     case 'secure-supply-chain':
       return {
@@ -424,17 +403,13 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Supply Chain',
         subtitle: 'Monitor package advisories, lockfile vulnerability coverage, and dependency remediation posture.',
         documentTitle: 'Supply Chain — Veriforge',
-        ctaLabel: 'Run Deep Scan',
-        ctaHref: '/secure',
       }
     case 'workspace':
       return {
         eyebrow: 'Workspace',
         title: 'Coding Agent',
-        subtitle: 'Review code, iterate with the coding agent, and execute in an isolated E2B sandbox.',
+        subtitle: 'Review code, iterate with the coding agent, and execute in a cloud sandbox.',
         documentTitle: 'Coding Agent — Veriforge',
-        ctaLabel: 'Deep Scan',
-        ctaHref: '/secure',
       }
     case 'missed-findings':
       return {
@@ -442,8 +417,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Missed Findings',
         subtitle: 'Operator adjudication comparing recorded Veriforge reviews and promoting confirmed bugs.',
         documentTitle: 'Missed Findings — Veriforge',
-        ctaLabel: 'Open PR Reviews',
-        ctaHref: '/review',
       }
     case 'scopes':
       return {
@@ -451,18 +424,13 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Review Rules',
         subtitle: 'Configure repository review scopes, glob filters, language presets, and YAML verification policies.',
         documentTitle: 'Review Rules — Veriforge',
-        ctaLabel: 'Open PR Reviews',
-        ctaHref: '/review',
       }
     case 'settings':
       return {
         eyebrow: 'Settings',
         title: 'General',
-        subtitle: 'Manage account security, GitHub App integration, CLI/MCP setup, exports, and live service health.',
+        subtitle: 'Manage account security, workspace preferences, GitHub App integration, CLI/MCP setup, and exports.',
         documentTitle: 'Settings — Veriforge',
-        ctaLabel: 'Install GitHub App',
-        ctaHref: GITHUB_APP_INSTALL_URL,
-        ctaExternal: true,
       }
     case 'settings-billing':
       return {
@@ -470,8 +438,6 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Billing & API Keys',
         subtitle: 'Manage your workspace plan, monthly review usage, spend alerts, and scoped API keys.',
         documentTitle: 'Billing & API Keys — Veriforge',
-        ctaLabel: 'General Settings',
-        ctaHref: '/settings',
       }
     case 'pricing':
       return {
@@ -537,7 +503,7 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
     {
       id: 'nav-dashboard',
       label: 'Overview',
-      description: 'Personal isolated workspace overview, review history, and tracked repositories',
+      description: 'Personal workspace overview, review history, and tracked repositories',
       section: 'Workspace',
       keywords: ['dashboard', 'overview', 'home', 'personal', 'repos', 'live'],
       href: '/dashboard',
@@ -620,7 +586,7 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
     {
       id: 'nav-settings',
       label: 'Settings',
-      description: 'General account security, GitHub App integration, CLI/MCP setup, and service health',
+      description: 'Account security, workspace preferences, GitHub App integration, and CLI/MCP setup',
       section: 'Security & Settings',
       keywords: ['settings', 'general', 'security', 'password', 'export', 'organization', 'github', 'live'],
       href: '/settings',
@@ -874,6 +840,9 @@ function createIcon(name: ShellIconName): SVGSVGElement {
       break
     case 'chevron-down':
       addPath('M6 8l4 4 4-4')
+      break
+    case 'logout':
+      addPath('M12.5 6l4 4-4 4M16 10H8M8.5 16H5a1.5 1.5 0 01-1.5-1.5v-9A1.5 1.5 0 015 4h3.5')
       break
   }
 
@@ -1138,11 +1107,17 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     const accountSignal = accountRenderController.signal
 
     if (activeUser) {
-      orgNameEl.textContent = activeUser.workspace_slug || 'personal'
-      orgSubEl.textContent = `${planDisplayLabel(activeUser.plan)} Plan · Isolated`
-      orgButton.title = `${activeUser.workspace_slug} — ${planDisplayLabel(activeUser.plan)} Plan`
-      orgActiveName.textContent = activeUser.workspace_slug || activeUser.email
-      orgActiveSub.textContent = `${planDisplayLabel(activeUser.plan)} Plan · Personal Tenant`
+      const rawSlug =
+        typeof activeUser.workspace_slug === 'string' ? activeUser.workspace_slug.trim() : ''
+      const rawUserEmail = typeof activeUser.email === 'string' ? activeUser.email.trim() : ''
+      const workspaceName = rawSlug || 'personal'
+      const safePlan = normalizePlan(activeUser.plan)
+      const planText = `${planDisplayLabel(safePlan)} plan`
+      orgNameEl.textContent = workspaceName
+      orgSubEl.textContent = planText
+      orgButton.title = `${workspaceName} — ${planText}`
+      orgActiveName.textContent = rawSlug || rawUserEmail || 'personal'
+      orgActiveSub.textContent = planText
     } else if (!hydrated) {
       orgNameEl.textContent = 'Veriforge'
       orgSubEl.textContent = 'Loading workspace…'
@@ -1218,32 +1193,30 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
     const info = el('div', undefined, 'vf-sidebar-user-meta')
     const nameRow = el('div', undefined, 'vf-sidebar-user-name-row')
-    const displayName = activeUser.display_name.trim() || activeUser.email.split('@')[0] || 'User'
-    nameRow.append(
+    const identityGroup = el('div', undefined, 'vf-sidebar-user-identity')
+    const rawName = typeof activeUser.display_name === 'string' ? activeUser.display_name.trim() : ''
+    const rawEmail = typeof activeUser.email === 'string' ? activeUser.email.trim() : ''
+    const displayName = rawName || rawEmail.split('@')[0]?.trim() || 'User'
+    const safePlan = normalizePlan(activeUser.plan)
+    identityGroup.append(
       el('span', displayName, 'vf-sidebar-user-name'),
-      el('span', planDisplayLabel(activeUser.plan), `vf-plan-pill is-${activeUser.plan}`),
+      el('span', planDisplayLabel(safePlan), `vf-plan-pill vf-sidebar-plan-pill is-${safePlan}`),
     )
-    const emailEl = el('span', activeUser.email, 'vf-sidebar-user-email')
-    const slugRow = el('div', undefined, 'vf-sidebar-user-slug-row')
-    const slugEl = el('span', activeUser.workspace_slug, 'vf-sidebar-user-slug')
-    slugRow.append(slugEl)
-    const safeGithubLogin = sanitizeGitHubLogin(activeUser.github_login)
-    if (safeGithubLogin) {
-      slugRow.append(el('span', `@${safeGithubLogin}`, 'vf-sidebar-user-github'))
-    }
-    info.append(nameRow, emailEl, slugRow)
-    topRow.append(avatar, info)
 
-    const signOutBtn = el('button', signingOut ? 'Signing out…' : 'Sign Out', 'vf-sidebar-signout') as HTMLButtonElement
+    const signOutBtn = el('button', undefined, 'vf-sidebar-signout') as HTMLButtonElement
     signOutBtn.type = 'button'
     signOutBtn.disabled = signingOut
+    signOutBtn.setAttribute('aria-label', 'Sign out')
+    signOutBtn.title = 'Sign out'
+    const signOutLabel = el('span', signingOut ? 'Signing out…' : 'Sign out', 'vf-sidebar-signout-label')
+    signOutBtn.append(createIcon('logout'), signOutLabel)
     signOutBtn.addEventListener(
       'click',
       () => {
         if (signingOut) return
         signingOut = true
         signOutBtn.disabled = true
-        signOutBtn.textContent = 'Signing out…'
+        signOutLabel.textContent = 'Signing out…'
         let action: Promise<unknown>
         if (options.onSignOut) {
           try {
@@ -1264,14 +1237,19 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
             signingOut = false
             if (!signal.aborted) {
               signOutBtn.disabled = false
-              signOutBtn.textContent = 'Sign Out'
+              signOutLabel.textContent = 'Sign out'
             }
           })
       },
       { signal: accountSignal },
     )
 
-    card.append(topRow, signOutBtn)
+    nameRow.append(identityGroup, signOutBtn)
+    const emailEl = el('span', rawEmail, 'vf-sidebar-user-email')
+    info.append(nameRow, emailEl)
+    topRow.append(avatar, info)
+
+    card.append(topRow)
     userCardSlot.replaceChildren(card)
   }
 
@@ -1329,70 +1307,14 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   const topbarRight = el('div', undefined, 'vf-topbar-right')
 
-  const edgePill = el('a', undefined, 'vf-topbar-status')
-  edgePill.href = '/settings'
-  edgePill.setAttribute('aria-label', 'Edge service status — open settings')
-  const edgeDot = el('span', undefined, 'vf-topbar-status-dot is-checking')
-  edgeDot.setAttribute('aria-hidden', 'true')
-  const edgeText = el('span', 'Checking…')
-  edgePill.append(edgeDot, edgeText)
-  edgePill.addEventListener(
-    'click',
-    (event) => {
-      if (!isPlainPrimaryClick(event)) return
-      event.preventDefault()
-      options.onNavigate('/settings')
-    },
-    { signal },
-  )
-  topbarRight.append(edgePill)
-
-  if (typeof fetch === 'function') {
-    void probeServiceHealth(fetch, signal)
-      .then((state) => {
-        if (signal.aborted) return
-        edgeDot.classList.remove('is-checking', 'is-ok', 'is-error')
-        if (state.kind === 'ok') {
-          edgeDot.classList.add('is-ok')
-          edgeText.textContent = 'Edge OK'
-          markOnboardingMilestone('edgeVerified')
-        } else {
-          edgeDot.classList.add('is-error')
-          edgeText.textContent = 'Edge offline'
-        }
-      })
-      .catch(() => {
-        if (signal.aborted) return
-        edgeDot.classList.remove('is-checking', 'is-ok')
-        edgeDot.classList.add('is-error')
-        edgeText.textContent = 'Edge offline'
-      })
-  } else {
-    edgeDot.classList.remove('is-checking')
-    edgeText.textContent = 'Status'
-  }
-
-  if (meta.ctaLabel && meta.ctaHref) {
-    const ctaHref = meta.ctaHref
-    const cta = el('a', meta.ctaLabel, 'vf-topbar-cta')
-    cta.href = ctaHref
-    if (meta.ctaExternal) {
-      cta.target = '_blank'
-      cta.rel = 'noopener noreferrer'
-      cta.append(createIcon('external'))
-    } else {
-      cta.addEventListener(
-        'click',
-        (event) => {
-          if (!isPlainPrimaryClick(event)) return
-          event.preventDefault()
-          options.onNavigate(ctaHref)
-        },
-        { signal },
-      )
-    }
-    topbarRight.append(cta)
-  }
+  const topbarCmdkBtn = el('button', undefined, 'vf-topbar-cmdk') as HTMLButtonElement
+  topbarCmdkBtn.type = 'button'
+  topbarCmdkBtn.dataset.action = 'open-command-palette'
+  topbarCmdkBtn.setAttribute('aria-label', 'Search workspace and commands (Ctrl+K)')
+  topbarCmdkBtn.setAttribute('aria-keyshortcuts', 'Control+K Meta+K')
+  topbarCmdkBtn.title = 'Command palette (Ctrl K)'
+  topbarCmdkBtn.append(createIcon('search'), el('kbd', 'Ctrl K', 'vf-kbd'))
+  topbarRight.append(topbarCmdkBtn)
 
   topbar.append(topbarLeft, topbarRight)
   workspaceCol.append(topbar)
@@ -1714,7 +1636,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const paletteFooter = el('div', undefined, 'vf-cmdk-footer')
   paletteFooter.append(
     el('span', '↑↓ navigate · Enter select · Esc close'),
-    el('span', 'All workspace views are live · Tenant isolated'),
+    el('span', 'Jump to any workspace view or action'),
   )
 
   paletteDialog.append(paletteHeader, paletteList, paletteFooter)
@@ -1858,6 +1780,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   }
 
   searchTrigger.addEventListener('click', openPalette, { signal })
+  topbarCmdkBtn.addEventListener('click', openPalette, { signal })
   paletteBackdrop.addEventListener(
     'click',
     (event) => {

@@ -413,14 +413,28 @@ describe('user-dashboard personal isolated tenant UI', () => {
       expect(root.findAll((el) => el.id === 'vf-ud-display-name')).toHaveLength(0)
       expect(root.findAll((el) => el.id === 'vf-ud-plan')).toHaveLength(0)
 
-      // Subtle footer link navigates cleanly to /settings
+      // Calm integrated footer hairline row navigates cleanly to /settings
       const settingsLink = root.findAll((el) => el.dataset.action === 'open-settings')[0]!
-      expect(settingsLink.textContent).toBe(
-        'Configure review rules, notifications & preferences in Settings →',
-      )
+      expect(settingsLink.textContent).toBe('Manage in Settings →')
       expect(settingsLink.href).toBe('/settings')
       settingsLink.click()
       expect(navigated[navigated.length - 1]).toBe('/settings')
+
+      // Single primary CTA discipline: Review PR is the ONLY solid Emerald primary button; Add Repo is secondary
+      const primaryButtons = root.findAll((el) => el.className.includes('vf-ud-btn-primary'))
+      expect(primaryButtons).toHaveLength(1)
+      expect(primaryButtons[0]!.textContent).toBe('Review PR →')
+      const addRepoBtn = root.findAll((el) => el.dataset.focusKey === 'repo-add-btn')[0]!
+      expect(addRepoBtn.className).toContain('vf-ud-btn-secondary')
+      expect(addRepoBtn.className).not.toContain('vf-ud-btn-primary')
+
+      // Zero internal jargon anywhere on /dashboard
+      expect(root.textContent).not.toContain('Tenant Isolated')
+      expect(root.textContent).not.toContain('Isolated tenant')
+      expect(root.textContent).not.toContain('Isolated personal tenant')
+      expect(root.textContent).not.toContain('Edge OK')
+      expect(root.textContent).not.toContain('stateless today')
+      expect(root.textContent).not.toContain('Not available')
 
       cleanup()
     })
@@ -527,7 +541,7 @@ describe('user-dashboard personal isolated tenant UI', () => {
     })
   })
 
-  it('renders @github_login safely alongside workspace slug and renders https:// avatar with initials fallback', async () => {
+  it('omits raw debug identity pills and renders https:// avatar with initials fallback', async () => {
     await withFakeDom(async ({ root }) => {
       const ghPayload: UserDashboardPayload = {
         ...sampleDashboard(),
@@ -550,9 +564,12 @@ describe('user-dashboard personal isolated tenant UI', () => {
       })
       await flush()
 
-      const ghBadge = root.findAll((el) => el.className.includes('vf-ud-github-badge'))[0]!
-      expect(ghBadge.textContent).toBe('@adalovelace')
-      expect(root.textContent).toContain('ada-isolated')
+      expect(root.findAll((el) => el.className.includes('vf-ud-slug-badge'))).toHaveLength(0)
+      expect(root.findAll((el) => el.className.includes('vf-ud-github-badge'))).toHaveLength(0)
+      expect(root.findAll((el) => el.className.includes('vf-auth-isolation-pill'))).toHaveLength(0)
+      expect(root.textContent).not.toContain('@adalovelace')
+      expect(root.textContent).not.toContain('ada-isolated')
+      expect(root.textContent).not.toContain('Isolated tenant')
 
       const avatar = root.findAll((el) => el.className.includes('vf-ud-avatar'))[0]!
       const img = avatar.findAll((el) => el.tagName === 'IMG')[0]!
@@ -708,6 +725,18 @@ describe('user-dashboard personal isolated tenant UI', () => {
         'Review PR →',
       )
 
+      // Zero debug identity pills beneath welcome subtitle
+      expect(hero.findAll((el) => el.className.includes('vf-ud-slug-badge'))).toHaveLength(0)
+      expect(hero.findAll((el) => el.className.includes('vf-ud-github-badge'))).toHaveLength(0)
+      expect(hero.textContent).not.toContain('ada-isolated')
+
+      // Single Primary CTA discipline: Review PR is the ONLY solid Emerald primary button
+      const firstRunPrimaryBtns = root.findAll((el) => el.className.includes('vf-ud-btn-primary'))
+      expect(firstRunPrimaryBtns).toHaveLength(1)
+      expect(firstRunPrimaryBtns[0]!.textContent).toBe('Review PR →')
+      const firstRunAddRepoBtn = root.findAll((el) => el.dataset.focusKey === 'repo-add-btn')[0]!
+      expect(firstRunAddRepoBtn.className).toContain('vf-ud-btn-secondary')
+
       // Hero PR launcher validates invalid URL and preserves focus
       const heroForm = hero.findAll((el) => el.className.includes('vf-ud-launcher-form'))[0]!
       const heroInput = heroForm.findAll((el) => el.id === 'vf-ud-launcher-pr')[0]!
@@ -728,11 +757,16 @@ describe('user-dashboard personal isolated tenant UI', () => {
         '/review?pr=https%3A%2F%2Fgithub.com%2Fveriforgeai%2Fveriforge%2Fpull%2F164',
       ])
 
-      // Secondary "Import from GitHub" button in hero opens 1-Click GitHub Repo Picker below
-      const heroImportBtn = root.findAll((el) => el.dataset.welcomeGithubPicker === 'true')[0]!
-      expect(heroImportBtn.textContent).toBe('Import from GitHub')
+      // Single "Import from GitHub" button (in Connected Repositories header, never duplicated in hero)
+      const importButtons = root.findAll(
+        (el) => el.tagName === 'BUTTON' && el.textContent === 'Import from GitHub',
+      )
+      expect(importButtons).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.welcomeGithubPicker === 'true')).toHaveLength(0)
+      const importToggleBtn = root.findAll((el) => el.dataset.githubPickerToggle === 'true')[0]!
+      expect(importToggleBtn.textContent).toBe('Import from GitHub')
       expect(root.findAll((el) => el.dataset.githubPicker === 'true')[0]?.hidden).toBe(true)
-      heroImportBtn.click()
+      importToggleBtn.click()
       await flush()
       expect(pickerCalls).toEqual(['/v1/me/github/repos'])
       expect(root.findAll((el) => el.dataset.githubPicker === 'true')[0]?.hidden).toBe(false)
@@ -1405,11 +1439,10 @@ describe('user-dashboard personal isolated tenant UI', () => {
         .map((child) => child.dataset.section)
       expect(sectionOrder).toEqual(['repos', 'reviews'])
 
-      // Subtle footer link to Settings
+      // Calm integrated footer hairline row to Settings
       const footer = root.findAll((el) => el.dataset.section === 'settings-footer')[0]!
-      expect(footer.textContent).toContain(
-        'Configure review rules, notifications & preferences in Settings →',
-      )
+      expect(footer.textContent).toContain('Review rules, notifications & workspace preferences')
+      expect(footer.textContent).toContain('Manage in Settings →')
 
       cleanup()
     })

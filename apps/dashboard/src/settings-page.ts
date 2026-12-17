@@ -20,69 +20,8 @@ import {
   type SeverityThreshold,
   type UserPreferences,
 } from './auth-client'
-import { HEALTH_PROBE_TIMEOUT_MS, probeServiceHealth, type HealthCheckState } from './health'
-import { GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './site-config'
+import { GITHUB_REPO_URL, INSTALL_COMMANDS } from './site-config'
 import { showToast } from './toast'
-
-export { HEALTH_PROBE_TIMEOUT_MS, probeServiceHealth, type HealthCheckState }
-
-export type CapabilityRow = Readonly<{
-  feature: string
-  status: 'live' | 'auth-required' | 'unavailable'
-  statusLabel: string
-  backing: string
-}>
-
-export const CAPABILITY_MATRIX: readonly CapabilityRow[] = [
-  {
-    feature: 'Public GitHub PR & unified diff review',
-    status: 'live',
-    statusLabel: 'Live',
-    backing: 'POST /v1/open/reviews + citation verification (30 reviews/hr/IP default)',
-  },
-  {
-    feature: 'GitHub App automated PR comments',
-    status: 'live',
-    statusLabel: 'Live',
-    backing: 'veriforge-code-review webhook (POST /v1/webhooks/github-app, 20 reviews/hr/installation)',
-  },
-  {
-    feature: 'Coding Agent turns (plan, edits, diff preview)',
-    status: 'live',
-    statusLabel: 'Live',
-    backing: 'POST /v1/open/coding/turns with browser-memory apply/discard',
-  },
-  {
-    feature: 'Isolated E2B cloud sandbox execution',
-    status: 'live',
-    statusLabel: 'Live',
-    backing: 'POST /v1/open/coding/run (Python .py and Node .js/.mjs, 10s timeout, no internet)',
-  },
-  {
-    feature: 'OSV dependency check & runtime security scan',
-    status: 'live',
-    statusLabel: 'Live',
-    backing: 'Client-side manifest parser + api.osv.dev queries + 9 deterministic runtime rules',
-  },
-  {
-    feature: 'CLI, TypeScript SDK & stdio MCP server',
-    status: 'live',
-    statusLabel: 'Live',
-    backing: '@sieralabsveriforge/cli, @sieralabsveriforge/sdk, @sieralabsveriforge/mcp (v0.1.0)',
-  },
-  {
-    feature: 'Missed-findings comparison & Bug Bank adjudication',
-    status: 'auth-required',
-    statusLabel: 'Operator token',
-    backing: 'GET /v1/missed-findings + POST adjudicate/export (owner/operator bearer token)',
-  },
-  {
-    feature: 'User accounts, OAuth login, org billing, Slack bot',
-    status: 'unavailable',
-    statusLabel: 'Not available',
-    backing: 'Veriforge open access is stateless today; self-host from GitHub for private deployments',
-  },
-] as const
 
 export type MountSettingsPageOptions = Readonly<{
   onNavigate?: (path: string) => void
@@ -185,14 +124,11 @@ function copyableCommandRow(label: string, command: string, signal: AbortSignal)
   return wrap
 }
 
-function formatCheckedTime(iso: string): string {
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.valueOf())) return iso
-  return new Intl.DateTimeFormat('en', { timeStyle: 'medium' }).format(parsed)
-}
-
 function formatByteSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 1024) {
+  if (!Number.isFinite(bytes)) {
+    return '0 B'
+  }
+  if (bytes < 1024) {
     return `${Math.max(0, Math.round(bytes))} B`
   }
   if (bytes < 1024 * 1024) {
@@ -319,15 +255,15 @@ export function mountSettingsPage(
 
   const header = el('header', undefined, 'page-header')
   header.append(
-    el('p', 'ORGANIZATION / GENERAL & SECURITY'),
-    el('h1', 'General & Security'),
+    el('p', 'SETTINGS / GENERAL'),
+    el('h1', 'General'),
     el(
       'p',
-      'Manage your identity, workspace preferences, password security, GitHub App and CLI/MCP setup, workspace exports, and account lifecycle.',
+      'Manage your account profile, workspace preferences, password security, GitHub App integration, and data exports.',
     ),
   )
 
-  // --- Account Security & Data Controls Rows (horizontal hairline-divided console) ---
+  // --- Account & Workspace Settings Rows (horizontal hairline-divided console) ---
   const accountSection = el('div', undefined, 'vf-settings-account-section')
 
   // Row 1: Identity & Connected Accounts
@@ -336,11 +272,11 @@ export function mountSettingsPage(
   const identityLabelCol = el('div', undefined, 'vf-settings-row-label')
   const identityHead = el('div', undefined, 'vf-settings-card-head')
   const identityTitle = el('h2', 'Identity & Connected Accounts')
-  const planBadge = el('span', 'Free', 'badge status-completed')
+  const planBadge = el('span', 'Free plan', 'badge status-completed vf-settings-status-pill')
   identityHead.append(identityTitle, planBadge)
   const identityNote = el(
     'p',
-    'Your Veriforge workspace is isolated to this account. Review history, tracked repositories, and preferences stay scoped to your personal tenant.',
+    'Your profile, connected sign-in method, and active workspace plan.',
     'muted',
   )
   identityLabelCol.append(identityHead, identityNote)
@@ -352,14 +288,13 @@ export function mountSettingsPage(
   const identityMeta = el('div', undefined, 'vf-settings-identity-meta')
   const identityName = el('strong', '', 'vf-settings-identity-name')
   const identityEmail = el('span', '', 'vf-settings-identity-email')
-  const identitySlug = el('span', '', 'vf-settings-meta')
-  identityMeta.append(identityName, identityEmail, identitySlug)
+  identityMeta.append(identityName, identityEmail)
   identityProfile.append(avatarBadge, identityMeta)
 
   const identityBadges = el('div', undefined, 'vf-settings-badge-row')
-  const providerBadge = el('span', '', 'badge vf-settings-provider-badge')
+  const providerBadge = el('span', '', 'badge vf-settings-status-pill vf-settings-provider-badge')
   providerBadge.dataset.badgeKind = 'auth-provider'
-  const passwordStatusBadge = el('span', '', 'badge vf-settings-password-badge')
+  const passwordStatusBadge = el('span', '', 'badge vf-settings-status-pill vf-settings-password-badge')
   passwordStatusBadge.dataset.badgeKind = 'password-status'
   identityBadges.append(providerBadge, passwordStatusBadge)
 
@@ -506,7 +441,7 @@ export function mountSettingsPage(
   const passwordLabelCol = el('div', undefined, 'vf-settings-row-label')
   const passwordHead = el('div', undefined, 'vf-settings-card-head')
   const passwordHeading = el('h2', 'Password Security')
-  const passwordModeBadge = el('span', 'Protected', 'badge status-completed')
+  const passwordModeBadge = el('span', 'Protected', 'badge status-completed vf-settings-status-pill')
   passwordHead.append(passwordHeading, passwordModeBadge)
   const passwordSubtitle = el('p', '', 'muted')
   passwordLabelCol.append(passwordHead, passwordSubtitle)
@@ -526,7 +461,7 @@ export function mountSettingsPage(
   currentPwInput.id = 'vf-settings-current-password'
   currentPwInput.name = 'current_password'
   currentPwInput.type = 'password'
-  currentPwInput.placeholder = '••••••••'
+  currentPwInput.placeholder = 'Enter your current password'
   currentPwInput.autocomplete = 'current-password'
   currentPwField.append(currentPwLabel, currentPwInput)
 
@@ -539,7 +474,7 @@ export function mountSettingsPage(
   newPwInput.name = 'new_password'
   newPwInput.type = 'password'
   newPwInput.required = true
-  newPwInput.placeholder = '••••••••'
+  newPwInput.placeholder = 'Enter a new password (min. 8 characters)'
   newPwInput.autocomplete = 'new-password'
   newPwField.append(newPwLabel, newPwInput)
 
@@ -551,7 +486,7 @@ export function mountSettingsPage(
   confirmPwInput.name = 'confirm_password'
   confirmPwInput.type = 'password'
   confirmPwInput.required = true
-  confirmPwInput.placeholder = '••••••••'
+  confirmPwInput.placeholder = 'Re-enter your new password'
   confirmPwInput.autocomplete = 'new-password'
   confirmPwField.append(confirmPwLabel, confirmPwInput)
 
@@ -565,15 +500,15 @@ export function mountSettingsPage(
   passwordControlCol.append(passwordFeedback, passwordForm)
   passwordRow.append(passwordLabelCol, passwordControlCol)
 
-  // Row 3: Export Data
+  // Row 4: Workspace Export
   const exportRow = el('section', undefined, 'vf-settings-row vf-settings-card')
   exportRow.dataset.settingsSection = 'export'
   const exportLabelCol = el('div', undefined, 'vf-settings-row-label')
   const exportHead = el('div', undefined, 'vf-settings-card-head')
-  exportHead.append(el('h2', 'Export Data'), el('span', 'JSON Snapshot', 'badge severity-info'))
+  exportHead.append(el('h2', 'Export Data'))
   const exportCopy = el(
     'p',
-    'Download a portable JSON archive of your Veriforge account profile, preferences, tracked repositories, review history, and isolated workspace records.',
+    'Download a portable JSON copy of your profile, preferences, connected repositories, and review history.',
     'muted',
   )
   exportLabelCol.append(exportHead, exportCopy)
@@ -581,7 +516,7 @@ export function mountSettingsPage(
   const exportControlCol = el('div', undefined, 'vf-settings-row-control')
   const exportMeta = el(
     'p',
-    'Endpoint: GET /v1/me/account/export · Output file: veriforge-account-export.json',
+    'Workspace export (JSON) · Saves as veriforge-account-export.json',
     'vf-settings-meta',
   )
   const exportFeedback = el('div', undefined, 'vf-settings-banner')
@@ -599,18 +534,16 @@ export function mountSettingsPage(
   exportControlCol.append(exportMeta, exportFeedback, exportActions)
   exportRow.append(exportLabelCol, exportControlCol)
 
-  // Row 4: Danger Zone — Delete Account
+  // Danger Zone — Delete Account (calm flat hairline section at bottom)
+  const dangerSection = el('div', undefined, 'vf-settings-danger-section')
   const dangerRow = el('section', undefined, 'vf-settings-row vf-settings-card vf-settings-danger-card')
   dangerRow.dataset.settingsSection = 'danger-zone'
   const dangerLabelCol = el('div', undefined, 'vf-settings-row-label')
   const dangerHead = el('div', undefined, 'vf-settings-card-head')
-  dangerHead.append(
-    el('h2', 'Danger Zone — Delete Account'),
-    el('span', 'Irreversible', 'badge status-failed'),
-  )
+  dangerHead.append(el('h2', 'Delete Account'))
   const dangerCopy = el(
     'p',
-    'Permanently delete your Veriforge account, revoke all active sessions and personal API keys, and erase your isolated personal workspace data. This action cannot be undone.',
+    'Permanently delete your Veriforge account, revoke active sessions and personal API keys, and erase your workspace data. This action cannot be undone.',
     'muted',
   )
   dangerLabelCol.append(dangerHead, dangerCopy)
@@ -639,7 +572,7 @@ export function mountSettingsPage(
   const dangerActions = el('div', undefined, 'vf-settings-actions')
   const deleteBtn = el(
     'button',
-    'Delete Account Permanently',
+    'Delete Account',
     'vf-settings-danger-btn',
   ) as HTMLButtonElement
   deleteBtn.type = 'submit'
@@ -650,8 +583,9 @@ export function mountSettingsPage(
   deleteForm.append(deleteField, dangerActions)
   dangerControlCol.append(dangerFeedback, deleteForm)
   dangerRow.append(dangerLabelCol, dangerControlCol)
+  dangerSection.append(dangerRow)
 
-  accountSection.append(identityRow, prefsRow, passwordRow, exportRow, dangerRow)
+  accountSection.append(identityRow, prefsRow, passwordRow, exportRow)
 
   function setBanner(
     node: HTMLElement,
@@ -689,43 +623,42 @@ export function mountSettingsPage(
       currentUser !== null && emailsMatchForDeletion(deleteEmailInput.value, currentUser.email)
     deleteBtn.disabled = deletingAccount || !emailMatches
     deleteEmailInput.disabled = deletingAccount || !currentUser
-    deleteBtn.textContent = deletingAccount
-      ? 'Deleting account…'
-      : 'Delete Account Permanently'
+    deleteBtn.textContent = deletingAccount ? 'Deleting account…' : 'Delete Account'
   }
 
   function syncAccountUi(): void {
     accountSection.hidden = !currentUser
+    dangerSection.hidden = !currentUser
     if (!currentUser) return
 
     const safeGitHub = sanitizeGitHubLogin(currentUser.github_login)
     const pwConfigured = effectiveHasPassword()
 
     avatarBadge.textContent = userInitials(currentUser)
-    identityName.textContent = currentUser.display_name || currentUser.email
-    identityEmail.textContent = currentUser.email
-    identitySlug.textContent = currentUser.workspace_slug
-      ? `Workspace tenant: ${currentUser.workspace_slug}`
-      : 'Isolated personal workspace'
+    const safeDisplayName =
+      typeof currentUser.display_name === 'string' ? currentUser.display_name.trim() : ''
+    const safeEmail = typeof currentUser.email === 'string' ? currentUser.email.trim() : ''
+    identityName.textContent = safeDisplayName || safeEmail || 'Account'
+    identityEmail.textContent = safeEmail
     planBadge.textContent = `${planDisplayLabel(currentUser.plan)} plan`
 
     if (safeGitHub) {
-      providerBadge.textContent = `GitHub @${safeGitHub}`
-      providerBadge.className = 'badge status-completed vf-settings-provider-badge'
+      providerBadge.textContent = `Connected with GitHub (@${safeGitHub})`
+      providerBadge.className = 'badge status-completed vf-settings-status-pill vf-settings-provider-badge'
     } else {
       providerBadge.textContent = 'Email & Password'
-      providerBadge.className = 'badge severity-info vf-settings-provider-badge'
+      providerBadge.className = 'badge severity-info vf-settings-status-pill vf-settings-provider-badge'
     }
 
     if (pwConfigured === true) {
       passwordStatusBadge.textContent = 'Password configured'
-      passwordStatusBadge.className = 'badge status-completed vf-settings-password-badge'
+      passwordStatusBadge.className = 'badge status-completed vf-settings-status-pill vf-settings-password-badge'
     } else if (pwConfigured === false) {
-      passwordStatusBadge.textContent = 'GitHub-only (no password set)'
-      passwordStatusBadge.className = 'badge status-running vf-settings-password-badge'
+      passwordStatusBadge.textContent = 'No password set'
+      passwordStatusBadge.className = 'badge vf-settings-status-pill vf-settings-password-badge'
     } else {
       passwordStatusBadge.textContent = 'Checking password status…'
-      passwordStatusBadge.className = 'badge status-queued vf-settings-password-badge'
+      passwordStatusBadge.className = 'badge status-queued vf-settings-status-pill vf-settings-password-badge'
     }
 
     const pwStatusPending = pwConfigured === undefined
@@ -738,20 +671,20 @@ export function mountSettingsPage(
     passwordSubmitBtn.disabled = passwordSubmitting || pwStatusPending
 
     if (pwConfigured === true) {
-      passwordModeBadge.textContent = 'Password Configured'
-      passwordModeBadge.className = 'badge status-completed'
+      passwordModeBadge.textContent = 'Password set'
+      passwordModeBadge.className = 'badge status-completed vf-settings-status-pill'
       passwordSubtitle.textContent =
         'Change your password at any time. Updating your password signs out all other active sessions.'
       passwordSubmitBtn.textContent = passwordSubmitting ? 'Updating password…' : 'Update Password'
     } else if (pwConfigured === false) {
-      passwordModeBadge.textContent = 'No Password Set'
-      passwordModeBadge.className = 'badge status-running'
+      passwordModeBadge.textContent = 'No password set'
+      passwordModeBadge.className = 'badge vf-settings-status-pill'
       passwordSubtitle.textContent =
-        'Your account currently uses GitHub OAuth only. Set a password to also sign in with your email address.'
+        'Set a password to sign in with your email address in addition to GitHub.'
       passwordSubmitBtn.textContent = passwordSubmitting ? 'Setting password…' : 'Set Password'
     } else {
       passwordModeBadge.textContent = 'Checking…'
-      passwordModeBadge.className = 'badge status-queued'
+      passwordModeBadge.className = 'badge status-queued vf-settings-status-pill'
       passwordSubtitle.textContent =
         'Checking whether a password is already configured for this account…'
       passwordSubmitBtn.textContent = 'Checking account status…'
@@ -1044,7 +977,7 @@ export function mountSettingsPage(
             prefsDraft = {}
           }
           syncAccountUi()
-          setBanner(prefsFeedback, 'ok', 'Preferences saved to your isolated workspace.')
+          setBanner(prefsFeedback, 'ok', 'Preferences saved.')
           showToast('Workspace preferences saved.', 'ok')
           options.onUserUpdated?.()
         })
@@ -1240,36 +1173,35 @@ export function mountSettingsPage(
     { signal },
   )
 
-  // --- Unified Integrations, CLI/MCP, Service Health & Capabilities Rows ---
+  // --- GitHub App Integration & CLI/MCP ---
   const workspaceRows = el('div', undefined, 'vf-settings-rows')
 
-  // Row 5: GitHub App & CLI/MCP
-  const integrationsRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  const integrationsRow = el('section', undefined, 'vf-settings-row vf-settings-card vf-settings-integrations-row')
   integrationsRow.dataset.settingsSection = 'integrations'
   const integrationsLabelCol = el('div', undefined, 'vf-settings-row-label')
   const ghTop = el('div', undefined, 'vf-settings-card-head')
-  ghTop.append(el('h2', 'GitHub App & CLI / MCP'), el('span', 'Live', 'badge status-completed'))
+  ghTop.append(el('h2', 'GitHub App integration'))
   integrationsLabelCol.append(
     ghTop,
     el(
       'p',
-      'Install veriforge-code-review for automatic PR reviews, or run @sieralabsveriforge/* CLI, MCP, and SDK tools directly from your terminal.',
+      'Install the Veriforge GitHub App for automatic pull request reviews, or use our CLI, MCP server, and SDK directly from your terminal.',
       'muted',
     ),
     el(
       'p',
-      'Webhook: POST /v1/webhooks/github-app · 20 reviews/hr per installation · skips drafts & bots.',
+      'Automatically reviews opened pull requests while skipping drafts and bot PRs.',
       'vf-settings-meta',
     ),
   )
 
   const integrationsControlCol = el('div', undefined, 'vf-settings-row-control')
   const ghActions = el('div', undefined, 'vf-settings-actions')
-  const installLink = el('a', 'Install GitHub App', 'primary-button vf-settings-link-btn')
+  const installLink = el('a', 'Install GitHub App ↗', 'primary-button vf-settings-link-btn')
   installLink.href = GITHUB_APP_INSTALL_URL
   installLink.target = '_blank'
   installLink.rel = 'noopener noreferrer'
-  const repoLink = el('a', 'Self-host docs on GitHub', 'secondary-button vf-settings-link-btn')
+  const repoLink = el('a', 'Self-host docs on GitHub ↗', 'secondary-button vf-settings-link-btn')
   repoLink.href = GITHUB_REPO_URL
   repoLink.target = '_blank'
   repoLink.rel = 'noopener noreferrer'
@@ -1285,82 +1217,8 @@ export function mountSettingsPage(
   integrationsControlCol.append(ghActions, cmdList)
   integrationsRow.append(integrationsLabelCol, integrationsControlCol)
 
-  // Row 6: Service Health & Quotas
-  const healthRow = el('section', undefined, 'vf-settings-row vf-settings-card')
-  healthRow.dataset.settingsSection = 'health'
-  const healthLabelCol = el('div', undefined, 'vf-settings-row-label')
-  const healthTop = el('div', undefined, 'vf-settings-card-head')
-  const healthBadge = el('span', undefined, 'badge status-queued')
-  const setHealthBadge = (label: string, className: string, pulse = false): void => {
-    healthBadge.className = `badge ${className}`
-    healthBadge.replaceChildren(
-      el('span', undefined, pulse ? 'vf-dot vf-dot-live' : 'vf-dot'),
-      document.createTextNode(label),
-    )
-  }
-  setHealthBadge('Checking…', 'status-queued', true)
-  healthTop.append(el('h2', 'Service Health & Quotas'), healthBadge)
-
-  const healthMessage = el('p', 'Probing GET /healthz on the current origin…', 'muted')
-  healthLabelCol.append(healthTop, healthMessage)
-
-  const healthControlCol = el('div', undefined, 'vf-settings-row-control')
-  const quotaList = el('ul', undefined, 'vf-settings-list')
-  for (const line of [
-    `Open access pricing: ${PRICING_FACTS.priceLabel} (${PRICING_FACTS.accessModel})`,
-    `Open review rate limit: ${PRICING_FACTS.reviewsPerHourPerIp} requests/hour per IP`,
-    `Max review input: ${PRICING_FACTS.maxFiles} files · ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} chars · up to ${PRICING_FACTS.maxChunks} chunks`,
-  ]) {
-    quotaList.append(el('li', line))
-  }
-  const healthActions = el('div', undefined, 'vf-settings-actions')
-  const checkNowBtn = el('button', 'Re-check health', 'secondary-button') as HTMLButtonElement
-  checkNowBtn.type = 'button'
-  healthActions.append(checkNowBtn)
-  healthControlCol.append(quotaList, healthActions)
-  healthRow.append(healthLabelCol, healthControlCol)
-
-  // Row 7: Honest Capabilities Matrix (flat hairline table)
-  const capSection = el('section', undefined, 'vf-settings-capabilities')
-  capSection.dataset.settingsSection = 'capabilities'
-  const capHead = el('div', undefined, 'vf-settings-capabilities-head')
-  capHead.append(
-    el('h2', 'Live Capabilities & Scope'),
-    el(
-      'p',
-      'Every screen in Veriforge maps directly to a real backend endpoint or browser engine.',
-      'muted',
-    ),
-  )
-  const tableWrap = el('div', undefined, 'table-scroll')
-  const table = el('table')
-  const thead = el('thead')
-  const headRow = el('tr')
-  for (const label of ['Capability', 'Status', 'Backing implementation']) {
-    headRow.append(el('th', label))
-  }
-  thead.append(headRow)
-  const tbody = el('tbody')
-  for (const row of CAPABILITY_MATRIX) {
-    const tr = el('tr')
-    tr.append(el('td', row.feature))
-    const statusTd = el('td')
-    const badgeClass =
-      row.status === 'live'
-        ? 'badge status-completed'
-        : row.status === 'auth-required'
-          ? 'badge status-running'
-          : 'badge severity-info'
-    statusTd.append(el('span', row.statusLabel, badgeClass))
-    tr.append(statusTd, el('td', row.backing))
-    tbody.append(tr)
-  }
-  table.append(thead, tbody)
-  tableWrap.append(table)
-  capSection.append(capHead, tableWrap)
-
-  workspaceRows.append(integrationsRow, healthRow, capSection)
-  wrapper.append(header, accountSection, workspaceRows)
+  workspaceRows.append(integrationsRow)
+  wrapper.append(header, accountSection, workspaceRows, dangerSection)
   syncAccountUi()
   root.replaceChildren(wrapper)
 
@@ -1412,48 +1270,6 @@ export function mountSettingsPage(
         syncAccountUi()
       })
   }
-
-  async function runHealthProbe(): Promise<void> {
-    if (!fetchFn) {
-      setHealthBadge('Unreachable', 'status-failed', false)
-      healthMessage.textContent = 'Health probe is unavailable in this environment.'
-      return
-    }
-    checkNowBtn.disabled = true
-    setHealthBadge('Checking…', 'status-queued', true)
-    try {
-      const result = await probeServiceHealth(fetchFn, signal)
-      if (signal.aborted) return
-      if (result.kind === 'ok') {
-        setHealthBadge('Healthy', 'status-completed', false)
-        healthMessage.textContent = `GET /healthz returned 200 OK (${result.service}) at ${formatCheckedTime(result.checkedAt)}.`
-      } else if (result.kind === 'error') {
-        setHealthBadge('Unreachable', 'status-failed', false)
-        healthMessage.textContent = `${result.message} Checked at ${formatCheckedTime(result.checkedAt)}.`
-      }
-    } catch (error: unknown) {
-      if (signal.aborted) return
-      setHealthBadge('Unreachable', 'status-failed', false)
-      healthMessage.textContent = formatSettingsError(
-        error,
-        'Could not probe GET /healthz on the current origin.',
-      )
-    } finally {
-      if (!signal.aborted) {
-        checkNowBtn.disabled = false
-      }
-    }
-  }
-
-  checkNowBtn.addEventListener(
-    'click',
-    () => {
-      void runHealthProbe()
-    },
-    { signal },
-  )
-
-  void runHealthProbe()
 
   return () => {
     unsubscribeAuth()
