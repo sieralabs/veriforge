@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func signupTestUser(t *testing.T, mux http.Handler, email string) (UserProfile, *http.Cookie) {
@@ -1137,4 +1138,70 @@ func TestWorkspaceFeaturesPersistenceRollbackAndConcurrency(t *testing.T) {
 		}
 	}
 	wg.Wait()
+}
+
+func TestWorkspaceFeaturesHardeningFixes(t *testing.T) {
+	// 1. Symlink escape defense in tenantFeaturesPath.
+	baseDir := t.TempDir()
+	outsideDir := t.TempDir()
+	store, err := newUserAccountStore(baseDir)
+	if err != nil {
+		t.Fatalf("newUserAccountStore: %v", err)
+	}
+
+	userDirEscapeID := "usr_1111222233334444"
+	if err := os.Symlink(outsideDir, filepath.Join(baseDir, "tenants", userDirEscapeID)); err != nil {
+		t.Fatalf("symlink tenant dir: %v", err)
+	}
+	if _, err := store.tenantFeaturesPath(userDirEscapeID); err == nil {
+		t.Fatalf("expected symlinked tenant dir escaping base to be rejected")
+	}
+
+	userFileEscapeID := "usr_5555666677778888"
+	if err := os.MkdirAll(filepath.Join(baseDir, "tenants", userFileEscapeID), 0o700); err != nil {
+		t.Fatalf("mkdir tenant dir: %v", err)
+	}
+	outsideFile := filepath.Join(outsideDir, "outside.json")
+	if err := os.WriteFile(outsideFile, []byte(`{}`), 0o600); err != nil {
+		t.Fatalf("write outside file: %v", err)
+	}
+	if err := os.Symlink(outsideFile, filepath.Join(baseDir, "tenants", userFileEscapeID, "features.json")); err != nil {
+		t.Fatalf("symlink features.json: %v", err)
+	}
+	if _, err := store.tenantFeaturesPath(userFileEscapeID); err == nil {
+		t.Fatalf("expected symlinked features.json escaping base to be rejected")
+	}
+
+	// 2. Fallback triage ID collision retry.
+	used := make(map[string]struct{})
+	for i := 0; i < 12; i++ {
+		id := deterministicReviewTriageID("usr_0000111122223333", "job-collide", used)
+		if _, dup := used[id]; dup {
+			t.Fatalf("deterministicReviewTriageID returned duplicate ID %q on iteration %d", id, i)
+		}
+		if !strings.HasPrefix(id, "trg_") || len(id) != 16 {
+			t.Fatalf("unexpected triage ID format: %q", id)
+		}
+		used[id] = struct{}{}
+	}
+
+	// 3. Repo glob pattern '*' must NOT match empty target.
+	if matchRepoPattern("*", "") {
+		t.Fatalf("expected matchRepoPattern(\"*\", \"\") to be false")
+	}
+	if matchRepoPattern("*", "   ") {
+		t.Fatalf("expected matchRepoPattern(\"*\", \"   \") to be false")
+	}
+	if !matchRepoPattern("*", "acme/api") {
+		t.Fatalf("expected matchRepoPattern(\"*\", \"acme/api\") to be true")
+	}
+
+	// 4. Rune-safe Slack webhook masking for multi-byte UTF-8 input.
+	masked := maskSlackWebhookURL("https://hooks.slack.com/services/T1/B1/秘密トークン漢字")
+	if !utf8.ValidString(masked) {
+		t.Fatalf("masked webhook URL is not valid UTF-8: %q", masked)
+	}
+	if want := "https://hooks.slack.com/services/••••/クン漢字"; masked != want {
+		t.Fatalf("maskSlackWebhookURL rune slice = %q, want %q", masked, want)
+	}
 }

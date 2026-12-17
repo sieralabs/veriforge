@@ -336,6 +336,14 @@ func (r slackConfigRecord) toView() SlackConfigView {
 
 // Persistence helpers on userAccountStore
 
+func pathWithinBaseDir(baseDir, candidate string) bool {
+	rel, err := filepath.Rel(baseDir, candidate)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return false
+	}
+	return true
+}
+
 func (s *userAccountStore) tenantFeaturesPath(userID string) (string, error) {
 	if err := validateUserID(userID); err != nil {
 		return "", err
@@ -344,12 +352,44 @@ func (s *userAccountStore) tenantFeaturesPath(userID string) (string, error) {
 		return "", nil
 	}
 	tenantsRoot := filepath.Join(s.dir, "tenants")
-	target := filepath.Join(tenantsRoot, userID, "features.json")
-	rel, err := filepath.Rel(tenantsRoot, target)
-	if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+	tenantDir := filepath.Join(tenantsRoot, userID)
+	target := filepath.Join(tenantDir, "features.json")
+	if !pathWithinBaseDir(tenantsRoot, target) {
 		return "", errInvalidUserID
 	}
-	return target, nil
+
+	resolvedRoot, err := filepath.EvalSymlinks(tenantsRoot)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("resolve tenants root: %w", err)
+		}
+		resolvedRoot, err = filepath.Abs(tenantsRoot)
+		if err != nil {
+			return "", err
+		}
+	}
+
+	if _, lstatErr := os.Lstat(tenantDir); lstatErr == nil {
+		resolvedTenantDir, err := filepath.EvalSymlinks(tenantDir)
+		if err != nil || !pathWithinBaseDir(resolvedRoot, resolvedTenantDir) {
+			return "", errInvalidUserID
+		}
+		resolvedTargetPath := filepath.Join(resolvedTenantDir, "features.json")
+		if _, targetLstatErr := os.Lstat(resolvedTargetPath); targetLstatErr == nil {
+			resolvedTarget, err := filepath.EvalSymlinks(resolvedTargetPath)
+			if err != nil || !pathWithinBaseDir(resolvedRoot, resolvedTarget) {
+				return "", errInvalidUserID
+			}
+			return resolvedTarget, nil
+		} else if !errors.Is(targetLstatErr, os.ErrNotExist) {
+			return "", targetLstatErr
+		}
+		return resolvedTargetPath, nil
+	} else if !errors.Is(lstatErr, os.ErrNotExist) {
+		return "", lstatErr
+	}
+
+	return filepath.Join(resolvedRoot, userID, "features.json"), nil
 }
 
 func normalizeFeaturesRecordLocked(userID string, rec *userFeaturesRecord) {
@@ -441,8 +481,19 @@ func deterministicReviewTriageID(userID, jobID string, used map[string]struct{})
 			return candidate
 		}
 	}
-	sum := sha256.Sum256([]byte(userID + "\x00fallback\x00" + jobID))
-	return "trg_" + hex.EncodeToString(sum[:6])
+	for fallback := 0; ; fallback++ {
+		var seed string
+		if fallback == 0 {
+			seed = userID + "\x00fallback\x00" + jobID
+		} else {
+			seed = fmt.Sprintf("%s\x00fallback\x00%s\x00%d", userID, jobID, fallback)
+		}
+		sum := sha256.Sum256([]byte(seed))
+		candidate := "trg_" + hex.EncodeToString(sum[:6])
+		if _, exists := used[candidate]; !exists {
+			return candidate
+		}
+	}
 }
 
 func buildSyncedReviewTriageItem(userID string, rev UserReviewRecord, usedIDs map[string]struct{}, now time.Time) TriageItem {
@@ -1248,41 +1299,43 @@ func (s *userAccountStore) getAnalytics(userID string, windowDays int) (Analytic
 	var kpis AnalyticsKPIs
 	repoStats := make(map[string]*AnalyticsRepositoryStat)
 
-	for _, rev := range dash.Reviews {
-		revTime := rev.RecordedAt.UTC()
-		revDay := time.Date(revTime.Year(), revTime.Month(), revTime.Day(), 0, 0, 0, 0, time.UTC)
-		if revDay.Before(startDate) || revDay.After(today) {
-			continue
-		}
-		key := revDay.Format("2006-01-02")
-		if idx, ok := dateIndex[key]; ok {
-			series[idx].Reviews++
-			series[idx].Findings += rev.FindingsCount
-			series[idx].HighCritical += rev.HighCriticalCount
-		}
+	if dash != nil {
+		for _, rev := range dash.Reviews {
+			revTime := rev.RecordedAt.UTC()
+			revDay := time.Date(revTime.Year(), revTime.Month(), revTime.Day(), 0, 0, 0, 0, time.UTC)
+			if revDay.Before(startDate) || revDay.After(today) {
+				continue
+			}
+			key := revDay.Format("2006-01-02")
+			if idx, ok := dateIndex[key]; ok {
+				series[idx].Reviews++
+				series[idx].Findings += rev.FindingsCount
+				series[idx].HighCritical += rev.HighCriticalCount
+			}
 
-		kpis.TotalReviews++
-		if rev.Status == "completed" {
-			kpis.CompletedReviews++
-		}
-		kpis.TotalFindings += rev.FindingsCount
-		kpis.HighCriticalFindings += rev.HighCriticalCount
-		if rev.CitationsVerified != nil {
-			kpis.CitationsVerified += *rev.CitationsVerified
-		}
+			kpis.TotalReviews++
+			if rev.Status == "completed" {
+				kpis.CompletedReviews++
+			}
+			kpis.TotalFindings += rev.FindingsCount
+			kpis.HighCriticalFindings += rev.HighCriticalCount
+			if rev.CitationsVerified != nil {
+				kpis.CitationsVerified += *rev.CitationsVerified
+			}
 
-		repoName := strings.TrimSpace(rev.Repository)
-		if repoName == "" {
-			repoName = "diff-review"
+			repoName := strings.TrimSpace(rev.Repository)
+			if repoName == "" {
+				repoName = "diff-review"
+			}
+			stat, exists := repoStats[repoName]
+			if !exists {
+				stat = &AnalyticsRepositoryStat{Repository: repoName}
+				repoStats[repoName] = stat
+			}
+			stat.Reviews++
+			stat.Findings += rev.FindingsCount
+			stat.HighCritical += rev.HighCriticalCount
 		}
-		stat, exists := repoStats[repoName]
-		if !exists {
-			stat = &AnalyticsRepositoryStat{Repository: repoName}
-			repoStats[repoName] = stat
-		}
-		stat.Reviews++
-		stat.Findings += rev.FindingsCount
-		stat.HighCritical += rev.HighCriticalCount
 	}
 
 	if kpis.TotalFindings == 0 {
@@ -1331,7 +1384,9 @@ func (s *userAccountStore) getAnalytics(userID string, windowDays int) (Analytic
 			kpis.ActiveAutomations++
 		}
 	}
-	kpis.TrackedRepos = len(dash.Repositories)
+	if dash != nil {
+		kpis.TrackedRepos = len(dash.Repositories)
+	}
 
 	return AnalyticsResponse{
 		WindowDays:      windowDays,
@@ -2084,11 +2139,11 @@ func validateRepoPattern(raw string, allowDefault bool) (string, error) {
 func matchRepoPattern(pattern, target string) bool {
 	pat := strings.ToLower(strings.TrimSpace(pattern))
 	tgt := strings.ToLower(strings.TrimSpace(target))
-	if pat == "*" {
-		return true
-	}
 	if tgt == "" {
 		return false
+	}
+	if pat == "*" {
+		return true
 	}
 	pOwner, pRepo, hasPatSlash := strings.Cut(pat, "/")
 	tOwner, tRepo, hasTgtSlash := strings.Cut(tgt, "/")
@@ -2239,10 +2294,11 @@ func maskSlackWebhookURL(raw string) string {
 		lastSeg = segments[len(segments)-1]
 	}
 	suffix := "••••"
-	if len(lastSeg) >= 4 {
-		suffix = lastSeg[len(lastSeg)-4:]
-	} else if len(lastSeg) > 0 {
-		suffix = lastSeg
+	runes := []rune(lastSeg)
+	if len(runes) >= 4 {
+		suffix = string(runes[len(runes)-4:])
+	} else if len(runes) > 0 {
+		suffix = string(runes)
 	}
 	return "https://hooks.slack.com/services/••••/" + suffix
 }
