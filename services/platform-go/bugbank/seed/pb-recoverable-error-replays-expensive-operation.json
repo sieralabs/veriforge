@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-recoverable-error-replays-expensive-operation",
+  "bank": "production",
+  "language": "Go",
+  "class": "recoverable-error-replays-expensive-operation",
+  "trigger": "recoverable error returned where retry re-executes the whole unit of work",
+  "guard_missing": "no parking or backoff that avoids full replay per retry",
+  "example": "held continuation replays entire workflow every 50ms-2s while only outbox progress can unblock",
+  "trap": "retry cost is trivial or the retry itself makes progress",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/dapr",
+    "pr_number": 11331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/dapr/pull/11331#discussion_r4949359001 at pkg/actors/targets/workflow/orchestrator/run.go:377.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

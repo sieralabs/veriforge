@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-widened-event-union-breaks-existing-callers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "widened-event-union-breaks-existing-callers",
+  "trigger": "A shared event handler type is widened with an element type lacking",
+  "guard_missing": "Keep the narrower default type or parameterize the component props for the",
+  "example": "Adding HTMLSelectElement to TextField's onChange union breaks callers reading event.target.selectionStart",
+  "trap": "Brand-new APIs with no existing callers expecting the narrower element properties",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mui/material-ui",
+    "pr_number": 49937,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ZeeshanTamboli (MIT); verbatim comment not stored. Source: https://github.com/mui/material-ui/pull/49937#discussion_r4941661943 at packages/mui-material/src/TextField/TextField.d.ts:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-parameter-binding-loses-identifier-quoting-semantics",
+  "bank": "production",
+  "language": "Go",
+  "class": "parameter-binding-loses-identifier-quoting-semantics",
+  "trigger": "SQL literal converted to parameterized function argument",
+  "guard_missing": "no re-quoting of identifier-list values when binding",
+  "example": "SET search_path='TenantA' becomes set_config lowercasing TenantA to tenanta",
+  "trap": "when values are plain data rather than identifiers needing quoting",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ent/ent",
+    "pr_number": 4535,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ent/ent/pull/4535#discussion_r4440461898 at dialect/sql/driver.go:232.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

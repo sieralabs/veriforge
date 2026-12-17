@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-killed-worker-leaks-cross-process-lock",
+  "bank": "production",
+  "language": "Python",
+  "class": "killed-worker-leaks-cross-process-lock",
+  "trigger": "A worker process is forcibly killed while holding a cross-process queue write",
+  "guard_missing": "Use per-worker channels or release the queue lock when a worker exits",
+  "example": "Worker calls SimpleQueue.put(), gets killed mid-write, leaving the shared write lock permanently held",
+  "trap": "When workers use separate channels or a supervisor releases the lock on worker",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gradio-app/gradio",
+    "pr_number": 13969,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abidlabs (Apache-2.0); verbatim comment not stored. Source: https://github.com/gradio-app/gradio/pull/13969#discussion_r4530422432 at gradio/queueing.py:923.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

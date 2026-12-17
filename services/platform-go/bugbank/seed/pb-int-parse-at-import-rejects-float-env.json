@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-int-parse-at-import-rejects-float-env",
+  "bank": "production",
+  "language": "Python",
+  "class": "int-parse-at-import-rejects-float-env",
+  "trigger": "Timeout environment variable is parsed with int() at module import time",
+  "guard_missing": "Use float() when parsing duration or timeout environment variables",
+  "example": "Setting START_TIMEOUT=7.5 raises ValueError during module import and crashes the application.",
+  "trap": "The setting strictly requires an integer count rather than a duration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gradio-app/gradio",
+    "pr_number": 13969,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abidlabs (Apache-2.0); verbatim comment not stored. Source: https://github.com/gradio-app/gradio/pull/13969#discussion_r4530422416 at gradio/http_server.py:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-optional-chain-passes-undefined-to-nonoptional",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chain-passes-undefined-to-nonoptional",
+  "trigger": "Optional chaining (obj?.prop) passes undefined to a component or function expecting",
+  "guard_missing": "Guard against undefined before rendering or narrow the type instead of",
+  "example": "<DataComponent promise={promise?.data} /> passes undefined to React.use(promise), throwing at runtime.",
+  "trap": "When the callee explicitly accepts undefined and handles it safely.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "remix-run/react-router",
+    "pr_number": 15064,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/remix-run/react-router/pull/15064#discussion_r3454647321 at playground/framework/app/routes/layout-suspense.tsx:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1054,9 +1054,9 @@ export const VERIFIED_PROOF_METRICS: readonly ProofMetric[] = [
     sublabel: 'Ungrounded lines dropped before display',
   },
   {
-    value: '108',
+    value: '362',
     label: 'Production Bug-Bank Patterns',
-    sublabel: '114 indexed · max 5 hints/review',
+    sublabel: '368 indexed · max 5 hints/review',
   },
   {
     value: '4 Languages',
@@ -1167,17 +1167,17 @@ export const PRODUCT_PILLARS: readonly ProductPillar[] = [
     num: '05',
     kicker: 'SELF-LEARNING BUG BANK',
     title: 'Adjudicate missed findings to harden every future review',
-    metric: '108 seed · 114 indexed · ≤5 hints',
+    metric: '362 seed · 368 indexed · ≤5 hints',
     bullets: [
       'Log real findings that a review missed and track adjudication status at /missed-findings.',
-      '108 embedded seed patterns (2 adjudicated Markdown + 106 promoted public PR patterns).',
+      '362 embedded seed patterns (2 adjudicated Markdown + 360 promoted public PR patterns).',
       'Measurement dataset (64 entries) stays strictly isolated and is never injected into prompts.',
     ],
     ctaLabel: 'Try live →',
     href: '/missed-findings',
     visualTitle: 'bug-bank · adjudication pipeline',
     visualRows: [
-      { tag: 'SEED', tone: 'info', text: '108 embedded patterns + 6 PR #92 adjudications' },
+      { tag: 'SEED', tone: 'info', text: '362 embedded patterns + 6 PR #92 adjudications' },
       { tag: 'HINTS', tone: 'ok', text: 'Up to 5 relevant pattern hints injected per review' },
       { tag: 'ISOLATED', tone: 'warn', text: '64-entry eval dataset strictly excluded from prompts' },
     ],
@@ -1228,13 +1228,13 @@ export const ARCHITECTURE_TABS: readonly ArchitectureTab[] = [
     id: 'bug-bank',
     kicker: 'SHARED MEMORY',
     title: 'Self-Learning Bug Bank',
-    shortDesc: '108 seed patterns · isolated eval split',
+    shortDesc: '362 seed patterns · isolated eval split',
     contractTitle: 'Production Bug Bank & Adjudication Contract',
     summary:
       'Confirmed production bug classes are indexed as compact retrieval hints so recurring defect families get caught earlier without leaking private code.',
     specs: [
-      { key: 'Embedded seed', value: '108 entries (2 Markdown + 106 public PR)' },
-      { key: 'Production index', value: '114 indexed entries (+6 PR #92 misses)' },
+      { key: 'Embedded seed', value: '362 entries (2 Markdown + 360 public PR)' },
+      { key: 'Production index', value: '368 indexed entries (+6 PR #92 misses)' },
       { key: 'Embedder', value: '384-dim non-neural hashed n-gram vector' },
       { key: 'Injection cap', value: 'Max 5 hints per review; 64-entry eval set excluded' },
     ],
@@ -1445,7 +1445,7 @@ function buildHero(mountSignal: AbortSignal, onNavigate?: (path: string) => void
     el('h1', 'Merge pull requests with verified evidence, not AI guesswork.'),
     el(
       'p',
-      'Deterministic line-checked PR reviews, a 108-pattern self-learning bug bank, browser-local OSV.dev security audits, and an isolated E2B coding sandbox — free open access with zero signup or API key.',
+      'Deterministic line-checked PR reviews, a 362-pattern self-learning bug bank, browser-local OSV.dev security audits, and an isolated E2B coding sandbox — free open access with zero signup or API key.',
       'vf-landing-lead',
     ),
   )
@@ -1638,7 +1638,7 @@ function buildProblemBand(): HTMLElement {
   vfList.append(
     el('li', 'Deterministic citation verification checks every quote verbatim against submitted lines and drops hallucinations before display.'),
     el('li', 'Explicit coverage metadata reports chunks reviewed, files reviewed, dropped citations, and any truncation plainly.'),
-    el('li', '108-pattern Self-Learning Bug Bank turns adjudicated production misses into targeted review hints.'),
+    el('li', '362-pattern Self-Learning Bug Bank turns adjudicated production misses into targeted review hints.'),
   )
   vfCard.append(vfList)
 
@@ -2261,7 +2261,7 @@ function buildLandingFaq(mountSignal: AbortSignal, onNavigate?: (path: string) =
     },
     {
       q: 'What are the real limits and roadmap items today?',
-      a: 'Reviews cap at 50 files / 2,000,000 chars / 20 chunks; E2B runs Python 3.11 or Node 20 stdlib for up to 10s with no internet; the embedded Bug Bank has 108 seed entries (114 indexed total) using a 384-dim non-neural hashed n-gram embedder; PR Triage & Linear/Slack automations are roadmap previews badged Mockup.',
+      a: 'Reviews cap at 50 files / 2,000,000 chars / 20 chunks; E2B runs Python 3.11 or Node 20 stdlib for up to 10s with no internet; the embedded Bug Bank has 362 seed entries (368 indexed total) using a 384-dim non-neural hashed n-gram embedder; PR Triage & Linear/Slack automations are roadmap previews badged Mockup.',
     },
   ]
 

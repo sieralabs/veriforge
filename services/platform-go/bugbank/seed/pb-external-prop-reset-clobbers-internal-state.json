@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-external-prop-reset-clobbers-internal-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "external-prop-reset-clobbers-internal-state",
+  "trigger": "External prop becomes falsy/removed and triggers a full state reset",
+  "guard_missing": "Track or preserve internal/client-side state separately from external prop",
+  "example": "if (props.errors) setErrors(props.errors); else if (hadErrors) setErrors({});",
+  "trap": "External prop is the sole source of truth with no local state",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react-hook-form/react-hook-form",
+    "pr_number": 13884,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bluebill1049 (MIT); verbatim comment not stored. Source: https://github.com/react-hook-form/react-hook-form/pull/13884#discussion_r4300090359 at src/useForm.ts:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-naive-replacer-double-escapes-preescaped-text",
+  "bank": "production",
+  "language": "Go",
+  "class": "naive-replacer-double-escapes-preescaped-text",
+  "trigger": "String replacer escapes characters without matching already-escaped sequences first",
+  "guard_missing": "Match and preserve existing escape sequences before escaping bare characters",
+  "example": "Replacing '<' with '\\<' turns already-escaped '\\<name\\>' into '\\\\<name\\\\>', breaking escaping",
+  "trap": "Input is guaranteed to be raw unescaped text",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spf13/cobra",
+    "pr_number": 2600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by atishay-kasliwal (Apache-2.0); verbatim comment not stored. Source: https://github.com/spf13/cobra/pull/2600#discussion_r4941477507 at doc/man_docs.go:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-shadow-column-inherits-wrong-nullability",
+  "bank": "production",
+  "language": "Go",
+  "class": "shadow-column-inherits-wrong-nullability",
+  "trigger": "derived bookkeeping column copies nullability from the logical field",
+  "guard_missing": "no override making the auxiliary column nullable for preexisting rows",
+  "example": "required field's new key column generated NOT NULL, breaking migration fallback for old rows",
+  "trap": "the column is added only for new tables with no existing rows",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ent/ent",
+    "pr_number": 4500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ent/ent/pull/4500#discussion_r3266848165 at entc/gen/type.go:808.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

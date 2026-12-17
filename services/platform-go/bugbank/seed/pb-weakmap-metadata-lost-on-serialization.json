@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-weakmap-metadata-lost-on-serialization",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "weakmap-metadata-lost-on-serialization",
+  "trigger": "Cache metadata is stored in a process-local WeakMap keyed by serialized objects",
+  "guard_missing": "Persist metadata on the serialized object instead of an in-memory WeakMap",
+  "example": "Storing original sourcemap in a WeakMap loses the link after JSON.parse(JSON.stringify(cache)), causing",
+  "trap": "Cache is strictly in-memory and never serialized or restored across processes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rollup/rollup",
+    "pr_number": 6721,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lukastaegert (NOASSERTION); verbatim comment not stored. Source: https://github.com/rollup/rollup/pull/6721#discussion_r4841647961 at src/utils/decodedSourcemap.ts:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-buffer-pool-ignores-requested-size",
+  "bank": "production",
+  "language": "Go",
+  "class": "buffer-pool-ignores-requested-size",
+  "trigger": "getBuf(size) ignores size and returns a buffer from a pool fixed to opt.ChunkSize.",
+  "guard_missing": "Allocate or select a pool matching the requested size when it exceeds the",
+  "example": "getBuf(2MiB) returns a 1MiB buffer from f.pool.Get(), causing downstream read-size checks to fail.",
+  "trap": "When all callers are guaranteed to request at most the pool fixed buffer size.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rclone/rclone",
+    "pr_number": 6938,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rclone/rclone/pull/6938#discussion_r4353654524 at backend/seafile/seafile.go:1451.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

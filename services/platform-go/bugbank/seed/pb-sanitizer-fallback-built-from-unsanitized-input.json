@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-sanitizer-fallback-built-from-unsanitized-input",
+  "bank": "production",
+  "language": "Python",
+  "class": "sanitizer-fallback-built-from-unsanitized-input",
+  "trigger": "redaction fallback derives safe form by splitting the untrusted original string",
+  "guard_missing": "no validation that extracted prefix is a syntactically valid scheme",
+  "example": "masking 'user:secret://host' by splitting on '://' yields 'user:secret://**', still leaking secret",
+  "trap": "input is guaranteed well-formed before reaching the sanitizer",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "celery/celery",
+    "pr_number": 11246,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/celery/celery/pull/11246#discussion_r4898546534 at celery/worker/consumer/connection.py:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

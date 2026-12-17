@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-watch-cache-not-invalidated-on-removal",
+  "bank": "production",
+  "language": "Rust",
+  "class": "watch-cache-not-invalidated-on-removal",
+  "trigger": "A watched parent directory is deleted and recreated without invalidating its Active",
+  "guard_missing": "Invalidate cached watch registrations when the watched path itself is removed",
+  "example": "if cache.get(dir) == Some(&Active) { return; } // skips re-watch after dir delete+recreate",
+  "trap": "When the OS watcher automatically preserves descriptors across delete and recreate",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "web-infra-dev/rspack",
+    "pr_number": 17408,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rstack-bot (MIT); verbatim comment not stored. Source: https://github.com/web-infra-dev/rspack/pull/17408#discussion_r4931946488 at crates/rspack_watcher/src/disk_watcher.rs:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

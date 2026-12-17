@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-tree-traversal-skips-intermediate-nodes",
+  "bank": "production",
+  "language": "Go",
+  "class": "tree-traversal-skips-intermediate-nodes",
+  "trigger": "Recursive parent lookup chains multiple .parent dereferences instead of stepping one level",
+  "guard_missing": "Single-step parent traversal (node.parent.lookup())",
+  "example": "Calling node.parent.parent.find() skips intermediate ancestors and panics on nil if depth < 3",
+  "trap": "The data structure intentionally skips fixed-stride levels by design",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spf13/cobra",
+    "pr_number": 2313,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/spf13/cobra/pull/2313#discussion_r2420358268 at command.go:659.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

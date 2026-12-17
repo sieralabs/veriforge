@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-unsupported-input-silently-dropped-instead-of-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsupported-input-silently-dropped-instead-of-error",
+  "trigger": "generator filters out entities using unsupported features",
+  "guard_missing": "no error naming the offending entity",
+  "example": "schema with unsupported field vanishes from generated output without warning",
+  "trap": "when documented behavior explicitly ignores unsupported entities",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ent/ent",
+    "pr_number": 4500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ent/ent/pull/4500#discussion_r3269589440 at entc/gen/graph.go:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

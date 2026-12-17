@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-dom-check-effect-misses-descendant-updates",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dom-check-effect-misses-descendant-updates",
+  "trigger": "Parent component queries DOM for a child-rendered element inside a",
+  "guard_missing": "Observe DOM mutations or child registration instead of relying solely on",
+  "example": "useLayoutEffect(() => setHasDesc(!!getElementById(id))) misses elements mounted later by a child portal.",
+  "trap": "When the target element is always rendered synchronously by the parent",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "primer/react",
+    "pr_number": 9070,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/primer/react/pull/9070#discussion_r4930942075 at packages/react/src/Dialog/Dialog.tsx:438.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-float-modulo-fallback-rejects-valid-decimal",
+  "bank": "production",
+  "language": "Python",
+  "class": "float-modulo-fallback-rejects-valid-decimal",
+  "trigger": "Repeated float multiple_of constraint falls back to binary float modulo operator",
+  "guard_missing": "Preserve decimal-aware or native float multiple_of check for repeated constraints",
+  "example": "Validating 0.6 with 0.6 % 0.2 == 0 fails due to IEEE 754 precision loss (0.19999999999999996)",
+  "trap": "Not a bug when operands are exact binary powers of two",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pydantic/pydantic",
+    "pr_number": 13875,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Muguett-DBY (MIT); verbatim comment not stored. Source: https://github.com/pydantic/pydantic/pull/13875#discussion_r4566081469 at pydantic/experimental/pipeline.py:593.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

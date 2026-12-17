@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-normalize-before-resolve-splits-posix-backslash",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "normalize-before-resolve-splits-posix-backslash",
+  "trigger": "Path normalization converts backslashes to slashes before resolve(), turning POSIX",
+  "guard_missing": "Call resolve(cwd, glob) on the unmodified cwd before normalizing separators.",
+  "example": "Normalizing /tmp/project\\copy before resolve(cwd, \"../*.js\") resolves to /tmp/project/*.js instead of",
+  "trap": "When running on Windows where backslash is already a directory",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rollup/rollup",
+    "pr_number": 6733,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/rollup/rollup/pull/6733#discussion_r4877635250 at src/utils/pluginFilter.ts:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

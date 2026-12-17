@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-response-header-set-after-commit",
+  "bank": "production",
+  "language": "Go",
+  "class": "response-header-set-after-commit",
+  "trigger": "Setting an HTTP response header after the response has already been flushed/committed",
+  "guard_missing": "Checking whether the response is already committed before setting headers",
+  "example": "Timeout handler sets Connection: close after an early flush, which has no effect",
+  "trap": "When headers are always set before any body bytes or flush occur",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caddyserver/caddy",
+    "pr_number": 8402,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by steadytao (Apache-2.0); verbatim comment not stored. Source: https://github.com/caddyserver/caddy/pull/8402#discussion_r4610904424 at modules/caddyhttp/idletimeout.go:678. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/labstack/echo/pull/2983#discussion_r3417912821 at middleware/cors.go:274.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

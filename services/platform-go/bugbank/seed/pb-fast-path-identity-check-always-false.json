@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-fast-path-identity-check-always-false",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fast-path-identity-check-always-false",
+  "trigger": "Fast-path identity check compares against wrong default function reference",
+  "guard_missing": "Compare against the actual default selected when no custom implementation is given",
+  "example": "loadResolver(undefined) returns defaultResolver, so check against defaultAsyncResolver is always false.",
+  "trap": "Both default references point to the exact same function object",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jestjs/jest",
+    "pr_number": 16373,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by soltonigiri (MIT); verbatim comment not stored. Source: https://github.com/jestjs/jest/pull/16373#discussion_r3812148851 at packages/jest-resolve/src/resolver.ts:209.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

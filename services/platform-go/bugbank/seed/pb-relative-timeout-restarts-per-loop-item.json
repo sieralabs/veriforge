@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-relative-timeout-restarts-per-loop-item",
+  "bank": "production",
+  "language": "Go",
+  "class": "relative-timeout-restarts-per-loop-item",
+  "trigger": "Computing a fresh relative timeout inside a loop over multiple items",
+  "guard_missing": "Computing one absolute deadline before the loop and passing it through",
+  "example": "Each tracker computes time.Now().Add(timeout) per iteration, multiplying total wait by N",
+  "trap": "When each item is intentionally granted an independent full timeout budget",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caddyserver/caddy",
+    "pr_number": 8309,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by steadytao (Apache-2.0); verbatim comment not stored. Source: https://github.com/caddyserver/caddy/pull/8309#discussion_r4477861971 at modules/caddyhttp/reverseproxy/streaming.go:841.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

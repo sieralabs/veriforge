@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-state-recorded-before-prerun-hook-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "state-recorded-before-prerun-hook-check",
+  "trigger": "Recording STARTED state before checking if pre-run hooks rejected or ignored execution",
+  "guard_missing": "Gating the STARTED state transition on prerun_exc is None",
+  "example": "Task writes STARTED even when prerun handler raises Ignore, leaving state stuck forever",
+  "trap": "When pre-run hooks cannot reject, ignore, or abort execution",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "celery/celery",
+    "pr_number": 11257,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (NOASSERTION); verbatim comment not stored. Source: https://github.com/celery/celery/pull/11257#discussion_r4928080203 at celery/app/trace.py:576.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

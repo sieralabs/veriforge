@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-failed-sidecar-write-leaves-stale-metadata",
+  "bank": "production",
+  "language": "Go",
+  "class": "failed-sidecar-write-leaves-stale-metadata",
+  "trigger": "Atomic write of sidecar metadata fails and is logged without removing old sidecar",
+  "guard_missing": "Remove existing sidecar on write failure or abort primary update",
+  "example": "if err := writeAtomic(sidecar, data); err != nil { warn(err) } leaves previous sidecar paired with new token",
+  "trap": "Sidecar write failure aborts the operation or old sidecar is removed first",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/consul",
+    "pr_number": 23739,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/hashicorp/consul/pull/23739#discussion_r4247588376 at command/login/login.go:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

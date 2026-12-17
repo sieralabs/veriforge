@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-user-parser-crashes-request",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-user-parser-crashes-request",
+  "trigger": "User-supplied parser is invoked on untrusted header without try/catch or return check",
+  "guard_missing": "Wrap parser call in try/catch and validate non-object returns",
+  "example": "A custom content-type parser throws or returns undefined on a malformed header, causing an uncaughtException.",
+  "trap": "The parser is internal and guaranteed not to throw or return invalid types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fastify/fastify",
+    "pr_number": 6927,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gurgunday (MIT); verbatim comment not stored. Source: https://github.com/fastify/fastify/pull/6927#discussion_r4507531366 at lib/handle-request.js:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

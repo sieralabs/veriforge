@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-submillisecond-duration-truncates-to-zero-timeout",
+  "bank": "production",
+  "language": "Rust",
+  "class": "submillisecond-duration-truncates-to-zero-timeout",
+  "trigger": "A positive sub-millisecond duration is converted to integer milliseconds by truncation",
+  "guard_missing": "Round positive sub-millisecond durations up to at least 1 millisecond",
+  "example": "Calling duration.as_millis() before poll(2) turns a 500us wait into a 0ms busy-poll",
+  "trap": "When a zero timeout is intentionally requested for a non-blocking poll",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tokio-rs/tokio",
+    "pr_number": 8479,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by membphis (MIT); verbatim comment not stored. Source: https://github.com/tokio-rs/tokio/pull/8479#discussion_r4797960601 at tokio/src/runtime/time/mod.rs:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

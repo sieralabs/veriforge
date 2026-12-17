@@ -951,7 +951,7 @@ describe('commercial landing showcase, proof metrics, pillars, and architecture 
     expect(VERIFIED_PROOF_METRICS.map((m) => m.value)).toEqual([
       '$0',
       '100%',
-      '108',
+      '362',
       '4 Languages',
       'OSS',
     ])
@@ -1041,7 +1041,7 @@ describe('commercial landing showcase, proof metrics, pillars, and architecture 
       archTabs[1]!.click()
       expect(archTabs[1]!.getAttribute('aria-selected')).toBe('true')
       expect(archPanel!.dataset.activeArch).toBe('bug-bank')
-      expect(archPanel!.textContent).toContain('108 entries')
+      expect(archPanel!.textContent).toContain('362 entries')
 
       archTabs[4]!.click()
       expect(archPanel!.dataset.activeArch).toBe('cli-sdk-mcp')

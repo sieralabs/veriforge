@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-validation-closes-shared-cloned-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "validation-closes-shared-cloned-resource",
+  "trigger": "A dry-run check function closes a resource shared by a shallow-cloned",
+  "guard_missing": "Leave resource ownership to the caller or avoid closing shared handles during",
+  "example": "CheckReloadOptions(opts.Clone()) closes the shared store, breaking the subsequent ReloadOptions(opts) call",
+  "trap": "Deep clones that own independent handles or one-shot CLI paths where opts",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nats-io/nats-server",
+    "pr_number": 9024,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by derekcollison (Apache-2.0); verbatim comment not stored. Source: https://github.com/nats-io/nats-server/pull/9024#discussion_r4886453845 at server/reload.go:2049.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

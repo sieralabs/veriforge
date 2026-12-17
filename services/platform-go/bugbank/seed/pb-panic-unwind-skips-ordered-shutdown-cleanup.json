@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-panic-unwind-skips-ordered-shutdown-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "panic-unwind-skips-ordered-shutdown-cleanup",
+  "trigger": "shutdown step panics or Goexits before later cleanup steps run",
+  "guard_missing": "cleanup not deferred before invoking fallible shutdown step",
+  "example": "reader shutdown panics, so worker pool stop never runs despite caller recovering",
+  "trap": "when cleanup ordering intentionally skips remaining steps on failure",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-go",
+    "pr_number": 8581,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-go/pull/8581#discussion_r4939105502 at sdk/metric/provider.go:271.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

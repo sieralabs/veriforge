@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-cyclic-import-tdz-let-binding",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cyclic-import-tdz-let-binding",
+  "trigger": "Hoisted function references module-level let binding before module body executes",
+  "guard_missing": "Hoist function declaration or initialize fallback before cyclic callers run",
+  "example": "let fn = () => {}; // called by hoisted export during cyclic import",
+  "trap": "Binding is only called after module initialization completes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "remix-run/react-router",
+    "pr_number": 15635,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by brophdawg11 (MIT); verbatim comment not stored. Source: https://github.com/remix-run/react-router/pull/15635#discussion_r4669645616 at packages/react-router-dev/vite/plugin.ts:2882.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

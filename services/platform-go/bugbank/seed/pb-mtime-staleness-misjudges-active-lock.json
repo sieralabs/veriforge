@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-mtime-staleness-misjudges-active-lock",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mtime-staleness-misjudges-active-lock",
+  "trigger": "staleness check uses mtime that active holder never updates",
+  "guard_missing": "no heartbeat refreshing lock timestamp while held",
+  "example": "valid typegen over five seconds treated stale, second process enters concurrently",
+  "trap": "when holders continuously write inside the lock directory",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "remix-run/react-router",
+    "pr_number": 15295,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/remix-run/react-router/pull/15295#discussion_r3548818457 at packages/react-router-dev/typegen/lock.ts:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-incompatible-option-combination-not-rejected",
+  "bank": "production",
+  "language": "Go",
+  "class": "incompatible-option-combination-not-rejected",
+  "trigger": "two mutually exclusive feature flags can both be enabled",
+  "guard_missing": "no validation error when conflicting flags combine",
+  "example": "lazy blob plus dual-write silently drops the database column writes",
+  "trap": "when the options genuinely compose or one overrides documented",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ent/ent",
+    "pr_number": 4500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ent/ent/pull/4500#discussion_r3281877211 at schema/field/field.go:1578.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

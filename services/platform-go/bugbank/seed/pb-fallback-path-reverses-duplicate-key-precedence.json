@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-fallback-path-reverses-duplicate-key-precedence",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-path-reverses-duplicate-key-precedence",
+  "trigger": "A resource-constrained fallback bypasses merging and ingests overlapping files sequentially.",
+  "guard_missing": "Enforce identical duplicate-key precedence in the fallback or reject overlapping",
+  "example": "Normal merge keeps the first value for duplicate keys, while sequential",
+  "trap": "Overlapping keys are guaranteed to have identical values or deduplication runs",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pingcap/tidb",
+    "pr_number": 74829,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ingress-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/pingcap/tidb/pull/74829#discussion_r4957084450 at pkg/ingestor/ingestctrl/engine.go:1148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-discarding-replaced-stream-breaks-wrappers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "discarding-replaced-stream-breaks-wrappers",
+  "trigger": "Hook replaces payload stream with a wrapper stream reading from the original",
+  "guard_missing": "Only discard the original stream if readableFlowing is null",
+  "example": "A compression hook wraps the payload stream; destroying the original stream because reference changed breaks",
+  "trap": "The hook completely replaced the stream without piping or reading from the original.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fastify/fastify",
+    "pr_number": 7377,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gurgunday (MIT); verbatim comment not stored. Source: https://github.com/fastify/fastify/pull/7377#discussion_r4921799127 at lib/reply.js:679.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
