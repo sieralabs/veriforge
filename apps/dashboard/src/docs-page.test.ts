@@ -431,6 +431,9 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
     expect(resolveDocsSectionSlug('toString')).toBeUndefined()
     expect(resolveDocsSectionSlug('constructor')).toBeUndefined()
     expect(resolveDocsSectionSlug('__proto__')).toBeUndefined()
+    expect(getDocsContextualToc('toString')).toEqual(DOCS_SECTION_ANCHORS.overview)
+    expect(getDocsContextualToc('constructor')).toEqual(DOCS_SECTION_ANCHORS.overview)
+    expect(getDocsContextualToc('__proto__')).toEqual(DOCS_SECTION_ANCHORS.overview)
   })
 
   it('filters sidebar sections by label, number, and keywords', () => {

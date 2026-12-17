@@ -272,7 +272,10 @@ export const DOCS_SECTION_ANCHORS: Readonly<Record<string, readonly DocsSubAncho
 } as const
 
 export function getDocsContextualToc(sectionId: string): readonly DocsSubAnchor[] {
-  return DOCS_SECTION_ANCHORS[sectionId] ?? DOCS_SECTION_ANCHORS.overview ?? []
+  if (Object.prototype.hasOwnProperty.call(DOCS_SECTION_ANCHORS, sectionId)) {
+    return DOCS_SECTION_ANCHORS[sectionId] ?? []
+  }
+  return DOCS_SECTION_ANCHORS.overview ?? []
 }
 
 export const DOCS_PRODUCT_TABS: readonly DocsProductTab[] = [
