@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-iterator-state-update",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-return-skips-iterator-state-update",
+  "category": "data-integrity",
+  "trigger": "An iterator yields via an early `return` before updating its `prev_*` tracking field.",
+  "guard_missing": "Update the previous-item state before returning from the iteration step.",
+  "root_cause": "Returning early from an iterator step skips updating prev_text_char, leaving stale state for the next call.",
+  "example": "Returning `Some(match)` before `self.prev_char = Some(ch)` leaves `prev_char` stale on the next `next()` call.",
+  "fix_example": "Update self.prev_text_char = Some(text_char) before the early return Some(...).",
+  "trap": "Not a bug if the iterator terminates after returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-bio/rust-bio",
+    "pr_number": 692,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rust-bio/rust-bio/pull/692#discussion_r4025352051 at src/pattern_matching/ukkonen.rs:341.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

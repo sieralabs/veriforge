@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-biguint-to-bytes-drops-leading-zeros",
+  "bank": "production",
+  "language": "Rust",
+  "class": "biguint-to-bytes-drops-leading-zeros",
+  "category": "api-contract",
+  "trigger": "Big integer has leading zero bytes so to_bytes_be returns fewer than expected bytes",
+  "guard_missing": "Left-pad big-endian bytes with zeros to the fixed target width before copying",
+  "root_cause": "to_bytes_be() omits leading zero bytes, causing fixed-width slice copies to panic on short digests.",
+  "example": "Copying to_bytes_be output into a fixed-width buffer without zero-padding panics on short digests",
+  "fix_example": "Left-pad the big-endian bytes with zeros to the fixed 32-byte target width before copying.",
+  "trap": "Not a bug if callers handle variable-length slices or explicitly left-pad to width.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "succinctlabs/sp1",
+    "pr_number": 3086,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 0xernesto (Apache-2.0); verbatim comment not stored. Source: https://github.com/succinctlabs/sp1/pull/3086#discussion_r4845698669 at crates/hypercube/src/verifier/hashable_key.rs:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

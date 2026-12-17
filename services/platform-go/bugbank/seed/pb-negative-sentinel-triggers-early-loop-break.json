@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-sentinel-triggers-early-loop-break",
+  "bank": "production",
+  "language": "Go",
+  "class": "negative-sentinel-triggers-early-loop-break",
+  "category": "ui-state",
+  "trigger": "Loop index compared against a potentially negative sentinel index with greater-than",
+  "guard_missing": "Check that the sentinel index is non-negative before comparing loop index",
+  "root_cause": "Comparing loop index i > FailedStepIndex without checking FailedStepIndex >= 0 breaks at i = 0 for -1.",
+  "example": "Breaking when i > failedIdx exits on i=0 if failedIdx is -1 for unset",
+  "fix_example": "if m.failure.FailedStepIndex >= 0 && i > m.failure.FailedStepIndex { break }",
+  "trap": "When the index is guaranteed non-negative or unsigned",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bootdotdev/bootdev",
+    "pr_number": 198,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bootdotdev/bootdev/pull/198#discussion_r3567502086 at render/view.go:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

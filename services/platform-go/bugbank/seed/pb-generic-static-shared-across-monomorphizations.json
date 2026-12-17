@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generic-static-shared-across-monomorphizations",
+  "bank": "production",
+  "language": "Rust",
+  "class": "generic-static-shared-across-monomorphizations",
+  "category": "concurrency",
+  "trigger": "A static item inside a generic function or impl is shared across all type instantiations",
+  "guard_missing": "Store per-instance state in the struct or key a map by type or instance",
+  "root_cause": "Rust `static` inside a generic `impl` is shared across all monomorphizations, so concurrent futures overwrite",
+  "example": "static WAKER: IrqWaker = IrqWaker::new() inside impl<S> Wakeable for Rx<S> overwrites other instances' wakers",
+  "fix_example": "Store per-instance waker in the struct or index a static array by instance or peripheral",
+  "trap": "The generic type is a singleton or only one instance is ever polled at once",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rp-rs/rp-hal",
+    "pr_number": 913,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jannic (Apache-2.0); verbatim comment not stored. Source: https://github.com/rp-rs/rp-hal/pull/913#discussion_r2042457768 at rp2040-hal/src/pio/non_blocking.rs:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

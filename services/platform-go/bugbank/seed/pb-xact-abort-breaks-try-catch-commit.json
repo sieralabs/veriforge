@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-xact-abort-breaks-try-catch-commit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "xact-abort-breaks-try-catch-commit",
+  "category": "data-integrity",
+  "trigger": "Batch opens a transaction and catches an error with TRY/CATCH before committing",
+  "guard_missing": "Cleanup only on unhandled batch failure instead of forcing XACT_ABORT ON",
+  "root_cause": "Prepending SET XACT_ABORT ON dooms transactions on any error, breaking batches that catch errors with TRY/CATCH before committing.",
+  "example": "Prepending SET XACT_ABORT ON to user SQL makes caught errors doom the transaction",
+  "fix_example": "Clean up open transactions only when the batch request itself fails instead of forcing XACT_ABORT ON.",
+  "trap": "When batches have no error handling or XACT_ABORT is explicitly requested",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytebase/dbhub",
+    "pr_number": 580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bytebase/dbhub/pull/580#discussion_r4889193371 at src/connectors/sqlserver/index.ts:790.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

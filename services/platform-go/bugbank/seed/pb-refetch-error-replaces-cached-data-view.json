@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refetch-error-replaces-cached-data-view",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "refetch-error-replaces-cached-data-view",
+  "category": "ui-state",
+  "trigger": "A background refetch fails while valid cached data is already available.",
+  "guard_missing": "Render cached data when present unless the error is fatal.",
+  "root_cause": "Checking isError before data on background refetch replaces a working cached view with an error screen.",
+  "example": "Checking isError before data swaps a working cached page for an error screen.",
+  "fix_example": "Render cached data when present unless the error is fatal (e.g. 403/404), reserving error screens for empty loads.",
+  "trap": "Cached data is rendered on non-fatal refetch errors, reserving error screens for empty loads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "perses/perses",
+    "pr_number": 4771,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Nexucis (Apache-2.0); verbatim comment not stored. Source: https://github.com/perses/perses/pull/4771#discussion_r4875434430 at ui/app/src/views/projects/folders/FolderView.tsx:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

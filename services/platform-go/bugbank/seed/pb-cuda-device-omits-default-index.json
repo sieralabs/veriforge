@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cuda-device-omits-default-index",
+  "bank": "production",
+  "language": "Python",
+  "class": "cuda-device-omits-default-index",
+  "category": "api-contract",
+  "trigger": "Parsing \"cuda\" into torch.device leaves index as None, crashing downstream set_device calls",
+  "guard_missing": "Default dev.index to torch.cuda.current_device() when dev.type is cuda and index is None",
+  "root_cause": "torch.device(\"cuda\") has index=None, causing downstream set_device() to crash when an explicit integer index is expected.",
+  "example": "Passing --device \"cuda\" creates torch.device(\"cuda\") with index=None, crashing torch.cuda.set_device().",
+  "fix_example": "if dev.type == \"cuda\" and dev.index is None: dev = torch.device(\"cuda\", current_device())",
+  "trap": "Valid when downstream code accepts an unindexed cuda device.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mindee/doctr",
+    "pr_number": 2150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by felixdittrich92 (Apache-2.0); verbatim comment not stored. Source: https://github.com/mindee/doctr/pull/2150#discussion_r4069250162 at references/classification/utils.py:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

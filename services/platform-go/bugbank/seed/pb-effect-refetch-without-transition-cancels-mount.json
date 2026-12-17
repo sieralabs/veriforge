@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-effect-refetch-without-transition-cancels-mount",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "effect-refetch-without-transition-cancels-mount",
+  "category": "ui-state",
+  "trigger": "Component mounts or tab refocuses while enabled is true and flag is false.",
+  "guard_missing": "Track previous flag state in a ref and refetch only on true-to-false transition.",
+  "root_cause": "Calling refetch() in useEffect whenever enabled && !isGenerating cancels useQuery's initial mount fetch.",
+  "example": "useEffect calls refetch() on mount, cancelling useQuery's initial fetch via cancelRefetch: true.",
+  "fix_example": "Track previous isGenerating in a ref and call refetch() only on true -> false transition",
+  "trap": "Not a bug if refetch is intentionally called on every mount",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gptme/gptme",
+    "pr_number": 6448,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MIT); verbatim comment not stored. Source: https://github.com/gptme/gptme/pull/6448#discussion_r4962834291 at webui/src/hooks/useSubagentRuns.ts:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rate-limit-acquire-before-size-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "rate-limit-acquire-before-size-check",
+  "category": "api-contract",
+  "trigger": "Rate-limiter bucket.acquire(tokens) runs before checking max-token size limit",
+  "guard_missing": "Validate token count against max limit and bucket capacity before acquiring",
+  "root_cause": "bucket.acquire(tokens) runs before max_tokens validation, so requests exceeding bucket capacity wait forever",
+  "example": "tokens = estimate_tokens(state); await bucket.acquire(tokens); if tokens > max_tokens: raise Error()",
+  "fix_example": "Validate tokens <= max_tokens and tokens <= bucket.capacity before calling await bucket.acquire(tokens).",
+  "trap": "When bucket capacity is guaranteed to exceed max_tokens or acquire() rejects oversized",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unionai-oss/pandera",
+    "pr_number": 2526,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by IRONICBo (MIT); verbatim comment not stored. Source: https://github.com/unionai-oss/pandera/pull/2526#discussion_r4163176965 at pandera/system_one/execution.py:112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

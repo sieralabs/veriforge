@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-user-metadata-overrides-authoritative-record-id",
+  "bank": "production",
+  "language": "Python",
+  "class": "user-metadata-overrides-authoritative-record-id",
+  "category": "data-integrity",
+  "trigger": "Reading record ID from user metadata instead of storage record_id",
+  "guard_missing": "Prefer authoritative storage record_id over metadata dictionary keys",
+  "root_cause": "Reading episode_id from user metadata instead of storage record_id lets legacy metadata shadow the authoritative ID.",
+  "example": "User-supplied episode_id in metadata shadows record_id, misrouting updates or deletes.",
+  "fix_example": "Always use the authoritative storage record_id on read paths instead of metadata[\"episode_id\"].",
+  "trap": "Reserved keys are stripped from user metadata on write",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-governance-toolkit",
+    "pr_number": 4616,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by prayagupa (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-governance-toolkit/pull/4616#discussion_r4761384564 at agent-governance-python/agent-os/modules/emk/emk/store.py:225.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

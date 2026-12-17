@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expression-match-by-rendered-string-collides",
+  "bank": "production",
+  "language": "Go",
+  "class": "expression-match-by-rendered-string-collides",
+  "category": "data-integrity",
+  "trigger": "Two distinct qualified expressions render to the same normalized string",
+  "guard_missing": "Compare bound expression or field IDs instead of rendered text",
+  "root_cause": "Matching expressions by rendered string collides when distinct qualified columns format identically, picking the wrong sort key.",
+  "example": "ORDER BY on one table's column matches another table's identically named column",
+  "fix_example": "Compare bound expressions including field IDs, or skip rewrite when text match is ambiguous.",
+  "trap": "Rendered strings are guaranteed unique within the expression scope",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dolthub/go-mysql-server",
+    "pr_number": 4287,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fulghum (Apache-2.0); verbatim comment not stored. Source: https://github.com/dolthub/go-mysql-server/pull/4287#discussion_r4921351619 at sql/analyzer/pull_up_sort.go:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

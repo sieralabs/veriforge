@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-swallowed-delete-error-leaves-stale-chunks",
+  "bank": "production",
+  "language": "Python",
+  "class": "swallowed-delete-error-leaves-stale-chunks",
+  "category": "error-handling",
+  "trigger": "Deleting old index entries before upserting new chunks fails and is silently ignored",
+  "guard_missing": "Aborting or marking the item errored when pre-upsert deletion raises an exception",
+  "root_cause": "Swallowing pre-upsert delete exceptions lets execution continue to upsert, leaving stale chunks mixed with new",
+  "example": "Catching and passing on collection.delete() before upsert leaves old chunks mixed with new ones",
+  "fix_example": "Log the delete failure, record the error, and skip upserting that item instead of silently",
+  "trap": "Upsert is idempotent over identical chunk IDs and no stale chunk IDs can remain.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "54yyyu/zotero-mcp",
+    "pr_number": 130,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/54yyyu/zotero-mcp/pull/130#discussion_r2851617652 at src/zotero_mcp/semantic_search.py:767.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

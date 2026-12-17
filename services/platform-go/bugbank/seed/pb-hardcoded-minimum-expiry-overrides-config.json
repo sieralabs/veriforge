@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-minimum-expiry-overrides-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "hardcoded-minimum-expiry-overrides-config",
+  "category": "api-contract",
+  "trigger": "A configured TTL or expiry is clamped to a hardcoded minimum floor",
+  "guard_missing": "Respect configured sub-floor durations instead of silently raising them",
+  "root_cause": "Clamping token expiry to a hardcoded 1-second floor silently overrides callers configured with sub-second timeouts.",
+  "example": "Clamping token expiry to at least 1s overrides callers configured with millisecond lifetimes",
+  "fix_example": "Remove the 1-second floor and handle sub-second TTLs in millisecond-precision backends.",
+  "trap": "When the minimum floor is an explicit protocol or API requirement",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "appleboy/gin-jwt",
+    "pr_number": 371,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/appleboy/gin-jwt/pull/371#discussion_r3085597344 at auth_jwt.go:737.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

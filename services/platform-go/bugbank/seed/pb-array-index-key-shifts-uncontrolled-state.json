@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-array-index-key-shifts-uncontrolled-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "array-index-key-shifts-uncontrolled-state",
+  "category": "ui-state",
+  "trigger": "React list keyed by array index is re-sorted or prepended with items",
+  "guard_missing": "Use a stable unique item identifier as the React key",
+  "root_cause": "Keying list items with uncontrolled state by array index shifts state onto wrong items when re-sorted.",
+  "example": "Items keyed by index shift when earlier items are inserted, moving open state",
+  "fix_example": "<RunItem key={run.id} ... /> // use stable unique item ID",
+  "trap": "List is static or holds no per-item local/uncontrolled component state",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gptme/gptme",
+    "pr_number": 6448,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MIT); verbatim comment not stored. Source: https://github.com/gptme/gptme/pull/6448#discussion_r4962631903 at webui/src/components/SubagentsPanel.tsx:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

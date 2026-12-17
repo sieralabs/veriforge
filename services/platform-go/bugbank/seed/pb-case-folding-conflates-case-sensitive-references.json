@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-folding-conflates-case-sensitive-references",
+  "bank": "production",
+  "language": "Go",
+  "class": "case-folding-conflates-case-sensitive-references",
+  "category": "data-integrity",
+  "trigger": "Lowercasing an entire value for deduplication when it embeds case-sensitive property",
+  "guard_missing": "No preservation of case-sensitive tokens inside the deduplication key",
+  "root_cause": "Lowercasing an entire formatted value for deduplication conflates distinct case-sensitive property",
+  "example": "Lowercasing [TOOLS] and [tools] before dedup rejects distinct case-sensitive property references",
+  "fix_example": "Normalize case-insensitive variable names while preserving case-sensitive property references in the deduplication",
+  "trap": "All embedded tokens and references in the value are strictly case-insensitive",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goreleaser/nfpm",
+    "pr_number": 1209,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by djgilcrease (MIT); verbatim comment not stored. Source: https://github.com/goreleaser/nfpm/pull/1209#discussion_r4729149836 at msi/environment.go:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

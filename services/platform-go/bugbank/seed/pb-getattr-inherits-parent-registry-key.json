@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-getattr-inherits-parent-registry-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "getattr-inherits-parent-registry-key",
+  "category": "data-integrity",
+  "trigger": "Subclassing a registered base class without declaring its own registry key attribute",
+  "guard_missing": "Check cls.__dict__ for the attribute instead of using getattr",
+  "root_cause": "`getattr()` walks MRO and inherits parent's registry key, causing intermediate subclasses without",
+  "example": "Using getattr(cls, '__key__') in __init_subclass__ causes intermediate base classes to inherit and overwrite",
+  "fix_example": "Check `cls.__dict__.get('__key__')` directly instead of `getattr(cls, '__key__', None)` in `__init_subclass__`.",
+  "trap": "Intentional when subclasses are meant to inherit and override their parent's registration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sqlalchemy/alembic",
+    "pr_number": 1875,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sqla-tester (MIT); verbatim comment not stored. Source: https://github.com/sqlalchemy/alembic/pull/1875#discussion_r4264059774 at alembic/ddl/impl.py:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

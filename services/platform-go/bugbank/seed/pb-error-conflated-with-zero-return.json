@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-conflated-with-zero-return",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-conflated-with-zero-return",
+  "category": "error-handling",
+  "trigger": "Function returns zero sentinel on transient error instead of propagating the error",
+  "guard_missing": "Return an explicit error tuple and handle failures in the caller",
+  "root_cause": "Returning `0` on transient errors hides failures from callers, causing them to treat errors as revision 0.",
+  "example": "Returning 0 when an etcd Get call fails causes callers to treat errors as revision 0",
+  "fix_example": "func currentRevision(ctx context.Context) (int64, error) // return explicit error",
+  "trap": "Zero is a documented, safe fallback and callers cannot act on errors",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kcp-dev/kcp",
+    "pr_number": 4597,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ntnn (Apache-2.0); verbatim comment not stored. Source: https://github.com/kcp-dev/kcp/pull/4597#discussion_r4811238253 at pkg/reconciler/migration/logicalclustermigration/datacleanup.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

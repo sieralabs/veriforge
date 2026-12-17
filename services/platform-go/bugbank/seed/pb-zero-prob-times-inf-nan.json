@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-prob-times-inf-nan",
+  "bank": "production",
+  "language": "Python",
+  "class": "zero-prob-times-inf-nan",
+  "category": "data-integrity",
+  "trigger": "Multiplying zero probability by negative-infinity log term without positivity guard",
+  "guard_missing": "Guard with p > 0 (e.g. tl.where(p > 0, ...)) before multiplying by log terms",
+  "root_cause": "Multiplying p == 0 by -inf log terms without a p > 0 guard produces 0 * -inf = NaN.",
+  "example": "Masked or -inf logits produce p == 0 and log(p) == -inf, yielding 0 * -inf = NaN",
+  "fix_example": "tl.where(p > 0, p * (lp - lq), 0.0)",
+  "trap": "Logits are clamped finite or probabilities are guaranteed strictly positive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linkedin/Liger-Kernel",
+    "pr_number": 1786,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zheliuyu (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/linkedin/Liger-Kernel/pull/1786#discussion_r4882250083 at src/liger_kernel/ops/backends/_ascend/ops/fused_linear_jsd.py:191.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

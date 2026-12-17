@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-lock-sequence-allocation-loses-entries",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pre-lock-sequence-allocation-loses-entries",
+  "category": "concurrency",
+  "trigger": "Concurrent writers allocate sequence numbers in memory before acquiring the cross-process store",
+  "guard_missing": "Allocate sequence numbers after acquiring the lock or renumber pending entries on conflict",
+  "root_cause": "Writer allocates sequence numbers before acquiring lock; lock timeout lets another writer claim",
+  "example": "Writer times out on file lock, another writer claims same sequence numbers, first",
+  "fix_example": "Acquire exclusive lock before assigning sequence numbers, or renumber pending entries after conflict",
+  "trap": "When sequence numbers are assigned strictly under the exclusive lock or conflicts are",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-governance-toolkit",
+    "pr_number": 4730,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MohammadHaroonAbuomar (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-governance-toolkit/pull/4730#discussion_r4934498866 at agent-governance-rust/agentmesh/src/audit_store.rs:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

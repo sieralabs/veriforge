@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float16-exp2-scaling-overflows-to-zero",
+  "bank": "production",
+  "language": "Python",
+  "class": "float16-exp2-scaling-overflows-to-zero",
+  "category": "data-integrity",
+  "trigger": "Float16 tensor has peak near 65504, causing log2 rounding and exp2 overflow.",
+  "guard_missing": "Compute the power-of-two scaling divisor in float32 before dividing or casting.",
+  "root_cause": "Computing log2 and exp2 in float16 for peaks near 65504 rounds log2 to 16 and overflows exp2 to inf.",
+  "example": "log2(65504) rounds to 16 in float16, exp2(16) overflows to inf, zeroing features.",
+  "fix_example": "Compute the power-of-two scaling divisor in float32 before dividing or casting back to float16.",
+  "trap": "Scaling factor is computed in float32 so exp2 does not overflow.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-edge-platform/anomalib",
+    "pr_number": 3978,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-edge-platform/anomalib/pull/3978#discussion_r4752416933 at src/anomalib/models/image/uninet/torch_model.py:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

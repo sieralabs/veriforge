@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-template-default-missingkey-renders-placeholder",
+  "bank": "production",
+  "language": "Go",
+  "class": "template-default-missingkey-renders-placeholder",
+  "category": "error-handling",
+  "trigger": "text/template executes a user/config pattern with default missingkey behavior",
+  "guard_missing": "Set Option(\"missingkey=error\") on template before parsing/executing",
+  "root_cause": "Go text/template defaults to missingkey=default, silently rendering missing fields as <no value> instead of returning an error.",
+  "example": "Missing template field renders literal \"<no value>\" into config or command strings",
+  "fix_example": "template.New(\"name\").Option(\"missingkey=error\").Parse(pattern)",
+  "trap": "Template is intentionally permissive and missing keys should render empty or default",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/local-path-provisioner",
+    "pr_number": 560,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/local-path-provisioner/pull/560#discussion_r3675702830 at provisioner.go:350.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

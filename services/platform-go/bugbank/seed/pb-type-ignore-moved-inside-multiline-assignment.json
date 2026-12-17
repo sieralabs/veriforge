@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-ignore-moved-inside-multiline-assignment",
+  "bank": "production",
+  "language": "Python",
+  "class": "type-ignore-moved-inside-multiline-assignment",
+  "category": "api-contract",
+  "trigger": "Wrapping an annotated assignment in parentheses and moving # type: ignore onto an inner line.",
+  "guard_missing": "Keeping # type: ignore on the line where the type annotation is evaluated.",
+  "root_cause": "Moving # type: ignore inside a multiline parenthesized assignment leaves the annotation line's type error unsuppressed.",
+  "example": "x: LocalAlias = (\\n  a if cond else b  # type: ignore\\n)",
+  "fix_example": "Keep # type: ignore on the annotated assignment line or use a module-level type alias.",
+  "trap": "Not a bug if the type error is on the inner expression rather than the annotation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spec-first/connexion",
+    "pr_number": 2165,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/spec-first/connexion/pull/2165#discussion_r4578665527 at connexion/utils.py:303.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

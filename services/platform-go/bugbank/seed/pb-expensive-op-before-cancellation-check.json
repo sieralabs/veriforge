@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expensive-op-before-cancellation-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "expensive-op-before-cancellation-check",
+  "category": "concurrency",
+  "trigger": "Spawning an external process or expensive I/O before checking cancellation",
+  "guard_missing": "Early cancellation check before starting the expensive operation",
+  "root_cause": "Spawning an external search subprocess before checking the cancellation token wastes work on already-cancelled requests.",
+  "example": "Calling an external search subprocess before checking whether the cancellation token is already cancelled",
+  "fix_example": "if token.is_cancelled() { return Ok(None); } before calling external search.",
+  "trap": "Operation is cheap or cancellation is checked inside the called function",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cardisoft/cardinal",
+    "pr_number": 204,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/cardisoft/cardinal/pull/204#discussion_r3213705385 at search-cache/src/query.rs:764.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

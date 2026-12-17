@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-uri-resolver-drops-unc-netloc",
+  "bank": "production",
+  "language": "Python",
+  "class": "file-uri-resolver-drops-unc-netloc",
+  "category": "api-contract",
+  "trigger": "Windows UNC file URI like file://server/share/file.pdf is resolved using only parsed.path.",
+  "guard_missing": "Preserve parsed.netloc when constructing UNC paths from file:// URIs.",
+  "root_cause": "Resolving file:// URIs using only parsed.path drops parsed.netloc, breaking Windows UNC paths.",
+  "example": "Resolver discards parsed.netloc and turns file://server/share/file.pdf into /share/file.pdf.",
+  "fix_example": "If parsed.netloc is non-empty on Windows, prepend //netloc to the unquoted path.",
+  "trap": "Only local file:/// URIs with empty netloc are supported.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "54yyyu/zotero-mcp",
+    "pr_number": 166,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/54yyyu/zotero-mcp/pull/166#discussion_r2969400687 at src/zotero_mcp/local_db.py:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

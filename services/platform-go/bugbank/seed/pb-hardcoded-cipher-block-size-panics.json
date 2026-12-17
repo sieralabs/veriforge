@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-cipher-block-size-panics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hardcoded-cipher-block-size-panics",
+  "category": "api-contract",
+  "trigger": "Generic block cipher wrapper instantiated with a cipher whose block size is",
+  "guard_missing": "Slice or chunk input using the cipher's dynamic block_size() instead of a fixed",
+  "root_cause": "Generic cipher wrapper hardcodes 16-byte block slice, panicking when instantiated with 8-byte block",
+  "example": "Generic CBC decryptor takes &mut [u8; 16] and calls GenericArray::from_slice, panicking on 8-byte",
+  "fix_example": "Chunk or slice `first_block` using `C::block_size()` (e.g. `chunks_exact_mut(C::block_size())`) instead of assuming 16 bytes.",
+  "trap": "Trait or wrapper is only ever implemented for 16-byte block ciphers like AES",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Eugeny/russh",
+    "pr_number": 706,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Eugeny/russh/pull/706#discussion_r3244354829 at russh/src/cipher/cbc.rs:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

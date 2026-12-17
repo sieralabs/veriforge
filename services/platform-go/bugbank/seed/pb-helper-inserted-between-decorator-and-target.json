@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-helper-inserted-between-decorator-and-target",
+  "bank": "production",
+  "language": "Python",
+  "class": "helper-inserted-between-decorator-and-target",
+  "category": "api-contract",
+  "trigger": "Inserting a new function between an existing decorator and its target function",
+  "guard_missing": "No placement of the helper above the decorator",
+  "root_cause": "Inserting a helper function directly below a decorator steals the decorator from the intended target function.",
+  "example": "Adding def _helper() right below @trace_function steals the decorator from def step()",
+  "fix_example": "Place helper functions above the decorator so the decorator remains attached to the target function.",
+  "trap": "The newly inserted function was intentionally meant to receive the decorator",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gptme/gptme",
+    "pr_number": 6307,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MIT); verbatim comment not stored. Source: https://github.com/gptme/gptme/pull/6307#discussion_r4963456727 at gptme/server/session_step.py:1908.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

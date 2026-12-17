@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dynamic-action-aria-label-with-pressed",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dynamic-action-aria-label-with-pressed",
+  "category": "ui-state",
+  "trigger": "Pairing a state-flipping action aria-label with aria-pressed on a toggle button",
+  "guard_missing": "No static label for aria-pressed or omission of aria-pressed when label changes",
+  "root_cause": "Pairing a state-flipping action `aria-label` with `aria-pressed` announces the opposite state to screen",
+  "example": "Setting aria-label=\"Collapse sidebar\" with aria-pressed=\"true\" announces the collapse action as already pressed",
+  "fix_example": "<Button aria-label=\"Sidebar\" aria-pressed={isExpanded} /> // static label with pressed state",
+  "trap": "aria-label is static (e.g. \"Sidebar\") so aria-pressed accurately reflects toggle state",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gptme/gptme",
+    "pr_number": 6465,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MIT); verbatim comment not stored. Source: https://github.com/gptme/gptme/pull/6465#discussion_r4965368347 at webui/src/components/MenuBar.tsx:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

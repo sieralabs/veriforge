@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-recover-scopes-enclosing-function",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-recover-scopes-enclosing-function",
+  "category": "error-handling",
+  "trigger": "Long-running or looping Go function places `defer recover()` directly in its body before a handler call.",
+  "guard_missing": "No inner closure wrapping the handler, so `defer` only runs when the outer function exits.",
+  "root_cause": "defer recover() in a loop scopes recovery to the outer function.",
+  "example": "defer recover() in a worker loop exits the worker on first panic.",
+  "fix_example": "Wrap the Handler call in an immediately invoked func() containing defer recover() so each task recovers.",
+  "trap": "Function is meant to exit immediately after a single operation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flant/shell-operator",
+    "pr_number": 822,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flant/shell-operator/pull/822#discussion_r2431892996 at pkg/task/queue/task_queue.go:750.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

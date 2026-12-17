@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-effective-cwd",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-key-omits-effective-cwd",
+  "category": "data-integrity",
+  "trigger": "Caching config resolution without effective cwd when process.cwd() changes during process lifetime",
+  "guard_missing": "Include resolved effective cwd in cache key instead of undefined option",
+  "root_cause": "cacheKey hashes filePath and configOptions without effective cwd, returning stale configs after process.cwd() changes.",
+  "example": "Cache key uses { filePath, options } where options.cwd is undefined, returning stale config",
+  "fix_example": "Include the resolved effective cwd (e.g., configOptions.cwd ?? process.cwd()) in the cacheKey.",
+  "trap": "Not a bug if process.cwd() never changes or options.cwd is always explicitly set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prettier/prettier-eslint",
+    "pr_number": 1214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/prettier/prettier-eslint/pull/1214#discussion_r3442788321 at src/index.ts:365.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

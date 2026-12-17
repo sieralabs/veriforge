@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-operation-verification-fetches-mutable-reference",
+  "bank": "production",
+  "language": "Python",
+  "class": "post-operation-verification-fetches-mutable-reference",
+  "category": "concurrency",
+  "trigger": "Verification fetches both the created resource and its expected token/CSR after async completion",
+  "guard_missing": "Missing capture of immutable expected token/CSR from initial create response",
+  "root_cause": "Fetching both the created resource and its expected CSR after async completion lets concurrent",
+  "example": "Concurrent creation replaces both latest cert and operation CSR, so they match each other",
+  "fix_example": "Capture the expected CSR from the initial create response before polling, then compare against it.",
+  "trap": "When the resource name is unique per request or operations are strictly serialized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/azure-cli",
+    "pr_number": 34576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/azure-cli/pull/34576#discussion_r4923597908 at src/azure-cli/azure/cli/command_modules/role/custom.py:1811.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

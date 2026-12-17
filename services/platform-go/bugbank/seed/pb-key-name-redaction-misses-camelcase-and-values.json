@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-key-name-redaction-misses-camelcase-and-values",
+  "bank": "production",
+  "language": "Python",
+  "class": "key-name-redaction-misses-camelcase-and-values",
+  "category": "security",
+  "trigger": "Redacting secrets by splitting key names on non-alphanumerics only",
+  "guard_missing": "Normalize camelCase keys and scan values for credential patterns",
+  "root_cause": "Splitting key names only on non-alphanumerics misses camelCase keys like accessToken and secrets embedded in values.",
+  "example": "Key-word redaction leaks accessToken, clientSecret, and credentials embedded in URLs.",
+  "fix_example": "Split camelCase keys before word matching and scan string values for credential patterns.",
+  "trap": "All inputs are strictly typed non-secret schemas",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-governance-toolkit",
+    "pr_number": 4758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MohammadHaroonAbuomar (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-governance-toolkit/pull/4758#discussion_r4964468959 at agent-governance-python/agent-mesh/src/agentmesh/governance/approval_protocol/coordinator.py:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

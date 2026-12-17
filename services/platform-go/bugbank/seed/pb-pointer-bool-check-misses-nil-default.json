@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-bool-check-misses-nil-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "pointer-bool-check-misses-nil-default",
+  "category": "api-contract",
+  "trigger": "Optional boolean pointer defaults to false when nil, but guard checks ptr != nil && !*ptr",
+  "guard_missing": "Treat nil pointer the same as explicit false using a default-false helper",
+  "root_cause": "Checking ptr != nil && !*ptr skips validation when the optional boolean pointer is nil (defaulting to false).",
+  "example": "if opts.Enabled != nil && !*opts.Enabled skips validation when opts.Enabled is omitted (nil).",
+  "fix_example": "if ptr == nil || !*ptr { ... }",
+  "trap": "Not a bug when nil means unset or inherit rather than defaulting to false.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kuberay-project/kuberay",
+    "pr_number": 5403,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrewsykim (Apache-2.0); verbatim comment not stored. Source: https://github.com/kuberay-project/kuberay/pull/5403#discussion_r4866446686 at ray-operator/controllers/ray/utils/validation.go:250.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

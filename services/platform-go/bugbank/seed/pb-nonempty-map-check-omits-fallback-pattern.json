@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonempty-map-check-omits-fallback-pattern",
+  "bank": "production",
+  "language": "Python",
+  "class": "nonempty-map-check-omits-fallback-pattern",
+  "category": "api-contract",
+  "trigger": "Parser builds regex candidates from a partial locale/config suffix map",
+  "guard_missing": "Include plain/default fallback pattern when map omits some categories",
+  "root_cause": "Checking only if the ordinal map is non-empty omits the plain-digit fallback when a number's plural category is missing.",
+  "example": "Ordinal map has suffix for other but not many, so plain-digit ordinals fail to parse",
+  "fix_example": "Always append the plain-digit pattern \\d+ as a fallback alongside locale-specific ordinal suffixes.",
+  "trap": "Map is guaranteed to cover all possible categories or keys",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "python-pendulum/pendulum",
+    "pr_number": 1075,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Muguett-DBY (MIT); verbatim comment not stored. Source: https://github.com/python-pendulum/pendulum/pull/1075#discussion_r4475549435 at src/pendulum/formatting/formatter.py:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-xact-abort-misses-raiserror-leaks-transaction",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "xact-abort-misses-raiserror-leaks-transaction",
+  "category": "resource-lifecycle",
+  "trigger": "SQL Server batch opens a transaction and fails via RAISERROR",
+  "guard_missing": "Explicitly rollback or discard pooled connection on batch error",
+  "root_cause": "SET XACT_ABORT ON does not roll back transactions on RAISERROR, leaving pooled connections with open uncommitted transactions.",
+  "example": "Relying on SET XACT_ABORT ON leaves pooled connection in open transaction after RAISERROR",
+  "fix_example": "try { await exec(sql); } catch (e) { await rollbackOrDiscard(conn); throw e; }",
+  "trap": "Connection pool resets transaction state on release or discards errored connections",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytebase/dbhub",
+    "pr_number": 580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bytebase/dbhub/pull/580#discussion_r4889193499 at src/connectors/sqlserver/index.ts:790.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

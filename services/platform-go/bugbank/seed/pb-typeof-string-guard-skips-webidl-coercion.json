@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typeof-string-guard-skips-webidl-coercion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "typeof-string-guard-skips-webidl-coercion",
+  "category": "api-contract",
+  "trigger": "DOM/WebIDL method receives a non-string argument like `null` or a number",
+  "guard_missing": "Coerce with `String(name)` instead of returning early on `typeof name !== 'string'`",
+  "root_cause": "Early return on typeof name !== 'string' skips WebIDL stringification, ignoring non-string arguments like null.",
+  "example": "`if (typeof name !== 'string') return;` ignores `removeAttribute(null)` instead of removing `'null'`.",
+  "fix_example": "Coerce parameter with String(name) instead of returning early on non-string types.",
+  "trap": "The API is strictly typed and does not implement WebIDL stringification",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "capricorn86/happy-dom",
+    "pr_number": 1707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by capricorn86 (MIT); verbatim comment not stored. Source: https://github.com/capricorn86/happy-dom/pull/1707#discussion_r1933818430 at packages/happy-dom/src/nodes/element/Element.ts:796.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

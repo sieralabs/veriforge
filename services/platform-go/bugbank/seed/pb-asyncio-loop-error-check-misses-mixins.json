@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-asyncio-loop-error-check-misses-mixins",
+  "bank": "production",
+  "language": "Python",
+  "class": "asyncio-loop-error-check-misses-mixins",
+  "category": "error-handling",
+  "trigger": "RuntimeError handler filters cross-loop errors by checking only 'attached to a different loop'.",
+  "guard_missing": "Also match 'bound to a different event loop' emitted by asyncio Lock/Event/Condition.",
+  "root_cause": "Filter checks only one cross-loop wording, missing the asyncio mixin wording.",
+  "example": "Cleanup awaiting an asyncio.Event from another loop raises unhandled RuntimeError during teardown.",
+  "fix_example": "Match both cross-loop wordings in str(exc) before re-raising.",
+  "trap": "Both CPython asyncio cross-loop error wordings are matched.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Agent-Field/agentfield",
+    "pr_number": 907,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AbirAbbas (Apache-2.0); verbatim comment not stored. Source: https://github.com/Agent-Field/agentfield/pull/907#discussion_r3767179713 at sdk/python/agentfield/async_lifecycle.py:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

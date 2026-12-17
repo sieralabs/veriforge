@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timer-overwrites-populated-cached-resource",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timer-overwrites-populated-cached-resource",
+  "category": "concurrency",
+  "trigger": "An absence-detection timer fires after the resource has already been populated in cache.",
+  "guard_missing": "Check that the cached resource is still null before marking it nonexistent.",
+  "root_cause": "Absence timer unconditionally nulls cache, overwriting a populated resource.",
+  "example": "Timeout nulls cachedResource instead of returning when already populated.",
+  "fix_example": "if (state.cachedResource !== null) return; state.cachedResource = null;",
+  "trap": "When the timer is intentionally used as a cache-TTL expiration rather than absence detection",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grpc/grpc-node",
+    "pr_number": 3074,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by murgatroid99 (Apache-2.0); verbatim comment not stored. Source: https://github.com/grpc/grpc-node/pull/3074#discussion_r3876239855 at packages/grpc-js-xds/src/xds-client.ts:153.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

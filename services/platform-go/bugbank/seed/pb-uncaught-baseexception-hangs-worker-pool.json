@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncaught-baseexception-hangs-worker-pool",
+  "bank": "production",
+  "language": "Python",
+  "class": "uncaught-baseexception-hangs-worker-pool",
+  "category": "concurrency",
+  "trigger": "Worker pool's `imap` or `map` wrapper only catches `Exception` while a task raises `BaseException`.",
+  "guard_missing": "No `BaseException` capture in task wrapper, so worker dies without setting a result.",
+  "root_cause": "Wrapper catches only Exception; BaseException kills worker, hanging pool.",
+  "example": "Calling `sys.exit()` or `pytest.skip()` inside `pool.imap(fn, items)` kills the worker and hangs `imap`.",
+  "fix_example": "Catch BaseException in the worker wrapper and forward it as error.",
+  "trap": "KeyboardInterrupt is delivered to the main thread rather than raised in a worker.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "joblib/joblib",
+    "pr_number": 1899,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cakedev0 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/joblib/joblib/pull/1899#discussion_r4390555361 at joblib/parallel.py:2006.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

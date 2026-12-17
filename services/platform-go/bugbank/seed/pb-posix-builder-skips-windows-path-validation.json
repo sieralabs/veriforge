@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-posix-builder-skips-windows-path-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "posix-builder-skips-windows-path-validation",
+  "category": "data-integrity",
+  "trigger": "Builder on POSIX packages files with trailing dots, reserved names, or case-insensitive",
+  "guard_missing": "Validate Windows path component rules and case-insensitive file/ancestor conflicts before packaging",
+  "root_cause": "Packaging on POSIX skips Windows filename rules and case-insensitive ancestor checks, silently",
+  "example": "Packaging both 'logs' and 'logs.' on Linux silently overwrites the first file",
+  "fix_example": "Validate Windows path components, reserved names, and case-insensitive file/ancestor conflicts before packaging.",
+  "trap": "Not a bug when the target archive is exclusively for case-sensitive POSIX",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goreleaser/nfpm",
+    "pr_number": 1238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by djgilcrease (MIT); verbatim comment not stored. Source: https://github.com/goreleaser/nfpm/pull/1238#discussion_r4952192303 at exe/exe.go:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

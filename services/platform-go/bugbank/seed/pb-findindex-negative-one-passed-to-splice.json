@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-findindex-negative-one-passed-to-splice",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "findindex-negative-one-passed-to-splice",
+  "category": "data-integrity",
+  "trigger": "The return value of Array.prototype.findIndex is passed directly to splice without checking for -1",
+  "guard_missing": "Check that index !== -1 before calling array.splice(index, 1)",
+  "root_cause": "Passing findIndex's -1 return value directly to splice(-1, 1) silently removes the last array element.",
+  "example": "When findIndex returns -1 for a missing id, array.splice(-1, 1) silently removes the last element.",
+  "fix_example": "if (index === -1) return; array.splice(index, 1);",
+  "trap": "The element is guaranteed to exist in the array by a prior invariant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sindresorhus/p-queue",
+    "pr_number": 209,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Richienb (MIT); verbatim comment not stored. Source: https://github.com/sindresorhus/p-queue/pull/209#discussion_r1681283403 at source/priority-queue.ts:37. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Richienb (MIT); verbatim comment not stored. Source: https://github.com/sindresorhus/p-queue/pull/209#discussion_r1681317259 at source/priority-queue.ts:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

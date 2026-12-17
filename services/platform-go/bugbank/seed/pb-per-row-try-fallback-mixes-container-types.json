@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-row-try-fallback-mixes-container-types",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-row-try-fallback-mixes-container-types",
+  "category": "api-contract",
+  "trigger": "A column has both empty items and non-empty items with unhashable keys.",
+  "guard_missing": "Choose dict vs list representation once from schema key type, not per-row try/except.",
+  "root_cause": "Per-row try: dict(pairs) except TypeError: return pairs returns dict for empty rows and list for unhashable keys.",
+  "example": "try: return dict(pairs) except TypeError: return pairs returns {} for empty maps and list for unhashable keys.",
+  "fix_example": "Choose dict vs list representation once from schema key type before iterating rows",
+  "trap": "When downstream callers explicitly handle both dict and list-of-pairs representations",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ibis-project/ibis",
+    "pr_number": 12246,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by atishay-kasliwal (Apache-2.0); verbatim comment not stored. Source: https://github.com/ibis-project/ibis/pull/12246#discussion_r4803581119 at ibis/formats/pandas.py:437.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

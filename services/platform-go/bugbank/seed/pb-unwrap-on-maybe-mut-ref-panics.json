@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrap-on-maybe-mut-ref-panics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unwrap-on-maybe-mut-ref-panics",
+  "category": "error-handling",
+  "trigger": "Calling as_mut().unwrap() on a wrapper that may hold an immutable reference.",
+  "guard_missing": "Handle the None case or accept an immutable reference when mutation is unnecessary.",
+  "root_cause": "Calling `as_mut().unwrap()` panics at runtime when the wrapper holds an immutable reference.",
+  "example": "Calling frame_view.as_mut().unwrap() panics at runtime when frame_view is MaybeMutRef::Ref.",
+  "fix_example": "if let Some(m) = val.as_mut() { use_mut(m); } // or accept &T",
+  "trap": "When the wrapper is guaranteed by prior construction to be the mutable variant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EmbarkStudios/puffin",
+    "pr_number": 169,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by emilk (Apache-2.0); verbatim comment not stored. Source: https://github.com/EmbarkStudios/puffin/pull/169#discussion_r1434261787 at puffin_egui/src/lib.rs:687.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dropped-pool-ref-skips-terminate",
+  "bank": "production",
+  "language": "Python",
+  "class": "dropped-pool-ref-skips-terminate",
+  "category": "resource-lifecycle",
+  "trigger": "Task raises or generator breaks early and worker pool reference is dropped without terminate()",
+  "guard_missing": "Explicit pool.terminate() or pool.close() in exception/cleanup path",
+  "root_cause": "Dropping the worker pool reference without terminate() leaves queued tasks running and risks GC-thread deadlocks.",
+  "example": "self._pool = None leaves remaining queued tasks running in background threads",
+  "fix_example": "Call pool.terminate() or pool.close() in the cleanup path before dropping the pool reference.",
+  "trap": "Pool is a context manager or weakref finalizer already terminates it",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "joblib/joblib",
+    "pr_number": 1899,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cakedev0 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/joblib/joblib/pull/1899#discussion_r4390555300 at joblib/_parallel_backends.py:603.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

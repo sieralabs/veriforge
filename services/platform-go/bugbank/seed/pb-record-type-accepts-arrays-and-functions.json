@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-record-type-accepts-arrays-and-functions",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "record-type-accepts-arrays-and-functions",
+  "category": "api-contract",
+  "trigger": "A TypeScript parameter typed as Record<string, any> is passed an array or function",
+  "guard_missing": "Exclude arrays and functions from the object type or validate at runtime",
+  "root_cause": "Record<string, any> structurally matches arrays and functions in TypeScript, letting invalid types compile and silently fail at",
+  "example": "Typing params as Record<string, any> allows ['Ada'] or fn to compile without error",
+  "fix_example": "Exclude any[] and Function from the parameter union type, or use a non-callable, non-array object type.",
+  "trap": "When arrays or functions are intentionally valid inputs for that parameter",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ngx-translate/core",
+    "pr_number": 1701,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rbalet (MIT); verbatim comment not stored. Source: https://github.com/ngx-translate/core/pull/1701#discussion_r4913793614 at projects/ngx-translate/src/lib/translate.service.interface.ts:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-zero-treats-zombie-as-alive",
+  "bank": "production",
+  "language": "Go",
+  "class": "signal-zero-treats-zombie-as-alive",
+  "category": "concurrency",
+  "trigger": "Liveness polling uses kill(pid, 0) before the child is reaped.",
+  "guard_missing": "Track child exit via wait/reap notification instead of relying solely on signal-0.",
+  "root_cause": "Polling `kill(pid, 0)` treats an exited-but-unreaped zombie process as alive, triggering unnecessary `SIGKILL`",
+  "example": "Signal(0) on an unreaped zombie leader escalates to SIGKILL.",
+  "fix_example": "Wait on the authoritative child-exit channel/notification instead of polling signal 0 before reaping.",
+  "trap": "When the child process is already reaped asynchronously before liveness polling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "F1bonacc1/process-compose",
+    "pr_number": 521,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by F1bonacc1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/F1bonacc1/process-compose/pull/521#discussion_r3678263445 at src/app/process.go:508.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
