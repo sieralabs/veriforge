@@ -736,9 +736,9 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
   const nodes = Array.from(stage.querySelectorAll<HTMLElement>('.vf-growth-node'))
   if (!curvePath || !tracerDot || !nodes.length) return
 
-  const initialPillText = pill?.textContent?.trim() || '2664+ Learned Patterns'
-  const pillNumMatch = /^([0-9]+)/.exec(initialPillText)
-  const targetPatternCount = pillNumMatch ? Number(pillNumMatch[1]) : 2664
+  const initialPillText = pill?.textContent?.trim() || '2,664 Curated Patterns'
+  const pillNumMatch = /^([0-9][0-9,]*)/.exec(initialPillText)
+  const targetPatternCount = pillNumMatch ? Number(pillNumMatch[1].replace(/,/g, '')) : 2664
   const startPatternCount = Math.max(0, targetPatternCount - 60)
 
   const applyFinalCurve = (): void => {
@@ -793,7 +793,7 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
 
           if (pill) {
             const count = Math.round(startPatternCount + progress * (targetPatternCount - startPatternCount))
-            pill.textContent = `${count}+ Learned Patterns`
+            pill.textContent = `${count.toLocaleString('en-US')} Curated Patterns`
           }
         },
         onComplete: () => {

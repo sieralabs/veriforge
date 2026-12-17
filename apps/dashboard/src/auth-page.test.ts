@@ -529,7 +529,7 @@ describe('auth-page validation, rendering, and submission', () => {
     })
   })
 
-  it('enforces [hidden] display:none !important and :focus-visible outlines in auth.css', () => {
+  it('enforces [hidden] display:none !important, compact above-the-fold framing, emerald ambient glow, and :focus-visible outlines in auth.css', () => {
     expect(authCss).toContain('.vf-auth-root [hidden]')
     expect(authCss).toContain('.vf-auth-gate-wrap [hidden]')
     expect(authCss).toContain('.vf-user-dash [hidden]')
@@ -540,6 +540,43 @@ describe('auth-page validation, rendering, and submission', () => {
     expect(authCss).toContain('display: none !important;')
     expect(authCss).toContain(':focus-visible')
     expect(authCss).not.toContain('outline: none')
+    expect(authCss).toMatch(/\.vf-auth-main\s*\{[^}]*radial-gradient\([^)]*rgba\(52, 211, 153,/s)
+    expect(authCss).toMatch(/\.vf-auth-card\s*\{[^}]*padding:\s*20px 24px;[^}]*gap:\s*12px;/s)
+    expect(authCss).toMatch(/\.vf-auth-form\s*\{[^}]*gap:\s*11px;/s)
+    expect(authCss).toContain('.vf-auth-brand-badge')
+  })
+
+  it('renders the Veriforge brand logo inside the auth card and avoids contradictory no-account wording on the auth gate', async () => {
+    await withFakeDom(async (root) => {
+      const cleanupAuth = mountAuthPage(root as unknown as HTMLElement, {
+        mode: 'login',
+        notice: 'Sign in to open PR Review.',
+        probeHealth: false,
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ github: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      })
+
+      const brandBadge = root.findAll((el) => el.className.includes('vf-auth-brand-badge'))[0]!
+      expect(brandBadge).toBeDefined()
+      expect(brandBadge.textContent).toContain('Veriforge')
+      expect(brandBadge.findAll((el) => el.tagName === 'SVG')).toHaveLength(1)
+
+      const submitBtn = root.findAll((el) => el.className.includes('vf-auth-submit'))[0]!
+      expect(submitBtn.textContent).toBe('Sign In')
+      cleanupAuth()
+
+      const cleanupGate = mountAuthGate(root as unknown as HTMLElement, {
+        targetPath: '/review',
+        routeTitle: 'PR Review',
+      })
+      const gateText = root.textContent.toLowerCase()
+      expect(gateText).not.toContain('without an account')
+      expect(gateText).not.toContain('zero signup')
+      cleanupGate()
+    })
   })
 
 
