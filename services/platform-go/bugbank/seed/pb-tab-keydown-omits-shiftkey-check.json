@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tab-keydown-omits-shiftkey-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "tab-keydown-omits-shiftkey-check",
+  "category": "ui-state",
+  "trigger": "User presses Shift+Tab to navigate backward out of custom Tab-completing input",
+  "guard_missing": "Check event.shiftKey is false before calling preventDefault on Tab",
+  "root_cause": "Keydown handler intercepts Tab without checking shiftKey, trapping backward focus navigation.",
+  "example": "Keydown handler matching event.key === \"Tab\" calls preventDefault() unconditionally, trapping Shift+Tab.",
+  "fix_example": "if (event.key === 'Tab' && !event.shiftKey) { event.preventDefault(); applyCompletion(); }",
+  "trap": "Component intentionally implements custom Shift+Tab behavior like reverse completion or indentation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rest-sh/restish",
+    "pr_number": 373,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rest-sh/restish/pull/373#discussion_r3382457014 at site/static/js/restish-playground.js:3199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-csp-script-src-allows-data-uri",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "csp-script-src-allows-data-uri",
+  "category": "security",
+  "trigger": "Content-Security-Policy script-src directive includes data: scheme",
+  "guard_missing": "Excluding data: from script-src to block executable data-URL scripts",
+  "root_cause": "Adding data: to script-src allows injected markup to execute arbitrary scripts via data: URLs.",
+  "example": "Adding 'data:' to Helmet's scriptSrc array lets injected markup execute arbitrary JavaScript via data: URLs.",
+  "fix_example": "Remove data: from the Content-Security-Policy scriptSrc directive.",
+  "trap": "The application intentionally executes trusted data-URL scripts and enforces strict input sanitization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/docs",
+    "pr_number": 47201,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (CC-BY-4.0); verbatim comment not stored. Source: https://github.com/github/docs/pull/47201#discussion_r4807955487 at src/frame/middleware/helmet.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

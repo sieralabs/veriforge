@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-utf8-bom-breaks-shebang-execution",
+  "bank": "production",
+  "language": "Python",
+  "class": "utf8-bom-breaks-shebang-execution",
+  "category": "api-contract",
+  "trigger": "A script file begins with a UTF-8 BOM before its shebang line.",
+  "guard_missing": "The file is written with a BOM instead of starting directly with #!.",
+  "root_cause": "A leading UTF-8 BOM before #! prevents the OS loader from recognizing the shebang interpreter.",
+  "example": "Prepending \\ufeff before #!/usr/bin/env python3 prevents the OS loader from recognizing the shebang.",
+  "fix_example": "Remove the UTF-8 BOM so the file starts directly with #!.",
+  "trap": "Not a bug when the file is not executed directly via a shebang.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "karpathy/autoresearch",
+    "pr_number": 604,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/karpathy/autoresearch/pull/604#discussion_r3407191402 at sandbox.py:1.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

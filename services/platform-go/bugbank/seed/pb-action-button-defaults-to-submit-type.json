@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-action-button-defaults-to-submit-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "action-button-defaults-to-submit-type",
+  "category": "ui-state",
+  "trigger": "A non-submission action button uses type=\"submit\" or omits type inside a form.",
+  "guard_missing": "Set type=\"button\" explicitly on buttons that only trigger click handlers.",
+  "root_cause": "Action button with click handler uses type=\"submit\" inside a component, triggering unintended form submission when clicked.",
+  "example": "A retry button rendered with type=\"submit\" inside a form submits the form on click.",
+  "fix_example": "<button type=\"button\" onClick={onAction}>Retry</button>",
+  "trap": "The button is intentionally meant to submit an enclosing form.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typstyle-rs/typstyle",
+    "pr_number": 435,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/typstyle-rs/typstyle/pull/435#discussion_r2422424810 at playground/src/components/ui/LoadingSpinner.tsx:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

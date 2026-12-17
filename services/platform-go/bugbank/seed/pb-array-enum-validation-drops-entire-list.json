@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-array-enum-validation-drops-entire-list",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "array-enum-validation-drops-entire-list",
+  "category": "api-contract",
+  "trigger": "Array schema validates elements with strict enum, failing whole list on one unknown item.",
+  "guard_missing": "Filter or handle unknown enum entries per element instead of failing entire array.",
+  "root_cause": "Validating array with strict element enum rejects entire list when one item has unknown type.",
+  "example": "One unrecognized item fails Zod array parse; fallback overwrites valid cached items.",
+  "fix_example": "Parse or filter array elements individually, skipping unknown enum values.",
+  "trap": "API contract guarantees no unknown enum values or partial lists are invalid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multica-ai/multica",
+    "pr_number": 9301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by multica-eve (NOASSERTION); verbatim comment not stored. Source: https://github.com/multica-ai/multica/pull/9301#discussion_r4310578658 at packages/core/api/schemas.ts:3699.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

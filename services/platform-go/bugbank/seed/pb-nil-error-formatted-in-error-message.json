@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-error-formatted-in-error-message",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-error-formatted-in-error-message",
+  "category": "error-handling",
+  "trigger": "empty result branch formats an error message using a previously checked nil err",
+  "guard_missing": "omitting the nil err variable or formatting relevant context instead",
+  "root_cause": "Formatting a previously checked nil error variable into a new error message produces <nil> in the output.",
+  "example": "returning fmt.Errorf(\"not found: %s: %w\", err, ErrNotFound) after if err != nil already returned",
+  "fix_example": "Omit the nil err variable from fmt.Errorf and format relevant context instead.",
+  "trap": "Not a bug if err can be non-nil on that branch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kayac/ecspresso",
+    "pr_number": 1029,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kayac/ecspresso/pull/1029#discussion_r3274411950 at rollback.go:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

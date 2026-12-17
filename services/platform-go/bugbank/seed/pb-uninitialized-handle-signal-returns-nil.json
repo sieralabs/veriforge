@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uninitialized-handle-signal-returns-nil",
+  "bank": "production",
+  "language": "Go",
+  "class": "uninitialized-handle-signal-returns-nil",
+  "category": "error-handling",
+  "trigger": "Process signal method returns nil when the underlying process handle is nil.",
+  "guard_missing": "Return an explicit not-running error when the process handle is uninitialized.",
+  "root_cause": "Returning nil when the handle is uninitialized makes a failed signal look successful, skipping escalation.",
+  "example": "Calling Signal before Start sets cmd.Process returns nil, making callers skip termination escalation.",
+  "fix_example": "Return an explicit error when `cmd` or `cmd.Process` is nil instead of returning `nil`.",
+  "trap": "Callers intentionally treat an unstarted process as already terminated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/thruster",
+    "pr_number": 130,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/thruster/pull/130#discussion_r3330434214 at internal/upstream_process.go:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

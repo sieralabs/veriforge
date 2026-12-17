@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-miss-bypasses-loaded-default-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "cache-miss-bypasses-loaded-default-fallback",
+  "category": "data-integrity",
+  "trigger": "An alias lookup misses the primary cache map and queries storage despite a loaded default.",
+  "guard_missing": "Check whether the resolved default configuration is already cached before issuing a storage transaction.",
+  "root_cause": "Cache lookup only checks named key, bypassing loaded default and issuing redundant storage transactions.",
+  "example": "Looking up a numeric alias misses the named map and hits etcd even when the default is cached.",
+  "fix_example": "if !ok && cache.defaultLoaded { return cache.defaultSettings }",
+  "trap": "Not a bug when storage must be queried to observe an exact uncached entry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tikv/pd",
+    "pr_number": 11903,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lhy1024 (Apache-2.0); verbatim comment not stored. Source: https://github.com/tikv/pd/pull/11903#discussion_r4958995695 at pkg/mcs/resourcemanager/server/cse_group.go:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

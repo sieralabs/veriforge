@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reverseproxy-rewrite-drops-x-forwarded-for",
+  "bank": "production",
+  "language": "Go",
+  "class": "reverseproxy-rewrite-drops-x-forwarded-for",
+  "category": "api-contract",
+  "trigger": "ReverseProxy Rewrite uses SetURL without SetXForwarded, stripping incoming client address",
+  "guard_missing": "Call SetXForwarded and copy trusted incoming X-Forwarded-For headers when needed",
+  "root_cause": "Switching ReverseProxy to Rewrite with SetURL strips X-Forwarded-For, losing the original client IP address.",
+  "example": "Migrating ReverseProxy from Director to Rewrite drops X-Forwarded-For, losing client IP",
+  "fix_example": "Call pr.SetXForwarded() inside the Rewrite callback to preserve client forwarding headers.",
+  "trap": "Upstream proxy intentionally strips client forwarding headers at an untrusted edge",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openGemini/openGemini",
+    "pr_number": 998,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zedware (Apache-2.0); verbatim comment not stored. Source: https://github.com/openGemini/openGemini/pull/998#discussion_r4464761133 at lib/proxy/proxy.go:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

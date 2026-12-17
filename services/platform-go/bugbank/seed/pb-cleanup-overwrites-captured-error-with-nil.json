@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-overwrites-captured-error-with-nil",
+  "bank": "production",
+  "language": "Go",
+  "class": "cleanup-overwrites-captured-error-with-nil",
+  "category": "error-handling",
+  "trigger": "Deferred cleanup assigns Close() return value directly to the named error variable",
+  "guard_missing": "Using a separate local variable for cleanup error so success cannot overwrite prior failure",
+  "root_cause": "Deferred cleanup assigns Close() directly to the named error variable, overwriting prior fsync failures.",
+  "example": "Fsync fails and sets perr, then Close succeeds and resets perr to nil, returning nil",
+  "fix_example": "Assign Close() to a local variable or only set the named error when nil.",
+  "trap": "When the cleanup helper only assigns the error if the captured error is already nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "formancehq/ledger",
+    "pr_number": 2806,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NumaryBot (MIT); verbatim comment not stored. Source: https://github.com/formancehq/ledger/pull/2806#discussion_r4944429990 at internal/storage/wal/etcdwal/wal.go:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-flag-arity-pool-pollutes-command",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-flag-arity-pool-pollutes-command",
+  "category": "security",
+  "trigger": "Flag arities from unrelated commands are pooled globally for command-line tokenization",
+  "guard_missing": "Scope flag arity definitions per command or fail closed on conflicting arities",
+  "root_cause": "Pooling flag arities globally lets an unrelated command's value flag consume the subcommand token, bypassing deny rules.",
+  "example": "Unrelated command value flag causes tokenizer to consume positional subcommand and miss deny rule",
+  "fix_example": "Scope flag arity definitions per command or rule instead of merging them into a global pool.",
+  "trap": "All commands share a single global flag schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepcoldy/botmux",
+    "pr_number": 4008,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deepcoldy (MIT); verbatim comment not stored. Source: https://github.com/deepcoldy/botmux/pull/4008#discussion_r4732812074 at src/core/bytedcli-operation-policy-config.ts:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-retriggers-edit-queue-clear",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-retriggers-edit-queue-clear",
+  "category": "ui-state",
+  "trigger": "Retrying a failed edited request preserves its edit ID and clears queued messages.",
+  "guard_missing": "Distinguish retried requests from new edit submissions before clearing pending queue.",
+  "root_cause": "Retrying a failed edit preserves referencedRequestId, triggering edit handler to clear queued messages.",
+  "example": "Retrying failed edit resends referencedRequestId, silently dropping messages queued afterward.",
+  "fix_example": "Clear queue on initial edit submission or distinguish retries from new edits.",
+  "trap": "Retries strip edit-branching metadata or queue clearing happens only at initial submission.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-theia/theia",
+    "pr_number": 18583,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by EclipseSourceAI (EPL-2.0); verbatim comment not stored. Source: https://github.com/eclipse-theia/theia/pull/18583#discussion_r4965085114 at packages/ai-chat/src/common/chat-service.ts:381.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-races-with-already-canceled-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "select-races-with-already-canceled-context",
+  "category": "concurrency",
+  "trigger": "Goroutine read and select run without checking ctx.Err() on canceled context.",
+  "guard_missing": "Check ctx.Err() before starting read goroutine and before processing channel results.",
+  "root_cause": "Starting doRead() before checking ctx.Err() lets ready reader race select and return EOF on canceled contexts.",
+  "example": "Line reader spawns read goroutine and selects, returning EOF when context is canceled.",
+  "fix_example": "Check ctx.Err() != nil before spawning doRead() and before processing channel results.",
+  "trap": "Caller guarantees context is never canceled before entry or EOF is preferred.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "umputun/ralphex",
+    "pr_number": 273,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/umputun/ralphex/pull/273#discussion_r3054537706 at pkg/executor/linereader.go:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

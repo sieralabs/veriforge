@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sorted-gap-scan-includes-negative-values",
+  "bank": "production",
+  "language": "Go",
+  "class": "sorted-gap-scan-includes-negative-values",
+  "category": "data-integrity",
+  "trigger": "Sorted array of used non-negative IDs retains negative entries while free-ID scan starts at zero.",
+  "guard_missing": "Filter or slice out negative values before scanning sorted used IDs from zero.",
+  "root_cause": "Removing the non-negative slice leaves negative IDs in tags, causing the zero-based gap scan to misidentify 0 as free.",
+  "example": "Assigning next free enum tag from 0 fails when sorted tags slice still contains -1.",
+  "fix_example": "Filter or slice out negative values from the sorted tags array before scanning for gaps from zero.",
+  "trap": "Not a bug if negative IDs are disallowed or the scan starts at tags[0].",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jhump/protoreflect",
+    "pr_number": 569,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jhump (Apache-2.0); verbatim comment not stored. Source: https://github.com/jhump/protoreflect/pull/569#discussion_r1315981671 at desc/builder/enum.go:266.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

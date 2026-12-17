@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-connect-notfound-conflated-with-absent-path",
+  "bank": "production",
+  "language": "Rust",
+  "class": "connect-notfound-conflated-with-absent-path",
+  "category": "security",
+  "trigger": "Socket probe treats NotFound from connect as proof that the socket path is absent",
+  "guard_missing": "Rechecking path absence with symlink_metadata after connect returns NotFound",
+  "root_cause": "Treating connect NotFound as path absence misses a dangling symlink placed after the metadata check.",
+  "example": "A dangling symlink at the socket path makes connect return NotFound, bypassing symlink checks",
+  "fix_example": "Recheck path absence with symlink_metadata after connect returns NotFound before proceeding.",
+  "trap": "Not a bug if the directory is root-owned and unprivileged processes cannot replace the path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "next-hat/nanocl",
+    "pr_number": 1544,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/next-hat/nanocl/pull/1544#discussion_r4437360795 at bin/ncproxy/src/utils/nginx.rs:454.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

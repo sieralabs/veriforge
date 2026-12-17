@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sensitive-config-decode-error-fails-open",
+  "bank": "production",
+  "language": "Go",
+  "class": "sensitive-config-decode-error-fails-open",
+  "category": "security",
+  "trigger": "Decoding configured sensitive-values list fails and loader returns early",
+  "guard_missing": "Fail closed by disabling telemetry or redaction consumers when secret loading fails",
+  "root_cause": "Decoding error in sensitive-values loader returns early without failing closed, exporting unmasked secrets.",
+  "example": "Malformed JSON in sensitive-values env var disables masking while spans still export secrets.",
+  "fix_example": "When decoding sensitive values fails, disable telemetry or fail closed instead of returning with masking disabled.",
+  "trap": "Not a bug when environment variable is absent and no secrets were configured.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getporter/porter",
+    "pr_number": 3705,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/getporter/porter/pull/3705#discussion_r4188722484 at pkg/portercontext/telemetry.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

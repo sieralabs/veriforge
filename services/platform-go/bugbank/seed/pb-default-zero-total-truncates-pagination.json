@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-zero-total-truncates-pagination",
+  "bank": "production",
+  "language": "Rust",
+  "class": "default-zero-total-truncates-pagination",
+  "category": "api-contract",
+  "trigger": "A paginated response total field defaults to zero when missing from deserialized JSON",
+  "guard_missing": "Require the total field or fail loudly instead of defaulting it to zero",
+  "root_cause": "Defaulting a missing pagination total to zero masks broken responses and truncates listing after page one.",
+  "example": "Using serde(default) on a pagination total causes missing totals to deserialize as zero",
+  "fix_example": "Require the total field during deserialization so missing totals fail loudly instead of defaulting to zero.",
+  "trap": "Not a bug if the API legitimately omits the total field when zero items exist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mihai-dinculescu/tapo",
+    "pr_number": 629,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mihai-dinculescu (MIT); verbatim comment not stored. Source: https://github.com/mihai-dinculescu/tapo/pull/629#discussion_r3847337396 at tapo/src/responses/schedule_rule_result.rs:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

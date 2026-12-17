@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-post-kill-wait-skips-cleanup",
+  "bank": "production",
+  "language": "Python",
+  "class": "unguarded-post-kill-wait-skips-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "Killed child process fails to exit within timeout, raising TimeoutExpired.",
+  "guard_missing": "Post-kill wait lacks exception handling and a finally block for cleanup.",
+  "root_cause": "Unguarded post-kill wait raises TimeoutExpired, skipping stream closure and state cleanup and hanging close.",
+  "example": "process.wait(timeout=5) after process.kill() without try/finally to close pipes and clear state.",
+  "fix_example": "Catch TimeoutExpired on post-kill wait and close streams and clear process state in finally.",
+  "trap": "When process.wait() has no timeout or cleanup runs in an outer finally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RLinf/RPent",
+    "pr_number": 478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by QuanluZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/RLinf/RPent/pull/478#discussion_r4957074471 at rpent/code_policy/runtime.py:328.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

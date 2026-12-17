@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-best-effort-chown-error-aborts-operation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "best-effort-chown-error-aborts-operation",
+  "category": "error-handling",
+  "trigger": "Propagating EPERM from best-effort chown fails the operation and deletes valid output",
+  "guard_missing": "Log and ignore EPERM from best-effort chown instead of propagating it as fatal",
+  "root_cause": "Propagating EPERM from best-effort chown aborts archive creation and deletes the finished bundle.",
+  "example": "In containers without CAP_CHOWN, propagating chown failure deletes the finished archive",
+  "fix_example": "Ignore chown errors (let _ = chown(...)) when ownership change is best-effort.",
+  "trap": "When strict ownership change is a mandatory security requirement for the output file",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rayfish/rayfish",
+    "pr_number": 130,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ifdario (MPL-2.0); verbatim comment not stored. Source: https://github.com/rayfish/rayfish/pull/130#discussion_r3805331740 at src/daemon/mod.rs:1757.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

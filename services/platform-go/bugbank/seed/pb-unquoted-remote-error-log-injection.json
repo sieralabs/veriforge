@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquoted-remote-error-log-injection",
+  "bank": "production",
+  "language": "Go",
+  "class": "unquoted-remote-error-log-injection",
+  "category": "security",
+  "trigger": "A remote backend returns an error string containing newlines or control characters.",
+  "guard_missing": "Structured logging formats the untrusted error with %v instead of quoting or escaping it.",
+  "root_cause": "Untrusted remote error text is formatted into logs with %v, allowing embedded newlines to forge log entries.",
+  "example": "Logging remote error text with %v lets attackers inject forged log lines via embedded newlines.",
+  "fix_example": "logger.Errorf(\"Failed after retry: %q\", reason)",
+  "trap": "When the logged error string is strictly locally generated or already escaped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uniqush/uniqush-push",
+    "pr_number": 298,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/uniqush/uniqush-push/pull/298#discussion_r3952338026 at pushbackend.go:221.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

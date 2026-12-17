@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unweighted-zero-mass-split-divides-by-zero",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unweighted-zero-mass-split-divides-by-zero",
+  "category": "error-handling",
+  "trigger": "dividing weighted sum by accumulated mass when all samples have zero weight",
+  "guard_missing": "checking that accumulated mass is positive before dividing to compute mean",
+  "root_cause": "Weighted mean divides sum by accumulated mass without guarding against zero mass, producing NaN on zero-weight nodes.",
+  "example": "computing true_sum / true_mass without a positivity guard yields NaN when sample weights are zero",
+  "fix_example": "let mean = if mass > 0.0 { sum / mass } else { 0.0 };",
+  "trap": "Not a bug when sample weights are strictly positive by upstream validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smartcorelib/smartcore",
+    "pr_number": 467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Mec-iS (Apache-2.0); verbatim comment not stored. Source: https://github.com/smartcorelib/smartcore/pull/467#discussion_r4113039282 at src/tree/base_tree_regressor.rs:493.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

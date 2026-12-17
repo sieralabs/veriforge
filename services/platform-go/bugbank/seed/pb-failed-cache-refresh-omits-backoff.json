@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-cache-refresh-omits-backoff",
+  "bank": "production",
+  "language": "Rust",
+  "class": "failed-cache-refresh-omits-backoff",
+  "category": "data-integrity",
+  "trigger": "Stale cache refresh fails and returns cached value without advancing refresh_at.",
+  "guard_missing": "Advance refresh_at with backoff and deduplicate concurrent refreshes via singleflight.",
+  "root_cause": "Returning stale cached value on refresh failure without advancing refresh_at or deduplicating causes every request to retry.",
+  "example": "Returning stale cached CRL on fetch error without updating refresh_at makes every request retry.",
+  "fix_example": "Advance refresh_at with failure backoff on error and deduplicate concurrent refreshes per key.",
+  "trap": "The endpoint is local or failures are already rate-limited.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ferriskey/ferriskey",
+    "pr_number": 2141,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NathaelB (Apache-2.0); verbatim comment not stored. Source: https://github.com/ferriskey/ferriskey/pull/2141#discussion_r4876969108 at core/src/infrastructure/certificate/revocation/crl.rs:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

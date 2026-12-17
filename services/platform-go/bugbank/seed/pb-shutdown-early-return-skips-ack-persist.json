@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shutdown-early-return-skips-ack-persist",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shutdown-early-return-skips-ack-persist",
+  "category": "data-integrity",
+  "trigger": "Shutdown flag is set while an in-flight request completes successfully",
+  "guard_missing": "Persist successful dispatch acknowledgement before returning early on shutdown",
+  "root_cause": "Returning early on shutdown before persisting a successful dispatch leaves the pending claim active, causing duplicate delivery on restart.",
+  "example": "Early return on stopped flag skips recording dispatch, causing duplicate resend on restart",
+  "fix_example": "Persist successful dispatch acknowledgement before checking the shutdown flag and returning.",
+  "trap": "The operation is idempotent and safe to replay on restart.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepcoldy/botmux",
+    "pr_number": 5003,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deepcoldy (MIT); verbatim comment not stored. Source: https://github.com/deepcoldy/botmux/pull/5003#discussion_r4870466086 at src/services/bugfix-bot/watcher.ts:452.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

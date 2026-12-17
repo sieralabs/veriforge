@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-secondary-query-omits-tls-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "secondary-query-omits-tls-config",
+  "category": "security",
+  "trigger": "Secondary or fallback query path creates a client without reusing configured TLS settings.",
+  "guard_missing": "The existing TLS configuration is not passed to the secondary query client.",
+  "root_cause": "Secondary query path creates client without configured TLS settings, causing connections to TLS-only servers to fail.",
+  "example": "Replication controller queries Sentinel without TLS, failing against TLS-only servers and missing failovers.",
+  "fix_example": "Pass the existing TLS configuration into the secondary query client connection info.",
+  "trap": "Not a bug when the secondary endpoint is guaranteed to accept plaintext connections.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OT-CONTAINER-KIT/redis-operator",
+    "pr_number": 1988,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by drivebyer (Apache-2.0); verbatim comment not stored. Source: https://github.com/OT-CONTAINER-KIT/redis-operator/pull/1988#discussion_r4689607172 at internal/controller/redisreplication/redisreplication_sentinel.go:202.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

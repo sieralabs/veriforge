@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transient-status-checked-before-nonretryable-token",
+  "bank": "production",
+  "language": "Python",
+  "class": "transient-status-checked-before-nonretryable-token",
+  "category": "error-handling",
+  "trigger": "Permanent quota or billing error returns HTTP 429 and is retried as transient.",
+  "guard_missing": "Non-retryable error tokens are not checked before matching transient HTTP status codes.",
+  "root_cause": "Transient HTTP status codes are checked before non-retryable tokens, retrying permanent 429 quota errors.",
+  "example": "Returning True for status 429 before checking insufficient_quota in the error message.",
+  "fix_example": "Check non-retryable status codes and error tokens before matching transient HTTP statuses.",
+  "trap": "When all 429 responses from an endpoint represent transient rate limits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RLinf/RPent",
+    "pr_number": 478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by QuanluZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/RLinf/RPent/pull/478#discussion_r4957074483 at rpent/planner/stateless/retry.py:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

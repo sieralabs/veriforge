@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-dependency-watch-strands-failed-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-dependency-watch-strands-failed-resource",
+  "category": "resource-lifecycle",
+  "trigger": "Controller fails permanently on a missing dependency without watching it or requeuing.",
+  "guard_missing": "No watch on the referenced dependency or delayed requeue after creation.",
+  "root_cause": "Controller watches only the primary resource and returns without requeuing on missing dependencies, stranding failed resources.",
+  "example": "Backup created before its Secret stays Failed even after the Secret is created.",
+  "fix_example": "Watch the referenced dependency or return a requeue delay when the dependency is missing.",
+  "trap": "Not a bug when users must recreate the resource after fixing dependencies.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OT-CONTAINER-KIT/redis-operator",
+    "pr_number": 1765,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shubham-cmyk (Apache-2.0); verbatim comment not stored. Source: https://github.com/OT-CONTAINER-KIT/redis-operator/pull/1765#discussion_r3416847082 at internal/controller/redisbackup/redisbackup_controller.go:278.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

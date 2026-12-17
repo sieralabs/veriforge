@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-manuallydrop-uninitialized-violates-validity",
+  "bank": "production",
+  "language": "Rust",
+  "class": "manuallydrop-uninitialized-violates-validity",
+  "category": "resource-lifecycle",
+  "trigger": "Constructing ManuallyDrop with uninitialized memory for validity-invariant types",
+  "guard_missing": "Use MaybeUninit instead of ManuallyDrop for uninitialized storage",
+  "root_cause": "Wrapping uninitialized memory in ManuallyDrop still violates Rust type validity invariants",
+  "example": "ManuallyDrop over uninitialized bool causes UB due to invalid bit pattern",
+  "fix_example": "Use MaybeUninit::uninit or union so uninitialized memory never materializes as T",
+  "trap": "Type T has no validity invariants like byte arrays",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bluss/arrayvec",
+    "pr_number": 97,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RalfJung (Apache-2.0); verbatim comment not stored. Source: https://github.com/bluss/arrayvec/pull/97#discussion_r238095191 at src/maybe_uninit.rs:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

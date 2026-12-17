@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-nonempty-ffi-batch-reports-success",
+  "bank": "production",
+  "language": "Rust",
+  "class": "null-nonempty-ffi-batch-reports-success",
+  "category": "api-contract",
+  "trigger": "FFI batch function receives a null pointer with nonzero count and invokes completion callback",
+  "guard_missing": "Rejecting null pointer with nonzero length instead of treating it as an empty no-op",
+  "root_cause": "FFI batch function invokes completion callback for null pointer with nonzero count, masking invalid input.",
+  "example": "Calling batch compute with steps=NULL and n_steps=4 triggers done_cb, letting callers read stale masks",
+  "fix_example": "Allow n_steps == 0 as a no-op, but fail loudly when steps is null and n_steps > 0.",
+  "trap": "When n_steps is zero and a null pointer is explicitly documented as a valid no-op.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "guidance-ai/llguidance",
+    "pr_number": 352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mmoskal (MIT); verbatim comment not stored. Source: https://github.com/guidance-ai/llguidance/pull/352#discussion_r3399279162 at parser/src/ffi.rs:947.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

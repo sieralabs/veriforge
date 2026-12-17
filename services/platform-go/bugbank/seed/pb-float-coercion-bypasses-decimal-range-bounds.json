@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float-coercion-bypasses-decimal-range-bounds",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "float-coercion-bypasses-decimal-range-bounds",
+  "category": "api-contract",
+  "trigger": "Arbitrary-precision decimal string is coerced to IEEE-754 float before min/max comparison.",
+  "guard_missing": "Compare decimal strings losslessly or reject values outside exact float precision.",
+  "root_cause": "Coercing decimal strings to IEEE-754 floats before range comparison rounds boundary values, bypassing min/max bounds.",
+  "example": "9007199254740993 rounds to 9007199254740992 in float64 and passes max bound check.",
+  "fix_example": "Compare decimal strings using exact lossless comparison or fail closed on unrepresentable values.",
+  "trap": "Approximate IEEE-754 float comparison is explicitly intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepcoldy/botmux",
+    "pr_number": 4008,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deepcoldy (MIT); verbatim comment not stored. Source: https://github.com/deepcoldy/botmux/pull/4008#discussion_r4732851771 at src/core/bytedcli-command-declaration.ts:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

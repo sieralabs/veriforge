@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-closed-issue-dedup-skips-regression",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "closed-issue-dedup-skips-regression",
+  "category": "data-integrity",
+  "trigger": "Fixed issue is closed, then recurring failure matches closed issue",
+  "guard_missing": "Filter closed issues or use them only as recurrence evidence",
+  "root_cause": "Deduplication matches closed issues, skipping new tickets for recurring regressions",
+  "example": "Issue deduplicator searches closed issues and skips creating new ticket",
+  "fix_example": "Deduplicate against open issues, using closed matches only as evidence",
+  "trap": "Deduplication intentionally reopens closed issues instead of skipping regressions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/waza",
+    "pr_number": 1386,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/waza/pull/1386#discussion_r4953071556 at .github/scripts/ci-doctor.cjs:1789.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

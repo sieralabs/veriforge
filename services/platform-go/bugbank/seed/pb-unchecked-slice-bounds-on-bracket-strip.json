@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-slice-bounds-on-bracket-strip",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-slice-bounds-on-bracket-strip",
+  "category": "api-contract",
+  "trigger": "String slicing strips outer brackets with s[1:len(s)-1] when length is less than two.",
+  "guard_missing": "Check len(s) >= 2 and verify bracket delimiters before slicing outer characters.",
+  "root_cause": "Slicing s[1:len(s)-1] when len(s) < 2 panics with out-of-bounds slice indices.",
+  "example": "Guarding only len(s) != 0 before s[1:len(s)-1] panics on single-character strings.",
+  "fix_example": "Check len(s) >= 2 and verify bracket delimiters before slicing outer characters.",
+  "trap": "Not a bug when callers guarantee length >= 2 and bracketed format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "edgexfoundry/edgex-go",
+    "pr_number": 5234,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by judehung (Apache-2.0); verbatim comment not stored. Source: https://github.com/edgexfoundry/edgex-go/pull/5234#discussion_r2302777443 at internal/core/data/application/reading.go:560.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

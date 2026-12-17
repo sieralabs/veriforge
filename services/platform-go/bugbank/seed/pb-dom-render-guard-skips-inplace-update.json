@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dom-render-guard-skips-inplace-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dom-render-guard-skips-inplace-update",
+  "category": "ui-state",
+  "trigger": "Render function returns early when target DOM element already exists instead of updating its content",
+  "guard_missing": "Reuse existing DOM element and update its text or attributes on subsequent render calls",
+  "root_cause": "Render returns early when the badge element exists, leaving stale cached content on screen.",
+  "example": "Stale-while-revalidate renders cached value first, then fresh fetch returns early because badge element already exists",
+  "fix_example": "Reuse existing badge element if present, create if missing, then update textContent in place.",
+  "trap": "Element is static and only ever rendered once per page load.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RLinf/RPent",
+    "pr_number": 464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sonorous281 (Apache-2.0); verbatim comment not stored. Source: https://github.com/RLinf/RPent/pull/464#discussion_r4944048020 at docs/_static/js/github-stars.js:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

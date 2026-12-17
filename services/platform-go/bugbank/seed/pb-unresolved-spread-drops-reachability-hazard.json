@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unresolved-spread-drops-reachability-hazard",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unresolved-spread-drops-reachability-hazard",
+  "category": "data-integrity",
+  "trigger": "Arg normalizer returns empty list for spread, making index lookup None",
+  "guard_missing": "Emit fallback hazard when spread args block static index resolution",
+  "root_cause": "Empty normalized list for unresolved spread skips reachability hazard",
+  "example": "Dynamic spread in callback call returns empty args and drops tracking",
+  "fix_example": "if norm.get(1).is_none() && has_spread(args) { return self.unresolved_hazard(); }",
+  "trap": "Normalizer only handles literal lists and callers treat empty as unknown",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "illegalstudio/elephc",
+    "pr_number": 2784,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by phcorp (MIT); verbatim comment not stored. Source: https://github.com/illegalstudio/elephc/pull/2784#discussion_r4952441812 at src/optimize/reachability/usage/expressions.rs:517.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

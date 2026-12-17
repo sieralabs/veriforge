@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parallel-ffi-writes-lack-disjoint-buffer-contract",
+  "bank": "production",
+  "language": "Rust",
+  "class": "parallel-ffi-writes-lack-disjoint-buffer-contract",
+  "category": "concurrency",
+  "trigger": "Parallel FFI batch API writes caller buffers without requiring disjoint ranges",
+  "guard_missing": "Safety contract or runtime check ensuring pairwise non-overlapping destination slices",
+  "root_cause": "Parallel FFI workers write caller buffers concurrently without requiring disjoint destination slices",
+  "example": "Overlapping mask_dest slices across batch steps cause concurrent Rayon workers to race",
+  "fix_example": "Require destination buffer slices to be pairwise disjoint in safety contract or check",
+  "trap": "Steps execute sequentially or API copies into internally owned buffers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "guidance-ai/llguidance",
+    "pr_number": 352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mmoskal (MIT); verbatim comment not stored. Source: https://github.com/guidance-ai/llguidance/pull/352#discussion_r3399279150 at parser/src/ffi.rs:972.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

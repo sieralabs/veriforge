@@ -736,9 +736,9 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
   const nodes = Array.from(stage.querySelectorAll<HTMLElement>('.vf-growth-node'))
   if (!curvePath || !tracerDot || !nodes.length) return
 
-  const initialPillText = pill?.textContent?.trim() || '2,911 Curated Patterns'
+  const initialPillText = pill?.textContent?.trim() || '3,140 Curated Patterns'
   const pillNumMatch = /^([0-9][0-9,]*)/.exec(initialPillText)
-  const targetPatternCount = pillNumMatch ? Number(pillNumMatch[1].replace(/,/g, '')) : 2911
+  const targetPatternCount = pillNumMatch ? Number(pillNumMatch[1].replace(/,/g, '')) : 3140
   const startPatternCount = Math.max(0, targetPatternCount - 60)
 
   const applyFinalCurve = (): void => {

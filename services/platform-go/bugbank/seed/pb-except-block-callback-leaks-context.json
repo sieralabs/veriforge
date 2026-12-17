@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-except-block-callback-leaks-context",
+  "bank": "production",
+  "language": "Python",
+  "class": "except-block-callback-leaks-context",
+  "category": "error-handling",
+  "trigger": "A fallback function is called inside an except block and raises its own exception.",
+  "guard_missing": "Fallback invocation is moved outside the except block using a flag or else branch.",
+  "root_cause": "Calling a fallback function inside an except block attaches the caught exception as __context__ if the fallback raises.",
+  "example": "An except handler calls the wrapped function directly, attaching the caught error as __context__.",
+  "fix_example": "Move the fallback invocation outside the except block using a flag or try-except-else structure.",
+  "trap": "The exception is raised intentionally to chain context, or fn cannot raise.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mlco2/codecarbon",
+    "pr_number": 1334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jamalkamaladdin (MIT); verbatim comment not stored. Source: https://github.com/mlco2/codecarbon/pull/1334#discussion_r4117743038 at codecarbon/emissions_tracker.py:2084.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

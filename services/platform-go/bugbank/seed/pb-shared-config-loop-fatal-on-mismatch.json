@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-config-loop-fatal-on-mismatch",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-config-loop-fatal-on-mismatch",
+  "category": "error-handling",
+  "trigger": "A shared config-parsing loop is changed from warn-and-skip to fatal exit on type mismatch",
+  "guard_missing": "Restrict strict fatal validation to the specific key instead of the shared loop",
+  "root_cause": "Shared config-parsing loop uses fatal exit on type mismatch, aborting on unrelated optional settings.",
+  "example": "Changing logger.Warnf to logger.Fatalf in a TOML loop aborts on unrelated optional settings",
+  "fix_example": "Keep warn-and-continue for general keys and apply fatal validation only to the target key.",
+  "trap": "All config keys in the loop are intentionally required to be strictly fatal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "warrensbox/terraform-switcher",
+    "pr_number": 858,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/warrensbox/terraform-switcher/pull/858#discussion_r4810868019 at lib/param_parsing/toml.go:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

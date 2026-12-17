@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pty-resize-before-slave-setup-loses-dimensions",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pty-resize-before-slave-setup-loses-dimensions",
+  "category": "resource-lifecycle",
+  "trigger": "PTY resize is called before slave STREAMS modules like ptem are pushed",
+  "guard_missing": "Call slave PTY setup before resizing the PTY so TIOCSWINSZ is handled",
+  "root_cause": "Resizing PTY before pushing slave ptem module loses initial dimensions when ptem initializes to zero.",
+  "example": "Calling pty.resize before prepare_pts drops initial dimensions when ptem initializes size to zero",
+  "fix_example": "Call prepare_pts(&pts) before pty.resize(...) so the slave module receives the dimensions.",
+  "trap": "When the OS handles TIOCSWINSZ on the master without slave module setup",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rayfish/rayfish",
+    "pr_number": 255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ifdario (MPL-2.0); verbatim comment not stored. Source: https://github.com/rayfish/rayfish/pull/255#discussion_r4309751049 at src/ssh/session.rs:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
