@@ -676,5 +676,18 @@ class PipelineBudgetTests(unittest.TestCase):
         )
 
 
+    def test_escape_log_controls_neutralizes_terminal_and_newline_injections(self):
+        from server import _escape_log_controls
+
+        raw = "GET /\x1b[31mred\r\nFAKE LOG\x07 HTTP/1.1"
+        escaped = _escape_log_controls(raw)
+        self.assertNotIn("\x1b", escaped)
+        self.assertNotIn("\r", escaped)
+        self.assertNotIn("\n", escaped)
+        self.assertNotIn("\x07", escaped)
+        self.assertIn("\\x1b", escaped)
+        self.assertIn("\\r\\n", escaped)
+
+
 if __name__ == "__main__":
     unittest.main()

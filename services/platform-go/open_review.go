@@ -191,6 +191,7 @@ type openReviewInput struct {
 	contextFiles   []ReviewContentItem
 	diffContext    string
 	files          []string
+	private        bool
 	truncated      bool
 	warnings       []string
 	identity       string
@@ -523,33 +524,44 @@ func newGitHubOpenClient() *githubOpenClient {
 }
 
 func (c *githubOpenClient) get(ctx context.Context, requestURL string, maxBytes int64) ([]byte, error) {
+	body, _, err := c.getCounted(ctx, requestURL, maxBytes)
+	return body, err
+}
+
+// getCounted performs an HTTP GET bounded by maxBytes and always reports the
+// number of response body bytes read, even when the response is rejected.
+func (c *githubOpenClient) getCounted(ctx context.Context, requestURL string, maxBytes int64) ([]byte, int64, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req.Header.Set("Accept", "text/plain, application/octet-stream, */*")
 	req.Header.Set("User-Agent", "veriforge-open-review/1")
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusForbidden {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
-		return nil, &openAPIError{status: http.StatusTooManyRequests, code: "github_rate_limited", message: "GitHub public rate limit was reached; retry later"}
+		n, _ := io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
+		return nil, n, &openAPIError{status: http.StatusTooManyRequests, code: "github_rate_limited", message: "GitHub public rate limit was reached; retry later"}
 	}
 	if resp.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
-		return nil, fmt.Errorf("github returned status %d", resp.StatusCode)
+		n, _ := io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
+		return nil, n, fmt.Errorf("github returned status %d", resp.StatusCode)
+	}
+	if maxBytes < 0 {
+		maxBytes = 0
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	bytesRead := int64(len(body))
 	if err != nil {
-		return nil, err
+		return nil, bytesRead, err
 	}
-	if int64(len(body)) > maxBytes {
-		return nil, errors.New("github response exceeds the maximum size")
+	if bytesRead > maxBytes {
+		return nil, bytesRead, errors.New("github response exceeds the maximum size")
 	}
-	return body, nil
+	return body, bytesRead, nil
 }
 
 func parsePullHeadSHA(body []byte, number int) (string, bool) {
@@ -629,25 +641,33 @@ func validGitHubFilePath(path string) bool {
 // ceiling. A file larger than the remaining budget errors, and the caller
 // falls back to the diff excerpt exactly as for any other fetch failure.
 func (c *githubOpenClient) rawFile(ctx context.Context, pr openPullRequest, sha, path string, maxChars int) (string, error) {
+	content, _, err := c.rawFileBudgeted(ctx, pr, sha, path, maxChars, maxGitHubRawFileBytes)
+	return content, err
+}
+
+func (c *githubOpenClient) rawFileBudgeted(ctx context.Context, pr openPullRequest, sha, path string, maxChars int, maxDownloadBytes int64) (string, int64, error) {
 	if !validGitHubFilePath(path) {
-		return "", errors.New("invalid file path")
+		return "", 0, errors.New("invalid file path")
 	}
 	if maxChars > maxChunkedReviewTotalContentChars {
 		maxChars = maxChunkedReviewTotalContentChars
 	}
-	if maxChars < 1 {
-		return "", errors.New("file exceeds the remaining review content budget")
+	if maxChars < 1 || maxDownloadBytes < 1 {
+		return "", 0, errors.New("file exceeds the remaining review content budget")
 	}
 	requestURL := fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s/%s", pr.Owner, pr.Repo, sha, escapeRawPath(path))
 	byteCap := min(int64(maxChars)*4+1, maxGitHubRawFileBytes)
-	body, err := c.get(ctx, requestURL, byteCap)
+	if maxDownloadBytes < byteCap {
+		byteCap = maxDownloadBytes
+	}
+	body, bytesRead, err := c.getCounted(ctx, requestURL, byteCap)
 	if err != nil {
-		return "", err
+		return "", bytesRead, err
 	}
 	if utf8.RuneCount(body) > maxChars || !utf8.Valid(body) {
-		return "", errors.New("file is binary or exceeds the remaining review content budget")
+		return "", bytesRead, errors.New("file is binary or exceeds the remaining review content budget")
 	}
-	return string(body), nil
+	return string(body), bytesRead, nil
 }
 
 type diffFile struct {
@@ -1359,6 +1379,12 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 	warnings := []string{}
 	truncated := false
 	total := 0
+	attemptedFetches := 0
+	// Share one cumulative download-byte budget across all raw responses
+	// (including oversized or rejected downloads) and cap attempted fetches
+	// independently of accepted files so rename-only or oversized files cannot
+	// amplify bandwidth or stall PR preparation.
+	remainingDownloadBytes := int64(maxGitHubRawFileBytes)
 	type diffFallback struct {
 		content   string
 		truncated bool
@@ -1376,13 +1402,22 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		if file.deleted || file.binary || !validGitHubFilePath(path) {
 			continue
 		}
+		if attemptedFetches >= maxReviewContents || remainingDownloadBytes <= 0 {
+			truncated = true
+			break
+		}
 		if ctx.Err() != nil {
 			return openReviewInput{}, false, &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
 		}
-		// The raw fetch is bounded by the remaining chunked content
-		// budget: a raw file larger than that budget errors and falls
-		// back to the diff excerpt exactly as any other fetch failure.
-		content, rawErr := c.rawFile(ctx, pr, headSHA, path, maxChunkedReviewTotalContentChars-total)
+		attemptedFetches++
+		// The raw fetch is bounded by both the remaining chunked content
+		// budget and the shared cumulative download-byte budget across all
+		// responses (including rejected ones).
+		content, downloadedBytes, rawErr := c.rawFileBudgeted(ctx, pr, headSHA, path, maxChunkedReviewTotalContentChars-total, remainingDownloadBytes)
+		remainingDownloadBytes -= downloadedBytes
+		if remainingDownloadBytes < 0 {
+			remainingDownloadBytes = 0
+		}
 		if rawErr != nil && (ctx.Err() != nil || errors.Is(rawErr, context.Canceled) || errors.Is(rawErr, context.DeadlineExceeded)) {
 			return openReviewInput{}, false, &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
 		}
@@ -1758,6 +1793,7 @@ func (s *openReviewService) admittedInput(jobID string, fallback openReviewInput
 // when the excerpts are still present, from the excerpts themselves), and
 // the deterministic citation-verification counts a completed run stored.
 func applyOpenInputMetadata(input *openReviewInput, metadata openReviewJobMetadata) {
+	input.private = input.private || metadata.Private
 	input.truncated = metadata.Truncated
 	input.warnings = append([]string(nil), metadata.Warnings...)
 	input.coverage = cloneOpenReviewCoverage(metadata.Coverage)
@@ -1821,6 +1857,7 @@ func openInputFromRecording(record openReviewRecording) openReviewInput {
 		truncated = *record.AdmissionTruncated
 	}
 	return openReviewInput{
+		private:           record.Private,
 		repository:        record.Repository,
 		pullRequest:       cloneOpenPullRequest(record.PullRequest),
 		pullRequestURL:    record.PullRequestURL,
@@ -2305,6 +2342,9 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			// in-flight job must not report a previous admission's
 			// coverage as its own.
 			if record, exists, recordErr := s.recorder.snapshot(jobID); recordErr == nil && exists && openRecordingCoversAdmission(record, admissionID) {
+				if record.Private {
+					input.private = true
+				}
 				applyRecordingCoverageFallback(&input, record)
 				// The same lost-metadata rewrite that dropped the
 				// stored coverage also dropped the citation counts;
@@ -2314,7 +2354,7 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 				applyRecordingCitationFallback(&input, record)
 			}
 		}
-		if !ok {
+		if !ok || input.private {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}

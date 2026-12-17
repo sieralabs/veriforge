@@ -169,10 +169,13 @@ pub struct ArtifactDir {
 impl ArtifactDir {
     pub fn new(parent: &Path) -> Result<Self, BoundaryError> {
         validate_artifact_parent(parent)?;
-        fs::create_dir_all(parent)?;
-        validate_artifact_parent(parent)?;
+        #[cfg(not(unix))]
+        {
+            fs::create_dir_all(parent)?;
+            validate_artifact_parent(parent)?;
+        }
         #[cfg(unix)]
-        let parent_fd = open_directory(parent)?;
+        let parent_fd = open_or_create_artifact_parent_fd(parent)?;
         let mut attempt = 0u32;
         loop {
             let name = if attempt < 100 {
@@ -321,37 +324,7 @@ impl ArtifactDir {
 
     #[cfg(unix)]
     fn remove_contents(&self) -> Result<(), BoundaryError> {
-        let duplicate = unsafe { libc::dup(self.dir_fd) };
-        if duplicate < 0 {
-            return Err(io::Error::last_os_error().into());
-        }
-        let directory = unsafe { libc::fdopendir(duplicate) };
-        if directory.is_null() {
-            let error = io::Error::last_os_error();
-            close_fd(duplicate);
-            return Err(error.into());
-        }
-        loop {
-            unsafe { *libc::__errno_location() = 0 };
-            let entry = unsafe { libc::readdir(directory) };
-            if entry.is_null() {
-                let error = io::Error::last_os_error();
-                unsafe { libc::closedir(directory) };
-                return if error.raw_os_error() == Some(0) {
-                    Ok(())
-                } else {
-                    Err(error.into())
-                };
-            }
-            let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
-            if name.to_bytes() == b"." || name.to_bytes() == b".." {
-                continue;
-            }
-            if let Err(error) = remove_entry_at(self.dir_fd, name) {
-                unsafe { libc::closedir(directory) };
-                return Err(error);
-            }
-        }
+        remove_contents_at(self.dir_fd)
     }
 }
 
@@ -420,23 +393,6 @@ impl Drop for ArtifactDir {
 }
 
 #[cfg(unix)]
-fn open_directory(path: &Path) -> Result<RawFd, BoundaryError> {
-    let path = std::ffi::CString::new(path.as_os_str().as_encoded_bytes())
-        .map_err(|_| io::Error::other("invalid artifact path"))?;
-    let fd = unsafe {
-        libc::open(
-            path.as_ptr(),
-            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-        )
-    };
-    if fd < 0 {
-        Err(io::Error::last_os_error().into())
-    } else {
-        Ok(fd)
-    }
-}
-
-#[cfg(unix)]
 fn open_directory_at(parent_fd: RawFd, name: &std::ffi::CStr) -> Result<RawFd, BoundaryError> {
     let fd = unsafe {
         libc::openat(
@@ -477,30 +433,166 @@ fn remove_owned_dir_at(parent_fd: RawFd, name: &str, dir_fd: RawFd) -> Result<()
 }
 
 #[cfg(unix)]
-fn remove_entry_at(dir_fd: RawFd, name: &std::ffi::CStr) -> Result<(), BoundaryError> {
-    let result = unsafe { libc::unlinkat(dir_fd, name.as_ptr(), 0) };
-    if result == 0 || io::Error::last_os_error().kind() == io::ErrorKind::NotFound {
-        return Ok(());
-    }
-    let error = io::Error::last_os_error();
-    if !matches!(error.raw_os_error(), Some(libc::EISDIR | libc::EPERM)) {
-        return Err(error.into());
-    }
+const MAX_CLEANUP_OPEN_FDS: usize = 32;
+#[cfg(unix)]
+const MAX_CLEANUP_ENTRIES: usize = 100_000;
 
-    let child_fd = open_directory_at(dir_fd, name)?;
-    let result = remove_contents_at(child_fd);
-    close_fd(child_fd);
-    result?;
-    let result = unsafe { libc::unlinkat(dir_fd, name.as_ptr(), libc::AT_REMOVEDIR) };
-    if result == 0 || io::Error::last_os_error().kind() == io::ErrorKind::NotFound {
-        Ok(())
-    } else {
-        Err(io::Error::last_os_error().into())
+#[cfg(unix)]
+fn open_or_create_artifact_parent_fd(parent: &Path) -> Result<RawFd, BoundaryError> {
+    if parent.as_os_str().is_empty() {
+        return Err(BoundaryError::InvalidArtifactPath(
+            "artifact parent path must not be empty",
+        ));
+    }
+    let mut components = parent.components();
+    let mut cur_fd = match components.next() {
+        Some(Component::RootDir) => {
+            let root = std::ffi::CString::new("/").expect("root path has no NUL");
+            let fd = unsafe {
+                libc::open(
+                    root.as_ptr(),
+                    libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC,
+                )
+            };
+            if fd < 0 {
+                return Err(io::Error::last_os_error().into());
+            }
+            fd
+        }
+        Some(Component::CurDir) => {
+            let dot = std::ffi::CString::new(".").expect("dot has no NUL");
+            let fd = unsafe {
+                libc::open(
+                    dot.as_ptr(),
+                    libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC,
+                )
+            };
+            if fd < 0 {
+                return Err(io::Error::last_os_error().into());
+            }
+            fd
+        }
+        Some(Component::Normal(first)) => {
+            let dot = std::ffi::CString::new(".").expect("dot has no NUL");
+            let base_fd = unsafe {
+                libc::open(
+                    dot.as_ptr(),
+                    libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC,
+                )
+            };
+            if base_fd < 0 {
+                return Err(io::Error::last_os_error().into());
+            }
+            match step_or_create_dir_component(base_fd, first) {
+                Ok(next_fd) => {
+                    close_fd(base_fd);
+                    next_fd
+                }
+                Err(error) => {
+                    close_fd(base_fd);
+                    return Err(error);
+                }
+            }
+        }
+        _ => {
+            return Err(BoundaryError::InvalidArtifactPath(
+                "artifact parent path contains invalid component",
+            ));
+        }
+    };
+
+    for component in components {
+        match component {
+            Component::CurDir => continue,
+            Component::Normal(segment) => match step_or_create_dir_component(cur_fd, segment) {
+                Ok(next_fd) => {
+                    close_fd(cur_fd);
+                    cur_fd = next_fd;
+                }
+                Err(error) => {
+                    close_fd(cur_fd);
+                    return Err(error);
+                }
+            },
+            _ => {
+                close_fd(cur_fd);
+                return Err(BoundaryError::InvalidArtifactPath(
+                    "artifact parent path contains parent traversal or invalid component",
+                ));
+            }
+        }
+    }
+    Ok(cur_fd)
+}
+
+#[cfg(unix)]
+fn step_or_create_dir_component(
+    parent_fd: RawFd,
+    segment: &std::ffi::OsStr,
+) -> Result<RawFd, BoundaryError> {
+    use std::os::unix::ffi::OsStrExt;
+    let seg_c = std::ffi::CString::new(segment.as_bytes()).map_err(|_| {
+        BoundaryError::InvalidArtifactPath("artifact parent component contains NUL")
+    })?;
+    let flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+    let fd = unsafe { libc::openat(parent_fd, seg_c.as_ptr(), flags) };
+    if fd >= 0 {
+        return Ok(fd);
+    }
+    let err = io::Error::last_os_error();
+    match err.raw_os_error() {
+        Some(libc::ENOENT) => {
+            let mk = unsafe { libc::mkdirat(parent_fd, seg_c.as_ptr(), 0o700) };
+            if mk != 0 {
+                let mk_err = io::Error::last_os_error();
+                if mk_err.kind() != io::ErrorKind::AlreadyExists {
+                    return Err(mk_err.into());
+                }
+            }
+            let fd2 = unsafe { libc::openat(parent_fd, seg_c.as_ptr(), flags) };
+            if fd2 >= 0 {
+                Ok(fd2)
+            } else {
+                let err2 = io::Error::last_os_error();
+                if matches!(err2.raw_os_error(), Some(libc::ELOOP | libc::ENOTDIR)) {
+                    Err(BoundaryError::InvalidArtifactPath(
+                        "artifact parent component is a symlink or non-directory",
+                    ))
+                } else {
+                    Err(err2.into())
+                }
+            }
+        }
+        Some(libc::ELOOP | libc::ENOTDIR) => Err(BoundaryError::InvalidArtifactPath(
+            "artifact parent component is a symlink or non-directory",
+        )),
+        _ => Err(err.into()),
     }
 }
 
 #[cfg(unix)]
-fn remove_contents_at(dir_fd: RawFd) -> Result<(), BoundaryError> {
+fn reopen_rel_dir(root_fd: RawFd, rel_path: &[std::ffi::CString]) -> Result<RawFd, BoundaryError> {
+    let mut cur_fd = unsafe { libc::dup(root_fd) };
+    if cur_fd < 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    for segment in rel_path {
+        match open_directory_at(cur_fd, segment) {
+            Ok(next_fd) => {
+                close_fd(cur_fd);
+                cur_fd = next_fd;
+            }
+            Err(error) => {
+                close_fd(cur_fd);
+                return Err(error);
+            }
+        }
+    }
+    Ok(cur_fd)
+}
+
+#[cfg(unix)]
+fn list_dir_entries(dir_fd: RawFd) -> Result<Vec<std::ffi::CString>, BoundaryError> {
     let duplicate = unsafe { libc::dup(dir_fd) };
     if duplicate < 0 {
         return Err(io::Error::last_os_error().into());
@@ -511,6 +603,7 @@ fn remove_contents_at(dir_fd: RawFd) -> Result<(), BoundaryError> {
         close_fd(duplicate);
         return Err(error.into());
     }
+    let mut names = Vec::new();
     loop {
         unsafe { *libc::__errno_location() = 0 };
         let entry = unsafe { libc::readdir(directory) };
@@ -518,19 +611,145 @@ fn remove_contents_at(dir_fd: RawFd) -> Result<(), BoundaryError> {
             let error = io::Error::last_os_error();
             unsafe { libc::closedir(directory) };
             return if error.raw_os_error() == Some(0) {
-                Ok(())
+                Ok(names)
             } else {
                 Err(error.into())
             };
         }
         let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
         if name.to_bytes() != b"." && name.to_bytes() != b".." {
-            if let Err(error) = remove_entry_at(dir_fd, name) {
-                unsafe { libc::closedir(directory) };
-                return Err(error);
-            }
+            names.push(name.to_owned());
         }
     }
+}
+
+/// Iteratively removes all entries under `root_dir_fd` with bounded stack and
+/// open file descriptors so deeply nested directories cannot overflow the
+/// caller thread stack or exhaust file descriptors.
+#[cfg(unix)]
+fn remove_contents_at(root_dir_fd: RawFd) -> Result<(), BoundaryError> {
+    struct Frame {
+        name: Option<std::ffi::CString>,
+        fd: Option<RawFd>,
+        pending_dirs: Vec<std::ffi::CString>,
+        scanned: bool,
+    }
+
+    let mut stack: Vec<Frame> = vec![Frame {
+        name: None,
+        fd: None,
+        pending_dirs: Vec::new(),
+        scanned: false,
+    }];
+    let mut rel_path: Vec<std::ffi::CString> = Vec::new();
+    let mut open_fds: usize = 0;
+    let mut entries_visited: usize = 0;
+
+    let close_all = |stack: &mut Vec<Frame>| {
+        for frame in stack.iter_mut() {
+            if let Some(fd) = frame.fd.take() {
+                close_fd(fd);
+            }
+        }
+    };
+
+    let result: Result<(), BoundaryError> = (|| {
+        while let Some(top_idx) = stack.len().checked_sub(1) {
+            let cur_fd = if top_idx == 0 {
+                root_dir_fd
+            } else {
+                if stack[top_idx].fd.is_none() {
+                    let reopened = reopen_rel_dir(root_dir_fd, &rel_path)?;
+                    stack[top_idx].fd = Some(reopened);
+                    open_fds += 1;
+                }
+                stack[top_idx].fd.expect("reopened fd")
+            };
+
+            if !stack[top_idx].scanned {
+                stack[top_idx].scanned = true;
+                let entries = list_dir_entries(cur_fd)?;
+                let mut subdirs = Vec::new();
+                for entry_name in entries {
+                    entries_visited += 1;
+                    if entries_visited > MAX_CLEANUP_ENTRIES {
+                        return Err(io::Error::other(
+                            "artifact cleanup exceeded maximum entry budget",
+                        )
+                        .into());
+                    }
+                    let rc = unsafe { libc::unlinkat(cur_fd, entry_name.as_ptr(), 0) };
+                    if rc == 0 || io::Error::last_os_error().kind() == io::ErrorKind::NotFound {
+                        continue;
+                    }
+                    let err = io::Error::last_os_error();
+                    if matches!(err.raw_os_error(), Some(libc::EISDIR | libc::EPERM)) {
+                        subdirs.push(entry_name);
+                    } else {
+                        return Err(err.into());
+                    }
+                }
+                stack[top_idx].pending_dirs = subdirs;
+            }
+
+            if let Some(next_dir) = stack[top_idx].pending_dirs.pop() {
+                if open_fds >= MAX_CLEANUP_OPEN_FDS {
+                    for ancestor in stack.iter_mut().skip(1) {
+                        if let Some(old_fd) = ancestor.fd.take() {
+                            close_fd(old_fd);
+                            open_fds = open_fds.saturating_sub(1);
+                            break;
+                        }
+                    }
+                }
+                let child_fd = match open_directory_at(cur_fd, &next_dir) {
+                    Ok(fd) => fd,
+                    Err(BoundaryError::Io(err)) if err.kind() == io::ErrorKind::NotFound => {
+                        continue;
+                    }
+                    Err(error) => return Err(error),
+                };
+                open_fds += 1;
+                rel_path.push(next_dir.clone());
+                stack.push(Frame {
+                    name: Some(next_dir),
+                    fd: Some(child_fd),
+                    pending_dirs: Vec::new(),
+                    scanned: false,
+                });
+                continue;
+            }
+
+            let finished = stack.pop().expect("non-empty stack");
+            if let Some(fd) = finished.fd {
+                close_fd(fd);
+                open_fds = open_fds.saturating_sub(1);
+            }
+            if let Some(dir_name) = finished.name {
+                rel_path.pop();
+                let parent_idx = stack.len() - 1;
+                let parent_fd = if parent_idx == 0 {
+                    root_dir_fd
+                } else {
+                    if stack[parent_idx].fd.is_none() {
+                        let reopened = reopen_rel_dir(root_dir_fd, &rel_path)?;
+                        stack[parent_idx].fd = Some(reopened);
+                        open_fds += 1;
+                    }
+                    stack[parent_idx].fd.expect("reopened parent fd")
+                };
+                let rc =
+                    unsafe { libc::unlinkat(parent_fd, dir_name.as_ptr(), libc::AT_REMOVEDIR) };
+                if rc != 0 && io::Error::last_os_error().kind() != io::ErrorKind::NotFound {
+                    return Err(io::Error::last_os_error().into());
+                }
+            }
+        }
+        Ok(())
+    })();
+
+    close_all(&mut stack);
+    result
 }
 
 #[cfg(unix)]
@@ -636,20 +855,31 @@ pub fn execute(
     let checkout = validate_immutable_checkout(checkout)?;
     policy.validate(command)?;
     let artifacts = ArtifactDir::new(artifacts_parent)?;
-    let mut child = spawn(command, &checkout, policy.limits, env)?;
+    let run_token = next_run_token();
+    let mut child = spawn(command, &checkout, policy.limits, env, &run_token)?;
     let started = Instant::now();
     let deadline = started + policy.limits.wall;
     let stdout = match child.stdout.take() {
         Some(stdout) => stdout,
         None => {
-            let _ = terminate_tree(&mut child, Instant::now() + CLEANUP_GRACE, false);
+            let _ = terminate_tree(
+                &mut child,
+                &run_token,
+                Instant::now() + CLEANUP_GRACE,
+                false,
+            );
             return Err(io::Error::other("stdout pipe missing").into());
         }
     };
     let stderr = match child.stderr.take() {
         Some(stderr) => stderr,
         None => {
-            let _ = terminate_tree(&mut child, Instant::now() + CLEANUP_GRACE, false);
+            let _ = terminate_tree(
+                &mut child,
+                &run_token,
+                Instant::now() + CLEANUP_GRACE,
+                false,
+            );
             return Err(io::Error::other("stderr pipe missing").into());
         }
     };
@@ -657,12 +887,22 @@ pub fn execute(
     let exceeded = Arc::new(AtomicBool::new(false));
     #[cfg(unix)]
     if let Err(error) = set_nonblocking(stdout.as_raw_fd()) {
-        let _ = terminate_tree(&mut child, Instant::now() + CLEANUP_GRACE, false);
+        let _ = terminate_tree(
+            &mut child,
+            &run_token,
+            Instant::now() + CLEANUP_GRACE,
+            false,
+        );
         return Err(error);
     }
     #[cfg(unix)]
     if let Err(error) = set_nonblocking(stderr.as_raw_fd()) {
-        let _ = terminate_tree(&mut child, Instant::now() + CLEANUP_GRACE, false);
+        let _ = terminate_tree(
+            &mut child,
+            &run_token,
+            Instant::now() + CLEANUP_GRACE,
+            false,
+        );
         return Err(error);
     }
     let stdout_reader = start_reader(
@@ -689,13 +929,13 @@ pub fn execute(
                 timed_out |= started.elapsed() >= policy.limits.wall;
                 // A direct child can exit while descendants retain either pipe.
                 // End the whole run group before allowing monitoring to finish.
-                terminate_tree(&mut child, deadline + CLEANUP_GRACE, true)?;
+                terminate_tree(&mut child, &run_token, deadline + CLEANUP_GRACE, true)?;
                 tree_terminated = true;
             }
         }
         if exceeded.load(Ordering::Acquire) && !tree_terminated {
             let cleanup_deadline = Instant::now() + CLEANUP_GRACE;
-            match terminate_tree(&mut child, cleanup_deadline, false) {
+            match terminate_tree(&mut child, &run_token, cleanup_deadline, false) {
                 Ok(Some(exit_status)) => status = Some(exit_status),
                 Ok(None) => {}
                 Err(BoundaryError::TimedOut) => {
@@ -708,7 +948,7 @@ pub fn execute(
         }
         if started.elapsed() >= policy.limits.wall && !tree_terminated {
             let cleanup_deadline = Instant::now() + CLEANUP_GRACE;
-            match terminate_tree(&mut child, cleanup_deadline, false) {
+            match terminate_tree(&mut child, &run_token, cleanup_deadline, false) {
                 Ok(Some(exit_status)) => status = Some(exit_status),
                 Ok(None) => {}
                 Err(BoundaryError::TimedOut) => {
@@ -826,32 +1066,189 @@ fn join_readers(
     Ok((stdout, stderr))
 }
 
+const RUN_TOKEN_ENV: &str = "VERIFORGE_SANDBOX_RUN_TOKEN";
+static NEXT_RUN_TOKEN_ID: AtomicUsize = AtomicUsize::new(1);
+
+const TRUSTED_EXECUTABLE_DIRS: &[&str] = &["/usr/local/bin", "/usr/bin", "/bin"];
+const TRUSTED_CHILD_PATH: &str = "/usr/local/bin:/usr/bin:/bin";
+const FORBIDDEN_CALLER_ENV_KEYS: &[&str] = &[
+    "PATH",
+    "LD_PRELOAD",
+    "LD_LIBRARY_PATH",
+    "LD_AUDIT",
+    "LD_DYNAMIC_WEAK",
+    "DYLD_INSERT_LIBRARIES",
+    "DYLD_LIBRARY_PATH",
+    "DYLD_FRAMEWORK_PATH",
+    "BASH_ENV",
+    "ENV",
+    "IFS",
+    "VERIFORGE_SANDBOX_RUN_TOKEN",
+];
+
+fn next_run_token() -> String {
+    let seq = NEXT_RUN_TOKEN_ID.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("vf-{}-{}-{}", std::process::id(), seq, nanos)
+}
+
+fn validate_caller_env(env: &BTreeMap<String, String>) -> Result<(), BoundaryError> {
+    for key in env.keys() {
+        let upper = key.to_ascii_uppercase();
+        if FORBIDDEN_CALLER_ENV_KEYS.contains(&upper.as_str()) {
+            return Err(BoundaryError::InvalidCommand(
+                "caller environment may not override executable search or loader variables",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Resolves an allowlisted bare program name against fixed trusted system
+/// directories only — never the caller-supplied `PATH` — so untrusted search
+/// paths cannot substitute an unapproved binary.
+fn resolve_trusted_executable(program: &str) -> Result<PathBuf, BoundaryError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for dir in TRUSTED_EXECUTABLE_DIRS {
+            let candidate = Path::new(dir).join(program);
+            if let Ok(meta) = fs::metadata(&candidate) {
+                if meta.is_file() && (meta.permissions().mode() & 0o111 != 0) {
+                    return Ok(candidate);
+                }
+            }
+        }
+        Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "allowlisted program not found in trusted executable directories",
+        )
+        .into())
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(PathBuf::from(program))
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn kill_detached_run_descendants(root_pid: libc::pid_t, run_token: &str) {
+    let self_pid = std::process::id() as libc::pid_t;
+    let needle = format!("{RUN_TOKEN_ENV}={run_token}");
+    let needle_bytes = needle.as_bytes();
+    let euid = unsafe { libc::geteuid() };
+
+    for _ in 0..3 {
+        let mut parent_map: Vec<(libc::pid_t, libc::pid_t)> = Vec::new();
+        let mut tagged_pids: Vec<libc::pid_t> = Vec::new();
+
+        let Ok(entries) = fs::read_dir("/proc") else {
+            break;
+        };
+        for entry in entries.flatten() {
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let Ok(pid) = name.parse::<libc::pid_t>() else {
+                continue;
+            };
+            if pid <= 1 || pid == self_pid {
+                continue;
+            }
+            let proc_dir = entry.path();
+            if let Ok(meta) = fs::metadata(&proc_dir) {
+                use std::os::unix::fs::MetadataExt;
+                if meta.uid() != euid {
+                    continue;
+                }
+            } else {
+                continue;
+            }
+            if let Ok(stat) = fs::read_to_string(proc_dir.join("stat")) {
+                if let Some(rparen) = stat.rfind(')') {
+                    let fields: Vec<&str> = stat[rparen + 1..].split_whitespace().collect();
+                    if fields.len() >= 2 {
+                        if let Ok(ppid) = fields[1].parse::<libc::pid_t>() {
+                            parent_map.push((pid, ppid));
+                        }
+                    }
+                }
+            }
+            if let Ok(environ) = fs::read(proc_dir.join("environ")) {
+                if environ.split(|&b| b == 0).any(|kv| kv == needle_bytes) {
+                    tagged_pids.push(pid);
+                }
+            }
+        }
+
+        let mut to_kill: std::collections::BTreeSet<libc::pid_t> =
+            tagged_pids.into_iter().collect();
+        let mut frontier: Vec<libc::pid_t> = to_kill.iter().copied().collect();
+        frontier.push(root_pid);
+        while let Some(parent) = frontier.pop() {
+            for &(pid, ppid) in &parent_map {
+                if ppid == parent && pid != self_pid && to_kill.insert(pid) {
+                    frontier.push(pid);
+                }
+            }
+        }
+        to_kill.remove(&self_pid);
+        if to_kill.is_empty() {
+            break;
+        }
+        let mut killed_any = false;
+        for pid in to_kill {
+            if unsafe { libc::kill(pid, libc::SIGKILL) } == 0 {
+                killed_any = true;
+            }
+        }
+        if !killed_any {
+            break;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+}
+
 fn terminate_tree(
     child: &mut Child,
+    run_token: &str,
     deadline: Instant,
     already_reaped: bool,
 ) -> Result<Option<std::process::ExitStatus>, BoundaryError> {
     #[cfg(unix)]
     {
-        let pid = -(child.id() as libc::pid_t);
-        // The child is placed in its own process group before exec; kill the group,
-        // not only the direct child, so descendants cannot outlive a timeout.
-        if unsafe { libc::kill(pid, libc::SIGKILL) } != 0 {
+        let raw_pid = child.id() as libc::pid_t;
+        let pgid = -raw_pid;
+        // Kill the child's process group first, then sweep any descendants that
+        // detached into a separate session or process group (e.g. via setsid).
+        if unsafe { libc::kill(pgid, libc::SIGKILL) } != 0 {
             let error = io::Error::last_os_error();
             if error.raw_os_error() != Some(libc::ESRCH) {
                 return Err(error.into());
             }
         }
+        #[cfg(target_os = "linux")]
+        kill_detached_run_descendants(raw_pid, run_token);
+        #[cfg(not(target_os = "linux"))]
+        let _ = run_token;
     }
     #[cfg(not(unix))]
-    if !already_reaped {
-        child.kill()?;
+    {
+        let _ = run_token;
+        if !already_reaped {
+            child.kill()?;
+        }
     }
     if already_reaped {
         return Ok(None);
     }
     loop {
         if let Some(status) = child.try_wait()? {
+            #[cfg(target_os = "linux")]
+            kill_detached_run_descendants(child.id() as libc::pid_t, run_token);
             return Ok(Some(status));
         }
         if Instant::now() >= deadline {
@@ -877,8 +1274,11 @@ fn spawn(
     checkout: &Path,
     limits: ResourceLimits,
     env: &BTreeMap<String, String>,
+    run_token: &str,
 ) -> Result<Child, BoundaryError> {
-    let mut process = Command::new(&command.program);
+    validate_caller_env(env)?;
+    let executable = resolve_trusted_executable(&command.program)?;
+    let mut process = Command::new(&executable);
     process
         .args(&command.args)
         .current_dir(checkout)
@@ -886,7 +1286,9 @@ fn spawn(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .env_clear()
-        .envs(env);
+        .envs(env)
+        .env("PATH", TRUSTED_CHILD_PATH)
+        .env(RUN_TOKEN_ENV, run_token);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -894,6 +1296,11 @@ fn spawn(
             process.pre_exec(move || {
                 if libc::setpgid(0, 0) != 0 {
                     return Err(io::Error::last_os_error());
+                }
+                #[cfg(target_os = "linux")]
+                {
+                    let _ = libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+                    let _ = libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0);
                 }
                 // These are best-effort local limits; a production runner must also use cgroups.
                 let cpu = limits.cpu.as_secs().max(1) as libc::rlim_t;
@@ -1420,5 +1827,76 @@ mod tests {
             p.validate(&command),
             Err(BoundaryError::InvalidLimits)
         ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn caller_path_override_is_rejected_and_cannot_shadow_allowlisted_binary() {
+        let root = std::env::temp_dir().join(format!("vf-path-override-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+
+        let command = CommandSpec::argv("printf", ["ok"]);
+        let p = policy(command.clone());
+        let mut env = BTreeMap::new();
+        env.insert("PATH".to_owned(), checkout.display().to_string());
+        assert!(matches!(
+            execute(&checkout, &command, &p, &artifacts, &env),
+            Err(BoundaryError::InvalidCommand(_))
+        ));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn iterative_artifact_cleanup_handles_deeply_nested_directories() {
+        let root = std::env::temp_dir().join(format!("vf-deep-cleanup-{}", std::process::id()));
+        let artifacts = root.join("artifacts");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&artifacts).unwrap();
+
+        let artifact = ArtifactDir::new(&artifacts).unwrap();
+        let run_path = artifact.path().to_path_buf();
+        let mut cur = run_path.clone();
+        for i in 0..80 {
+            cur = cur.join(format!("d{i}"));
+            fs::create_dir(&cur).unwrap();
+        }
+        fs::write(cur.join("leaf.txt"), b"leaf").unwrap();
+        drop(artifact);
+
+        assert!(!run_path.exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn detached_setsid_descendant_is_terminated_on_timeout() {
+        let root = std::env::temp_dir().join(format!("vf-detached-child-{}", std::process::id()));
+        let checkout = root.join("checkout");
+        let artifacts = root.join("artifacts");
+        let pid_file = root.join("detached.pid");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&checkout).unwrap();
+
+        let script = format!(
+            "setsid sleep 30 </dev/null >/dev/null 2>&1 & echo $! > {}; sleep 30",
+            pid_file.display()
+        );
+        let command = CommandSpec::argv("sh", ["-c", &script]);
+        let mut p = policy(command.clone());
+        p.limits.wall = Duration::from_millis(250);
+        let res = execute(&checkout, &command, &p, &artifacts, &BTreeMap::new());
+        assert!(res.is_ok() || matches!(res, Err(BoundaryError::TimedOut)));
+        if let Ok(pid_text) = fs::read_to_string(&pid_file) {
+            if let Ok(pid) = pid_text.trim().parse::<libc::pid_t>() {
+                thread::sleep(Duration::from_millis(50));
+                let alive = unsafe { libc::kill(pid, 0) } == 0;
+                assert!(!alive, "detached setsid child {pid} survived run timeout");
+            }
+        }
+        let _ = fs::remove_dir_all(root);
     }
 }

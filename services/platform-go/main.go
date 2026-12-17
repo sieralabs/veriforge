@@ -218,6 +218,7 @@ type ErrorResponse struct {
 // without stored coverage knows the input was chunked-scale even when the
 // excerpts themselves are gone.
 type openReviewJobMetadata struct {
+	Private           bool                `json:"private,omitempty"`
 	Truncated         bool                `json:"truncated,omitempty"`
 	Warnings          []string            `json:"warnings,omitempty"`
 	Coverage          *openReviewCoverage `json:"coverage,omitempty"`

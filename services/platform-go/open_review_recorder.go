@@ -76,6 +76,7 @@ type openReviewRecording struct {
 	JobID          string              `json:"job_id"`
 	AdmissionID    uint64              `json:"admission_id,omitempty"`
 	Status         JobState            `json:"status"`
+	Private        bool                `json:"private,omitempty"`
 	Repository     string              `json:"repository"`
 	PullRequest    *int                `json:"pull_request,omitempty"`
 	PullRequestURL string              `json:"pull_request_url,omitempty"`
@@ -1288,6 +1289,7 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		// recomputes the marker from the new findings. The delayed-
 		// submission guard below keeps the old findings, so there the
 		// marker is restored with them.
+		record.Private = record.Private || input.private
 		record.Repository = input.repository
 		record.PullRequest = input.pullRequest
 		record.PullRequestURL = input.pullRequestURL
@@ -1717,6 +1719,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 		}
 		mergeRecordingJob(record, job, result, completedAt)
 		if admitted != nil {
+			record.Private = record.Private || admitted.Private
 			record.Truncated = admitted.Truncated
 			admissionTruncated := admitted.Truncated
 			record.AdmissionTruncated = &admissionTruncated

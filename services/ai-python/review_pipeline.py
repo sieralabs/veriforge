@@ -74,7 +74,11 @@ _SENSITIVE_KEY = re.compile(
     r"(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|"
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
-_SENSITIVE_ASSIGNMENT = re.compile('(?i)(["\\\']?\\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\\b["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[^\\\\])*?\'\'\'|"""[\\s\\S]*\\Z|\'\'\'[\\s\\S]*\\Z|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|[^\\s;]+)')
+_SENSITIVE_ASSIGNMENT_KEY = re.compile(
+    r"^(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:token|secret|password|passwd))$",
+    re.I,
+)
+_CANDIDATE_ASSIGNMENT_PREFIX = re.compile(r"""(["']?)\b([A-Za-z0-9_-]+)\b\1(\s*[:=]\s*)""")
 _DIGEST_AUTHORIZATION = re.compile(
     r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
     r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
@@ -120,23 +124,76 @@ def redact_sensitive(value: Any) -> Any:
                 return prefix + credential[:1] + "[REDACTED]" + preserved + credential[:1]
             return prefix + "[REDACTED]" + preserved
 
-        def mask_assignment(match: re.Match[str]) -> str:
-            # Preserve every newline inside the masked value so redaction
-            # never collapses lines: excerpt line numbers (finding B).
-            # Triple-quoted values keep their quotes and inner newlines
-            # (finding A); single-quoted values keep inner newlines too.
-            prefix, credential = match.groups()
-            newlines = _preserved_breaks(credential)
-            if credential[:3] in {chr(34) * 3, chr(39) * 3}:
-                closing = credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ""
-                tail = closing if closing else ("x" if newlines and not credential.endswith(("\n", "\r")) else "")
-                return f"{prefix}{credential[:3]}[REDACTED]{newlines}{tail}"
-            return f"{prefix}[REDACTED]{newlines}"
+        def _consume_assignment_value(text: str, start: int) -> int:
+            n = len(text)
+            j = start
+            while j < n:
+                ch = text[j]
+                if ch in ('"', "'"):
+                    if j + 2 < n and text[j : j + 3] == ch * 3:
+                        quote3 = ch * 3
+                        j += 3
+                        while j < n:
+                            if text[j] == "\\" and j + 1 < n:
+                                j += 2
+                                continue
+                            if text[j : j + 3] == quote3:
+                                j += 3
+                                break
+                            j += 1
+                        continue
+                    quote = ch
+                    j += 1
+                    while j < n:
+                        if text[j] == "\\" and j + 1 < n:
+                            j += 2
+                            continue
+                        if text[j] == quote:
+                            j += 1
+                            break
+                        j += 1
+                    continue
+                if ch.isspace() or ch == ";":
+                    break
+                if j > start and text[j - 1] in ('"', "'") and ch in ",)}]":
+                    break
+                j += 1
+            return j
+
+        def _redact_assignments(text: str) -> str:
+            out: list[str] = []
+            pos = 0
+            n = len(text)
+            for match in _CANDIDATE_ASSIGNMENT_PREFIX.finditer(text):
+                if match.start() < pos:
+                    continue
+                if not _SENSITIVE_ASSIGNMENT_KEY.match(match.group(2)):
+                    continue
+                val_start = match.end()
+                if val_start >= n:
+                    continue
+                val_end = _consume_assignment_value(text, val_start)
+                if val_end <= val_start:
+                    continue
+                credential = text[val_start:val_end]
+                newlines = _preserved_breaks(credential)
+                out.append(text[pos:val_start])
+                if credential[:3] in {chr(34) * 3, chr(39) * 3}:
+                    closing = credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ""
+                    tail = closing if closing else ("x" if newlines and not credential.endswith(("\n", "\r")) else "")
+                    out.append(f"{credential[:3]}[REDACTED]{newlines}{tail}")
+                else:
+                    out.append(f"[REDACTED]{newlines}")
+                pos = val_end
+            if not out:
+                return text
+            out.append(text[pos:])
+            return "".join(out)
 
         result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
         result = _AUTHORIZATION.sub(mask_authorization, result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
-        return _SENSITIVE_ASSIGNMENT.sub(mask_assignment, result)
+        return _redact_assignments(result)
     return value
 
 

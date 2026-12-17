@@ -46,6 +46,11 @@ export interface DiffCollection {
  * directory is a symlink pointing outside the repository is rejected before it
  * is read or uploaded. O_NOFOLLOW alone only protects the final component.
  */
+function isRealPathStrictlyInside(realRoot: string, realTarget: string): boolean {
+  const rel = path.relative(realRoot, realTarget);
+  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
 export async function isInsideRealWorkTree(toplevel: string, target: string): Promise<boolean> {
   let realToplevel: string;
   let realTarget: string;
@@ -54,41 +59,50 @@ export async function isInsideRealWorkTree(toplevel: string, target: string): Pr
   } catch {
     return false;
   }
-  const rel = path.relative(realToplevel, realTarget);
-  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  return isRealPathStrictlyInside(realToplevel, realTarget);
 }
 
-/**
- * Confirms an already-open file handle still resolves inside the real toplevel.
- * On Linux, /proc/self/fd/<fd> resolves to the real path of the opened file even
- * when a parent directory was swapped for a symlink after the pre-open checks,
- * which closes the remaining TOCTOU window between the check and the read.
- * Where /proc is unavailable, fall back to re-resolving the path (best effort).
- */
-async function isOpenHandleInsideWorkTree(toplevel: string, handle: FileHandle, absPath: string): Promise<boolean> {
-  let realToplevel: string;
+async function isInsidePinnedRealWorkTree(pinnedRealToplevel: string, target: string): Promise<boolean> {
+  let realTarget: string;
   try {
-    realToplevel = await realpath(toplevel);
+    realTarget = await realpath(target);
   } catch {
     return false;
   }
+  return isRealPathStrictlyInside(pinnedRealToplevel, realTarget);
+}
+
+/**
+ * Confirms an already-open file handle resolves inside the pinned real toplevel.
+ * Resolves the live file descriptor (/proc/self/fd/<fd> on Linux, /dev/fd/<fd>
+ * on BSD/macOS) against the canonical root pinned before collection, and fails
+ * closed if the descriptor path cannot be resolved rather than falling back to
+ * rechecking a swappable pathname.
+ */
+async function isOpenHandleInsidePinnedWorkTree(pinnedRealToplevel: string, handle: FileHandle): Promise<boolean> {
   let realFile: string | undefined;
-  try {
-    realFile = await realpath(`/proc/self/fd/${handle.fd}`);
-  } catch {
-    realFile = undefined;
+  for (const fdPath of [`/proc/self/fd/${handle.fd}`, `/dev/fd/${handle.fd}`]) {
+    try {
+      realFile = await realpath(fdPath);
+      break;
+    } catch {
+      // Try next descriptor path; fail closed if none resolves.
+    }
   }
   if (realFile === undefined) {
-    return isInsideRealWorkTree(toplevel, absPath);
+    return false;
   }
-  const rel = path.relative(realToplevel, realFile);
-  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  return isRealPathStrictlyInside(pinnedRealToplevel, realFile);
 }
 
 // Every git invocation forces color off: `color.ui=always` in the user's config
 // would otherwise embed ANSI escapes in diff output (even when piped), which the
 // server parser rejects. --no-color additionally overrides color.diff=always.
 const NO_COLOR_ARGS = ["-c", "color.ui=never"];
+// Every tracked diff explicitly forces nonrecursive short submodule summaries so
+// inherited git config (e.g. diff.submodule=diff) cannot invoke submodule diff
+// helpers or textconv filters inside untrusted repository content.
+const SAFE_DIFF_ARGS = ["--no-color", "--no-ext-diff", "--no-textconv", "--submodule=short"];
 
 async function git(args: string[], cwd: string): Promise<string> {
   try {
@@ -164,6 +178,7 @@ function isBinary(buffer: Buffer): boolean {
 
 async function untrackedDiff(
   toplevel: string,
+  pinnedRealToplevel: string,
 ): Promise<{
   diff: string;
   skippedBinary: number;
@@ -209,7 +224,7 @@ async function untrackedDiff(
       // O_NOFOLLOW below only protects the final path component; resolve the whole
       // path and require it to stay inside the real toplevel so a symlinked parent
       // directory cannot disclose a file outside the repository.
-      if (!(await isInsideRealWorkTree(toplevel, absPath))) {
+      if (!(await isInsidePinnedRealWorkTree(pinnedRealToplevel, absPath))) {
         skippedOutsideRepo += 1;
         continue;
       }
@@ -237,7 +252,7 @@ async function untrackedDiff(
           const handleStats = await handle.stat();
           if (!handleStats.isFile()) {
             outcome = "special";
-          } else if (!(await isOpenHandleInsideWorkTree(toplevel, handle, absPath))) {
+          } else if (!(await isOpenHandleInsidePinnedWorkTree(pinnedRealToplevel, handle))) {
             outcome = "outside";
           } else {
             const capped = Buffer.alloc(MAX_UNTRACKED_BYTES + 1);
@@ -518,7 +533,12 @@ function parseModifiedPathsFromDiff(diff: string): string[] {
   return paths;
 }
 
-async function readSafeRepoTextFile(toplevel: string, relPath: string, maxChars: number): Promise<string | null> {
+async function readSafeRepoTextFile(
+  toplevel: string,
+  pinnedRealToplevel: string,
+  relPath: string,
+  maxChars: number,
+): Promise<string | null> {
   if (isSensitiveContextPath(relPath) || isLockfile(relPath)) {
     return null;
   }
@@ -528,11 +548,11 @@ async function readSafeRepoTextFile(toplevel: string, relPath: string, maxChars:
     if (stats.isSymbolicLink() || !stats.isFile() || stats.size > maxChars * 4) {
       return null;
     }
-    if (!(await isInsideRealWorkTree(toplevel, absPath))) {
+    const realTarget = await realpath(absPath);
+    if (!isRealPathStrictlyInside(pinnedRealToplevel, realTarget)) {
       return null;
     }
-    const [realTop, realTarget] = await Promise.all([realpath(toplevel), realpath(absPath)]);
-    const realRel = path.relative(realTop, realTarget).replace(/\\/g, "/");
+    const realRel = path.relative(pinnedRealToplevel, realTarget).replace(/\\/g, "/");
     if (isSensitiveContextPath(realRel) || isLockfile(realRel)) {
       return null;
     }
@@ -543,7 +563,7 @@ async function readSafeRepoTextFile(toplevel: string, relPath: string, maxChars:
       if (!fstats.isFile() || fstats.size > maxChars * 4) {
         return null;
       }
-      if (!(await isOpenHandleInsideWorkTree(toplevel, handle, absPath))) {
+      if (!(await isOpenHandleInsidePinnedWorkTree(pinnedRealToplevel, handle))) {
         return null;
       }
       const buf = await handle.readFile();
@@ -565,6 +585,7 @@ async function readSafeRepoTextFile(toplevel: string, relPath: string, maxChars:
 
 async function readFileForDiffMode(
   toplevel: string,
+  pinnedRealToplevel: string,
   relPath: string,
   mode: DiffMode,
   maxChars: number,
@@ -589,7 +610,7 @@ async function readFileForDiffMode(
       return null;
     }
   }
-  return readSafeRepoTextFile(toplevel, relPath, maxChars);
+  return readSafeRepoTextFile(toplevel, pinnedRealToplevel, relPath, maxChars);
 }
 
 function escapeRegExp(text: string): string {
@@ -681,6 +702,7 @@ function resolveImportCandidates(fromRelPath: string, spec: string): string[] {
  */
 export async function collectRepoContext(diff: string, mode: DiffMode, cwd: string): Promise<RepoContextCollection> {
   const toplevel = await assertInsideWorkTree(cwd);
+  const pinnedRealToplevel = await realpath(toplevel);
   const modifiedPaths = parseModifiedPathsFromDiff(diff);
   const modifiedSet = new Set(modifiedPaths);
 
@@ -690,7 +712,7 @@ export async function collectRepoContext(diff: string, mode: DiffMode, cwd: stri
     if (fullFiles.length >= MAX_FULL_FILES || fullChars >= MAX_FULL_TOTAL_CHARS) {
       break;
     }
-    const content = await readFileForDiffMode(toplevel, relPath, mode, MAX_FULL_FILE_CHARS);
+    const content = await readFileForDiffMode(toplevel, pinnedRealToplevel, relPath, mode, MAX_FULL_FILE_CHARS);
     if (content === null || content.trim().length === 0) {
       continue;
     }
@@ -729,7 +751,7 @@ export async function collectRepoContext(diff: string, mode: DiffMode, cwd: stri
         if (modifiedSet.has(candidate) || addedContext.has(candidate)) {
           continue;
         }
-        const content = await readFileForDiffMode(toplevel, candidate, mode, MAX_CONTEXT_FILE_CHARS);
+        const content = await readFileForDiffMode(toplevel, pinnedRealToplevel, candidate, mode, MAX_CONTEXT_FILE_CHARS);
         if (content !== null && contextChars + content.length <= MAX_CONTEXT_TOTAL_CHARS) {
           contextFiles.push({ path: candidate, content });
           addedContext.add(candidate);
@@ -793,7 +815,7 @@ export async function collectRepoContext(diff: string, mode: DiffMode, cwd: stri
     );
     const scored: { path: string; content: string; score: number }[] = [];
     for (const relPath of candidates) {
-      const content = await readFileForDiffMode(toplevel, relPath, mode, MAX_CONTEXT_FILE_CHARS);
+      const content = await readFileForDiffMode(toplevel, pinnedRealToplevel, relPath, mode, MAX_CONTEXT_FILE_CHARS);
       if (content === null) {
         continue;
       }
@@ -831,6 +853,7 @@ export async function collectRepoContext(diff: string, mode: DiffMode, cwd: stri
 
 export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffCollection> {
   const toplevel = await assertInsideWorkTree(cwd);
+  const pinnedRealToplevel = await realpath(toplevel);
 
   let skippedBinary = 0;
   let skippedLarge = 0;
@@ -842,7 +865,7 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
 
   if (mode.kind === "staged") {
     // git diff --cached works in a repository without commits (compares against the empty tree).
-    diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--cached"], toplevel);
+    diff = await git(["-c", "diff.submodule=short", "diff", ...SAFE_DIFF_ARGS, "--cached"], toplevel);
   } else if (mode.kind === "committed") {
     await assertHeadExists(toplevel);
     if (mode.ref === undefined) {
@@ -853,10 +876,10 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
       if (headLine.split(/\s+/).length < 2) {
         throw new GitError("HEAD has no parent commit; pass a ref: veriforge review --committed <ref>");
       }
-      diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "HEAD~1", "HEAD"], toplevel);
+      diff = await git(["-c", "diff.submodule=short", "diff", ...SAFE_DIFF_ARGS, "HEAD~1", "HEAD"], toplevel);
     } else {
       await assertRevisionExists(mode.ref, toplevel);
-      diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", `${mode.ref}..HEAD`], toplevel);
+      diff = await git(["-c", "diff.submodule=short", "diff", ...SAFE_DIFF_ARGS, `${mode.ref}..HEAD`], toplevel);
     }
   } else {
     const trackedRef = mode.kind === "base" ? mode.ref : "HEAD";
@@ -867,8 +890,8 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
     // Trailing "--" separates the revision from paths: without it a ref that
     // also names a checkout path (e.g. --base v1 with a file called v1, or a
     // path named HEAD in default mode) makes git diff exit 128.
-    const tracked = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", trackedRef, "--"], toplevel);
-    const untracked = await untrackedDiff(toplevel);
+    const tracked = await git(["-c", "diff.submodule=short", "diff", ...SAFE_DIFF_ARGS, trackedRef, "--"], toplevel);
+    const untracked = await untrackedDiff(toplevel, pinnedRealToplevel);
     diff = tracked + untracked.diff;
     skippedBinary = untracked.skippedBinary;
     skippedLarge = untracked.skippedLarge;

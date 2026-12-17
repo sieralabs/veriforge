@@ -64,6 +64,26 @@ BUG_BANK_HINT_FIELDS = frozenset(BUG_BANK_HINT_FIELD_LIMITS)
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
+
+_LOG_CONTROL_ESCAPES = {
+    "\r": "\\r",
+    "\n": "\\n",
+    "\t": "\\t",
+}
+
+
+def _escape_log_controls(text: str) -> str:
+    """Neutralize C0/C1 terminal control characters in HTTP request logs."""
+    out: list[str] = []
+    for ch in text:
+        code = ord(ch)
+        if ch in _LOG_CONTROL_ESCAPES:
+            out.append(_LOG_CONTROL_ESCAPES[ch])
+        elif code < 0x20 or 0x7F <= code <= 0x9F:
+            out.append(f"\\x{code:02x}")
+        else:
+            out.append(ch)
+    return "".join(out)
 _REQUEST_TOO_LARGE = object()
 def _build_pipeline() -> ReviewPipeline:
     """Use the Ember model adapter when configured; otherwise keep the
@@ -309,7 +329,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(HTTPStatus.OK, result)
 
     def log_message(self, format: str, *args: object) -> None:
-        LOGGER.info("%s - %s", self.address_string(), format % args)
+        raw_message = format % args if args else format
+        LOGGER.info("%s - %s", _escape_log_controls(self.address_string()), _escape_log_controls(raw_message))
 
 
 class _PreloadedReader:

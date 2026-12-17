@@ -898,6 +898,9 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
 		return
 	}
+	if metaAfter.Private {
+		req.Private = true
+	}
 	if metaAfter.HeadSHA != req.HeadSHA {
 		log.Printf("github app review skipped moved head repo=%s pr=%d delivered=%s current=%s",
 			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(req.HeadSHA), sanitizeForLog(metaAfter.HeadSHA))
@@ -918,7 +921,12 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 	input.pullRequest = &prNum
 	input.pullRequestURL = fmt.Sprintf("https://github.com/%s/pull/%d", req.FullName, req.PullRequest)
 	input.commitSHA = req.HeadSHA
-	input.identity = fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", req.FullName, req.PullRequest, req.HeadSHA, diffHash(diff))
+	input.private = req.Private
+	if req.Private {
+		input.identity = fmt.Sprintf("private-pull\x00%s\x00%d\x00%s\x00%s", req.FullName, req.PullRequest, req.HeadSHA, diffHash(diff))
+	} else {
+		input.identity = fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", req.FullName, req.PullRequest, req.HeadSHA, diffHash(diff))
+	}
 	input.warnings = append(input.warnings, "review input was reconstructed from pull request diff excerpts via the GitHub App")
 
 	job, idempotencyKey := openJobFor(input)
@@ -929,6 +937,7 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 	}
 
 	metadata := openReviewJobMetadata{
+		Private:   req.Private,
 		Truncated: input.truncated,
 		Warnings:  capOpenWarnings(input.warnings),
 		Oversized: !isSinglePassContents(input.contents),
