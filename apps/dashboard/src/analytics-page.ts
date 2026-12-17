@@ -138,13 +138,48 @@ function ceilNiceValue(maxValue: number): number {
   return Number.isFinite(result) && result >= 1 ? result : Math.max(4, Math.ceil(maxValue))
 }
 
+function truncateCodePoints(value: string, maxCodePoints: number): string {
+  const chars = Array.from(value)
+  return chars.length <= maxCodePoints ? value : chars.slice(0, maxCodePoints).join('')
+}
+
+function stripLoneSurrogates(value: string): string {
+  let out = ''
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < value.length ? value.charCodeAt(i + 1) : 0
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += value[i] + value[i + 1]
+        i += 1
+      }
+      continue
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      continue
+    }
+    out += value[i]
+  }
+  return out
+}
+
+export function buildRepoReviewHref(repository: string): string {
+  const cleaned = stripLoneSurrogates(repository.trim())
+  if (!cleaned) return '/review'
+  try {
+    return `/review?repo=${encodeURIComponent(cleaned)}`
+  } catch {
+    return '/review'
+  }
+}
+
 function formatShortDateLabel(rawDate: string): string {
   const trimmed = rawDate.trim()
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed)
   if (isoMatch) {
     return `${isoMatch[2]}-${isoMatch[3]}`
   }
-  return trimmed.slice(0, 10)
+  return truncateCodePoints(trimmed, 10)
 }
 
 export function parseAnalyticsPayload(
@@ -190,7 +225,7 @@ export function parseAnalyticsPayload(
       const dateStr = typeof item.date === 'string' ? item.date.trim() : ''
       if (!dateStr) continue
       dailySeries.push({
-        date: dateStr.slice(0, 32),
+        date: truncateCodePoints(dateStr, 32),
         reviews: toNonNegativeInt(item.reviews),
         findings: toNonNegativeInt(item.findings),
         high_critical: toNonNegativeInt(item.high_critical),
@@ -207,7 +242,7 @@ export function parseAnalyticsPayload(
       const repoName = typeof item.repository === 'string' ? item.repository.trim() : ''
       if (!repoName) continue
       topRepositories.push({
-        repository: repoName.slice(0, 200),
+        repository: truncateCodePoints(repoName, 200),
         reviews: toNonNegativeInt(item.reviews),
         findings: toNonNegativeInt(item.findings),
         high_critical: toNonNegativeInt(item.high_critical),
@@ -325,6 +360,38 @@ type FocusSnapshot = Readonly<{
   id?: string
 }>
 
+function readFocusKey(
+  node: (Element & { dataset?: Record<string, string> }) | null | undefined,
+): string | undefined {
+  if (!node) return undefined
+  const fromDataset = node.dataset?.focusKey?.trim()
+  if (fromDataset) return fromDataset
+  const fromAttr =
+    typeof node.getAttribute === 'function'
+      ? node.getAttribute('data-focus-key')?.trim()
+      : undefined
+  return fromAttr || undefined
+}
+
+function isFocusableTarget(node: HTMLElement | null): node is HTMLElement {
+  if (!node || typeof node.focus !== 'function') return false
+  if ('disabled' in node && Boolean((node as HTMLButtonElement).disabled)) return false
+  if (typeof node.getAttribute === 'function' && node.getAttribute('aria-disabled') === 'true') {
+    return false
+  }
+  let cursor: (HTMLElement & { parentElement?: HTMLElement | null }) | null = node
+  while (cursor) {
+    if (
+      cursor.hidden === true ||
+      (typeof cursor.getAttribute === 'function' && cursor.getAttribute('hidden') !== null)
+    ) {
+      return false
+    }
+    cursor = cursor.parentElement ?? null
+  }
+  return true
+}
+
 function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
   if (typeof document === 'undefined') return null
   const active = document.activeElement as
@@ -334,7 +401,7 @@ function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
   const isInside =
     typeof container.contains === 'function' ? container.contains(active) : active === container
   if (!isInside) return null
-  const focusKey = active.dataset?.focusKey?.trim() || undefined
+  const focusKey = readFocusKey(active)
   const id = typeof active.id === 'string' && active.id.trim() ? active.id.trim() : undefined
   if (!focusKey && !id) return null
   return { focusKey, id }
@@ -360,8 +427,11 @@ function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HT
 
   const walk = (node: unknown): HTMLElement | null => {
     if (!node || typeof node !== 'object') return null
-    const candidate = node as HTMLElement & { children?: ArrayLike<unknown> }
-    if (snapshot.focusKey && candidate.dataset?.focusKey === snapshot.focusKey) return candidate
+    const candidate = node as HTMLElement & {
+      dataset?: Record<string, string>
+      children?: ArrayLike<unknown>
+    }
+    if (snapshot.focusKey && readFocusKey(candidate) === snapshot.focusKey) return candidate
     if (snapshot.id && candidate.id === snapshot.id) return candidate
     if (candidate.children) {
       for (let i = 0; i < candidate.children.length; i += 1) {
@@ -377,8 +447,13 @@ function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HT
 function restoreActiveFocus(root: HTMLElement, snapshot: FocusSnapshot | null): void {
   if (!snapshot) return
   const target = findFocusableBySnapshot(root, snapshot)
-  if (target && typeof target.focus === 'function') {
+  if (isFocusableTarget(target)) {
     target.focus({ preventScroll: true })
+    return
+  }
+  const headingFallback = findFocusableBySnapshot(root, { focusKey: 'analytics-heading' })
+  if (isFocusableTarget(headingFallback)) {
+    headingFallback.focus({ preventScroll: true })
   }
 }
 
@@ -422,7 +497,7 @@ export function buildTrendChartSvg(
   const svg = svgEl('svg', {
     class: 'vf-an-chart-svg',
     viewBox: `0 0 ${width} ${height}`,
-    role: 'img',
+    role: 'group',
     'aria-label': `Daily review and finding trend across ${safeSeries.length} day${safeSeries.length === 1 ? '' : 's'}`,
   })
 
@@ -622,6 +697,7 @@ export function buildTrendChartSvg(
       role: 'button',
       'aria-label': `${point.date}: ${point.reviews} reviews, ${point.findings} findings, ${point.high_critical} high or critical`,
       'data-chart-day': point.date,
+      'data-focus-key': `chart-day-${point.date}`,
     })
 
     if (options.onSelectPoint) {
@@ -745,6 +821,9 @@ export function mountAnalyticsPage(
     const copy = el('div', undefined, 'vf-an-header-copy')
     const titleRow = el('div', undefined, 'vf-an-title-row')
     const title = el('h1', 'Engineering & Security Analytics')
+    title.tabIndex = -1
+    title.setAttribute('tabindex', '-1')
+    title.dataset.focusKey = 'analytics-heading'
 
     const liveBadge = el('span', undefined, 'vf-an-live-badge')
     const liveDot = el('span', undefined, 'vf-an-live-dot')
@@ -1232,7 +1311,7 @@ export function mountAnalyticsPage(
       hcCell.append(hcPill)
 
       const actionCell = el('td')
-      const launchHref = `/review?repo=${encodeURIComponent(repo.repository)}`
+      const launchHref = buildRepoReviewHref(repo.repository)
       const actionLink = el('a', 'Launch review', 'vf-an-action-link') as HTMLAnchorElement
       actionLink.dataset.focusKey = `analytics-repo-launch-${index}`
       wireNavigationLink(actionLink, launchHref, rSignal)

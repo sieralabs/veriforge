@@ -641,6 +641,7 @@
 }
 
 /* Focus-visible outlines for every interactive control */
+.vf-an-header h1:focus-visible,
 .vf-an-window-btn:focus-visible,
 .vf-an-btn:focus-visible,
 .vf-an-action-link:focus-visible,
@@ -649,9 +650,17 @@
   outline-offset: 2px;
 }
 
-/* Explicit [hidden] guards so HTML hidden attribute always wins over author display rules */
+/* Top-level [hidden] guard so author display: inline-flex/flex/grid rules never override [hidden] */
+[hidden] {
+  display: none !important;
+}
+
+/* Explicit scoped [hidden] guards */
 .vf-analytics-root [hidden],
 .vf-analytics-root[hidden],
+.vf-an-btn[hidden],
+.vf-an-window-btn[hidden],
+.vf-an-action-link[hidden],
 .vf-an-banner[hidden],
 .vf-an-chart-wrap[hidden],
 .vf-an-empty-banner[hidden],

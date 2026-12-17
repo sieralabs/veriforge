@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   AnalyticsApiError,
+  buildRepoReviewHref,
   buildTrendChartSvg,
   mountAnalyticsPage,
   parseAnalyticsPayload,
@@ -36,8 +37,10 @@ class StubEl {
   id = ''
   type = ''
   href = ''
+  tabIndex = 0
   hidden = false
   disabled = false
+  parentElement: StubEl | null = null
   dataset: Record<string, string> = {}
   style: Record<string, string> = {}
   attributes = new Map<string, string>()
@@ -78,8 +81,12 @@ class StubEl {
 
   append(...nodes: Array<StubEl | StubText | string>): void {
     for (const n of nodes) {
-      if (typeof n === 'string') this.children.push(new StubText(n))
-      else this.children.push(n)
+      if (typeof n === 'string') {
+        this.children.push(new StubText(n))
+      } else {
+        if (n instanceof StubEl) n.parentElement = this
+        this.children.push(n)
+      }
     }
   }
 
@@ -353,9 +360,12 @@ describe('mountAnalyticsPage', () => {
     const svg = findAll(dom.container, (el) => el.tagName === 'svg')[0]
     expect(svg).toBeDefined()
     expect(svg?.namespaceURI).toBe('http://www.w3.org/2000/svg')
+    expect(svg?.getAttribute('role')).toBe('group')
+    expect(svg?.getAttribute('aria-label')).toContain('4 days')
 
     const hits = findAll(dom.container, (el) => Boolean(el.getAttribute('data-chart-day')))
     expect(hits).toHaveLength(4)
+    expect(hits[1]?.getAttribute('data-focus-key')).toBe('chart-day-2026-11-21')
     hits[1]?.dispatch('mouseenter')
     const readout = findAll(dom.container, (el) => el.dataset.chartReadout === 'true')[0]
     expect(readout?.textContent).toContain('2026-11-21')
@@ -733,7 +743,108 @@ describe('mountAnalyticsPage', () => {
     cleanup()
   })
 
+  it('truncates repository names by Unicode code points without splitting surrogate pairs and guards encodeURIComponent against lone surrogates', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    // 199 ASCII chars + 1 emoji (2 UTF-16 code units) + trailing char => 200 code points keeps emoji intact
+    const emojiRepo = 'a'.repeat(199) + '🚀' + 'z'
+    const parsed = parseAnalyticsPayload({
+      window_days: 30,
+      kpis: samplePayload().kpis,
+      top_repositories: [{ repository: emojiRepo, reviews: 3, findings: 1, high_critical: 0 }],
+    })
+    expect(Array.from(parsed.top_repositories[0]!.repository)).toHaveLength(200)
+    expect(parsed.top_repositories[0]!.repository.endsWith('🚀')).toBe(true)
+
+    // Lone surrogates never throw URIError
+    expect(buildRepoReviewHref('acme/repo-\uD800')).toBe('/review?repo=acme%2Frepo-')
+    expect(buildRepoReviewHref('\uD800\uDC00')).toBe('/review?repo=%F0%90%80%80')
+    expect(buildRepoReviewHref('\uD800')).toBe('/review')
+    expect(buildRepoReviewHref('\uDC00')).toBe('/review')
+
+    // Rendering a payload containing a lone surrogate repo name succeeds cleanly
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: async () =>
+        jsonResponse(
+          samplePayload({
+            top_repositories: [
+              { repository: 'acme/broken-\uD800-name', reviews: 1, findings: 0, high_critical: 0 },
+              { repository: '\uD800', reviews: 1, findings: 0, high_critical: 0 },
+            ],
+          }),
+        ),
+    })
+    await flushMicrotasks()
+
+    const links = findAll(dom.container, (el) => el.className.includes('vf-an-action-link'))
+    expect(links).toHaveLength(2)
+    expect(links[0]?.href).toBe('/review?repo=acme%2Fbroken--name')
+    expect(links[1]?.href).toBe('/review')
+
+    cleanup()
+  })
+
+  it('falls back focus to heading h1 when refreshBtn is disabled during refresh and restores focus on SVG chart day hits', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    let resolveRefresh!: (res: Response) => void
+    let call = 0
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: async () => {
+        call += 1
+        if (call === 1) return jsonResponse(samplePayload())
+        return new Promise<Response>((resolve) => {
+          resolveRefresh = resolve
+        })
+      },
+    })
+    await flushMicrotasks()
+
+    // 1. Focus an SVG chart hit rect, trigger a re-render via Refresh (while focus is on hit rect), verify focus restores to that hit rect
+    const hitRect = findAll(
+      dom.container,
+      (el) => el.getAttribute('data-focus-key') === 'chart-day-2026-11-21',
+    )[0]
+    expect(hitRect).toBeDefined()
+    hitRect?.focus()
+    expect(dom.getActiveElement()?.getAttribute('data-focus-key')).toBe('chart-day-2026-11-21')
+
+    const refreshBtn = findAll(
+      dom.container,
+      (el) => el.dataset.focusKey === 'analytics-refresh',
+    )[0]
+    refreshBtn?.dispatch('click')
+    // Re-rendered with isRefreshing = true; SVG hit rect is still enabled/visible so focus restores to it
+    expect(dom.getActiveElement()?.getAttribute('data-focus-key')).toBe('chart-day-2026-11-21')
+
+    resolveRefresh(jsonResponse(samplePayload()))
+    await flushMicrotasks()
+
+    // 2. Focus refreshBtn and click it: during refresh, refreshBtn becomes disabled so focus falls back to <h1 tabindex="-1">
+    const refreshBtn2 = findAll(
+      dom.container,
+      (el) => el.dataset.focusKey === 'analytics-refresh',
+    )[0]
+    expect(refreshBtn2).toBeDefined()
+    refreshBtn2?.focus()
+    expect(dom.getActiveElement()?.dataset.focusKey).toBe('analytics-refresh')
+
+    refreshBtn2?.dispatch('click')
+    const activeDuringRefresh = dom.getActiveElement()
+    expect(activeDuringRefresh?.tagName).toBe('H1')
+    expect(activeDuringRefresh?.getAttribute('tabindex')).toBe('-1')
+    expect(activeDuringRefresh?.dataset.focusKey).toBe('analytics-heading')
+
+    resolveRefresh(jsonResponse(samplePayload()))
+    await flushMicrotasks()
+
+    cleanup()
+  })
+
   it('enforces [hidden] display:none !important, :focus-visible outlines, and clean CSS syntax in analytics.css', () => {
+    expect(analyticsCss).toMatch(/(?:^|\n)\[hidden\]\s*\{\s*display:\s*none\s*!important;/m)
     expect(analyticsCss).toContain('.vf-analytics-root [hidden]')
     expect(analyticsCss).toContain('display: none !important;')
     expect(analyticsCss).toContain(':focus-visible')
