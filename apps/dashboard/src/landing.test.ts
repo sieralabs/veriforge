@@ -1010,6 +1010,17 @@ describe('true zero-code SaaS product homepage', () => {
       const verifiedPills = findStubElements(previewCard[0]!, (el) => el.className.includes('vf-verified-pill'))
       expect(verifiedPills).toHaveLength(2)
 
+      // 2b. Verify Hero secondary "Sign Up with GitHub ↗" link uses direct OAuth full-page navigation
+      const ghSignUpLink = findStubElements(
+        root,
+        (el) => el.className.includes('vf-hero-secondary-link') && el.textContent === 'Sign Up with GitHub ↗',
+      )[0]!
+      expect(ghSignUpLink).toBeDefined()
+      expect(ghSignUpLink.href).toBe('/v1/auth/github/start?plan=free&next=%2Fdashboard')
+      expect(ghSignUpLink.target).toBe('')
+      ghSignUpLink.click()
+      expect(navigated).toEqual([])
+
       // 3. Verify Hero PLG PR URL form navigates cleanly to /review?pr=... or /review
       const prForm = findStubElements(root, (el) => el.id === 'vf-hero-pr-form')[0]!
       const prInput = findStubElements(prForm, (el) => el.tagName === 'INPUT')[0]!

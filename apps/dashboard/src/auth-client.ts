@@ -5,6 +5,7 @@ import {
 } from './session-reviews'
 
 export type AuthPlan = 'free' | 'pro' | 'team'
+export type AuthProvider = 'password' | 'github'
 export type SeverityThreshold = 'low' | 'medium' | 'high' | 'critical'
 
 export type AuthUser = Readonly<{
@@ -14,6 +15,13 @@ export type AuthUser = Readonly<{
   workspace_slug: string
   plan: AuthPlan
   created_at: string
+  github_login?: string
+  avatar_url?: string
+  auth_provider?: AuthProvider
+}>
+
+export type AuthProviders = Readonly<{
+  github: boolean
 }>
 
 export type AuthSessionState = Readonly<{
@@ -172,6 +180,58 @@ export function buildAuthHref(
   return query ? `/${mode}?${query}` : `/${mode}`
 }
 
+export function buildGitHubAuthStartUrl(
+  options: Readonly<{ plan?: AuthPlan; next?: string }> = {},
+): string {
+  const plan = normalizePlan(options.plan)
+  const next = sanitizeNextPath(options.next, '/dashboard')
+  const params = new URLSearchParams()
+  params.set('plan', plan)
+  params.set('next', next)
+  return `/v1/auth/github/start?${params.toString()}`
+}
+
+export function describeOAuthError(code: string | null | undefined): string | null {
+  if (typeof code !== 'string') return null
+  const normalized = code.trim().toLowerCase()
+  if (!normalized) return null
+  switch (normalized) {
+    case 'github_not_configured':
+      return 'GitHub sign-in is not configured on this deployment yet. Use email & password below.'
+    case 'github_cancelled':
+      return 'GitHub sign-in was cancelled. You can try again or continue with email.'
+    case 'github_state_invalid':
+      return 'Your GitHub sign-in session expired. Please click Continue with GitHub again.'
+    case 'github_email_unverified':
+      return 'Your GitHub account needs a verified email address to sign in.'
+    case 'github_auth_failed':
+    default:
+      return 'GitHub sign-in could not be completed. Please try again.'
+  }
+}
+
+export function sanitizeAvatarUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 2048) return undefined
+  if (/[\u0000-\u001F\u007F\s]/.test(trimmed)) return undefined
+  if (!trimmed.toLowerCase().startsWith('https://')) return undefined
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:' || !parsed.hostname) return undefined
+    if (parsed.username || parsed.password) return undefined
+    return parsed.toString()
+  } catch {
+    return undefined
+  }
+}
+
+export function sanitizeGitHubLogin(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const cleaned = raw.trim().replace(/^@+/, '')
+  return cleaned || undefined
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -189,6 +249,13 @@ export function parseAuthUser(raw: unknown, status = 502): AuthUser {
   if (!id || !email) {
     throw new AuthApiError('User profile is missing required identity fields.', status, 'invalid_response')
   }
+  const githubLogin = sanitizeGitHubLogin(raw.github_login)
+  const avatarUrl = sanitizeAvatarUrl(raw.avatar_url)
+  const authProvider: AuthProvider | undefined =
+    raw.auth_provider === 'github' || raw.auth_provider === 'password'
+      ? raw.auth_provider
+      : undefined
+
   return {
     id,
     email,
@@ -196,6 +263,9 @@ export function parseAuthUser(raw: unknown, status = 502): AuthUser {
     workspace_slug: typeof raw.workspace_slug === 'string' ? raw.workspace_slug.trim() : '',
     plan: normalizePlan(raw.plan),
     created_at: typeof raw.created_at === 'string' ? raw.created_at : '',
+    ...(githubLogin ? { github_login: githubLogin } : {}),
+    ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
+    ...(authProvider ? { auth_provider: authProvider } : {}),
   }
 }
 
@@ -292,7 +362,10 @@ export function setCachedAuthUser(user: AuthUser | null, bootstrapped = true): v
     (prev?.email ?? null) !== (user?.email ?? null) ||
     (prev?.display_name ?? null) !== (user?.display_name ?? null) ||
     (prev?.workspace_slug ?? null) !== (user?.workspace_slug ?? null) ||
-    (prev?.plan ?? null) !== (user?.plan ?? null)
+    (prev?.plan ?? null) !== (user?.plan ?? null) ||
+    (prev?.github_login ?? null) !== (user?.github_login ?? null) ||
+    (prev?.avatar_url ?? null) !== (user?.avatar_url ?? null) ||
+    (prev?.auth_provider ?? null) !== (user?.auth_provider ?? null)
 
   cachedAuthUser = user
   authBootstrapped = bootstrapped
@@ -412,6 +485,34 @@ async function requestJson(
     return { status: response.status, data }
   } catch {
     throw new AuthApiError('Received an invalid JSON response from Veriforge.', response.status, 'invalid_json')
+  }
+}
+
+export async function fetchAuthProviders(
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal,
+): Promise<AuthProviders> {
+  const fn = fetchImpl ?? (typeof fetch === 'function' ? fetch : undefined)
+  if (!fn) {
+    return { github: false }
+  }
+  try {
+    const response = await fn('/v1/auth/providers', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      ...(signal ? { signal } : {}),
+    })
+    if (!response.ok) {
+      return { github: false }
+    }
+    const data: unknown = await response.json()
+    if (!isRecord(data)) {
+      return { github: false }
+    }
+    return { github: data.github === true }
+  } catch {
+    return { github: false }
   }
 }
 

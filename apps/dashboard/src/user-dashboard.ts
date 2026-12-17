@@ -7,7 +7,10 @@ import {
   normalizePlan,
   normalizeSeverityThreshold,
   planDisplayLabel,
+  sanitizeAvatarUrl,
+  sanitizeGitHubLogin,
   updateUserPreferences,
+  userInitials,
   type AuthPlan,
   type SeverityThreshold,
   type UserDashboardPayload,
@@ -284,12 +287,46 @@ export function mountUserDashboardPage(
     const header = el('header', undefined, 'vf-ud-header')
     const identity = el('div', undefined, 'vf-ud-identity')
     const titleRow = el('div', undefined, 'vf-ud-title-row')
+    const initials = userInitials({ display_name: rawDisplayName, email: rawEmail })
+    const avatar = el('span', undefined, 'vf-ud-avatar')
+    avatar.setAttribute('aria-hidden', 'true')
+    const safeAvatarUrl = sanitizeAvatarUrl(safeUser?.avatar_url)
+    if (safeAvatarUrl) {
+      const img = document.createElement('img')
+      img.className = 'vf-avatar-img'
+      img.src = safeAvatarUrl
+      img.alt = ''
+      img.width = 32
+      img.height = 32
+      img.referrerPolicy = 'no-referrer'
+      img.loading = 'lazy'
+      img.decoding = 'async'
+      img.setAttribute('alt', '')
+      img.setAttribute('width', '32')
+      img.setAttribute('height', '32')
+      img.setAttribute('referrerpolicy', 'no-referrer')
+      img.addEventListener(
+        'error',
+        () => {
+          avatar.textContent = initials
+        },
+        { once: true, signal: rSignal },
+      )
+      avatar.append(img)
+    } else {
+      avatar.textContent = initials
+    }
     const h1 = el('h1', `${displayName}'s Dashboard`)
     const planPill = el('span', planDisplayLabel(safePlan), `vf-plan-pill is-${safePlan}`)
-    titleRow.append(h1, planPill)
+    titleRow.append(avatar, h1, planPill)
 
     const metaRow = el('div', undefined, 'vf-ud-meta-row')
     const slugBadge = el('span', workspaceSlug, 'vf-ud-slug-badge')
+    metaRow.append(slugBadge)
+    const safeGithubLogin = sanitizeGitHubLogin(safeUser?.github_login)
+    if (safeGithubLogin) {
+      metaRow.append(el('span', `@${safeGithubLogin}`, 'vf-ud-github-badge'))
+    }
     const emailText = el('span', rawEmail || 'Personal account')
     const tenantBadge = el('span', undefined, 'vf-auth-isolation-pill')
     const tenantDot = el('span', undefined, 'vf-auth-isolation-dot')
@@ -298,7 +335,7 @@ export function mountUserDashboardPage(
       tenantDot,
       document.createTextNode('Isolated tenant · Only you can see this dashboard'),
     )
-    metaRow.append(slugBadge, emailText, tenantBadge)
+    metaRow.append(emailText, tenantBadge)
     identity.append(titleRow, metaRow)
     header.append(identity)
 

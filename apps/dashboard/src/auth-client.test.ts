@@ -3,15 +3,19 @@ import {
   addUserRepository,
   AuthApiError,
   buildAuthHref,
+  buildGitHubAuthStartUrl,
   deleteUserRepository,
   deleteUserReview,
+  describeOAuthError,
   fetchAuthMe,
+  fetchAuthProviders,
   fetchMyDashboard,
   getCachedAuthUser,
   isAuthBootstrapped,
   loginAccount,
   logoutAccount,
   normalizePlan,
+  parseAuthUser,
   planDisplayLabel,
   resetAuthClientState,
   sanitizeNextPath,
@@ -337,5 +341,133 @@ describe('per-user sessionStorage review isolation', () => {
     // Explicit helper works directly too
     setActiveReviewStorageUser('user_alpha')
     expect(loadSessionReviews(storage).map((r) => r.job_id)).toEqual(['open-alpha-1'])
+  })
+})
+
+describe('GitHub OAuth helpers, provider discovery, and user parsing', () => {
+  it('buildGitHubAuthStartUrl encodes plan and sanitizes malicious ?next= targets', () => {
+    expect(buildGitHubAuthStartUrl()).toBe('/v1/auth/github/start?plan=free&next=%2Fdashboard')
+    expect(buildGitHubAuthStartUrl({ plan: 'pro', next: '/workspace?tab=1' })).toBe(
+      '/v1/auth/github/start?plan=pro&next=%2Fworkspace%3Ftab%3D1',
+    )
+    expect(buildGitHubAuthStartUrl({ plan: 'team', next: 'https://evil.com/phish' })).toBe(
+      '/v1/auth/github/start?plan=team&next=%2Fdashboard',
+    )
+    expect(buildGitHubAuthStartUrl({ plan: 'free', next: '//evil.com/x' })).toBe(
+      '/v1/auth/github/start?plan=free&next=%2Fdashboard',
+    )
+    expect(buildGitHubAuthStartUrl({ plan: 'free', next: 'javascript:alert(1)' })).toBe(
+      '/v1/auth/github/start?plan=free&next=%2Fdashboard',
+    )
+    expect(buildGitHubAuthStartUrl({ plan: 'free', next: '/login' })).toBe(
+      '/v1/auth/github/start?plan=free&next=%2Fdashboard',
+    )
+    expect(
+      buildGitHubAuthStartUrl({ plan: 'enterprise' as unknown as 'free', next: '/verify' }),
+    ).toBe('/v1/auth/github/start?plan=free&next=%2Fverify')
+  })
+
+  it('describeOAuthError maps every OAuth error code cleanly and prevents reflected text injection', () => {
+    expect(describeOAuthError(null)).toBeNull()
+    expect(describeOAuthError(undefined)).toBeNull()
+    expect(describeOAuthError('')).toBeNull()
+    expect(describeOAuthError('   ')).toBeNull()
+    expect(describeOAuthError('github_not_configured')).toBe(
+      'GitHub sign-in is not configured on this deployment yet. Use email & password below.',
+    )
+    expect(describeOAuthError('github_cancelled')).toBe(
+      'GitHub sign-in was cancelled. You can try again or continue with email.',
+    )
+    expect(describeOAuthError('GITHUB_STATE_INVALID')).toBe(
+      'Your GitHub sign-in session expired. Please click Continue with GitHub again.',
+    )
+    expect(describeOAuthError('github_email_unverified')).toBe(
+      'Your GitHub account needs a verified email address to sign in.',
+    )
+    expect(describeOAuthError('github_auth_failed')).toBe(
+      'GitHub sign-in could not be completed. Please try again.',
+    )
+    expect(describeOAuthError('<script>alert(1)</script>')).toBe(
+      'GitHub sign-in could not be completed. Please try again.',
+    )
+  })
+
+  it('parseAuthUser accepts https:// avatar_url and drops javascript:, http://, data:, and credentialed URLs', () => {
+    const valid = parseAuthUser({
+      id: 'usr_gh_1',
+      email: 'octo@github.dev',
+      display_name: 'The Octocat',
+      workspace_slug: 'octocat',
+      plan: 'pro',
+      created_at: '2026-12-17T10:00:00Z',
+      github_login: '@octocat',
+      avatar_url: 'https://avatars.githubusercontent.com/u/583231?v=4',
+      auth_provider: 'github',
+    })
+    expect(valid.github_login).toBe('octocat')
+    expect(valid.avatar_url).toBe('https://avatars.githubusercontent.com/u/583231?v=4')
+    expect(valid.auth_provider).toBe('github')
+
+    for (const badAvatar of [
+      'javascript:alert(1)',
+      'http://avatars.githubusercontent.com/u/1',
+      'data:image/svg+xml,<svg/>',
+      '//avatars.githubusercontent.com/u/1',
+      'https://user:pass@evil.com/a.png',
+      'https://evil.com/a.png\r\nX-Injected: 1',
+    ]) {
+      const parsed = parseAuthUser({
+        id: 'usr_gh_bad',
+        email: 'bad@github.dev',
+        display_name: 'Bad',
+        workspace_slug: 'bad',
+        plan: 'free',
+        created_at: '2026-12-17T10:00:00Z',
+        avatar_url: badAvatar,
+        auth_provider: 'unknown-provider',
+      })
+      expect(parsed.avatar_url).toBeUndefined()
+      expect(parsed.auth_provider).toBeUndefined()
+    }
+  })
+
+  it('fetchAuthProviders returns provider flag and gracefully falls back to { github: false } on failure', async () => {
+    const enabledFetch: typeof fetch = async (input) => {
+      expect(String(input)).toBe('/v1/auth/providers')
+      return jsonResponse({ github: true }, 200)
+    }
+    expect(await fetchAuthProviders(enabledFetch)).toEqual({ github: true })
+
+    const disabledFetch: typeof fetch = async () => jsonResponse({ github: false }, 200)
+    expect(await fetchAuthProviders(disabledFetch)).toEqual({ github: false })
+
+    const serverErrFetch: typeof fetch = async () => new Response('boom', { status: 500 })
+    expect(await fetchAuthProviders(serverErrFetch)).toEqual({ github: false })
+
+    const networkErrFetch: typeof fetch = async () => {
+      throw new TypeError('Failed to fetch')
+    }
+    expect(await fetchAuthProviders(networkErrFetch)).toEqual({ github: false })
+  })
+
+  it('notifies subscribers when github_login or avatar_url changes', () => {
+    const events: string[] = []
+    const unsub = subscribeAuthState((u) => {
+      events.push(`${u?.github_login ?? ''}|${u?.avatar_url ?? ''}`)
+    })
+    setCachedAuthUser(makeUser())
+    setCachedAuthUser(makeUser({ github_login: 'alice-gh' }))
+    setCachedAuthUser(
+      makeUser({
+        github_login: 'alice-gh',
+        avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
+      }),
+    )
+    expect(events).toEqual([
+      '|',
+      'alice-gh|',
+      'alice-gh|https://avatars.githubusercontent.com/u/1?v=4',
+    ])
+    unsub()
   })
 })

@@ -465,6 +465,15 @@
   font-size: 0.72rem;
   font-weight: 700;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.vf-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-full);
+  display: block;
 }
 
 .vf-sidebar-user-meta {
@@ -499,10 +508,27 @@
   white-space: nowrap;
 }
 
+.vf-sidebar-user-slug-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
 .vf-sidebar-user-slug {
   font-family: var(--font-mono);
   font-size: 0.66rem;
   color: #34d399;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-sidebar-user-github {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1115,6 +1141,9 @@
 .vf-sidebar-footer[hidden],
 .vf-sidebar-account-slot[hidden],
 .vf-sidebar-user[hidden],
+.vf-sidebar-user-slug-row[hidden],
+.vf-sidebar-user-github[hidden],
+.vf-avatar-img[hidden],
 .vf-sidebar-signin-link[hidden],
 .vf-sidebar-cta[hidden],
 .vf-sidebar-footer-links[hidden],

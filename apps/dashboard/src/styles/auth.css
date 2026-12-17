@@ -135,6 +135,92 @@
   color: #ecfdf5;
 }
 
+.vf-auth-oauth {
+  display: grid;
+  gap: 8px;
+}
+
+.vf-auth-github-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%);
+  color: #050608;
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  font-weight: 660;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.35) inset,
+    0 8px 24px rgba(0, 0, 0, 0.35);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.vf-auth-github-btn:hover:not(.is-disabled):not([aria-disabled='true']) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 1px rgba(52, 211, 153, 0.45),
+    0 0 22px rgba(52, 211, 153, 0.24),
+    0 10px 28px rgba(0, 0, 0, 0.48);
+}
+
+.vf-auth-github-btn.is-disabled,
+.vf-auth-github-btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+  box-shadow: none;
+  transform: none;
+}
+
+.vf-auth-github-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.vf-auth-github-note {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.vf-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-tertiary);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.vf-auth-divider::before,
+.vf-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
 .vf-auth-form {
   display: grid;
   gap: 16px;
@@ -455,6 +541,31 @@
   color: var(--text-secondary);
 }
 
+.vf-ud-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.36);
+  color: #6ee7b7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.vf-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-full);
+  display: block;
+}
+
 .vf-ud-slug-badge {
   display: inline-flex;
   align-items: center;
@@ -465,6 +576,18 @@
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--text-primary);
+}
+
+.vf-ud-github-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  background: rgba(52, 211, 153, 0.09);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #6ee7b7;
 }
 
 .vf-plan-pill {
@@ -795,6 +918,7 @@
 
 /* Focus-visible outlines for every interactive control */
 .vf-auth-tab:focus-visible,
+.vf-auth-github-btn:focus-visible,
 .vf-plan-option:focus-visible,
 .vf-auth-submit:focus-visible,
 .vf-auth-link:focus-visible,
@@ -808,11 +932,16 @@
 
 /* Ensure HTML [hidden] always wins over author display rules */
 .vf-auth-root [hidden],
+.vf-auth-gate-wrap [hidden],
 .vf-ud-root [hidden],
 .vf-user-dash [hidden],
 .vf-auth-main[hidden],
 .vf-auth-card[hidden],
 .vf-auth-tabs[hidden],
+.vf-auth-oauth[hidden],
+.vf-auth-github-btn[hidden],
+.vf-auth-github-note[hidden],
+.vf-auth-divider[hidden],
 .vf-auth-form[hidden],
 .vf-auth-field[hidden],
 .vf-auth-error[hidden],
@@ -820,6 +949,9 @@
 .vf-plan-selector[hidden],
 .vf-auth-gate-wrap[hidden],
 .vf-ud-root[hidden],
+.vf-ud-avatar[hidden],
+.vf-ud-github-badge[hidden],
+.vf-avatar-img[hidden],
 .vf-ud-kpis[hidden],
 .vf-ud-panel[hidden],
 .vf-ud-feedback[hidden] {
