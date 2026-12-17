@@ -78,6 +78,11 @@ services:
       VERIFORGE_GITHUB_APP_PRIVATE_KEY_B64: "${VERIFORGE_GITHUB_APP_PRIVATE_KEY_B64:-}"
       VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR: "${VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR:-20}"
       VERIFORGE_PUBLIC_BASE_URL: "${VERIFORGE_PUBLIC_BASE_URL:-https://veriforge.sieralabs.com}"
+      # Optional GitHub OAuth 2.0 login for isolated per-user dashboards.
+      # Empty defaults keep GitHub sign-in disabled while email/password works.
+      VERIFORGE_GITHUB_OAUTH_CLIENT_ID: "${VERIFORGE_GITHUB_OAUTH_CLIENT_ID:-}"
+      VERIFORGE_GITHUB_OAUTH_CLIENT_SECRET: "${VERIFORGE_GITHUB_OAUTH_CLIENT_SECRET:-}"
+      VERIFORGE_GITHUB_OAUTH_REDIRECT_URI: "${VERIFORGE_GITHUB_OAUTH_REDIRECT_URI:-https://veriforge.sieralabs.com/v1/auth/github/callback}"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
       - sandbox_sock:/run/veriforge-sandbox

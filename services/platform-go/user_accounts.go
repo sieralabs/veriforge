@@ -80,18 +80,22 @@ var (
 )
 
 // UserProfile is the public representation of a Veriforge user account.
-// Password salt and hash material are intentionally excluded from this struct.
+// Password salt, password hash, and internal provider IDs are intentionally excluded from this struct.
 type UserProfile struct {
 	ID            string    `json:"id"`
 	Email         string    `json:"email"`
 	DisplayName   string    `json:"display_name"`
 	WorkspaceSlug string    `json:"workspace_slug"`
 	Plan          string    `json:"plan"`
+	GitHubLogin   string    `json:"github_login,omitempty"`
+	AvatarURL     string    `json:"avatar_url,omitempty"`
+	AuthProvider  string    `json:"auth_provider,omitempty"`
 	CreatedAt     time.Time `json:"created_at"`
 }
 
 type userAccountRecord struct {
 	UserProfile
+	GitHubID        int64  `json:"github_id,omitempty"`
 	PasswordSaltHex string `json:"password_salt_hex"`
 	PasswordHashHex string `json:"password_hash_hex"`
 }
@@ -320,6 +324,7 @@ type userAccountStore struct {
 	dir          string
 	accountsByID map[string]*userAccountRecord
 	emailToID    map[string]string
+	githubIDToID map[int64]string
 	sessions     map[string]userSessionRecord // token SHA-256 hex -> session
 	dashboards   map[string]*userTenantDashboard
 	now          func() time.Time
@@ -334,6 +339,7 @@ func newUserAccountStore(dir string) (*userAccountStore, error) {
 		dir:          cleaned,
 		accountsByID: make(map[string]*userAccountRecord),
 		emailToID:    make(map[string]string),
+		githubIDToID: make(map[int64]string),
 		sessions:     make(map[string]userSessionRecord),
 		dashboards:   make(map[string]*userTenantDashboard),
 		now:          func() time.Time { return time.Now().UTC() },
@@ -365,7 +371,12 @@ func (s *userAccountStore) loadFromDisk() error {
 			normEmail := strings.ToLower(strings.TrimSpace(cp.Email))
 			cp.Email = normEmail
 			s.accountsByID[cp.ID] = &cp
-			s.emailToID[normEmail] = cp.ID
+			if normEmail != "" {
+				s.emailToID[normEmail] = cp.ID
+			}
+			if cp.GitHubID > 0 {
+				s.githubIDToID[cp.GitHubID] = cp.ID
+			}
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read accounts.json: %w", err)
@@ -624,6 +635,7 @@ func (s *userAccountStore) signup(email, password, displayName, plan string) (Us
 			DisplayName:   displayName,
 			WorkspaceSlug: slug,
 			Plan:          plan,
+			AuthProvider:  "password",
 			CreatedAt:     now,
 		},
 		PasswordSaltHex: saltHex,
@@ -687,8 +699,9 @@ func (s *userAccountStore) login(email, password string) (UserProfile, string, e
 	}
 	s.mu.RUnlock()
 
-	if !exists {
-		// Perform a dummy PBKDF2 hash to equalize timing and mitigate email enumeration.
+	if !exists || saltHex == "" || hashHex == "" {
+		// Perform a dummy PBKDF2 hash to equalize timing, mitigate email enumeration,
+		// and cleanly reject GitHub-only accounts that have no password set.
 		runDummyPBKDF2(password)
 		return UserProfile{}, "", errInvalidCredentials
 	}
@@ -708,6 +721,180 @@ func (s *userAccountStore) login(email, password string) (UserProfile, string, e
 		return UserProfile{}, "", err
 	}
 	return acct.UserProfile, rawToken, nil
+}
+
+func (s *userAccountStore) loginOrCreateGitHubUser(githubID int64, githubLogin, displayName, verifiedEmail, avatarURL, plan string) (UserProfile, string, error) {
+	if githubID <= 0 {
+		return UserProfile{}, "", errors.New("invalid github user id")
+	}
+	cleanLogin, ok := sanitizeGitHubLogin(githubLogin)
+	if !ok {
+		return UserProfile{}, "", errors.New("invalid github login")
+	}
+	normEmail, err := normalizeAndValidateEmail(verifiedEmail)
+	if err != nil {
+		return UserProfile{}, "", err
+	}
+	cleanPlan := sanitizeOAuthPlan(plan)
+	cleanAvatar := sanitizeGitHubAvatarURL(avatarURL)
+	cleanDisplay := sanitizeGitHubDisplayName(displayName, cleanLogin, normEmail)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := s.now()
+
+	// 1. Match existing account by immutable GitHub numeric ID first.
+	if userID, exists := s.githubIDToID[githubID]; exists {
+		if acct, ok := s.accountsByID[userID]; ok {
+			prevAcct := *acct
+			changed := false
+			if acct.GitHubLogin != cleanLogin {
+				acct.GitHubLogin = cleanLogin
+				changed = true
+			}
+			if acct.AvatarURL != cleanAvatar {
+				acct.AvatarURL = cleanAvatar
+				changed = true
+			}
+			if changed {
+				if err := s.persistAccountsLocked(); err != nil {
+					*acct = prevAcct
+					return UserProfile{}, "", err
+				}
+			}
+			rawToken, err := s.createSessionLocked(userID, now)
+			if err != nil {
+				if changed {
+					*acct = prevAcct
+					if rbErr := s.persistAccountsLocked(); rbErr != nil {
+						log.Printf("veriforge platform: failed to roll back accounts.json after github login session failure for %s: %v", userID, rbErr)
+					}
+				}
+				return UserProfile{}, "", err
+			}
+			return acct.UserProfile, rawToken, nil
+		}
+		delete(s.githubIDToID, githubID)
+	}
+
+	// 2. Match existing account by verified normalized email and link GitHub identity.
+	if userID, exists := s.emailToID[normEmail]; exists {
+		if acct, ok := s.accountsByID[userID]; ok {
+			if acct.GitHubID != 0 && acct.GitHubID != githubID {
+				return UserProfile{}, "", errGitHubAccountConflict
+			}
+			prevAcct := *acct
+			acct.GitHubID = githubID
+			acct.GitHubLogin = cleanLogin
+			acct.AvatarURL = cleanAvatar
+			if acct.AuthProvider == "" {
+				if acct.PasswordHashHex != "" {
+					acct.AuthProvider = "password"
+				} else {
+					acct.AuthProvider = "github"
+				}
+			}
+			s.githubIDToID[githubID] = userID
+			if err := s.persistAccountsLocked(); err != nil {
+				*acct = prevAcct
+				delete(s.githubIDToID, githubID)
+				return UserProfile{}, "", err
+			}
+			rawToken, err := s.createSessionLocked(userID, now)
+			if err != nil {
+				*acct = prevAcct
+				delete(s.githubIDToID, githubID)
+				if rbErr := s.persistAccountsLocked(); rbErr != nil {
+					log.Printf("veriforge platform: failed to roll back accounts.json after github link session failure for %s: %v", userID, rbErr)
+				}
+				return UserProfile{}, "", err
+			}
+			return acct.UserProfile, rawToken, nil
+		}
+		delete(s.emailToID, normEmail)
+	}
+
+	// 3. Create a brand-new isolated user account and tenant dashboard.
+	var userID string
+	for i := 0; i < 8; i++ {
+		candidate, err := generateUserID()
+		if err != nil {
+			return UserProfile{}, "", err
+		}
+		if _, exists := s.accountsByID[candidate]; !exists {
+			userID = candidate
+			break
+		}
+	}
+	if userID == "" {
+		return UserProfile{}, "", errors.New("failed to allocate unique user id")
+	}
+
+	slug, err := generateWorkspaceSlug(cleanDisplay, normEmail)
+	if err != nil {
+		return UserProfile{}, "", err
+	}
+
+	record := &userAccountRecord{
+		UserProfile: UserProfile{
+			ID:            userID,
+			Email:         normEmail,
+			DisplayName:   cleanDisplay,
+			WorkspaceSlug: slug,
+			Plan:          cleanPlan,
+			GitHubLogin:   cleanLogin,
+			AvatarURL:     cleanAvatar,
+			AuthProvider:  "github",
+			CreatedAt:     now,
+		},
+		GitHubID:        githubID,
+		PasswordSaltHex: "",
+		PasswordHashHex: "",
+	}
+	dash := newEmptyTenantDashboard(userID)
+
+	s.accountsByID[userID] = record
+	s.emailToID[normEmail] = userID
+	s.githubIDToID[githubID] = userID
+	s.dashboards[userID] = dash
+
+	rollbackCreate := func(accountsPersisted, dashboardPersisted bool) {
+		delete(s.accountsByID, userID)
+		delete(s.emailToID, normEmail)
+		delete(s.githubIDToID, githubID)
+		delete(s.dashboards, userID)
+		if dashboardPersisted && s.dir != "" {
+			if dashPath, pathErr := s.tenantDashboardPath(userID); pathErr == nil {
+				if rmErr := os.Remove(dashPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+					log.Printf("veriforge platform: failed to remove tenant dashboard during github signup rollback for %s: %v", userID, rmErr)
+				}
+				if rmDirErr := os.Remove(filepath.Dir(dashPath)); rmDirErr != nil && !errors.Is(rmDirErr, os.ErrNotExist) {
+					log.Printf("veriforge platform: failed to remove tenant dir during github signup rollback for %s: %v", userID, rmDirErr)
+				}
+			}
+		}
+		if accountsPersisted {
+			if rbErr := s.persistAccountsLocked(); rbErr != nil {
+				log.Printf("veriforge platform: failed to roll back accounts.json after github signup failure for %s: %v", userID, rbErr)
+			}
+		}
+	}
+
+	if err := s.persistDashboardLocked(userID, dash); err != nil {
+		rollbackCreate(false, false)
+		return UserProfile{}, "", err
+	}
+	if err := s.persistAccountsLocked(); err != nil {
+		rollbackCreate(false, true)
+		return UserProfile{}, "", err
+	}
+	rawToken, err := s.createSessionLocked(userID, now)
+	if err != nil {
+		rollbackCreate(true, true)
+		return UserProfile{}, "", err
+	}
+	return record.UserProfile, rawToken, nil
 }
 
 func (s *userAccountStore) logout(rawToken string) error {
@@ -1015,17 +1202,19 @@ func computeDashboardSummary(reviews []UserReviewRecord, repositories []UserRepo
 }
 
 type userAccountService struct {
-	store   *userAccountStore
-	limiter *authRateLimiter
-	now     func() time.Time
-	initErr error
+	store       *userAccountStore
+	limiter     *authRateLimiter
+	githubOAuth *githubOAuthService
+	now         func() time.Time
+	initErr     error
 }
 
 func newUserAccountService(store *userAccountStore) *userAccountService {
 	return &userAccountService{
-		store:   store,
-		limiter: newAuthRateLimiter(authRateLimitMaxAttempts, authRateLimitWindow, authRateLimitMaxIPs),
-		now:     func() time.Time { return time.Now().UTC() },
+		store:       store,
+		limiter:     newAuthRateLimiter(authRateLimitMaxAttempts, authRateLimitWindow, authRateLimitMaxIPs),
+		githubOAuth: newGitHubOAuthService(githubOAuthConfigFromEnv()),
+		now:         func() time.Time { return time.Now().UTC() },
 	}
 }
 
@@ -1034,8 +1223,9 @@ func newUnavailableUserAccountService(err error) *userAccountService {
 		err = errors.New("user account storage unavailable")
 	}
 	return &userAccountService{
-		initErr: err,
-		now:     func() time.Time { return time.Now().UTC() },
+		githubOAuth: newGitHubOAuthService(githubOAuthConfigFromEnv()),
+		initErr:     err,
+		now:         func() time.Time { return time.Now().UTC() },
 	}
 }
 
@@ -1049,6 +1239,9 @@ func newUserAccountServiceFromEnv() (*userAccountService, error) {
 }
 
 func (svc *userAccountService) registerRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /v1/auth/providers", svc.withNoStore(svc.handleAuthProviders))
+	mux.HandleFunc("GET /v1/auth/github/start", svc.withNoStore(svc.handleGitHubOAuthStart))
+	mux.HandleFunc("GET /v1/auth/github/callback", svc.withNoStore(svc.handleGitHubOAuthCallback))
 	mux.HandleFunc("POST /v1/auth/signup", svc.withNoStore(svc.handleSignup))
 	mux.HandleFunc("POST /v1/auth/login", svc.withNoStore(svc.handleLogin))
 	mux.HandleFunc("POST /v1/auth/logout", svc.withNoStore(svc.handleLogout))
