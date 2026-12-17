@@ -58,6 +58,13 @@ veriforge review --base main
 
 # Machine-readable output; findings at or above medium fail the run.
 veriforge review --json --fail-on medium
+
+# Report a missed bug, false positive, or product issue (no API key required).
+veriforge report-bug \
+  --title "Missed null dereference in parser" \
+  --description "Empty input causes nil dereference in parseHeader." \
+  --category missed-bug \
+  --review-id open-0123456789abcdef01234567
 ```
 
 ## Flags
@@ -76,6 +83,26 @@ veriforge review --json --fail-on medium
 `cli_summary` in `--json` output contains `severity_counts` (findings per
 severity), `fail_on` (the threshold used), `findings_at_or_above_fail_on`, and
 `exit_code`. Server fields are never modified or removed.
+
+## Reporting bugs (`veriforge report-bug`)
+
+Submit a bug report directly to `POST /v1/open/bug-reports` without an API key
+or git repository:
+
+| Flag | Meaning |
+| --- | --- |
+| `--title <text>` | Short summary of the bug (required, max 200 characters) |
+| `--description <text>` | Detailed description or reproduction steps (required, max 10,000 characters) |
+| `--category <category>` | `missed-bug`, `false-positive`, `product-bug`, or `other` (default `other`) |
+| `--review-id <id>` | Optional related Veriforge review job ID |
+| `--repo <owner/repo>` | Optional related repository name |
+| `--url <url>` | Optional related pull request, issue, or page URL |
+| `--contact <contact>` | Optional contact email or handle for follow-up |
+| `--json` | Print the server JSON response (`id`, `status`, `category`, `created_at`, `rate_limit`) to stdout |
+| `--base-url <url>` | Veriforge base URL (same rules as `veriforge review`) |
+
+`veriforge report-bug` exits `0` when the report is received and `2` on usage,
+network, or API errors.
 
 ## Diff source details
 

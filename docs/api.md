@@ -22,6 +22,8 @@ file does.
 | Platform | `GET /healthz`, `GET /readyz`, `GET /metrics` | No | Liveness, readiness (`ready`), JSON metrics snapshot |
 | Platform | `POST /v1/open/reviews` | No | Submit a public GitHub PR URL or unified diff for open review; no account or token |
 | Platform | `GET /v1/open/reviews/{job_id}` | No | Current open `open-review-result`, or structured `404` |
+| Platform | `POST /v1/open/bug-reports` | No | Submit an unauthenticated bug report (`201 Created`, `status: "received"`) |
+| Platform | `GET /v1/open/bug-reports/{id}` | No | Fetch a persisted bug report by ID, or structured `404` |
 | Platform | `POST /v1/open/coding/turns` | No | Submit a stateless conversational coding turn; returns `202` with pollable `job_id` |
 | Platform | `GET /v1/open/coding/turns/{job_id}` | No | Poll coding turn status (`queued`/`running`/`completed`/`failed`), or structured `404` |
 | Platform | `POST /v1/open/coding/run` | No | Synchronously execute validated Python/Node files in an isolated E2B sandbox |
@@ -160,18 +162,85 @@ static `/review` page uses these same-origin routes directly.
 The `sdk/` workspace contains `@sieralabsveriforge/sdk`, a typed TypeScript
 client for the open endpoints. The `mcp/` workspace contains
 `@sieralabsveriforge/mcp`, a stdio MCP server exposing
-`veriforge_review_pull_request`, `veriforge_review_diff`, and
-`veriforge_get_review` to MCP-capable agents. The `cli/` workspace contains
-`@sieralabsveriforge/cli`, a terminal CLI whose `veriforge review` command
-reviews local uncommitted changes (default), staged changes (`--staged`),
-committed changes (`--committed [ref]`), or the working tree against a ref
-(`--base <ref>`), prints findings, and exits 0/1/2 for scripting. None of the
-packages uses an API key
-or account credential. All default to the public service at `https://veriforge.sieralabs.com` and
+`veriforge_review_pull_request`, `veriforge_review_diff`,
+`veriforge_get_review`, and `veriforge_report_bug` to MCP-capable agents. The
+`cli/` workspace contains `@sieralabsveriforge/cli`, a terminal CLI whose
+`veriforge review` command reviews local uncommitted changes (default), staged
+changes (`--staged`), committed changes (`--committed [ref]`), or the working
+tree against a ref (`--base <ref>`), prints findings, and exits 0/1/2 for
+scripting, and whose `veriforge report-bug` command submits bug reports to
+`/v1/open/bug-reports`. None of the packages uses an API key or account
+credential. All default to the public service at `https://veriforge.sieralabs.com` and
 accept `VERIFORGE_BASE_URL` to target another deployment or reverse proxy (the
 CLI's `--base-url` flag wins over the environment). Remote base URLs must use
 HTTPS; plaintext HTTP is loopback-only. See `sdk/README.md`,
 `mcp/README.md`, and `cli/README.md` for client configuration.
+
+## Open bug reports
+
+`POST /v1/open/bug-reports` and `GET /v1/open/bug-reports/{id}` accept and serve
+unauthenticated bug reports (no API key or account required). They share the
+open-review per-IP sliding-window rate limiter, `RateLimit-*` headers,
+trusted-proxy handling, and `VERIFORGE_RATE_LIMIT_ALLOWLIST` rules.
+
+### `POST /v1/open/bug-reports`
+
+Request body (maximum 64 KiB; unknown fields and trailing JSON are rejected):
+
+```json
+{
+  "title": "Missed null dereference in parser",
+  "description": "Empty input causes nil dereference in parseHeader.",
+  "category": "missed-bug",
+  "review_id": "open-0123456789abcdef01234567",
+  "repo": "owner/repo",
+  "url": "https://github.com/owner/repo/pull/42",
+  "contact": "dev@example.com"
+}
+```
+
+Validation and caps:
+
+- `title` (required): non-empty after trimming, max 200 characters, no NUL bytes.
+- `description` (required): non-empty after trimming, max 10,000 characters, no NUL bytes.
+- `category` (optional): one of `missed-bug`, `false-positive`, `product-bug`, or `other` (default `other`).
+- `review_id` (optional): max 128 characters, no NUL bytes.
+- `repo` (optional): max 256 characters, no NUL bytes.
+- `url` (optional): max 2,048 characters, valid `http` or `https` URL with a host and no embedded credentials.
+- `contact` (optional): max 256 characters, no NUL bytes; persisted on disk for triage and omitted from public HTTP responses.
+
+Response (`201 Created`, `Location: /v1/open/bug-reports/{id}`):
+
+```json
+{
+  "id": "bug-0123456789abcdef01234567",
+  "status": "received",
+  "title": "Missed null dereference in parser",
+  "description": "Empty input causes nil dereference in parseHeader.",
+  "category": "missed-bug",
+  "review_id": "open-0123456789abcdef01234567",
+  "repo": "owner/repo",
+  "url": "https://github.com/owner/repo/pull/42",
+  "created_at": "2026-12-17T08:00:00Z",
+  "rate_limit": {
+    "limit": 30,
+    "remaining": 29,
+    "reset_at": "2026-12-17T09:00:00Z"
+  }
+}
+```
+
+Reports are persisted atomically as one JSON file per ID (`<id>.json`, mode
+`0600`) in `VERIFORGE_BUG_REPORTS_DIR` (default `/var/lib/veriforge/bug-reports`),
+bounded at 10,000 files and `VERIFORGE_BUG_REPORTS_MAX_BYTES` (default 64 MiB),
+evicting the oldest files first when a cap is exceeded. Storage failures return
+`503 bug_report_unavailable` and refund the rate-limit charge.
+
+### `GET /v1/open/bug-reports/{id}`
+
+Returns the persisted report (`200 OK`, omitting `contact`) without consuming
+rate-limit budget, or structured `404 bug_report_not_found` for unknown or
+invalid IDs.
 
 ## Review job contract
 

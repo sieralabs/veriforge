@@ -1257,6 +1257,7 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	}
 	openReviews := newOpenReviewService(o)
 	codingAgent := newCodingAgentService(openReviews)
+	bugReports := newBugReportService(openReviews)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
 	// Missed-finding reads use the review_read authorization and mutations
 	// use the owner/operator missed_adjudicate authorization, gated like the
@@ -1268,6 +1269,8 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	mux.HandleFunc("POST /v1/missed-findings/{item_id}/export", missed.exportHandler())
 	mux.HandleFunc("POST /v1/open/reviews", openReviews.submitHandler())
 	mux.HandleFunc("GET /v1/open/reviews/{job_id}", openReviews.statusHandler())
+	mux.HandleFunc("POST /v1/open/bug-reports", bugReports.submitHandler())
+	mux.HandleFunc("GET /v1/open/bug-reports/{id}", bugReports.getHandler())
 	mux.HandleFunc("POST /v1/open/coding/turns", codingAgent.submitTurnHandler())
 	mux.HandleFunc("GET /v1/open/coding/turns/{job_id}", codingAgent.getTurnHandler())
 	mux.HandleFunc("POST /v1/open/coding/run", codingAgent.runHandler())
