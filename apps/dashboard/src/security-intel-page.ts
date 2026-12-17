@@ -192,12 +192,11 @@ const RISK_LABELS: Record<SurfaceRisk, string> = {
   low: 'Low',
 }
 
-const SEVERITY_LABELS: Record<SupplyChainSeverity, string> = {
-  critical: 'Critical',
-  high: 'High',
-  medium: 'Medium',
-  low: 'Low',
-  none: 'None',
+const RISK_BAR_COUNTS: Record<SurfaceRisk, number> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
 }
 
 /* -------------------------------------------------------------------------- */
@@ -734,6 +733,22 @@ function buildExportLinksGroup(prefix: string): HTMLElement {
   return group
 }
 
+function buildDsSeverityMeter(severity: SurfaceRisk): HTMLElement {
+  const meter = el('span', undefined, `vf-ds-sev-meter is-${severity}`)
+  meter.dataset.severity = severity
+  meter.setAttribute('aria-label', `Severity: ${RISK_LABELS[severity]}`)
+  const bars = el('span', undefined, 'vf-ds-sev-bars')
+  bars.setAttribute('aria-hidden', 'true')
+  const filledCount = RISK_BAR_COUNTS[severity]
+  for (let i = 0; i < 4; i += 1) {
+    bars.append(
+      el('span', undefined, i < filledCount ? 'vf-ds-sev-bar is-filled' : 'vf-ds-sev-bar'),
+    )
+  }
+  meter.append(bars, el('span', RISK_LABELS[severity], 'vf-ds-sev-label'))
+  return meter
+}
+
 function buildCsvExportLink(prefix: string): HTMLAnchorElement {
   const csv = SECURITY_EXPORT_LINKS.find((item) => item.format === 'csv') ?? {
     format: 'csv' as const,
@@ -741,7 +756,7 @@ function buildCsvExportLink(prefix: string): HTMLAnchorElement {
     href: '/v1/me/security/export?format=csv',
     filename: 'veriforge-security.csv',
   }
-  const link = el('a', 'Export CSV', 'vf-sec-btn vf-sec-export-single') as HTMLAnchorElement
+  const link = el('a', 'Export CSV', 'vf-ds-btn vf-ds-btn-outline vf-sec-btn vf-sec-export-single') as HTMLAnchorElement
   link.href = csv.href
   link.setAttribute('href', csv.href)
   link.download = csv.filename
@@ -902,7 +917,7 @@ export function mountAttackSurfacePage(
     const addToggleBtn = el(
       'button',
       isCreateFormOpen ? 'Close Form' : '+ Add Entry Point',
-      'vf-sec-btn vf-sec-btn-primary',
+      'vf-ds-btn vf-ds-btn-primary vf-sec-btn vf-sec-btn-primary',
     ) as HTMLButtonElement
     addToggleBtn.type = 'button'
     addToggleBtn.setAttribute('aria-expanded', isCreateFormOpen ? 'true' : 'false')
@@ -927,13 +942,13 @@ export function mountAttackSurfacePage(
     const totalMapped = SURFACE_LANES.reduce((acc, key) => acc + lanes[key].length, 0)
     if (totalMapped === 0 && !focusMode) return null
 
-    const row = el('div', undefined, 'vf-sec-filter-row')
+    const row = el('div', undefined, 'vf-ds-toolbar vf-sec-filter-row')
     row.dataset.role = 'surface-filter-row'
 
     const focusBtn = el(
       'button',
       focusMode ? 'High & Critical only' : 'Focus: High & Critical',
-      'vf-sec-btn vf-sec-btn-sm vf-sec-btn-focus',
+      'vf-ds-btn vf-ds-btn-outline vf-sec-btn vf-sec-btn-sm vf-sec-btn-focus',
     ) as HTMLButtonElement
     focusBtn.type = 'button'
     focusBtn.setAttribute('aria-pressed', focusMode ? 'true' : 'false')
@@ -1203,7 +1218,7 @@ export function mountAttackSurfacePage(
     )
 
     const actions = el('div', undefined, 'vf-sec-form-actions')
-    const cancelBtn = el('button', 'Cancel', 'vf-sec-btn') as HTMLButtonElement
+    const cancelBtn = el('button', 'Cancel', 'vf-ds-btn vf-ds-btn-outline vf-sec-btn') as HTMLButtonElement
     cancelBtn.type = 'button'
     cancelBtn.disabled = creating
     cancelBtn.dataset.action = 'cancel-create-surface'
@@ -1222,7 +1237,7 @@ export function mountAttackSurfacePage(
     const submitBtn = el(
       'button',
       creating ? 'Adding…' : 'Add Entry Point',
-      'vf-sec-btn vf-sec-btn-primary',
+      'vf-ds-btn vf-ds-btn-primary vf-sec-btn vf-sec-btn-primary',
     ) as HTMLButtonElement
     submitBtn.type = 'submit'
     submitBtn.disabled = creating
@@ -1254,13 +1269,9 @@ export function mountAttackSurfacePage(
 
     const main = el('div', undefined, 'vf-sec-point-main')
     const headline = el('div', undefined, 'vf-sec-point-headline')
-    const riskIndicator = el('span', undefined, `vf-sec-risk-indicator is-${point.risk}`)
-    const riskDot = el('span', undefined, `vf-sec-risk-dot is-${point.risk}`)
-    riskDot.setAttribute('aria-hidden', 'true')
-    const riskText = el('span', RISK_LABELS[point.risk], 'vf-sec-risk-label')
-    riskIndicator.append(riskDot, riskText)
+    const sevMeter = buildDsSeverityMeter(point.risk)
     const title = el('h3', truncateWithEllipsis(point.title, 140), 'vf-sec-point-title')
-    headline.append(riskIndicator, title)
+    headline.append(sevMeter, title)
 
     const meta = el('div', undefined, 'vf-sec-point-meta')
     const locationLabel = formatSurfacePointLocation(point)
@@ -1295,7 +1306,7 @@ export function mountAttackSurfacePage(
       const removeBtn = el(
         'button',
         isDeleting ? 'Removing…' : 'Remove',
-        'vf-sec-btn vf-sec-btn-sm vf-sec-btn-danger',
+        'vf-ds-btn vf-ds-btn-outline vf-sec-btn vf-sec-btn-sm vf-sec-btn-danger',
       ) as HTMLButtonElement
       removeBtn.type = 'button'
       removeBtn.disabled = isDeleting
@@ -1364,7 +1375,7 @@ export function mountAttackSurfacePage(
         }
         laneEl.append(empty)
       } else {
-        const list = el('div', undefined, 'vf-sec-lane-list')
+        const list = el('div', undefined, 'vf-ds-table-wrap vf-sec-lane-list')
         for (const point of visiblePoints) {
           list.append(buildPointCard(point, rSignal))
         }
@@ -1417,7 +1428,11 @@ export function mountAttackSurfacePage(
       errMsg.setAttribute('role', 'alert')
       errMsg.setAttribute('aria-live', 'assertive')
       copy.append(errHeading, errMsg)
-      const retryBtn = el('button', 'Try again', 'vf-sec-btn vf-sec-btn-primary') as HTMLButtonElement
+      const retryBtn = el(
+        'button',
+        'Try again',
+        'vf-ds-btn vf-ds-btn-primary vf-sec-btn vf-sec-btn-primary',
+      ) as HTMLButtonElement
       retryBtn.type = 'button'
       retryBtn.dataset.action = 'retry-load'
       retryBtn.dataset.focusKey = 'surface-retry'
@@ -1456,7 +1471,11 @@ export function mountAttackSurfacePage(
           `Focus Mode active: showing ${highCritVisible} High & Critical point${highCritVisible === 1 ? '' : 's'} (${hiddenCount} lower-risk hidden).`,
         ),
       )
-      const exitBtn = el('button', 'Show All Points', 'vf-sec-btn vf-sec-btn-sm') as HTMLButtonElement
+      const exitBtn = el(
+        'button',
+        'Show All Points',
+        'vf-ds-btn vf-ds-btn-outline vf-sec-btn vf-sec-btn-sm',
+      ) as HTMLButtonElement
       exitBtn.type = 'button'
       exitBtn.dataset.action = 'exit-focus-mode'
       exitBtn.dataset.focusKey = 'surface-exit-focus'
@@ -1778,7 +1797,7 @@ export function mountSupplyChainPage(
     const trackToggleBtn = el(
       'button',
       isCheckFormOpen ? 'Close Form' : '+ Track Package',
-      'vf-sec-btn vf-sec-btn-primary',
+      'vf-ds-btn vf-ds-btn-primary vf-sec-btn vf-sec-btn-primary',
     ) as HTMLButtonElement
     trackToggleBtn.type = 'button'
     trackToggleBtn.setAttribute('aria-expanded', isCheckFormOpen ? 'true' : 'false')
@@ -1958,7 +1977,7 @@ export function mountSupplyChainPage(
     grid.append(ecoField, pkgField, verField, repoField)
 
     const actions = el('div', undefined, 'vf-sec-form-actions')
-    const cancelBtn = el('button', 'Cancel', 'vf-sec-btn') as HTMLButtonElement
+    const cancelBtn = el('button', 'Cancel', 'vf-ds-btn vf-ds-btn-outline vf-sec-btn') as HTMLButtonElement
     cancelBtn.type = 'button'
     cancelBtn.disabled = checking
     cancelBtn.dataset.action = 'cancel-check-package'
@@ -1977,7 +1996,7 @@ export function mountSupplyChainPage(
     const submitBtn = el(
       'button',
       checking ? 'Checking…' : 'Track & Check',
-      'vf-sec-btn vf-sec-btn-primary',
+      'vf-ds-btn vf-ds-btn-primary vf-sec-btn vf-sec-btn-primary',
     ) as HTMLButtonElement
     submitBtn.type = 'submit'
     submitBtn.disabled = checking
@@ -2009,7 +2028,7 @@ export function mountSupplyChainPage(
 
     const visibleItems = filterSupplyChainItems(items, focusFlaggedOnly)
 
-    const head = el('div', undefined, 'vf-sec-panel-head')
+    const head = el('div', undefined, 'vf-ds-toolbar vf-sec-panel-head')
     const headCopy = el('div')
     const title = el('h2', 'Tracked Dependencies')
     const subtitleText = focusFlaggedOnly
@@ -2022,7 +2041,7 @@ export function mountSupplyChainPage(
       const focusBtn = el(
         'button',
         focusFlaggedOnly ? 'Flagged only' : 'Filter: Flagged only',
-        'vf-sec-btn vf-sec-btn-sm vf-sec-btn-focus',
+        'vf-ds-btn vf-ds-btn-outline vf-sec-btn vf-sec-btn-sm vf-sec-btn-focus',
       ) as HTMLButtonElement
       focusBtn.type = 'button'
       focusBtn.setAttribute('aria-pressed', focusFlaggedOnly ? 'true' : 'false')
@@ -2056,7 +2075,11 @@ export function mountSupplyChainPage(
             'No flagged packages detected. All tracked dependencies currently pass vulnerability & malware checks.',
           ),
         )
-        const showAllBtn = el('button', 'Show All Packages', 'vf-sec-btn vf-sec-btn-sm') as HTMLButtonElement
+        const showAllBtn = el(
+          'button',
+          'Show All Packages',
+          'vf-ds-btn vf-ds-btn-outline vf-sec-btn vf-sec-btn-sm',
+        ) as HTMLButtonElement
         showAllBtn.type = 'button'
         showAllBtn.dataset.action = 'exit-focus-mode'
         showAllBtn.dataset.focusKey = 'sc-empty-exit-focus'
@@ -2084,8 +2107,8 @@ export function mountSupplyChainPage(
       return panel
     }
 
-    const wrap = el('div', undefined, 'vf-sec-table-wrap')
-    const table = el('table', undefined, 'vf-sec-table')
+    const wrap = el('div', undefined, 'vf-ds-table-wrap vf-sec-table-wrap')
+    const table = el('table', undefined, 'vf-ds-table vf-sec-table')
     table.dataset.role = 'sc-table'
 
     const thead = el('thead')
@@ -2128,9 +2151,7 @@ export function mountSupplyChainPage(
       if (item.status === 'flagged') {
         statusBadges.append(el('span', 'Flagged', 'vf-sec-pill vf-sec-status-flagged'))
         if (item.severity !== 'none') {
-          statusBadges.append(
-            el('span', SEVERITY_LABELS[item.severity], `vf-sec-pill vf-sec-risk-${item.severity}`),
-          )
+          statusBadges.append(buildDsSeverityMeter(item.severity))
         }
         if (item.advisory_id) {
           statusBadges.append(el('span', item.advisory_id, 'vf-sec-pill vf-sec-advisory-pill'))
@@ -2158,7 +2179,7 @@ export function mountSupplyChainPage(
       const removeBtn = el(
         'button',
         isDeleting ? 'Removing…' : 'Remove',
-        'vf-sec-btn vf-sec-btn-sm vf-sec-btn-danger',
+        'vf-ds-btn vf-ds-btn-outline vf-sec-btn vf-sec-btn-sm vf-sec-btn-danger',
       ) as HTMLButtonElement
       removeBtn.type = 'button'
       removeBtn.disabled = isDeleting
@@ -2229,7 +2250,11 @@ export function mountSupplyChainPage(
       errMsg.setAttribute('role', 'alert')
       errMsg.setAttribute('aria-live', 'assertive')
       copy.append(errHeading, errMsg)
-      const retryBtn = el('button', 'Try again', 'vf-sec-btn vf-sec-btn-primary') as HTMLButtonElement
+      const retryBtn = el(
+        'button',
+        'Try again',
+        'vf-ds-btn vf-ds-btn-primary vf-sec-btn vf-sec-btn-primary',
+      ) as HTMLButtonElement
       retryBtn.type = 'button'
       retryBtn.dataset.action = 'retry-load'
       retryBtn.dataset.focusKey = 'sc-retry'
@@ -2266,7 +2291,11 @@ export function mountSupplyChainPage(
           `Focus Mode active: showing ${flaggedCount} flagged package${flaggedCount === 1 ? '' : 's'} (${cleanHidden} clean hidden).`,
         ),
       )
-      const exitBtn = el('button', 'Show All Packages', 'vf-sec-btn vf-sec-btn-sm') as HTMLButtonElement
+      const exitBtn = el(
+        'button',
+        'Show All Packages',
+        'vf-ds-btn vf-ds-btn-outline vf-sec-btn vf-sec-btn-sm',
+      ) as HTMLButtonElement
       exitBtn.type = 'button'
       exitBtn.dataset.action = 'exit-focus-mode'
       exitBtn.dataset.focusKey = 'sc-exit-focus'
