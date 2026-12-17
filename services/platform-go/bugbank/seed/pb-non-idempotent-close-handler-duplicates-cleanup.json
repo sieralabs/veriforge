@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-idempotent-close-handler-duplicates-cleanup",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-idempotent-close-handler-duplicates-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "A close or disconnect handler sets a closed flag without checking it first.",
+  "guard_missing": "Return early if the closed flag is already true before running cleanup.",
+  "root_cause": "A close handler sets _closed = True without checking it first, duplicating cleanup and",
+  "example": "`connection_lost` sets `self._closed = True` and decrements `nr_conns` without checking `if self._closed: return`.",
+  "fix_example": "Guard the handler with `if self._closed: return` before executing cleanup and decrementing counters.",
+  "trap": "Not a bug when the caller guarantees the close callback is invoked at most once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "benoitc/gunicorn",
+    "pr_number": 3485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/benoitc/gunicorn/pull/3485#discussion_r2756690881 at gunicorn/asgi/protocol.py:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

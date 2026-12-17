@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exception-in-streaming-generator-returns-200",
+  "bank": "production",
+  "language": "Python",
+  "class": "exception-in-streaming-generator-returns-200",
+  "category": "api-contract",
+  "trigger": "Validation raises an HTTPException inside a streaming generator after headers are sent.",
+  "guard_missing": "Validate inputs or prime the generator before returning StreamingResponse.",
+  "root_cause": "Raising HTTPException inside a streaming generator happens after headers are sent, returning HTTP 200 instead of 400.",
+  "example": "Streaming endpoint returns HTTP 200, then generator raises HTTPException(400) mid-stream.",
+  "fix_example": "validate_input(req); return StreamingResponse(stream_gen(req))",
+  "trap": "When validation runs synchronously before StreamingResponse is constructed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mlflow/mlflow",
+    "pr_number": 28993,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mlflow/mlflow/pull/28993#discussion_r4952459106 at mlflow/gateway/providers/utils.py:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

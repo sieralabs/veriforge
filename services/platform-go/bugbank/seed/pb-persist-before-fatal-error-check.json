@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-persist-before-fatal-error-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "persist-before-fatal-error-check",
+  "category": "data-integrity",
+  "trigger": "A record is persisted before checking for fatal errors, then retried.",
+  "guard_missing": "Validate fatal errors before persisting the record or reject errored records on retry.",
+  "root_cause": "Persisting the record before checking fatal errors lets retries find it and report false success.",
+  "example": "SaveSnapshot writes manifest before checking FatalErrorCount; retry finds saved manifest and reports success.",
+  "fix_example": "if record.FatalErrorCount > 0 { return err }; if err := save(record); err != nil { return err }",
+  "trap": "When persisted state explicitly records the error status and retries re-run failed items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kopia/kopia",
+    "pr_number": 5688,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kopia/kopia/pull/5688#discussion_r4178262243 at cli/command_snapshot_migrate.go:316.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

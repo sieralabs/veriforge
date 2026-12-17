@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrapped-float-breaks-nan-equality",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unwrapped-float-breaks-nan-equality",
+  "category": "api-contract",
+  "trigger": "Unwrapping a boxed float wrapper to primitive number before equality comparison in array lookup",
+  "guard_missing": "Handle NaN explicitly with Number.isNaN or Object.is after unwrapping boxed numeric values",
+  "root_cause": "Unwrapping Double(NaN) to primitive NaN makes NaN == NaN evaluate false, breaking indexOf(NaN).",
+  "example": "indexOf unwraps Double(NaN) to NaN, then NaN == NaN evaluates false and returns -1",
+  "fix_example": "Handle NaN explicitly with Number.isNaN or Object.is when comparing unwrapped float values.",
+  "trap": "When IEEE-754 NaN inequality is explicitly desired by the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Automattic/mongoose",
+    "pr_number": 16718,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vkarpov15 (MIT); verbatim comment not stored. Source: https://github.com/Automattic/mongoose/pull/16718#discussion_r4616858802 at lib/types/array/methods/index.js:553.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

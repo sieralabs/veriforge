@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-premature-timeout-direction-cap-in-layer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "premature-timeout-direction-cap-in-layer",
+  "category": "concurrency",
+  "trigger": "Outer layer narrows timeout to read allowance before passing to inner layered transport",
+  "guard_missing": "Raw directional timeout budgets are not preserved until actual read or write I/O",
+  "root_cause": "Calling timeout.for_read() in an outer layer overwrites the write budget before inner TLS can emit protocol writes.",
+  "example": "TLS read triggers pending protocol write which inherits 5s read timeout instead of 7s write",
+  "fix_example": "Forward raw NextTimeout through outer layers and call for_read()/for_write() only at actual I/O.",
+  "trap": "Inner transport cannot perform opposite-direction I/O during a read or write",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algesten/ureq",
+    "pr_number": 1202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by algesten (Apache-2.0); verbatim comment not stored. Source: https://github.com/algesten/ureq/pull/1202#discussion_r4031210064 at src/pool.rs:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

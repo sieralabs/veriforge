@@ -159,8 +159,8 @@ func TestBugBankE2E_InjectFlagUnrelatedAndMeasurementExclusion(t *testing.T) {
 		Contents: ReviewContents{{
 			Path: "pkg/files.go",
 			Content: `target := filepath.Join(baseDir, r.URL.Query().Get("file"))
-data, err := os.ReadFile(target)
-if err != nil { return err }`,
+data := mustReadFile(target)
+serveBytes(data)`,
 		}},
 	}
 	if _, _, err := o.Submit(matchingJob, "k-match"); err != nil {
@@ -827,8 +827,8 @@ func makeTestOnlyRefreshEntry() (bugbank.Entry, ReviewJob) {
 		Contents: ReviewContents{{
 			Path: "pkg/files.go",
 			Content: `target := filepath.Join(baseDir, r.URL.Query().Get("file"))
-data, err := os.ReadFile(target)
-if err != nil { return err }`,
+data := mustReadFile(target)
+serveBytes(data)`,
 		}},
 	}
 	return entry, matchingJob

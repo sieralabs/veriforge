@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-monotonic-serial-exceeds-clock-on-restart",
+  "bank": "production",
+  "language": "Go",
+  "class": "monotonic-serial-exceeds-clock-on-restart",
+  "category": "data-integrity",
+  "trigger": "Using max(now, old+1) in memory lets bursts push serial ahead of wall clock",
+  "guard_missing": "Persisting the serial or waiting until clock catches up before serving",
+  "root_cause": "max(now, old+1) in memory advances serial ahead of wall clock; restart resets it, causing replicas to skip updates.",
+  "example": "A burst advances the serial past now; after restart, the lower serial makes replicas skip updates.",
+  "fix_example": "Coalesce same-second bumps or bound serial advance to clock, exposing pending bumps on the next tick.",
+  "trap": "When serials are persisted across restarts or never compared against prior instances",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coredns/coredns",
+    "pr_number": 8814,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houyuwushang (Apache-2.0); verbatim comment not stored. Source: https://github.com/coredns/coredns/pull/8814#discussion_r4925478996 at plugin/kubernetes/controller.go:957.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

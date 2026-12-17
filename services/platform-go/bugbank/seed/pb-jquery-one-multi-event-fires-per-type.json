@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-jquery-one-multi-event-fires-per-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "jquery-one-multi-event-fires-per-type",
+  "category": "ui-state",
+  "trigger": "jQuery .one('eventA eventB', handler) is used expecting handler to run once across both events",
+  "guard_missing": "Unbinding all event types together in the handler instead of relying on .one()",
+  "root_cause": "jQuery .one(\"a b\", fn) fires once per event type rather than once across both events.",
+  "example": "$(document).one('keypress click', fn) fires twice: once on first keypress and once on first click",
+  "fix_example": "Use .on(\"a b\", fn) and unbind all event types together inside the handler.",
+  "trap": "Handler is idempotent or intended to run once per event type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zulip/zulip",
+    "pr_number": 40941,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by YO-WHATS-UP2 (Apache-2.0); verbatim comment not stored. Source: https://github.com/zulip/zulip/pull/40941#discussion_r4928976615 at web/src/activity.ts:272.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

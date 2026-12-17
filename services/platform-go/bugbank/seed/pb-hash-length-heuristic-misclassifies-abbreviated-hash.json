@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hash-length-heuristic-misclassifies-abbreviated-hash",
+  "bank": "production",
+  "language": "Go",
+  "class": "hash-length-heuristic-misclassifies-abbreviated-hash",
+  "category": "api-contract",
+  "trigger": "An abbreviated SHA-256 commit hash (e.g. 7 chars) is passed to a length-based",
+  "guard_missing": "Querying repository object format explicitly instead of inferring it from hash string length.",
+  "root_cause": "Inferring hash algorithm from string length misclassifies abbreviated SHA-256 hashes as SHA-1.",
+  "example": "Checking len(hash) > 40 to detect SHA-256 misclassifies 7-char abbreviated SHA-256 hashes as",
+  "fix_example": "Query repository object format explicitly or only infer format from exact full-length object IDs.",
+  "trap": "All hashes reaching the function are guaranteed to be full-length object IDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jesseduffield/lazygit",
+    "pr_number": 5505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jesseduffield/lazygit/pull/5505#discussion_r3068927768 at pkg/commands/models/commit.go:147.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

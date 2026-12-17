@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-scope-exit-clears-enclosing-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "nested-scope-exit-clears-enclosing-state",
+  "category": "data-integrity",
+  "trigger": "Exiting a nested function clears a flat scope collection shared with outer frames",
+  "guard_missing": "Per-frame scope stack that only flushes the exiting frame",
+  "root_cause": "Exiting a nested function clears a single shared scope collection, discarding tracked state from enclosing functions.",
+  "example": "Outer function opens resource, defines nested async helper; helper exit clears outer tracking",
+  "fix_example": "Push a new frame onto a per-function stack on entry and pop/flush only that frame on exit.",
+  "trap": "When nested scopes are disallowed or tracked in separate per-frame stacks",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pylint-dev/pylint",
+    "pr_number": 11722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/pylint-dev/pylint/pull/11722#discussion_r4360613736 at pylint/checkers/refactoring/refactoring_checker.py:1166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

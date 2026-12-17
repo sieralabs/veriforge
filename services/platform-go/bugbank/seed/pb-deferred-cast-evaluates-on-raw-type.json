@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-cast-evaluates-on-raw-type",
+  "bank": "production",
+  "language": "Python",
+  "class": "deferred-cast-evaluates-on-raw-type",
+  "category": "data-integrity",
+  "trigger": "Evaluating generated column expressions before casting inputs to target signed schema types",
+  "guard_missing": "Cast input columns to target schema types before evaluating generated expressions",
+  "root_cause": "Evaluating generated column expressions before casting unsigned inputs to target signed types causes arithmetic",
+  "example": "Appending UInt8 a=0, b=1 to signed columns with generated c=a-b underflows before cast",
+  "fix_example": "Cast input columns to their target schema types before evaluating generated column expressions.",
+  "trap": "Generated expressions are evaluated after inputs are cast to the target schema",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "delta-io/delta-rs",
+    "pr_number": 5127,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/delta-io/delta-rs/pull/5127#discussion_r4707518701 at python/deltalake/writer/_conversion.py:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

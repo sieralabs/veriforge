@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-header-add-in-rule-loop-duplicates",
+  "bank": "production",
+  "language": "Go",
+  "class": "header-add-in-rule-loop-duplicates",
+  "category": "api-contract",
+  "trigger": "Multiple forwarding rules share an inbound header name and each appends values via Add.",
+  "guard_missing": "Clearing or deduplicating existing header values before adding a rule's captured values.",
+  "root_cause": "Appending header values in a loop over rules that share an inbound header name",
+  "example": "Iterating forwarding rules calling header.Add(rule.Name, v) duplicates values when two rules share rule.Name.",
+  "fix_example": "Clear existing values for each inbound header name (e.g., header.Del) before adding the rule's captured",
+  "trap": "Multiple rules are intentionally supposed to merge values into the same outbound header.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jaegertracing/jaeger",
+    "pr_number": 10532,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/jaegertracing/jaeger/pull/10532#discussion_r4956700599 at cmd/jaeger/internal/extension/jaegerquery/internal/jaegerai/endpoint_chat.go:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

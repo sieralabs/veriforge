@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sequential-placeholder-replace-corrupts-value",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sequential-placeholder-replace-corrupts-value",
+  "category": "data-integrity",
+  "trigger": "Template substitution runs sequentially and the first replacement value contains the placeholder",
+  "guard_missing": "Single-pass template substitution or escaping placeholder tokens in substituted values",
+  "root_cause": "Sequential replacen calls substitute placeholders inside the first replacement value if it",
+  "example": "Calling s.replacen('%s', a, 1).replacen('%s', b, 1) when a contains '%s'.",
+  "fix_example": "Perform single-pass template substitution or escape placeholder tokens before inserting replacement values.",
+  "trap": "Single-pass positional formatting or values guaranteed not to contain the placeholder.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sharkdp/bat",
+    "pr_number": 3726,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by keith-hall (Apache-2.0); verbatim comment not stored. Source: https://github.com/sharkdp/bat/pull/3726#discussion_r3192632948 at src/lessopen.rs:204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

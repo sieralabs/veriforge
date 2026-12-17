@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-except-exception-misses-asyncio-cancellederror",
+  "bank": "production",
+  "language": "Python",
+  "class": "except-exception-misses-asyncio-cancellederror",
+  "category": "concurrency",
+  "trigger": "Catching Exception instead of BaseException around an awaitable to record failure state",
+  "guard_missing": "Catch BaseException (and re-raise) so asyncio.CancelledError is recorded",
+  "root_cause": "Catching Exception misses asyncio.CancelledError (a BaseException), so finally marks the cancelled operation as successful.",
+  "example": "except Exception: misses CancelledError in Python 3.8+, leaving finally to mark the span OK",
+  "fix_example": "try: await op() except BaseException as e: record_error(e); raise",
+  "trap": "Not a bug if cancellation is intentionally not recorded as an error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mlflow/mlflow",
+    "pr_number": 29003,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mlflow/mlflow/pull/29003#discussion_r4954819164 at mlflow/openai/autolog.py:524.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

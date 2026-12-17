@@ -21,15 +21,33 @@ const BankProduction = "production"
 // Hard prompt-injection caps.
 const (
 	MaxInjectedEntries = 5
-	MaxInjectedTokens  = 450
+	// Curated entries carry category/root_cause/fix_example on top of the
+	// legacy five fields (~110-150 tokens each), so the injected budget is
+	// 5 entries / 750 tokens. Legacy entries stay ~60-90 tokens.
+	MaxInjectedTokens = 750
 
 	// Per-field character bounds matching contracts/bug-bank-entry.schema.json
-	// and contracts/review-job.schema.json. Together they keep compressed
-	// entries around 60-90 tokens (hard cap 110 tokens per entry).
+	// and contracts/review-job.schema.json (hard cap 175 tokens per entry).
 	MaxClassChars        = 120
 	MaxHintFieldChars    = 240
-	MaxEntryPromptTokens = 110
+	MaxEntryPromptTokens = 175
+	// LegacyMaxEntryPromptTokens caps uncurated entries (no category/
+	// root_cause/fix_example) at the pre-curation compact budget.
+	LegacyMaxEntryPromptTokens = 110
 )
+
+// Categories is the fixed curation taxonomy. Every curated entry carries
+// exactly one of these labels; free-text categories are rejected so
+// retrieval and statistics stay clean.
+var Categories = map[string]bool{
+	"concurrency":        true,
+	"error-handling":     true,
+	"security":           true,
+	"resource-lifecycle": true,
+	"api-contract":       true,
+	"ui-state":           true,
+	"data-integrity":     true,
+}
 
 var (
 	productionEntryIDPattern = regexp.MustCompile(`^pb-[a-z0-9-]+$`)
@@ -71,18 +89,27 @@ type Provenance struct {
 }
 
 // Entry is one production bug-bank entry stored as JSON in the production bank
-// directory. It encodes a brutally compressed defect pattern (~60-90 tokens)
+// directory. It encodes a brutally compressed defect pattern (~60-90 tokens
+// legacy, ~110-150 curated)
 // plus offline-only provenance.
 type Entry struct {
-	Version      int         `json:"version"`
-	ID           string      `json:"id"`
-	Bank         string      `json:"bank"`
-	Purpose      string      `json:"purpose,omitempty"`
-	Language     string      `json:"language"`
-	Class        string      `json:"class"`
+	Version  int    `json:"version"`
+	ID       string `json:"id"`
+	Bank     string `json:"bank"`
+	Purpose  string `json:"purpose,omitempty"`
+	Language string `json:"language"`
+	Class    string `json:"class"`
+	// Curation fields (wave-3+): category is one fixed-taxonomy label,
+	// root_cause is the mechanism-complete reason, fix_example is the
+	// correct generalized patch shape. All three are present together or
+	// all absent (legacy entries pending backfill); partial curation is
+	// rejected by Validate.
+	Category     string      `json:"category,omitempty"`
 	Trigger      string      `json:"trigger"`
 	GuardMissing string      `json:"guard_missing"`
+	RootCause    string      `json:"root_cause,omitempty"`
 	Example      string      `json:"example"`
+	FixExample   string      `json:"fix_example,omitempty"`
 	Trap         string      `json:"trap"`
 	Provenance   *Provenance `json:"provenance,omitempty"`
 	// Embedding optionally caches a precomputed 384-dim L2-normalized vector.
@@ -95,51 +122,69 @@ type Entry struct {
 // never leak into the LLM prompt.
 type PromptHint struct {
 	Class        string `json:"class"`
+	Category     string `json:"category,omitempty"`
 	Trigger      string `json:"trigger"`
 	GuardMissing string `json:"guard_missing"`
+	RootCause    string `json:"root_cause,omitempty"`
 	Example      string `json:"example"`
+	FixExample   string `json:"fix_example,omitempty"`
 	Trap         string `json:"trap"`
 }
 
 // ToPromptHint strips provenance and metadata, returning only the compressed
-// five-field pattern sent to the model.
+// compressed pattern sent to the model.
 func (e Entry) ToPromptHint() PromptHint {
 	return PromptHint{
 		Class:        collapseWhitespace(e.Class),
+		Category:     collapseWhitespace(e.Category),
 		Trigger:      collapseWhitespace(e.Trigger),
 		GuardMissing: collapseWhitespace(e.GuardMissing),
+		RootCause:    collapseWhitespace(e.RootCause),
 		Example:      collapseWhitespace(e.Example),
+		FixExample:   collapseWhitespace(e.FixExample),
 		Trap:         collapseWhitespace(e.Trap),
 	}
 }
 
 // FormatCompressed renders the hint in the brutal compressed prompt format.
 func (h PromptHint) FormatCompressed() string {
-	return fmt.Sprintf(
-		"class: %s\ntrigger: %s\nguard-missing: %s\nexample: %s\ntrap: %s",
-		collapseWhitespace(h.Class),
-		collapseWhitespace(h.Trigger),
-		collapseWhitespace(h.GuardMissing),
-		collapseWhitespace(h.Example),
-		collapseWhitespace(h.Trap),
+	lines := []string{"class: " + collapseWhitespace(h.Class)}
+	if category := collapseWhitespace(h.Category); category != "" {
+		lines = append(lines, "category: "+category)
+	}
+	lines = append(lines,
+		"trigger: "+collapseWhitespace(h.Trigger),
+		"guard-missing: "+collapseWhitespace(h.GuardMissing),
 	)
+	if rootCause := collapseWhitespace(h.RootCause); rootCause != "" {
+		lines = append(lines, "root-cause: "+rootCause)
+	}
+	lines = append(lines, "example: "+collapseWhitespace(h.Example))
+	if fixExample := collapseWhitespace(h.FixExample); fixExample != "" {
+		lines = append(lines, "fix: "+fixExample)
+	}
+	lines = append(lines, "trap: "+collapseWhitespace(h.Trap))
+	return strings.Join(lines, "\n")
 }
 
 // EmbeddingText returns the text embedded for cosine similarity matching.
 // Provenance is deliberately excluded so retrieval matches on code defect
 // semantics rather than repo/PR metadata.
 func (e Entry) EmbeddingText() string {
-	return strings.Join([]string{
-		e.Class,
-		e.Trigger,
-		e.GuardMissing,
-		e.Example,
-		e.Trap,
-	}, "\n")
+	parts := []string{e.Class}
+	if e.Category != "" {
+		parts = append(parts, e.Category)
+	}
+	parts = append(parts, e.Trigger, e.GuardMissing)
+	if e.RootCause != "" {
+		parts = append(parts, e.RootCause)
+	}
+	parts = append(parts, e.Example, e.Trap)
+	return strings.Join(parts, "\n")
 }
 
 // EstimateTokens estimates prompt token usage conservatively for budget
-// enforcement (max ~450 tokens across up to 5 injected hints).
+// enforcement (max ~750 tokens across up to 5 injected hints).
 func EstimateTokens(text string) int {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
@@ -241,6 +286,9 @@ func (e Entry) Validate() error {
 	if err := validateCompressedField("trap", e.Trap, MaxHintFieldChars); err != nil {
 		return err
 	}
+	if err := e.validateCuration(); err != nil {
+		return err
+	}
 	if tokens := EstimateTokens(e.ToPromptHint().FormatCompressed()); tokens > MaxEntryPromptTokens {
 		return fmt.Errorf("compressed entry %q uses %d estimated tokens (max %d)", e.ID, tokens, MaxEntryPromptTokens)
 	}
@@ -255,6 +303,35 @@ func (e Entry) Validate() error {
 		}
 	}
 	return nil
+}
+
+// validateCuration enforces the curation gate: category, root_cause, and
+// fix_example are either all present (curated entry) or all absent (legacy
+// entry pending backfill). Partial curation and free-text categories are
+// rejected.
+func (e Entry) validateCuration() error {
+	category := collapseWhitespace(e.Category)
+	rootCause := collapseWhitespace(e.RootCause)
+	fixExample := collapseWhitespace(e.FixExample)
+	present := 0
+	for _, value := range []string{category, rootCause, fixExample} {
+		if value != "" {
+			present++
+		}
+	}
+	if present == 0 {
+		return nil
+	}
+	if present != 3 {
+		return errors.New("bug-bank entry curation fields category, root_cause, and fix_example must be present together")
+	}
+	if !Categories[category] {
+		return fmt.Errorf("bug-bank entry category %q is not in the fixed taxonomy", category)
+	}
+	if err := validateCompressedField("root_cause", e.RootCause, MaxHintFieldChars); err != nil {
+		return err
+	}
+	return validateCompressedField("fix_example", e.FixExample, MaxHintFieldChars)
 }
 
 func validateCompressedField(name, value string, maxChars int) error {

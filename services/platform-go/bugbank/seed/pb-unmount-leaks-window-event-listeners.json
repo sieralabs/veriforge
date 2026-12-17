@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmount-leaks-window-event-listeners",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unmount-leaks-window-event-listeners",
+  "category": "resource-lifecycle",
+  "trigger": "Unmounting component mid-edit leaves global blur and pointer listeners attached",
+  "guard_missing": "Invoke editor cleanup handler from component unmount lifecycle",
+  "root_cause": "Unmounting the component mid-edit never invokes the editor cleanup handler, leaking global window blur and pointer listeners.",
+  "example": "Window blur after unmount fires handleSubmit on an unmounted component closure",
+  "fix_example": "componentWillUnmount() { this.activeEditorCleanup?.(); }",
+  "trap": "Editor is always explicitly submitted or closed before unmount",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "excalidraw/excalidraw",
+    "pr_number": 12426,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mtolmacs (MIT); verbatim comment not stored. Source: https://github.com/excalidraw/excalidraw/pull/12426#discussion_r4409793937 at packages/excalidraw/wysiwyg/textWysiwyg.tsx:1115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

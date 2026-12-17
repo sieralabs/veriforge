@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ownership-check-blocks-writable-xattr-restore",
+  "bank": "production",
+  "language": "Go",
+  "class": "ownership-check-blocks-writable-xattr-restore",
+  "category": "api-contract",
+  "trigger": "Restoring user extended attributes on a group-writable directory owned by another UID",
+  "guard_missing": "Using xattr-specific write permission rules instead of owner/root-only metadata check",
+  "root_cause": "Gating user.* xattr restoration behind an owner/root check incorrectly skips changes allowed by",
+  "example": "nodeXattrsNeedRestore gates user.* xattr restoration behind canModifyMetadata(fi) owner check",
+  "fix_example": "Use xattr-specific write permission rules (or treat xattr diffs as restorable) instead of",
+  "trap": "Restoring system/security xattrs or chmod/chown metadata that actually requires ownership",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "restic/restic",
+    "pr_number": 22171,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Karthik-Chowdary (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/restic/restic/pull/22171#discussion_r4536650022 at internal/fs/node_xattr.go:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scoped-query-retains-root-tag-selector",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "scoped-query-retains-root-tag-selector",
+  "category": "ui-state",
+  "trigger": "Replacing document.querySelectorAll with element.querySelectorAll while keeping root tag in selector",
+  "guard_missing": "Use :scope > * or query on ownerDocument instead of element",
+  "root_cause": "Switching from document.querySelectorAll to body.querySelectorAll while keeping 'body > *' always returns empty.",
+  "example": "body.querySelectorAll('body > *') // always empty because body has no child body",
+  "fix_example": "body.querySelectorAll(':scope > *')",
+  "trap": "When querying for nested elements that legitimately share the same tag name",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tailwindlabs/headlessui",
+    "pr_number": 3794,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thecrypticace (MIT); verbatim comment not stored. Source: https://github.com/tailwindlabs/headlessui/pull/3794#discussion_r2353155761 at packages/@headlessui-react/src/components/popover/popover-machine.ts:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

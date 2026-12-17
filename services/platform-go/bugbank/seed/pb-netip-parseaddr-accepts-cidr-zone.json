@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-netip-parseaddr-accepts-cidr-zone",
+  "bank": "production",
+  "language": "Go",
+  "class": "netip-parseaddr-accepts-cidr-zone",
+  "category": "api-contract",
+  "trigger": "Passing a scoped IPv6 CIDR string to netip.ParseAddr",
+  "guard_missing": "Check for slash in parsed IPv6 zone before treating input as plain address",
+  "root_cause": "netip.ParseAddr treats a trailing /prefix on a scoped IPv6 address as part of the zone, silently dropping prefix length.",
+  "example": "ParseAddr(\"fe80::%2/64\") succeeds with zone \"2/64\" and drops the /64 prefix length",
+  "fix_example": "addr, err := netip.ParseAddr(ip); if err != nil || strings.Contains(addr.Zone(), \"/\") { return false, errInvalidIP }",
+  "trap": "Input is guaranteed to be a single IP address, never CIDR notation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coredns/coredns",
+    "pr_number": 8824,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houyuwushang (Apache-2.0); verbatim comment not stored. Source: https://github.com/coredns/coredns/pull/8824#discussion_r4689861467 at plugin/pkg/expression/expression.go:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

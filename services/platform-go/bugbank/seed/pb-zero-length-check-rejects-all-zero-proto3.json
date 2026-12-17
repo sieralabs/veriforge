@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-length-check-rejects-all-zero-proto3",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-length-check-rejects-all-zero-proto3",
+  "category": "api-contract",
+  "trigger": "A proto3 message with all-zero default fields marshals to zero bytes and is read back",
+  "guard_missing": "Allow zero-length serialized payload when all-zero defaults are valid instead of rejecting length <= 0",
+  "root_cause": "Proto3 marshals all-zero default messages to zero bytes, so rejecting length <= 0 flags healthy data as corrupt.",
+  "example": "A checksum proto with enum 0 and sum 0 marshals to 0 bytes; length <= 0 rejects it as corrupt",
+  "fix_example": "if length < 0 || length >= maxSize { return ErrCorrupt }",
+  "trap": "When the format guarantees a non-empty header or zero-length is genuinely invalid",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dgraph-io/badger",
+    "pr_number": 2333,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matthewmcneely (Apache-2.0); verbatim comment not stored. Source: https://github.com/dgraph-io/badger/pull/2333#discussion_r3815153295 at table/table.go:423.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

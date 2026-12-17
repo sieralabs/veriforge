@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-decoder-init-breaks-raw-read",
+  "bank": "production",
+  "language": "Python",
+  "class": "eager-decoder-init-breaks-raw-read",
+  "category": "api-contract",
+  "trigger": "A decoder is constructed before checking whether decoding is enabled for the read",
+  "guard_missing": "Deferring decoder initialization until after confirming decode_content is enabled",
+  "root_cause": "Decoder is instantiated before checking decode_content, causing unsupported-codec errors during raw encoded reads.",
+  "example": "Calling read(decode_content=False) on a gzip, br response instantiates MultiDecoder and raises when Brotli is disabled",
+  "fix_example": "if not decode_content: return raw_bytes; decoder = get_decoder(encoding)",
+  "trap": "Decoder initialization is already gated on decode_content being true",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "urllib3/urllib3",
+    "pr_number": 5351,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 0718lol (MIT); verbatim comment not stored. Source: https://github.com/urllib3/urllib3/pull/5351#discussion_r4507030643 at src/urllib3/response.py:406.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-security-field-ignored-by-older-clients",
+  "bank": "production",
+  "language": "Go",
+  "class": "new-security-field-ignored-by-older-clients",
+  "category": "security",
+  "trigger": "A new trust-restricting config field is added to JSON read by older clients.",
+  "guard_missing": "Encode a compatibility marker or version gate so older clients fail closed.",
+  "root_cause": "Older JSON decoders ignore the new trust-restricting field, seeing empty fingerprint and falling back to system roots.",
+  "example": "Adding serverCertCA to JSON config; older binary ignores it, sees empty fingerprint, trusts system roots.",
+  "fix_example": "if cfg.HasNewTrustMode { cfg.OldFingerprint = \"unsupported-version-marker\" }",
+  "trap": "When config is strictly versioned or never shared with older binaries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kopia/kopia",
+    "pr_number": 5659,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kopia/kopia/pull/5659#discussion_r4092603108 at repo/api_server_repository.go:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

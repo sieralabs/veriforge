@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-framing-agnostic-completion-truncates-eof-body",
+  "bank": "production",
+  "language": "Rust",
+  "class": "framing-agnostic-completion-truncates-eof-body",
+  "category": "api-contract",
+  "trigger": "Body reader checks a framing-agnostic proceed flag and stops reading before transport",
+  "guard_missing": "Completion check does not account for close-delimited bodies that end only at",
+  "root_cause": "Checking can_proceed() after a positive read stops close-delimited bodies early, truncating remaining",
+  "example": "Close-delimited response with buffered bytes is truncated after first positive read",
+  "fix_example": "Use the body-mode-aware completion check so close-delimited bodies continue reading until transport EOF.",
+  "trap": "Response uses Content-Length or chunked framing where completion is known before EOF",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algesten/ureq",
+    "pr_number": 1246,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by algesten (Apache-2.0); verbatim comment not stored. Source: https://github.com/algesten/ureq/pull/1246#discussion_r4810022389 at src/run.rs:673.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

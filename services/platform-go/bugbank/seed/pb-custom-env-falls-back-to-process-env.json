@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-custom-env-falls-back-to-process-env",
+  "bank": "production",
+  "language": "Go",
+  "class": "custom-env-falls-back-to-process-env",
+  "category": "api-contract",
+  "trigger": "An explicit environment object is provided, but a requested key is unset in it.",
+  "guard_missing": "Skip process-global os.Getenv fallback when a custom environment is configured.",
+  "root_cause": "Falling back to os.Getenv when a custom environment omits a key leaks host values into isolated sessions.",
+  "example": "Checking customEnv.Getenv(key) and falling back to os.Getenv(key) when empty leaks host values.",
+  "fix_example": "if customEnv != nil { val = customEnv.Getenv(key) } else { val = os.Getenv(key) }",
+  "trap": "Not a bug when custom environment is meant as a partial overlay over process env.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "charmbracelet/bubbletea",
+    "pr_number": 1836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrinoff (MIT); verbatim comment not stored. Source: https://github.com/charmbracelet/bubbletea/pull/1836#discussion_r4164460956 at tty.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

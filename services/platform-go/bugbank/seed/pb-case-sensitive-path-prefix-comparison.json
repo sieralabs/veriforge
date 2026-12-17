@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-path-prefix-comparison",
+  "bank": "production",
+  "language": "Python",
+  "class": "case-sensitive-path-prefix-comparison",
+  "category": "api-contract",
+  "trigger": "Path and prefix differ only in letter case on a case-insensitive filesystem",
+  "guard_missing": "Normalize case with normcase on both path and prefix before comparing",
+  "root_cause": "startswith compares paths case-sensitively, failing on case-insensitive filesystems when drive or directory casing differs.",
+  "example": "Checking path.startswith(home) without os.path.normcase fails on Windows when drive or folder case differs",
+  "fix_example": "if os.path.normcase(path).startswith(os.path.normcase(prefix)):",
+  "trap": "Paths are already case-normalized or only used on case-sensitive filesystems",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ipython/ipython",
+    "pr_number": 15317,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gbaudino (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ipython/ipython/pull/15317#discussion_r3607353592 at IPython/utils/path.py:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

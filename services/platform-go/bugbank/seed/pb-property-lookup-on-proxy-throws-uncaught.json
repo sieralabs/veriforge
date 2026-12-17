@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-property-lookup-on-proxy-throws-uncaught",
+  "bank": "production",
+  "language": "Rust",
+  "class": "property-lookup-on-proxy-throws-uncaught",
+  "category": "error-handling",
+  "trigger": "Round-trip helper reads a Symbol property on an arbitrary JS value such as a",
+  "guard_missing": "Using a private WeakMap for identity mapping instead of reading properties on untrusted objects",
+  "root_cause": "Reading Symbol.for properties on an untrusted JS Proxy throws through an uncaught binding, bypassing",
+  "example": "Reading Symbol.for on a Proxy throws through an uncaught wasm-bindgen binding, bypassing Result",
+  "fix_example": "Use a private WeakMap for wrapper identity mapping instead of reading properties on untrusted",
+  "trap": "Only trusted internal objects are passed or property access is wrapped in catch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wasmerio/wasmer",
+    "pr_number": 7183,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by syrusakbary (MIT); verbatim comment not stored. Source: https://github.com/wasmerio/wasmer/pull/7183#discussion_r4625097184 at lib/api/src/backend/js/jspi.rs:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

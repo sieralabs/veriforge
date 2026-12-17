@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagehide-teardown-ignores-bfcache-persisted",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pagehide-teardown-ignores-bfcache-persisted",
+  "category": "resource-lifecycle",
+  "trigger": "pagehide listener tears down connection or state when event.persisted is true during",
+  "guard_missing": "Early return when event.persisted is true in pagehide handler",
+  "root_cause": "pagehide tears down socket even when event.persisted is true, leaving bfcache-restored pages",
+  "example": "window.addEventListener('pagehide', () => closeSocket()) destroys socket on bfcache entry, breaking sync on",
+  "fix_example": "onPageHide = (e: PageTransitionEvent) => { if (e.persisted) return; destroySocket(); }",
+  "trap": "Intentional unconditional teardown when bfcache restoration is disabled or full reinitialization occurs on",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "excalidraw/excalidraw",
+    "pr_number": 12684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by coygeek (MIT); verbatim comment not stored. Source: https://github.com/excalidraw/excalidraw/pull/12684#discussion_r4626319388 at excalidraw-app/collab/Collab.tsx:307.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

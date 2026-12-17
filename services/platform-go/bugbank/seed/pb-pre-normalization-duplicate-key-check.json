@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-normalization-duplicate-key-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "pre-normalization-duplicate-key-check",
+  "category": "api-contract",
+  "trigger": "Input has YAML 1.1 boolean alias key alongside quoted string equivalent",
+  "guard_missing": "Duplicate key check runs after scalar/boolean normalization",
+  "root_cause": "Checking duplicate keys before YAML 1.1 boolean normalization lets 'on: 1' and '\"true\": 2' collide silently.",
+  "example": "Checking duplicates with YAML 1.2 before YAML 1.1 bool conversion lets 'on: 1' and '\"true\": 2' collide.",
+  "fix_example": "Run duplicate key detection after scalar and boolean normalization (e.g., on JSON-converted keys).",
+  "trap": "Parser uses strict YAML 1.2 everywhere without YAML 1.1 boolean scalar coercion",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helm/helm",
+    "pr_number": 33097,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TerryHowe (Apache-2.0); verbatim comment not stored. Source: https://github.com/helm/helm/pull/33097#discussion_r4929978009 at internal/chart/v3/loader/load.go:237.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

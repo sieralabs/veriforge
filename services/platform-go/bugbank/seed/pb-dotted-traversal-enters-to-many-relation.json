@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dotted-traversal-enters-to-many-relation",
+  "bank": "production",
+  "language": "Python",
+  "class": "dotted-traversal-enters-to-many-relation",
+  "category": "api-contract",
+  "trigger": "Resolving a dotted attribute path through a to-many relation without stopping",
+  "guard_missing": "Reject or stop path traversal when an intermediate relation is to-many",
+  "root_cause": "Dotted attribute resolution traverses through to-many relations without stopping, causing serialization to fail accessing fields on a manager.",
+  "example": "Traversing user.groups.name resolves groups as a relation and fails accessing name on manager",
+  "fix_example": "Stop path traversal and reject the source when an intermediate relation has to_many=True.",
+  "trap": "Intermediate relation is to-one or to-many traversal is explicitly supported",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "encode/django-rest-framework",
+    "pr_number": 9077,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/encode/django-rest-framework/pull/9077#discussion_r3947217920 at rest_framework/serializers.py:1158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

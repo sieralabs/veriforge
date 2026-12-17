@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-web-stream-cancel-skips-node-readable",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "web-stream-cancel-skips-node-readable",
+  "category": "resource-lifecycle",
+  "trigger": "Response body is a Node Readable stream without a cancel method",
+  "guard_missing": "Fallback to Node stream destroy or request abort when cancel is absent",
+  "root_cause": "Node Readable streams lack cancel(), so checking typeof body.cancel skips cleanup and leaves connections open.",
+  "example": "Disposing a fetch response checks typeof body.cancel === 'function' and skips cleanup on Node Readable.",
+  "fix_example": "if (typeof body.cancel === 'function') body.cancel(); else if (typeof body.destroy === 'function') body.destroy();",
+  "trap": "All supported runtimes return Web ReadableStream with a cancel method",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stripe/stripe-node",
+    "pr_number": 2895,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/stripe/stripe-node/pull/2895#discussion_r4286924825 at src/net/FetchHttpClient.ts:241.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

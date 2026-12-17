@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negated-substring-check-passes-when-absent",
+  "bank": "production",
+  "language": "Go",
+  "class": "negated-substring-check-passes-when-absent",
+  "category": "api-contract",
+  "trigger": "A negated substring check runs on an optional string without verifying it was present.",
+  "guard_missing": "Require the presence boolean to be true before evaluating the negated substring check.",
+  "root_cause": "A negated substring check runs on an unset optional string, evaluating to true on the empty",
+  "example": "`!strings.Contains(val, \"Apple\")` is true when `LookupEnv` returns `(\"\", false)`.",
+  "fix_example": "Require the presence boolean to be true before evaluating the negated substring check: `ok && !strings.Contains(val, ...)`.",
+  "trap": "Not a bug when an absent value is intended to satisfy the negated condition.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "charmbracelet/bubbletea",
+    "pr_number": 1542,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/charmbracelet/bubbletea/pull/1542#discussion_r2529031984 at tea.go:970.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

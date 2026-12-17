@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dimension-equality-misses-coalesced-roundtrip-resize",
+  "bank": "production",
+  "language": "Go",
+  "class": "dimension-equality-misses-coalesced-roundtrip-resize",
+  "category": "ui-state",
+  "trigger": "A terminal shrinks and returns to its original dimensions before the refresh",
+  "guard_missing": "Invalidating layout offset unconditionally on resize notification rather than comparing final dimensions.",
+  "root_cause": "Comparing final dimensions skips offset invalidation when coalesced resizes shrink and return",
+  "example": "Comparing size != oldSize skips offset invalidation when coalesced resizes return to",
+  "fix_example": "Invalidate the layout offset unconditionally on resize notification regardless of whether final",
+  "trap": "Content layout is guaranteed to be identical whenever final dimensions match.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "junegunn/fzf",
+    "pr_number": 4981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/junegunn/fzf/pull/4981#discussion_r4897417765 at src/tui/light.go:1448.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

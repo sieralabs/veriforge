@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generic-option-param-breaks-none-inference",
+  "bank": "production",
+  "language": "Rust",
+  "class": "generic-option-param-breaks-none-inference",
+  "category": "api-contract",
+  "trigger": "Replacing concrete Option<fn(...)> parameter with generic Option<F> where F is uninferred",
+  "guard_missing": "Keeping a concrete overload, default type parameter, or turbofish-free None alternative",
+  "root_cause": "Replacing concrete Option<fn(...)> with generic Option<F> leaves F unconstrained when callers pass None, breaking type",
+  "example": "Change fn foo(cb: Option<fn()>) to fn foo<F: Fn()>(cb: Option<F>); foo(None) fails",
+  "fix_example": "Keep a concrete callback signature, add a separate generic method, or document a typed NO_CALLBACK",
+  "trap": "F is also constrained by another parameter or return type so None infers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rusqlite/rusqlite",
+    "pr_number": 1893,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rusqlite/rusqlite/pull/1893#discussion_r3836114562 at src/backup.rs:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

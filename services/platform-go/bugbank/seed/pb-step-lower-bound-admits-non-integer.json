@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-step-lower-bound-admits-non-integer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "step-lower-bound-admits-non-integer",
+  "category": "api-contract",
+  "trigger": "A positive fractional step greater than one is passed to an integer-step interval function.",
+  "guard_missing": "Check !Number.isInteger(step) in addition to step < 1.",
+  "root_cause": "Checking only step < 1 admits non-integer steps like 1.5, producing off-boundary or truncated interval results.",
+  "example": "if (step < 1) return []; lets step = 1.5 through, producing mid-minute timestamps or truncated hours.",
+  "fix_example": "if (step < 1 || !Number.isInteger(step)) return [];",
+  "trap": "Fractional steps are intentionally supported by the function's arithmetic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "date-fns/date-fns",
+    "pr_number": 4468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (unknown); verbatim comment not stored. Source: https://github.com/date-fns/date-fns/pull/4468#discussion_r4645513140 at pkgs/core/src/eachMinuteOfInterval/index.ts:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

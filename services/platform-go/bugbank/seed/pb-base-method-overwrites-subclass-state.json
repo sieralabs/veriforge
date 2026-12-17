@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-base-method-overwrites-subclass-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "base-method-overwrites-subclass-state",
+  "category": "api-contract",
+  "trigger": "Base class method unconditionally overwrites an attribute set by a subclass before super()",
+  "guard_missing": "Preserve subclass-assigned attribute or apply fallback only when unset",
+  "root_cause": "Base method unconditionally overwrites an attribute set by a subclass before calling super(), clobbering custom",
+  "example": "run_child_validation() unconditionally sets child.instance, clobbering the instance a subclass set before super()",
+  "fix_example": "Apply fallback matching before the overridable hook or only set the attribute when not already",
+  "trap": "Subclass does not customize the attribute before calling super()",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "encode/django-rest-framework",
+    "pr_number": 9879,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/encode/django-rest-framework/pull/9879#discussion_r3948955939 at rest_framework/serializers.py:700.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

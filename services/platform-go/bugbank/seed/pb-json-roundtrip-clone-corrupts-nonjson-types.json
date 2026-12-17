@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-roundtrip-clone-corrupts-nonjson-types",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-roundtrip-clone-corrupts-nonjson-types",
+  "category": "api-contract",
+  "trigger": "Deep-cloning JS objects with JSON.parse(JSON.stringify(x)) when inputs contain Date or BigInt",
+  "guard_missing": "Using structuredClone or a type-preserving clone that handles Date and BigInt",
+  "root_cause": "JSON.parse(JSON.stringify(params)) converts Date to ISO strings instead of Unix timestamps and throws",
+  "example": "JSON.parse(JSON.stringify(params)) turns Date into ISO string and throws on BigInt",
+  "fix_example": "Use structuredClone(params) or snapshot the already-encoded request body instead of JSON round-tripping.",
+  "trap": "Input schema strictly permits only JSON-native primitives, arrays, and plain objects",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stripe/stripe-node",
+    "pr_number": 2884,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/stripe/stripe-node/pull/2884#discussion_r4214081385 at src/autoPagination.ts:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

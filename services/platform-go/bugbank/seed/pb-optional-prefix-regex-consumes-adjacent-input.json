@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-prefix-regex-consumes-adjacent-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-prefix-regex-consumes-adjacent-input",
+  "category": "api-contract",
+  "trigger": "A legitimate NUL byte precedes a terminal escape reply while the regex strips it.",
+  "guard_missing": "Matching only the escape sequence without an optional leading NUL prefix.",
+  "root_cause": "An optional leading NUL in the reply regex consumes a legitimate preceding Ctrl-Space keystroke.",
+  "example": "Using regexp \\x00?\\x1b\\[[0-9]+;[0-9]+R consumes a preceding Ctrl-Space keystroke along with the reply.",
+  "fix_example": "Match only the escape sequence without an optional leading NUL prefix so NUL remains input.",
+  "trap": "The leading NUL is always padding emitted by the terminal before the reply.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "junegunn/fzf",
+    "pr_number": 4981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/junegunn/fzf/pull/4981#discussion_r4897417749 at src/tui/light.go:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

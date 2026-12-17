@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-exception-skips-raii-guard-drop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-exception-skips-raii-guard-drop",
+  "category": "resource-lifecycle",
+  "trigger": "JS/FFI conversion throws an exception while a Rust RAII state guard is active on the",
+  "guard_missing": "Catching FFI/JS exceptions before they unwind past the RAII guard without running its destructor",
+  "root_cause": "A JS exception unwinds past the Rust RAII guard without running its destructor, leaving state",
+  "example": "A numeric coercion throws a JS exception while enter_sync() guard is held, leaving sync flag stuck",
+  "fix_example": "Catch FFI/JS exceptions before unwinding so the RAII guard destructor runs and restores state.",
+  "trap": "The FFI boundary is noexcept or explicitly catches exceptions and runs cleanup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wasmerio/wasmer",
+    "pr_number": 7183,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by syrusakbary (MIT); verbatim comment not stored. Source: https://github.com/wasmerio/wasmer/pull/7183#discussion_r4625404668 at lib/api/src/backend/js/entities/function/mod.rs:369. Merged near-duplicate pattern: Generalized pattern from public PR review comment by syrusakbary (MIT); verbatim comment not stored. Source: https://github.com/wasmerio/wasmer/pull/7183#discussion_r4625257103 at lib/api/src/backend/js/entities/function/mod.rs:1008.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

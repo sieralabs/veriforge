@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-fs-cache-misses-later-write",
+  "bank": "production",
+  "language": "Rust",
+  "class": "negative-fs-cache-misses-later-write",
+  "category": "data-integrity",
+  "trigger": "A build scan caches a negative file-existence check before plugins run.",
+  "guard_missing": "Invalidate or skip caching negative existence results when plugins may write files.",
+  "root_cause": "Caching is_file=false before plugins run persists stale negative state even after a plugin writes the file.",
+  "example": "Resolver caches is_file=false for a path that a load hook later writes.",
+  "fix_example": "Skip caching false existence results or invalidate the cache entry when plugins write files.",
+  "trap": "When the scan is strictly read-only and no hooks can create files.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rolldown/rolldown",
+    "pr_number": 12292,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hyfdev (MIT); verbatim comment not stored. Source: https://github.com/rolldown/rolldown/pull/12292#discussion_r4908433419 at crates/rolldown/src/persistent_cache/mod.rs:351.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

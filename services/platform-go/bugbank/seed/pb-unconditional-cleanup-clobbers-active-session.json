@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-cleanup-clobbers-active-session",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-cleanup-clobbers-active-session",
+  "category": "resource-lifecycle",
+  "trigger": "start method calls cleanup and reset before checking active state",
+  "guard_missing": "reject or guard against concurrent active session before cleanup",
+  "root_cause": "Starting a new session runs cleanup before checking active state, clobbering an in-progress session's resources.",
+  "example": "async start() { cleanup(this); reset(this); await pickTarget(); }",
+  "fix_example": "async start() { if (isActive()) return; await pickTarget(); }",
+  "trap": "when cleanup is intended to abort any prior session",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jitsi/jitsi-meet",
+    "pr_number": 18796,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by damencho (Apache-2.0); verbatim comment not stored. Source: https://github.com/jitsi/jitsi-meet/pull/18796#discussion_r4953393284 at react/features/recording/components/Recording/LocalRecordingManager.web.ts:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

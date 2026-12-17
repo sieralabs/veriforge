@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pipeline-reject-leaves-source-unhandled",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pipeline-reject-leaves-source-unhandled",
+  "category": "resource-lifecycle",
+  "trigger": "Stream pipeline rejects on pre-destroyed destination before attaching error handlers to source",
+  "guard_missing": "Source stream is not observed for errors or destroyed when pipeline fails early",
+  "root_cause": "If destination is already destroyed, pipeline() rejects before attaching error listeners, leaving source to emit unhandled ENOENT.",
+  "example": "Destroyed writable causes pipeline to reject while archive emits unhandled ENOENT crashing process",
+  "fix_example": "try { await pipeline(src, dst); } catch (err) { src.destroy(); throw err; }",
+  "trap": "Source stream error listener is attached before calling pipeline",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "appium/appium",
+    "pr_number": 23338,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KazuCocoa (Apache-2.0); verbatim comment not stored. Source: https://github.com/appium/appium/pull/23338#discussion_r4958179182 at packages/support/lib/zip.ts:390.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

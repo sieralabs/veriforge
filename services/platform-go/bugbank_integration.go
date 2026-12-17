@@ -19,9 +19,12 @@ import (
 // and never sent to the model.
 type BugBankHint struct {
 	Class        string `json:"class"`
+	Category     string `json:"category,omitempty"`
 	Trigger      string `json:"trigger"`
 	GuardMissing string `json:"guard_missing"`
+	RootCause    string `json:"root_cause,omitempty"`
 	Example      string `json:"example"`
+	FixExample   string `json:"fix_example,omitempty"`
 	Trap         string `json:"trap"`
 }
 
@@ -383,9 +386,12 @@ func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMet
 	for i, entry := range res.Entries {
 		hints[i] = BugBankHint{
 			Class:        entry.Hint.Class,
+			Category:     entry.Hint.Category,
 			Trigger:      entry.Hint.Trigger,
 			GuardMissing: entry.Hint.GuardMissing,
+			RootCause:    entry.Hint.RootCause,
 			Example:      entry.Hint.Example,
+			FixExample:   entry.Hint.FixExample,
 			Trap:         entry.Hint.Trap,
 		}
 		traced[i] = BugBankInjectedEntry{

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://veriforge.dev/contracts/bug-bank-entry.schema.json",
   "title": "Veriforge production bug-bank entry",
-  "description": "One compressed defect-pattern record in the production bug bank used for embedding retrieval. Only the five hint fields (class, trigger, guard_missing, example, trap) are ever injected into model prompts.",
+  "description": "One compressed defect-pattern record in the production bug bank used for embedding retrieval. Only hint fields (class, optional category/root_cause/fix_example curation fields, trigger, guard_missing, example, trap) are ever injected into model prompts; provenance never is. Curation fields are present together (curated entries) or all absent (legacy entries pending backfill).",
   "type": "object",
   "required": [
     "version",
@@ -44,6 +44,28 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 120
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "concurrency",
+        "error-handling",
+        "security",
+        "resource-lifecycle",
+        "api-contract",
+        "ui-state",
+        "data-integrity"
+      ]
+    },
+    "root_cause": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "fix_example": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
     },
     "trigger": {
       "type": "string",
@@ -117,5 +139,19 @@
       "maxItems": 384
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "dependentRequired": {
+    "category": [
+      "root_cause",
+      "fix_example"
+    ],
+    "root_cause": [
+      "category",
+      "fix_example"
+    ],
+    "fix_example": [
+      "category",
+      "root_cause"
+    ]
+  }
 }

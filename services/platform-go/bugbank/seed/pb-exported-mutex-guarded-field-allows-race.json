@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exported-mutex-guarded-field-allows-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "exported-mutex-guarded-field-allows-race",
+  "category": "concurrency",
+  "trigger": "Struct exports mutable fields that are documented as protected by a mutex",
+  "guard_missing": "Unexport mutex-protected fields and expose locked accessor and mutator methods",
+  "root_cause": "Exporting mutable fields documented as mutex-protected lets callers bypass locked setters and race with readers.",
+  "example": "type Server struct { mu sync.RWMutex; Rep Repo } // callers can write Rep without mu",
+  "fix_example": "Unexport mutex-protected fields and expose locked accessor and mutator methods instead.",
+  "trap": "Fields are only mutated before the struct is shared across goroutines",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kopia/kopia",
+    "pr_number": 5658,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kopia/kopia/pull/5658#discussion_r4078868471 at internal/apiserver/server.go:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

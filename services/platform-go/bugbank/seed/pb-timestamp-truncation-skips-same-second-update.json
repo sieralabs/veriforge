@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timestamp-truncation-skips-same-second-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "timestamp-truncation-skips-same-second-update",
+  "category": "data-integrity",
+  "trigger": "Mutable item is updated within the same second as previous sync",
+  "guard_missing": "Compare content or subsecond timestamps when truncated timestamps are equal",
+  "root_cause": "Truncating timestamps to whole seconds before comparison skips genuine same-second updates, leaving stale destination data.",
+  "example": "Truncating source timestamp to whole seconds before After() skips same-second updates",
+  "fix_example": "if src.Time.Truncate(time.Second).Equal(dst.Time) && contentChanged(src, dst) { copyBlob(src, dst) }",
+  "trap": "Items are immutable or destination filesystem only has second precision",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kopia/kopia",
+    "pr_number": 5790,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kopia/kopia/pull/5790#discussion_r4851623490 at cli/command_repository_sync.go:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

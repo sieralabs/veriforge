@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-startup-notify-before-server-listening",
+  "bank": "production",
+  "language": "Go",
+  "class": "startup-notify-before-server-listening",
+  "category": "concurrency",
+  "trigger": "Sending peer notifications during startup before the server is listening for callbacks",
+  "guard_missing": "Deferring notifications until after the server listener is bound and ready",
+  "root_cause": "Sending NOTIFY during startup before the server listener binds causes peer SOA callbacks to hit connection",
+  "example": "Startup sends NOTIFY and marks the zone notified; peers get connection refused and never retry.",
+  "fix_example": "Load zones on startup, but defer initial NOTIFYs until after the server listener is ready to answer.",
+  "trap": "When notifications are retried periodically or sent after server startup completes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coredns/coredns",
+    "pr_number": 8872,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houyuwushang (Apache-2.0); verbatim comment not stored. Source: https://github.com/coredns/coredns/pull/8872#discussion_r4850562073 at plugin/auto/setup.go:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

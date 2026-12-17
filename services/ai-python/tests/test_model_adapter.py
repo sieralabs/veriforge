@@ -936,10 +936,10 @@ class BugBankHintsTests(unittest.TestCase):
         adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
         at_total_cap = {
             "class": "c" * 120,
-            "trigger": "t" * 120,
-            "guard_missing": "g" * 120,
-            "example": "e" * 120,
-            "trap": "p" * 120,
+            "trigger": "t" * 240,
+            "guard_missing": "g" * 240,
+            "example": "e" * 240,
+            "trap": "p" * 60,
         }
         invalid_cases = [
             "bad",
@@ -950,7 +950,10 @@ class BugBankHintsTests(unittest.TestCase):
             [{**self.HINT_1, "class": "   "}],
             [{**self.HINT_1, "class": "c" * 121}],
             [{**self.HINT_1, "trap": "p" * 241}],
-            [at_total_cap, at_total_cap, at_total_cap, at_total_cap, {**at_total_cap, "trap": "p" * 121}],
+            [at_total_cap, at_total_cap, at_total_cap, at_total_cap, {**at_total_cap, "trap": "p" * 61}],
+            [{**self.HINT_1, "category": "security"}],
+            [{**self.HINT_1, "category": "performance", "root_cause": "r", "fix_example": "f"}],
+            [{**self.HINT_1, "category": ["security"], "root_cause": "r", "fix_example": "f"}],
         ]
         for hints in invalid_cases:
             with self.subTest(hints=hints):
@@ -967,6 +970,19 @@ class BugBankHintsTests(unittest.TestCase):
                 self.assertEqual(review_ctx.exception.code, "invalid_input")
                 self.assertFalse(review_ctx.exception.retryable)
         self.assertEqual(captured, [])
+
+    def test_curated_hint_renders_category_root_cause_and_fix(self):
+        hint = {
+            **self.HINT_1,
+            "category": "resource-lifecycle",
+            "root_cause": "close error discarded after buffered writes",
+            "fix_example": "err := f.Close(); return err",
+        }
+        messages = _build_messages({**JOB, "bug_bank_hints": [hint]}, JOB["contents"])
+        user_content = messages[1]["content"]
+        self.assertIn("category: resource-lifecycle", user_content)
+        self.assertIn("root-cause: close error discarded after buffered writes", user_content)
+        self.assertIn("fix: err := f.Close(); return err", user_content)
 
     def test_system_prompt_is_untouched(self):
         # Verify _SYSTEM_PROMPT does not mention bug-bank hints and remains stable.
