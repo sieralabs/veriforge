@@ -2,6 +2,8 @@ import {
   getCachedAuthUser,
   logoutAccount,
   planDisplayLabel,
+  sanitizeAvatarUrl,
+  sanitizeGitHubLogin,
   subscribeAuthState,
   userInitials,
   type AuthUser,
@@ -1002,8 +1004,20 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   const userCardSlot = el('div', undefined, 'vf-sidebar-account-slot')
   let signingOut = false
+  let accountRenderController: AbortController | null = null
+  signal.addEventListener(
+    'abort',
+    () => {
+      accountRenderController?.abort()
+    },
+    { once: true },
+  )
 
   function renderAccountArea(activeUser: AuthUser | null): void {
+    accountRenderController?.abort()
+    accountRenderController = new AbortController()
+    const accountSignal = accountRenderController.signal
+
     if (activeUser) {
       orgNameEl.textContent = activeUser.workspace_slug || 'personal'
       orgSubEl.textContent = `${planDisplayLabel(activeUser.plan)} Plan · Isolated`
@@ -1029,7 +1043,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
           closeMobileNav('main')
           options.onNavigate('/login')
         },
-        { signal },
+        { signal: accountSignal },
       )
       userCardSlot.replaceChildren(signInPrompt)
       return
@@ -1037,8 +1051,35 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
     const card = el('div', undefined, 'vf-sidebar-user')
     const topRow = el('div', undefined, 'vf-sidebar-user-top')
-    const avatar = el('span', userInitials(activeUser), 'vf-sidebar-avatar')
+    const initials = userInitials(activeUser)
+    const avatar = el('span', undefined, 'vf-sidebar-avatar')
     avatar.setAttribute('aria-hidden', 'true')
+    const safeAvatarUrl = sanitizeAvatarUrl(activeUser.avatar_url)
+    if (safeAvatarUrl) {
+      const img = document.createElement('img')
+      img.className = 'vf-avatar-img'
+      img.src = safeAvatarUrl
+      img.alt = ''
+      img.width = 32
+      img.height = 32
+      img.referrerPolicy = 'no-referrer'
+      img.loading = 'lazy'
+      img.decoding = 'async'
+      img.setAttribute('alt', '')
+      img.setAttribute('width', '32')
+      img.setAttribute('height', '32')
+      img.setAttribute('referrerpolicy', 'no-referrer')
+      img.addEventListener(
+        'error',
+        () => {
+          avatar.textContent = initials
+        },
+        { once: true, signal: accountSignal },
+      )
+      avatar.append(img)
+    } else {
+      avatar.textContent = initials
+    }
 
     const info = el('div', undefined, 'vf-sidebar-user-meta')
     const nameRow = el('div', undefined, 'vf-sidebar-user-name-row')
@@ -1048,8 +1089,14 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       el('span', planDisplayLabel(activeUser.plan), `vf-plan-pill is-${activeUser.plan}`),
     )
     const emailEl = el('span', activeUser.email, 'vf-sidebar-user-email')
+    const slugRow = el('div', undefined, 'vf-sidebar-user-slug-row')
     const slugEl = el('span', activeUser.workspace_slug, 'vf-sidebar-user-slug')
-    info.append(nameRow, emailEl, slugEl)
+    slugRow.append(slugEl)
+    const safeGithubLogin = sanitizeGitHubLogin(activeUser.github_login)
+    if (safeGithubLogin) {
+      slugRow.append(el('span', `@${safeGithubLogin}`, 'vf-sidebar-user-github'))
+    }
+    info.append(nameRow, emailEl, slugRow)
     topRow.append(avatar, info)
 
     const signOutBtn = el('button', signingOut ? 'Signing out…' : 'Sign Out', 'vf-sidebar-signout') as HTMLButtonElement
@@ -1086,7 +1133,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
             }
           })
       },
-      { signal },
+      { signal: accountSignal },
     )
 
     card.append(topRow, signOutBtn)

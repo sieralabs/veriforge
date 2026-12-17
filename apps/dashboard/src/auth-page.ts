@@ -1,6 +1,9 @@
 import {
   AuthApiError,
   buildAuthHref,
+  buildGitHubAuthStartUrl,
+  describeOAuthError,
+  fetchAuthProviders,
   loginAccount,
   normalizePlan,
   sanitizeNextPath,
@@ -76,6 +79,8 @@ export function authErrorMessage(mode: AuthMode, error: unknown): string {
     : 'Could not sign you in right now. Please try again.'
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   text?: string,
@@ -85,6 +90,88 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (text !== undefined) node.textContent = text
   if (className) node.className = className
   return node
+}
+
+function createGitHubOctocatIcon(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('width', '18')
+  svg.setAttribute('height', '18')
+  svg.setAttribute('fill', 'currentColor')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('class', 'vf-auth-github-icon')
+  const path = document.createElementNS(SVG_NS, 'path')
+  path.setAttribute(
+    'd',
+    'M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.03 11.03 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z',
+  )
+  svg.append(path)
+  return svg
+}
+
+function createGitHubAuthBlock(options: Readonly<{
+  href: string
+  noteId: string
+  extraButtonClass?: string
+  fetchImpl?: typeof fetch
+  signal: AbortSignal
+}>): Readonly<{
+  container: HTMLDivElement
+  button: HTMLAnchorElement
+  note: HTMLParagraphElement
+}> {
+  const container = el('div', undefined, 'vf-auth-oauth')
+  const buttonClass = options.extraButtonClass
+    ? `vf-auth-github-btn ${options.extraButtonClass}`
+    : 'vf-auth-github-btn'
+  const button = el('a', undefined, buttonClass) as HTMLAnchorElement
+  button.href = options.href
+  button.dataset.authProvider = 'github'
+  button.append(createGitHubOctocatIcon(), el('span', 'Continue with GitHub'))
+
+  const note = el(
+    'p',
+    'GitHub sign-in is not configured on this deployment yet. Use email & password below.',
+    'vf-auth-github-note',
+  ) as HTMLParagraphElement
+  note.id = options.noteId
+  note.hidden = true
+
+  let githubAvailable = true
+  button.addEventListener(
+    'click',
+    (event) => {
+      if (!githubAvailable) {
+        event.preventDefault()
+      }
+    },
+    { signal: options.signal },
+  )
+
+  void fetchAuthProviders(options.fetchImpl, options.signal)
+    .then((providers) => {
+      if (options.signal.aborted) return
+      if (!providers.github) {
+        githubAvailable = false
+        button.setAttribute('aria-disabled', 'true')
+        button.setAttribute('aria-describedby', options.noteId)
+        button.classList.add('is-disabled')
+        note.hidden = false
+      }
+    })
+    .catch(() => {
+      // Never leak unhandled rejections if a custom fetch implementation throws unexpectedly.
+    })
+
+  container.append(button, note)
+  return { container, button, note }
+}
+
+function createAuthDivider(): HTMLDivElement {
+  const divider = el('div', undefined, 'vf-auth-divider')
+  divider.setAttribute('role', 'separator')
+  divider.append(el('span', 'or continue with email'))
+  return divider
 }
 
 function bindInternalLink(
@@ -267,10 +354,21 @@ export function mountAuthPage(
   errorBanner.setAttribute('aria-live', 'assertive')
   errorBanner.hidden = true
 
+  const githubBlock = createGitHubAuthBlock({
+    href: buildGitHubAuthStartUrl({
+      plan: activeMode === 'signup' ? selectedPlan : 'free',
+      next: safeNext,
+    }),
+    noteId: 'vf-auth-github-note',
+    fetchImpl: options.fetchImpl,
+    signal,
+  })
+  const authDivider = createAuthDivider()
+
   const submitBtn = el('button', undefined, 'vf-auth-submit') as HTMLButtonElement
   submitBtn.type = 'submit'
 
-  form.append(nameField, emailField, passwordField, planField, errorBanner, submitBtn)
+  form.append(nameField, emailField, passwordField, planField, submitBtn)
 
   const footerLinks = el('div', undefined, 'vf-auth-card-footer')
   const tryReviewLink = el('a', 'Try a public PR review first →', 'vf-auth-link')
@@ -279,7 +377,7 @@ export function mountAuthPage(
   bindInternalLink(backHomeLink, '/', options.onNavigate, signal)
   footerLinks.append(tryReviewLink, backHomeLink)
 
-  card.append(head, tabs, form, footerLinks)
+  card.append(head, tabs, errorBanner, githubBlock.container, authDivider, form, footerLinks)
   shell.append(card)
   main.append(shell)
 
@@ -302,12 +400,20 @@ export function mountAuthPage(
     errorBanner.hidden = true
   }
 
+  function syncGitHubHref(): void {
+    githubBlock.button.href = buildGitHubAuthStartUrl({
+      plan: activeMode === 'signup' ? selectedPlan : 'free',
+      next: safeNext,
+    })
+  }
+
   function syncPlanUi(): void {
     for (const [id, btn] of planButtons) {
       const selected = id === selectedPlan
       btn.classList.toggle('is-selected', selected)
       btn.setAttribute('aria-checked', selected ? 'true' : 'false')
     }
+    syncGitHubHref()
   }
 
   function syncModeUi(): void {
@@ -418,6 +524,11 @@ export function mountAuthPage(
     { signal },
   )
 
+  const initialOAuthError = describeOAuthError(params.get('error'))
+  if (initialOAuthError) {
+    showError(initialOAuthError)
+  }
+
   syncModeUi()
   root.replaceChildren(wrapper)
 
@@ -430,6 +541,7 @@ export type MountAuthGateOptions = Readonly<{
   targetPath: string
   routeTitle?: string
   onNavigate?: (path: string) => void
+  fetchImpl?: typeof fetch
 }>
 
 export function mountAuthGate(
@@ -460,11 +572,20 @@ export function mountAuthGate(
     'Create a free Veriforge account or sign in to unlock your isolated dashboard, saved review history, tracked repositories, and workspace tools.',
   )
 
+  const githubBlock = createGitHubAuthBlock({
+    href: buildGitHubAuthStartUrl({ plan: 'free', next: safeTarget }),
+    noteId: 'vf-auth-gate-github-note',
+    extraButtonClass: 'vf-auth-gate-github-btn',
+    fetchImpl: options.fetchImpl,
+    signal,
+  })
+  const divider = createAuthDivider()
+
   const actions = el('div', undefined, 'vf-auth-gate-actions')
   const signInBtn = el('a', 'Sign In', 'vf-auth-gate-btn vf-auth-gate-btn-primary')
   bindInternalLink(signInBtn, buildAuthHref('login', { next: safeTarget }), options.onNavigate, signal)
 
-  const signUpBtn = el('a', 'Create Personal Dashboard', 'vf-auth-gate-btn vf-auth-gate-btn-secondary')
+  const signUpBtn = el('a', 'Create Account', 'vf-auth-gate-btn vf-auth-gate-btn-secondary')
   bindInternalLink(
     signUpBtn,
     buildAuthHref('signup', { next: safeTarget, plan: 'free' }),
@@ -478,7 +599,7 @@ export function mountAuthGate(
   bindInternalLink(plgLink, '/review', options.onNavigate, signal)
   plgRow.append(plgLink)
 
-  card.append(pill, heading, copy, actions, plgRow)
+  card.append(pill, heading, copy, githubBlock.container, divider, actions, plgRow)
   wrap.append(card)
   container.replaceChildren(wrap)
 

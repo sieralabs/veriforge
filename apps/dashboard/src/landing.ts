@@ -1,3 +1,4 @@
+import { buildGitHubAuthStartUrl } from './auth-client'
 import { resolveDocsSectionSlug } from './docs-page'
 import { mountHeroBackdrop } from './hero-scene-loader'
 import { mountLandingLivingUi } from './landing-living-ui'
@@ -1325,7 +1326,7 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
 
   const secondaryRow = el('div', undefined, 'vf-hero-secondary-links')
   const ghLink = el('a', 'Sign Up with GitHub ↗', 'vf-hero-secondary-link')
-  bindExternalLink(ghLink, GITHUB_APP_INSTALL_URL)
+  ghLink.href = buildGitHubAuthStartUrl({ plan: 'free', next: '/dashboard' })
 
   const sampleLink = el('a', 'Try a Live Sample PR →', 'vf-hero-secondary-link')
   bindRouteLink(sampleLink, '/review', onNavigate, signal)

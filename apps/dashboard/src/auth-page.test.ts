@@ -339,12 +339,114 @@ describe('auth-page validation, rendering, and submission', () => {
 
       const links = root.findAll((el) => el.tagName === 'A')
       const hrefs = links.map((a) => a.href)
+      expect(hrefs).toContain('/v1/auth/github/start?plan=free&next=%2Fverify')
       expect(hrefs).toContain('/login?next=%2Fverify')
       expect(hrefs).toContain('/signup?plan=free&next=%2Fverify')
       expect(hrefs).toContain('/review')
 
-      links[0]!.click()
+      const githubLink = links.find((a) => a.dataset.authProvider === 'github')!
+      expect(githubLink.textContent).toContain('Continue with GitHub')
+      expect(githubLink.findAll((el) => el.tagName === 'SVG')).toHaveLength(1)
+      // Clicking Continue with GitHub uses direct browser navigation, not SPA intercept
+      githubLink.click()
+      expect(navigated).toEqual([])
+
+      const signInLink = links.find((a) => a.href === '/login?next=%2Fverify')!
+      signInLink.click()
       expect(navigated).toEqual(['/login?next=%2Fverify'])
+
+      cleanup()
+    })
+  })
+
+  it('renders Continue with GitHub on /login and /signup, updates href on plan selection, and shows OAuth ?error= safely', async () => {
+    await withFakeDom(async (root) => {
+      const providersEnabledFetch: typeof fetch = async (input) => {
+        if (String(input) === '/v1/auth/providers') {
+          return new Response(JSON.stringify({ github: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response('{}', { status: 404 })
+      }
+
+      const cleanup = mountAuthPage(root as unknown as HTMLElement, {
+        mode: 'signup',
+        search: '?plan=pro&next=%2Fworkspace&error=github_cancelled',
+        probeHealth: false,
+        fetchImpl: providersEnabledFetch,
+      })
+
+      const ghBtn = root.findAll((el) => el.dataset.authProvider === 'github')[0]!
+      expect(ghBtn.textContent).toContain('Continue with GitHub')
+      expect(ghBtn.findAll((el) => el.tagName === 'SVG')).toHaveLength(1)
+      expect(ghBtn.href).toBe('/v1/auth/github/start?plan=pro&next=%2Fworkspace')
+
+      const divider = root.findAll((el) => el.className.includes('vf-auth-divider'))[0]!
+      expect(divider.textContent).toContain('or continue with email')
+
+      const errBanner = root.findAll((el) => el.className.includes('vf-auth-error'))[0]!
+      expect(errBanner.hidden).toBe(false)
+      expect(errBanner.textContent).toBe(
+        'GitHub sign-in was cancelled. You can try again or continue with email.',
+      )
+      expect(errBanner.findAll((el) => el.tagName === 'IMG' || el.tagName === 'SCRIPT')).toHaveLength(0)
+
+      // Switching plan tier dynamically updates the GitHub OAuth start href
+      const teamBtn = root.findAll((el) => el.dataset.planOption === 'team')[0]!
+      teamBtn.click()
+      expect(ghBtn.href).toBe('/v1/auth/github/start?plan=team&next=%2Fworkspace')
+
+      const freeBtn = root.findAll((el) => el.dataset.planOption === 'free')[0]!
+      freeBtn.click()
+      expect(ghBtn.href).toBe('/v1/auth/github/start?plan=free&next=%2Fworkspace')
+
+      await flushMicrotasks()
+      expect(ghBtn.getAttribute('aria-disabled')).toBeNull()
+      const ghNote = root.findAll((el) => el.className.includes('vf-auth-github-note'))[0]!
+      expect(ghNote.hidden).toBe(true)
+
+      cleanup()
+    })
+  })
+
+  it('gracefully disables Continue with GitHub and shows helper note when /v1/auth/providers returns { github: false }', async () => {
+    await withFakeDom(async (root) => {
+      const providersDisabledFetch: typeof fetch = async (input) => {
+        if (String(input) === '/v1/auth/providers') {
+          return new Response(JSON.stringify({ github: false }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response('{}', { status: 404 })
+      }
+
+      const cleanup = mountAuthPage(root as unknown as HTMLElement, {
+        mode: 'login',
+        search: '?error=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E',
+        probeHealth: false,
+        fetchImpl: providersDisabledFetch,
+      })
+
+      // Unknown / injected error code maps safely to fixed fallback string
+      const errBanner = root.findAll((el) => el.className.includes('vf-auth-error'))[0]!
+      expect(errBanner.hidden).toBe(false)
+      expect(errBanner.textContent).toBe('GitHub sign-in could not be completed. Please try again.')
+
+      // Immediately visible for zero layout shift
+      const ghBtn = root.findAll((el) => el.dataset.authProvider === 'github')[0]!
+      expect(ghBtn.hidden).toBe(false)
+
+      await flushMicrotasks()
+      expect(ghBtn.getAttribute('aria-disabled')).toBe('true')
+      expect(ghBtn.classList.contains('is-disabled')).toBe(true)
+      const ghNote = root.findAll((el) => el.className.includes('vf-auth-github-note'))[0]!
+      expect(ghNote.hidden).toBe(false)
+
+      const clickEvt = ghBtn.click()
+      expect(clickEvt.defaultPrevented).toBe(true)
 
       cleanup()
     })
@@ -352,7 +454,12 @@ describe('auth-page validation, rendering, and submission', () => {
 
   it('enforces [hidden] display:none !important and :focus-visible outlines in auth.css', () => {
     expect(authCss).toContain('.vf-auth-root [hidden]')
+    expect(authCss).toContain('.vf-auth-gate-wrap [hidden]')
     expect(authCss).toContain('.vf-user-dash [hidden]')
+    expect(authCss).toContain('.vf-auth-github-btn')
+    expect(authCss).toContain('.vf-auth-divider')
+    expect(authCss).toContain('.vf-avatar-img')
+    expect(authCss).toContain('.vf-auth-github-btn:focus-visible')
     expect(authCss).toContain('display: none !important;')
     expect(authCss).toContain(':focus-visible')
     expect(authCss).not.toContain('outline: none')

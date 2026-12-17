@@ -54,6 +54,13 @@ class FakeElement {
   className = ''
   id = ''
   href = ''
+  src = ''
+  alt = ''
+  width = 0
+  height = 0
+  referrerPolicy = ''
+  loading = ''
+  decoding = ''
   type = ''
   title = ''
   placeholder = ''
@@ -589,7 +596,74 @@ describe('app-shell navigation model', () => {
       const shellCss = readFileSync(fileURLToPath(new URL('./styles/shell.css', import.meta.url)), 'utf-8')
       expect(shellCss).toContain('var(--bg-surface')
       expect(shellCss).toContain('.vf-shell-user-card [hidden]')
+      expect(shellCss).toContain('.vf-avatar-img')
       expect(shellCss).toContain('display: none !important;')
+
+      dispose()
+    })
+  })
+
+  it('renders @github_login and https:// circular avatar with automatic initials fallback on image error', () => {
+    withInteractiveFakeDom(({ root }) => {
+      const dispose = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'dashboard' },
+        user: {
+          id: 'usr_gh_99',
+          email: 'ada@veriforge.dev',
+          display_name: 'Ada Lovelace',
+          workspace_slug: 'ada-workspace',
+          plan: 'pro',
+          created_at: '2026-12-17T10:00:00Z',
+          github_login: 'adalovelace',
+          avatar_url: 'https://avatars.githubusercontent.com/u/99?v=4',
+          auth_provider: 'github',
+        },
+        onNavigate: () => {},
+        mountContent: () => {},
+      })
+
+      expect(root.textContent).toContain('ada-workspace')
+      expect(root.textContent).toContain('@adalovelace')
+
+      const avatar = root.findAll((el) => el.classList.contains('vf-sidebar-avatar'))[0]!
+      const img = avatar.findAll((el) => el.tagName === 'IMG')[0]!
+      expect(img).toBeDefined()
+      expect(img.classList.contains('vf-avatar-img')).toBe(true)
+      expect(img.src).toBe('https://avatars.githubusercontent.com/u/99?v=4')
+      expect(img.alt).toBe('')
+      expect(img.width).toBe(32)
+      expect(img.height).toBe(32)
+      expect(img.referrerPolicy).toBe('no-referrer')
+
+      // Image error falls back cleanly to initials
+      img.dispatchEvent(makeEvent('error'))
+      expect(avatar.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
+      expect(avatar.textContent).toBe('AL')
+
+      dispose()
+    })
+  })
+
+  it('drops non-https avatar_url in sidebar footer and falls back to initials safely', () => {
+    withInteractiveFakeDom(({ root }) => {
+      const dispose = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'dashboard' },
+        user: {
+          id: 'usr_gh_100',
+          email: 'ada@veriforge.dev',
+          display_name: 'Ada Lovelace',
+          workspace_slug: 'ada-workspace',
+          plan: 'free',
+          created_at: '2026-12-17T10:00:00Z',
+          avatar_url: 'javascript:alert(1)',
+        },
+        onNavigate: () => {},
+        mountContent: () => {},
+      })
+
+      const avatar = root.findAll((el) => el.classList.contains('vf-sidebar-avatar'))[0]!
+      expect(avatar.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
+      expect(avatar.textContent).toBe('AL')
 
       dispose()
     })

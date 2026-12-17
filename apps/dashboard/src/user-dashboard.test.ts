@@ -33,6 +33,13 @@ class StubEl {
   value = ''
   placeholder = ''
   htmlFor = ''
+  src = ''
+  alt = ''
+  width = 0
+  height = 0
+  referrerPolicy = ''
+  loading = ''
+  decoding = ''
   hidden = false
   disabled = false
   checked = false
@@ -488,6 +495,84 @@ describe('user-dashboard personal isolated tenant UI', () => {
       )
       await flush()
       expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe("Fresh Newer Name's Dashboard")
+
+      cleanup()
+    })
+  })
+
+  it('renders @github_login safely alongside workspace slug and renders https:// avatar with initials fallback', async () => {
+    await withFakeDom(async ({ root }) => {
+      const ghPayload: UserDashboardPayload = {
+        ...sampleDashboard(),
+        user: {
+          ...sampleDashboard().user,
+          display_name: 'Ada Lovelace',
+          github_login: 'adalovelace',
+          avatar_url: 'https://avatars.githubusercontent.com/u/42?v=4',
+          auth_provider: 'github',
+        },
+      }
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(ghPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, {
+        fetchImpl: fetchMock,
+      })
+      await flush()
+
+      const ghBadge = root.findAll((el) => el.className.includes('vf-ud-github-badge'))[0]!
+      expect(ghBadge.textContent).toBe('@adalovelace')
+      expect(root.textContent).toContain('ada-isolated')
+
+      const avatar = root.findAll((el) => el.className.includes('vf-ud-avatar'))[0]!
+      const img = avatar.findAll((el) => el.tagName === 'IMG')[0]!
+      expect(img).toBeDefined()
+      expect(img.className).toBe('vf-avatar-img')
+      expect(img.src).toBe('https://avatars.githubusercontent.com/u/42?v=4')
+      expect(img.alt).toBe('')
+      expect(img.width).toBe(32)
+      expect(img.height).toBe(32)
+      expect(img.referrerPolicy).toBe('no-referrer')
+
+      // Trigger image error -> falls back automatically to initials
+      img.dispatch('error')
+      expect(avatar.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
+      expect(avatar.textContent).toBe('AL')
+
+      cleanup()
+    })
+  })
+
+  it('never renders <img> for non-https avatar_url in dashboard header', async () => {
+    await withFakeDom(async ({ root }) => {
+      const unsafePayload: UserDashboardPayload = {
+        ...sampleDashboard(),
+        user: {
+          ...sampleDashboard().user,
+          display_name: 'Ada Lovelace',
+          github_login: '<img src=x onerror=alert(1)>',
+          avatar_url: 'http://evil.example/avatar.png',
+        },
+      }
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(unsafePayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, {
+        fetchImpl: fetchMock,
+      })
+      await flush()
+
+      expect(root.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
+      const avatar = root.findAll((el) => el.className.includes('vf-ud-avatar'))[0]!
+      expect(avatar.textContent).toBe('AL')
+      const ghBadge = root.findAll((el) => el.className.includes('vf-ud-github-badge'))[0]!
+      expect(ghBadge.textContent).toBe('@<img src=x onerror=alert(1)>')
 
       cleanup()
     })
