@@ -374,44 +374,54 @@ describe('mountScopesPage', () => {
         expect(calls[0]?.url).toBe('/v1/me/scopes')
         expect(calls[0]?.init?.credentials).toBe('same-origin')
 
-        expect(root.textContent).toContain('Review Rules & Repo Scopes')
-        expect(root.textContent).toContain('Live · Tenant Isolated')
-        expect(root.textContent).toContain('without digging through 60 individual linter switches')
+        expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe('Review Rules')
+        expect(root.textContent).not.toContain('Tenant Isolated')
+        expect(root.textContent.toLowerCase()).not.toContain('tenant')
+        expect(root.findAll((el) => el.className.includes('vf-scopes-kpi'))).toHaveLength(0)
+        expect(root.findAll((el) => el.dataset.focusKey === 'scopes-refresh')).toHaveLength(0)
+        expect(root.textContent).toContain('Group repositories by language stack, path filters, and review strictness.')
         expect(root.textContent).toContain('Core Backend Services')
         expect(root.textContent).toContain('acme/platform-*')
         expect(root.textContent).toContain('Strict')
         expect(root.textContent).toContain('Include: services/**')
         expect(root.textContent).toContain('Exclude: **/*.pb.go')
 
-        // Check Label-in-Name compliance on toggle, edit, delete buttons
+        // Check Label-in-Name compliance on emerald toggle switch, edit, delete buttons
         const toggleBtn = root.findAll((el) => el.dataset.scopeToggle === 'scope_backend')[0]!
         expect(toggleBtn.getAttribute('aria-pressed')).toBe('true')
         expect(toggleBtn.textContent).toBe('Enabled')
         expect(toggleBtn.getAttribute('aria-label')).toContain('Enabled')
         expect(toggleBtn.getAttribute('aria-label')).toContain('Core Backend Services')
+        expect(toggleBtn.findAll((el) => el.className.includes('vf-scopes-switch-track'))).toHaveLength(1)
 
         const editBtn = root.findAll((el) => el.dataset.scopeEdit === 'scope_backend')[0]!
         expect(editBtn.getAttribute('aria-label')).toContain(editBtn.textContent)
+        expect(editBtn.className).toContain('vf-scopes-btn-row')
 
         const deleteBtn = root.findAll((el) => el.dataset.scopeDelete === 'scope_backend')[0]!
         expect(deleteBtn.getAttribute('aria-label')).toContain(deleteBtn.textContent)
+        expect(deleteBtn.className).toContain('vf-scopes-btn-row')
 
-        // Default mode: visual visible, form panel collapsed initially, YAML hidden
+        // Default mode: visual visible, form panel collapsed initially, YAML & Copy YAML hidden
         const visualBtn = root.findAll((el) => el.dataset.modeToggle === 'visual')[0]!
         const yamlBtn = root.findAll((el) => el.dataset.modeToggle === 'yaml')[0]!
         const visualPanel = root.findAll((el) => el.dataset.scopesVisualPanel === 'true')[0]!
         const formPanel = root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!
         const yamlPanel = root.findAll((el) => el.dataset.scopesYamlPanel === 'true')[0]!
         const newScopeBtn = root.findAll((el) => el.dataset.newScope === 'true')[0]!
+        const copyYamlBtnBefore = root.findAll((el) => el.dataset.copyYaml === 'toolbar')[0]!
+        expect(visualBtn.textContent).toBe('Visual')
+        expect(yamlBtn.textContent).toBe('YAML')
         expect(visualBtn.getAttribute('aria-pressed')).toBe('true')
         expect(yamlBtn.getAttribute('aria-pressed')).toBe('false')
         expect(visualPanel.hidden).toBe(false)
         expect(formPanel.hidden).toBe(true)
-        expect(newScopeBtn.textContent).toBe('+ New Scope Rule')
+        expect(newScopeBtn.textContent).toBe('+ New Rule')
         expect(newScopeBtn.getAttribute('aria-expanded')).toBe('false')
         expect(yamlPanel.hidden).toBe(true)
+        expect(copyYamlBtnBefore.hidden).toBe(true)
 
-        // Switch to YAML Preview mode
+        // Switch to YAML mode -> Copy YAML button becomes visible in toolbar
         yamlBtn.click()
         await flush()
 
@@ -420,16 +430,17 @@ describe('mountScopesPage', () => {
         const visualPanelAfter = root.findAll((el) => el.dataset.scopesVisualPanel === 'true')[0]!
         const yamlPanelAfter = root.findAll((el) => el.dataset.scopesYamlPanel === 'true')[0]!
         const pre = root.findAll((el) => el.dataset.yamlPreview === 'true')[0]!
+        const copyBtn = root.findAll((el) => el.dataset.copyYaml === 'toolbar')[0]!
 
         expect(yamlBtnAfter.getAttribute('aria-pressed')).toBe('true')
         expect(visualBtnAfter.getAttribute('aria-pressed')).toBe('false')
         expect(visualPanelAfter.hidden).toBe(true)
         expect(yamlPanelAfter.hidden).toBe(false)
+        expect(copyBtn.hidden).toBe(false)
         expect(pre.textContent).toContain('repo_pattern: "acme/platform-*"')
         expect(yamlPanelAfter.textContent).toContain('veriforge.yaml 1:1')
 
-        // 1-click Copy YAML
-        const copyBtn = root.findAll((el) => el.dataset.copyYaml === 'panel')[0]!
+        // 1-click Copy YAML from toolbar
         copyBtn.click()
         await flush()
 
@@ -718,99 +729,54 @@ describe('mountScopesPage', () => {
     })
   })
 
-  it('uses loadEpoch + inFlightLoadEpoch so mutations supersede stale refreshes without leaving Refresh stuck', async () => {
+  it('ensures + New Rule is the only solid primary CTA visible and hides Copy YAML in Visual mode', async () => {
     await withFakeDom(async ({ root }) => {
-      let getCount = 0
-      let resolveStaleRefresh!: (res: Response) => void
-      const initial = sampleScopes()
-
-      const fetchMock: typeof fetch = async (_input, init) => {
-        const method = init?.method ?? 'GET'
-        if (method === 'GET') {
-          getCount += 1
-          if (getCount === 1) {
-            return jsonResponse({ scopes: initial, yaml_preview: SAMPLE_YAML })
-          }
-          return new Promise<Response>((resolve) => {
-            resolveStaleRefresh = resolve
-          })
-        }
-        if (method === 'POST') {
-          return jsonResponse(
-            {
-              scope: {
-                ...initial[0]!,
-                id: 'scope_fresh',
-                name: 'Fresh Newer Scope',
-              },
-              yaml_preview: 'version: 1\n# fresh\n',
-            },
-            201,
-          )
-        }
-        return jsonResponse({}, 404)
-      }
+      const fetchMock: typeof fetch = async () =>
+        jsonResponse({ scopes: sampleScopes(), yaml_preview: SAMPLE_YAML })
 
       const cleanup = mountScopesPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
       await flush()
 
-      // Trigger background refresh that hangs
-      root.findAll((el) => el.dataset.focusKey === 'scopes-refresh')[0]!.click()
-      await flush()
-      const refreshingBtn = root.findAll((el) => el.dataset.focusKey === 'scopes-refresh')[0]!
-      expect(refreshingBtn.disabled).toBe(true)
-      expect(refreshingBtn.textContent).toBe('Refreshing…')
-
-      // Open create form and complete a newer POST mutation while refresh is still in flight
-      root.findAll((el) => el.dataset.newScope === 'true')[0]!.click()
-      await flush()
-      root.findAll((el) => el.id === 'vf-scope-name')[0]!.input('Fresh Newer Scope')
-      root.findAll((el) => el.id === 'vf-scope-repo-pattern')[0]!.input('acme/fresh')
-      root.findAll((el) => el.dataset.scopesForm === 'true')[0]!.submit()
-      await flush()
-
-      expect(root.textContent).toContain('Fresh Newer Scope')
-      const unstuckBtn = root.findAll((el) => el.dataset.focusKey === 'scopes-refresh')[0]!
-      expect(unstuckBtn.disabled).toBe(false)
-      expect(unstuckBtn.textContent).toBe('Refresh')
-
-      // Resolve the older stale GET -> MUST be discarded!
-      resolveStaleRefresh(
-        jsonResponse({
-          scopes: [{ ...initial[0]!, id: 'scope_stale', name: 'Stale Older Scope' }],
-          yaml_preview: '# stale\n',
-        }),
+      const visiblePrimaryBtns = root.findAll(
+        (el) =>
+          el.tagName === 'BUTTON' &&
+          el.className.includes('vf-scopes-btn-primary') &&
+          !el.hidden &&
+          el.dataset.focusKey !== 'scope-form-submit',
       )
-      await flush()
+      expect(visiblePrimaryBtns).toHaveLength(1)
+      expect(visiblePrimaryBtns[0]!.textContent).toBe('+ New Rule')
 
-      expect(root.textContent).toContain('Fresh Newer Scope')
-      expect(root.textContent).not.toContain('Stale Older Scope')
-      expect(root.findAll((el) => el.dataset.focusKey === 'scopes-refresh')[0]!.disabled).toBe(false)
+      // Switch to YAML mode -> Copy YAML is secondary outline, NOT primary
+      root.findAll((el) => el.dataset.modeToggle === 'yaml')[0]!.click()
+      await flush()
+      const copyBtn = root.findAll((el) => el.dataset.copyYaml === 'toolbar')[0]!
+      expect(copyBtn.hidden).toBe(false)
+      expect(copyBtn.className).not.toContain('vf-scopes-btn-primary')
 
       cleanup()
     })
   })
 
-  it('preserves dirty form drafts across background refreshes (formDirty)', async () => {
+  it('preserves dirty form draft across toggle mutations on sibling scopes', async () => {
     await withFakeDom(async ({ root }) => {
-      let getCount = 0
       const initial = sampleScopes()
 
-      const fetchMock: typeof fetch = async () => {
-        getCount += 1
-        if (getCount === 1) {
+      const fetchMock: typeof fetch = async (input, init) => {
+        const method = init?.method ?? 'GET'
+        if (method === 'GET') {
           return jsonResponse({ scopes: initial, yaml_preview: SAMPLE_YAML })
         }
-        return jsonResponse({
-          scopes: [
-            {
-              ...initial[0]!,
-              name: 'Server Updated Name',
-              custom_instructions: 'Server instructions',
+        if (method === 'PATCH' && String(input) === '/v1/me/scopes/scope_frontend') {
+          return jsonResponse({
+            scope: {
+              ...initial[1]!,
+              enabled: true,
             },
-          ],
-          yaml_preview: 'version: 1\n# refreshed\n',
-        })
+            yaml_preview: 'version: 1\n# toggled\n',
+          })
+        }
+        return jsonResponse({}, 404)
       }
 
       const cleanup = mountScopesPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
@@ -824,12 +790,10 @@ describe('mountScopesPage', () => {
         .findAll((el) => el.id === 'vf-scope-custom-instructions')[0]!
         .input('Do not overwrite my unsaved custom rules!')
 
-      // Trigger background refresh
-      root.findAll((el) => el.dataset.focusKey === 'scopes-refresh')[0]!.click()
+      // Toggle sibling scope -> form draft must remain untouched
+      root.findAll((el) => el.dataset.scopeToggle === 'scope_frontend')[0]!.click()
       await flush()
 
-      // List card reflects refreshed server name, while form draft is preserved intact!
-      expect(root.textContent).toContain('Server Updated Name')
       expect(root.findAll((el) => el.id === 'vf-scope-name')[0]!.value).toBe('My Unsaved Draft Name')
       expect(root.findAll((el) => el.id === 'vf-scope-custom-instructions')[0]!.value).toBe(
         'Do not overwrite my unsaved custom rules!',

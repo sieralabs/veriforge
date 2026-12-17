@@ -544,8 +544,6 @@ export function mountScopesPage(
   options.signal?.addEventListener('abort', handleExternalAbort, { once: true })
 
   let loaded = false
-  let loading = false
-  let refreshing = false
   let loadEpoch = 0
   let inFlightLoadEpoch: number | null = null
   let scopes: WorkspaceScope[] = []
@@ -591,8 +589,6 @@ export function mountScopesPage(
   function supersedeActiveLoads(): void {
     loadEpoch += 1
     inFlightLoadEpoch = null
-    loading = false
-    refreshing = false
   }
 
   function resetFormDraft(): void {
@@ -660,10 +656,10 @@ export function mountScopesPage(
     root.dataset.scopesState = 'loading'
 
     const panel = el('section', undefined, 'vf-scopes-panel vf-scopes-loading')
-    const h1 = buildFocusableHeading('Review Rules & Repo Scopes', 'scopes-heading')
+    const h1 = buildFocusableHeading('Review Rules', 'scopes-heading')
     const sub = el(
       'p',
-      'Loading your tenant-isolated repository scopes and veriforge.yaml preview…',
+      'Loading your repository review rules and veriforge.yaml preview…',
       'vf-scopes-subtitle',
     )
     sub.setAttribute('role', 'status')
@@ -692,7 +688,7 @@ export function mountScopesPage(
     root.dataset.scopesState = 'error'
 
     const panel = el('section', undefined, 'vf-scopes-panel vf-scopes-error-panel')
-    const h1 = buildFocusableHeading('Review Rules & Repo Scopes', 'scopes-heading')
+    const h1 = buildFocusableHeading('Review Rules', 'scopes-heading')
     const alert = el('p', message, 'vf-scopes-feedback is-error')
     alert.setAttribute('role', 'alert')
     alert.setAttribute('aria-live', 'assertive')
@@ -1064,7 +1060,7 @@ export function mountScopesPage(
     const toggleLabel = toggling ? 'Updating…' : scope.enabled ? 'Enabled' : 'Disabled'
     const toggleBtn = el(
       'button',
-      toggleLabel,
+      undefined,
       `vf-scopes-toggle-btn${scope.enabled ? ' is-on' : ' is-off'}`,
     ) as HTMLButtonElement
     toggleBtn.type = 'button'
@@ -1080,6 +1076,10 @@ export function mountScopesPage(
     )
     toggleBtn.dataset.focusKey = `scope-toggle-${scope.id}`
     toggleBtn.dataset.scopeToggle = scope.id
+    const switchTrack = el('span', undefined, 'vf-scopes-switch-track')
+    switchTrack.setAttribute('aria-hidden', 'true')
+    switchTrack.append(el('span', undefined, 'vf-scopes-switch-thumb'))
+    toggleBtn.append(switchTrack, el('span', toggleLabel, 'vf-scopes-switch-label'))
     toggleBtn.addEventListener(
       'click',
       () => {
@@ -1089,7 +1089,7 @@ export function mountScopesPage(
     )
 
     const editLabel = isEditing ? 'Editing' : 'Edit'
-    const editBtn = el('button', editLabel, 'vf-scopes-btn vf-scopes-btn-ghost') as HTMLButtonElement
+    const editBtn = el('button', editLabel, 'vf-scopes-btn vf-scopes-btn-row') as HTMLButtonElement
     editBtn.type = 'button'
     editBtn.disabled = busy || savingForm || isEditing
     editBtn.setAttribute('aria-label', `${editLabel} ${scope.name}`)
@@ -1113,9 +1113,9 @@ export function mountScopesPage(
     )
 
     const deleteLabel = deleting ? 'Deleting…' : 'Delete'
-    const deleteBtn = el('button', deleteLabel, 'vf-scopes-btn vf-scopes-btn-danger') as HTMLButtonElement
+    const deleteBtn = el('button', deleteLabel, 'vf-scopes-btn vf-scopes-btn-row vf-scopes-btn-danger') as HTMLButtonElement
     deleteBtn.type = 'button'
-    deleteBtn.disabled = busy
+    deleteBtn.disabled = busy || savingForm
     deleteBtn.setAttribute('aria-label', `${deleteLabel} ${scope.name}`)
     deleteBtn.dataset.focusKey = `scope-delete-${scope.id}`
     deleteBtn.dataset.scopeDelete = scope.id
@@ -1513,7 +1513,7 @@ export function mountScopesPage(
     return panel
   }
 
-  function buildYamlPreviewPanel(rSignal: AbortSignal): HTMLElement {
+  function buildYamlPreviewPanel(): HTMLElement {
     const panel = el('section', undefined, 'vf-scopes-panel vf-scopes-yaml-panel')
     panel.dataset.scopesYamlPanel = 'true'
     panel.hidden = viewMode !== 'yaml'
@@ -1524,29 +1524,12 @@ export function mountScopesPage(
       el('h2', 'veriforge.yaml Preview', 'vf-scopes-section-title'),
       el(
         'p',
-        'Your Visual Editor rules mirror veriforge.yaml 1:1. Every scope change saved here updates this configuration immediately — copy it into any repository or manage it live from Veriforge.',
+        'Visual rules mirror veriforge.yaml 1:1. Every change saved here updates this configuration immediately.',
         'vf-scopes-section-sub',
       ),
     )
 
-    const copyBtn = el(
-      'button',
-      copyingYaml ? 'Copying…' : 'Copy YAML',
-      'vf-scopes-btn vf-scopes-btn-primary',
-    ) as HTMLButtonElement
-    copyBtn.type = 'button'
-    copyBtn.disabled = copyingYaml
-    copyBtn.dataset.focusKey = 'scopes-yaml-copy-btn'
-    copyBtn.dataset.copyYaml = 'panel'
-    copyBtn.addEventListener(
-      'click',
-      () => {
-        void handleCopyYaml()
-      },
-      { signal: rSignal },
-    )
-
-    head.append(copyCol, copyBtn)
+    head.append(copyCol)
 
     const feedbackBox = buildFeedbackBanner(yamlFeedback, 'yaml')
 
@@ -1564,7 +1547,7 @@ export function mountScopesPage(
 
     const helperNote = el('p', undefined, 'vf-scopes-yaml-note')
     helperNote.textContent =
-      'Tip: Switch back to Visual Editor anytime to edit presets or path globs without memorizing YAML keys.'
+      'Tip: Switch back to Visual anytime to edit presets or path globs without memorizing YAML keys.'
 
     panel.append(head, feedbackBox, pre, helperNote)
     return panel
@@ -1580,108 +1563,21 @@ export function mountScopesPage(
     root.dataset.scopesState = 'ready'
     root.dataset.viewMode = viewMode
 
-    // Header
+    // Clean 1-Row Header: H1 + 1-line subtitle on left, ONE primary CTA (+ New Rule) on right
     const header = el('header', undefined, 'vf-scopes-header')
     const headerCopy = el('div', undefined, 'vf-scopes-header-copy')
-
-    const titleRow = el('div', undefined, 'vf-scopes-title-row')
-    const h1 = buildFocusableHeading('Review Rules & Repo Scopes', 'scopes-heading')
-    const badge = el('span', undefined, 'vf-scopes-live-badge')
-    const dot = el('span', undefined, 'vf-scopes-live-dot')
-    dot.setAttribute('aria-hidden', 'true')
-    badge.append(dot, 'Live · Tenant Isolated')
-    titleRow.append(h1, badge)
-
+    const h1 = buildFocusableHeading('Review Rules', 'scopes-heading')
     const subtitle = el(
       'p',
-      'Group your repositories by language stack, path filters, and review strictness — without digging through 60 individual linter switches.',
+      'Group repositories by language stack, path filters, and review strictness.',
       'vf-scopes-subtitle',
     )
-    headerCopy.append(titleRow, subtitle)
+    headerCopy.append(h1, subtitle)
 
-    const headerControls = el('div', undefined, 'vf-scopes-header-controls')
-
-    // Visual <-> YAML segmented switch
-    const modeSwitch = el('div', undefined, 'vf-scopes-mode-switch')
-    modeSwitch.setAttribute('role', 'group')
-    modeSwitch.setAttribute('aria-label', 'Editor view mode')
-
-    const visualBtn = el(
-      'button',
-      'Visual Editor',
-      `vf-scopes-mode-btn${viewMode === 'visual' ? ' is-active' : ''}`,
-    ) as HTMLButtonElement
-    visualBtn.type = 'button'
-    visualBtn.setAttribute('aria-pressed', viewMode === 'visual' ? 'true' : 'false')
-    visualBtn.dataset.focusKey = 'scopes-mode-visual'
-    visualBtn.dataset.modeToggle = 'visual'
-    visualBtn.addEventListener(
-      'click',
-      () => {
-        if (viewMode === 'visual') return
-        viewMode = 'visual'
-        renderPage()
-      },
-      { signal: rSignal },
-    )
-
-    const yamlBtn = el(
-      'button',
-      'YAML Preview',
-      `vf-scopes-mode-btn${viewMode === 'yaml' ? ' is-active' : ''}`,
-    ) as HTMLButtonElement
-    yamlBtn.type = 'button'
-    yamlBtn.setAttribute('aria-pressed', viewMode === 'yaml' ? 'true' : 'false')
-    yamlBtn.dataset.focusKey = 'scopes-mode-yaml'
-    yamlBtn.dataset.modeToggle = 'yaml'
-    yamlBtn.addEventListener(
-      'click',
-      () => {
-        if (viewMode === 'yaml') return
-        viewMode = 'yaml'
-        renderPage()
-      },
-      { signal: rSignal },
-    )
-
-    modeSwitch.append(visualBtn, yamlBtn)
-
-    const toolbarCopyBtn = el(
-      'button',
-      copyingYaml ? 'Copying…' : 'Copy YAML',
-      'vf-scopes-btn vf-scopes-btn-secondary',
-    ) as HTMLButtonElement
-    toolbarCopyBtn.type = 'button'
-    toolbarCopyBtn.disabled = copyingYaml
-    toolbarCopyBtn.dataset.focusKey = 'scopes-copy-yaml'
-    toolbarCopyBtn.dataset.copyYaml = 'toolbar'
-    toolbarCopyBtn.addEventListener(
-      'click',
-      () => {
-        void handleCopyYaml()
-      },
-      { signal: rSignal },
-    )
-
-    const refreshBtn = el(
-      'button',
-      refreshing ? 'Refreshing…' : 'Refresh',
-      'vf-scopes-btn vf-scopes-btn-secondary',
-    ) as HTMLButtonElement
-    refreshBtn.type = 'button'
-    refreshBtn.disabled = refreshing || loading
-    refreshBtn.dataset.focusKey = 'scopes-refresh'
-    refreshBtn.addEventListener(
-      'click',
-      () => {
-        void loadScopes(true)
-      },
-      { signal: rSignal },
-    )
-
+    const headerActions = el('div', undefined, 'vf-scopes-header-actions')
     const newScopeBtn = el(
       'button',
-      '+ New Scope Rule',
+      '+ New Rule',
       'vf-scopes-btn vf-scopes-btn-primary',
     ) as HTMLButtonElement
     newScopeBtn.type = 'button'
@@ -1714,44 +1610,76 @@ export function mountScopesPage(
       },
       { signal: rSignal },
     )
+    headerActions.append(newScopeBtn)
+    header.append(headerCopy, headerActions)
 
-    headerControls.append(modeSwitch, toolbarCopyBtn, refreshBtn, newScopeBtn)
-    header.append(headerCopy, headerControls)
+    // Compact 1-Row Toolbar: Visual | YAML segmented toggle + subtle Copy YAML button in YAML mode
+    const toolbar = el('section', undefined, 'vf-scopes-toolbar')
+    toolbar.setAttribute('aria-label', 'Review rules toolbar')
 
-    // Single Hairline-Divided Horizontal KPI Strip
-    const activeCount = scopes.filter((s) => s.enabled).length
-    const strictCount = scopes.filter((s) => s.review_profile === 'strict').length
-    const uniquePresets = new Set<ScopeLanguagePreset>()
-    for (const s of scopes) {
-      for (const p of s.language_presets) uniquePresets.add(p)
-    }
+    const modeSwitch = el('div', undefined, 'vf-scopes-mode-switch')
+    modeSwitch.setAttribute('role', 'group')
+    modeSwitch.setAttribute('aria-label', 'Editor view mode')
 
-    const kpis = el('section', undefined, 'vf-scopes-kpis')
-    kpis.setAttribute('aria-label', 'Scope summary')
-    const kpiData: readonly { label: string; value: string; tone?: string }[] = [
-      { label: 'Total Scopes', value: String(scopes.length) },
-      { label: 'Active Scopes', value: String(activeCount), tone: 'ok' },
-      { label: 'Language Presets', value: `${uniquePresets.size} / ${SCOPE_LANGUAGE_PRESETS.length}` },
-      { label: 'Strict Profile', value: String(strictCount), tone: strictCount > 0 ? 'warn' : undefined },
-    ]
-    for (const item of kpiData) {
-      const kpiCell = el('div', undefined, 'vf-scopes-kpi')
-      kpiCell.append(
-        el('span', item.label, 'vf-scopes-kpi-label'),
-        el(
-          'strong',
-          item.value,
-          item.tone ? `vf-scopes-kpi-value is-${item.tone}` : 'vf-scopes-kpi-value',
-        ),
-      )
-      kpis.append(kpiCell)
-    }
-
-    // Toolbar copy feedback when in Visual mode (YAML panel displays its own banner in YAML mode)
-    const toolbarFeedback = buildFeedbackBanner(
-      viewMode === 'visual' ? yamlFeedback : null,
-      'toolbar-yaml',
+    const visualBtn = el(
+      'button',
+      'Visual',
+      `vf-scopes-mode-btn${viewMode === 'visual' ? ' is-active' : ''}`,
+    ) as HTMLButtonElement
+    visualBtn.type = 'button'
+    visualBtn.setAttribute('aria-pressed', viewMode === 'visual' ? 'true' : 'false')
+    visualBtn.dataset.focusKey = 'scopes-mode-visual'
+    visualBtn.dataset.modeToggle = 'visual'
+    visualBtn.addEventListener(
+      'click',
+      () => {
+        if (viewMode === 'visual') return
+        viewMode = 'visual'
+        renderPage()
+      },
+      { signal: rSignal },
     )
+
+    const yamlBtn = el(
+      'button',
+      'YAML',
+      `vf-scopes-mode-btn${viewMode === 'yaml' ? ' is-active' : ''}`,
+    ) as HTMLButtonElement
+    yamlBtn.type = 'button'
+    yamlBtn.setAttribute('aria-pressed', viewMode === 'yaml' ? 'true' : 'false')
+    yamlBtn.dataset.focusKey = 'scopes-mode-yaml'
+    yamlBtn.dataset.modeToggle = 'yaml'
+    yamlBtn.addEventListener(
+      'click',
+      () => {
+        if (viewMode === 'yaml') return
+        viewMode = 'yaml'
+        renderPage()
+      },
+      { signal: rSignal },
+    )
+
+    modeSwitch.append(visualBtn, yamlBtn)
+
+    const toolbarCopyBtn = el(
+      'button',
+      copyingYaml ? 'Copying…' : 'Copy YAML',
+      'vf-scopes-btn vf-scopes-btn-secondary',
+    ) as HTMLButtonElement
+    toolbarCopyBtn.type = 'button'
+    toolbarCopyBtn.disabled = copyingYaml
+    toolbarCopyBtn.hidden = viewMode !== 'yaml'
+    toolbarCopyBtn.dataset.focusKey = 'scopes-copy-yaml'
+    toolbarCopyBtn.dataset.copyYaml = 'toolbar'
+    toolbarCopyBtn.addEventListener(
+      'click',
+      () => {
+        void handleCopyYaml()
+      },
+      { signal: rSignal },
+    )
+
+    toolbar.append(modeSwitch, toolbarCopyBtn)
 
     // Single Full-Width Column Visual Stack (toggleable form above + flat hairline list below)
     const visualStack = el('div', undefined, 'vf-scopes-visual-stack')
@@ -1763,8 +1691,8 @@ export function mountScopesPage(
     const listSection = el('section', undefined, 'vf-scopes-list-section')
     const listHead = el('div', undefined, 'vf-scopes-list-head')
     listHead.append(
-      el('h2', 'Configured Repo Scopes', 'vf-scopes-section-title'),
-      el('span', `${scopes.length} ${scopes.length === 1 ? 'scope' : 'scopes'}`, 'vf-scopes-count-meta'),
+      el('h2', 'Configured Rules', 'vf-scopes-section-title'),
+      el('span', `${scopes.length} ${scopes.length === 1 ? 'rule' : 'rules'}`, 'vf-scopes-count-meta'),
     )
     const listFeedback = buildFeedbackBanner(scopesFeedback, 'scopes')
 
@@ -1773,7 +1701,7 @@ export function mountScopesPage(
     if (scopes.length === 0) {
       const empty = el(
         'div',
-        'No repository scopes yet. Click "+ New Scope Rule" above to target repos with language presets, path filters, and custom instructions.',
+        'No review rules yet. Click "+ New Rule" above to target repos with language presets, path filters, and custom instructions.',
         'vf-scopes-empty',
       )
       listSection.append(empty)
@@ -1788,9 +1716,9 @@ export function mountScopesPage(
     visualStack.append(formPanel, listSection)
 
     // YAML Preview Panel
-    const yamlPanel = buildYamlPreviewPanel(rSignal)
+    const yamlPanel = buildYamlPreviewPanel()
 
-    root.append(header, kpis, toolbarFeedback, visualStack, yamlPanel)
+    root.append(header, toolbar, visualStack, yamlPanel)
     container.replaceChildren(root)
 
     if (pendingFocusKey) {
@@ -1819,10 +1747,8 @@ export function mountScopesPage(
     inFlightLoadEpoch = requestEpoch
 
     if (isRefresh && loaded) {
-      refreshing = true
       renderPage()
     } else {
-      loading = true
       renderLoading()
     }
 
@@ -1840,8 +1766,6 @@ export function mountScopesPage(
       scopes = [...payload.scopes]
       yamlPreview = payload.yaml_preview
       loaded = true
-      loading = false
-      refreshing = false
       inFlightLoadEpoch = null
 
       // Preserve user edits whenever formDirty is true; detach stale editingScopeId if removed remotely.
@@ -1869,8 +1793,6 @@ export function mountScopesPage(
       if (signal.aborted || requestEpoch !== loadEpoch || inFlightLoadEpoch !== requestEpoch) {
         return
       }
-      loading = false
-      refreshing = false
       inFlightLoadEpoch = null
       const message =
         error instanceof ScopesApiError
