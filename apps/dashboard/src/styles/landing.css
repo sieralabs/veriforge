@@ -372,6 +372,16 @@
   color: transparent;
 }
 
+.vf-hero-h1-rotator {
+  min-height: 2.16em;
+  will-change: transform, opacity, filter;
+}
+
+.vf-hero-badge-text {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
 .vf-hero-subtitle {
   margin: 0 auto 32px;
   max-width: 56ch;
@@ -1544,7 +1554,7 @@
 .vf-visual-stage::after,
 .vf-pricing-card::after,
 .vf-integration-card::after {
-  content: ;
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -1762,7 +1772,7 @@
 }
 
 .vf-integration-card::before {
-  content: ;
+  content: "";
   position: absolute;
   left: 16%;
   right: 16%;

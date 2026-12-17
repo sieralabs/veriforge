@@ -27,7 +27,8 @@ function stopAnimation(handle: ActiveAnimation | null | undefined): void {
 }
 
 export function evaluateGrowthCurvePoint(tRaw: number): Readonly<{ x: number; y: number }> {
-  const t = Math.max(0, Math.min(1, tRaw))
+  const safeT = Number.isFinite(tRaw) ? tRaw : 0
+  const t = Math.max(0, Math.min(1, safeT))
   // Exact piecewise cubic Bezier matching the growth SVG path:
   // Segment 1 (0..0.5): M 14 128 C 76 122, 118 104, 174 82
   // Segment 2 (0.5..1): C 232 60, 280 42, 342 22
@@ -54,7 +55,8 @@ export function evaluateGrowthCurvePoint(tRaw: number): Readonly<{ x: number; y:
 }
 
 export function securityDashOffsetForPercent(percent: number): number {
-  const clamped = Math.max(0, Math.min(100, percent))
+  const safePct = Number.isFinite(percent) ? percent : 0
+  const clamped = Math.max(0, Math.min(100, safePct))
   return Number((SECURITY_RING_CIRCUMFERENCE * (1 - clamped / 100)).toFixed(2))
 }
 
@@ -63,6 +65,10 @@ function createViewportLoop(
   signal: AbortSignal,
   onVisibilityChange: (visible: boolean) => void,
 ): void {
+  if (signal.aborted) {
+    onVisibilityChange(false)
+    return
+  }
   let inView = true
   let docVisible = typeof document === 'undefined' ? true : !document.hidden
 
@@ -143,6 +149,187 @@ function runHeroMotionEntrance(root: ParentNode, signal: AbortSignal): void {
     },
     { once: true },
   )
+}
+
+
+export type HeroHeadlineSlide = Readonly<{
+  headline: string
+  badge: string
+  capability: string
+}>
+
+export const HERO_HEADLINE_SLIDES: readonly HeroHeadlineSlide[] = [
+  {
+    headline: 'Never ship the same bug twice.',
+    badge: 'AI Code Review That Proves Every Finding',
+    capability: 'bug-bank',
+  },
+  {
+    headline: 'Catch security leaks before merge.',
+    badge: 'Real-Time Security & Secret Scanning',
+    capability: 'security',
+  },
+  {
+    headline: 'Verify every alert against real code.',
+    badge: 'Zero-Noise Citation-Verified Reviews',
+    capability: 'citation-verify',
+  },
+  {
+    headline: 'Give every engineer a private dashboard.',
+    badge: '1 User = 1 Isolated Personal Workspace',
+    capability: 'isolated-dashboard',
+  },
+  {
+    headline: 'Prove fixes before production breaks.',
+    badge: 'Automated Sandbox Verification & Proof',
+    capability: 'sandbox-verify',
+  },
+] as const
+
+/* ---------- 1b. Hero Kinetic Rotating Capability Headline ---------- */
+function mountHeroHeadlineRotator(root: ParentNode, signal: AbortSignal): void {
+  const rotator = root.querySelector<HTMLElement>('.vf-hero-h1-rotator')
+  if (!rotator) return
+
+  const badgeText = root.querySelector<HTMLElement>('.vf-hero-badge-text')
+  const hoverHost = root.querySelector<HTMLElement>('.vf-hero-header') ?? rotator
+
+  const applySlide = (index: number): void => {
+    const safeIndex = ((index % HERO_HEADLINE_SLIDES.length) + HERO_HEADLINE_SLIDES.length) % HERO_HEADLINE_SLIDES.length
+    const slide = HERO_HEADLINE_SLIDES[safeIndex]!
+    rotator.textContent = slide.headline
+    rotator.dataset.heroRotateIndex = String(safeIndex)
+    rotator.dataset.heroCapability = slide.capability
+    if (badgeText) {
+      badgeText.textContent = slide.badge
+    }
+  }
+
+  applySlide(0)
+  if (prefersReducedMotion()) return
+
+  let currentIdx = 0
+  let running = false
+  let pausedByHover = false
+  let holdTimer: ReturnType<typeof globalThis.setTimeout> | undefined
+  let swapTimer: ReturnType<typeof globalThis.setTimeout> | undefined
+  const activeAnims: ActiveAnimation[] = []
+
+  const clearTimersAndAnims = (): void => {
+    if (holdTimer !== undefined) {
+      globalThis.clearTimeout(holdTimer)
+      holdTimer = undefined
+    }
+    if (swapTimer !== undefined) {
+      globalThis.clearTimeout(swapTimer)
+      swapTimer = undefined
+    }
+    while (activeAnims.length) stopAnimation(activeAnims.pop())
+  }
+
+  hoverHost.addEventListener(
+    'pointerenter',
+    () => {
+      pausedByHover = true
+    },
+    { passive: true, signal },
+  )
+  hoverHost.addEventListener(
+    'pointerleave',
+    () => {
+      pausedByHover = false
+    },
+    { passive: true, signal },
+  )
+
+  const scheduleNext = (delayMs: number): void => {
+    if (!running || signal.aborted) return
+    holdTimer = globalThis.setTimeout(() => {
+      holdTimer = undefined
+      if (!running || signal.aborted) return
+      if (pausedByHover) {
+        scheduleNext(900)
+        return
+      }
+
+      while (activeAnims.length) stopAnimation(activeAnims.pop())
+      const nextIdx = (currentIdx + 1) % HERO_HEADLINE_SLIDES.length
+      const hasDomMotion = canUseDomMotion(rotator)
+
+      if (hasDomMotion) {
+        try {
+          activeAnims.push(
+            animate(
+              rotator,
+              { opacity: [1, 0], y: [0, -14], filter: ['blur(0px)', 'blur(6px)'] },
+              { duration: 0.28, ease: [0.4, 0, 1, 1] },
+            ) as unknown as ActiveAnimation,
+          )
+        } catch {
+          // Fallback to instant text swap
+        }
+      }
+      if (badgeText && canUseDomMotion(badgeText)) {
+        try {
+          activeAnims.push(
+            animate(
+              badgeText,
+              { opacity: [1, 0], y: [0, -5] },
+              { duration: 0.24, ease: 'easeIn' },
+            ) as unknown as ActiveAnimation,
+          )
+        } catch {
+          // Ignore in stub DOM
+        }
+      }
+
+      swapTimer = globalThis.setTimeout(() => {
+        swapTimer = undefined
+        if (!running || signal.aborted) return
+        currentIdx = nextIdx
+        applySlide(currentIdx)
+
+        if (canUseDomMotion(rotator)) {
+          try {
+            activeAnims.push(
+              animate(
+                rotator,
+                { opacity: [0, 1], y: [16, 0], filter: ['blur(6px)', 'blur(0px)'] },
+                { duration: 0.46, ease: [0.16, 1, 0.3, 1] },
+              ) as unknown as ActiveAnimation,
+            )
+          } catch {
+            // Ignore in stub DOM
+          }
+        }
+        if (badgeText && canUseDomMotion(badgeText)) {
+          try {
+            activeAnims.push(
+              animate(
+                badgeText,
+                { opacity: [0, 1], y: [5, 0] },
+                { duration: 0.38, ease: [0.16, 1, 0.3, 1] },
+              ) as unknown as ActiveAnimation,
+            )
+          } catch {
+            // Ignore in stub DOM
+          }
+        }
+
+        scheduleNext(3200)
+      }, hasDomMotion ? 270 : 0)
+    }, delayMs)
+  }
+
+  createViewportLoop(rotator, signal, (visible) => {
+    if (visible && !running) {
+      running = true
+      scheduleNext(2600)
+    } else if (!visible && running) {
+      running = false
+      clearTimersAndAnims()
+    }
+  })
 }
 
 /* ---------- 2. Hero PR #107 Live Verification Pipeline ---------- */
@@ -236,6 +423,7 @@ function mountHeroPreviewLiveEngine(root: ParentNode, signal: AbortSignal): void
     if (!running || signal.aborted) return
 
     if (stepIndex === 0) {
+      while (popAnims.length) stopAnimation(popAnims.pop())
       // Phase 0: Scanning diff
       card.dataset.livePhase = 'scanning'
       setReadyText('Scanning PR diff · 3 files', 'scanning')
@@ -432,7 +620,8 @@ function mountSecurityRingEngine(root: ParentNode, signal: AbortSignal): void {
     checkRows.forEach((row, i) => {
       row.classList.remove('is-scanning', 'is-queued')
       row.classList.add('is-passed')
-      checkMarks[i].textContent = '✓'
+      const mark = checkMarks[i]
+      if (mark) mark.textContent = '✓'
     })
   }
 
@@ -499,10 +688,12 @@ function mountSecurityRingEngine(root: ParentNode, signal: AbortSignal): void {
     currentPct = 12
     setRingPercent(12)
 
+    while (popAnims.length) stopAnimation(popAnims.pop())
     checkRows.forEach((row, i) => {
       row.classList.remove('is-passed', 'is-scanning')
       row.classList.add('is-queued')
-      checkMarks[i].textContent = '•'
+      const mark = checkMarks[i]
+      if (mark) mark.textContent = '•'
     })
 
     const phases: readonly { rowIndex: number; targetPct: number; delayMs: number }[] = [
@@ -573,12 +764,17 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
   const nodes = Array.from(stage.querySelectorAll<HTMLElement>('.vf-growth-node'))
   if (!curvePath || !tracerDot || !nodes.length) return
 
+  const initialPillText = pill?.textContent?.trim() || '557+ Learned Patterns'
+  const pillNumMatch = /^([0-9]+)/.exec(initialPillText)
+  const targetPatternCount = pillNumMatch ? Number(pillNumMatch[1]) : 557
+  const startPatternCount = Math.max(0, targetPatternCount - 60)
+
   const applyFinalCurve = (): void => {
     curvePath.setAttribute('stroke-dashoffset', '0')
     tracerDot.setAttribute('cx', '342')
     tracerDot.setAttribute('cy', '22')
     nodes.forEach((n) => n.classList.add('is-active'))
-    if (pill) pill.textContent = '557+ Learned Patterns'
+    if (pill) pill.textContent = initialPillText
   }
 
   applyFinalCurve()
@@ -602,6 +798,7 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
   const runGrowthCycle = (): void => {
     if (!running || signal.aborted) return
     stopAnimation(curveAnim)
+    while (extraAnims.length) stopAnimation(extraAnims.pop())
     nodes.forEach((n) => n.classList.remove('is-active'))
 
     if (typeof requestAnimationFrame !== 'function') {
@@ -623,7 +820,7 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
           if (nodes[2]) nodes[2].classList.toggle('is-active', progress >= 0.92)
 
           if (pill) {
-            const count = Math.round(318 + progress * 44)
+            const count = Math.round(startPatternCount + progress * (targetPatternCount - startPatternCount))
             pill.textContent = `${count}+ Learned Patterns`
           }
         },
@@ -687,6 +884,7 @@ function mountWorkflowPulseEngine(root: ParentNode, signal: AbortSignal): void {
   const cardAnims: ActiveAnimation[] = []
 
   const setActive = (idx: number): void => {
+    while (cardAnims.length) stopAnimation(cardAnims.pop())
     cards.forEach((card, i) => {
       const isCurrent = i === idx
       card.classList.toggle('is-live-pulse', isCurrent)
@@ -776,6 +974,7 @@ export function mountLandingLivingUi(root: ParentNode, signal: AbortSignal): voi
     return
   }
   runHeroMotionEntrance(root, signal)
+  mountHeroHeadlineRotator(root, signal)
   mountHeroPreviewLiveEngine(root, signal)
   mountNoiseFilterEngine(root, signal)
   mountSecurityRingEngine(root, signal)

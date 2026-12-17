@@ -654,9 +654,13 @@
 
 .vf-ud-repo-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
+}
+
+.vf-ud-repo-form > input:first-child {
+  grid-column: 1 / -1;
 }
 
 .vf-ud-list {
