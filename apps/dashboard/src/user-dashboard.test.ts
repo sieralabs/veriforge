@@ -1339,4 +1339,78 @@ describe('user-dashboard personal isolated tenant UI', () => {
       cleanup()
     })
   })
+
+  it('uses a full-width single-column flow (max-width: 1080px) with priority section order and 2-column preference rows', async () => {
+    const userDashCss = readFileSync(
+      new URL('./styles/user-dashboard.css', import.meta.url),
+      'utf-8',
+    )
+    expect(userDashCss).toContain('max-width: 1080px;')
+    expect(userDashCss).toContain('.vf-user-dash .vf-ud-sections')
+    expect(userDashCss).toContain('.vf-user-dash .vf-ud-pref-row')
+    expect(userDashCss).toContain('.vf-user-dash .vf-ud-prefs-actions')
+    expect(userDashCss).not.toContain('.vf-ud-grid')
+    expect(userDashCss).toContain('content: "";')
+
+    await withFakeDom(async ({ root }) => {
+      const partialPayload: UserDashboardPayload = {
+        ...sampleDashboard(),
+        reviews: [],
+      }
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(partialPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flush()
+
+      // Zero lopsided 2-column grid wrappers in DOM
+      expect(root.findAll((el) => el.className.includes('vf-ud-grid'))).toHaveLength(0)
+      expect(root.findAll((el) => el.className.includes('vf-ud-stack'))).toHaveLength(0)
+
+      const dashRoot = root.findAll((el) => el.className.includes('vf-ud-root'))[0]!
+      const topClasses = dashRoot.children
+        .filter((child): child is StubEl => child instanceof StubEl)
+        .map((child) => child.className)
+      expect(topClasses).toEqual([
+        'vf-ud-header',
+        'vf-ud-kpis',
+        'vf-ud-launcher-bar',
+        'vf-ud-quickstart',
+        'vf-ud-sections',
+      ])
+
+      // Single-column section stack order: Repositories -> Review History -> Preferences
+      const sections = root.findAll((el) => el.dataset.layout === 'single-column')[0]!
+      expect(sections).toBeDefined()
+      const sectionOrder = sections.children
+        .filter((child): child is StubEl => child instanceof StubEl)
+        .map((child) => child.dataset.section)
+      expect(sectionOrder).toEqual(['repos', 'reviews', 'prefs'])
+
+      // Workspace Preferences renders 5 two-column rows + right-aligned actions bar
+      const prefsForm = root.findAll((el) => el.className.includes('vf-ud-prefs-form'))[0]!
+      const prefRows = prefsForm.findAll((el) => el.className.includes('vf-ud-pref-row'))
+      expect(prefRows).toHaveLength(5)
+      const prefsActions = prefsForm.findAll((el) => el.className.includes('vf-ud-prefs-actions'))[0]!
+      expect(prefsActions.textContent).toContain('Save Preferences')
+
+      // Toggling checkboxes updates inline state badges
+      const autoCheck = prefsForm.findAll((el) => el.name === 'auto_review_prs')[0]!
+      const digestCheck = prefsForm.findAll((el) => el.name === 'email_digest')[0]!
+      expect(prefRows[3]!.textContent).toContain('Enabled')
+      expect(prefRows[4]!.textContent).toContain('Disabled')
+
+      autoCheck.checked = false
+      autoCheck.dispatch('change')
+      digestCheck.checked = true
+      digestCheck.dispatch('change')
+      expect(prefRows[3]!.textContent).toContain('Disabled')
+      expect(prefRows[4]!.textContent).toContain('Enabled')
+
+      cleanup()
+    })
+  })
 })
