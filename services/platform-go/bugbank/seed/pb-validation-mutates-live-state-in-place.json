@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-mutates-live-state-in-place",
+  "bank": "production",
+  "language": "Go",
+  "class": "validation-mutates-live-state-in-place",
+  "category": "concurrency",
+  "trigger": "Validation mutates a shared live object before commit or on failure",
+  "guard_missing": "Validate an isolated copy before committing changes to live state",
+  "root_cause": "IsValid mutates a shared live schedule in place, racing with concurrent readers and breaking rollback on error.",
+  "example": "IsValid mutates a live custom schedule in place, racing with readers and breaking rollback.",
+  "fix_example": "Clone and validate an isolated instance before committing it to live state.",
+  "trap": "Validation is read-only or operates on a cloned instance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-co-op/gocron",
+    "pr_number": 1018,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-co-op/gocron/pull/1018#discussion_r4703915110 at job.go:1318.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

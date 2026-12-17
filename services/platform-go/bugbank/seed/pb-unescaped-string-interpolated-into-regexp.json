@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-string-interpolated-into-regexp",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unescaped-string-interpolated-into-regexp",
+  "category": "security",
+  "trigger": "User or config string containing regex metacharacters is interpolated into RegExp constructor",
+  "guard_missing": "Regex metacharacter escaping before interpolating the string into the pattern",
+  "root_cause": "Interpolating unescaped config strings into new RegExp(...) causes unintended matches or compilation failures on metacharacters.",
+  "example": "new RegExp(`(${userInput})\\\\s*\\\\]`) fails or mis-matches when userInput contains parentheses or dots",
+  "fix_example": "new RegExp(`(${escapeRegExp(input)})`) before interpolating user/config strings.",
+  "trap": "Input is a trusted constant or already regex-escaped",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MemTensor/MemOS",
+    "pr_number": 1671,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MemTensor/MemOS/pull/1671#discussion_r3213769962 at apps/memos-local-openclaw/index.ts:371.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

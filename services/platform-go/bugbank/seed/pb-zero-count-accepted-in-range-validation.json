@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-count-accepted-in-range-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-count-accepted-in-range-validation",
+  "category": "api-contract",
+  "trigger": "A subordinate ID range entry specifies a count of zero",
+  "guard_missing": "Range validation checks count >= 0 instead of requiring count >= 1",
+  "root_cause": "Validating Count >= 0 accepts zero-length subordinate ID ranges that kernel tools (newuidmap/newgidmap) reject.",
+  "example": "Validating s.Count >= 0 admits zero-length ID ranges that downstream kernel tools reject",
+  "fix_example": "s.Count >= 1 && s.Count <= min(maxSubID+1-s.SubID, maxSubID)",
+  "trap": "A zero-length range is a valid no-op sentinel in the consumer",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/cli",
+    "pr_number": 7508,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/cli/pull/7508#discussion_r4680352270 at vendor/github.com/moby/sys/user/user.go:526.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

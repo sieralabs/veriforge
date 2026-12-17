@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-asymmetric-floor-deadlocks-state-transition",
+  "bank": "production",
+  "language": "Go",
+  "class": "asymmetric-floor-deadlocks-state-transition",
+  "category": "concurrency",
+  "trigger": "Cooperating state-machine checks compare raw value against floored value",
+  "guard_missing": "Apply the same minimum floor in both threshold checks",
+  "root_cause": "One threshold check uses raw draw while the cooperating disable check floors at min power, deadlocking phase switching.",
+  "example": "Controller checks raw power against threshold while disable check floors at minimum, deadlocking phase switch.",
+  "fix_example": "max(actualPower, minPower) - sitePower >= threshold so both checks use the same floored value.",
+  "trap": "Not a bug if both checks read the exact same floored or raw value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "evcc-io/evcc",
+    "pr_number": 37221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andig (MIT); verbatim comment not stored. Source: https://github.com/evcc-io/evcc/pull/37221#discussion_r4961407801 at core/loadpoint.go:1716.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

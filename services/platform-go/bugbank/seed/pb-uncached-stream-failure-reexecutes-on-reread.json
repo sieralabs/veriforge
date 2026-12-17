@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncached-stream-failure-reexecutes-on-reread",
+  "bank": "production",
+  "language": "Python",
+  "class": "uncached-stream-failure-reexecutes-on-reread",
+  "category": "error-handling",
+  "trigger": "A streaming response fails mid-stream without recording the error on the response object",
+  "guard_missing": "No cached failure state preventing subsequent reads from re-executing the underlying request",
+  "root_cause": "Synchronous stream failure does not cache the error, causing subsequent reads to re-execute requests.",
+  "example": "Calling response.text() after an initial stream failure starts a second request and concatenates chunks.",
+  "fix_example": "Cache the stream failure on the response object and re-raise on subsequent reads.",
+  "trap": "Not a bug when the response object is explicitly designed to retry on read.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "simonw/llm",
+    "pr_number": 1868,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Muguett-DBY (Apache-2.0); verbatim comment not stored. Source: https://github.com/simonw/llm/pull/1868#discussion_r4575151036 at llm/default_plugins/openai_models.py:2882.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

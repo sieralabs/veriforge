@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wildcard-err-swallows-non-transient-errors",
+  "bank": "production",
+  "language": "Rust",
+  "class": "wildcard-err-swallows-non-transient-errors",
+  "category": "error-handling",
+  "trigger": "A catch-all Err(_) arm ignores every failure instead of only expected transient errors.",
+  "guard_missing": "Match only the specific transient error variant and propagate or log all other errors.",
+  "root_cause": "A catch-all Err(_) arm silently ignores fatal surface errors instead of only expected transient ones.",
+  "example": "A frame-begin match arm uses Err(_) to skip rendering, silently ignoring fatal surface errors.",
+  "fix_example": "Err(Error::Occluded | Error::Timeout) => return, Err(e) => { log(e); exit(); }",
+  "trap": "When all possible error variants from the call are genuinely benign and safe to ignore.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ggez/ggez",
+    "pr_number": 1350,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ggez/ggez/pull/1350#discussion_r3533851607 at src/event.rs:665.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

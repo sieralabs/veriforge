@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numeric-type-guard-drops-object-handle",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "numeric-type-guard-drops-object-handle",
+  "category": "api-contract",
+  "trigger": "Platform returns an object handle instead of a numeric ID from node handle",
+  "guard_missing": "Allow object handles alongside numeric handles in the type guard before calling native",
+  "root_cause": "Guarding measureInWindow with typeof node === 'number' skips measurement on web where node",
+  "example": "Guarding UIManager.measureInWindow with typeof node === 'number' silently skips measurement on web where",
+  "fix_example": "if (typeof node === 'number' || typeof node === 'object') UIManager.measureInWindow(node, cb);",
+  "trap": "Target API strictly requires numeric handles and rejects object references on all supported platforms",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akveo/react-native-ui-kitten",
+    "pr_number": 1790,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raqso (MIT); verbatim comment not stored. Source: https://github.com/akveo/react-native-ui-kitten/pull/1790#discussion_r1415098026 at src/components/devsupport/components/measure/measure.component.tsx:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

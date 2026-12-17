@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-primary-blocks-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-primary-blocks-fallback",
+  "category": "error-handling",
+  "trigger": "Primary local file has partial or corrupt JSON bytes while fallback store has valid",
+  "guard_missing": "Validate or parse primary bytes before returning, falling back to secondary on parse error",
+  "root_cause": "Returning raw local bytes without JSON validation causes caller unmarshal failure, skipping fallback to",
+  "example": "A config loader returns raw bytes from a local file without unmarshaling, causing caller parse",
+  "fix_example": "if err := json.Unmarshal(data, &cfg); err == nil { return data } // else fall",
+  "trap": "Primary store is guaranteed atomic and valid, or caller explicitly wants corrupt primary errors surfaced",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/AgentTeams",
+    "pr_number": 1129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by oss-maintainer (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/AgentTeams/pull/1129#discussion_r3927197128 at agentteams-controller/internal/service/manager_config.go:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

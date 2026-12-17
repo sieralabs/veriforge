@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-python-list-disables-arrow-pandas-nulls",
+  "bank": "production",
+  "language": "Python",
+  "class": "python-list-disables-arrow-pandas-nulls",
+  "category": "api-contract",
+  "trigger": "Converting a pandas Series to a Python list before pyarrow.array() disables pandas NaN-to-null handling.",
+  "guard_missing": "Pass from_pandas=True to pyarrow.array() when converting mixed object lists containing NaN.",
+  "root_cause": "Passing a Python list instead of a Series to pyarrow.array disables pandas NaN-to-null conversion.",
+  "example": "An object Series with intervals and float('nan') is converted to a list, failing Arrow string serialization.",
+  "fix_example": "pa.array(values, type=pa.string(), from_pandas=True)",
+  "trap": "When the Python list is already normalized to replace NaN with None.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keplergl/kepler.gl",
+    "pr_number": 4665,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/keplergl/kepler.gl/pull/4665#discussion_r4808854460 at bindings/python/keplergl/serializers.py:717.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

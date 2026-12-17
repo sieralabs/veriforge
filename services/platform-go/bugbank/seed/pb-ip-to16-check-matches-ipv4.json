@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ip-to16-check-matches-ipv4",
+  "bank": "production",
+  "language": "Go",
+  "class": "ip-to16-check-matches-ipv4",
+  "category": "api-contract",
+  "trigger": "IPv6 handling checks net.IP.To16() != nil without excluding IPv4 addresses",
+  "guard_missing": "Explicitly checking ip.To4() == nil before treating an address as IPv6",
+  "root_cause": "net.IP.To16() succeeds for IPv4 addresses too, so falling through applies IPv6 logic to IPv4 clients.",
+  "example": "An IPv4 client falls through the IPv4 branch and matches ip.To16() != nil, applying IPv6-only logic.",
+  "fix_example": "else if ip.To4() == nil && ip.To16() != nil before applying IPv6-only logic.",
+  "trap": "When IPv4-mapped IPv6 addresses are intentionally handled as IPv6",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xERR0R/blocky",
+    "pr_number": 2443,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/0xERR0R/blocky/pull/2443#discussion_r4806164913 at resolver/ecs_resolver.go:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

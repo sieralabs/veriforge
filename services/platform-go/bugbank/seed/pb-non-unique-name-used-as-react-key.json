@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-unique-name-used-as-react-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "non-unique-name-used-as-react-key",
+  "category": "ui-state",
+  "trigger": "Multiple rendered items share the same non-unique name string",
+  "guard_missing": "Unique identifier or index suffix in React list item key",
+  "root_cause": "Using non-unique item names as React keys causes key collisions when multiple items share a name.",
+  "example": "items.map(item => <Row key={item.name} />)",
+  "fix_example": "items.map((name, idx) => <Item key={`${name}-${idx}`} />)",
+  "trap": "Item names are guaranteed unique by upstream deduplication",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a-ghorbani/pocketpal-ai",
+    "pr_number": 705,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/a-ghorbani/pocketpal-ai/pull/705#discussion_r3168389444 at src/components/TalentSurface/TalentSurface.tsx:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

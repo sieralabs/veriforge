@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-internal-mutable-state-returned-without-copy",
+  "bank": "production",
+  "language": "Python",
+  "class": "internal-mutable-state-returned-without-copy",
+  "category": "data-integrity",
+  "trigger": "Method returns internal mutable collection directly to callers",
+  "guard_missing": "No shallow or deep copy before returning internal state",
+  "root_cause": "Returning internal mutable collections directly lets later internal mutations silently alter caller-held references.",
+  "example": "reset() returns self.reset_infos directly; later step_wait() mutations silently alter caller-held dicts.",
+  "fix_example": "return copy.deepcopy(self.internal_list) instead of returning the internal mutable reference.",
+  "trap": "Returned state is immutable or documented as a live view.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DLR-RM/stable-baselines3",
+    "pr_number": 2223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/DLR-RM/stable-baselines3/pull/2223#discussion_r2988548836 at stable_baselines3/common/vec_env/dummy_vec_env.py:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

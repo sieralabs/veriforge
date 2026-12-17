@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-check-mutates-ownership-binding",
+  "bank": "production",
+  "language": "Python",
+  "class": "read-check-mutates-ownership-binding",
+  "category": "data-integrity",
+  "trigger": "Diagnostic or validation method mutates target object's owner binding",
+  "guard_missing": "Keep context resolution read-only without mutating ownership",
+  "root_cause": "_resolve_context() mutates suite._owner during is_fresh(), causing subsequent checks and saves to target a different context.",
+  "example": "is_fresh() binds suite._owner to batch context mid-check, causing subsequent checks and saves to target wrong store.",
+  "fix_example": "Return the resolved context from _resolve_context() without mutating self.suite._owner.",
+  "trap": "Not a bug if ownership is already fixed before validation or never mutated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fivetran/great_expectations",
+    "pr_number": 12298,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshua-stauffer (Apache-2.0); verbatim comment not stored. Source: https://github.com/fivetran/great_expectations/pull/12298#discussion_r4204650655 at great_expectations/core/validation_definition.py:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

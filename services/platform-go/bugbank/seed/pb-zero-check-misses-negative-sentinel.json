@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-check-misses-negative-sentinel",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-check-misses-negative-sentinel",
+  "category": "api-contract",
+  "trigger": "Guarding a positive-only feature with == 0 instead of <= 0",
+  "guard_missing": "Check <= 0 or the derived flag instead of == 0",
+  "root_cause": "Checking == 0 instead of <= 0 or the derived flag lets negative sentinel values bypass the guard.",
+  "example": "Checking req.Depth == 0 when deepen is only sent for Depth > 0",
+  "fix_example": "Guard with value <= 0 or check the derived boolean/flag instead of value == 0.",
+  "trap": "When negative values are already rejected by prior input validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-git/go-git",
+    "pr_number": 2443,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pjbgf (Apache-2.0); verbatim comment not stored. Source: https://github.com/go-git/go-git/pull/2443#discussion_r4428760319 at internal/transport/v2.go:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

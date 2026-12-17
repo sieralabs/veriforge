@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-go-type-switch-misses-types-alias",
+  "bank": "production",
+  "language": "Go",
+  "class": "go-type-switch-misses-types-alias",
+  "category": "api-contract",
+  "trigger": "Type switch on go/types.Type omits *types.Alias under gotypesalias=1",
+  "guard_missing": "Handle *types.Alias in type switch and unwrap with types.Unalias when needed",
+  "root_cause": "Type switch on go/types.Type omits *types.Alias under gotypesalias=1, letting internal aliases pass through unresolved.",
+  "example": "Go type resolver switches on Named and Pointer, letting *types.Alias fall through unresolved",
+  "fix_example": "case *types.Alias: if importable(from, t.Obj().Pkg()) { return t, nil }; return resolve(types.Unalias(t), from)",
+  "trap": "Not a bug when gotypesalias=0 is enforced or aliases are already unaliased",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vektra/mockery",
+    "pr_number": 1189,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LandonTClipp (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/vektra/mockery/pull/1189#discussion_r4319168297 at internal/alias.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

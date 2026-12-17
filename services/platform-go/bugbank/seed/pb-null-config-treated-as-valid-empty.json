@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-config-treated-as-valid-empty",
+  "bank": "production",
+  "language": "Python",
+  "class": "null-config-treated-as-valid-empty",
+  "category": "data-integrity",
+  "trigger": "Required JSON config field is missing or null in input payload",
+  "guard_missing": "Record parse failure when required JSON string is None",
+  "root_cause": "JSON loader silently converts None to {} without recording a failure, marking incomplete definitions complete and wiping lineage.",
+  "example": "JSON loader returns {} on None without recording failure, marking incomplete definition as complete",
+  "fix_example": "Record a parse failure when a required JSON config field is None before defaulting to {}.",
+  "trap": "Field is genuinely optional and {} is valid default",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datahub-project/datahub",
+    "pr_number": 20885,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alokr-dhub (Apache-2.0); verbatim comment not stored. Source: https://github.com/datahub-project/datahub/pull/20885#discussion_r4960080818 at metadata-ingestion/src/datahub/ingestion/source/powerbi/rest_api_wrapper/powerbi_api.py:1632.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

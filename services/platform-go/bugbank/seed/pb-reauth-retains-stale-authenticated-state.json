@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reauth-retains-stale-authenticated-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "reauth-retains-stale-authenticated-state",
+  "category": "data-integrity",
+  "trigger": "Forced re-authentication starts a new sign-in task without clearing the cached authenticated result",
+  "guard_missing": "Reset cached authentication status when initiating a new authentication task",
+  "root_cause": "Forced re-authentication starts a new sign-in task without clearing _last_result, leaving authenticated stale True.",
+  "example": "Checking auth.authenticated returns True from _last_result while re-auth is in flight, causing stale key use.",
+  "fix_example": "Clear cached _last_result when initiating a new authentication task.",
+  "trap": "Not a bug if old credentials remain valid until the new sign-in completes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "saltstack/salt",
+    "pr_number": 70772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by charzl (Apache-2.0); verbatim comment not stored. Source: https://github.com/saltstack/salt/pull/70772#discussion_r4543727790 at salt/crypt.py:1189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

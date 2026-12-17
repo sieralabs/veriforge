@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-context-check-desyncs-from-instance",
+  "bank": "production",
+  "language": "Python",
+  "class": "global-context-check-desyncs-from-instance",
+  "category": "data-integrity",
+  "trigger": "Instance resolves own context while helper checks global current context",
+  "guard_missing": "Derive mode or capability checks from the resolved instance context",
+  "root_cause": "Instance operations use the bound context while _using_cloud_context checks the global current context, mixing incompatible",
+  "example": "Action runs against its bound context while _using_cloud_context queries global current context, mixing identifiers.",
+  "fix_example": "Derive _using_cloud_context from self._resolve_context() instead of the global project_manager.",
+  "trap": "Not a bug when only one global context exists in the process.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fivetran/great_expectations",
+    "pr_number": 12303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshua-stauffer (Apache-2.0); verbatim comment not stored. Source: https://github.com/fivetran/great_expectations/pull/12303#discussion_r4204764145 at great_expectations/checkpoint/actions.py:224.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

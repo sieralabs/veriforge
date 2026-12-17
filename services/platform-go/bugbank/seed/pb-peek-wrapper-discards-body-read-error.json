@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-peek-wrapper-discards-body-read-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "peek-wrapper-discards-body-read-error",
+  "category": "error-handling",
+  "trigger": "HTTP response body is truncated during middleware peek",
+  "guard_missing": "Replay captured peek error after draining buffered bytes",
+  "root_cause": "Middleware discards the read error from peeking the response body, hiding truncated-body failures from the caller.",
+  "example": "buf, _ := io.ReadAll(io.LimitReader(resp.Body, n)); resp.Body = io.NopCloser(bytes.NewReader(buf))",
+  "fix_example": "buf, err := io.ReadAll(limitR); resp.Body = io.NopCloser(io.MultiReader(bytes.NewReader(buf), errReader(err)))",
+  "trap": "Peek error is nil or io.EOF and handled explicitly",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "actions/actions-runner-controller",
+    "pr_number": 4758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/actions/actions-runner-controller/pull/4758#discussion_r4709307833 at ratelimit/ratelimit.go:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

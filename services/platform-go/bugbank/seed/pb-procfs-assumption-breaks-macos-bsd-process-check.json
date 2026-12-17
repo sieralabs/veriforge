@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-procfs-assumption-breaks-macos-bsd-process-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "procfs-assumption-breaks-macos-bsd-process-check",
+  "category": "api-contract",
+  "trigger": "Process identity check on non-Windows reads /proc/<pid>/cmdline on macOS or BSD",
+  "guard_missing": "Fallback to ps or platform-native process inspection when /proc is absent",
+  "root_cause": "Non-Windows process check reads /proc/<pid>/cmdline, which is absent on macOS/BSD, returning false and skipping stale cleanup.",
+  "example": "Reading /proc/{pid}/cmdline for all POSIX OSes returns false on macOS, skipping stale process cleanup",
+  "fix_example": "if procPath.exists(): read_proc() else: run([\"ps\", \"-p\", str(pid), \"-o\", \"command=\"])",
+  "trap": "Code targets Linux-only environments where /proc is guaranteed to be mounted",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MemTensor/MemOS",
+    "pr_number": 1585,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MemTensor/MemOS/pull/1585#discussion_r3159926606 at apps/memos-local-plugin/adapters/hermes/memos_provider/daemon_manager.py:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

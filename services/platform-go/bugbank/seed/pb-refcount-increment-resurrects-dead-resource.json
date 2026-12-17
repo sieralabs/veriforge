@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refcount-increment-resurrects-dead-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "refcount-increment-resurrects-dead-resource",
+  "category": "resource-lifecycle",
+  "trigger": "Increment is called on a refcounted resource whose count has already reached zero",
+  "guard_missing": "Increment does not reject or undo the atomic add when the prior count is zero",
+  "root_cause": "Unconditionally calling refCount.Add(1) on a dead resource resurrects it to 1, causing double cleanup on decrement.",
+  "example": "Unconditionally calling refCount.Add(1) and only logging when <= 1 leaves count at 1, causing double cleanup",
+  "fix_example": "Use a CAS loop (TryIncrement) that aborts when count <= 0, or undo Add(1) before logging.",
+  "trap": "The cleanup callback is idempotent or guarded by a separate once flag",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/cli",
+    "pr_number": 7610,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/cli/pull/7610#discussion_r4929533677 at vendor/google.golang.org/grpc/internal/grpcsync/refcounted.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

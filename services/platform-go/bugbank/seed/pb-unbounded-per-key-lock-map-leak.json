@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-per-key-lock-map-leak",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-per-key-lock-map-leak",
+  "category": "resource-lifecycle",
+  "trigger": "Long-running process inserts lock per unique task ID without eviction",
+  "guard_missing": "bounded LRU cache or cleanup when task completes",
+  "root_cause": "Module-level dict inserts an RLock per unique task path and never prunes it, leaking memory in long-running processes.",
+  "example": "_LOCKS: dict[str, RLock] = {}\ndef get_lock(id): return _LOCKS.setdefault(id, RLock())",
+  "fix_example": "Use an OrderedDict LRU cache capped at N entries, or delete lock entries upon task completion.",
+  "trap": "Bounded key space or locks are deleted upon task completion",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/AgentTeams",
+    "pr_number": 1183,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by oss-maintainer (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/AgentTeams/pull/1183#discussion_r3930211680 at copaw/src/copaw_worker/task.py:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-schema-type-check-misses-list",
+  "bank": "production",
+  "language": "Python",
+  "class": "json-schema-type-check-misses-list",
+  "category": "api-contract",
+  "trigger": "JSON schema node has a list type such as [\"object\", \"null\"]",
+  "guard_missing": "check whether type is a list containing \"object\" in addition to string equality",
+  "root_cause": "Checking node.get(\"type\") == \"object\" misses nullable object schemas where type is a list like [\"object\", \"null\"].",
+  "example": "if node.get(\"type\") == \"object\": set_additional_properties(node)",
+  "fix_example": "Check both string and list types: typ == \"object\" or (isinstance(typ, list) and \"object\" in typ)",
+  "trap": "when schema type is guaranteed normalized to a single string before traversal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dottxt-ai/outlines",
+    "pr_number": 1909,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sanjays2402 (Apache-2.0); verbatim comment not stored. Source: https://github.com/dottxt-ai/outlines/pull/1909#discussion_r3614318047 at src/outlines/models/utils.py:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

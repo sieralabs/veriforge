@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inplace-method-return-overwrites-receiver",
+  "bank": "production",
+  "language": "Python",
+  "class": "inplace-method-return-overwrites-receiver",
+  "category": "api-contract",
+  "trigger": "Assigning the return value of an in-place mutating method back to the receiver",
+  "guard_missing": "calling the in-place method as a statement without reassignment",
+  "root_cause": "Assigning the return value of an in-place mutating method (putalpha) overwrites the object with None.",
+  "example": "Calling `img = img.putalpha(mask)` or `items = items.sort()` overwrites the object with `None`.",
+  "fix_example": "Call im.putalpha(im_mask) as a standalone statement without assigning its return value back to im.",
+  "trap": "The method is a fluent builder that returns self rather than None",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Zulko/moviepy",
+    "pr_number": 1342,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TheSpaceSheep (MIT); verbatim comment not stored. Source: https://github.com/Zulko/moviepy/pull/1342#discussion_r1581306530 at moviepy/video/compositing/CompositeVideoClip.py:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

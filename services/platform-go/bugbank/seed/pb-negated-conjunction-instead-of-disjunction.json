@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negated-conjunction-instead-of-disjunction",
+  "bank": "production",
+  "language": "Python",
+  "class": "negated-conjunction-instead-of-disjunction",
+  "category": "api-contract",
+  "trigger": "Only one of two mutually checked resources is present when testing absence of both",
+  "guard_missing": "Negate the disjunction `not (A or B)` rather than the conjunction `not (A and B)`",
+  "root_cause": "Negating a conjunction (`not (A and B)`) evaluates True when only one condition holds, instead of",
+  "example": "Checking `not (has_a() and has_b())` returns True when `has_a()` is True and `has_b()` is False",
+  "fix_example": "Negate the disjunction: `not (check_a() or check_b())` so True is returned only when both are absent.",
+  "trap": "Intent genuinely requires only that both resources are not simultaneously present",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "saltstack/salt",
+    "pr_number": 70380,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by twangboy (Apache-2.0); verbatim comment not stored. Source: https://github.com/saltstack/salt/pull/70380#discussion_r4416311926 at salt/utils/network.py:2403.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

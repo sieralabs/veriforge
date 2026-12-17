@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-minimal-fallback-object-bypasses-metadata-filters",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "minimal-fallback-object-bypasses-metadata-filters",
+  "category": "api-contract",
+  "trigger": "Missing version metadata falls back to a minimal stub lacking filterable fields",
+  "guard_missing": "Skip or reject the minimal fallback when metadata-dependent filters are active",
+  "root_cause": "Missing version falls back to a minimal {name, version} stub, silently bypassing metadata-based filters.",
+  "example": "Falling back to { name, version } omits deprecated/engines fields, bypassing filterPredicate checks.",
+  "fix_example": "Reject or skip the minimal fallback when metadata-dependent filters like deprecated or engines are",
+  "trap": "When no metadata-based filters are enabled and only name and version are needed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raineorshine/npm-check-updates",
+    "pr_number": 2011,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raineorshine (Apache-2.0); verbatim comment not stored. Source: https://github.com/raineorshine/npm-check-updates/pull/2011#discussion_r3751570971 at src/package-managers/npm.ts:1082.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

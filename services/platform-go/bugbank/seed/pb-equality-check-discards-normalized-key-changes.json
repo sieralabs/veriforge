@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-equality-check-discards-normalized-key-changes",
+  "bank": "production",
+  "language": "Python",
+  "class": "equality-check-discards-normalized-key-changes",
+  "category": "data-integrity",
+  "trigger": "Using `==` to detect if normalization changed an item discards changes when equality ignores casing",
+  "guard_missing": "Treat reconstructed mappings and sequences as changed instead of comparing with `==`",
+  "root_cause": "Using == to detect unchanged items discards normalized key changes when container equality ignores key",
+  "example": "`Counter({'A': 0}) == Counter({'a': 0})` is true, so normalized lowercase keys are discarded",
+  "fix_example": "Treat reconstructed mappings and sequences as changed instead of comparing them with ==.",
+  "trap": "Equality on all contained types is strict about key casing and structure",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "robotframework/robotframework",
+    "pr_number": 5862,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/robotframework/robotframework/pull/5862#discussion_r4619821364 at src/robot/libraries/normalizer.py:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

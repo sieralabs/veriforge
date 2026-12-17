@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-dev-fallback-bypasses-auth",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-dev-fallback-bypasses-auth",
+  "category": "security",
+  "trigger": "Missing user or customer identity on an API route returns a synthetic dev payload",
+  "guard_missing": "Environment check restricting the synthetic fallback to local development",
+  "root_cause": "Returning a synthetic dev user payload when customer identity is missing bypasses auth in non-dev environments.",
+  "example": "Handler returns { id: 'dev-user' } instead of 401 when session or customer data is absent",
+  "fix_example": "if (!identity) { if (isLocalDev) return devUser; return 401; }",
+  "trap": "Route is only mounted in local development or behind an auth middleware",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mail-0/Zero",
+    "pr_number": 2079,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Mail-0/Zero/pull/2079#discussion_r3343693051 at apps/server/src/routes/autumn.ts:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

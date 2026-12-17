@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proxy-get-binds-non-method-functions",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "proxy-get-binds-non-method-functions",
+  "category": "api-contract",
+  "trigger": "Binding every function returned by a Proxy get trap regardless of whether it",
+  "guard_missing": "Check that the property is a method and not 'constructor' before binding.",
+  "root_cause": "Binding every function in a Proxy get trap wraps constructor and function-valued properties",
+  "example": "A Proxy get trap binds event.constructor and function-valued properties, breaking constructor identity.",
+  "fix_example": "Check that the property is a prototype/own method and not 'constructor' before calling value.bind(target).",
+  "trap": "When the proxied object has only methods and no function-valued data properties or constructor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hotwired/stimulus",
+    "pr_number": 938,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by czj (MIT); verbatim comment not stored. Source: https://github.com/hotwired/stimulus/pull/938#discussion_r4686150143 at src/core/binding.ts:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

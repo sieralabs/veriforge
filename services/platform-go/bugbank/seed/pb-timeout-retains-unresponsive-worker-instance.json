@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-retains-unresponsive-worker-instance",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timeout-retains-unresponsive-worker-instance",
+  "category": "resource-lifecycle",
+  "trigger": "Worker call times out without terminating or clearing worker reference",
+  "guard_missing": "Dispose and null out worker instance on timeout error",
+  "root_cause": "Catching a worker timeout leaves this.worker non-null, so subsequent calls reuse the hung worker.",
+  "example": "A plugin catches a worker timeout error but leaves this.worker non-null, reusing the hung worker.",
+  "fix_example": "Terminate and null out this.worker on timeout so the next call recreates it.",
+  "trap": "Worker is stateless and guaranteed to recover from the timed-out task.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "katspaugh/wavesurfer.js",
+    "pr_number": 4331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/katspaugh/wavesurfer.js/pull/4331#discussion_r3535143960 at src/plugins/spectrogram-windowed.ts:897. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/katspaugh/wavesurfer.js/pull/4331#discussion_r3535143933 at src/plugins/spectrogram.ts:1062.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

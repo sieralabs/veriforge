@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-escape-after-alternation-join",
+  "bank": "production",
+  "language": "Python",
+  "class": "regex-escape-after-alternation-join",
+  "category": "api-contract",
+  "trigger": "Calling re.escape on a regex string after joining terms with '|' alternation.",
+  "guard_missing": "Escape each literal term individually before joining them with '|'.",
+  "root_cause": "Calling re.escape after joining terms with | escapes the alternation operator into literal \\|, breaking multi-word matching.",
+  "example": "Joining search words with '|' and then calling re.escape turns alternations into literal '\\|'.",
+  "fix_example": "Escape each search term individually with re.escape(word) before joining them with '|'.",
+  "trap": "When the entire string is meant to be matched literally without regex alternation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gunthercox/ChatterBot",
+    "pr_number": 1745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gunthercox (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/gunthercox/ChatterBot/pull/1745#discussion_r294082725 at chatterbot/storage/mongodb.py:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

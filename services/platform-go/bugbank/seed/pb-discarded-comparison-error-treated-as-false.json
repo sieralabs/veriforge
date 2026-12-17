@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-comparison-error-treated-as-false",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-comparison-error-treated-as-false",
+  "category": "error-handling",
+  "trigger": "Fallible equality comparison returns an error during conditional jump evaluation",
+  "guard_missing": "Check and propagate error from comparison before branching on boolean result",
+  "root_cause": "Conditional jump discards the error from fallible equality comparison, treating errors as false and misdirecting control flow.",
+  "example": "matches, _ := eq(ctx, a, b); if matches { ... } silently treats errors as false",
+  "fix_example": "matches, err := eq(ctx, a, b); if err != nil { return err }; if matches { ... }",
+  "trap": "Comparison function never returns a non-nil error in any reachable state",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MontFerret/ferret",
+    "pr_number": 977,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MontFerret/ferret/pull/977#discussion_r3700042270 at pkg/vm/vm.go:272. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MontFerret/ferret/pull/977#discussion_r3699983959 at pkg/vm/vm.go:266.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

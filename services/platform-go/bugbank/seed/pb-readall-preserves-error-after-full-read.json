@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readall-preserves-error-after-full-read",
+  "bank": "production",
+  "language": "Go",
+  "class": "readall-preserves-error-after-full-read",
+  "category": "error-handling",
+  "trigger": "Replacing io.ReadFull with io.ReadAll or ReadFrom on a LimitReader",
+  "guard_missing": "Clear err when n == expectedLength before checking for read errors",
+  "root_cause": "io.ReadAll and ReadFrom preserve non-EOF errors even after reading all requested bytes, unlike io.ReadFull.",
+  "example": "b, err := io.ReadAll(io.LimitReader(r, int64(n))); if err != nil { return err }",
+  "fix_example": "b, err := io.ReadAll(lr); if len(b) == length { err = nil }",
+  "trap": "Not a bug if any reader error alongside full bytes should fail",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anacrolix/torrent",
+    "pr_number": 1188,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/anacrolix/torrent/pull/1188#discussion_r4506055251 at bencode/decode.go:265.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

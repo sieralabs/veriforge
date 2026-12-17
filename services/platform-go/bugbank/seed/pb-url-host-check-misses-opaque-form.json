@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-host-check-misses-opaque-form",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-host-check-misses-opaque-form",
+  "category": "api-contract",
+  "trigger": "Checking only URL.Host misses opaque-form URLs where url.Parse populates Opaque instead",
+  "guard_missing": "Check both parsedURL.Host and parsedURL.Opaque for the special target",
+  "root_cause": "Checking only URL.Host misses opaque-form URLs where url.Parse populates URL.Opaque instead.",
+  "example": "url.Parse(\"sqlite::memory:\") sets Opaque=\":memory:\" and Host=\"\", skipping in-memory DB setup.",
+  "fix_example": "if parsedURL.Host == \":memory:\" || parsedURL.Opaque == \":memory:\"",
+  "trap": "When only authority-form URLs with // are accepted by the parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "riverqueue/river",
+    "pr_number": 1588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bgentry (MPL-2.0); verbatim comment not stored. Source: https://github.com/riverqueue/river/pull/1588#discussion_r4513809001 at cmd/river/rivercli/command.go:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

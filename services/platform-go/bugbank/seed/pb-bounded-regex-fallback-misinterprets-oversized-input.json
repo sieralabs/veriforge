@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounded-regex-fallback-misinterprets-oversized-input",
+  "bank": "production",
+  "language": "Python",
+  "class": "bounded-regex-fallback-misinterprets-oversized-input",
+  "category": "api-contract",
+  "trigger": "Structured input exceeds a bounded regex quantifier like {1,1024} and fails to",
+  "guard_missing": "Explicit length or delimiter check that rejects oversized structured input instead of falling",
+  "root_cause": "Bounded regex fails to match oversized tuple, causing fallback branch to misinterpret it",
+  "example": "Tuple regex (\\([^)]{1,1024}\\)) misses 2000-char tuple, falling through to comma-split scalar parser",
+  "fix_example": "if is_oversized_tuple(line) { raise ValueError(\"tuple too long\") } before scalar fallback.",
+  "trap": "Fallback is unreachable because oversized inputs are rejected before regex matching",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nltk/nltk",
+    "pr_number": 3895,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/nltk/nltk/pull/3895#discussion_r4164898970 at nltk/sem/evaluate.py:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

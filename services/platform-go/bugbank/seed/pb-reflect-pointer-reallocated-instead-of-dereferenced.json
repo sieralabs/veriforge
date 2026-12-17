@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-pointer-reallocated-instead-of-dereferenced",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-pointer-reallocated-instead-of-dereferenced",
+  "category": "data-integrity",
+  "trigger": "A reflection setter allocates a new pointer and overwrites a non-nil pointer field.",
+  "guard_missing": "Check if the pointer field is non-nil and assign through field.Elem().Set instead of allocating.",
+  "root_cause": "Reflection setter allocates a new pointer for non-nil pointer fields instead of assigning through Elem()",
+  "example": "A Go config decoder allocates a new *int for an already-initialized pointer field, leaving the",
+  "fix_example": "if field.IsNil() { field.Set(reflect.New(elemType)) }; field.Elem().Set(val)",
+  "trap": "Not a bug when replacing the pointer identity is intended or the field is nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caarlos0/env",
+    "pr_number": 401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/401#discussion_r4488730706 at env.go:725. Merged near-duplicate pattern: Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/401#discussion_r4476580347 at env.go:725.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-property-override-breaks-other-consumer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-property-override-breaks-other-consumer",
+  "category": "ui-state",
+  "trigger": "Shared global/static property is monkey-patched for one consumer",
+  "guard_missing": "No instance-level wrapping or scoping to target consumer",
+  "root_cause": "Monkey-patching a global DPR property breaks other consumers like matchMedia resolution queries, preventing viewer refresh.",
+  "example": "Overriding OutputScale.pixelRatio for canvas sizing breaks matchMedia DPR-change detection.",
+  "fix_example": "Keep the global property intact and wrap or adjust only the per-instance scaling.",
+  "trap": "No other consumer relies on the unpatched global property.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "James-Yu/LaTeX-Workshop",
+    "pr_number": 4878,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/James-Yu/LaTeX-Workshop/pull/4878#discussion_r3173585982 at viewer/latexworkshop.ts:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

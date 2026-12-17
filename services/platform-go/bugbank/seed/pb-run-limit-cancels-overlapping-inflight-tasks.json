@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-run-limit-cancels-overlapping-inflight-tasks",
+  "bank": "production",
+  "language": "Go",
+  "class": "run-limit-cancels-overlapping-inflight-tasks",
+  "category": "concurrency",
+  "trigger": "Overlapping limited-run job reaches runCount limit before all admitted runs finish",
+  "guard_missing": "Track in-flight admitted runs and remove job only after all complete",
+  "root_cause": "With overlapping limited runs, reaching runCount lets the first completion remove the job and cancel in-flight siblings.",
+  "example": "With overlapping limited runs, the first completion removes the job and cancels the second.",
+  "fix_example": "Track in-flight admitted runs and remove the job only after all admitted tasks complete.",
+  "trap": "Overlapping runs are disallowed or job waits for all in-flight runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-co-op/gocron",
+    "pr_number": 984,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-co-op/gocron/pull/984#discussion_r4671089475 at scheduler.go:725.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

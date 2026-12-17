@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-await-guard-omits-active-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "post-await-guard-omits-active-check",
+  "category": "concurrency",
+  "trigger": "Async handler completes after tool deactivation and mutates inactive tool state",
+  "guard_missing": "Check that the tool or component is still active after await",
+  "root_cause": "Async handler resumes after tool deactivation and mutates state because post-await guard omits active check.",
+  "example": "const hit = await pick(); if (hit && target === current) { apply(hit); }",
+  "fix_example": "if (result && this.active && target === current) { apply(result); }",
+  "trap": "The async operation is cancelled or harmless when inactive",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/supersplat",
+    "pr_number": 1027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/supersplat/pull/1027#discussion_r3927108688 at src/tools/measure-tool.ts:343.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

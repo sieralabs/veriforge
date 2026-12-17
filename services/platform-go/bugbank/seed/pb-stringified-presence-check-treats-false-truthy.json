@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stringified-presence-check-treats-false-truthy",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stringified-presence-check-treats-false-truthy",
+  "category": "api-contract",
+  "trigger": "A boolean false value is passed to a presence check using String(val).trim().length",
+  "guard_missing": "Explicitly handle boolean values before stringifying for non-empty length checks",
+  "root_cause": "Checking presence via `String(val).trim().length` converts boolean `false` to `'false'`, treating it as truthy/present.",
+  "example": "!!String(target).trim().length evaluates to true when target is boolean false ('false').",
+  "fix_example": "Handle `typeof target === 'boolean'` explicitly before stringifying for non-empty length checks.",
+  "trap": "Boolean `false` is intentionally considered a present, non-empty value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "logaretm/vee-validate",
+    "pr_number": 5138,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/logaretm/vee-validate/pull/5138#discussion_r2882130320 at packages/rules/src/required_if.ts:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

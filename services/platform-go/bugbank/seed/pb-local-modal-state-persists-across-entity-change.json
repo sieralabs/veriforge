@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-modal-state-persists-across-entity-change",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "local-modal-state-persists-across-entity-change",
+  "category": "ui-state",
+  "trigger": "Local modal or confirmation state in a detail component is not reset when target prop changes",
+  "guard_missing": "Reset local modal state when the target entity ID changes or becomes null",
+  "root_cause": "Local modal state is not reset when the selected entity prop changes without unmounting, targeting the wrong item.",
+  "example": "Switching selected student while drawer stays open leaves expel modal open for the new student",
+  "fix_example": "useEffect(() => { setModalOpen(false); }, [entity?.id]) to reset modal state on entity change.",
+  "trap": "When the component is keyed by entity ID so React remounts it on change",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rolling-scopes/rsschool-app",
+    "pr_number": 3007,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/rolling-scopes/rsschool-app/pull/3007#discussion_r3402494770 at client/src/components/Student/DashboardDetails.tsx:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

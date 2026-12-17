@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-submodule-import-assumes-init-reexport",
+  "bank": "production",
+  "language": "Python",
+  "class": "submodule-import-assumes-init-reexport",
+  "category": "api-contract",
+  "trigger": "Code imports a submodule via from-package-import instead of full module path",
+  "guard_missing": "No fallback or full-path import when __init__ omits re-export",
+  "root_cause": "from pkg import submod fails with ImportError on versions where pkg/__init__.py does not re-export submod.",
+  "example": "from pkg.sub import mod fails with ImportError on versions not re-exporting mod.",
+  "fix_example": "import pkg.submod as submod using the full module path.",
+  "trap": "Package __init__ is guaranteed to re-export the submodule.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EleutherAI/lm-evaluation-harness",
+    "pr_number": 3856,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/EleutherAI/lm-evaluation-harness/pull/3856#discussion_r3423055809 at lm_eval/tasks/coqa/utils.py:4.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

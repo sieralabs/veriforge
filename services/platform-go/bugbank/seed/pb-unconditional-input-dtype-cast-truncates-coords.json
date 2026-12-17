@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-input-dtype-cast-truncates-coords",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-input-dtype-cast-truncates-coords",
+  "category": "data-integrity",
+  "trigger": "Geometric transform outputs are cast back to an integer input tensor's dtype",
+  "guard_missing": "Check that input dtype is floating-point before casting transformed coordinates back",
+  "root_cause": "Unconditionally casting transformed coordinates back to the input tensor's dtype truncates fractional coordinates for",
+  "example": "Resizing an image maps integer coordinates (1, 1) to (1.5, 1.5), then .to(input.dtype) truncates",
+  "fix_example": "Restore the original dtype only when the input tensor has a floating-point dtype.",
+  "trap": "Transform is strictly integer-preserving or only accepts floating-point tensors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kornia/kornia",
+    "pr_number": 6932,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kornia/kornia/pull/6932#discussion_r4947914190 at kornia/augmentation/container/augment.py:1381.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

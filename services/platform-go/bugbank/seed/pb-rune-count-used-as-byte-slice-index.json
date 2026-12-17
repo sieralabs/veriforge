@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rune-count-used-as-byte-slice-index",
+  "bank": "production",
+  "language": "Go",
+  "class": "rune-count-used-as-byte-slice-index",
+  "category": "api-contract",
+  "trigger": "Incrementing a rune counter while ranging over a UTF-8 string, then slicing by that count",
+  "guard_missing": "Using the byte index from range or utf8.RuneLen instead of a rune counter",
+  "root_cause": "Incrementing a rune counter while ranging over UTF-8 string then slicing s[:i] truncates multibyte digits.",
+  "example": "Counting runes with i++ in for _, r := range s and slicing s[:i] truncates multibyte characters.",
+  "fix_example": "Use byte index from range or break when r >= utf8.RuneSelf (check '0' <= r && r <= '9').",
+  "trap": "The loop only accepts single-byte ASCII characters before incrementing the counter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "perkeep/perkeep",
+    "pr_number": 1695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bradfitz (Apache-2.0); verbatim comment not stored. Source: https://github.com/perkeep/perkeep/pull/1695#discussion_r2649970579 at internal/images/images.go:406.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

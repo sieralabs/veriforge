@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-internal-attr-pollutes-dict-roundtrip",
+  "bank": "production",
+  "language": "Python",
+  "class": "internal-attr-pollutes-dict-roundtrip",
+  "category": "api-contract",
+  "trigger": "Internal attribute added to __dict__ on class exposing __dict__ as mapping",
+  "guard_missing": "Exclude internal attributes from mapping keys or use slots",
+  "root_cause": "Adding self._owner to __dict__ on a DictDot-backed class breaks cls(**dict(obj)) with unexpected keyword argument TypeError.",
+  "example": "Adding self._owner to a DictDot-backed class causes cls(**dict(obj)) to raise TypeError on unexpected _owner.",
+  "fix_example": "Exclude internal _owner from mapping methods (keys(), to_raw_dict()) or store it outside __dict__.",
+  "trap": "Not a bug if the class does not expose __dict__ keys as constructor kwargs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fivetran/great_expectations",
+    "pr_number": 12297,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshua-stauffer (Apache-2.0); verbatim comment not stored. Source: https://github.com/fivetran/great_expectations/pull/12297#discussion_r4204643144 at great_expectations/core/expectation_suite.py:121.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ref-callback-measures-before-layout-sync",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ref-callback-measures-before-layout-sync",
+  "category": "ui-state",
+  "trigger": "Ref callback measures element bounds on mount before scheduled layout sync updates parent geometry",
+  "guard_missing": "Re-run bounds measurement after asynchronous geometry or overlay position updates commit",
+  "root_cause": "Ref callback measures bounds on mount before scheduled layout sync commits overlay geometry, leaving stale",
+  "example": "Action bar ref callback keyed only on zoom measures stale coordinates before overlay sync",
+  "fix_example": "Recalculate bounds after overlay geometry commits, clearing stale edge adjustments before measuring.",
+  "trap": "When parent geometry is already final at ref attachment time",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "puckeditor/puck",
+    "pr_number": 1936,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/puckeditor/puck/pull/1936#discussion_r4735734093 at packages/core/components/DraggableComponent/index.tsx:831.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

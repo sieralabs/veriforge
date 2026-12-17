@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sigkill-timeout-aborts-graceful-sigint-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sigkill-timeout-aborts-graceful-sigint-handler",
+  "category": "resource-lifecycle",
+  "trigger": "Child process handles SIGINT with slow cleanup or ignores it",
+  "guard_missing": "Wait for child exit or use configurable grace period before SIGKILL",
+  "root_cause": "Hardcoded 10ms SIGKILL timeout kills child processes running slow or custom SIGINT cleanup handlers.",
+  "example": "After sending SIGINT, a 10ms timer sends SIGKILL, terminating cleanup handlers",
+  "fix_example": "Wait for child exit or use a configurable grace period before sending SIGKILL.",
+  "trap": "When immediate hard termination of unresponsive children is explicitly required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "privatenumber/tsx",
+    "pr_number": 395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by privatenumber (MIT); verbatim comment not stored. Source: https://github.com/privatenumber/tsx/pull/395#discussion_r1402639492 at src/cli.ts:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rounding-max-timestamp-overflows-range",
+  "bank": "production",
+  "language": "Rust",
+  "class": "rounding-max-timestamp-overflows-range",
+  "category": "error-handling",
+  "trigger": "Rounding Timestamp::MAX with HalfCeil moves .999999999 past the valid timestamp range",
+  "guard_missing": "No saturation or floor rounding fallback when rounding maximum timestamp values",
+  "root_cause": "Rounding Timestamp::MAX with HalfCeil overflows valid timestamp range and panics on unwrap.",
+  "example": "Calling timestamp.round(HalfCeil) on Timestamp::MAX and unwrapping panics with out-of-range error.",
+  "fix_example": "Fall back to Floor rounding or saturate at max timestamp instead of panicking.",
+  "trap": "Not a bug when the input timestamp is guaranteed bounded below max.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "riverqueue/river",
+    "pr_number": 1567,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bgentry (MPL-2.0); verbatim comment not stored. Source: https://github.com/riverqueue/river/pull/1567#discussion_r4437794210 at rust/riverqueue/src/database/sqlite.rs:566.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

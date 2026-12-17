@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-best-effort-retry-exhausts-caller-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "best-effort-retry-exhausts-caller-context",
+  "category": "error-handling",
+  "trigger": "A post-commit best-effort read retries on the caller context until deadline.",
+  "guard_missing": "Bound best-effort post-operation reads with a short sub-context or few retries.",
+  "root_cause": "A post-commit best-effort read retries on the caller context until deadline, failing the already-committed operation",
+  "example": "Retrying an optional balance check 1024 times on caller ctx fails the operation after send.",
+  "fix_example": "Bound best-effort post-operation reads with a short sub-context or few retries and log failures without",
+  "trap": "When the read is required for correctness and must abort the operation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethereum-optimism/optimism",
+    "pr_number": 24618,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by karlfloersch (MIT); verbatim comment not stored. Source: https://github.com/ethereum-optimism/optimism/pull/24618#discussion_r4878473083 at op-chain-ops/interopbridge/bridge.go:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

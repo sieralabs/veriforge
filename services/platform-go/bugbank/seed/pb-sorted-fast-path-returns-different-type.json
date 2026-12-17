@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sorted-fast-path-returns-different-type",
+  "bank": "production",
+  "language": "Python",
+  "class": "sorted-fast-path-returns-different-type",
+  "category": "api-contract",
+  "trigger": "Order-insensitive normalization returns sorted range as-is but converts unsorted range to list",
+  "guard_missing": "Return a consistent sequence type across both sorted and unsorted normalization paths",
+  "root_cause": "Sorted fast-path returns range unchanged while unsorted path converts to list, breaking type-sensitive equality checks.",
+  "example": "Comparing range(2) and range(1, -1, -1) fails because one stays range and one becomes list",
+  "fix_example": "Return a consistent sequence type across both sorted and unsorted normalization paths.",
+  "trap": "When downstream equality ignores container types between range and list",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "robotframework/robotframework",
+    "pr_number": 5862,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/robotframework/robotframework/pull/5862#discussion_r4619821285 at src/robot/libraries/normalizer.py:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dependency-lookup-uses-pruned-exposed-list",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dependency-lookup-uses-pruned-exposed-list",
+  "category": "api-contract",
+  "trigger": "Dependency resolution searches a pruned exposed array instead of the full augmented lookup map.",
+  "guard_missing": "Use the full/augmented lookup map for dependency resolution while keeping enumeration filtered.",
+  "root_cause": "Dependency resolution searches only the pruned exposed list instead of the full augmented lookup",
+  "example": "Exposed function uses extension-owned type; codec lookup searches exposed list and omits it.",
+  "fix_example": "Query the full augmented lookup map for dependency resolution while keeping public resource enumeration filtered.",
+  "trap": "Pruned items are never referenced by any exposed item.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graphile/crystal",
+    "pr_number": 3251,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/graphile/crystal/pull/3251#discussion_r4493864823 at graphile-build/graphile-build-pg/src/plugins/PgIntrospectionPlugin.ts:655.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

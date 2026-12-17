@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-specific-error-check-ignores-other-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "specific-error-check-ignores-other-errors",
+  "category": "error-handling",
+  "trigger": "Fallback lookup returns a non-not-found error (network, permission, timeout) instead of not-found",
+  "guard_missing": "Return any non-nil error rather than checking only a specific error predicate",
+  "root_cause": "Checking only IsNotFound(err) on fallback inspect silently drops network, permission, or cancellation errors and",
+  "example": "Inspecting a resource on 404 and returning only if IsNotFound(err) silently drops network errors",
+  "fix_example": "if _, err := client.Inspect(ctx, id); err != nil { return err }",
+  "trap": "Other errors are intentionally ignored because the fallback operation is optional or best-effort",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/cli",
+    "pr_number": 7453,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/cli/pull/7453#discussion_r4445368975 at cli/command/container/cp.go:407.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

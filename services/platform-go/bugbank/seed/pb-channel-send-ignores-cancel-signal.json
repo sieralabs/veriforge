@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-channel-send-ignores-cancel-signal",
+  "bank": "production",
+  "language": "Go",
+  "class": "channel-send-ignores-cancel-signal",
+  "category": "concurrency",
+  "trigger": "Cancellable goroutine sends on an unbuffered or full channel without selecting on cancel",
+  "guard_missing": "select statement with a case for the cancel channel",
+  "root_cause": "Sending on a channel without selecting on cancel blocks the goroutine forever if the receiver exits.",
+  "example": "In a traversal function taking a cancel channel, `ch <- item` blocks forever if the receiver exits.",
+  "fix_example": "select { case ch <- entry: case <-cancel: return errCanceled }",
+  "trap": "Channel is guaranteed buffered enough for all sends or receiver never exits early",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Workiva/go-datastructures",
+    "pr_number": 172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by trevorgray (Apache-2.0); verbatim comment not stored. Source: https://github.com/Workiva/go-datastructures/pull/172#discussion_r128337555 at trie/ctrie/ctrie.go:409.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

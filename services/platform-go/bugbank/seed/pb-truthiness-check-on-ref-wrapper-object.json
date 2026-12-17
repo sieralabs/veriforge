@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthiness-check-on-ref-wrapper-object",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truthiness-check-on-ref-wrapper-object",
+  "category": "ui-state",
+  "trigger": "A reactive Ref or wrapper object holding undefined/false is tested for truthiness directly",
+  "guard_missing": "Unwrap the ref/wrapper value (e.g. unref(schema)) before checking truthiness",
+  "root_cause": "Testing a reactive `Ref` object directly for truthiness always evaluates true even when its unwrapped value is undefined.",
+  "example": "Checking !schema on a Ref<undefined> evaluates to false because the Ref object itself is truthy.",
+  "fix_example": "Unwrap the ref with `unref(val)` before checking truthiness.",
+  "trap": "Parameter is guaranteed to be a plain value and never a `Ref` wrapper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "logaretm/vee-validate",
+    "pr_number": 5127,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/logaretm/vee-validate/pull/5127#discussion_r2881996515 at packages/vee-validate/src/useForm.ts:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

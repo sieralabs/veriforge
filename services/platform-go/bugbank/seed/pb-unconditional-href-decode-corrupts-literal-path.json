@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-href-decode-corrupts-literal-path",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-href-decode-corrupts-literal-path",
+  "category": "api-contract",
+  "trigger": "Passing both URL hrefs and literal file path text through the same URL-decoding resolver",
+  "guard_missing": "Distinguishing href inputs from literal path inputs before percent-decoding",
+  "root_cause": "Passing literal inline-code paths through href percent-decoding corrupts filenames containing %25 into %.",
+  "example": "Decoding all inputs in resolveMarkdownFile turns literal inline code docs/50%25off.md into docs/50%off.md.",
+  "fix_example": "Decode only when input is an href, leaving literal inline-code paths undecoded.",
+  "trap": "The resolver is only ever called with URL-encoded hrefs, never literal filesystem paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openchamber/openchamber",
+    "pr_number": 5713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thaoran (MIT); verbatim comment not stored. Source: https://github.com/openchamber/openchamber/pull/5713#discussion_r4387964199 at packages/ui/src/components/chat/markdown/markdownFileReferences.ts:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-profiler-result-crosses-mode-boundary",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-profiler-result-crosses-mode-boundary",
+  "category": "concurrency",
+  "trigger": "An asynchronous timing report from a suppressed mode arrives after returning to normal",
+  "guard_missing": "Disable profiling during suppressed mode and flush pending results before resuming",
+  "root_cause": "Asynchronous profiler timing from a suppressed mode arrives after returning to normal mode",
+  "example": "High-res offline render timing arrives on the first normal frame and triggers auto-quality downgrade",
+  "fix_example": "Disable profiling during suppressed mode and flush pending results before resuming normal sampling.",
+  "trap": "Timing measurements are synchronous per-frame or tagged with the mode that initiated them",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/supersplat",
+    "pr_number": 1014,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/supersplat/pull/1014#discussion_r3862922099 at src/scene.ts:573.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

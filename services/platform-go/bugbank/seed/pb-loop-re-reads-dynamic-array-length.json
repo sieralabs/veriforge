@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-re-reads-dynamic-array-length",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "loop-re-reads-dynamic-array-length",
+  "category": "data-integrity",
+  "trigger": "Loop iterates over ArrayLike whose length getter mutates during element access",
+  "guard_missing": "Snapshot array.length into a local variable before starting the loop",
+  "root_cause": "Loop re-reads array.length each iteration, causing skipped elements or infinite loops on dynamic ArrayLike objects.",
+  "example": "for (let i = 0; i < array.length; i++) on dynamic ArrayLike",
+  "fix_example": "const length = array.length; for (let i = 0; i < length; i++)",
+  "trap": "Input is guaranteed to be a plain Array with fixed length",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "toss/es-toolkit",
+    "pr_number": 2049,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/es-toolkit/pull/2049#discussion_r3838789822 at src/compat/array/without.ts:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

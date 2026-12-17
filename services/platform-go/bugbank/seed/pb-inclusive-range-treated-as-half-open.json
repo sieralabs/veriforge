@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inclusive-range-treated-as-half-open",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inclusive-range-treated-as-half-open",
+  "category": "api-contract",
+  "trigger": "Computing overlap between inclusive line ranges using half-open interval comparison and subtraction",
+  "guard_missing": "Inclusive end-bound comparison (start > end) and +1 length adjustment",
+  "root_cause": "Overlap math uses half-open comparison and subtraction on inclusive [start, end] ranges, dropping 1-line overlaps",
+  "example": "Using overlapStart >= overlapEnd and overlapEnd - overlapStart on inclusive [startLine, endLine] ranges drops 1-line overlaps.",
+  "fix_example": "if (overlapStart > overlapEnd) return false; size = end - start + 1;",
+  "trap": "Range endpoints are genuinely half-open [start, end) where end is exclusive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zilliztech/claude-context",
+    "pr_number": 333,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zilliztech/claude-context/pull/333#discussion_r3141751053 at packages/core/src/context.ts:588.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
