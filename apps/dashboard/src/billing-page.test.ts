@@ -7,7 +7,9 @@ import {
 } from './auth-client'
 import {
   BillingApiError,
+  buildApiKeyCurlCommand,
   computeUsagePercent,
+  formatLastUsedLabel,
   formatMaskedKeyPrefix,
   mountBillingPage,
   parseApiKeysListResponse,
@@ -53,6 +55,7 @@ class StubEl {
   disabled = false
   checked = false
   noValidate = false
+  open = false
   tabIndex = 0
   style: Record<string, string> = {}
   dataset: Record<string, string> = {}
@@ -308,6 +311,25 @@ describe('billing-page pure helpers and runtime parsers', () => {
     expect(Array.from(truncated)).toHaveLength(240)
     expect(truncated).toBe('🔥'.repeat(240))
     expect(truncateCodePoints('hello', 0)).toBe('')
+  })
+
+  it('builds shell-safe API key cURL commands and formats last_used_at labels cleanly', () => {
+    const cmd = buildApiKeyCurlCommand('vf_live_abc123XYZ')
+    expect(cmd).toContain('POST https://veriforge.sieralabs.com/v1/open/reviews')
+    expect(cmd).toContain('-H "Authorization: Bearer vf_live_abc123XYZ"')
+    expect(cmd).toContain('-H "Content-Type: application/json"')
+
+    // Neutralizes shell metacharacters and strips newlines/control chars
+    const escaped = buildApiKeyCurlCommand('vf_live_"$(id)`\\!evil\nrm -rf /')
+    expect(escaped).not.toContain('\nrm -rf /')
+    expect(escaped).toContain('\\"\\$(id)\\`\\\\"\'!\'"evilrm -rf /')
+
+    expect(formatLastUsedLabel(undefined)).toBe('Never used')
+    expect(formatLastUsedLabel('')).toBe('Never used')
+    expect(formatLastUsedLabel('not-a-date')).toBe('Last used Unknown')
+    const formatted = formatLastUsedLabel('2026-12-17T10:30:00Z')
+    expect(formatted).toContain('Last used ')
+    expect(formatted).toContain('2026')
   })
 
   it('validates BillingPayload strictly and rejects malformed server payloads', () => {
@@ -1029,6 +1051,124 @@ describe('mountBillingPage interactive flows', () => {
     )
     await flushMicrotasks()
     expect(findFirst(dom.container, (el) => el.dataset.planSwitch === 'team')?.disabled).toBe(false)
+  })
+  it('supports Copy cURL Command in one-time secret banner, collapsible Quick CLI/API Usage snippet, and Never used / last_used_at rendering', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const copiedTexts: string[] = []
+    const prevNavigator = (globalThis as Record<string, unknown>).navigator
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        clipboard: {
+          writeText: async (text: string) => {
+            copiedTexts.push(text)
+          },
+        },
+      },
+    })
+    cleanups.push(() => {
+      if (prevNavigator === undefined) {
+        delete (globalThis as Record<string, unknown>).navigator
+      } else {
+        Object.defineProperty(globalThis, 'navigator', {
+          configurable: true,
+          value: prevNavigator,
+        })
+      }
+    })
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') {
+        return jsonResponse(makeBillingPayload())
+      }
+      if (url === '/v1/me/api-keys' && method === 'GET') {
+        return jsonResponse({
+          keys: [
+            makeApiKey({
+              id: 'key-used',
+              name: 'CI Runner',
+              prefix: 'vf_live_used12',
+              last_used_at: '2026-12-17T10:15:00Z',
+            }),
+            makeApiKey({
+              id: 'key-unused',
+              name: 'Fresh Local Key',
+              prefix: 'vf_live_new999',
+            }),
+          ],
+        })
+      }
+      if (url === '/v1/me/api-keys' && method === 'POST') {
+        return jsonResponse(
+          {
+            key: makeApiKey({
+              id: 'key-created',
+              name: 'Release Script',
+              prefix: 'vf_live_rel123',
+            }),
+            secret: 'vf_live_rel123_supersecret',
+          },
+          201,
+        )
+      }
+      return jsonResponse({ error: 'Not found' }, 404)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    // 1. Both used and unused API keys display clear last_used_at status
+    const usedRow = findFirst(dom.container, (el) => el.dataset.apiKeyRow === 'key-used')!
+    const unusedRow = findFirst(dom.container, (el) => el.dataset.apiKeyRow === 'key-unused')!
+    const usedStatus = findFirst(usedRow, (el) => el.dataset.apiKeyLastUsed === 'used')
+    const unusedStatus = findFirst(unusedRow, (el) => el.dataset.apiKeyLastUsed === 'never')
+    expect(usedStatus?.textContent).toContain('Last used ')
+    expect(usedStatus?.textContent).toContain('2026')
+    expect(unusedStatus?.textContent).toBe('Never used')
+
+    // 2. Quick CLI / API Usage collapsible <details> renders masked Bearer header & auto-update note
+    const usageDetails = findFirst(dom.container, (el) => el.dataset.apiUsageDetails === 'true')!
+    expect(usageDetails.tagName).toBe('DETAILS')
+    expect(usageDetails.textContent).toContain('Quick CLI / API Usage')
+    expect(usageDetails.textContent).toContain('vf_live_••••••••')
+    expect(usageDetails.textContent).toContain('last_used_at')
+    const snippetEl = findFirst(usageDetails, (el) => el.dataset.apiUsageSnippet === 'true')!
+    expect(snippetEl.textContent).toContain('https://veriforge.sieralabs.com/v1/open/reviews')
+    expect(snippetEl.textContent).toContain('-H "Authorization: Bearer vf_live_••••••••"')
+
+    // 3. Create API key -> secret banner shows Copy cURL Command alongside Copy Key
+    const nameInput = findFirst(dom.container, (el) => el.id === 'vf-billing-key-name')!
+    nameInput.value = 'Release Script'
+    nameInput.dispatch('input')
+    findFirst(dom.container, (el) => el.dataset.createKeyForm === 'true')!.dispatch('submit')
+    await flushMicrotasks()
+
+    const secretBanner = findFirst(dom.container, (el) => el.dataset.oneTimeSecretBanner === 'true')!
+    expect(secretBanner.hidden).toBe(false)
+    expect(secretBanner.textContent).toContain('Dashboard, Analytics, and Triage')
+
+    const copyCurlBtn = findFirst(secretBanner, (el) => el.dataset.copyCurl === 'true')!
+    expect(copyCurlBtn.textContent).toBe('Copy cURL Command')
+    copyCurlBtn.click()
+    await flushMicrotasks()
+
+    expect(copiedTexts).toHaveLength(1)
+    expect(copiedTexts[0]).toContain('POST https://veriforge.sieralabs.com/v1/open/reviews')
+    expect(copiedTexts[0]).toContain('-H "Authorization: Bearer vf_live_rel123_supersecret"')
+    expect(
+      findFirst(dom.container, (el) => el.dataset.copyCurl === 'true')?.textContent,
+    ).toBe('Copied cURL!')
+    // Static Quick CLI snippet never leaks the live secret
+    expect(
+      findFirst(dom.container, (el) => el.dataset.apiUsageSnippet === 'true')?.textContent,
+    ).not.toContain('vf_live_rel123_supersecret')
   })
 })
 

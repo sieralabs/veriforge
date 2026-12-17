@@ -2,11 +2,15 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetAuthClientState, type UserDashboardPayload } from './auth-client'
 import {
+  fetchGitHubRepos,
   formatReviewMode,
   isValidGitBranchName,
+  isValidGitHubOwner,
   isValidGitHubPrUrl,
   isValidRepoFullName,
   mountUserDashboardPage,
+  sanitizeGitHubAppInstallUrl,
+  truncatePickerDescription,
 } from './user-dashboard'
 
 type FakeEvent = {
@@ -37,6 +41,9 @@ class StubEl {
   htmlFor = ''
   src = ''
   alt = ''
+  href = ''
+  target = ''
+  rel = ''
   width = 0
   height = 0
   referrerPolicy = ''
@@ -894,5 +901,390 @@ describe('user-dashboard personal isolated tenant UI', () => {
       await flush()
       cleanup()
     })
+  })
+
+  it('validates GitHub owners, install URLs, and surrogate-safe descriptions for the repo picker', () => {
+    expect(isValidGitHubOwner('octocat')).toBe(true)
+    expect(isValidGitHubOwner('veriforge-ai')).toBe(true)
+    expect(isValidGitHubOwner('')).toBe(false)
+    expect(isValidGitHubOwner('-bad')).toBe(false)
+    expect(isValidGitHubOwner('bad-')).toBe(false)
+    expect(isValidGitHubOwner('bad--owner')).toBe(false)
+
+    expect(sanitizeGitHubAppInstallUrl('https://github.com/apps/veriforge')).toBe(
+      'https://github.com/apps/veriforge',
+    )
+    expect(sanitizeGitHubAppInstallUrl('http://github.com/apps/veriforge')).toBeUndefined()
+    expect(sanitizeGitHubAppInstallUrl('javascript:alert(1)')).toBeUndefined()
+    expect(sanitizeGitHubAppInstallUrl('https://evil.example/apps/veriforge')).toBeUndefined()
+    expect(sanitizeGitHubAppInstallUrl('https://user@github.com/apps/veriforge')).toBeUndefined()
+    expect(sanitizeGitHubAppInstallUrl('https://github.com:8443/apps/veriforge')).toBeUndefined()
+
+    const longEmoji = '🚀'.repeat(20)
+    const truncated = truncatePickerDescription(longEmoji, 10)
+    expect(Array.from(truncated)).toHaveLength(10)
+    expect(truncated.endsWith('…')).toBe(true)
+    expect(truncatePickerDescription('abcdef', 1)).toBe('…')
+    expect(truncatePickerDescription('abcdef', 0)).toBe('')
+    expect(truncatePickerDescription('line one\nline\ttwo')).toBe('line one line two')
+  })
+
+  const jsonResp = (body: unknown, status = 200): Response =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    })
+
+  it('fetchGitHubRepos sends same-origin GET, validates owner, surfaces HTTP errors, and respects AbortSignal', async () => {
+    const requestedUrls: string[] = []
+    const fetchMock: typeof fetch = async (input, init) => {
+      requestedUrls.push(String(input))
+      expect(init?.credentials).toBe('same-origin')
+      expect((init?.headers as Record<string, string>).Accept).toBe('application/json')
+      if (String(input).includes('owner=missing-org')) {
+        return jsonResp({ error: 'github user or organization not found' }, 404)
+      }
+      if (String(input).includes('owner=rate-limited')) {
+        return new Response('<html><body>429 Too Many Requests</body></html>', {
+          status: 429,
+          headers: { 'Content-Type': 'text/html' },
+        })
+      }
+      if (String(input).includes('owner=bad-gateway')) {
+        return jsonResp({ error: 'failed to fetch repositories from github' }, 502)
+      }
+      return jsonResp({
+        owner: 'octocat',
+        github_linked: true,
+        github_app_install_url: 'https://github.com/apps/veriforge',
+        repositories: [
+          {
+            full_name: 'octocat/hello-world',
+            description: 'Demo repo',
+            default_branch: 'main',
+            language: 'Go',
+            stargazers_count: 42,
+            private: false,
+            html_url: 'https://github.com/octocat/hello-world',
+            updated_at: '2026-12-17T10:00:00Z',
+            already_connected: false,
+          },
+        ],
+      })
+    }
+
+    const res = await fetchGitHubRepos({ fetchImpl: fetchMock })
+    expect(requestedUrls).toEqual(['/v1/me/github/repos'])
+    expect(res.owner).toBe('octocat')
+    expect(res.github_linked).toBe(true)
+    expect(res.github_app_install_url).toBe('https://github.com/apps/veriforge')
+    expect(res.repositories).toHaveLength(1)
+    expect(res.repositories[0]?.full_name).toBe('octocat/hello-world')
+
+    await expect(fetchGitHubRepos({ owner: 'bad--owner', fetchImpl: fetchMock })).rejects.toMatchObject({
+      status: 400,
+    })
+    expect(requestedUrls).toHaveLength(1)
+
+    await expect(fetchGitHubRepos({ owner: 'missing-org', fetchImpl: fetchMock })).rejects.toMatchObject({
+      status: 404,
+      message: 'github user or organization not found',
+    })
+    await expect(fetchGitHubRepos({ owner: 'rate-limited', fetchImpl: fetchMock })).rejects.toMatchObject({
+      status: 429,
+      message: 'GitHub rate limit exceeded. Please wait a moment and try again.',
+    })
+    await expect(fetchGitHubRepos({ owner: 'bad-gateway', fetchImpl: fetchMock })).rejects.toMatchObject({
+      status: 502,
+      message: 'failed to fetch repositories from github',
+    })
+
+    const ac = new AbortController()
+    ac.abort()
+    const abortFetch: typeof fetch = async (_input, init) => {
+      if (init?.signal?.aborted) {
+        const err = new Error('The operation was aborted.')
+        err.name = 'AbortError'
+        throw err
+      }
+      return jsonResp({ owner: '', github_linked: false, github_app_install_url: '', repositories: [] })
+    }
+    await expect(fetchGitHubRepos({ fetchImpl: abortFetch, signal: ac.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+  })
+
+  it('supports 1-Click GitHub Repo Picker: load, owner query, filter, per-row connect, error banner, and GitHub App link', async () => {
+    await withFakeDom(async ({ root }) => {
+      const trackedRepos = [
+        {
+          id: 'repo-existing',
+          full_name: 'octocat/already-tracked',
+          default_branch: 'main',
+          auto_review: true,
+          created_at: '2026-12-17T08:00:00Z',
+        },
+      ]
+      const pickerCalls: string[] = []
+      const addedBodies: Array<{ full_name: string; default_branch: string; auto_review: boolean }> = []
+      let resolveFirstConnect: (() => void) | null = null
+      let failSecondConnect = true
+
+      const fetchImpl: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/v1/me/dashboard' && method === 'GET') {
+          return jsonResp(
+            {
+              ...sampleDashboard(),
+              summary: {
+                total_reviews: 1,
+                completed_reviews: 1,
+                total_findings: 2,
+                high_critical_findings: 0,
+                repositories_count: trackedRepos.length,
+              },
+              repositories: [...trackedRepos],
+            },
+          )
+        }
+        if (url.startsWith('/v1/me/github/repos') && method === 'GET') {
+          pickerCalls.push(url)
+          if (url.includes('owner=other-org')) {
+            return jsonResp({
+              owner: 'other-org',
+              github_linked: true,
+              github_app_install_url: 'https://github.com/apps/veriforge',
+              repositories: [
+                {
+                  full_name: 'other-org/scanner',
+                  description: 'Static scanner',
+                  default_branch: 'develop',
+                  language: 'Rust',
+                  stargazers_count: 108,
+                  private: false,
+                  html_url: 'https://github.com/other-org/scanner',
+                  updated_at: '2026-12-17T10:00:00Z',
+                  already_connected: false,
+                },
+              ],
+            })
+          }
+          return jsonResp({
+            owner: 'octocat',
+            github_linked: true,
+            github_app_install_url: 'https://github.com/apps/veriforge',
+            repositories: [
+              {
+                full_name: 'octocat/hello-world',
+                description: 'Demo repository for verified reviews',
+                default_branch: 'main',
+                language: 'Go',
+                stargazers_count: 42,
+                private: false,
+                html_url: 'https://github.com/octocat/hello-world',
+                updated_at: '2026-12-17T10:00:00Z',
+                already_connected: false,
+              },
+              {
+                full_name: 'octocat/api-service',
+                description: 'Backend API service',
+                default_branch: 'trunk',
+                language: 'TypeScript',
+                stargazers_count: 15,
+                private: true,
+                html_url: 'https://github.com/octocat/api-service',
+                updated_at: '2026-12-17T09:00:00Z',
+                already_connected: false,
+              },
+              {
+                full_name: 'octocat/already-tracked',
+                description: 'Already tracked on dashboard',
+                default_branch: 'main',
+                language: 'Python',
+                stargazers_count: 7,
+                private: false,
+                html_url: 'https://github.com/octocat/already-tracked',
+                updated_at: '2026-12-16T09:00:00Z',
+                already_connected: true,
+              },
+            ],
+          })
+        }
+        if (url === '/v1/me/repositories' && method === 'POST') {
+          const body = JSON.parse(String(init?.body)) as {
+            full_name: string
+            default_branch: string
+            auto_review: boolean
+          }
+          addedBodies.push(body)
+          if (body.full_name === 'octocat/hello-world') {
+            return new Promise<Response>((resolve) => {
+              resolveFirstConnect = () => {
+                trackedRepos.push({
+                  id: 'repo-hello',
+                  full_name: body.full_name,
+                  default_branch: body.default_branch,
+                  auto_review: body.auto_review,
+                  created_at: '2026-12-17T11:00:00Z',
+                })
+                resolve(jsonResp({ repository: trackedRepos[trackedRepos.length - 1] }, 201))
+              }
+            })
+          }
+          if (body.full_name === 'octocat/api-service' && failSecondConnect) {
+            return jsonResp({ error: 'repository limit reached' }, 429)
+          }
+          return jsonResp({ repository: { id: 'repo-new', ...body } }, 201)
+        }
+        return jsonResp({ error: 'not found' }, 404)
+      }
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl })
+      await flush()
+
+      // Picker starts hidden until toggle button is clicked
+      expect(root.findAll((el) => el.dataset.githubPicker === 'true')[0]?.hidden).toBe(true)
+
+      const toggleBtn = root.findAll((el) => el.dataset.githubPickerToggle === 'true')[0]!
+      expect(toggleBtn.textContent).toBe('Import from GitHub')
+      toggleBtn.click()
+      await flush()
+
+      expect(pickerCalls).toEqual(['/v1/me/github/repos'])
+      expect(root.findAll((el) => el.dataset.githubPicker === 'true')[0]?.hidden).toBe(false)
+      expect(root.findAll((el) => el.dataset.githubPickerOwner === 'true')[0]?.value).toBe('octocat')
+
+      // Renders GitHub App install external link safely
+      const appLink = root.findAll((el) => el.dataset.githubAppLink === 'true')[0]
+      expect(appLink).toBeDefined()
+      expect(appLink?.textContent).toContain('Auto-review PRs with GitHub App')
+      expect(appLink?.getAttribute('href')).toBe('https://github.com/apps/veriforge')
+      expect(appLink?.getAttribute('target')).toBe('_blank')
+      expect(appLink?.getAttribute('rel')).toBe('noopener noreferrer')
+
+      // Renders metadata, Connected badge, and + Connect buttons
+      const pickerRegion = root.findAll((el) => el.dataset.githubPicker === 'true')[0]!
+      expect(pickerRegion.textContent).toContain('octocat/hello-world')
+      expect(pickerRegion.textContent).toContain('Go')
+      expect(pickerRegion.textContent).toContain('★ 42')
+      expect(pickerRegion.textContent).toContain('branch: main')
+      expect(root.findAll((el) => el.dataset.pickerConnected === 'octocat/already-tracked')).toHaveLength(1)
+
+      // Client-side filtering narrows list without extra network call
+      const filterInput = root.findAll((el) => el.dataset.githubPickerFilter === 'true')[0]!
+      filterInput.value = 'typescript'
+      filterInput.dispatch('input')
+      expect(root.findAll((el) => el.dataset.pickerRepo === 'octocat/api-service')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.pickerRepo === 'octocat/hello-world')).toHaveLength(0)
+      expect(pickerCalls).toHaveLength(1)
+
+      // Clear filter
+      filterInput.value = ''
+      filterInput.dispatch('input')
+      expect(root.findAll((el) => Boolean(el.dataset.pickerRepo))).toHaveLength(3)
+
+      // 1-click connect: per-row loading disables only the clicked row
+      const connectHelloBtn = root.findAll((el) => el.dataset.pickerConnect === 'octocat/hello-world')[0]!
+      connectHelloBtn.click()
+      const helloBtnWhileBusy = root.findAll((el) => el.dataset.pickerConnect === 'octocat/hello-world')[0]!
+      const apiBtnWhileBusy = root.findAll((el) => el.dataset.pickerConnect === 'octocat/api-service')[0]!
+      expect(helloBtnWhileBusy.disabled).toBe(true)
+      expect(helloBtnWhileBusy.textContent).toBe('Connecting…')
+      expect(apiBtnWhileBusy.disabled).toBe(false)
+
+      // Error on second repo renders picker error banner and re-enables button
+      apiBtnWhileBusy.click()
+      await flush()
+      expect(root.findAll((el) => el.dataset.githubPickerError === 'true')[0]?.textContent).toContain(
+        'repository limit reached',
+      )
+      expect(root.findAll((el) => el.dataset.pickerConnect === 'octocat/api-service')[0]?.disabled).toBe(false)
+
+      // Resolve first repo connect -> instant transition to Connected badge
+      ;(resolveFirstConnect as (() => void) | null)?.()
+      await flush()
+      expect(addedBodies[0]).toEqual({
+        full_name: 'octocat/hello-world',
+        default_branch: 'main',
+        auto_review: true,
+      })
+      expect(root.findAll((el) => el.dataset.pickerConnected === 'octocat/hello-world')).toHaveLength(1)
+
+      // Load another public GitHub org via owner form
+      const ownerInput = root.findAll((el) => el.dataset.githubPickerOwner === 'true')[0]!
+      ownerInput.value = 'other-org'
+      ownerInput.dispatch('input')
+      root.findAll((el) => el.dataset.githubPickerOwnerForm === 'true')[0]!.submit()
+      await flush()
+      expect(pickerCalls).toEqual(['/v1/me/github/repos', '/v1/me/github/repos?owner=other-org'])
+      expect(root.findAll((el) => el.dataset.pickerRepo === 'other-org/scanner')).toHaveLength(1)
+
+      cleanup()
+    })
+  })
+
+  it('aborts in-flight GitHub repo picker fetch on close and omits unsafe github_app_install_url', async () => {
+    await withFakeDom(async ({ root }) => {
+      const observedSignals: AbortSignal[] = []
+      let callCount = 0
+
+      const fetchImpl: typeof fetch = async (input, init) => {
+        const url = String(input)
+        if (url === '/v1/me/dashboard') {
+          return jsonResp(sampleDashboard())
+        }
+        if (url.startsWith('/v1/me/github/repos')) {
+          callCount += 1
+          if (init?.signal) observedSignals.push(init.signal)
+          if (callCount === 1) {
+            return new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => {
+                const err = new Error('Aborted')
+                err.name = 'AbortError'
+                reject(err)
+              })
+            })
+          }
+          return jsonResp({
+            owner: '',
+            github_linked: false,
+            github_app_install_url: 'javascript:alert(1)',
+            repositories: [],
+          })
+        }
+        return jsonResp({ error: 'not found' }, 404)
+      }
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl })
+      await flush()
+
+      // Open -> starts pending fetch, then immediately close -> aborts signal
+      root.findAll((el) => el.dataset.githubPickerToggle === 'true')[0]!.click()
+      expect(observedSignals).toHaveLength(1)
+      expect(observedSignals[0]?.aborted).toBe(false)
+
+      root.findAll((el) => el.dataset.githubPickerToggle === 'true')[0]!.click()
+      expect(observedSignals[0]?.aborted).toBe(true)
+
+      // Re-open -> resolves with email-only empty response & malicious install URL omitted
+      root.findAll((el) => el.dataset.githubPickerToggle === 'true')[0]!.click()
+      await flush()
+      expect(root.findAll((el) => el.dataset.githubAppLink === 'true')).toHaveLength(0)
+      expect(root.textContent).toContain('Enter a GitHub username or organization above')
+
+      cleanup()
+    })
+  })
+
+  it('enforces dark color-scheme, [hidden] display:none !important, AA placeholders, and :focus-visible in user-dashboard.css', () => {
+    const userDashCss = readFileSync(
+      new URL('./styles/user-dashboard.css', import.meta.url),
+      'utf-8',
+    )
+    expect(userDashCss).toContain('color-scheme: dark;')
+    expect(userDashCss).toMatch(/\.vf-ud-picker\[hidden\][\s\S]*?display:\s*none\s*!important/)
+    expect(userDashCss).toContain('#9ca3af')
+    expect(userDashCss).toContain(':focus-visible')
   })
 })
