@@ -294,25 +294,26 @@ export function mountUserDashboardPage(
     if (safeAvatarUrl) {
       const img = document.createElement('img')
       img.className = 'vf-avatar-img'
-      img.src = safeAvatarUrl
       img.alt = ''
       img.width = 32
       img.height = 32
       img.referrerPolicy = 'no-referrer'
-      img.loading = 'lazy'
       img.decoding = 'async'
       img.setAttribute('alt', '')
       img.setAttribute('width', '32')
       img.setAttribute('height', '32')
       img.setAttribute('referrerpolicy', 'no-referrer')
-      img.addEventListener(
-        'error',
-        () => {
-          avatar.textContent = initials
-        },
-        { once: true, signal: rSignal },
-      )
+      const fallbackToInitials = () => {
+        if (typeof img.remove === 'function') img.remove()
+        avatar.textContent = initials
+      }
+      img.addEventListener('error', fallbackToInitials, { once: true, signal: rSignal })
+      img.src = safeAvatarUrl
+      img.setAttribute('src', safeAvatarUrl)
       avatar.append(img)
+      if (img.complete === true && img.naturalWidth === 0) {
+        fallbackToInitials()
+      }
     } else {
       avatar.textContent = initials
     }

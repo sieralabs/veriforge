@@ -678,4 +678,23 @@ describe('user-dashboard personal isolated tenant UI', () => {
     expect(authCss).not.toMatch(/\.vf-avatar-img\[hidden\],\s*\.vf-ud-quickstart\s*\{/)
     expect(authCss).toMatch(/\.vf-ud-avatar\[hidden\],[\s\S]*?\.vf-ud-quickstart\[hidden\],[\s\S]*?display:\s*none\s*!important;/m)
   })
+
+  it('never renders empty <img src=""> elements when avatar_url is blank or missing', async () => {
+    await withFakeDom(async ({ root }) => {
+      const base = sampleDashboard()
+      const payload = { ...base, user: { ...base.user, display_name: 'Ada Lovelace', avatar_url: '' } }
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
+      await flush()
+
+      expect(root.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
+      const avatar = root.findAll((el) => el.className.includes('vf-ud-avatar'))[0]!
+      expect(avatar.textContent).toBe('AL')
+      cleanup()
+    })
+  })
 })

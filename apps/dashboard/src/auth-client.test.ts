@@ -12,6 +12,8 @@ import {
   fetchMyDashboard,
   getCachedAuthUser,
   isAuthBootstrapped,
+  isAuthHydrated,
+  isAuthLoading,
   loginAccount,
   logoutAccount,
   normalizePlan,
@@ -468,6 +470,23 @@ describe('GitHub OAuth helpers, provider discovery, and user parsing', () => {
       'alice-gh|',
       'alice-gh|https://avatars.githubusercontent.com/u/1?v=4',
     ])
+    unsub()
+  })
+
+  it('tracks hydration state via isAuthHydrated/isAuthLoading and notifies subscribers when unauthenticated bootstrap resolves', () => {
+    expect(isAuthHydrated()).toBe(false)
+    expect(isAuthLoading()).toBe(true)
+
+    const states: Array<{ hydrated: boolean; userId: string | null }> = []
+    const unsub = subscribeAuthState((u) => {
+      states.push({ hydrated: isAuthHydrated(), userId: u?.id ?? null })
+    })
+
+    setCachedAuthUser(null, true)
+    expect(isAuthHydrated()).toBe(true)
+    expect(isAuthLoading()).toBe(false)
+    expect(states).toEqual([{ hydrated: true, userId: null }])
+
     unsub()
   })
 })

@@ -1486,7 +1486,7 @@ export function mountWorkspacePage(
       el('p', 'Findings will appear here after you run a review or security checks.', 'workspace-empty-lead'),
       el(
         'p',
-        'Run review submits your code (wrapped as a new-file unified diff) or pasted diff to Veriforge and runs client-side security checks in parallel. Security checks runs deterministic runtime rules and OSV.dev manifest lookup directly from your browser without using review quota.',
+        'Run review submits your code (wrapped as a new-file unified diff) or pasted diff to Veriforge and runs client-side security checks in parallel. Security checks run deterministic runtime rules and OSV.dev manifest lookup directly from your browser without using review quota.',
         'muted',
       ),
     )

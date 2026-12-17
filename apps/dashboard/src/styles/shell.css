@@ -1,4 +1,4 @@
-/* Obsidian App Shell — CodeRabbit-Parity Sidebar + Collapse Rail + Sub-Tabs + Ctrl+K Palette */
+/* Obsidian App Shell — Veriforge Sidebar + Collapse Rail + Sub-Tabs + Ctrl+K Palette */
 
 .vf-app-shell {
   min-height: 100vh;
@@ -588,6 +588,36 @@
   color: #ecfdf5;
 }
 
+.vf-sidebar-auth-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-tertiary);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.vf-sidebar-auth-loading-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--text-tertiary);
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.vf-sidebar-auth-loading-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .vf-sidebar-footer-links {
   display: flex;
   align-items: center;
@@ -634,6 +664,7 @@
   .vf-app-shell.is-sidebar-collapsed .vf-sidebar-user-meta,
   .vf-app-shell.is-sidebar-collapsed .vf-sidebar-signout,
   .vf-app-shell.is-sidebar-collapsed .vf-sidebar-signin-link,
+  .vf-app-shell.is-sidebar-collapsed .vf-sidebar-auth-loading,
   .vf-app-shell.is-sidebar-collapsed .vf-sidebar-footer-links {
     display: none;
   }
@@ -674,9 +705,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 0 24px;
-  background: var(--bg-glass);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  background: var(--bg-canvas, #050608);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -684,7 +713,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 .vf-topbar-title-group {
@@ -692,6 +723,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .vf-topbar-eyebrow {
@@ -1106,9 +1138,26 @@
 }
 
 @media (max-width: 480px) {
+  .vf-topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .vf-topbar-left {
+    gap: 8px;
+  }
+
+  .vf-topbar-title {
+    font-size: 0.82rem;
+  }
+
   .vf-topbar-cta {
-    padding: 0 10px;
-    font-size: 0.74rem;
+    height: 30px;
+    padding: 0 9px;
+    font-size: 0.72rem;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -1145,6 +1194,7 @@
 .vf-sidebar-user-github[hidden],
 .vf-avatar-img[hidden],
 .vf-sidebar-signin-link[hidden],
+.vf-sidebar-auth-loading[hidden],
 .vf-sidebar-cta[hidden],
 .vf-sidebar-footer-links[hidden],
 .vf-shell-body[hidden],

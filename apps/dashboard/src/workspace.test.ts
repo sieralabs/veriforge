@@ -829,4 +829,11 @@ describe('decodeUtf8FileBytes', () => {
     const oversized = new Uint8Array(MAX_WORKSPACE_CHARS + 1).fill(0x61)
     expect(() => decodeUtf8FileBytes(oversized)).toThrow('exceeding')
   })
+
+  it('uses grammatically accurate copy for browser security checks in workspace.ts', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(new URL('./workspace.ts', import.meta.url), 'utf8')
+    expect(src).toContain('Security checks run deterministic runtime rules')
+    expect(src).not.toContain('Security checks runs deterministic')
+  })
 })

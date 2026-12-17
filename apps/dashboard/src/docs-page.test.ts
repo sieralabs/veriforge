@@ -463,7 +463,7 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
   })
 })
 
-describe('CodeRabbit / Mintlify 3-column portal data & helpers', () => {
+describe('Veriforge 3-column docs portal data & helpers', () => {
   it('defines all 10 product category tabs and filters sections accurately', () => {
     expect(DOCS_PRODUCT_TABS.map((t) => t.label)).toEqual([
       'All Docs',
@@ -480,11 +480,11 @@ describe('CodeRabbit / Mintlify 3-column portal data & helpers', () => {
     expect(filterDocsSections('', 'all').length).toBe(DOCS_ALL_NAV_ITEMS.length)
     expect(filterDocsSections('', 'secure')).toEqual(['workspace-security'])
     expect(filterDocsSections('', 'api')).toEqual(['api-reference'])
-    expect(filterDocsSections('mockup', 'all')).toEqual(['roadmap-mockups'])
+    expect(filterDocsSections('capabilities', 'all')).toEqual(['roadmap-mockups'])
     expect(filterDocsSections('slack bot', 'self-hosting')).toEqual(['roadmap-mockups'])
   })
 
-  it('defines 4 quickstart code tabs, overview product cards, integration modes, and Live vs Mockup status rows', () => {
+  it('defines 4 quickstart code tabs, overview product cards, integration modes, and live feature status rows', () => {
     expect(DOCS_QUICKSTART_TABS.map((t) => t.label)).toEqual([
       'CLI (npx)',
       'HTTP API (curl)',
@@ -503,12 +503,13 @@ describe('CodeRabbit / Mintlify 3-column portal data & helpers', () => {
       'MCP Server',
     ])
 
-    expect(DOCS_ROADMAP_NAV_ITEM.badge).toBe('Mockup')
+    expect(DOCS_ROADMAP_NAV_ITEM.badge).toBe('Live')
+    expect(DOCS_ROADMAP_NAV_ITEM.label).toBe('Dashboard Capabilities')
     const mockupRows = DOCS_FEATURE_STATUS_ROWS.filter((r) => r.status === 'Mockup')
     const liveRows = DOCS_FEATURE_STATUS_ROWS.filter((r) => r.status === 'Live')
-    expect(liveRows.length).toBeGreaterThanOrEqual(8)
-    expect(mockupRows.length).toBe(8)
-    const mockupJoined = mockupRows.map((r) => `${r.feature} ${r.surface}`).join(' ')
+    expect(mockupRows.length).toBe(0)
+    expect(liveRows.length).toBe(16)
+    const liveJoined = liveRows.map((r) => `${r.feature} ${r.surface}`).join(' ')
     for (const view of [
       'Triage',
       'Automations',
@@ -517,9 +518,9 @@ describe('CodeRabbit / Mintlify 3-column portal data & helpers', () => {
       'Scopes',
       'Attack Surface',
       'Supply Chain',
-      'Billing',
+      '/settings/billing',
     ]) {
-      expect(mockupJoined).toContain(view)
+      expect(liveJoined).toContain(view)
     }
   })
 
@@ -528,8 +529,8 @@ describe('CodeRabbit / Mintlify 3-column portal data & helpers', () => {
     expect(DOCS_TOC_ITEMS.at(-1)).toEqual({
       id: 'roadmap-mockups',
       num: '11',
-      label: 'Roadmap Mockups',
-      badge: 'Mockup',
+      label: 'Dashboard Capabilities',
+      badge: 'Live',
     })
 
     const firstPage = getDocsPagination('overview')
@@ -544,12 +545,12 @@ describe('CodeRabbit / Mintlify 3-column portal data & helpers', () => {
     expect(md).toContain('# Veriforge Documentation')
     expect(md).toContain('Scope: API · Section 06 (API Reference)')
     expect(md).toContain('npx -y @sieralabsveriforge/cli@0.1.0')
-    expect(md).toContain('UI Mockup Roadmap: Triage, Automations, Slack Bot')
+    expect(md).toContain('Live Dashboard Workspace: Triage, Automations, Slack Bot')
   })
 })
 
 describe('mountDocsPage interactive DOM behavior', () => {
-  it('supports product category tabs, tabbed quickstart switcher, Copy page, search, TOC, Mockup badge, and feedback widget', async () => {
+  it('supports product category tabs, tabbed quickstart switcher, Copy page, search, TOC, Live capabilities badge, and feedback widget', async () => {
     const dom = installMockDom()
     activeRestore = dom.restore
 
@@ -611,19 +612,21 @@ describe('mountDocsPage interactive DOM behavior', () => {
     expect(searchInput.value).toBe('')
     expect(apiSection.hidden).toBe(false)
 
-    // 5. Right "On this page" TOC renders & includes Roadmap Mockups [Mockup] badge
+    // 5. Right "On this page" TOC renders & includes Dashboard Capabilities [Live] badge
     const tocLinks = dom.root.querySelectorAll('.vf-docs-toc-link')
     expect(tocLinks.length).toBe(DOCS_ALL_NAV_ITEMS.length)
     const roadmapTocLink = tocLinks.find((l) => l.dataset.tocSectionId === 'roadmap-mockups')!
-    expect(roadmapTocLink.textContent).toContain('Roadmap Mockups')
-    expect(roadmapTocLink.textContent).toContain('Mockup')
+    expect(roadmapTocLink.textContent).toContain('Dashboard Capabilities')
+    expect(roadmapTocLink.textContent).toContain('Live')
 
     roadmapTocLink.click()
     expect(roadmapTocLink.classList.contains('is-active')).toBe(true)
 
-    // 6. Sidebar includes Roadmap Mockups with Mockup pill
+    // 6. Zero stale mockup pills remain; live pills render for Dashboard Capabilities
     const mockupPills = dom.root.querySelectorAll('.is-mockup')
-    expect(mockupPills.length).toBeGreaterThanOrEqual(10)
+    expect(mockupPills.length).toBe(0)
+    const livePills = dom.root.querySelectorAll('.is-live')
+    expect(livePills.length).toBeGreaterThanOrEqual(16)
 
     // 7. Feedback widget ("Was this page helpful?") stateful acknowledgment
     const yesBtn = dom.root.querySelector('[data-feedback="yes"]')!
@@ -762,5 +765,19 @@ describe('PR review regressions: CSS [hidden]/content, pagination edge cases, sl
     expect(apiHeading.focused).toBe(true)
 
     dispose()
+  })
+
+  it('enforces non-occluded docs subbar, scrollable tablist & tables, sidebar bottom padding, and mobile search polish in docs.css', () => {
+    const css = readFileSync(new URL('./styles/docs.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.vf-docs-subbar\s*\{[^}]*position:\s*relative;/s)
+    expect(css).toMatch(/\.vf-docs-section\s*\{[^}]*scroll-margin-top:\s*132px;/s)
+    expect(css).toMatch(/\.vf-docs-category-tabs\s*\{[^}]*overflow-x:\s*auto;/s)
+    expect(css).toMatch(/\.vf-docs-category-tab\s*\{[^}]*flex-shrink:\s*0;[^}]*white-space:\s*nowrap;/s)
+    expect(css).toMatch(/\.vf-docs-table-wrap\s*\{[^}]*overflow-x:\s*auto;[^}]*max-width:\s*100%;/s)
+    expect(css).toMatch(/\.vf-docs-table\s*\{[^}]*min-width:\s*560px;/s)
+    expect(css).toMatch(/\.vf-docs-table td code[\s\S]*?white-space:\s*nowrap;/)
+    expect(css).toMatch(/\.vf-docs-sidebar\s*\{[^}]*padding-bottom:\s*32px;/s)
+    expect(css).toContain('-webkit-search-cancel-button')
+    expect(css).toMatch(/@media \(max-width: 768px\)\s*\{[\s\S]*?\.vf-docs-search-kbd\s*\{[^}]*display:\s*none;/)
   })
 })

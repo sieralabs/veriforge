@@ -1,4 +1,4 @@
-/* Mintlify / CodeRabbit-inspired 3-column /docs portal in Obsidian Black + Forge Copper */
+/* Veriforge 3-column /docs portal in Obsidian Black + Forge Copper */
 
 .vf-docs-container {
   width: 100%;
@@ -24,14 +24,11 @@
   height: 13px;
 }
 
-/* Sticky Top Docs Utility Bar: Horizontal Product Category Tabs + Search docs Ctrl K */
+/* Top Docs Utility Bar in normal document flow (never occluded by sticky public header/announcement bar) */
 .vf-docs-subbar {
-  position: sticky;
-  top: 60px;
-  z-index: 18;
-  background: rgba(8, 8, 10, 0.9);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  position: relative;
+  z-index: 10;
+  background: var(--bg-canvas);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -39,17 +36,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   min-height: 52px;
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 
 .vf-docs-category-tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   min-width: 0;
   flex: 1 1 auto;
@@ -63,13 +61,14 @@
 .vf-docs-category-tab {
   position: relative;
   flex: 0 0 auto;
-  padding: 7px 11px;
+  flex-shrink: 0;
+  padding: 6px 9px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -101,7 +100,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  flex: 0 0 264px;
+  flex: 0 0 228px;
   height: 36px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
@@ -137,6 +136,13 @@
 
 .vf-docs-global-search-input::placeholder {
   color: var(--text-tertiary);
+}
+
+.vf-docs-global-search-input::-webkit-search-cancel-button,
+.vf-docs-global-search-input::-webkit-search-decoration,
+.vf-docs-root input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .vf-docs-search-kbd {
@@ -222,13 +228,14 @@
 /* Left Sticky Sidebar */
 .vf-docs-sidebar {
   position: sticky;
-  top: 126px;
-  max-height: calc(100vh - 144px);
+  top: 112px;
+  max-height: calc(100vh - 128px);
   overflow-y: auto;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   border-radius: var(--radius-lg);
   padding: 14px;
+  padding-bottom: 32px;
   box-shadow: var(--shadow-xs);
 }
 
@@ -1147,13 +1154,22 @@
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 .vf-docs-table {
   width: 100%;
+  min-width: 560px;
   border-collapse: collapse;
   font-size: 0.82rem;
   line-height: 1.55;
+}
+
+.vf-docs-table td code,
+.vf-docs-table td .vf-docs-inline-code {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .vf-docs-table th,
@@ -1371,8 +1387,8 @@
 /* Right Sticky "On this page" TOC (visible on wide desktop >= 1200px) */
 .vf-docs-toc {
   position: sticky;
-  top: 126px;
-  max-height: calc(100vh - 144px);
+  top: 112px;
+  max-height: calc(100vh - 128px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1540,6 +1556,12 @@
   }
 }
 
+@media (max-width: 768px) {
+  .vf-docs-search-kbd {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
   .vf-docs-container {
     padding: 0 16px;
@@ -1569,6 +1591,12 @@
   .vf-docs-inline-code {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  .vf-docs-table td code,
+  .vf-docs-table td .vf-docs-inline-code {
+    white-space: nowrap;
+    overflow-wrap: normal;
   }
 }
 

@@ -98,7 +98,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   margin-bottom: 10px;
 }
 
@@ -111,6 +112,8 @@
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .vf-pricing-tier-pill.is-accent {
@@ -205,10 +208,13 @@
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 .vf-pricing-table {
   width: 100%;
+  min-width: 640px;
   border-collapse: collapse;
   font-size: 0.84rem;
   font-variant-numeric: tabular-nums;
@@ -310,12 +316,17 @@
     display: none;
   }
 
+  .vf-pricing-table {
+    min-width: 0;
+  }
+
   .vf-pricing-table,
   .vf-pricing-table tbody,
   .vf-pricing-table tr,
   .vf-pricing-table td {
     display: block;
     width: 100%;
+    box-sizing: border-box;
   }
 
   .vf-pricing-table tr {
@@ -329,22 +340,28 @@
 
   .vf-pricing-table td {
     display: flex;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 6px 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 7px 0;
     border-bottom: none;
-    text-align: right;
+    text-align: left;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .vf-pricing-table td::before {
     content: attr(data-label);
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--text-tertiary);
     text-align: left;
-    flex-shrink: 0;
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .vf-pricing-table td.vf-pricing-td-cap {

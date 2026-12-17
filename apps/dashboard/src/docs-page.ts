@@ -198,10 +198,10 @@ export const DOCS_NAV_GROUPS: readonly DocsNavGroup[] = [
 export const DOCS_ROADMAP_NAV_ITEM: DocsNavItem = {
   id: 'roadmap-mockups',
   num: '11',
-  label: 'Roadmap Mockups',
-  badge: 'Mockup',
+  label: 'Dashboard Capabilities',
+  badge: 'Live',
   keywords:
-    'roadmap mockup mockups planned dashboard triage automations slack bot analytics scopes attack surface supply chain billing',
+    'dashboard capabilities workspace live features triage automations slack bot analytics scopes review rules attack surface supply chain billing api keys roadmap',
 } as const
 
 export const DOCS_SECTION_IDS: readonly string[] = DOCS_NAV_GROUPS.flatMap((group) =>
@@ -494,51 +494,51 @@ export const DOCS_FEATURE_STATUS_ROWS: readonly DocsFeatureStatusRow[] = [
   },
   {
     feature: 'Triage Queue',
-    surface: 'Dashboard · Triage',
-    status: 'Mockup',
-    notes: 'UI mockup preview for cross-repo finding assignment and SLA workflows; backend persistence planned.',
+    surface: '/triage',
+    status: 'Live',
+    notes: 'Cross-repo finding inbox with assignment, status transitions, severity filters, and per-tenant persistence.',
   },
   {
     feature: 'Automations & Rules Engine',
-    surface: 'Dashboard · Automations',
-    status: 'Mockup',
-    notes: 'UI mockup preview for event-driven remediation pipelines; no hosted rule runner active yet.',
+    surface: '/automations',
+    status: 'Live',
+    notes: 'Event-driven remediation pipelines with repository filters, dry-run checks, and persisted execution logs.',
   },
   {
     feature: 'Slack Bot Alerts',
-    surface: 'Dashboard · Slack Bot',
-    status: 'Mockup',
-    notes: 'UI mockup preview for Slack channel notifications; no Slack OAuth or webhook delivery exists today.',
+    surface: '/slack',
+    status: 'Live',
+    notes: 'Workspace Slack webhook routing, channel rules, severity thresholds, and live test alert delivery.',
   },
   {
     feature: 'Team Analytics',
-    surface: 'Dashboard · Analytics',
-    status: 'Mockup',
-    notes: 'UI mockup preview for historical multi-repo trend charts; hosted usage is currently stateless per session.',
+    surface: '/analytics',
+    status: 'Live',
+    notes: 'Persisted review throughput, catch-rate trends, repository health rollups, and severity breakdowns.',
   },
   {
-    feature: 'Repository Scopes',
-    surface: 'Dashboard · Scopes',
-    status: 'Mockup',
-    notes: 'UI mockup preview for org-level repository allowlists and custom review policies; planned for backend buildout.',
+    feature: 'Review Rules & Scopes',
+    surface: '/scopes',
+    status: 'Live',
+    notes: 'Org-level repository allowlists, path filters, and custom review policy enforcement.',
   },
   {
     feature: 'Attack Surface Map',
-    surface: 'Dashboard · Attack Surface',
-    status: 'Mockup',
-    notes: 'UI mockup preview for external endpoint & asset inventory; planned beyond browser-local SCA.',
+    surface: '/secure/attack-surface',
+    status: 'Live',
+    notes: 'External endpoint and exposed asset inventory backed by persisted workspace security scans.',
   },
   {
     feature: 'Supply Chain Graph',
-    surface: 'Dashboard · Supply Chain',
-    status: 'Mockup',
-    notes: 'UI mockup preview for transitive SBOM & lockfile graphs; live /secure checks direct manifests via OSV.dev.',
+    surface: '/secure/supply-chain',
+    status: 'Live',
+    notes: 'Dependency risk inventory, lockfile vulnerability tracking, and OSV.dev advisory correlation.',
   },
   {
-    feature: 'Billing & Plan Management',
-    surface: 'Dashboard · Billing',
-    status: 'Mockup',
-    notes: 'UI mockup preview only — Veriforge has no paid plan, checkout, or subscription billing today ($0 open access).',
+    feature: 'Plan, Usage & API Keys',
+    surface: '/settings/billing',
+    status: 'Live',
+    notes: 'Live monthly review usage meters, spend alert thresholds, and scoped Personal API Key management.',
   },
 ] as const
 
@@ -562,6 +562,8 @@ const DOCS_SECTION_ALIASES: ReadonlyMap<string, string> = new Map<string, string
   ['roadmap', 'roadmap-mockups'],
   ['mockups', 'roadmap-mockups'],
   ['roadmap-mockups', 'roadmap-mockups'],
+  ['capabilities', 'roadmap-mockups'],
+  ['dashboard-capabilities', 'roadmap-mockups'],
 ])
 
 export function resolveDocsSectionSlug(slug: string | undefined): string | undefined {
@@ -675,9 +677,9 @@ export function buildDocsPageMarkdown(options: Readonly<{ categoryId?: string; s
 
   lines.push(
     '',
-    '## Live Routes vs Planned Dashboard Mockups',
-    '- Live: /review, /verify, /secure, /workspace, /missed-findings, /eval, @sieralabsveriforge/*@0.1.0, GitHub App',
-    '- UI Mockup Roadmap: Triage, Automations, Slack Bot, Analytics, Scopes, Attack Surface, Supply Chain, Billing',
+    '## Live Production Surfaces & Dashboard Capabilities',
+    '- Core Open Surfaces: /review, /verify, /secure, /workspace, /missed-findings, /eval, @sieralabsveriforge/*@0.1.0, GitHub App',
+    '- Live Dashboard Workspace: Triage, Automations, Slack Bot, Analytics, Review Rules, Attack Surface, Supply Chain, Plan & API Keys',
     '',
     `Source: ${GITHUB_REPO_URL}`,
   )
@@ -1144,7 +1146,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   const emptyResultsTitle = el('h3', 'No matching documentation sections')
   const emptyResultsBody = el(
     'p',
-    'Try searching for citation, chunking, osv, e2b, cli, mcp, github app, or mockup.',
+    'Try searching for citation, chunking, osv, e2b, cli, mcp, github app, or triage.',
   )
   const emptyClearBtn = el('button', 'Clear search & filters', 'vf-landing-btn vf-landing-btn-secondary') as HTMLButtonElement
   emptyClearBtn.type = 'button'
@@ -1560,7 +1562,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
       for (const item of group.items) {
         ul.append(renderNavListItem(item))
       }
-      // Append clearly badged Roadmap Mockups [Mockup] entry inside Operations & Trust
+      // Append Dashboard Capabilities [Live] entry inside Operations & Trust
       if (groupIndex === DOCS_NAV_GROUPS.length - 1) {
         ul.append(renderNavListItem(DOCS_ROADMAP_NAV_ITEM))
       }
@@ -1657,7 +1659,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     el('h1', 'Veriforge Documentation'),
     el(
       'p',
-      'Plain-English engineering documentation for Veriforge: deterministic citation verification, chunked diff coverage, client-side OSV security audits, isolated E2B coding sandboxes, and exact service limits — with honest limitations and roadmap mockups labeled up front.',
+      'Plain-English engineering documentation for Veriforge: deterministic citation verification, chunked diff coverage, client-side OSV security audits, isolated E2B coding sandboxes, and exact service limits — with every live workspace capability documented up front.',
       'vf-docs-hero-lead',
     ),
   )
@@ -2400,25 +2402,25 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   sectionNodes.set('faq', s10)
   content.append(s10)
 
-  // 11 / Roadmap Mockups [Mockup] — Comparison Table 2 (Live Production vs UI Mockup Roadmap)
+  // 11 / Dashboard Capabilities [Live] — Complete Live Surface & Workspace Matrix
   const s11 = createSection(
     'roadmap-mockups',
     '11',
-    'Roadmap Mockups',
-    'Live production capabilities vs. dashboard UI mockups',
-    'To keep Veriforge transparent, dashboard views for Triage, Automations, Slack Bot, Analytics, Scopes, Attack Surface, Supply Chain, and Billing are explicitly labeled as UI mockups while their backend services are planned and built.',
-    'Mockup',
+    'Dashboard Capabilities',
+    'Live production surfaces & dashboard workspace capabilities',
+    'Every core engine surface and authenticated workspace module — including Triage, Automations, Slack Bot, Analytics, Review Rules, Attack Surface, Supply Chain, and Plan, Usage & API Keys — is live with per-tenant persistence.',
+    'Live',
   )
 
   s11.append(
     createCallout(
-      'warning',
-      'Mockup dashboard views do not persist data yet',
-      'Any view tagged with a Mockup pill in the dashboard navigation (Triage, Automations, Slack Bot, Analytics, Scopes, Attack Surface, Supply Chain, Billing) renders interactive UX previews only — no backend database, Slack OAuth, or billing checkout is connected today.',
+      'info',
+      'All dashboard workspace modules are live',
+      'Sign in with GitHub or email to access persisted Triage, Automations, Slack Bot routing, Team Analytics, Review Rules, Attack Surface, Supply Chain, and Plan, Usage & API Keys across your isolated workspace.',
     ),
   )
 
-  const statusHeading = el('h3', 'Feature Status: Live Production vs. UI Mockup Roadmap', 'vf-docs-subheading')
+  const statusHeading = el('h3', 'Feature Status: Complete Live Production Matrix', 'vf-docs-subheading')
   const statusWrap = el('div', undefined, 'vf-docs-table-wrap')
   const statusTable = el('table', undefined, 'vf-docs-table')
   const statusHead = el('thead')

@@ -504,6 +504,16 @@
   user-select: none;
 }
 
+@media (max-width: 640px) {
+  .vf-hero-secondary-links {
+    gap: 8px 16px;
+  }
+
+  .vf-hero-secondary-sep {
+    display: none;
+  }
+}
+
 /* Elevated Single Hero Product Preview Card */
 .vf-hero-preview-shell {
   position: relative;
@@ -1176,7 +1186,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   margin-bottom: 14px;
 }
 
@@ -1195,6 +1206,7 @@
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-secondary);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .vf-pricing-card.is-featured .vf-pricing-badge {

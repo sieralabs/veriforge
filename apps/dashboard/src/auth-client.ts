@@ -355,9 +355,19 @@ export function isAuthBootstrapped(): boolean {
   return authBootstrapped
 }
 
+export function isAuthHydrated(): boolean {
+  return authBootstrapped
+}
+
+export function isAuthLoading(): boolean {
+  return !authBootstrapped
+}
+
 export function setCachedAuthUser(user: AuthUser | null, bootstrapped = true): void {
   const prev = cachedAuthUser
+  const prevBootstrapped = authBootstrapped
   const changed =
+    prevBootstrapped !== bootstrapped ||
     (prev?.id ?? null) !== (user?.id ?? null) ||
     (prev?.email ?? null) !== (user?.email ?? null) ||
     (prev?.display_name ?? null) !== (user?.display_name ?? null) ||

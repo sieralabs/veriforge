@@ -16,6 +16,7 @@ import {
   SIDEBAR_COLLAPSE_STORAGE_KEY,
   writeSidebarCollapsed,
 } from './app-shell'
+import { resetAuthClientState, setCachedAuthUser } from './auth-client'
 import { routeForPath } from './landing'
 import { matchMockupRoute, MOCKUP_PAGE_IDS } from './mockup-views'
 
@@ -681,5 +682,91 @@ describe('app-shell navigation model', () => {
 
       dispose()
     })
+  })
+
+  it('renders zero empty <img src=""> nodes when avatar_url is empty or missing', () => {
+    withInteractiveFakeDom(({ root }) => {
+      const dispose = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'dashboard' },
+        user: {
+          id: 'usr_empty_avatar',
+          email: 'siera@veriforge.dev',
+          display_name: 'Siera Lab',
+          workspace_slug: 'sieralab',
+          plan: 'free',
+          created_at: '2026-12-17T10:00:00Z',
+          avatar_url: '',
+        },
+        onNavigate: () => {},
+        mountContent: () => {},
+      })
+
+      expect(root.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
+      const avatar = root.findAll((el) => el.classList.contains('vf-sidebar-avatar'))[0]!
+      expect(avatar.textContent).toBe('SL')
+      dispose()
+    })
+  })
+
+  it('renders subtle Loading workspace state before auth hydration with zero logged-out flicker, then transitions cleanly', () => {
+    resetAuthClientState()
+    try {
+      withInteractiveFakeDom(({ root }) => {
+        const dispose = mountAppShell(root as unknown as HTMLElement, {
+          route: { page: 'review' },
+          onNavigate: () => {},
+          mountContent: () => {},
+        })
+
+        // Before /v1/auth/me resolves: neutral loading state, never Open Workspace / Sign In flash
+        expect(root.textContent).toContain('Loading workspace…')
+        expect(root.textContent).not.toContain('Open Workspace')
+        expect(root.textContent).not.toContain('Sign In / Create Dashboard')
+
+        // Resolving as authenticated user renders workspace directly
+        setCachedAuthUser(
+          {
+            id: 'usr_hydrated',
+            email: 'ada@veriforge.dev',
+            display_name: 'Ada Lovelace',
+            workspace_slug: 'ada-workspace',
+            plan: 'pro',
+            created_at: '2026-12-17T10:00:00Z',
+          },
+          true,
+        )
+        expect(root.textContent).toContain('ada-workspace')
+        expect(root.textContent).not.toContain('Loading workspace…')
+
+        // Resolving as logged-out user after reset transitions to Open Workspace + Sign In
+        dispose()
+      })
+
+      resetAuthClientState()
+      withInteractiveFakeDom(({ root }) => {
+        const dispose = mountAppShell(root as unknown as HTMLElement, {
+          route: { page: 'review' },
+          onNavigate: () => {},
+          mountContent: () => {},
+        })
+        expect(root.textContent).toContain('Loading workspace…')
+        setCachedAuthUser(null, true)
+        expect(root.textContent).toContain('Open Workspace')
+        expect(root.textContent).toContain('Sign In / Create Dashboard')
+        dispose()
+      })
+    } finally {
+      resetAuthClientState()
+    }
+  })
+
+  it('enforces 100% solid opaque topbar background in shell.css with zero semi-transparent bleed-through', () => {
+    const shellCss = readFileSync(fileURLToPath(new URL('./styles/shell.css', import.meta.url)), 'utf-8')
+    const topbarMatch = shellCss.match(/\.vf-topbar\s*\{[^}]*\}/)
+    expect(topbarMatch).not.toBeNull()
+    expect(topbarMatch![0]).toContain('background: var(--bg-canvas, #050608);')
+    expect(topbarMatch![0]).not.toContain('backdrop-filter')
+    expect(topbarMatch![0]).not.toContain('var(--bg-glass)')
+    expect(shellCss).toContain('.vf-sidebar-auth-loading[hidden]')
   })
 })

@@ -1,5 +1,6 @@
 import {
   getCachedAuthUser,
+  isAuthHydrated,
   logoutAccount,
   planDisplayLabel,
   sanitizeAvatarUrl,
@@ -1074,7 +1075,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     { once: true },
   )
 
-  function renderAccountArea(activeUser: AuthUser | null): void {
+  function renderAccountArea(activeUser: AuthUser | null, hydrated: boolean): void {
     accountRenderController?.abort()
     accountRenderController = new AbortController()
     const accountSignal = accountRenderController.signal
@@ -1085,6 +1086,21 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       orgButton.title = `${activeUser.workspace_slug} — ${planDisplayLabel(activeUser.plan)} Plan`
       orgActiveName.textContent = activeUser.workspace_slug || activeUser.email
       orgActiveSub.textContent = `${planDisplayLabel(activeUser.plan)} Plan · Personal Tenant`
+    } else if (!hydrated) {
+      orgNameEl.textContent = 'Veriforge'
+      orgSubEl.textContent = 'Loading workspace…'
+      orgButton.title = 'Loading workspace…'
+      orgActiveName.textContent = 'Veriforge'
+      orgActiveSub.textContent = 'Loading workspace…'
+
+      const loadingPill = el('div', undefined, 'vf-sidebar-auth-loading')
+      loadingPill.setAttribute('role', 'status')
+      loadingPill.setAttribute('aria-live', 'polite')
+      const loadingDot = el('span', undefined, 'vf-sidebar-auth-loading-dot')
+      loadingDot.setAttribute('aria-hidden', 'true')
+      loadingPill.append(loadingDot, el('span', 'Loading workspace…', 'vf-sidebar-auth-loading-label'))
+      userCardSlot.replaceChildren(loadingPill)
+      return
     } else {
       orgNameEl.textContent = 'veriforgeai'
       orgSubEl.textContent = 'Open Workspace'
@@ -1119,25 +1135,26 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     if (safeAvatarUrl) {
       const img = document.createElement('img')
       img.className = 'vf-avatar-img'
-      img.src = safeAvatarUrl
       img.alt = ''
       img.width = 32
       img.height = 32
       img.referrerPolicy = 'no-referrer'
-      img.loading = 'lazy'
       img.decoding = 'async'
       img.setAttribute('alt', '')
       img.setAttribute('width', '32')
       img.setAttribute('height', '32')
       img.setAttribute('referrerpolicy', 'no-referrer')
-      img.addEventListener(
-        'error',
-        () => {
-          avatar.textContent = initials
-        },
-        { once: true, signal: accountSignal },
-      )
+      const fallbackToInitials = () => {
+        if (typeof img.remove === 'function') img.remove()
+        avatar.textContent = initials
+      }
+      img.addEventListener('error', fallbackToInitials, { once: true, signal: accountSignal })
+      img.src = safeAvatarUrl
+      img.setAttribute('src', safeAvatarUrl)
       avatar.append(img)
+      if (img.complete === true && img.naturalWidth === 0) {
+        fallbackToInitials()
+      }
     } else {
       avatar.textContent = initials
     }
@@ -1202,10 +1219,11 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   }
 
   const initialUser = options.user !== undefined ? options.user : getCachedAuthUser()
-  renderAccountArea(initialUser)
+  const initialHydrated = options.user !== undefined ? true : isAuthHydrated()
+  renderAccountArea(initialUser, initialHydrated)
   if (options.user === undefined) {
     const unsubAuth = subscribeAuthState((nextUser) => {
-      if (!signal.aborted) renderAccountArea(nextUser)
+      if (!signal.aborted) renderAccountArea(nextUser, isAuthHydrated())
     })
     signal.addEventListener('abort', unsubAuth, { once: true })
   }
