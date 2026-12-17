@@ -341,12 +341,15 @@ describe('security-intel static quality & CSS standards', () => {
     expect(securityIntelSource).toContain("aria-live', isError ? 'assertive' : 'polite'")
   })
 
-  it('enforces top-level [hidden], dark color-scheme, WCAG AA placeholder contrast, and :focus-visible in CSS', () => {
+  it('enforces top-level [hidden], dark color-scheme, WCAG AA placeholder contrast, single-column flat hairline layout, and :focus-visible in CSS', () => {
     expect(securityIntelCss).toMatch(/^\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/m)
     expect(securityIntelCss).toContain('color-scheme: dark;')
     expect(securityIntelCss).toContain('#9ca3af')
     expect(securityIntelCss).toContain(':focus-visible')
     expect(securityIntelCss).toContain('.vf-sec-header h1:focus-visible')
+    expect(securityIntelCss).toMatch(/\.vf-sec-swimlanes\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/)
+    expect(securityIntelCss).toContain('rgba(255, 255, 255, 0.06)')
+    expect(securityIntelCss).toContain('rgba(255, 255, 255, 0.03)')
   })
 })
 
@@ -645,11 +648,12 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     })
     await flushPromises()
 
-    // Open collapsible create form
+    // Open collapsible create form (+ Add Entry Point)
     const formPanelBefore = findFirst(container, (el) => el.dataset.role === 'surface-create-panel')
     expect(formPanelBefore?.hidden).toBe(true)
 
     const toggleCreateBtn = findFirst(container, (el) => el.dataset.action === 'toggle-create-form')!
+    expect(toggleCreateBtn.textContent).toBe('+ Add Entry Point')
     toggleCreateBtn.dispatch('click')
 
     const formPanel = findFirst(container, (el) => el.dataset.role === 'surface-create-panel')!
@@ -913,6 +917,23 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     )
     expect(flaggedRows.map((r) => r.dataset.itemId)).toEqual(['sc-1'])
 
+    // Inline Track Package form starts hidden and toggles open/closed cleanly
+    const checkPanelBefore = findFirst(container, (el) => el.dataset.role === 'sc-check-panel')
+    expect(checkPanelBefore?.hidden).toBe(true)
+
+    const toggleCheckBtn = findFirst(container, (el) => el.dataset.action === 'toggle-check-form')!
+    expect(toggleCheckBtn.textContent).toBe('+ Track Package')
+    toggleCheckBtn.dispatch('click')
+    expect(findFirst(container, (el) => el.dataset.role === 'sc-check-panel')?.hidden).toBe(false)
+
+    // Cancel collapses the inline form panel cleanly
+    findFirst(container, (el) => el.dataset.action === 'cancel-check-package')!.dispatch('click')
+    expect(findFirst(container, (el) => el.dataset.role === 'sc-check-panel')?.hidden).toBe(true)
+
+    // Re-open inline form to validate & submit
+    findFirst(container, (el) => el.dataset.action === 'toggle-check-form')!.dispatch('click')
+    expect(findFirst(container, (el) => el.dataset.role === 'sc-check-panel')?.hidden).toBe(false)
+
     // Validation on empty form -> assertive error
     findFirst(container, (el) => el.dataset.role === 'sc-check-form')!.dispatch('submit')
     const checkErr = findFirst(container, (el) => el.dataset.role === 'sc-check-error')
@@ -939,6 +960,9 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
 
     findFirst(container, (el) => el.dataset.role === 'sc-check-form')!.dispatch('submit')
     await flushPromises()
+
+    // Inline form collapses cleanly after successful check
+    expect(findFirst(container, (el) => el.dataset.role === 'sc-check-panel')?.hidden).toBe(true)
 
     expect(postedBody).toEqual({
       ecosystem: 'pypi',
@@ -1136,7 +1160,8 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     expect(scErrBanner?.hidden).toBe(false)
     expect(scErrBanner?.textContent).toContain('Temporary supply chain outage')
 
-    // Mark parent panel aria-hidden="true" while focusing an input inside it, then trigger focus-restoring re-render
+    // Open toggleable form, mark parent panel aria-hidden="true" while focusing an input inside it, then trigger focus-restoring re-render
+    findFirst(container, (el) => el.dataset.action === 'toggle-check-form')!.dispatch('click')
     const pkgInput = findFirst(container, (el) => el.id === 'vf-sc-package')!
     pkgInput.focus()
     const checkPanel = findFirst(container, (el) => el.dataset.role === 'sc-check-panel')!
