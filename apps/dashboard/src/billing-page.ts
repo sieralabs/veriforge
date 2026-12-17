@@ -185,11 +185,14 @@ function readFiniteNonNegativeNumber(raw: unknown, fieldName: string): number {
 }
 
 export function computeUsagePercent(used: number, limit: number): number {
-  if (!Number.isFinite(used) || !Number.isFinite(limit) || used <= 0 || limit <= 0) {
+  if (!Number.isFinite(used) || !Number.isFinite(limit) || used <= 0) {
     return 0
   }
+  if (limit <= 0) {
+    return 100
+  }
   const raw = (used / limit) * 100
-  if (!Number.isFinite(raw)) return 0
+  if (!Number.isFinite(raw)) return 100
   return Math.min(100, Math.max(0, Math.round(raw)))
 }
 
@@ -419,7 +422,8 @@ function extractApiError(
       }
     } else if (typeof parsed.error === 'string' && parsed.error.trim()) {
       rawMessage = parsed.error.trim()
-    } else if (typeof parsed.message === 'string' && parsed.message.trim()) {
+    }
+    if (!rawMessage && typeof parsed.message === 'string' && parsed.message.trim()) {
       rawMessage = parsed.message.trim()
     }
     if (!code && typeof parsed.code === 'string' && parsed.code.trim()) {
@@ -493,9 +497,9 @@ async function requestBillingJson(
 }
 
 function formatDateLabel(iso: string | undefined): string {
-  if (!iso) return 'Just now'
+  if (!iso || !iso.trim()) return 'Unknown'
   const parsed = new Date(iso)
-  if (Number.isNaN(parsed.valueOf())) return iso
+  if (Number.isNaN(parsed.valueOf())) return 'Unknown'
   return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(parsed)
 }
 
@@ -712,10 +716,21 @@ export function mountBillingPage(
   let renderController: AbortController | null = null
   let mountedRoot: HTMLElement | null = null
 
+  function clearMountedDom(): void {
+    if (
+      mountedRoot &&
+      (typeof container.contains !== 'function' || container.contains(mountedRoot))
+    ) {
+      container.replaceChildren()
+    }
+    mountedRoot = null
+  }
+
   const onExternalAbort = (): void => {
     mountController.abort()
     renderController?.abort()
     revealedSecret = null
+    clearMountedDom()
   }
   externalSignal?.addEventListener('abort', onExternalAbort, { once: true })
 
@@ -761,6 +776,10 @@ export function mountBillingPage(
     spendDraft.monthlyCapUsd = String(config.monthly_cap_usd)
     spendDraft.alertAt80Pct = config.alert_at_80_pct
     spendDraft.alertEmail = config.alert_email
+  }
+
+  function isBillingPatchBusy(): boolean {
+    return switchingPlan !== null || savingSpendAlert
   }
 
   function supersedeActiveLoads(): void {
@@ -934,7 +953,9 @@ export function mountBillingPage(
 
       const metaText =
         meter.limit <= 0
-          ? 'No quota configured'
+          ? meter.used > 0
+            ? 'Usage exceeds zero quota'
+            : 'No quota configured'
           : remaining === 0
             ? 'Monthly allowance reached'
             : `${remaining} remaining this cycle`
@@ -1010,7 +1031,7 @@ export function mountBillingPage(
       btn.type = 'button'
       btn.dataset.focusKey = `plan-switch-${tier.id}`
       btn.dataset.planSwitch = tier.id
-      btn.disabled = isActive || switchingPlan !== null
+      btn.disabled = isActive || isBillingPatchBusy()
       btn.setAttribute(
         'aria-label',
         isActive ? `${tier.name} is your current plan` : `Switch Plan to ${tier.name}`,
@@ -1074,7 +1095,7 @@ export function mountBillingPage(
     enabledCheckbox.id = 'vf-billing-cap-enabled'
     enabledCheckbox.dataset.focusKey = 'spend-enabled'
     enabledCheckbox.checked = spendDraft.enabled
-    enabledCheckbox.disabled = savingSpendAlert
+    enabledCheckbox.disabled = isBillingPatchBusy()
     enabledCheckbox.addEventListener(
       'change',
       () => {
@@ -1106,7 +1127,7 @@ export function mountBillingPage(
     capInput.setAttribute('step', '1')
     capInput.placeholder = '50'
     capInput.value = spendDraft.monthlyCapUsd
-    capInput.disabled = savingSpendAlert
+    capInput.disabled = isBillingPatchBusy()
     capInput.addEventListener(
       'input',
       () => {
@@ -1129,7 +1150,7 @@ export function mountBillingPage(
     warn80Checkbox.id = 'vf-billing-warn-80'
     warn80Checkbox.dataset.focusKey = 'spend-warn-80'
     warn80Checkbox.checked = spendDraft.alertAt80Pct
-    warn80Checkbox.disabled = savingSpendAlert
+    warn80Checkbox.disabled = isBillingPatchBusy()
     warn80Checkbox.addEventListener(
       'change',
       () => {
@@ -1160,7 +1181,7 @@ export function mountBillingPage(
     emailInput.autocomplete = 'email'
     emailInput.placeholder = 'billing@yourteam.com'
     emailInput.value = spendDraft.alertEmail
-    emailInput.disabled = savingSpendAlert
+    emailInput.disabled = isBillingPatchBusy()
     emailInput.addEventListener(
       'input',
       () => {
@@ -1187,7 +1208,7 @@ export function mountBillingPage(
     )
     saveBtn.type = 'submit'
     saveBtn.dataset.focusKey = 'billing-save-spend'
-    saveBtn.disabled = savingSpendAlert
+    saveBtn.disabled = isBillingPatchBusy()
     actions.append(saveBtn)
 
     form.addEventListener(
@@ -1611,7 +1632,7 @@ export function mountBillingPage(
   }
 
   async function handlePlanSwitch(targetPlan: BillingPlan): Promise<void> {
-    if (signal.aborted || !billing || switchingPlan !== null || billing.plan === targetPlan) {
+    if (signal.aborted || !billing || isBillingPatchBusy() || billing.plan === targetPlan) {
       return
     }
     supersedeActiveLoads()
@@ -1657,7 +1678,7 @@ export function mountBillingPage(
   }
 
   async function handleSaveSpendAlert(): Promise<void> {
-    if (signal.aborted || !billing || savingSpendAlert) return
+    if (signal.aborted || !billing || isBillingPatchBusy()) return
 
     const trimmedCap = spendDraft.monthlyCapUsd.trim()
     const parsedCap = trimmedCap === '' ? Number.NaN : Number(trimmedCap)
@@ -1904,12 +1925,6 @@ export function mountBillingPage(
     mountController.abort()
     renderController?.abort()
     revealedSecret = null
-    if (
-      mountedRoot &&
-      (typeof container.contains !== 'function' || container.contains(mountedRoot))
-    ) {
-      container.replaceChildren()
-    }
-    mountedRoot = null
+    clearMountedDom()
   }
 }

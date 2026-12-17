@@ -287,7 +287,10 @@ describe('billing-page pure helpers and runtime parsers', () => {
     expect(computeUsagePercent(40, 50)).toBe(80)
     expect(computeUsagePercent(120, 50)).toBe(100)
     expect(computeUsagePercent(-5, 50)).toBe(0)
-    expect(computeUsagePercent(10, 0)).toBe(0)
+    expect(computeUsagePercent(0, 0)).toBe(0)
+    expect(computeUsagePercent(10, 0)).toBe(100)
+    expect(computeUsagePercent(10, -5)).toBe(100)
+    expect(computeUsagePercent(-5, 0)).toBe(0)
     expect(computeUsagePercent(Number.NaN, 50)).toBe(0)
     expect(computeUsagePercent(Number.POSITIVE_INFINITY, 50)).toBe(0)
     expect(computeUsagePercent(10, Number.POSITIVE_INFINITY)).toBe(0)
@@ -864,6 +867,168 @@ describe('mountBillingPage interactive flows', () => {
     expect(signInBtn).toBeDefined()
     signInBtn!.click()
     expect(navigated).toEqual(['/login?next=%2Fsettings%2Fbilling'])
+  })
+
+  it('formats missing or invalid API key created_at dates as Unknown', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const fetchMock: typeof fetch = async (input) => {
+      const url = String(input)
+      if (url === '/v1/me/billing') return jsonResponse(makeBillingPayload())
+      if (url === '/v1/me/api-keys') {
+        return jsonResponse({
+          keys: [
+            makeApiKey({ id: 'key_missing', name: 'Missing Date Key', created_at: '' }),
+            makeApiKey({ id: 'key_invalid', name: 'Invalid Date Key', created_at: 'not-a-date' }),
+          ],
+        })
+      }
+      return jsonResponse({ error: 'unexpected' }, 404)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    const missingRow = findFirst(dom.container, (el) => el.dataset.apiKeyRow === 'key_missing')
+    const invalidRow = findFirst(dom.container, (el) => el.dataset.apiKeyRow === 'key_invalid')
+    expect(missingRow?.textContent).toContain('Created Unknown')
+    expect(missingRow?.textContent).not.toContain('Just now')
+    expect(invalidRow?.textContent).toContain('Created Unknown')
+    expect(invalidRow?.textContent).not.toContain('not-a-date')
+  })
+
+  it('falls back to top-level parsed.message when parsed.error object lacks a message string', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') return jsonResponse(makeBillingPayload())
+      if (url === '/v1/me/api-keys' && method === 'GET') return jsonResponse({ keys: [] })
+      if (url === '/v1/me/billing' && method === 'PATCH') {
+        return jsonResponse(
+          { error: { code: 'plan_locked' }, message: 'Plan switch temporarily locked by admin.' },
+          409,
+        )
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    findFirst(dom.container, (el) => el.dataset.planSwitch === 'pro')!.click()
+    await flushMicrotasks()
+
+    const globalErr = findFirst(dom.container, (el) => el.dataset.billingFeedback === 'global')
+    expect(globalErr?.hidden).toBe(false)
+    expect(globalErr?.getAttribute('aria-live')).toBe('assertive')
+    expect(globalErr?.textContent).toBe('Plan switch temporarily locked by admin.')
+  })
+
+  it('clears one-time API key secret and rendered DOM immediately when external AbortSignal aborts', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    const externalController = new AbortController()
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') return jsonResponse(makeBillingPayload())
+      if (url === '/v1/me/api-keys' && method === 'GET') return jsonResponse({ keys: [] })
+      if (url === '/v1/me/api-keys' && method === 'POST') {
+        return jsonResponse(
+          {
+            key: makeApiKey({ id: 'key_abort_1', name: 'Ephemeral CLI Key' }),
+            secret: 'vf_live_ephemeral_one_time_secret_xyz',
+          },
+          201,
+        )
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+      signal: externalController.signal,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    const nameInput = findFirst(dom.container, (el) => el.id === 'vf-billing-key-name')!
+    nameInput.value = 'Ephemeral CLI Key'
+    nameInput.dispatch('input')
+    findFirst(dom.container, (el) => el.dataset.createKeyForm === 'true')!.dispatch('submit')
+    await flushMicrotasks()
+
+    expect(dom.container.textContent).toContain('vf_live_ephemeral_one_time_secret_xyz')
+
+    // Abort externally (without calling unmount yet) -> DOM & secret must clear immediately
+    externalController.abort()
+    expect(dom.container.children).toHaveLength(0)
+    expect(dom.container.textContent).not.toContain('vf_live_ephemeral_one_time_secret_xyz')
+  })
+
+  it('prevents concurrent PATCH /v1/me/billing mutations between plan switch and spend alert save', async () => {
+    const dom = createFakeDom()
+    cleanups.push(dom.restore)
+
+    let patchCalls = 0
+    const firstPatch = createDeferred<Response>()
+    const secondPatch = createDeferred<Response>()
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url === '/v1/me/billing' && method === 'GET') return jsonResponse(makeBillingPayload())
+      if (url === '/v1/me/api-keys' && method === 'GET') return jsonResponse({ keys: [] })
+      if (url === '/v1/me/billing' && method === 'PATCH') {
+        patchCalls += 1
+        return patchCalls === 1 ? firstPatch.promise : secondPatch.promise
+      }
+      return jsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmount = mountBillingPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: fetchMock,
+    })
+    cleanups.push(unmount)
+    await flushMicrotasks()
+
+    // 1. Start plan switch -> spend alert controls & submit must be disabled and blocked
+    findFirst(dom.container, (el) => el.dataset.planSwitch === 'pro')!.click()
+    expect(patchCalls).toBe(1)
+    expect(findFirst(dom.container, (el) => el.id === 'vf-billing-cap-usd')?.disabled).toBe(true)
+    expect(findFirst(dom.container, (el) => el.dataset.focusKey === 'billing-save-spend')?.disabled).toBe(true)
+
+    findFirst(dom.container, (el) => el.dataset.spendAlertForm === 'true')!.dispatch('submit')
+    expect(patchCalls).toBe(1)
+
+    firstPatch.resolve(
+      jsonResponse(makeBillingPayload({ plan: 'pro', plan_label: 'Pro', monthly_price_usd: 15 })),
+    )
+    await flushMicrotasks()
+
+    // 2. Start spend alert save -> plan switch buttons must be disabled and blocked
+    findFirst(dom.container, (el) => el.dataset.spendAlertForm === 'true')!.dispatch('submit')
+    expect(patchCalls).toBe(2)
+    expect(findFirst(dom.container, (el) => el.dataset.planSwitch === 'team')?.disabled).toBe(true)
+    findFirst(dom.container, (el) => el.dataset.planSwitch === 'team')!.click()
+    expect(patchCalls).toBe(2)
+
+    secondPatch.resolve(
+      jsonResponse(makeBillingPayload({ plan: 'pro', plan_label: 'Pro', monthly_price_usd: 15 })),
+    )
+    await flushMicrotasks()
+    expect(findFirst(dom.container, (el) => el.dataset.planSwitch === 'team')?.disabled).toBe(false)
   })
 })
 
